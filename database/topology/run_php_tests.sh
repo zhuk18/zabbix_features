@@ -341,6 +341,7 @@ else
 		# the warning mark on the line of a speed mismatch (task 120, model 2.101 §12.3): visible with no hover, a click, the bundle, no overlap after the layout, an unfold and a drag, the legend row, the short mark of the Links row
 		page_test "page: warning mark of a speed mismatch (line, bundle, click, overlap after layout, unfold and drag, legend, Links row)" /tmp/topo_t_speed_mark.log python3 "$here/ui_check_040/speed_mark_check.py"
 		page_test "page: the badge of a contradicted link opens the line menu" /tmp/topo_t_badge.log python3 "$here/ui_check_040/badge_check.py"
+		page_test "page: a real contradiction: badges, Keep manual, Accept discovery by real clicks (C-020, C-205)" /tmp/topo_t_contra.log python3 "$here/ui_check_040/contradiction_click_check.py"
 		page_test "page: a click on a group node unfolds it in 500 ms with no task over 200 ms, once (states after Reset)" /tmp/topo_t_unfold_time.log python3 "$here/ui_check_040/unfold_time_check.py"
 		page_test "page: Last run, part Snapshots (the states fresh, old, not_used, none, the ignored value; the API and the page, own host)" /tmp/topo_t_snapshots.log python3 "$here/ui_check_040/snapshots_check.py"
 		# the row contract on the server and on the frontend side, the same table (task 128 part 1, model §5.2): trapper rules, zabbix_sender, snapshots.get and the info text; CTopologyType::checkRows
