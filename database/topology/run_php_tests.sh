@@ -390,6 +390,11 @@ fi
 if [ "${LAB_PROXY:-}" = 1 ]; then
 	if [ -n "${ZBX_TOKEN:-}" ] && [ -x "$here/../../src/zabbix_proxy/zabbix_proxy" ] && [ -x "$labpy" ]; then
 		exec_test lab/proxy_check.py /tmp/topo_t_proxy_check.log "$labpy" "$here/lab/proxy_check.py"
+		if [ -n "${ZBX_UI_USER:-}" ] && [ -n "${ZBX_UI_PASSWORD:-}" ] && command -v google-chrome >/dev/null; then
+			page_test "page: the blind-spot badge with the proxy stopped, gone after the start (C-197)" /tmp/topo_t_blind_spot.log "$labpy" "$here/ui_check_040/blind_spot_check.py"
+		else
+			skip "page: the blind-spot badge with the proxy stopped" "needs ZBX_UI_USER, ZBX_UI_PASSWORD and google-chrome"
+		fi
 	else
 		skip lab/proxy_check.py "needs ZBX_TOKEN, the built src/zabbix_proxy/zabbix_proxy and the lab python"
 	fi
