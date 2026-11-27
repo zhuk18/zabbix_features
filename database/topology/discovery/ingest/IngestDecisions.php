@@ -281,7 +281,7 @@ class IngestDecisions {
 		$pdo = $this->run->pdo;
 		$store = $this->run->store;
 		$q_key = $this->run->q_key;
-		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%merged_keys%'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::exists('attrs', '$.merged_keys'))->fetchAll(PDO::FETCH_ASSOC) as $row) {      // §18: the key is present (the code removes it when the list is empty), not a text search
 			ingest_tick('decisions: release keys');
 			$device_id = (int) $row['id'];
 			$attrs = json_decode($row['attrs'], true) ?: [];
