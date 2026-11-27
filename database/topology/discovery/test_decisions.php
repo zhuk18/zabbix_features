@@ -592,4 +592,52 @@ rebuild($pdo, $dsn, $user, $password);
 check(count(array_filter([scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND " . TopologyJson::text('attrs', '$.sysname') . " = 'k1'"), scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND " . TopologyJson::text('attrs', '$.sysname') . " = 'k2'")], static fn ($n): bool => (int) $n === 1)) === 2
 	&& dev_count($pdo) === $count_before + 1, 'without the record the two names are two Devices again (the control)', [dev_count($pdo), $count_before]);
 
+// ============================================================================================================
+echo "\n=== 11: the key manual:<uuid> of a manual Device (model 2.126 §9.7; task 139) ===\n";
+reset_all($pdo);
+login();
+network($pdo, $R, [1 => [$AM, 'a']]);
+add_host($pdo, 201, 'HostM', 'Host of M', null);
+API::$visible[] = 201;
+run_ingest($dsn, $user, $password);
+$a = device_id($pdo, $AM);
+$make = static function (string $name) use ($pdo): int {
+	$answer = call(CControllerTopologyDevicesCreate::class, ['name' => $name, 'device_class' => 'router', 'ports' => [['name' => 'wan0']]]);
+	check(is_array($answer) && !empty($answer['success']) && isset($answer['id']), "create the manual Device {$name}", $answer);
+	return (int) $answer['id'];
+};
+$m1 = $make('ISP-1'); $m2 = $make('ISP-2'); $m3 = $make('ISP-3');
+$manual_key = static fn (int $id): ?string => ($rows = $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$id} AND kind = 'manual'")->fetchAll(PDO::FETCH_COLUMN)) && count($rows) === 1 ? $rows[0] : null;
+$k1 = $manual_key($m1); $k2 = $manual_key($m2); $k3 = $manual_key($m3);
+check($k1 !== null && preg_match('/^manual:[0-9a-f]{32}$/', $k1) === 1 && count(array_unique([$k1, $k2, $k3])) === 3, 'a new manual Device has one key manual:<uuid>, a new one for each Device', [$k1, $k2, $k3]);
+check(array_keys(keys_of($pdo, $m1)) === [$k1], 'it has no other key (no hardware ID given)', keys_of($pdo, $m1));
+$devices_before = dev_count($pdo);
+$r = run_ingest($dsn, $user, $password);
+check($manual_key($m1) === $k1 && dev_count($pdo) === $devices_before, 'a run keeps the key and the Device; no claim finds the Device by it (no new Device)', dev_count($pdo));
+CTopologyPrototype::mergeDevices((string) $a, (string) $m1, 'Admin');
+$merge = records($pdo, 'merge');
+check(count($merge) === 1 && $merge[0]['key_a'] === $KEY($AM) && $merge[0]['key_b'] === $k1, 'Merge of a manual Device writes a record: its key is key_b', $merge);
+CTopologyPrototype::dismissDuplicate((string) $m2, (string) $a, 'Admin');
+$not_same = records($pdo, 'not_same');
+check(count($not_same) === 1 && in_array($k2, [$not_same[0]['key_a'], $not_same[0]['key_b']], true), 'Not the same device on a manual Device writes a record with its key', $not_same);
+CTopologyPrototype::promote((string) $m3, 'host', '201');
+$assoc = records($pdo, 'associate');
+check(count($assoc) === 1 && $assoc[0]['key_a'] === $k3 && (string) $assoc[0]['hostid'] === '201', 'the association of a manual Device writes a record with its key', $assoc);
+$r = run_ingest($dsn, $user, $password);
+check(($r['summary']['decisions_ambiguous'] ?? []) === [] && ($r['summary']['decisions_conflict'] ?? []) === [], 'a run lists nothing');
+// the upgrade gives a key to a manual Device that has none; it does not touch a Device that has one
+$pdo->exec("DELETE FROM topo_identity_keys WHERE device_id = {$m2} AND kind = 'manual'");
+$up = decisions_upgrade($pdo);
+check($up['manual_keys_added'] === 1 && $manual_key($m2) !== null && $manual_key($m3) === $k3, 'the upgrade gives the manual Device without a key one, and none to the others', $up);
+check(decisions_upgrade($pdo)['manual_keys_added'] === 0, 'the upgrade can run again: nothing is added twice');
+check($up['skipped_no_natural_key'] === [], 'no manual Device is listed as one that no key can name', $up['skipped_no_natural_key']);
+// a Device made by data with no key and no named reporter port stays in the list: a dismissed pair that names it cannot get a record
+$pdo->prepare('INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES (?, ?, 0, 0)')->execute(['device', json_encode(['sysname' => 'nameless-by-data'])]);
+$x = (int) $pdo->lastInsertId();
+$a_attrs = attrs($pdo, $a);
+$a_attrs['duplicate_dismissed'] = [['device_id' => $x, 'at' => 0, 'by' => 'Admin']];
+$pdo->prepare('UPDATE topo_nodes SET attrs = ? WHERE id = ?')->execute([json_encode($a_attrs), $a]);
+$up = decisions_upgrade($pdo);
+check($up['skipped_no_natural_key'] === [$x], 'a Device made by data with no key and no named reporter port stays in the list of Devices that no key can name', $up['skipped_no_natural_key']);
+
 echo "\nAll decision checks passed ({$checks}).\n";

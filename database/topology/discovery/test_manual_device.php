@@ -324,8 +324,13 @@ function ports_of(PDO $pdo, int $device_id): array {
 	return $out;
 }
 
+/** The identity keys of the Device that data can report (the key `manual:<uuid>` of a manual Device, 2.126, is not one: manual_keys()). */
 function key_rows(PDO $pdo, int $device_id): array {
-	return $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$device_id} ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+	return $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$device_id} AND kind <> 'manual' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+}
+
+function manual_keys(PDO $pdo, int $device_id): array {
+	return $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$device_id} AND kind = 'manual' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
 }
 
 $USER_ID = '1';
@@ -340,6 +345,8 @@ $R1 = (int) $a['id'];
 $at = attrs_of($pdo, $R1);
 check($at['sysname'] === 'ISP-Router' && $at['source'] === 'manual' && $at['device_class'] === 'router' && $at['created_by'] === '1' && isset($at['created_at']) && !isset($at['chassis_id']), 'attrs: sysname, source manual, class, created_by, created_at, no hardware ID', $at);
 check(key_rows($pdo, $R1) === [], 'no hardware ID: no identity key');
+$manual_key_1 = manual_keys($pdo, $R1);
+check(count($manual_key_1) === 1 && preg_match('/^manual:[0-9a-f]{32}$/', $manual_key_1[0]) === 1, 'the Device has the key manual:<uuid> for the decision records (model 9.7, 2.126)', $manual_key_1);
 $ports = ports_of($pdo, $R1);
 $pa = attrs_of($pdo, $ports['lan0']);
 check(array_keys($ports) === ['wan0', 'lan0'] && $pa['source'] === 'manual' && $pa['if_type'] === 'physical' && !array_key_exists('if_index', $pa) && $pa['description'] === 'to the office' && $pa['pseudo'] === false, 'manual ports: name, no if_index, if_type physical, source manual, description', $pa);
@@ -382,6 +389,7 @@ $at = attrs_of($pdo, $R1);
 check(!failed($r) && !isset($at['chassis_id']) && !isset($at['mac']) && !isset($at['mgmt_ip']) && key_rows($pdo, $R1) === [], 'an empty hardware ID and address clear them and the identity key', [$at, key_rows($pdo, $R1)]);
 $r = call(CControllerTopologyDevicesUpdate::class, ['id' => (string) $R1, 'chassis_id' => $M1]);
 check(failed($r) && key_rows($pdo, $R1) === [], 'refused: the hardware ID of another Device', $r);
+check(manual_keys($pdo, $R1) === $manual_key_1, 'the key manual:<uuid> stays when a hardware ID is added and removed again', manual_keys($pdo, $R1));
 $r = call(CControllerTopologyDevicesUpdate::class, ['id' => (string) $R1, 'name' => '']);
 check(failed($r) && attrs_of($pdo, $R1)['sysname'] === 'ISP-Edge', 'refused: an empty name');
 $r = call(CControllerTopologyDevicesUpdate::class, ['id' => (string) $R1, 'device_class' => 'toaster']);

@@ -11,15 +11,17 @@ declare(strict_types=1);
  *   - each manual association (`represented_by_matched_by = manual`) -> `associate`;
  *   - each chassis key that a Device holds as replaced (`replaced = 1`: a chassis that the Device had before an operator merge or "Accept new chassis", or that a removed Device had) -> one
  *     `merge` record for the Device, with the replaced keys as `keys_b`: the keys that moved to it.
+ * It gives each manual Device that has none the key `manual:<uuid>` (§9.7, 2.126; the natural key of a manual Device without a hardware ID), so that a record can name it.
  * It lists the Devices that carry a replaced chassis in `attrs.replaced_chassis` for which no key row exists (a merge made before task 056 left no trace of the keys of the removed Device): those
  * merges cannot be separated later. It writes a record only when an equal one does not exist, so it can run again.
  *
  * Usage: decisions_upgrade.php --pdo-dsn <dsn> --pdo-user <user> [--pdo-password <password>]
- * Prints one JSON object: {written: {...}, skipped_no_natural_key: [...], cannot_separate: [...]}.
+ * Prints one JSON object: {written: {...}, manual_keys_added: N, skipped_no_natural_key: [...], cannot_separate: [...]}.
  */
 
 require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyAddress.php';
 require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
+require_once __DIR__.'/../topology_json.inc.php';
 
 /**
  * @return array  ['written' => [kind => n], 'skipped_no_natural_key' => [Device id, ...], 'cannot_separate' => [['device_id' =>, 'natural_key' =>, 'replaced_chassis' => []], ...]]
@@ -27,7 +29,19 @@ require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.ph
 function decisions_upgrade(PDO $pdo): array {
 	$q_key = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
 	$now = time();
-	$out = ['written' => ['not_same' => 0, 'associate' => 0, 'merge' => 0], 'skipped_no_natural_key' => [], 'cannot_separate' => []];
+	$out = ['written' => ['not_same' => 0, 'associate' => 0, 'merge' => 0], 'manual_keys_added' => 0, 'skipped_no_natural_key' => [], 'cannot_separate' => []];
+
+	// 2.126 (§9.7): a manual Device without the key `manual:<uuid>` gets one (the same form as the key that the action makes: 32 hexadecimal digits of a version 4 UUID)
+	$insert_manual = $pdo->prepare("INSERT INTO topo_identity_keys (device_id, {$q_key}, kind, first_seen, replaced) VALUES (?, ?, 'manual', ?, 0)");
+	$without = $pdo->query("SELECT d.id FROM topo_nodes d WHERE d.type = 'device' AND ".TopologyJson::text('d.attrs', '$.source')." = 'manual'".
+		" AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id AND k.kind = 'manual') ORDER BY d.id")->fetchAll(PDO::FETCH_COLUMN);
+	foreach ($without as $device_id) {
+		$bytes = random_bytes(16);
+		$bytes[6] = chr(ord($bytes[6]) & 0x0f | 0x40);
+		$bytes[8] = chr(ord($bytes[8]) & 0x3f | 0x80);
+		$insert_manual->execute([(int) $device_id, 'manual:'.bin2hex($bytes), $now]);
+		$out['manual_keys_added']++;
+	}
 
 	$keys = [];       // Device id => [key => replaced]
 	foreach ($pdo->query("SELECT device_id, {$q_key} AS k, replaced FROM topo_identity_keys")->fetchAll(PDO::FETCH_ASSOC) as $row) {

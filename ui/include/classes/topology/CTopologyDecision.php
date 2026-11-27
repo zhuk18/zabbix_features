@@ -20,7 +20,8 @@
  *
  * A record names a Device by its natural key, never by a node id:
  *   1. its strongest identity key (§6.7.0): `chassis:mac:...`, then a scoped chassis key (`chassis:<type>:<segment>:<value>`), then `cdp:...`;
- *   2. for a Device without a key: `port:<reporter hostid>:<port name key>:<name key>`.
+ *   2. for a manual Device without such a key: its key `manual:<uuid>` (§9.7, 2.126; no claim finds a Device by it);
+ *   3. for a Device without a key: `port:<reporter hostid>:<port name key>:<name key>`.
  */
 class CTopologyDecision {
 
@@ -52,6 +53,9 @@ class CTopologyDecision {
 			}
 			elseif (strncmp($key, 'cdp:', 4) === 0) {
 				$rank = 2;
+			}
+			elseif (strncmp($key, 'manual:', 7) === 0) {
+				$rank = 3;      // 2.126: the key of a manual Device; the weakest, a hardware ID that is added later is the natural key from then on
 			}
 			else {
 				continue;

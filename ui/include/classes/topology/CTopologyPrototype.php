@@ -3569,6 +3569,9 @@ class CTopologyPrototype {
 				DBexecute('INSERT INTO topo_identity_keys (device_id,'.self::keyColumn().',kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
 					zbx_dbstr('chassis:mac:'.$mac).','.zbx_dbstr('chassis').','.time().',0)');
 			}
+			// 2.126 (§9.7): the key of a manual Device for the records, no scope; no data reports it, so no claim finds the Device by it; it stays when a hardware ID is added later
+			DBexecute('INSERT INTO topo_identity_keys (device_id,'.self::keyColumn().',kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
+				zbx_dbstr('manual:'.generateUuidV4()).','.zbx_dbstr('manual').','.time().',0)');
 			$created = [];
 			foreach ($ports as [$port_name, $description]) {
 				$created[] = ['id' => self::insertManualPort($device_id, $port_name, $description, $userid), 'name' => $port_name];
