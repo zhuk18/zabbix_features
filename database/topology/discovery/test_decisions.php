@@ -147,6 +147,7 @@ require_once 'include/classes/core/CAutoloader.php';
 /** Stub of the API facade: only the visible hosts matter to the topology classes. */
 class API {
 	public static array $visible = [];
+	public static array $visible_proxies = [];
 	/** @var array[] active triggers: ['priority' => int, 'itemids' => [..]] */
 	public static array $triggers = [];
 	public static int $trigger_calls = 0;
@@ -164,6 +165,14 @@ class API {
 					}
 				}
 				return $out;
+			}
+		};
+	}
+
+	public static function Proxy() {
+		return new class {
+			public function get($options) {
+				return array_map(static fn ($id): array => ['proxyid' => (string) $id], array_values(array_intersect(API::$visible_proxies, array_map('intval', $options['proxyids'] ?? API::$visible_proxies))));
 			}
 		};
 	}
@@ -242,6 +251,7 @@ function reset_all(PDO $pdo): void {
 	}
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 	API::$visible = [];
+	API::$visible_proxies = [];
 }
 
 function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): int {
@@ -654,5 +664,25 @@ $pdo->exec($statement[0]);
 check(array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1] && count(records($pdo)) === 2, 'after the statement every record has 1, none is lost');
 $pdo->exec($statement[0]);
 check(array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1], 'the statement can run again');
+
+// ============================================================================================================
+echo "\n=== 13: the association with a Proxy is a record too, and a rebuild applies it (C-012, C-238) ===\n";
+reset_all($pdo);
+network($pdo, $R, [1 => [$AM, 'a']]);
+$pdo->exec('INSERT INTO proxy (proxyid) VALUES (301)');
+API::$visible_proxies = [301];
+run_ingest($dsn, $user, $password);
+$a = device_id($pdo, $AM);
+CTopologyPrototype::promote((string) $a, 'proxy', '301');
+$assoc = records($pdo, 'associate');
+check(count($assoc) === 1 && $assoc[0]['key_a'] === $KEY($AM) && (string) $assoc[0]['proxyid'] === '301' && $assoc[0]['hostid'] === null, 'the association of a Device with a Proxy writes an associate record with proxyid', $assoc);
+$view1 = state_view($pdo);
+$r = rebuild($pdo, $dsn, $user, $password);
+$a2 = device_id($pdo, $AM);
+$represented = $pdo->query("SELECT t.type, t.proxy_ref, d.represented_by_matched_by FROM topo_nodes d JOIN topo_nodes t ON t.id = d.represented_by_node_id WHERE d.id = {$a2}")->fetch(PDO::FETCH_ASSOC);
+check($represented && $represented['type'] === 'proxy' && (string) $represented['proxy_ref'] === '301' && $represented['represented_by_matched_by'] === 'manual', 'after a rebuild the Device is represented by the Proxy again (matched_by manual)', $represented);
+check(diff_views($view1, state_view($pdo)) === [], 'the rebuild gives the same state', diff_views($view1, state_view($pdo)));
+CTopologyPrototype::depromote((string) $a2);
+check(records($pdo, 'associate') === [], 'removing the association of the Proxy removes the record');
 
 echo "\nAll decision checks passed ({$checks}).\n";
