@@ -523,6 +523,13 @@ foreach ([['kept mac, removed local', true], ['kept local, removed mac', false]]
 	$r = rebuild($pdo, $dsn, $user, $password);
 	$view2 = state_view($pdo);
 	check(diff_views($view1, $view2) === [], "{$label}: the rebuild gives the same Device (the chassis of the kept side is its chassis)", diff_views($view1, $view2));
+	// Separation after the rebuild (task 139): whichever claim made the Device first, deleting the record gives two Devices again, each with its own key and its own chassis
+	$pdo->exec('DELETE FROM topo_decision');
+	run_ingest($dsn, $user, $password);
+	$dp = device_id($pdo, $AM); $dq = device_id($pdo, 'q-chassis');
+	$rows = $pdo->query("SELECT device_id, `key`, replaced FROM topo_identity_keys WHERE `key` IN ('".$KEY($AM)."', 'chassis:local:server:q-chassis')")->fetchAll(PDO::FETCH_ASSOC);
+	check($dp !== null && $dq !== null && $dp !== $dq && count($rows) === 2 && !array_filter($rows, static fn (array $r): bool => (int) $r['replaced'] !== 0), "{$label}: Separation after the rebuild: two Devices again, each holds its own key as its chassis (no replaced key left)", $rows);
+	check((dev_attrs($pdo, $dp)['chassis_id'] ?? null) === $AM && (dev_attrs($pdo, $dq)['chassis_id'] ?? null) === 'q-chassis' && !isset(dev_attrs($pdo, $dp)['replaced_chassis']) && !isset(dev_attrs($pdo, $dq)['replaced_chassis']), "{$label}: and the chassis of each Device is its own", [dev_attrs($pdo, $dp), dev_attrs($pdo, $dq)]);
 }
 
 // ============================================================================================================

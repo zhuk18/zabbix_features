@@ -315,6 +315,24 @@ class IngestDecisions {
 				}
 			}
 			$attrs['replaced_chassis'] = $replaced;
+			// the released key was the chassis of the kept side: the Device has no active chassis key left, so the chassis key that it held as replaced is its chassis again
+			$active = $pdo->prepare("SELECT COUNT(*) FROM topo_identity_keys WHERE device_id = ? AND kind = 'chassis' AND replaced = 0");
+			$active->execute([$device_id]);
+			if ((int) $active->fetchColumn() === 0) {
+				$left = $pdo->prepare("SELECT {$q_key} AS k FROM topo_identity_keys WHERE device_id = ? AND kind = 'chassis' AND replaced = 1 ORDER BY {$q_key}");
+				$left->execute([$device_id]);
+				foreach ($left->fetchAll(PDO::FETCH_COLUMN) as $chassis_key) {
+					if (($value = CTopologyDecision::chassisOfKey($chassis_key)) === null) {
+						continue;
+					}
+					$pdo->prepare("UPDATE topo_identity_keys SET replaced = 0 WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $chassis_key]);
+					$attrs['chassis_id'] = $value;
+					$attrs['mac'] = preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $value) === 1 ? strtolower($value) : null;
+					$replaced = array_values(array_diff($replaced, [$value]));
+					$attrs['replaced_chassis'] = $replaced;
+					break;
+				}
+			}
 			if (!$replaced) {
 				unset($attrs['replaced_chassis']);
 			}

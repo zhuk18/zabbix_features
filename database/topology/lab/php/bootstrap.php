@@ -103,6 +103,16 @@ class API {
 		};
 	}
 
+	public static function Proxy() {
+		return new class {
+			// every proxy is visible (the association of a Device with a Proxy reads it, task 139)
+			public function get($options) {
+				$where = array_key_exists('proxyids', $options) ? ($options['proxyids'] ? ' WHERE proxyid IN ('.implode(',', array_map('intval', (array) $options['proxyids'])).')' : ' WHERE 1=0') : '';
+				return array_map(static fn (array $row): array => ['proxyid' => (string) $row['proxyid']], DBfetchArray(DBselect('SELECT proxyid FROM proxy'.$where.' ORDER BY proxyid')));
+			}
+		};
+	}
+
 	public static function Host() {
 		return new class {
 			// every host is visible; the filters `hostids` and `groupids` are applied as host.get applies them (the view scope uses both, model §12.1)
