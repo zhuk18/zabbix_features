@@ -30,8 +30,11 @@ class CTopologyDecision {
 	public const KIND_ACCEPT_CHASSIS = 'accept_chassis';
 	public const KIND_ASSOCIATE = 'associate';
 
-	/** The version of the normalization rules when a record is written (FR-0 decision 13.3): the version of the normalization spec, 0.24 as 24. */
-	public const NORM_VERSION = 24;
+	/**
+	 * The version of the normalization rules when a record is written (§6.7.8, 2.126; FR-0 decision 13.3): one integer constant of the code, 1 at the start, raised by 1 at each change of the
+	 * normalization rules that can change a key or a name key. It is not the version number of the normalization spec.
+	 */
+	public const NORM_VERSION = 1;
 
 	/**
 	 * The natural key of a Device.

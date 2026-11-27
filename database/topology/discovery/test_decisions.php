@@ -640,4 +640,19 @@ $pdo->prepare('UPDATE topo_nodes SET attrs = ? WHERE id = ?')->execute([json_enc
 $up = decisions_upgrade($pdo);
 check($up['skipped_no_natural_key'] === [$x], 'a Device made by data with no key and no named reporter port stays in the list of Devices that no key can name', $up['skipped_no_natural_key']);
 
+// ============================================================================================================
+echo "\n=== 12: norm_version is a constant of the code, 1; the migration gives 1 to the records that have 24 (model 2.126; task 139) ===\n";
+reset_all($pdo);
+network($pdo, $R, [1 => [$AM, 'a'], 2 => [$BM, 'b']]);
+run_ingest($dsn, $user, $password);
+CTopologyPrototype::mergeDevices((string) device_id($pdo, $AM), (string) device_id($pdo, $BM), 'Admin');
+check(CTopologyDecision::NORM_VERSION === 1 && array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1] && count(records($pdo)) === 1, 'a record written by an action has norm_version 1 (the constant)');
+$pdo->exec("INSERT INTO topo_decision (kind, key_a, key_b, created_at, norm_version) VALUES ('not_same', 'chassis:mac:e0:00:00:00:00:01', 'chassis:mac:e0:00:00:00:00:02', 1, 24)");
+$migration = file_get_contents(__DIR__.'/../mysql_migrate_decision.sql');
+check(preg_match('/^UPDATE topo_decision SET norm_version = 1 WHERE norm_version = 24;$/m', $migration, $statement) === 1, 'the migration file has the statement that gives 1 to the records with 24');
+$pdo->exec($statement[0]);
+check(array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1] && count(records($pdo)) === 2, 'after the statement every record has 1, none is lost');
+$pdo->exec($statement[0]);
+check(array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1], 'the statement can run again');
+
 echo "\nAll decision checks passed ({$checks}).\n";
