@@ -304,6 +304,7 @@ function setup_r(PDO $pdo, string $R): void {
 // ============================================================================================================
 // helpers of this test
 // ============================================================================================================
+require_once __DIR__.'/../topology_json.inc.php';
 require_once __DIR__.'/decision_state.php';
 $TOOL = __DIR__.'/decision_tool.php';
 $MAC = static fn (string $c): string => 'c0:00:00:00:00:'.$c;      // the MAC of a neighbor
@@ -548,5 +549,47 @@ CTopologyPrototype::depromote((string) $a);
 check(records($pdo, 'associate') === [], 'removing the association removes the record (the Device stays)');
 run_ingest($dsn, $user, $password);
 check(scalar($pdo, 'SELECT represented_by_node_id FROM topo_nodes WHERE id=?', [$a]) === null, 'a run does not associate it again');
+
+// ============================================================================================================
+echo "\n=== 10: a merge of Devices that have only port: keys is applied (model 2.126; task 139) ===\n";
+// two neighbors without a chassis and without an address, k1 on Gi0/1 and k2 on Gi0/2: two Devices by name and port; the operator merges them; a rebuild from the snapshots gives one Device
+$keyless = static function (PDO $pdo, string $R, array $names): void {
+	network($pdo, $R, []);
+	$rows = [];
+	foreach ($names as $if_index => $name) {
+		$rows[] = ['if_index' => $if_index, 'rem_sysname' => $name, 'rem_port' => 'Eth'.$if_index, 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $GLOBALS['R']];
+	}
+	snapshot($pdo, 1002, 101, 2, CLOCK + 10, $rows);
+};
+foreach ([[[1 => 'k1', 2 => 'k2'], 'k1 then k2'], [[2 => 'k2', 1 => 'k1'], 'k2 then k1 (rows in the other order)']] as [$names, $label]) {
+	reset_all($pdo);
+	$keyless($pdo, $R, $names);
+	run_ingest($dsn, $user, $password);
+	$k1 = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND " . TopologyJson::text('attrs', '$.sysname') . " = 'k1'");
+	$k2 = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND " . TopologyJson::text('attrs', '$.sysname') . " = 'k2'");
+	check($k1 > 0 && $k2 > 0 && $k1 !== $k2 && keys_of($pdo, $k1) === [] && keys_of($pdo, $k2) === [], "{$label}: two Devices without a key", [$k1, $k2]);
+	CTopologyPrototype::mergeDevices((string) $k1, (string) $k2, 'Admin');
+	$merge = records($pdo, 'merge');
+	check(count($merge) === 1 && str_starts_with($merge[0]['key_a'], 'port:101:') && str_starts_with((string) $merge[0]['key_b'], 'port:101:') && $merge[0]['key_a'] !== $merge[0]['key_b'],
+		"{$label}: the merge of the two writes a record with their port keys", $merge);
+	$devices_after_merge = dev_count($pdo);
+	$r = run_ingest($dsn, $user, $password);
+	check(dev_count($pdo) === $devices_after_merge && ($r['summary']['decisions_not_applied'] ?? []) === [] && ($r['summary']['decisions_ambiguous'] ?? []) === [], "{$label}: a run changes nothing; nothing is listed as not applied", $r['summary']['decisions_not_applied'] ?? null);
+	$view1 = state_view($pdo);
+	$count_before = dev_count($pdo);
+	$r = rebuild($pdo, $dsn, $user, $password);
+	$view2 = state_view($pdo);
+	check(dev_count($pdo) === $count_before, "{$label}: the rebuild makes as many Devices as before: the two claims find one Device through the record", [dev_count($pdo), $count_before]);
+	check(diff_views($view1, $view2) === [], "{$label}: the rebuild gives the same state (the Devices by natural key, their links)", diff_views($view1, $view2));
+	check(($r['summary']['decisions_not_applied'] ?? []) === [] && ($r['summary']['decisions_ambiguous'] ?? []) === [], "{$label}: the rebuild lists nothing", $r['summary']['decisions_not_applied'] ?? null);
+	$fp = $stable($pdo);
+	run_ingest($dsn, $user, $password);
+	check($stable($pdo) === $fp, "{$label}: a second run over the rebuilt state changes nothing (ids and values)");
+}
+// without the record the rebuild gives two Devices (the control: the record is what joins them)
+$pdo->exec('DELETE FROM topo_decision');
+rebuild($pdo, $dsn, $user, $password);
+check(count(array_filter([scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND " . TopologyJson::text('attrs', '$.sysname') . " = 'k1'"), scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND " . TopologyJson::text('attrs', '$.sysname') . " = 'k2'")], static fn ($n): bool => (int) $n === 1)) === 2
+	&& dev_count($pdo) === $count_before + 1, 'without the record the two names are two Devices again (the control)', [dev_count($pdo), $count_before]);
 
 echo "\nAll decision checks passed ({$checks}).\n";

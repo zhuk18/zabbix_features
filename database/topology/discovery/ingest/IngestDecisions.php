@@ -13,7 +13,9 @@ declare(strict_types=1);
  *   - `accept_chassis`: the Device that holds the new chassis key takes the old chassis as a replaced chassis (applyOperatorRecords()).
  *   - `associate`: the Device of `key_a` is represented by the host or proxy (`represented_by_matched_by = manual`).
  * A record whose keys find no Device does nothing in that run and stays. A record whose keys find several Devices does nothing and is listed in "Needs attention" (`decisions_ambiguous`);
- * a merge that a `not_same` refuses is listed too (`decisions_conflict`). A merge whose Devices have only `port:` keys is not applied (no join, no guess; `decisions_not_applied`).
+ * a merge that a `not_same` refuses is listed too (`decisions_conflict`). A merge whose Devices have only `port:` keys is applied too (2.126, task 139): a claim without a chassis at one of the reporter ports of the class, with the name key of the class, finds the
+ * Device made at any of the others (portClassDevices(), used by IngestIdentify::findChassisless()), and the Device keeps the ports it was found at (joinScope()). `decisions_not_applied` stays in the
+ * summary for a record that cannot be applied; no record is written there for a `port:` merge any more.
  */
 class IngestDecisions {
 	private IngestRun $run;
@@ -28,6 +30,10 @@ class IngestDecisions {
 	private array $ambiguous = [];
 	/** key => [Device ids] of the keyless Devices by natural key `port:...`, built when first needed */
 	private ?array $port_keyed = null;
+	/** `port:` key => the other `port:` keys of its merge class (2.126) */
+	private array $port_class = [];
+	/** reporter hostid => [port node id => name key of the port], built when first needed (the ports of the reporters exist after pass A) */
+	private ?array $reporter_ports = null;
 
 	public function __construct(IngestRun $run) {
 		$this->run = $run;
@@ -76,11 +82,86 @@ class IngestDecisions {
 				$this->alias[$key] = array_values(array_diff($named, [$key]));
 			}
 		}
+		// 2.126: the `port:` keys of a class find the Devices that were made at those reporter ports (portClassDevices())
+		foreach ($this->classes['keys'] as $keys) {
+			$ports = array_values(array_filter($keys, static fn (string $key): bool => CTopologyDecision::isPortKey($key)));
+			if (count($ports) > 1) {
+				foreach ($ports as $key) {
+					$this->port_class[$key] = array_values(array_diff($ports, [$key]));
+				}
+			}
+		}
 		$this->releaseKeys();
-		// a merge of Devices that both have only `port:` keys cannot be applied (no join, no guess)
-		foreach ($this->records as $record) {
-			if ($record['kind'] === CTopologyDecision::KIND_MERGE && CTopologyDecision::isPortKey((string) $record['key_a']) && CTopologyDecision::isPortKey((string) $record['key_b'])) {
-				$summary['decisions_not_applied'][] = ['decisionid' => (int) $record['decisionid'], 'kind' => 'merge', 'reason' => 'port_keys'];
+	}
+
+	public function hasPortClasses(): bool {
+		return $this->port_class !== [];
+	}
+
+	/** The natural key `port:<reporter hostid>:<port name key>:<name key>` of a claim without a chassis at a reporter port, or null when the claim has no name or the port no name. */
+	public function ownPortKey(int $hostid, int $local_port_id, string $claim_name): ?string {
+		$name_key = CTopologyAddress::nameKey($claim_name);
+		$this->loadReporterPorts();
+		$port_key = $this->reporter_ports[$hostid][$local_port_id] ?? '';
+
+		return $name_key === '' || $port_key === '' ? null : 'port:'.$hostid.':'.$port_key.':'.$name_key;
+	}
+
+	/**
+	 * The Devices without a chassis that the other `port:` keys of the merge class of $own_key find (2.126): the Device of $port_scope (local port id => Device id => ['addrs', 'name']) on a port
+	 * of that reporter with that port name key whose name has that name key. It is the operator's decision, not a guess: no address is compared.
+	 *
+	 * @return int[]
+	 */
+	public function portClassDevices(string $own_key, array $port_scope): array {
+		$found = [];
+		$this->loadReporterPorts();
+		foreach ($this->port_class[$own_key] ?? [] as $key) {
+			$parts = explode(':', $key, 3);
+			$hostid = (int) ($parts[1] ?? 0);
+			$rest = (string) ($parts[2] ?? '');
+			foreach ($this->reporter_ports[$hostid] ?? [] as $port_id => $port_key) {
+				if (!str_starts_with($rest, $port_key.':')) {
+					continue;
+				}
+				$name_key = substr($rest, strlen($port_key) + 1);
+				foreach ($port_scope[$port_id] ?? [] as $device_id => $device) {
+					if (CTopologyAddress::nameKey((string) $device['name']) === $name_key) {
+						$found[(int) $device_id] = true;
+					}
+				}
+			}
+		}
+
+		return array_keys($found);
+	}
+
+	/** The Device found through its merge class keeps the reporter port of the claim (`attrs.scope_ports`), as the operator's merge kept the ports of both Devices. */
+	public function joinScope(int $device_id, int $local_port_id): void {
+		$store = $this->run->store;
+		$before = $store->nodeAttrs($device_id);
+		$ports = CTopologyAddress::scopePorts($before);
+		if (in_array($local_port_id, $ports, true)) {
+			return;
+		}
+		$attrs = $before;
+		$ports[] = $local_port_id;
+		$attrs['scope_ports'] = array_values($ports);
+		unset($attrs['scope_port']);
+		$store->writeAttrs($device_id, $attrs, $before);
+	}
+
+	private function loadReporterPorts(): void {
+		if ($this->reporter_ports !== null) {
+			return;
+		}
+		$this->reporter_ports = [];
+		$stmt = $this->run->pdo->query("SELECT p.id, p.attrs, h.host_ref FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id JOIN topo_nodes h ON h.id = d.represented_by_node_id AND h.type = 'host'".
+			" WHERE p.type = 'port'");
+		foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			$key = CTopologyAddress::nameKey((string) (json_decode($row['attrs'], true)['name'] ?? ''));
+			if ($key !== '') {
+				$this->reporter_ports[(int) $row['host_ref']][(int) $row['id']] = $key;
 			}
 		}
 	}

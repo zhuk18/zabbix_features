@@ -326,6 +326,18 @@ class IngestIdentify {
 				$found[] = $device_id;
 			}
 		}
-		return count($found) === 1 ? ['found', $found[0]] : ($found ? ['ambiguous'] : ['new']);
+		// 2.126 (§6.7.8): a `port:` merge of the operator: the Devices that the other reporter ports of the merge class find join the Devices of this port
+		$by_class = false;
+		if ($this->run->decisions->hasPortClasses() && ($own_key = $this->run->decisions->ownPortKey($hostid, $local_port_id, (string) $claim['name'])) !== null) {
+			$class_found = $this->run->decisions->portClassDevices($own_key, $port_scope);
+			if ($class_found) {
+				$by_class = array_diff($class_found, $found) !== [];
+				$found = array_values(array_unique(array_merge($found, $class_found)));
+				if (count($found) > 1) {
+					$this->run->decisions->noteAmbiguous($own_key, $found);
+				}
+			}
+		}
+		return count($found) === 1 ? ($by_class ? ['found', $found[0], 'class'] : ['found', $found[0]]) : ($found ? ['ambiguous'] : ['new']);
 	}
 }

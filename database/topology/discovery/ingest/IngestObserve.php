@@ -393,6 +393,9 @@ class IngestObserve {
 				else {
 					if ($found[0] === 'found') {
 						$incoming['found_device_id'] = $found[1];
+						if (($found[2] ?? null) === 'class') {
+							$this->run->decisions->joinScope((int) $found[1], $local_port_id);      // 2.126: found through a `port:` merge of the operator
+						}
 					}
 					elseif ($found[0] === 'new_key') {
 						// a new Device with the device id key: it has no scope port (the key finds it, from every port and every reporter of the segment)
