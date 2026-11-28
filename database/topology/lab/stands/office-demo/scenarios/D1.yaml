@@ -104,7 +104,9 @@ steps:
       - junction: {port: "SW17-09-ACC-2530-48G:16", devices: [DEMO-PC1, DEMO-PC2, DEMO-PRN1], stale: true}
       - status: {field: devices_created, equals: 0}
   - id: 10
-    note: SW17 answers again
+    note: SW17 answers again (a fault stays until a step clears it; the server polls a host that was unreachable again after its unreachable period, so the step waits before the polls)
+    faults: {SW17-09-ACC-2530-48G: none}
+    delay: 60
     poll_all: true
     assert:
       - observation: {reporter: SW17-09-ACC-2530-48G, port: "16", remote: {chassis: "DEMO-PC1"}}
