@@ -1073,4 +1073,22 @@ check($devices_old === 2, 'the address of an old observation does not match a ne
 [, $devices_current] = $run_case(false);
 check($devices_current === 1, 'control: the same address in a current observation does match: one Device', $devices_current);
 
+echo "\n=== old snapshot (2.128): a merge moves the Device of an old observation to the kept Device ===\n";
+reset_all($pdo);
+setup_r($pdo, $R);
+run_ingest($dsn, $user, $password);
+$A = device($pdo, $X, null, 'N');
+$B = device($pdo, $LY, null, 'N2');
+snapshot($pdo, 1002, 101, 2, CLOCK + 50, [nbr_row($R, 'N', $X, '10.5.5.1'), nbr_row($R, 'N2', $LY, '10.5.5.2')]);
+run_ingest($dsn, $user, $password);
+resnap($pdo, 1002, time() - 3 * 604800, [nbr_row($R, 'N', $X, '10.5.5.1'), nbr_row($R, 'N2', $LY, '10.5.5.2')]);
+run_ingest($dsn, $user, $password);
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE outcome = 'old_snapshot' AND device_id IN (?, ?)", [$A, $B]) === 2, 'two old observations, one for each Device');
+login();
+CTopologyPrototype::mergeDevices((string) $A, (string) $B, 'Admin');
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE outcome = 'old_snapshot' AND device_id = ?", [$A]) === 2 && !exists($pdo, $B), 'after the merge both old observations name the kept Device');
+$fp = fingerprint($pdo);
+run_ingest($dsn, $user, $password);
+check(fingerprint($pdo) === $fp && (int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE outcome = 'old_snapshot' AND device_id = ?", [$A]) === 2, 'a run after the merge changes nothing: they still name the kept Device');
+
 echo "\nAll duplicate candidate checks passed.\n";
