@@ -1,0 +1,109 @@
+{
+ "note": "Task 141 part 2 (model 2.130 5.2): each case changes one copy in a scratch copy of the source (the repository is not touched) and the comparison must fail with this message. `file`: c = lld_topology.c, php = CTopologyType.php.",
+ "cases": [
+  {
+   "name": "control: nothing changed",
+   "kind": "none",
+   "file": "c",
+   "search": "",
+   "replace": "",
+   "expect": null
+  },
+  {
+   "name": "topology type: the server table of LAG is gone",
+   "kind": "topology type",
+   "file": "c",
+   "search": "topo_lag[] = {",
+   "replace": "topo_lagx[] = {",
+   "expect": "no table topo_lag"
+  },
+  {
+   "name": "macro only in the server table (PORTS)",
+   "kind": "macro",
+   "file": "c",
+   "search": "{\"{#IFALIAS}\",\t\t\"alias\",",
+   "replace": "{\"{#NEWMAC}\",\t\t\"new\",\t\t\tZBX_LLD_TOPO_STR,\t0, 0, NULL},\n\t{\"{#IFALIAS}\",\t\t\"alias\",",
+   "expect": "PORTS {#NEWMAC}: in the server table, not in CTopologyType"
+  },
+  {
+   "name": "macro only in CTopologyType (DEVICE)",
+   "kind": "macro",
+   "file": "php",
+   "search": "'optional' => ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}']",
+   "replace": "'optional' => ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}', '{#NEWMAC}']",
+   "expect": "DEVICE {#NEWMAC}: in CTopologyType, not in the server table"
+  },
+  {
+   "name": "required: LEARNED_MACS {#IFINDEX} is not required in CTopologyType",
+   "kind": "required",
+   "file": "php",
+   "search": "'required' => ['{#IFINDEX}'],\n\t\t\t'one_of' => [['{#MAC}'",
+   "replace": "'required' => [],\n\t\t\t'one_of' => [['{#MAC}'",
+   "expect": "LEARNED_MACS: required macros differ"
+  },
+  {
+   "name": "required: LAG {#LAG_IFINDEX} is not required on the server",
+   "kind": "required",
+   "file": "c",
+   "search": "{\"{#LAG_IFINDEX}\",\t\"lag_if_index\",\t\tZBX_LLD_TOPO_UINT,\t1,",
+   "replace": "{\"{#LAG_IFINDEX}\",\t\"lag_if_index\",\t\tZBX_LLD_TOPO_UINT,\t0,",
+   "expect": "LAG: required macros differ"
+  },
+  {
+   "name": "one of: the two macros of the LEARNED_MACS group are two groups in CTopologyType",
+   "kind": "\"one of\" group",
+   "file": "php",
+   "search": "[['{#MAC}', '{#PORT_MAC_COUNT}']]",
+   "replace": "[['{#MAC}'], ['{#PORT_MAC_COUNT}']]",
+   "expect": "LEARNED_MACS: \"one of\" groups differ"
+  },
+  {
+   "name": "one of: a macro leaves the remote identity group on the server",
+   "kind": "\"one of\" group",
+   "file": "c",
+   "search": "{\"{#REM_SYSNAME}\",\t\"rem_sysname\",\t\tZBX_LLD_TOPO_STR,\t0, 1,",
+   "replace": "{\"{#REM_SYSNAME}\",\t\"rem_sysname\",\t\tZBX_LLD_TOPO_STR,\t0, 0,",
+   "expect": "NEIGHBORS: \"one of\" groups differ"
+  },
+  {
+   "name": "numeric: {#LAG_IFINDEX} is not a number in CTopologyType",
+   "kind": "numeric flag",
+   "file": "php",
+   "search": "'numeric' => ['{#IFINDEX}', '{#LAG_IFINDEX}']",
+   "replace": "'numeric' => ['{#IFINDEX}']",
+   "expect": "LAG: numeric macros differ"
+  },
+  {
+   "name": "numeric: {#LOC_PORT_NUM} is a string on the server",
+   "kind": "numeric flag",
+   "file": "c",
+   "search": "{\"{#LOC_PORT_NUM}\",\t\"loc_port_num\",\t\tZBX_LLD_TOPO_UINT,",
+   "replace": "{\"{#LOC_PORT_NUM}\",\t\"loc_port_num\",\t\tZBX_LLD_TOPO_STR,",
+   "expect": "NEIGHBORS: numeric macros differ"
+  },
+  {
+   "name": "SNMPINDEX fallback: CTopologyType also takes it for NEIGHBORS",
+   "kind": "SNMPINDEX fallback",
+   "file": "php",
+   "search": "SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_TYPE_PORTS];",
+   "replace": "SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS];",
+   "expect": "the {#SNMPINDEX} fallback for {#IFINDEX} differs"
+  },
+  {
+   "name": "SNMPINDEX fallback: the server also takes it for LAG",
+   "kind": "SNMPINDEX fallback",
+   "file": "c",
+   "search": "\t\t\t\tZBX_LLD_TOPO_TYPE_PORTS == topology_type)",
+   "replace": "(ZBX_LLD_TOPO_TYPE_PORTS == topology_type || ZBX_LLD_TOPO_TYPE_LAG == topology_type))",
+   "expect": "the {#SNMPINDEX} fallback for {#IFINDEX} differs"
+  },
+  {
+   "name": "SNMPINDEX fallback: the macro of the server is another one",
+   "kind": "SNMPINDEX fallback",
+   "file": "c",
+   "search": "#define ZBX_LLD_TOPO_SNMPINDEX_MACRO\t\"{#SNMPINDEX}\"",
+   "replace": "#define ZBX_LLD_TOPO_SNMPINDEX_MACRO\t\"{#SNMPIDX}\"",
+   "expect": "the {#SNMPINDEX} macro differs"
+  }
+ ]
+}
