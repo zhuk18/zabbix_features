@@ -684,9 +684,40 @@ const view = new class {
 				return;
 			}
 			const answer = await post('topology.manual.accept', {edge_id});
-			// The discovered link is decided by a full ingest from the stored snapshots (a superseded one is revived): the server starts it as the
-			// system process after the delete (and after any run already in progress); this page only waits for it and reloads.
-			await this.waitSystemIngest(answer);
+			// The server deleted the manual link and ran a partial run of the reporters in the same request (model §9.6, FR-C O-3): the graph shows the result at once.
+			await this.showAcceptResult(answer);
+		}
+	}
+
+	// FR-C O-3: after Accept discovery the graph is loaded again (the manual link, its badge and its ghost lines are gone; the new or the revived link is drawn and selected), and a
+	// result `none` is told in a message with its reason and "A run is requested" (the full run that the server requested decides what the partial run could not).
+	async showAcceptResult(answer) {
+		const results = answer?.result ?? [];
+		const reason_text = {
+			ambiguous: <?= json_encode(_('several neighbors on the port')) ?>,
+			conflict: <?= json_encode(_('the far port has another link')) ?>,
+			port_limit: <?= json_encode(_('the port has more neighbors than the limit')) ?>,
+			local_port_unresolved: <?= json_encode(_('the local port is not known')) ?>,
+			partial_run_failed: <?= json_encode(_('the reconciliation of the reporters failed')) ?>
+		};
+		const made = results.map(result => result.newlinkid).filter(id => id !== null && id !== undefined);
+		await this.loadDevices({reselect_edge: made.length ? made[0] : null});
+		const lines = [];
+		results.forEach(result => (result.links ?? []).filter(link => link.status === 'none').forEach(link => {
+			const why = reason_text[link.reason] ?? link.reason ?? '';
+			const blocking = link.blocking_linkid ? ` (${<?= json_encode(_('link')) ?>} ${link.blocking_linkid})` : '';
+			lines.push(`${link.hidden_name ?? ''}: ${why}${blocking}`.trim());
+		}));
+		if (answer?.partial_run && answer.partial_run.ok === false && answer.partial_run.error) {
+			lines.push(answer.partial_run.error);
+		}
+		if (answer?.run) {
+			this.requested_here = true;
+			lines.push(<?= json_encode(_('A run is requested.')) ?>);
+			this.pollIngestStatus();
+		}
+		if (lines.length) {
+			alert(lines.join('\n'));
 		}
 	}
 
