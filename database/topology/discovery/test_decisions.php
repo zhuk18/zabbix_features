@@ -719,4 +719,23 @@ $fp = $stable($pdo);
 run_ingest($dsn, $user, $password);
 check($stable($pdo) === $fp, 'a second run changes nothing (ids and values)');
 
+// ============================================================================================================
+echo "\n=== 15: the manual:<uuid> record stays when the manual Device gets a hardware ID (model 2.133 §9.7; task 145; D9 item 3) ===\n";
+reset_all($pdo);
+$m1 = CTopologyPrototype::createDevice(['name' => 'man1', 'device_class' => 'router'], '1');
+$m2 = CTopologyPrototype::createDevice(['name' => 'man2', 'device_class' => 'router'], '1');
+$id1 = (int) ($m1['id'] ?? $m1['deviceid'] ?? array_values($m1)[0]);
+$id2 = (int) ($m2['id'] ?? $m2['deviceid'] ?? array_values($m2)[0]);
+CTopologyPrototype::mergeDevices((string) $id1, (string) $id2, 'Admin');
+$records_before = records($pdo, 'merge');
+check(count($records_before) === 1 && str_starts_with($records_before[0]['key_a'], 'manual:') && str_starts_with((string) $records_before[0]['key_b'], 'manual:'), 'a merge of two manual Devices writes a record that names them by manual:<uuid>', $records_before);
+$manual_key = $records_before[0]['key_a'];
+CTopologyPrototype::updateDevice((string) $id1, ['name' => 'man1', 'device_class' => 'router', 'chassis_id' => 'ee:00:00:00:00:77'], '1');
+$keys = array_keys(keys_of($pdo, $id1));
+check(in_array($manual_key, $keys, true) && in_array('chassis:mac:ee:00:00:00:00:77', $keys, true), 'the Device has both keys: manual:<uuid> and the new hardware ID', $keys);
+check(records($pdo, 'merge') === $records_before, 'the record is not rewritten (the same keys, the same time)', [records($pdo, 'merge'), $records_before]);
+$r = run_ingest($dsn, $user, $password);
+check(records($pdo, 'merge') === $records_before && ($r['summary']['decisions_not_applied'] ?? []) === [] && ($r['summary']['decisions_ambiguous'] ?? []) === [], 'a run: the record is as it was and still applies (nothing listed as not applied or ambiguous)', [$r['summary']['decisions_not_applied'] ?? null, $r['summary']['decisions_ambiguous'] ?? null]);
+check(in_array($manual_key, array_keys(keys_of($pdo, $id1)), true) && isset(keys_of($pdo, $id1)['chassis:mac:ee:00:00:00:00:77']), 'both keys are still on the Device after the run', keys_of($pdo, $id1));
+
 echo "\nAll decision checks passed ({$checks}).\n";
