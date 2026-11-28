@@ -121,15 +121,17 @@ function ingest_stage(string $to): void {
 }
 
 function write_status(array $status): void {
-	global $lock_pdo, $run_owner;
+	global $lock_pdo, $run_owner, $zabbix_host_filter;
 
 	$status['run_id'] = INGEST_RUN_ID;
 	$status['started_by'] = INGEST_STARTED_BY;
 	// the run row, for the run that holds the lock: the final status also frees the lock
 	if ($run_owner !== null && $lock_pdo !== null) {
 		try {
-			TopologyRunRow::write($lock_pdo, $run_owner, (string) $status['status'], (int) ($status['finished_at'] ?? 0), $status['error'] ?? null,
-				$status['summary'] === null ? null : json_encode($status['summary'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+			if (!$zabbix_host_filter) {      // a partial run is not the last run of the page (§6.1, §12.7): the run row keeps the last full run
+				TopologyRunRow::write($lock_pdo, $run_owner, (string) $status['status'], (int) ($status['finished_at'] ?? 0), $status['error'] ?? null,
+					$status['summary'] === null ? null : json_encode($status['summary'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+			}
 			if ($status['status'] !== 'running') {
 				TopologyRunRow::release($lock_pdo, $run_owner);
 				$run_owner = null;
@@ -254,7 +256,8 @@ $owner_token = (gethostname() ?: 'host').':'.getmypid().':'.INGEST_RUN_ID;
 // A run takes the request it was started for (--if-requested), and a full run takes a waiting request too: it does what the request asks. A partial run does not (it is not the full run).
 // who started the run: the user whose request this run takes, else the caller (the CLI)
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
-if (!TopologyRunRow::lock($lock_pdo, $owner_token, time(), [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter)) {
+// A partial run (model §6.1 "Partial run", 2.132) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
+if (!TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter)) {
 	$message = 'Ingest already running (the run lock is held) — exiting rather than running concurrently or '.
 		'blocking. Try again once the in-progress run finishes.';
 	if (isset($options['if-requested'])) {

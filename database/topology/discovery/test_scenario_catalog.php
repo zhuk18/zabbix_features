@@ -378,6 +378,7 @@ function h_ingest(string $label, array $only_hosts = []): array {
 		echo "--- ingest '{$label}' (exit {$r['code']}) ---\n".$r['out'].$r['err'];
 	}
 	$H['last_summary'] = $r['summary'];
+	$H['partial_pending'] = $only_hosts !== [];      // a partial run deletes no observation (§7.3, §6.1 "Partial run"): the next full run does
 	$state = h_state();
 	$H['steps'][] = ['step' => $label, 'devices' => count($state['devices']), 'links' => $state['links'], 'obs' => $state['obs']];
 	return $r['summary'];
@@ -631,6 +632,12 @@ function h_pinned(array $rows): array {
 
 function h_idempotent(): array {
 	global $dsn, $user, $password, $pdo, $H;
+	if (!empty($H['partial_pending'])) {
+		// a partial run leaves the observations that its snapshot no longer has (§7.3: it deletes nothing): the first full run after it removes them, once; the 3 repeats start from there
+		run_ingest($dsn, $user, $password, [], $H['order'] === 'reverse' ? implode(',', array_reverse(array_column($H['reps'], 'id'))) : null);
+		$H['partial_pending'] = false;
+		h_note('the last run was a partial run: one full run settled what only a full run deletes (observations, §7.3) before the 3 repeats');
+	}
 	$before = h_rows();
 	$rows = [];
 	for ($i = 1; $i <= 3; $i++) {

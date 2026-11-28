@@ -158,7 +158,8 @@ class IngestLinks {
 	//
 	// Before that, pre-spec data with two active discovered links on one port is cleaned up once (legacy).
 	// ============================================================================================================
-	public function resolveLinks(array $candidates, array $neighbor_snapshots, bool $replacement_enabled, array $frozen_edges = []): void {
+	// $full_run: false for a partial run (model §6.1 "Partial run", 2.132): it never supersedes a link (§8.4), never runs the legacy cleanup (§8.6) and never deletes observations (§7.3).
+	public function resolveLinks(array $candidates, array $neighbor_snapshots, bool $full_run, array $frozen_edges = []): void {
 		$pdo = $this->run->pdo;
 		$snap_classify_candidates = [$this->run->farport, 'classifyCandidates'];
 		$snap_link = [$this, 'link'];
@@ -382,7 +383,7 @@ class IngestLinks {
 		// 3. Legacy data: pre-spec ingest let a cable move leave two active discovered links on one port. Keep one per
 		//    port, once, whether or not a candidate arrives for that port. A partial run cannot see every reporter, so it
 		//    leaves the data alone (topology-1-model.md "Runs": partial runs).
-		if ($replacement_enabled) {
+		if ($full_run) {
 			$active_on = static function (int $port) use (&$links, &$by_port, $is_active_discovered): array {
 				$out = [];
 				foreach ($by_port[$port] ?? [] as $lid) {
@@ -675,7 +676,7 @@ class IngestLinks {
 				}
 			}
 			$supported = isset($frozen_keys[$link['key']]) || !empty($rules_of[$link['key']]);
-			if (!$supported && $replacement_enabled) {
+			if (!$supported && $full_run) {
 				$linked_ambiguous_supersede[$link['key']] = min($linked_ambiguous_supersede[$link['key']] ?? PHP_INT_MAX, $newest);
 			}
 		}
@@ -716,7 +717,7 @@ class IngestLinks {
 				}
 				// A run scoped with --zabbix-host sees only some reporters: it cannot know that nothing else
 				// supports an existing link, so it never replaces one (the old, conservative behaviour).
-				if ($kind === 'link' && !$replacement_enabled) {
+				if ($kind === 'link' && !$full_run) {
 					$ok = false;
 				}
 			}
@@ -1000,7 +1001,8 @@ class IngestLinks {
 				$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']));
 			$summary['observations'][$outcome]++;
 		}
-		foreach ($neighbor_snapshots as $itemid => $snapshot) {
+		// a partial run deletes nothing (§7.3, §6.1 "Partial run"): the observations that the rule's snapshot no longer has go with the next full run
+		foreach ($full_run ? $neighbor_snapshots : [] as $itemid => $snapshot) {
 			ingest_tick('closing: stale observations of a rule');
 			$all = $pdo->prepare('SELECT id FROM topo_observations WHERE itemid = ?');
 			$all->execute([$itemid]);
