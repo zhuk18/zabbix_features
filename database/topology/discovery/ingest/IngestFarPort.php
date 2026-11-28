@@ -313,7 +313,7 @@ class IngestFarPort {
 				}
 
 				$hint = [];
-				$observation = $pdo->prepare('SELECT remote_attrs FROM topo_observations WHERE local_port_id = ? AND device_id = ?'.
+				$observation = $pdo->prepare('SELECT remote_attrs FROM topo_observations WHERE local_port_id = ? AND device_id = ? AND outcome <> \'old_snapshot\''.
 					' ORDER BY last_seen DESC, id DESC LIMIT 1');
 				$observation->execute([$other, $device_id]);
 				if (($raw = $observation->fetchColumn()) !== false) {

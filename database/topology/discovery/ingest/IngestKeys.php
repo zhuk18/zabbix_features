@@ -212,7 +212,7 @@ class IngestKeys {
 				$sysname_keys[(int) $row['device_id']] ??= (int) $m[1];       // the newest key first
 			}
 		}
-		$latest_port = $pdo->prepare('SELECT local_port_id FROM topo_observations WHERE device_id = ? AND local_port_id IS NOT NULL ORDER BY last_seen DESC, id DESC LIMIT 1');
+		$latest_port = $pdo->prepare('SELECT local_port_id FROM topo_observations WHERE device_id = ? AND local_port_id IS NOT NULL AND outcome <> \'old_snapshot\' ORDER BY last_seen DESC, id DESC LIMIT 1');
 		foreach ($pdo->query("SELECT d.id, d.attrs FROM topo_nodes d WHERE d.type = 'device' AND d.represented_by_node_id IS NULL".
 				" AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id AND k.kind IN ('chassis', 'cdp'))")->fetchAll(PDO::FETCH_ASSOC) as $device) {
 			$attrs = json_decode($device['attrs'], true) ?: [];
@@ -253,7 +253,7 @@ class IngestKeys {
 				$segment = $segment_of($device['host_ref']);
 			}
 			else {
-				$latest = $pdo->prepare('SELECT i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id = ?'.
+				$latest = $pdo->prepare('SELECT i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id = ? AND o.outcome <> \'old_snapshot\''.
 					' ORDER BY o.last_seen DESC, o.id DESC LIMIT 1');
 				$latest->execute([$device['id']]);
 				if (($hostid = $latest->fetchColumn()) !== false) {

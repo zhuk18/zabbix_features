@@ -30,6 +30,8 @@ function check(bool $condition, string $description): void {
 	echo "  ok: {$description}\n";
 }
 
+require_once __DIR__.'/../topology_json.inc.php';
+
 $args = array_slice($argv, 1);
 $first_pass_only = in_array('--first-pass', $args, true);
 $args = array_values(array_filter($args, static fn (string $a): bool => $a !== '--first-pass'));
@@ -1019,5 +1021,56 @@ check($bad === 0, 'every one of the 1200 Devices lists its twin with reason same
 $fp = fingerprint($pdo);
 $r = run_ingest($dsn, $user, $password);
 check(fingerprint($pdo) === $fp && ($r['summary']['duplicate_candidates']['new'] ?? -1) === 0 && ($r['summary']['duplicate_candidates']['pairs'] ?? -1) === 600, 'a second run: nothing written, no new pair, 600 pairs');
+
+/** New rows and clock for a rule that has a snapshot; the observations stay (REPLACE INTO items of snapshot() would delete them by the foreign key). */
+function resnap(PDO $pdo, int $itemid, int $clock, array $rows): void {
+	$json = json_encode($rows, JSON_THROW_ON_ERROR);
+	$pdo->prepare('UPDATE topo_lld_snapshot SET clock = ?, rows_hash = ?, rows_json = ?, rows_total = ?, rows_valid = ? WHERE itemid = ?')
+		->execute([$clock, hash('sha256', $json), $json, count($rows), count($rows), $itemid]);
+}
+
+echo "\n=== old snapshot (2.128): an observation of an old snapshot keeps its Device and decides nothing: no same_address candidate ===\n";
+reset_all($pdo);
+setup_r($pdo, $R);
+run_ingest($dsn, $user, $password);
+$A = device($pdo, $X, null, 'N');
+$B = device($pdo, $LY, null, 'N2');
+snapshot($pdo, 1002, 101, 2, CLOCK + 50, [nbr_row($R, 'N', $X, '10.5.5.1'), nbr_row($R, 'N2', $LY, '10.5.5.2')]);
+run_ingest($dsn, $user, $password);
+check(candidates($pdo, $A) === [] && candidates($pdo, $B) === [] && (int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE device_id IN (?, ?) AND outcome <> 'old_snapshot'", [$A, $B]) === 2,
+	'two Devices, two addresses: no candidate; both observations name their Device');
+// the rule stops answering: its snapshot is old, and its rows (now with one address) keep the two Devices
+resnap($pdo, 1002, time() - 3 * 604800, [nbr_row($R, 'N', $X, $IP), nbr_row($R, 'N2', $LY, $IP)]);
+run_ingest($dsn, $user, $password);
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE outcome = 'old_snapshot' AND device_id IN (?, ?)", [$A, $B]) === 2, 'the rule is old: its two observations are old_snapshot and keep their Devices');
+check(candidates($pdo, $A) === [] && candidates($pdo, $B) === [] && exists($pdo, $A) && exists($pdo, $B), 'two old observations with the same address give no same_address candidate and no merge');
+$fp = fingerprint($pdo);
+run_ingest($dsn, $user, $password);
+check(fingerprint($pdo) === $fp, 'a second run changes nothing');
+// the reporter answers again with the same address: now the candidate is made (the control: the rows count when they are current)
+resnap($pdo, 1002, CLOCK + 60, [nbr_row($R, 'N', $X, $IP), nbr_row($R, 'N2', $LY, $IP)]);
+run_ingest($dsn, $user, $password);
+check(candidates($pdo, $A) === [['device_id' => $B, 'reason' => 'same_address', 'key' => 'address', 'value' => $IP]], 'control: the same rows of a current snapshot make the candidate');
+
+echo "\n=== old snapshot (2.128): an old observation is no input of the match of a keyless claim (§6.7.1) ===\n";
+$run_case = static function (bool $old) use ($pdo, $dsn, $user, $password, $R): array {
+	reset_all($pdo);
+	setup_r($pdo, $R);
+	snapshot($pdo, 1002, 101, 2, CLOCK + 50, [nbr_row($R, 'KeylessOne', null, '10.7.7.1')]);
+	run_ingest($dsn, $user, $password);
+	$k = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::text('attrs', '$.sysname')." = 'KeylessOne'");
+	// the rule 1002 now says the same Device has the address 10.7.7.9 (old or current), and a second rule claims 10.7.7.9 under another name on the same port
+	resnap($pdo, 1002, $old ? time() - 3 * 604800 : CLOCK + 60, [nbr_row($R, 'KeylessOne', null, '10.7.7.1') + ['rem_man_addrs' => 'lldp:1.4.10.7.7.9']]);
+	run_ingest($dsn, $user, $password);      // the rule 1002 is old now, and the observation of the run before is replaced by its old_snapshot row
+	snapshot($pdo, 1003, 101, 2, CLOCK + 60, [nbr_row($R, '', null, '10.7.7.9', 'Gi0/1', 'cdp')]);
+	run_ingest($dsn, $user, $password);
+	return [$k, (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::text('attrs', '$.sysname')." IN ('KeylessOne', '')"),
+		(int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE itemid = 1002 AND outcome = 'old_snapshot' AND device_id = ?", [$k])];
+};
+[$k_old, $devices_old, $kept_old] = $run_case(true);
+check($kept_old === 1, 'the old observation keeps its keyless Device', [$k_old, $kept_old]);
+check($devices_old === 2, 'the address of an old observation does not match a new claim of another name on the port: two Devices', $devices_old);
+[, $devices_current] = $run_case(false);
+check($devices_current === 1, 'control: the same address in a current observation does match: one Device', $devices_current);
 
 echo "\nAll duplicate candidate checks passed.\n";

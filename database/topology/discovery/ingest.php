@@ -985,7 +985,7 @@ if (!$zabbix_host_filter) {
 	// of a failed reporter are the ones of its last good snapshot.
 	$by_address = [];      // "segment|address" => [device id => true]
 	$device_segments = []; // device id => [segment => true]: where the Device is seen from (its observations, its own host, the port it is scoped to)
-	foreach ($pdo->query('SELECT o.device_id, o.remote_attrs, i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id IS NOT NULL')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+	foreach ($pdo->query('SELECT o.device_id, o.remote_attrs, i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id IS NOT NULL AND o.outcome <> \'old_snapshot\'')->fetchAll(PDO::FETCH_ASSOC) as $row) {
 		ingest_tick('closing: duplicate candidates');
 		$device_segments[(int) $row['device_id']][$segment_of($row['hostid'])] = true;
 		foreach (CTopologyAddress::claimAddresses(json_decode((string) $row['remote_attrs'], true) ?: []) as $address) {

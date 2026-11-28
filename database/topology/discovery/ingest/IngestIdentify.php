@@ -247,7 +247,7 @@ class IngestIdentify {
 		}
 		if ($known) {
 			foreach ($pdo->query("SELECT o.device_id, o.remote_attrs FROM topo_observations o JOIN topo_nodes d ON d.id = o.device_id AND d.type = 'device'".
-					" AND d.represented_by_node_id IS NULL WHERE NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id AND k.kind = 'chassis')")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+					" AND d.represented_by_node_id IS NULL WHERE o.outcome <> 'old_snapshot' AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id AND k.kind = 'chassis')")->fetchAll(PDO::FETCH_ASSOC) as $row) {
 				if (isset($known[(int) $row['device_id']])) {
 					foreach (CTopologyAddress::claimAddresses(json_decode((string) $row['remote_attrs'], true) ?: []) as $address) {
 						foreach ($known[(int) $row['device_id']] as $port) {
