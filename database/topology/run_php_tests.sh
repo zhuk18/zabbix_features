@@ -343,6 +343,7 @@ else
 		page_test "page: the badge of a contradicted link opens the line menu" /tmp/topo_t_badge.log python3 "$here/ui_check_040/badge_check.py"
 		page_test "page: a real contradiction: badges, Keep manual, Accept discovery by real clicks (C-020, C-205)" /tmp/topo_t_contra.log python3 "$here/ui_check_040/contradiction_click_check.py"
 		page_test "page: rows_chassis_invalid in Needs attention of the last run view (2.112)" /tmp/topo_t_chassis.log python3 "$here/ui_check_040/chassis_invalid_check.py"
+		page_test "page: a Junction of old data is stale (2.128)" /tmp/topo_t_stale_junction.log python3 "$here/ui_check_040/stale_junction_check.py"
 		page_test "page: a click on a group node unfolds it in 500 ms with no task over 200 ms, once (states after Reset)" /tmp/topo_t_unfold_time.log python3 "$here/ui_check_040/unfold_time_check.py"
 		page_test "page: Last run, part Snapshots (the states fresh, old, not_used, none, the ignored value; the API and the page, own host)" /tmp/topo_t_snapshots.log python3 "$here/ui_check_040/snapshots_check.py"
 		# the row contract on the server and on the frontend side, the same table (task 128 part 1, model §5.2): trapper rules, zabbix_sender, snapshots.get and the info text; CTopologyType::checkRows
