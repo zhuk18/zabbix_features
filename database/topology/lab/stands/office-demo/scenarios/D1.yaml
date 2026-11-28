@@ -92,4 +92,22 @@ steps:
       - {link: [SW16-09-ACC-2530-48G:48, SW18-09-ACC-2530-48G:44], state: active, type: physical_link, ports_differ: true}
       - {link: [SW16-09-ACC-2530-48G:48, SW18-09-ACC-2530-48G:40], state: absent}
       - {observation: {reporter: SW16-09-ACC-2530-48G, port: "48", remote: SW18-09-ACC-2530-48G}, outcome: applied}
-
+  - id: 9
+    note: SW17 stops answering; its snapshot is old, its port 16 has three Devices behind it (model 2.128 12.6 "Old snapshot")
+    faults: {SW17-09-ACC-2530-48G: unreachable}
+    delay: 190
+    poll_all: true
+    assert:
+      - observation: {reporter: SW17-09-ACC-2530-48G, port: "16", remote: {chassis: "DEMO-PC1"}}
+        outcome: old_snapshot
+      # the observations keep their Devices: the junction stays and is stale (the other junction, SW18 port 6, is current)
+      - junction: {port: "SW17-09-ACC-2530-48G:16", devices: [DEMO-PC1, DEMO-PC2, DEMO-PRN1], stale: true}
+      - status: {field: devices_created, equals: 0}
+  - id: 10
+    note: SW17 answers again
+    poll_all: true
+    assert:
+      - observation: {reporter: SW17-09-ACC-2530-48G, port: "16", remote: {chassis: "DEMO-PC1"}}
+        outcome: ambiguous
+      - junction: {port: "SW17-09-ACC-2530-48G:16", devices: [DEMO-PC1, DEMO-PC2, DEMO-PRN1], stale: false}
+      - status: {field: devices_created, equals: 0}

@@ -318,7 +318,11 @@ def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
         if not found:
             return Result('junction', a, 'fail', 'no Junction on %s; the page draws: %s' % (r['port'], [(j['device'], j['port']) for j in derived().get('junctions', [])]))
         got = sorted(found[0]['devices'])
-        return Result('junction', a, 'pass' if got == want else 'fail', '' if got == want else 'Junction on %s has %s, expected %s' % (r['port'], got, want))
+        if got != want:
+            return Result('junction', a, 'fail', 'Junction on %s has %s, expected %s' % (r['port'], got, want))
+        if 'stale' in r and bool(found[0].get('stale')) != bool(r['stale']):      # 2.128: a Junction of old data is stale
+            return Result('junction', a, 'fail', 'Junction on %s is %s, expected %s' % (r['port'], 'stale' if found[0].get('stale') else 'current', 'stale' if r['stale'] else 'current'))
+        return Result('junction', a, 'pass')
     if 'badge' in a:
         r = a['badge']
         present = r['node'] in derived()['badges']

@@ -133,7 +133,7 @@ try {
 	// §12.6 (task 104): the Junction projections the page draws, by the names of the reporter Device, its Port and the Devices behind it
 	$junctions = [];
 	foreach (CTopologyPrototype::getJunctions(null) as $junction) {
-		$junctions[] = ['device' => $junction['device_name'], 'port' => $junction['port_name'], 'devices' => array_column($junction['devices'], 'name'), 'port_id' => $junction['port_id']];
+		$junctions[] = ['device' => $junction['device_name'], 'port' => $junction['port_name'], 'devices' => array_column($junction['devices'], 'name'), 'port_id' => $junction['port_id'], 'stale' => (bool) ($junction['stale'] ?? false)];
 	}
 
 	// 2.36 (§12.2, task 115): the class and the bits of each Device that the view gives (getDevices(): own capabilities of a reporter first, else the neighbors' union)

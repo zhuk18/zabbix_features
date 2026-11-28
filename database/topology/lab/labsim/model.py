@@ -362,7 +362,7 @@ ASSERTION_FORMS = {
     'observation_count': (set(), {'outcome', 'edge', 'equals'}),
     'contradiction': (set(), {'link', 'hidden_neighbors'}),
     'badge': (set(), {'node', 'present'}),
-    'junction': (set(), {'port', 'devices', 'present'}),          # 2.27: the Junction projection of model 12.6 on a reporter Port, by the names of the Devices behind it
+    'junction': (set(), {'port', 'devices', 'present', 'stale'}),          # 2.27: the Junction projection of model 12.6 on a reporter Port, by the names of the Devices behind it
     'link_items': (set(), {'link'}),
     'link_load': (set(), {'link', 'percent', 'tolerance'}),
     'link_severity': (set(), {'link', 'present'}),
