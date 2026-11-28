@@ -2632,6 +2632,128 @@ class CTopologyPrototype {
 	}
 
 	/**
+	 * Accept discovery for one or several manual links, with the result at once (topology-1-model.md §9.6, 2.131; FR-C O-3). Runs under the run lock of the caller (CTopologyRun::guard):
+	 *  1. deletes each manual link M (acceptDiscovery(): the same code path as before);
+	 *  2. one partial run (§6.1 "Partial run") of the reporters of the ends of all the M and of their hidden neighbors (the reporters of the shadowing observations), as `ingest.php --zabbix-host`
+	 *     under the lock that the caller holds;
+	 *  3. the answer for each M, from the observations after the partial run: `made` (a new link), `revived` (a link that was there before, with its old id), or `none` with the reason (the
+	 *     outcome of the observation: ambiguous, conflict with the blocking link, port_limit, ...). A manual link with several hidden neighbors has one entry for each in `links`; its status is
+	 *     `none` when no entry made a link, `revived` when every link was revived, else `made`. When some entry is `none` a full run is requested (§6.1): `run` says so.
+	 * Every manual link is checked before the first is deleted: one that is not contradicted refuses the whole call. M stays deleted whatever the result: the operator said that the data is right.
+	 *
+	 * @param string[] $edge_ids
+	 *
+	 * @return array  ['linkids' => [], 'result' => [['linkid', 'status', 'newlinkid', 'reason', 'blocking_linkid', 'links' => [...]]], 'run' => ['status', 'requested_at'] (only when requested),
+	 *                'partial_run' => ['ok', 'seconds', 'error']]
+	 */
+	public static function acceptDiscoveryNow(array $edge_ids): array {
+		$edge_ids = array_values(array_unique(array_map('strval', $edge_ids)));
+		$owner = CTopologyRun::owner();
+		if ($owner === null) {
+			throw new Exception('Accept discovery runs under the run lock.');
+		}
+
+		// check all, and take what the answer needs, before the first deletion
+		$entries = [];
+		$device_ids = [];
+		foreach ($edge_ids as $edge_id) {
+			self::getManualLink($edge_id);
+			$entry = self::getContradictionOf($edge_id);
+			if ($entry === null || !$entry['contradicted']) {
+				throw new Exception('This manual link is not contradicted by discovery.');
+			}
+			$entries[$edge_id] = $entry;
+			foreach ([$entry['device_a'], $entry['device_b']] as $device_id) {
+				if ($device_id !== null) {
+					$device_ids[$device_id] = true;
+				}
+			}
+		}
+
+		$hostids = [];
+		if ($device_ids) {
+			$cursor = DBselect('SELECT DISTINCT i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid JOIN topo_nodes port ON port.id=o.local_port_id'.
+				' WHERE '.dbConditionId('port.device_id', array_keys($device_ids)));
+			while ($row = DBfetch($cursor, false)) {
+				$hostids[$row['hostid']] = true;
+			}
+		}
+		$before = [];
+		foreach ($entries as $edge_id => $entry) {
+			foreach ($entry['shadows'] as $i => $shadow) {
+				$hostids[$shadow['reporter']['hostid']] = true;
+				$before[$edge_id][$i] = $shadow['local_port_id'] !== null && $shadow['remote_device_id'] !== null
+					? self::getEdgeIdsAtPair((string) $shadow['local_port_id'], (string) $shadow['remote_device_id']) : [];
+			}
+		}
+		$hosts = [];
+		if ($hostids) {
+			$cursor = DBselect('SELECT host FROM hosts WHERE '.dbConditionId('hostid', array_keys($hostids)).' AND status='.HOST_STATUS_MONITORED.' ORDER BY hostid');
+			while ($row = DBfetch($cursor, false)) {
+				$hosts[] = $row['host'];
+			}
+		}
+
+		foreach ($edge_ids as $edge_id) {
+			self::acceptDiscovery($edge_id);
+		}
+		$partial = CTopologyPartialRun::run($hosts, $owner);
+
+		$result = [];
+		$none = false;
+		foreach ($entries as $edge_id => $entry) {
+			$links = [];
+			foreach ($entry['shadows'] as $i => $shadow) {
+				$observation = DBfetch(DBselect('SELECT outcome,edge_id FROM topo_observations WHERE id='.zbx_dbstr($shadow['observation_id'])), false);
+				$outcome = $observation ? $observation['outcome'] : 'observation_gone';
+				$hidden = ['hidden_device_id' => $shadow['hidden_device_id'], 'hidden_name' => $shadow['hidden_name']];
+				if ($partial['ok'] && $observation && $outcome === 'applied' && $observation['edge_id'] !== null) {
+					$links[] = ['status' => in_array((int) $observation['edge_id'], $before[$edge_id][$i], true) ? 'revived' : 'made', 'newlinkid' => (string) $observation['edge_id'],
+						'reason' => null, 'blocking_linkid' => null] + $hidden;
+				}
+				else {
+					$none = true;
+					$links[] = ['status' => 'none', 'newlinkid' => null, 'reason' => $partial['ok'] ? $outcome : 'partial_run_failed',
+						'blocking_linkid' => $partial['ok'] && $outcome === 'conflict' && $observation['edge_id'] !== null ? (string) $observation['edge_id'] : null] + $hidden;
+				}
+			}
+			$made = array_values(array_filter($links, static fn (array $link): bool => $link['status'] !== 'none'));
+			$first_none = array_values(array_filter($links, static fn (array $link): bool => $link['status'] === 'none'))[0] ?? null;
+			$result[] = [
+				'linkid' => (string) $edge_id,
+				'status' => !$made ? 'none' : (count(array_filter($made, static fn (array $link): bool => $link['status'] === 'made')) ? 'made' : 'revived'),
+				'newlinkid' => $made ? $made[0]['newlinkid'] : null,
+				'reason' => !$made && $first_none ? $first_none['reason'] : null,
+				'blocking_linkid' => !$made && $first_none ? $first_none['blocking_linkid'] : null,
+				'links' => $links
+			];
+		}
+
+		$answer = ['linkids' => $edge_ids, 'result' => $result,
+			'partial_run' => ['ok' => $partial['ok'], 'seconds' => round($partial['seconds'], 2), 'error' => $partial['error']]];
+		if ($none) {
+			// what the partial run could not decide (a far port with another active link, several neighbors): a full run may (§6.1)
+			$answer['run'] = ['status' => 'requested', 'requested_at' => CTopologyRun::request()];
+		}
+
+		return $answer;
+	}
+
+	/** The ids of the links (physical, or device-level) between a local Port and a Device, superseded or not: what "revived" is told from "made" by. */
+	private static function getEdgeIdsAtPair(string $local_port_id, string $remote_device_id): array {
+		$remote_ports = 'SELECT id FROM topo_nodes WHERE device_id='.zbx_dbstr($remote_device_id).' AND type='.zbx_dbstr('port');
+		$ids = [];
+		$cursor = DBselect('SELECT id FROM topo_edges WHERE (type='.zbx_dbstr('physical_link').' AND ((src_id='.zbx_dbstr($local_port_id).' AND dst_id IN ('.$remote_ports.'))'.
+			' OR (dst_id='.zbx_dbstr($local_port_id).' AND src_id IN ('.$remote_ports.'))))'.
+			' OR (type='.zbx_dbstr('device_link').' AND src_id='.zbx_dbstr($local_port_id).' AND dst_id='.zbx_dbstr($remote_device_id).')');
+		while ($row = DBfetch($cursor, false)) {
+			$ids[] = (int) $row['id'];
+		}
+
+		return $ids;
+	}
+
+	/**
 	 * Keep manual: acknowledge one hidden neighbor Device. Idempotent: the first entry for a Device is kept.
 	 */
 	public static function keepManual(string $edge_id, string $device_id, string $username): void {

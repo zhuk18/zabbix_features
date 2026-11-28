@@ -111,6 +111,11 @@ class CTopologyRun {
 		return false;
 	}
 
+	/** The owner token of the lock this request holds (null: none): the partial run of an action runs under it (`ingest.php --lock-owner`). */
+	public static function owner(): ?string {
+		return self::$held;
+	}
+
 	public static function release(): void {
 		if (self::$held !== null) {
 			DBexecute('UPDATE topo_run SET owner='.zbx_dbstr('').' WHERE id=1 AND owner='.zbx_dbstr(self::$held));

@@ -35,7 +35,7 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'zabbix-host:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'zabbix-host:', 'lock-owner:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
@@ -121,7 +121,7 @@ function ingest_stage(string $to): void {
 }
 
 function write_status(array $status): void {
-	global $lock_pdo, $run_owner, $zabbix_host_filter;
+	global $lock_pdo, $run_owner, $zabbix_host_filter, $inherited_lock;
 
 	$status['run_id'] = INGEST_RUN_ID;
 	$status['started_by'] = INGEST_STARTED_BY;
@@ -133,7 +133,9 @@ function write_status(array $status): void {
 					$status['summary'] === null ? null : json_encode($status['summary'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
 			}
 			if ($status['status'] !== 'running') {
-				TopologyRunRow::release($lock_pdo, $run_owner);
+				if (!$inherited_lock) {      // the lock of an action is freed by the action
+					TopologyRunRow::release($lock_pdo, $run_owner);
+				}
 				$run_owner = null;
 			}
 		}
@@ -253,11 +255,24 @@ if (isset($options['if-requested']) && !TopologyRunRow::requested($lock_pdo)) {
 	exit(0);
 }
 $owner_token = (gethostname() ?: 'host').':'.getmypid().':'.INGEST_RUN_ID;
+// --lock-owner <token> (Accept discovery, model §9.6 2.131): the partial run of an operator action runs under the lock that the action holds (the token is its owner), so no other run starts between the
+// deletion of the manual link and the partial run. The run takes no lock and gives none back; the action frees it. Only with --zabbix-host: a full run is never started this way.
+$inherited_lock = false;
+if (isset($options['lock-owner'])) {
+	if (!$zabbix_host_filter) {
+		fail('--lock-owner is only for a partial run (--zabbix-host).');
+	}
+	if (TopologyRunRow::owner($lock_pdo) !== (string) $options['lock-owner']) {
+		fail('The run lock is not held by the owner that --lock-owner names.');
+	}
+	$owner_token = (string) $options['lock-owner'];
+	$inherited_lock = true;
+}
 // A run takes the request it was started for (--if-requested), and a full run takes a waiting request too: it does what the request asks. A partial run does not (it is not the full run).
 // who started the run: the user whose request this run takes, else the caller (the CLI)
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
 // A partial run (model §6.1 "Partial run", 2.132) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
-if (!TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter)) {
+if (!$inherited_lock && !TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter)) {
 	$message = 'Ingest already running (the run lock is held) — exiting rather than running concurrently or '.
 		'blocking. Try again once the in-progress run finishes.';
 	if (isset($options['if-requested'])) {

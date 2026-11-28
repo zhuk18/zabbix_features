@@ -52,7 +52,7 @@ areas_of() {
 		*test_bind_interface*|*"Bind to interface"*|*bind_check*) a="bind" ;;
 		*test_manual_device*|*manual_device_check*|*"manual Device"*) a="manual" ;;
 		*test_junction*|*"Junction projection"*|*junction_check*) a="junction" ;;
-		*test_closing_ticks*|*test_topology_type_form*|*test_contract_tables*|*test_partial_run*|*test_json_conditions*|*test_scenario_catalog*|*test_snapshot_ingest*|*test_ingest_lock*|*test_stable_ingest*|*test_ingest_identity*|*test_old_snapshot*|*test_run_*|*test_two_ports_rules*|*test_port_*|*test_far_*|*test_claim_key*|*test_linked_port_claims*|*test_steps*|*test_device_row*|*test_allowed_age*|*test_pseudo_port_index*|*test_remote_attrs_cap*|*test_manual_link_busy_port*) a="ingest" ;;
+		*test_closing_ticks*|*test_topology_type_form*|*test_contract_tables*|*test_partial_run*|*test_json_conditions*|*test_scenario_catalog*|*test_snapshot_ingest*|*test_ingest_lock*|*test_stable_ingest*|*test_ingest_identity*|*test_old_snapshot*|*test_run_*|*test_two_ports_rules*|*test_port_*|*test_far_*|*test_claim_key*|*test_linked_port_claims*|*test_steps*|*test_device_row*|*test_allowed_age*|*test_pseudo_port_index*|*test_remote_attrs_cap*|*test_manual_link_busy_port*|*test_accept_discovery*) a="ingest" ;;
 		*test_device_link*|*test_link_replacement*|*test_manual_contradiction*|*test_contradiction_rule*|*test_topology_model*) a="links" ;;
 		*test_identity*|*test_shared_identifier*|*test_cdp_device_key*|*test_chassis_subtypes*|*test_normalization*|*test_duplicate_candidates*|*test_addresses*|*test_device_last_seen*|*test_decision*|*test_device_class*) a="identity" ;;
 		*step_golden*|*test_generated*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*) a="native" ;;
@@ -190,6 +190,11 @@ fi
 if selected discovery/test_manual_link_busy_port.php; then
 	fresh topo_t_busy_port
 	php_test topo_t_busy_port discovery/test_manual_link_busy_port.php name
+fi
+
+if selected discovery/test_accept_discovery.php; then      # task 142 part 3: Accept discovery with the partial run in the request (CTopologyPartialRun)
+	fresh topo_t_accept
+	php_test topo_t_accept discovery/test_accept_discovery.php name
 fi
 
 # ---- 2. PHP tests without a database ----

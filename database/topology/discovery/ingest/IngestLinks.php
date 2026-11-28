@@ -914,8 +914,10 @@ class IngestLinks {
 				// claim (support at least as recent), or the winner that superseded this claim's own link.
 				$holding = [];
 				foreach (array_merge(array_keys($blockers[$key]), $superseded_by[$key] ?? []) as $entity_key) {
+					// a partial run never replaces a link (§6.1): every active link that touches the port of the claim keeps it, so it is the link that the observation points at
 					if (isset($after[$entity_key]) && ($held($entity_key, $key)
-							|| in_array($entity_key, $superseded_by[$key] ?? [], true))) {
+							|| in_array($entity_key, $superseded_by[$key] ?? [], true)
+							|| (!$full_run && ($blockers[$key][$entity_key] ?? '') === 'link'))) {
 						$holding[] = $after[$entity_key];
 					}
 				}

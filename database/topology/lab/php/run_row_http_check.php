@@ -7,7 +7,7 @@ require_once __DIR__.'/../../topology_json.inc.php';
 /**
  * run_row_http_check.php — task 087, topology-1-model.md 2.65 §6.1, §6.11, §11 on the real frontend, over HTTP: the UI only requests a run (POST topology.ingest.run), the CLI executes it
  * (`ingest.php --if-requested`); the status comes from the run row (`requested`, `executor_missing`); an operator write action waits for the run lock up to 5 seconds and is then refused with
- * "A reconciliation is in progress. Try again."; "accept discovery" records a request and the change applies at the next CLI run.
+ * "A reconciliation is in progress. Try again."; "accept discovery" (task 142, model §9.6 2.131) deletes the manual link and runs a partial run in the request: the result at once.
  *
  * Needs the office stand data (R1) in the database, a Super admin in the environment (ZBX_UI_USER, ZBX_UI_PASSWORD; never in a file), and the database of the frontend through
  * TOPOLOGY_PDO_DSN / TOPOLOGY_PDO_USER (default: the unix socket of the lab, user zabbix). The data is left as it was found.
@@ -142,7 +142,7 @@ check(($done['success'] ?? false) === true && (int) $pdo->query('SELECT COUNT(*)
 check(row($pdo)['owner'] === '', 'the action freed the lock');
 $pdo->exec('DELETE FROM topo_nodes WHERE id = '.$ids[0]);
 
-echo "\n=== 4. accept discovery: a request, the effect at the next CLI run ===\n";
+echo "\n=== 4. accept discovery: the result at once, in the request (a partial run, task 142) ===\n";
 // a discovered link L between two real ports; a manual link M from one of its ports to a free port makes the discovered one shadowed at the next run; accepting deletes M
 $link = $pdo->query("SELECT e.id, e.src_id, e.dst_id FROM topo_edges e WHERE e.type = 'physical_link' AND ".TopologyJson::text('e.attrs', '$.discovered_via')." <> 'manual' AND ".TopologyJson::missing('e.attrs', '$.superseded_at')." ORDER BY e.id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $free = (int) $pdo->query("SELECT p.id FROM topo_nodes p WHERE p.type = 'port' AND ".TopologyJson::isFalse('p.attrs', '$.pseudo')." AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) ORDER BY p.id LIMIT 1")->fetchColumn();
@@ -154,13 +154,13 @@ cli();
 $contradicted = (int) $pdo->query("SELECT COUNT(*) FROM topo_observations WHERE edge_id = {$manual} AND outcome = 'shadowed'")->fetchColumn();
 check($contradicted >= 1, 'the next run: discovery contradicts the manual link (a shadowed observation)', $contradicted);
 $pdo->exec('UPDATE topo_run SET requested_at = 0 WHERE id = 1');
+$last_run = $pdo->query('SELECT status, started_by, run_id, summary FROM topo_run WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
 $answer = post($admin, 'topology.manual.accept', ['edge_id' => (string) $manual]);
-check(($answer['success'] ?? false) === true && ($answer['ingest'] ?? '') === 'requested' && str_contains((string) ($answer['message'] ?? ''), 'next run'), 'the answer says that the change applies at the next run', $answer);
-check((int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$manual}")->fetchColumn() === 0 && (int) row($pdo)['requested_at'] > 0, 'the manual link is deleted and a run is requested');
-$run = cli(['--if-requested']);
+check(($answer['success'] ?? false) === true && ($answer['result'][0]['status'] ?? '') === 'revived' && (string) ($answer['result'][0]['newlinkid'] ?? '') === (string) $link['id'] && !isset($answer['run']), 'the answer in the same request: `revived`, the old link id, no run requested', $answer);
+check((int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$manual}")->fetchColumn() === 0 && (int) row($pdo)['requested_at'] === 0, 'the manual link is deleted and no run is requested');
 $active = (int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$link['id']} AND ".TopologyJson::missing('attrs', '$.superseded_at')."")->fetchColumn();
-check(in_array($run['code'], [0, 3], true) && $active === 1, 'after the CLI run the discovered link is active again', [$run['code'], $active]);
-check((int) row($pdo)['requested_at'] === 0, 'the request is cleared');
+check($active === 1, 'the discovered link is active again at once, before any CLI run', $active);
+check($pdo->query('SELECT status, started_by, run_id, summary FROM topo_run WHERE id = 1')->fetch(PDO::FETCH_ASSOC) === $last_run && row($pdo)['owner'] === '', 'the run row is that of the last full run and the lock is free: a partial run is not the last run');
 
 echo "\n=== 5. reporters with new data (task 088) ===\n";
 cli();
