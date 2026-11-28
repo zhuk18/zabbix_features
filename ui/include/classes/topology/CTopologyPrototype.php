@@ -3064,11 +3064,20 @@ class CTopologyPrototype {
 			if ($natural_keep !== null && $natural_remove !== null) {
 				$held = self::deviceKeyRows($keep_id);
 				$moved = array_values(array_diff(array_merge($removed_keys, (array) ($r['merged_keys'] ?? [])), array_keys($held)));
+				// 2.133 (Separation of a merge of Devices that have only `port:` keys): the `port:` key of R is marked too, so that deleting the record lets a run give R's reporter ports back
+				// (they are in K's `scope_ports` after the merge); a key of a Device that has a chassis is a key row and is marked above
+				if (str_starts_with((string) $natural_remove, 'port:')) {
+					$moved[] = (string) $natural_remove;
+					// the claims of both Devices name the one Device in turn (the name of the last claim), so K's own name is kept for the Separation: the run gives it back when no merged key is left
+					if (!isset($k['own_name_before_merge']) && trim((string) ($k['sysname'] ?? '')) !== '') {
+						$k['own_name_before_merge'] = (string) $k['sysname'];
+					}
+				}
 				$k['merged_keys'] = array_values(array_unique(array_merge((array) ($k['merged_keys'] ?? []), $moved)));
 			}
 			// R's other attributes fill only what K has no value for
 			foreach ($r as $key => $value) {
-				if (in_array($key, ['last_seen', 'chassis_id', 'mac', 'replaced_chassis', 'duplicate_candidates', 'duplicate_dismissed', 'matched_by', 'scope_port', 'scope_ports', 'merged_keys'], true)) {
+				if (in_array($key, ['last_seen', 'chassis_id', 'mac', 'replaced_chassis', 'duplicate_candidates', 'duplicate_dismissed', 'matched_by', 'scope_port', 'scope_ports', 'merged_keys', 'own_name_before_merge'], true)) {
 					continue;
 				}
 				if (($k[$key] ?? null) === null || $k[$key] === '') {

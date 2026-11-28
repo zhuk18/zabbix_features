@@ -295,6 +295,16 @@ class IngestDecisions {
 			$keep = [];
 			$release = [];
 			foreach ($merged as $key) {
+				if (str_starts_with($key, 'port:')) {
+					// a `port:` key has no key row: it stays while a record names it, and is released when none does (2.133: with the reporter ports of R in `scope_ports`, below)
+					if (isset($this->port_class[$key])) {
+						$keep[] = $key;
+					}
+					else {
+						$release[] = $key;
+					}
+					continue;
+				}
 				$others = array_diff($this->alias[$key] ?? [], $merged);      // a key of the class that is the Device's own (not given by a record)
 				if (array_intersect($others, array_keys($held))) {
 					$keep[] = $key;
@@ -308,6 +318,35 @@ class IngestDecisions {
 			}
 			$before = $attrs;
 			$replaced = (array) ($attrs['replaced_chassis'] ?? []);
+			// 2.133 (model §6.7.8 Separation): the reporter ports that the released `port:` keys name leave `scope_ports` of the Device: a report on one of them finds no Device and makes R again
+			$scope = CTopologyAddress::scopePorts($attrs);
+			$reporter_ports = null;
+			foreach ($release as $key) {
+				if (!str_starts_with($key, 'port:') || !$scope) {
+					continue;
+				}
+				$reporter_ports ??= (function (): array {
+					$this->loadReporterPorts();
+
+					return $this->reporter_ports;
+				})();
+				$parts = explode(':', $key, 3);
+				$rest = (string) ($parts[2] ?? '');
+				foreach ($reporter_ports[(int) ($parts[1] ?? 0)] ?? [] as $port_id => $port_key) {
+					if (str_starts_with($rest, $port_key.':')) {
+						$scope = array_values(array_diff($scope, [(int) $port_id]));
+					}
+				}
+			}
+			if ($scope !== CTopologyAddress::scopePorts($attrs)) {
+				unset($attrs['scope_port']);
+				if ($scope) {
+					$attrs['scope_ports'] = array_values($scope);
+				}
+				else {
+					unset($attrs['scope_ports']);
+				}
+			}
 			foreach ($release as $key) {
 				$pdo->prepare("DELETE FROM topo_identity_keys WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $key]);
 				if (($value = CTopologyDecision::chassisOfKey($key)) !== null) {
@@ -341,6 +380,11 @@ class IngestDecisions {
 			}
 			else {
 				unset($attrs['merged_keys']);
+				// 2.133: no merged key is left: the Device is the Device of its own claims again, with the name it had before the merge (the claims of the merged Devices named it in turn)
+				if (isset($attrs['own_name_before_merge'])) {
+					$attrs['sysname'] = (string) $attrs['own_name_before_merge'];
+					unset($attrs['own_name_before_merge']);
+				}
 			}
 			$store->writeAttrs($device_id, $attrs, $before);
 		}

@@ -689,4 +689,34 @@ check(diff_views($view1, state_view($pdo)) === [], 'the rebuild gives the same s
 CTopologyPrototype::depromote((string) $a2);
 check(records($pdo, 'associate') === [], 'removing the association of the Proxy removes the record');
 
+// ============================================================================================================
+echo "\n=== 14: Separation of a merge of Devices that have only port: keys gives R's ports back (model 2.133 §6.7.8; task 145) ===\n";
+reset_all($pdo);
+$keyless($pdo, $R, [1 => 'k1', 2 => 'k2']);
+run_ingest($dsn, $user, $password);
+$name_id = static fn (string $name): int => (int) scalar($GLOBALS['pdo'], "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')." = ?", [$name]);
+$k = $name_id('k1');
+$rr = $name_id('k2');
+$devices_before = dev_count($pdo);
+$r_scope = CTopologyAddress::scopePorts(json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id = ?', [$rr]), true));
+$r_port = $r_scope[0] ?? 0;      // the reporter port where R was seen (its `scope_ports`): a report on it finds R
+check($k > 0 && $rr > 0 && $k !== $rr && count($r_scope) === 1 && (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type = 'port' AND device_id = ?", [$rr]) === 1, 'two keyless Devices K (k1) and R (k2); R was seen at one reporter port and has a port of its own', [$k, $rr, $r_scope]);
+CTopologyPrototype::mergeDevices((string) $k, (string) $rr, 'Admin');
+run_ingest($dsn, $user, $password);
+$k_attrs = json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id = ?', [$k]), true);
+check(dev_count($pdo) === $devices_before - 1 && in_array($r_port, CTopologyAddress::scopePorts($k_attrs), true), 'merged: one Device; the port of R is in the scope ports of K (a report on it finds K)', [dev_count($pdo), $devices_before, $r_port, CTopologyAddress::scopePorts($k_attrs), $k_attrs]);
+// the operator deletes the record (Separation is not an action in release 1: the record goes, the next run separates)
+$pdo->exec('DELETE FROM topo_decision');
+$r = run_ingest($dsn, $user, $password);
+check(in_array($r['code'], [0, 3], true) && dev_count($pdo) === $devices_before, 'after the next run there are two Devices again', [dev_count($pdo), $devices_before, $r['err'], $pdo->query("SELECT id, attrs FROM topo_nodes WHERE type='device' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC)]);
+$k_attrs = json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id = ?', [$k]), true);
+check(!in_array($r_port, CTopologyAddress::scopePorts($k_attrs), true), 'the port of R is not in the scope ports of K any more: a report on it does not find K', CTopologyAddress::scopePorts($k_attrs));
+$r2 = $name_id('k2');
+check($r2 > 0 && $r2 !== $k && (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type = 'port' AND device_id = ?", [$r2]) === 1, 'R is its own Device again (a new node id) with its port', [$r2, $k]);
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges e JOIN topo_nodes p ON p.id IN (e.src_id, e.dst_id) WHERE e.type = 'physical_link' AND p.device_id = ? AND ".TopologyJson::missing('e.attrs', '$.superseded_at'), [$r2]) === 1
+	&& (string) scalar($pdo, 'SELECT '.TopologyJson::text('attrs', '$.sysname').' FROM topo_nodes WHERE id = ?', [$k]) === 'k1', 'its link comes from the snapshot (one active link at its port), and K has its own name again (k1)', [$r2, $k]);
+$fp = $stable($pdo);
+run_ingest($dsn, $user, $password);
+check($stable($pdo) === $fp, 'a second run changes nothing (ids and values)');
+
 echo "\nAll decision checks passed ({$checks}).\n";
