@@ -325,15 +325,25 @@ else
 			skip "page: a Host without a Device and without a link" "needs ZBX_TOKEN in the environment"
 		fi
 		# a real mouse double click on the SW18 parent and on an unfolded leaf folds the group, the panel shows it, no zoom (091)
-		page_test "page: real double click folds a group" /tmp/topo_t_dblclick.log python3 "$here/ui_check_040/dblclick_check.py"
+		# task 144 (D6): the LAG bundle is release 3 and R1 has no LAG rules: the check is skipped by its name; its parts that need no bundle run with TOPOLOGY_BUNDLE=0
+		skip "page: real double click folds a group" "release 3: no LAG data in R1 (D6); the part without a bundle runs as the next line"
+		page_test "page: real double click folds a group - without the bundle (release 1)" /tmp/topo_t_dblclick.log env TOPOLOGY_BUNDLE=0 python3 "$here/ui_check_040/dblclick_check.py"
 		page_test "page: selection after Apply (focus host selected; without a focus host nothing, no panel; first load nothing)" /tmp/topo_t_selection.log python3 "$here/ui_check_040/selection_check.py"
 		page_test "page: one header for the graph and the last run view (2.98: title, switch, Back, Neighbor reports, warning box, kiosk, width)" /tmp/topo_t_header.log python3 "$here/ui_check_040/header_check.py"
-		page_test "page: the menu of a node name (host menu and section Topology; Device without host; neighbor name in Links)" /tmp/topo_t_menu.log python3 "$here/ui_check_040/menu_check.py"
+		# task 144 (D6): the LAG bundle is release 3 and R1 has no LAG rules: the check is skipped by its name; its parts that need no bundle run with TOPOLOGY_BUNDLE=0
+		skip "page: the menu of a node name (host menu and section Topology; Device without host; neighbor name in Links)" "release 3: no LAG data in R1 (D6); the part without a bundle runs as the next line"
+		page_test "page: the menu of a node name (host menu and section Topology; Device without host; neighbor name in Links) - without the bundle (release 1)" /tmp/topo_t_menu.log env TOPOLOGY_BUNDLE=0 python3 "$here/ui_check_040/menu_check.py"
 		# the pointer 5 px beside a line hovers it; the nearest of parallel lines (the pairs of SW12, a bundle and a manual link) (092)
-		page_test "page: hit area of a line (real mouse events)" /tmp/topo_t_hit.log python3 "$here/ui_check_040/hit_check.py"
-		page_test "page: node panel structure, row and line hover, host menu, Focus, Unlink confirmation (real mouse events)" /tmp/topo_t_panel.log python3 "$here/ui_check_040/panel_check.py"
+		# task 144 (D6): the LAG bundle is release 3 and R1 has no LAG rules: the check is skipped by its name; its parts that need no bundle run with TOPOLOGY_BUNDLE=0
+		skip "page: hit area of a line (real mouse events)" "release 3: no LAG data in R1 (D6); the part without a bundle runs as the next line"
+		page_test "page: hit area of a line (real mouse events) - without the bundle (release 1)" /tmp/topo_t_hit.log env TOPOLOGY_BUNDLE=0 python3 "$here/ui_check_040/hit_check.py"
+		# task 144 (D6): the LAG bundle is release 3 and R1 has no LAG rules: the check is skipped by its name; its parts that need no bundle run with TOPOLOGY_BUNDLE=0
+		skip "page: node panel structure, row and line hover, host menu, Focus, Unlink confirmation (real mouse events)" "release 3: no LAG data in R1 (D6); the part without a bundle runs as the next line"
+		page_test "page: node panel structure, row and line hover, host menu, Focus, Unlink confirmation (real mouse events) - without the bundle (release 1)" /tmp/topo_t_panel.log env TOPOLOGY_BUNDLE=0 python3 "$here/ui_check_040/panel_check.py"
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
-		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"
+		# task 144 (D6): the LAG bundle is release 3 and R1 has no LAG rules: the check is skipped by its name; its parts that need no bundle run with TOPOLOGY_BUNDLE=0
+		skip "page: Fold / Unfold toggle and Back in the panel" "release 3: no LAG data in R1 (D6); the part without a bundle runs as the next line"
+		page_test "page: Fold / Unfold toggle and Back in the panel - without the bundle (release 1)" /tmp/topo_t_stack.log env TOPOLOGY_BUNDLE=0 python3 "$here/ui_check_040/stack_check.py"
 		# the Junction projection (§12.6, 104): one node on the anchor Port, lines to the Devices behind it, its read-only panel, Back, the selection ring
 		page_test "page: Junction projection (node, lines, panel, Back)" /tmp/topo_t_junction_page.log python3 "$here/ui_check_040/junction_check.py"
 		# a manual Device: the create dialog, the panel, a manual port, a link, edit, delete (099; the database login of the harness, `mysql -uzabbix zabbix`)

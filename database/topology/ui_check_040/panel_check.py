@@ -72,10 +72,17 @@ try:
     check(r['summary'].startswith('Zabbix host · 11 links to 7 neighbors · 58 ports (30 up)'), 'summary line "<kind> · <N> links to <M> neighbors · <P> ports (<U> up)" (and the problem counters after it)', r['summary'])
     check(r['rows'] >= 5 and r['row_controls'] == 0, 'no button or link on a Links row but the neighbor and the toggle', [r['rows'], r['row_controls']])
     check(all(n == 2 for n in r['line_counts']) and all(h <= 70 for h in r['row_heights']) and r['row_overflow'] == 0, 'a row has two lines (line 1: neighbor; line 2: ports, status, source, load) and nothing is wider than the panel', [r['line_counts'], r['row_heights'], r['row_overflow']])
-    check(all(shown == full for shown, full in r['names']) and len(set(f for _, f in r['names'])) == len(r['names']), 'every neighbor label is shown in full (no cut) and the neighbors can be told apart', r['names'])
-    check(any(t.startswith('core-lag ×2') for t in r['line2']) and any(t.startswith('Trk1 ×2') for t in r['line2']), 'a bundle row shows "core-lag ×2" and "Trk1 ×2" in full in line 2', r['line2'])
-    bundles = js("Array.from(document.querySelectorAll('#topology-details tr.topology-link-bundle')).map(r => [r.querySelector('.topology-link-line2').textContent, Math.round(r.querySelector('.topology-link-line2').getBoundingClientRect().height), Math.round(r.getBoundingClientRect().height)])")
-    check(len(bundles) == 4 and all(b[1] <= 20 and b[2] <= 60 and ' ↔ ' not in b[0] for b in bundles), '2.78: a bundle row has two text lines (line 2 does not wrap) and no ports in line 2', bundles)
+    if P.BUNDLE:
+        check(all(shown == full for shown, full in r['names']) and len(set(f for _, f in r['names'])) == len(r['names']), 'every neighbor label is shown in full (no cut) and the neighbors can be told apart', r['names'])
+    else:
+        # release 1 (D6): two cables to one neighbor are two rows with the same neighbor; they are told apart by line 2 (the ports)
+        check(all(shown == full for shown, full in r['names']) and len(set(zip([f for _, f in r['names']], r['line2']))) == len(r['names']), 'every neighbor label is shown in full (no cut) and the rows can be told apart (the neighbor and line 2)', [r['names'], r['line2']])
+    if P.BUNDLE:
+        check(any(t.startswith('core-lag ×2') for t in r['line2']) and any(t.startswith('Trk1 ×2') for t in r['line2']), 'a bundle row shows "core-lag ×2" and "Trk1 ×2" in full in line 2', r['line2'])
+        bundles = js("Array.from(document.querySelectorAll('#topology-details tr.topology-link-bundle')).map(r => [r.querySelector('.topology-link-line2').textContent, Math.round(r.querySelector('.topology-link-line2').getBoundingClientRect().height), Math.round(r.getBoundingClientRect().height)])")
+        check(len(bundles) == 4 and all(b[1] <= 20 and b[2] <= 60 and ' ↔ ' not in b[0] for b in bundles), '2.78: a bundle row has two text lines (line 2 does not wrap) and no ports in line 2', bundles)
+    else:
+        P.skip_bundle('the bundle rows of the Links section (core-lag x2, Trk1 x2; two text lines)')
     check(all(' in ' in t or t.endswith('—') or '%' in t for t in r['line2']), 'line 2 has the load "in x % / out y %"', r['line2'])
     # the Links section replaces the group Connected; the Ports section has the others, folded
     groups = js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group')).map(e => [e.dataset.group, e.open, e.querySelector('summary').textContent.trim()])")
@@ -158,8 +165,11 @@ try:
         check(len(marks) >= 1 and all('not confirmed since' in m for m in marks), 'a stale link has its mark "not confirmed since <time>" in line 2', marks)
     finally:
         sql("UPDATE topo_edges SET attrs='%s' WHERE id=%s" % (edge[1].replace("'", "''"), edge[0]))
-    P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'lag_bundle')", choose='Link details')
-    check('LAG' in js("document.getElementById('topology-details').textContent") or '↔' in js("document.querySelector('#topology-details h2').textContent"), 'Link details of a bundle line opens the bundle panel')
+    if P.BUNDLE:
+        P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'lag_bundle')", choose='Link details')
+        check('LAG' in js("document.getElementById('topology-details').textContent") or '↔' in js("document.querySelector('#topology-details h2').textContent"), 'Link details of a bundle line opens the bundle panel')
+    else:
+        P.skip_bundle('Link details of a bundle line')
     select(js, 'SW12-10-CORE-6000-48G', 'host')
 
     print('=== zbx-office-gw1 (Host) ===')

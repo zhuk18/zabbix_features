@@ -70,56 +70,107 @@ def normal_point(points, fraction, distance):
     return points[i], (points[i][0] + nx * distance, points[i][1] + ny * distance), (nx, ny)
 
 
-chrome, ws, js = session()
-try:
-    print('=== the pairs of SW12 (each a LAG bundle: one line) ===')
-    for other in ['SW18-09-ACC-2530-48G', 'SW20-07-ACC-2530-48G', 'zbx-office-gw1', 'zbx-office-gw2']:
-        lines = line_geometry(js, other)
-        check(len(lines) == 1 and 'LAG' not in lines[0]['label'] and lines[0]['label'].endswith('×2'), '%s: one bundle line' % other, [l['label'] for l in lines])
-        for side in (5, -5):
-            on, off, _ = normal_point(lines[0]['points'], 0.5, side)
-            mouse(ws, off[0], off[1])
-            P.after_input(js)
-            h = hovered(js)
-            check(h is not None and h.startswith(lines[0]['label']), '%s: the pointer 5 px %s of the line hovers it (the line is 2 px wide)' % (other, 'right' if side > 0 else 'left'), h)
-        mouse(ws, 5, 5)
-        P.after_input(js)
-        check(hovered(js) is None, '%s: the pointer away from the line: no hover' % other)
-    print('\n=== two parallel lines that §2 does not bundle: the bundle SW12-SW18 and a manual link ===')
-    free_port = ("(SELECT p.id FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id WHERE p.type = 'port' AND " + tj.text('d.attrs', '$.sysname') + " = '%s' "
-                 "AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) AND " + tj.is_false('p.attrs', '$.pseudo') + " ORDER BY p.id LIMIT 1)")
-    ports = sql("SELECT " + free_port % 'SW12-10-CORE-6000-48G' + ", " + free_port % 'SW18-09-ACC-2530-48G').split('\t')
-    made = post('topology.ports.link', {'id': ports[0], 'dst_id': ports[1]})
-    manual = made.get('edge_id')
-    try:
-        check(bool(manual), 'a manual link between a free port of SW12 and one of SW18', made)
-        chrome.kill()
-        chrome, ws, js = session()
-        lines = line_geometry(js, 'SW18-09-ACC-2530-48G')
-        check(len(lines) == 2 and sorted(l['label'] for l in lines)[0].endswith('×2') or any(l['label'].endswith('×2') for l in lines), 'two lines: the bundle and the manual link (not bundled: other channels)', [l['label'] for l in lines])
-        bundle = next(l for l in lines if l['label'].endswith('×2'))
-        single = next(l for l in lines if not l['label'].endswith('×2'))
-        # the two curves are 16 px apart at the middle: the pointer 5 px beside each, away from the other
-        for line, other in ((bundle, single), (single, bundle)):
-            i = int(len(line['points']) * 0.5)
-            p, q = line['points'][i], other['points'][int(len(other['points']) * 0.5)]
+
+def parallel_lines_check(ws, js, a, b):
+    """Two parallel lines: the pointer 5 px beside each, away from the other, hovers it; a point between them 3 px nearer to one: the nearest line."""
+    for line, other in ((a, b), (b, a)):
+        # a point along the line where no line label lies between the two lines (a label is a text element that takes the pointer: the middle of the line is often where it is)
+        for fraction in (0.5, 0.35, 0.65, 0.25, 0.75):
+            i = int(len(line['points']) * fraction)
+            p = line['points'][i]
+            q = min(other['points'], key=lambda point: math.hypot(point[0] - p[0], point[1] - p[1]))      # the point of the other line nearest to p (the lines are curves)
             direction = ((p[0] - q[0]), (p[1] - q[1]))
             norm = math.hypot(*direction) or 1
-            target = (p[0] + direction[0] / norm * 5, p[1] + direction[1] / norm * 5)
-            mouse(ws, target[0], target[1])
+            step = min(5.0, norm / 2 - 1)
+            probe = (p[0] - direction[0] / norm * step, p[1] - direction[1] / norm * step)
+            free = js("(() => { const e = document.elementFromPoint(%f, %f); return !e || !(e.getAttribute('class') || '').includes('topology-label'); })()" % probe)
+            if free:
+                break
+        target = (p[0] + direction[0] / norm * 5, p[1] + direction[1] / norm * 5)
+        mouse(ws, target[0], target[1])
+        P.after_input(js)
+        h = hovered(js)
+        check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'the pointer 5 px beside %s (away from the other line) hovers it' % line['label'], [h, line['edge']])
+        # between the two lines, nearer to this one: 5 px from it (3 px nearer than the middle of two lines 16 px apart); not beyond the middle when the lines are closer than 12 px
+        step = min(5.0, norm / 2 - 1)
+        mouse(ws, p[0] - direction[0] / norm * step, p[1] - direction[1] / norm * step)
+        P.after_input(js)
+        h = hovered(js)
+        check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'a point between the two lines (the lines are %.0f px apart), %.0f px from %s: the nearest one is hovered' % (norm, step, line['label']), [h, line['edge']])
+
+
+chrome, ws, js = session()
+try:
+    if P.BUNDLE:
+        print('=== the pairs of SW12 (each a LAG bundle: one line) ===')
+        for other in ['SW18-09-ACC-2530-48G', 'SW20-07-ACC-2530-48G', 'zbx-office-gw1', 'zbx-office-gw2']:
+            lines = line_geometry(js, other)
+            check(len(lines) == 1 and 'LAG' not in lines[0]['label'] and lines[0]['label'].endswith('×2'), '%s: one bundle line' % other, [l['label'] for l in lines])
+            for side in (5, -5):
+                on, off, _ = normal_point(lines[0]['points'], 0.5, side)
+                mouse(ws, off[0], off[1])
+                P.after_input(js)
+                h = hovered(js)
+                check(h is not None and h.startswith(lines[0]['label']), '%s: the pointer 5 px %s of the line hovers it (the line is 2 px wide)' % (other, 'right' if side > 0 else 'left'), h)
+            mouse(ws, 5, 5)
             P.after_input(js)
-            h = hovered(js)
-            check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'the pointer 5 px beside %s (away from the other line) hovers it' % line['label'], [h, line['edge']])
-            # between the two lines, 3 px nearer to this one: the nearest line
-            mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-            toward = ((p[0] - q[0]) / norm * 3, (p[1] - q[1]) / norm * 3)
-            mouse(ws, mid[0] + toward[0], mid[1] + toward[1])
+            check(hovered(js) is None, '%s: the pointer away from the line: no hover' % other)
+    else:
+        # task 144 (D6): without the bundle a pair of switches with two cables is two parallel physical_link lines (release 1); the same rule: the nearest line is hovered
+        print('=== the pairs of SW12 (release 1: parallel physical_link lines; a single line is a pair with one cable) ===')
+        for other in ['SW18-09-ACC-2530-48G', 'SW20-07-ACC-2530-48G', 'zbx-office-gw1', 'zbx-office-gw2']:
+            lines = line_geometry(js, other)
+            check(len(lines) >= 1 and all(l['label'] in ('physical_link', 'physical_link') or 'LAG' not in l['label'] for l in lines), '%s: %d line(s), no bundle' % (other, len(lines)), [l['label'] for l in lines])
+            if len(lines) == 1:
+                for side in (5, -5):
+                    on, off, _ = normal_point(lines[0]['points'], 0.5, side)
+                    mouse(ws, off[0], off[1])
+                    P.after_input(js)
+                    h = hovered(js)
+                    check(h is not None and h.endswith('#%s' % lines[0]['edge']), '%s: the pointer 5 px %s of the line hovers it (the line is 2 px wide)' % (other, 'right' if side > 0 else 'left'), h)
+            elif len(lines) >= 2:
+                parallel_lines_check(ws, js, lines[0], lines[1])
+            mouse(ws, 5, 5)
             P.after_input(js)
-            h = hovered(js)
-            check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'a point between the two lines, 3 px nearer to %s: the nearest one is hovered' % line['label'], [h, line['edge']])
-    finally:
-        post('topology.link.remove', {'id': str(manual)})
-        check(sql("SELECT COUNT(*) FROM topo_edges WHERE id = %s" % int(manual)) == '0', 'the manual link is removed again')
+            check(hovered(js) is None, '%s: the pointer away from the lines: no hover' % other)
+    if P.BUNDLE:
+        print('\n=== two parallel lines that §2 does not bundle: the bundle SW12-SW18 and a manual link ===')
+        free_port = ("(SELECT p.id FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id WHERE p.type = 'port' AND " + tj.text('d.attrs', '$.sysname') + " = '%s' "
+                     "AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) AND " + tj.is_false('p.attrs', '$.pseudo') + " ORDER BY p.id LIMIT 1)")
+        ports = sql("SELECT " + free_port % 'SW12-10-CORE-6000-48G' + ", " + free_port % 'SW18-09-ACC-2530-48G').split('\t')
+        made = post('topology.ports.link', {'id': ports[0], 'dst_id': ports[1]})
+        manual = made.get('edge_id')
+        try:
+            check(bool(manual), 'a manual link between a free port of SW12 and one of SW18', made)
+            chrome.kill()
+            chrome, ws, js = session()
+            lines = line_geometry(js, 'SW18-09-ACC-2530-48G')
+            check(len(lines) == 2 and sorted(l['label'] for l in lines)[0].endswith('×2') or any(l['label'].endswith('×2') for l in lines), 'two lines: the bundle and the manual link (not bundled: other channels)', [l['label'] for l in lines])
+            bundle = next(l for l in lines if l['label'].endswith('×2'))
+            single = next(l for l in lines if not l['label'].endswith('×2'))
+            # the two curves are 16 px apart at the middle: the pointer 5 px beside each, away from the other
+            for line, other in ((bundle, single), (single, bundle)):
+                i = int(len(line['points']) * 0.5)
+                p, q = line['points'][i], other['points'][int(len(other['points']) * 0.5)]
+                direction = ((p[0] - q[0]), (p[1] - q[1]))
+                norm = math.hypot(*direction) or 1
+                target = (p[0] + direction[0] / norm * 5, p[1] + direction[1] / norm * 5)
+                mouse(ws, target[0], target[1])
+                P.after_input(js)
+                h = hovered(js)
+                check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'the pointer 5 px beside %s (away from the other line) hovers it' % line['label'], [h, line['edge']])
+                # between the two lines, 3 px nearer to this one: the nearest line
+                mid = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+                toward = ((p[0] - q[0]) / norm * 3, (p[1] - q[1]) / norm * 3)
+                mouse(ws, mid[0] + toward[0], mid[1] + toward[1])
+                P.after_input(js)
+                h = hovered(js)
+                check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'a point between the two lines, 3 px nearer to %s: the nearest one is hovered' % line['label'], [h, line['edge']])
+        finally:
+            post('topology.link.remove', {'id': str(manual)})
+            check(sql("SELECT COUNT(*) FROM topo_edges WHERE id = %s" % int(manual)) == '0', 'the manual link is removed again')
+    else:
+        P.skip_bundle('the bundle and a manual link between SW12 and SW18 (two lines that are not bundled)')
 finally:
     chrome.kill()
 print('\n%s' % ('%d check(s) FAILED' % failed if failed else 'All hit area checks passed.'))

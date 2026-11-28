@@ -103,7 +103,10 @@ try:
     js("(() => { view.unfolded.delete('%s'); view.render(); })()" % parent['id'])
     select(js, 'SW12-10-CORE-6000-48G', 'host')
     check(js(BACK) is None, 'SW12 opened as the first panel: no Back')
-    js("document.querySelector('#topology-details tr.topology-link-bundle .topology-bundle-toggle').click()")
+    if P.BUNDLE:
+        js("document.querySelector('#topology-details tr.topology-link-bundle .topology-bundle-toggle').click()")
+    else:
+        P.skip_bundle('SW12: unfold a bundle before the neighbor is opened')
     open_members = js("Array.from(document.querySelectorAll('#topology-details .topology-bundle-toggle')).map(b => b.getAttribute('aria-expanded'))")
     js("""(() => { const l = Array.from(document.querySelectorAll('#topology-details .topology-neighbor[data-node]')).find(e => String(view.nodes.get(e.dataset.node).label).startsWith('SW18')); l.click(); })()""")
     P.after_input(js)
@@ -111,7 +114,10 @@ try:
     js("document.querySelector('#topology-details .topology-back-button').click()")
     P.after_input(js)
     now = js("Array.from(document.querySelectorAll('#topology-details .topology-bundle-toggle')).map(b => b.getAttribute('aria-expanded'))")
-    check(js(TITLE).startswith('SW12') and js(BACK) is None and now == open_members and 'true' in now, 'Back: SW12 with the bundle still unfolded, no Back', [js(TITLE), now, open_members])
+    if P.BUNDLE:
+        check(js(TITLE).startswith('SW12') and js(BACK) is None and now == open_members and 'true' in now, 'Back: SW12 with the bundle still unfolded, no Back', [js(TITLE), now, open_members])
+    else:
+        check(js(TITLE).startswith('SW12') and js(BACK) is None, 'Back: SW12, no Back', [js(TITLE)])
     print('=== a click on the graph starts a new stack ===')
     js("""(() => { const l = Array.from(document.querySelectorAll('#topology-details .topology-neighbor[data-node]')).find(e => String(view.nodes.get(e.dataset.node).label).startsWith('SW18')); l.click(); })()""")
     P.after_input(js)
@@ -181,17 +187,26 @@ try:
     check(js(RING) is None, 'a click on the empty area: no mark')
     # a bundle line: the band under it; a member opened from the bundle panel: the bundle line
     BAND = "Array.from(document.querySelectorAll('#topology-canvas path.topology-link-selected')).map(e => parseFloat(e.style.strokeWidth))"
-    js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'lag_bundle'); e.open(); })()")
-    P.after_input(js)
-    band = js(BAND)
-    hover = js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'lag_bundle'); return parseFloat(e.glow().__width); })()")
-    check(len(band) == 1 and band[0] > hover and js(RING) is None, 'a click on a bundle line: a band under it, wider than the hover band', [band, hover])
-    js("document.querySelector('#topology-details [data-member]').click()")
-    P.after_input(js)
-    check(len(js(BAND)) == 1 and js("document.querySelector('#topology-details h2').textContent").count('↔') == 1 and js(BACK) is not None, 'a member opened from the bundle panel: the bundle line stays selected', js(BAND))
-    js("document.querySelector('#topology-details .topology-back-button').click()")
-    P.after_input(js)
-    check(len(js(BAND)) == 1 and 'LAG' in js("document.getElementById('topology-details').textContent"), 'Back: the bundle panel and its band')
+    if P.BUNDLE:
+        js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'lag_bundle'); e.open(); })()")
+        P.after_input(js)
+        band = js(BAND)
+        hover = js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'lag_bundle'); return parseFloat(e.glow().__width); })()")
+        check(len(band) == 1 and band[0] > hover and js(RING) is None, 'a click on a bundle line: a band under it, wider than the hover band', [band, hover])
+        js("document.querySelector('#topology-details [data-member]').click()")
+        P.after_input(js)
+        check(len(js(BAND)) == 1 and js("document.querySelector('#topology-details h2').textContent").count('↔') == 1 and js(BACK) is not None, 'a member opened from the bundle panel: the bundle line stays selected', js(BAND))
+        js("document.querySelector('#topology-details .topology-back-button').click()")
+        P.after_input(js)
+        check(len(js(BAND)) == 1 and 'LAG' in js("document.getElementById('topology-details').textContent"), 'Back: the bundle panel and its band')
+    else:
+        P.skip_bundle('a member opened from the bundle panel, Back to the bundle panel and its band')
+        # release 1: the same band on a single physical_link line
+        js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'physical_link' && x.menu); e.open(); })()")
+        P.after_input(js)
+        band = js(BAND)
+        hover = js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'physical_link' && x.menu); return parseFloat(e.glow().__width); })()")
+        check(len(band) == 1 and band[0] > hover and js(RING) is None, 'a click on a link line: a band under it, wider than the hover band', [band, hover])
     click_node('SW13')
     check(js(BAND) == [] and ring_on('SW13'), 'a node after a line: the band is gone, the ring is on the node')
 

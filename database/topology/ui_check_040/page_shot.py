@@ -25,6 +25,15 @@ import urllib.request
 BASE = os.environ.get('ZBX_UI_URL', 'http://localhost/zabbix/ui/')
 
 
+# Task 144 (D6): the LAG bundle is release 3 and R1 has no LAG rules since task 138. The checks of the bundle drawing run as they were when TOPOLOGY_BUNDLE is not "0"; with TOPOLOGY_BUNDLE=0 they
+# skip their bundle parts (each says so) and run the rest on the lines that exist.
+BUNDLE = os.environ.get('TOPOLOGY_BUNDLE', '1') != '0'
+
+
+def skip_bundle(text):
+    print('  skipped (release 3: no LAG bundle with TOPOLOGY_BUNDLE=0): ' + text)
+
+
 def login():
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
