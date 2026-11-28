@@ -1268,7 +1268,7 @@ class CTopologyPrototype {
 		// the Ports with rows of one rule that resolve to two or more Devices: one grouped query, then the rows of those Ports only
 		$candidates = DBselect(
 			'SELECT o.itemid,o.local_port_id FROM topo_observations o'.
-			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['old_snapshot', 'port_limit'], true).
+			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['port_limit'], true).
 			' GROUP BY o.itemid,o.local_port_id HAVING COUNT(DISTINCT o.device_id)>1'
 		);
 		$port_ids = [];
@@ -1294,8 +1294,8 @@ class CTopologyPrototype {
 		}
 
 		$rows = DBfetchArray(DBselect(
-			'SELECT o.itemid,o.local_port_id AS port_id,o.device_id FROM topo_observations o'.
-			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['old_snapshot', 'port_limit'], true)
+			'SELECT o.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_observations o'.
+			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit'], true)
 		));
 		// an active manual link on the Port suppresses the projection (§12.6); a superseded one does not
 		$suppressed = [];
@@ -1368,6 +1368,7 @@ class CTopologyPrototype {
 			$out[] = [
 				'port_id' => $port, 'port_name' => $port_names[$port] ?? null, 'device_id' => $reporters[$port], 'device_name' => $names[$reporters[$port]] ?? null,
 				'devices' => array_map(static fn (string $id): array => ['id' => $id, 'name' => $names[$id] ?? $id], $projection['device_ids']),
+				'stale' => $projection['stale'],
 				'links' => $links
 			];
 		}

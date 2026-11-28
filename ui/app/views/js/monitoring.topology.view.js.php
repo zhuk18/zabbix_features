@@ -2419,6 +2419,7 @@ const view = new class {
 			return `<tr class="topology-group-row" data-device-id="${this.escape(device.id)}"><td title="${this.escape(label)}">${this.escape(label)}</td></tr>`;
 		}).join('');
 		this.details.innerHTML = `<p class="topology-group-help">${this.escape(<?= json_encode(_('Several devices are seen on one port: a switch or a hub that is not monitored sits between them and this device. Nothing here is stored.')) ?>)}</p>` +
+			(junction.stale ? `<p class="topology-group-help topology-junction-stale">${this.escape(<?= json_encode(_('Stale: the reporter of this port has not answered for some time. This is what its last data showed.')) ?>)}</p>` : '') +
 			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Port')) ?>)}</th></tr></thead><tbody><tr class="topology-junction-port"><td>${this.escape(junction.port_name ?? '–')}</td></tr></tbody></table></section>` +
 			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Devices behind the port')) ?>)} (${junction.devices.length})</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 		this.details.querySelectorAll('.topology-group-row').forEach(row => row.addEventListener('click', () => {
@@ -2755,7 +2756,7 @@ const view = new class {
 			Object.assign(junction_node, {parent: reporter, name: junction.port_name ?? '', label: junction.port_name ?? '', devices: members, junction});
 			this.junction_cache.set(port_id, junction_node);
 			junction_nodes.push(junction_node);
-			junction_lines.push({type: 'junction_link', source: reporter, target: junction_node.id});
+			junction_lines.push({type: 'junction_link', source: reporter, target: junction_node.id, stale: Boolean(junction.stale)});
 			const carried = new Map();
 			simulation_links = simulation_links.filter(link => {
 				if (link.type !== 'physical_link' || ![String(link.source_port_id), String(link.target_port_id)].includes(port_id)) {
@@ -2770,7 +2771,7 @@ const view = new class {
 			});
 			members.forEach(member => {
 				const own = (carried.get(member) ?? []).find(link => !link.superseded_at) ?? (carried.get(member) ?? [])[0] ?? {};
-				junction_lines.push({...own, type: 'junction_member', source: junction_node.id, target: member, junction_id: junction_node.id});
+				junction_lines.push({...own, type: 'junction_member', source: junction_node.id, target: member, junction_id: junction_node.id, stale: Boolean(own.stale || junction.stale)});      // 2.128 (§12.6): a junction of old data is drawn stale, as a stale link
 			});
 		});
 
@@ -3328,7 +3329,7 @@ const view = new class {
 				return (['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
 			})
 			// staleness (§12.3): a third independent channel; never collapse it into the dash pattern or the colour
-			.style('opacity', link => (['physical_link', 'lag_bundle', 'device_link', 'junction_member'].includes(link.type) && (link.stale || link.superseded_at)) ? 0.45 : 1);
+			.style('opacity', link => (['physical_link', 'lag_bundle', 'device_link', 'junction_member', 'junction_link'].includes(link.type) && (link.stale || link.superseded_at)) ? 0.45 : 1);
 		const link_tooltip = link => {
 			if (link.type === 'lag_bundle') {
 				// 2.73: "LAG <name> ×<N>: <A> ↔ <B>", then a line per member: its two ports, its status and the load of side A (§4.8); the link panel has both sides

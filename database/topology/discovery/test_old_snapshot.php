@@ -295,4 +295,19 @@ check(outcomes($pdo, 1012) === ['old_snapshot'] && (int) scalar($pdo, 'SELECT CO
 run_ingest($dsn, $user, $password);
 check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_observations WHERE device_id IS NOT NULL') === 0, 'a second run: still NULL');
 
+echo "\n=== 2.128: a shared port, the reporter stops answering, then answers again without one Device (§8.5, the case of §15) ===\n";
+reset_all($pdo);
+macro($pdo, '60');
+reporter($pdo, 101, $C1, [sees(1, $C2, 'Gi0/1'), sees(1, $C3, 'Gi0/1')], $NOW);
+run_ingest($dsn, $user, $password);
+check(count(active($pdo)) === 0 && outcomes($pdo, 1012) === ['ambiguous'], 'fresh: two neighbors on one port: no link, both observations ambiguous');
+$pdo->exec('UPDATE topo_lld_snapshot SET clock = '.($NOW - OLD).' WHERE itemid = 1012');
+run_ingest($dsn, $user, $password);
+check(outcomes($pdo, 1012) === ['old_snapshot'] && (int) scalar($pdo, "SELECT COUNT(DISTINCT device_id) FROM topo_observations WHERE itemid = 1012 AND local_port_id IS NOT NULL AND device_id IS NOT NULL") === 2,
+	'old: both observations stay with their two Devices on the same Port (the evidence of the junction)');
+$json = json_encode([sees(1, $C2, 'Gi0/1') + ['loc_chassis' => $C1, 'source' => 'lldp']], JSON_THROW_ON_ERROR);      // the reporter answers: one Device is gone (the rows are replaced, the observations stay until the run)
+$pdo->prepare('UPDATE topo_lld_snapshot SET clock = ?, rows_hash = ?, rows_json = ?, rows_total = 1, rows_valid = 1 WHERE itemid = 1012')->execute([$NOW, hash('sha256', $json), $json]);
+run_ingest($dsn, $user, $password);
+check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_observations WHERE itemid = 1012') === 1 && count(active($pdo)) === 1, 'newer data with one Device: one observation, and a link to that Device');
+
 echo "\nAll old snapshot checks passed.\n";

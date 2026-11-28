@@ -268,10 +268,25 @@ observation($pdo, $rule_a, $p16, $pc2);
 observation($pdo, $rule_a, $p16, $prn);
 check(isset(members(junctions())[(string) $p16]), 'the rows are back: the projection is back');
 
-echo "rows of an old snapshot\n";
+echo "rows of an old snapshot (2.128: they count with the Device their observation keeps; the projection is stale)\n";
+check(members(junctions())[(string) $p16] !== null && junctions()[0]['stale'] === false, 'current rows: the projection is not stale');
 $pdo->exec("UPDATE topo_observations SET outcome='old_snapshot' WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
-check(!isset(members(junctions())[(string) $p16]), 'old_snapshot rows are no usable rows: none');
+$j16 = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0] ?? null;
+check($j16 !== null && array_column($j16['devices'], 'id') === array_map('strval', [$pc1, $pc2, $prn]) && $j16['stale'] === false,
+	'two of three rows are old (cannot happen for one snapshot; a rule is old as a whole): the projection is there and not stale', $j16);
+$pdo->exec("UPDATE topo_observations SET outcome='old_snapshot' WHERE local_port_id={$p16}");
+$j16 = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0] ?? null;
+check($j16 !== null && array_column($j16['devices'], 'id') === array_map('strval', [$pc1, $pc2, $prn]) && $j16['stale'] === true,
+	'all rows of the rule are old_snapshot: the projection stays, with the same three Devices, and it is stale', $j16);
+check(count(array_filter(junctions(), static fn (array $j): bool => $j['stale'])) === 1, 'only that projection is stale');
+// the reporter answers again and one Device is gone: the rows of the rule are replaced, no projection (a link to the remaining Device is the ingest job, §8.5)
+$pdo->exec("DELETE FROM topo_observations WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
 $pdo->exec("UPDATE topo_observations SET outcome='ambiguous' WHERE local_port_id={$p16}");
+check(!isset(members(junctions())[(string) $p16]), 'newer data of the rule shows one Device: no projection');
+observation($pdo, $rule_a, $p16, $pc2);
+observation($pdo, $rule_a, $p16, $prn);
+// the rows of a rule of one snapshot are old together; with one old and one current rule the projection is current
+$pdo->exec("UPDATE topo_observations SET outcome='old_snapshot' WHERE local_port_id={$p16}");
 
 echo "the reporters\n";
 check(members(junctions([$R])) === members(junctions()), 'the reporter given: the same');
@@ -291,7 +306,12 @@ API::$visible = [777];
 check(members(junctions())[(string) $p16] === [(string) $pc1, (string) $pc2], 'one host visible: the projection has the two visible Devices, not the hidden one', members(junctions()));
 API::$visible = [777, 778];
 check(count(members(junctions())[(string) $p16]) === 3, 'both hosts visible: all three Devices', members(junctions()));
+check(array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0]['stale'] === true, 'the rows are old: the projection that the user sees is stale');
 $pdo->exec("UPDATE topo_nodes SET represented_by_node_id=NULL WHERE id IN ({$pc2},{$prn})");
+// 2.128 access: a user who reads only the reporter (no host of the Devices behind the port) sees all three Devices while the snapshot is old
+API::$visible = [1];
+check(count(members(junctions())[(string) $p16] ?? []) === 3, 'old rows, only the host of the reporter readable (the Devices have no association): the projection has all three Devices', members(junctions()));
+$pdo->exec("UPDATE topo_observations SET outcome='ambiguous' WHERE local_port_id={$p16}");
 API::$visible = [];
 
 echo "the view and the neighbors\n";
