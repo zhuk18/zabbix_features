@@ -2878,10 +2878,10 @@ class CTopologyPrototype {
 			return;
 		}
 		$userid = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? (string) CWebUser::$data['userid'] : null;
-		DBexecute('INSERT INTO topo_decision (kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by,norm_version) VALUES ('.
+		DBexecute('INSERT INTO topo_decision (kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by) VALUES ('.
 			zbx_dbstr($kind).','.zbx_dbstr($key_a).','.($key_b === null ? 'NULL' : zbx_dbstr($key_b)).','.($hostid === null ? 'NULL' : zbx_dbstr($hostid)).','.
 			($proxyid === null ? 'NULL' : zbx_dbstr($proxyid)).','.($keys_b === null ? 'NULL' : zbx_dbstr(json_encode(array_values($keys_b)))).','.time().','.
-			($userid === null ? 'NULL' : zbx_dbstr($userid)).','.CTopologyDecision::NORM_VERSION.')');
+			($userid === null ? 'NULL' : zbx_dbstr($userid)).')');
 	}
 
 	/**

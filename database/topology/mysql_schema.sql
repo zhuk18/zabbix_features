@@ -130,6 +130,9 @@ CREATE TABLE IF NOT EXISTS topo_run (
 	run_id VARCHAR(32) NOT NULL DEFAULT '',
 	error TEXT NULL,
 	summary LONGTEXT NULL,
+	-- 2.133 (task 145; model §6.7.8 "One version for the installation"): the version of the normalization rules of the stored identity keys and decision records. It must equal
+	-- CTopologyDecision::NORM_VERSION (the default here is that constant: test_norm_version.php checks it); a run does not start while it is older (normalization_upgrade.php converts and writes the new one).
+	norm_version INT NOT NULL DEFAULT 1,
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO topo_run (id) VALUES (1);
@@ -149,7 +152,7 @@ CREATE TABLE IF NOT EXISTS topo_run_input (
 --   not_same       key_a, key_b = the two Devices that are not the same device
 --   accept_chassis key_a = the old chassis key of the reporter's Device, key_b = its new chassis key
 --   associate      key_a = the Device, hostid or proxyid = the host or proxy that represents it (represented_by_matched_by = manual)
--- norm_version = the version of the normalization rules when the record was written (FR-0 decision 13.3; 2.126: CTopologyDecision::NORM_VERSION, an integer constant of the code, 1 at the start). The rows of hostid and proxyid go with the host or proxy.
+-- 2.133 (task 145): no version per record. The version of the normalization rules is one value for the installation, `topo_run.norm_version`. The rows of hostid and proxyid go with the host or proxy.
 CREATE TABLE IF NOT EXISTS topo_decision (
 	decisionid BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 	kind VARCHAR(16) NOT NULL,
@@ -160,7 +163,6 @@ CREATE TABLE IF NOT EXISTS topo_decision (
 	keys_b TEXT NULL,
 	created_at INT UNSIGNED NOT NULL,
 	created_by BIGINT UNSIGNED NULL,
-	norm_version INT NOT NULL,
 	PRIMARY KEY (decisionid),
 	KEY topo_decision_1 (kind),
 	KEY topo_decision_2 (key_a),

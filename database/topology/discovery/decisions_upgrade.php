@@ -78,13 +78,13 @@ function decisions_upgrade(PDO $pdo): array {
 	}
 
 	$exists = $pdo->prepare('SELECT 1 FROM topo_decision WHERE kind = ? AND key_a = ? AND (key_b <=> ?) AND (hostid <=> ?) AND (proxyid <=> ?)');
-	$insert = $pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, hostid, proxyid, keys_b, created_at, created_by, norm_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+	$insert = $pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, hostid, proxyid, keys_b, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
 	$write = static function (string $kind, string $key_a, ?string $key_b, ?string $hostid, ?string $proxyid, ?array $keys_b, int $at, ?int $by) use ($exists, $insert, $now, &$out): void {
 		$exists->execute([$kind, $key_a, $key_b, $hostid, $proxyid]);
 		if ($exists->fetchColumn() !== false) {
 			return;
 		}
-		$insert->execute([$kind, $key_a, $key_b, $hostid, $proxyid, $keys_b === null ? null : json_encode(array_values($keys_b)), $at > 0 ? $at : $now, $by, CTopologyDecision::NORM_VERSION]);
+		$insert->execute([$kind, $key_a, $key_b, $hostid, $proxyid, $keys_b === null ? null : json_encode(array_values($keys_b)), $at > 0 ? $at : $now, $by]);
 		$out['written'][$kind]++;
 	};
 

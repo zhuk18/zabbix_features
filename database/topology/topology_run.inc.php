@@ -107,6 +107,21 @@ class TopologyRunRow {
 		$pdo->prepare('UPDATE topo_run SET requested_at = ?, requested_by = ? WHERE id = 1 AND requested_at = 0')->execute([$now, $by]);
 	}
 
+	/** The version of the normalization rules of the stored identity keys and records (model §6.7.8 "One version for the installation", 2.133): one value for the installation. */
+	public static function normVersion(PDO $pdo): int {
+		self::ensure($pdo);
+
+		return (int) $pdo->query('SELECT norm_version FROM topo_run WHERE id = 1')->fetchColumn();
+	}
+
+	/** Writes the version after the conversion of the stored data; only the owner of the lock writes it. */
+	public static function setNormVersion(PDO $pdo, string $owner, int $version): bool {
+		$stmt = $pdo->prepare('UPDATE topo_run SET norm_version = ? WHERE id = 1 AND owner = ?');
+		$stmt->execute([$version, $owner]);
+
+		return self::owner($pdo) === $owner;
+	}
+
 	/** Who requested the run that waits ('' when none or unknown). */
 	public static function requestedBy(PDO $pdo): string {
 		return (string) $pdo->query('SELECT requested_by FROM topo_run WHERE id = 1 AND requested_at > 0')->fetchColumn();

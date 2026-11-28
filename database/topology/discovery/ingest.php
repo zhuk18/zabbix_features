@@ -294,6 +294,25 @@ $last_heartbeat = time();
 $run_started_at = time();
 write_status(['status' => 'running', 'started_at' => $run_started_at, 'finished_at' => null, 'summary' => null]);
 
+// One normalization version for the installation (model §6.7.8, 2.133): a run does not start while the stored version of the keys and records is not the version of the code. A full run says so in its
+// status and error (the run row, the page); the conversion is normalization_upgrade.php. Nothing of the data is touched before this check.
+try {
+	$stored_norm_version = TopologyRunRow::normVersion($lock_pdo);
+}
+catch (PDOException $exception) {
+	$stored_norm_version = null;
+	$norm_error = 'The run row has no normalization version (topo_run.norm_version): run database/topology/mysql_migrate_norm_version.sql ('.$exception->getMessage().')';
+}
+if ($stored_norm_version !== null && $stored_norm_version !== CTopologyDecision::NORM_VERSION) {
+	$norm_error = $stored_norm_version < CTopologyDecision::NORM_VERSION
+		? 'The stored identity keys and decision records have the normalization version '.$stored_norm_version.'; this code has '.CTopologyDecision::NORM_VERSION.'. Run database/topology/discovery/normalization_upgrade.php, then the run.'
+		: 'The stored identity keys and decision records have the normalization version '.$stored_norm_version.', newer than this code ('.CTopologyDecision::NORM_VERSION.'): use the code that wrote them.';
+}
+if (isset($norm_error)) {
+	write_status(['status' => 'error', 'started_at' => $run_started_at, 'finished_at' => time(), 'summary' => null, 'error' => $norm_error]);
+	fail($norm_error);
+}
+
 register_shutdown_function(static function () use ($run_started_at) {
 	// Catches every path that doesn't already write a terminal status itself: an uncaught Throwable
 	// escaping the whole script, a PHP fatal error (e.g. OOM), or an early fail()/exit(1) — all would otherwise

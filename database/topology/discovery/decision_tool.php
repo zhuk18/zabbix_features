@@ -21,7 +21,7 @@ if (!isset($options['pdo-dsn'], $options['pdo-user']) || !$args) {
 $pdo = new PDO($options['pdo-dsn'], $options['pdo-user'], $options['pdo-password'] ?? '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $command = $args[0];
 if ($command === 'list') {
-	foreach ($pdo->query('SELECT decisionid, kind, key_a, key_b, hostid, proxyid, keys_b, created_at, created_by, norm_version FROM topo_decision ORDER BY decisionid')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+	foreach ($pdo->query('SELECT decisionid, kind, key_a, key_b, hostid, proxyid, keys_b, created_at, created_by FROM topo_decision ORDER BY decisionid')->fetchAll(PDO::FETCH_ASSOC) as $row) {
 		echo json_encode($row, JSON_UNESCAPED_SLASHES), "\n";
 	}
 }

@@ -1,3 +1,4 @@
+-- 2.133 (task 145): the column norm_version made here is dropped by mysql_migrate_norm_version.sql (one version for the installation, in the run row). Run that file after this one; on a database that already ran it, skip the last UPDATE of this file.
 -- topology-1-model.md §6.7.8 (2.106, task 129): the table of the operator's decisions. Idempotent: running it again changes nothing. Apply to a `zabbix` database that has the topology tables:
 --   mysql -uzabbix zabbix < database/topology/mysql_migrate_decision.sql
 -- topo_decision: the identity decisions of the operator as records by natural keys (topology-1-model.md §6.7.8, 2.106, task 129; FR-0 decisions 12, 13, 18). Ingest reads them in every run;

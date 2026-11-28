@@ -414,15 +414,15 @@ echo "\n=== 3: chain and conflict ===\n";
 reset_all($pdo);
 network($pdo, $R, [1 => [$AM, 'a'], 2 => [$BM, 'b'], 3 => [$CM, 'c']]);
 run_ingest($dsn, $user, $password);
-$ins = $pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, keys_b, created_at, norm_version) VALUES (?, ?, ?, ?, ?, ?)');
-$ins->execute(['merge', $KEY($AM), $KEY($BM), json_encode([$KEY($BM)]), time(), 24]);
-$ins->execute(['merge', $KEY($BM), $KEY($CM), json_encode([$KEY($CM)]), time(), 24]);
+$ins = $pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, keys_b, created_at) VALUES (?, ?, ?, ?, ?)');
+$ins->execute(['merge', $KEY($AM), $KEY($BM), json_encode([$KEY($BM)]), time()]);
+$ins->execute(['merge', $KEY($BM), $KEY($CM), json_encode([$KEY($CM)]), time()]);
 $r = rebuild($pdo, $dsn, $user, $password);
 $view = state_view($pdo);
 $not_reporter = static fn (array $v): array => array_values(array_filter(array_keys($v['devices']), static fn (string $k): bool => $k !== 'chassis:mac:'.$R));
 check(count($not_reporter($view)) === 1, 'A = B and B = C: one Device for the three (and the reporter)', array_keys($view['devices']));
 check(count($view['devices'][$not_reporter($view)[0] ?? '']['keys'] ?? []) === 3, 'it holds the three keys', $view['devices'][$not_reporter($view)[0] ?? ''] ?? null);
-$ins->execute(['not_same', $KEY($AM), $KEY($CM), null, time(), 24]);
+$ins->execute(['not_same', $KEY($AM), $KEY($CM), null, time()]);
 $r = rebuild($pdo, $dsn, $user, $password);
 $view = state_view($pdo);
 check(count($not_reporter($view)) === 2, 'with a not_same of A and C the three are two Devices: A and C are not joined', $not_reporter($view));
@@ -437,12 +437,12 @@ echo "\n=== 4: a key that finds several Devices: the record does nothing and is 
 reset_all($pdo);
 network($pdo, $R, [1 => [$AM, 'a'], 2 => [$BM, 'b']]);
 run_ingest($dsn, $user, $password);
-$pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, keys_b, created_at, norm_version) VALUES (?, ?, ?, ?, ?, ?)')->execute(['merge', $KEY($AM), $KEY($BM), json_encode([$KEY($BM)]), time(), 24]);
+$pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, keys_b, created_at) VALUES (?, ?, ?, ?, ?)')->execute(['merge', $KEY($AM), $KEY($BM), json_encode([$KEY($BM)]), time()]);
 $r = run_ingest($dsn, $user, $password);
 check(device_id($pdo, $AM) !== null && device_id($pdo, $BM) !== null && device_id($pdo, $AM) !== device_id($pdo, $BM), 'the two Devices exist as two (no guess)');
 check(count($r['summary']['decisions_ambiguous'] ?? []) >= 1 && count(array_filter($r['summary']['attention'] ?? [], static fn (array $l): bool => $l['kind'] === 'decision_ambiguous')) >= 1, 'the record is listed in "Needs attention"', $r['summary']['decisions_ambiguous'] ?? null);
 $pdo->exec('DELETE FROM topo_decision');
-$pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, created_at, norm_version) VALUES (?, ?, ?, ?, ?)')->execute(['merge', 'chassis:mac:ff:ff:ff:00:00:99', 'chassis:mac:ff:ff:ff:00:00:98', time(), 24]);
+$pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, created_at) VALUES (?, ?, ?, ?)')->execute(['merge', 'chassis:mac:ff:ff:ff:00:00:99', 'chassis:mac:ff:ff:ff:00:00:98', time()]);
 $r = run_ingest($dsn, $user, $password);
 check(($r['summary']['decisions_ambiguous'] ?? [1]) === [] && records($pdo) !== [], 'a record whose keys find no Device does nothing and stays');
 
@@ -658,19 +658,16 @@ $up = decisions_upgrade($pdo);
 check($up['skipped_no_natural_key'] === [$x], 'a Device made by data with no key and no named reporter port stays in the list of Devices that no key can name', $up['skipped_no_natural_key']);
 
 // ============================================================================================================
-echo "\n=== 12: norm_version is a constant of the code, 1; the migration gives 1 to the records that have 24 (model 2.126; task 139) ===\n";
+echo "\n=== 12: one version for the installation: topo_run.norm_version = the constant of the code; a record has no version (model 2.133 §6.7.8; task 145) ===\n";
 reset_all($pdo);
 network($pdo, $R, [1 => [$AM, 'a'], 2 => [$BM, 'b']]);
 run_ingest($dsn, $user, $password);
 CTopologyPrototype::mergeDevices((string) device_id($pdo, $AM), (string) device_id($pdo, $BM), 'Admin');
-check(CTopologyDecision::NORM_VERSION === 1 && array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1] && count(records($pdo)) === 1, 'a record written by an action has norm_version 1 (the constant)');
-$pdo->exec("INSERT INTO topo_decision (kind, key_a, key_b, created_at, norm_version) VALUES ('not_same', 'chassis:mac:e0:00:00:00:00:01', 'chassis:mac:e0:00:00:00:00:02', 1, 24)");
-$migration = file_get_contents(__DIR__.'/../mysql_migrate_decision.sql');
-check(preg_match('/^UPDATE topo_decision SET norm_version = 1 WHERE norm_version = 24;$/m', $migration, $statement) === 1, 'the migration file has the statement that gives 1 to the records with 24');
-$pdo->exec($statement[0]);
-check(array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1] && count(records($pdo)) === 2, 'after the statement every record has 1, none is lost');
-$pdo->exec($statement[0]);
-check(array_unique(array_map('intval', $pdo->query('SELECT norm_version FROM topo_decision')->fetchAll(PDO::FETCH_COLUMN))) === [1], 'the statement can run again');
+check(count(records($pdo)) === 1, 'a record written by the action');
+check(CTopologyDecision::NORM_VERSION === 1 && (int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === 1, 'the run row has the version of the code (1)');
+check((int) scalar($pdo, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'topo_decision' AND column_name = 'norm_version'") === 0, 'topo_decision has no norm_version column (dropped: a version per record says nothing more)');
+$migration = file_get_contents(__DIR__.'/../mysql_migrate_norm_version.sql');
+check(str_contains($migration, 'ALTER TABLE topo_run ADD COLUMN IF NOT EXISTS norm_version') && str_contains($migration, 'ALTER TABLE topo_decision DROP COLUMN IF EXISTS norm_version'), 'the migration adds the value to the run row and drops the column of the records (idempotent)');
 
 // ============================================================================================================
 echo "\n=== 13: the association with a Proxy is a record too, and a rebuild applies it (C-012, C-238) ===\n";

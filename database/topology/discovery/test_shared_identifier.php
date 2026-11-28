@@ -321,7 +321,7 @@ $reasons = static fn (int $id): array => array_values(array_unique(array_column(
 check($reasons($printers[0]) === ['same_address', 'same_name'] && $reasons($printers[1]) === ['same_address', 'same_name'], 'same_address and same_name on both');
 echo "  -- Not the same device: no candidate for the pair on the later runs --\n";
 // 2.106 (§6.7.8): the pair is a `not_same` record by the natural keys of the two Devices (no chassis: the reporter port and the name key); attrs.duplicate_dismissed is computed from it
-$pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, created_at, norm_version) VALUES (?, ?, ?, ?, ?)')->execute(['not_same', 'port:101:gi0/1:switch', 'port:102:gi0/1:switch', 1, 24]);
+$pdo->prepare('INSERT INTO topo_decision (kind, key_a, key_b, created_at) VALUES (?, ?, ?, ?)')->execute(['not_same', 'port:101:gi0/1:switch', 'port:102:gi0/1:switch', 1]);
 run_ingest($dsn, $user, $password);
 $dismissed_before = [attrs($pdo, $printers[0])['duplicate_dismissed'], attrs($pdo, $printers[1])['duplicate_dismissed']];
 run_ingest($dsn, $user, $password);
