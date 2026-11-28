@@ -288,7 +288,7 @@ COLLECT_JS = '''
                     const left = n.x - n.box.w / 2, right = n.x + n.box.w / 2, top = n.y + n.box.top, bottom = n.y + n.box.bottom;
                     const inside = points.filter(p => p.x > left && p.x < right && p.y > top && p.y < bottom).length;
                     if (inside > 0) {
-                        out.push({line: (a.label || a.name) + ' - ' + (b.label || b.name) + (entry.link.type === 'lag_bundle' ? ' (' + entry.link.label + ')' : ''), node: n.label || n.name, px: inside * 3});
+                        out.push({line: (a.label || a.name) + ' - ' + (b.label || b.name) + (entry.link.type === 'lag_bundle' ? ' (' + entry.link.label + ')' : ''), ends: [String(a.id), String(b.id)], node: n.label || n.name, px: inside * 3});
                     }
                 });
             });
@@ -591,9 +591,9 @@ CHECKS = {
             const info = view.arc_info.get(g.parent) || {};
             rows.push({parent: parent.label.slice(0, 8), leaves: leaves.length, expected: g.devices.length, free_deg: Math.round(info.free_angle * 180 / Math.PI), rows: info.rows,
                 final_deg: Math.round((Math.max(...rel) - Math.min(...rel)) * 180 / Math.PI), radius_max: Math.round(Math.max(...leaves.map(radius))), box_overlaps: leaves.some(a => view.drawn_nodes.some(b => a !== b && overlap(a, b))),
-                lines_through_other_nodes: through.length, lines_through_nodes: linesThrough().length,
+                lines_through_other_nodes: through.length, lines_through_nodes: linesThrough().length, through_detail: linesThrough().slice(0, 4).map(t => ({line: t.line, node: t.node, ends: t.ends, px: t.px, on_this_arc: leaves.some(l => t.ends.includes(String(l.id)) && t.ends.includes(String(parent.id)))})),
                 // task 101 §4 (model §12.8 "Angle slots"): the lines of the arc (parent - leaf) through any node: must be 0; the other lines through nodes are counted above and reported (the solver of §12.1)
-                arc_lines_through_nodes: linesThrough().filter(t => leaves.some(l => t.line.includes(l.label)) || t.line.includes(parent.label)).filter(t => leaves.some(l => t.line === parent.label + ' - ' + l.label || t.line === l.label + ' - ' + parent.label)).length, node_overlaps: node_pairs, label_overlaps: label_hits,
+                arc_lines_through_nodes: linesThrough().filter(t => leaves.some(l => t.ends.includes(String(l.id)) && t.ends.includes(String(parent.id)))).length, node_overlaps: node_pairs, label_overlaps: label_hits,
                 ordered_by_port: by_port.every((a, i) => i === 0 || a > by_port[i - 1] - 1e-9) || by_port.every((a, i) => i === 0 || a < by_port[i - 1] + 1e-9)});
             if (evidence) {
                 break;      // the page stays in the state of the failing group, so that the screenshot shows it
