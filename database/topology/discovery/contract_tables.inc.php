@@ -8,13 +8,11 @@ declare(strict_types=1);
  *   server:   the tables `topo_<type>[]` and the {#SNMPINDEX} fallback of src/zabbix_server/lld/lld_topology.c (read as text),
  *   frontend: CTopologyType::getContract() of ui/include/classes/topology/CTopologyType.php (the file is loaded by a PHP process of its own, so that a scratch copy can be compared).
  *
- * contract_tables_differences($c_source, $php_class) returns the list of differences as text lines; an empty list means the two copies say the same: for every topology type the macros,
- * the required ones, the "one of" groups (as sets of macros: the numbers of the groups are labels), the numeric macros, and the {#SNMPINDEX} macro with the types it stands in for.
+ * contract_tables_differences($c_source, $php_class) returns the list of differences as text lines; an empty list means the two copies say the same: the list of topology types (task 144: read from
+ * both sources, a type that only one copy has is a difference), and for every type the macros, the required ones, the "one of" groups (as sets of macros: the numbers of the groups are labels), the
+ * numeric macros, and the {#SNMPINDEX} macro with the types it stands in for.
  * No database, no server, no login. Used by test_contract_tables.php and by lab/php/row_contract_frontend.php.
  */
-
-const CONTRACT_TYPES = [1 => 'topo_ports', 2 => 'topo_neighbors', 3 => 'topo_learned_macs', 4 => 'topo_lag', 5 => 'topo_device'];
-const CONTRACT_TYPE_NAMES = [1 => 'PORTS', 2 => 'NEIGHBORS', 3 => 'LEARNED_MACS', 4 => 'LAG', 5 => 'DEVICE'];
 
 /**
  * The server copy: type => macro => [required, group, numeric]; and the {#SNMPINDEX} macro and the types it stands in for.
@@ -22,13 +20,36 @@ const CONTRACT_TYPE_NAMES = [1 => 'PORTS', 2 => 'NEIGHBORS', 3 => 'LEARNED_MACS'
 function contract_server_copy(string $c_path): array {
 	$source = (string) file_get_contents($c_path);
 	$tables = [];
+	$names = [];      // type number => name of the constant (PORTS, ...)
 
-	foreach (CONTRACT_TYPES as $type => $name) {
-		if (!preg_match('/'.$name.'\[\] = \{(.*?)\n\};/s', $source, $block)) {
-			throw new RuntimeException('no table '.$name.' in '.$c_path);
+	// the types: `#define ZBX_LLD_TOPO_TYPE_<NAME> <n>` and the switch of lld_topology_contract(): `case ZBX_LLD_TOPO_TYPE_<NAME>: return topo_<x>;`
+	preg_match_all('/#define\s+ZBX_LLD_TOPO_TYPE_([A-Z_]+)\s+(\d+)/', $source, $defines, PREG_SET_ORDER);
+	$number_of = [];
+
+	foreach ($defines as $define) {
+		$number_of[$define[1]] = (int) $define[2];
+	}
+
+	if (!preg_match('/lld_topology_contract\(int topology_type\)\s*\{\s*switch.*?\n\t\}\n\}/s', $source, $switch)) {
+		throw new RuntimeException('no lld_topology_contract() in '.$c_path);
+	}
+
+	preg_match_all('/case\s+ZBX_LLD_TOPO_TYPE_([A-Z_]+):\s*return\s+(topo_[a-z_]+);/', $switch[0], $cases, PREG_SET_ORDER);
+
+	foreach ($cases as $case) {
+		if (!isset($number_of[$case[1]])) {
+			throw new RuntimeException('the type '.$case[1].' has no #define in '.$c_path);
+		}
+
+		$type = $number_of[$case[1]];
+		$names[$type] = $case[1];
+
+		if (!preg_match('/'.$case[2].'\[\] = \{(.*?)\n\};/s', $source, $block)) {
+			throw new RuntimeException('no table '.$case[2].' in '.$c_path);
 		}
 
 		preg_match_all('/\{"(\{#[A-Z_]+\})",\s*"[a-z_]+",\s*ZBX_LLD_TOPO_(STR|UINT),\s*(\d),\s*(\d),/', $block[1], $rows, PREG_SET_ORDER);
+		$tables[$type] = [];
 
 		foreach ($rows as $row) {
 			$tables[$type][$row[1]] = ['required' => (int) $row[3], 'group' => (int) $row[4], 'numeric' => $row[2] === 'UINT'];
@@ -41,20 +62,18 @@ function contract_server_copy(string $c_path): array {
 	// the fallback sits in lld_topology_row_build: `"if_index" ... ZBX_LLD_TOPO_TYPE_<NAME> == topology_type` then a read of the SNMPINDEX macro
 	if (preg_match_all('/"if_index"\)\s*&&\s*((?:\(?\s*ZBX_LLD_TOPO_TYPE_[A-Z_]+\s*==\s*topology_type\s*\)?\s*(?:\|\|\s*)?)+)\)\s*\{\s*values\[n\]\s*=\s*lld_topology_macro_get\(entry,\s*ZBX_LLD_TOPO_SNMPINDEX_MACRO\)/s',
 			$source, $conditions)) {
-		preg_match_all('/ZBX_LLD_TOPO_TYPE_([A-Z_]+)/', $conditions[1][0], $names);
+		preg_match_all('/ZBX_LLD_TOPO_TYPE_([A-Z_]+)/', $conditions[1][0], $fallback_names);
 
-		foreach ($names[1] as $name) {
-			$type = array_search($name, CONTRACT_TYPE_NAMES, true);
-
-			if ($type !== false) {
-				$fallback[] = $type;
+		foreach ($fallback_names[1] as $name) {
+			if (isset($number_of[$name])) {
+				$fallback[] = $number_of[$name];
 			}
 		}
 	}
 
 	sort($fallback);
 
-	return ['tables' => $tables, 'snmpindex_macro' => $macro, 'snmpindex_types' => $fallback];
+	return ['tables' => $tables, 'names' => $names, 'snmpindex_macro' => $macro, 'snmpindex_types' => $fallback];
 }
 
 /**
@@ -63,7 +82,7 @@ function contract_server_copy(string $c_path): array {
 function contract_frontend_copy(string $php_path, string $defines_path): array {
 	$code = 'require '.var_export($defines_path, true).'; require '.var_export($php_path, true).';'.
 		'$out = ["tables" => [], "snmpindex_macro" => CTopologyType::SNMPINDEX_MACRO, "snmpindex_types" => []];'.
-		'foreach ([1, 2, 3, 4, 5] as $t) { $c = CTopologyType::getContract($t); $f = [];'.
+		'foreach (array_keys((new ReflectionClassConstant("CTopologyType", "TYPES"))->getValue()) as $t) { $c = CTopologyType::getContract($t); $f = [];'.
 		' foreach ($c["required"] as $m) { $f[$m] = ["required" => 1, "group" => 0, "numeric" => false]; }'.
 		' foreach ($c["one_of"] as $i => $g) { foreach ($g as $m) { $f[$m] = ["required" => 0, "group" => $i + 1, "numeric" => false]; } }'.
 		' foreach ($c["optional"] as $m) { $f[$m] = ["required" => 0, "group" => 0, "numeric" => false]; }'.
@@ -119,11 +138,25 @@ function contract_tables_differences(string $c_path, string $php_path, string $d
 	$server = contract_server_copy($c_path);
 	$front = contract_frontend_copy($php_path, $defines_path);
 	$differences = [];
+	$types = array_unique(array_merge(array_keys($server['tables']), array_keys($front['tables'])));
+	sort($types);
+	$name = static fn (int $type): string => $server['names'][$type] ?? ('type '.$type);
 
-	foreach (CONTRACT_TYPES as $type => $name) {
-		$label = CONTRACT_TYPE_NAMES[$type];
-		$s = contract_shape($server['tables'][$type] ?? []);
-		$f = contract_shape($front['tables'][$type] ?? []);
+	foreach ($types as $type) {
+		$label = $name($type);
+
+		if (!isset($server['tables'][$type])) {
+			$differences[] = 'topology type '.$type.': in CTopologyType, not in the server table';
+			continue;
+		}
+
+		if (!isset($front['tables'][$type])) {
+			$differences[] = 'topology type '.$type.' ('.$label.'): in the server table, not in CTopologyType';
+			continue;
+		}
+
+		$s = contract_shape($server['tables'][$type]);
+		$f = contract_shape($front['tables'][$type]);
 
 		foreach (array_diff($s['macros'], $f['macros']) as $macro) {
 			$differences[] = $label.' '.$macro.': in the server table, not in CTopologyType';
@@ -149,9 +182,38 @@ function contract_tables_differences(string $c_path, string $php_path, string $d
 	}
 
 	if ($server['snmpindex_types'] !== $front['snmpindex_types']) {
-		$differences[] = 'the {#SNMPINDEX} fallback for {#IFINDEX} differs: server types '.json_encode(array_map(static fn (int $t): string => CONTRACT_TYPE_NAMES[$t], $server['snmpindex_types'])).
-			'; frontend types '.json_encode(array_map(static fn (int $t): string => CONTRACT_TYPE_NAMES[$t], $front['snmpindex_types']));
+		$differences[] = 'the {#SNMPINDEX} fallback for {#IFINDEX} differs: server types '.json_encode(array_map($name, $server['snmpindex_types'])).
+			'; frontend types '.json_encode(array_map($name, $front['snmpindex_types']));
 	}
 
 	return $differences;
+}
+
+/**
+ * Task 144 (D12 item 3): every macro of the server tables is used in at least one case of row_contract_cases.json (a row of the case has the macro, the case has the type of the table), so that
+ * a macro that is added to a table (the rule of model §5.2: "a case in row_contract_cases.json") has its case. Returns the macros without a case as "TYPE {#MACRO}" lines.
+ */
+function contract_macros_without_case(string $c_path, array $cases): array {
+	$server = contract_server_copy($c_path);
+	$used = [];
+
+	foreach ($cases as $case) {
+		foreach ($case['rows'] as $row) {
+			foreach (array_keys($row) as $macro) {
+				$used[(int) $case['type']][$macro] = true;
+			}
+		}
+	}
+
+	$missing = [];
+
+	foreach ($server['tables'] as $type => $macros) {
+		foreach (array_keys($macros) as $macro) {
+			if (!isset($used[$type][$macro])) {
+				$missing[] = ($server['names'][$type] ?? 'type '.$type).' '.$macro;
+			}
+		}
+	}
+
+	return $missing;
 }

@@ -64,6 +64,7 @@ def send(lines, wait=120):
 
 
 table = json.load(open(os.path.join(HERE, '..', 'discovery', 'row_contract_cases.json')))['cases']
+server_table = [c for c in table if not c.get('reserved')]      # a type of release 3 (`reserved`) cannot get a rule in release 1: only the frontend side and the level 1 test use its cases
 frontend = json.loads(subprocess.run(['php', os.path.join(HERE, '..', 'lab', 'php', 'row_contract_frontend.php')], capture_output=True, text=True, check=True).stdout)
 cookie = P.login()
 group_id = host_id = None
@@ -71,21 +72,21 @@ try:
     group_id = api('hostgroup.create', {'name': 'ROWCON-CHECK-GROUP'})['groupids'][0]
     host_id = api('host.create', {'host': HOST, 'groups': [{'groupid': group_id}]})['hostids'][0]
     rules = {}
-    for case in table:
+    for case in server_table:
         rules[case['name']] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Row contract ' + case['name'], 'key_': 'rowcon.' + case['name'], 'type': 2, 'topology_type': case['type']})['itemids'][0]
     now = int(time.time())
-    print('=== the server: %d cases, one trapper rule each ===' % len(table))
-    check(send(['%s\trowcon.%s\t%d\t%s\n' % (HOST, c['name'], now, json.dumps(c['rows'], separators=(',', ':'))) for c in table]), 'the values are sent')
+    print('=== the server: %d cases, one trapper rule each ===' % len(server_table))
+    check(send(['%s\trowcon.%s\t%d\t%s\n' % (HOST, c['name'], now, json.dumps(c['rows'], separators=(',', ':'))) for c in server_table]), 'the values are sent')
     seen = {}
     end = time.time() + 120
     while time.time() < end:
         seen = snapshots(cookie, host_id)
-        if len(seen) == len(table) and all(r['clock'] is not None for r in seen.values()):
+        if len(seen) == len(server_table) and all(r['clock'] is not None for r in seen.values()):
             break
         time.sleep(2)
-    check(len(seen) == len(table) and all(r['clock'] is not None for r in seen.values()), 'the server wrote a snapshot for every rule (%d of %d)' % (sum(1 for r in seen.values() if r['clock'] is not None), len(table)))
+    check(len(seen) == len(server_table) and all(r['clock'] is not None for r in seen.values()), 'the server wrote a snapshot for every rule (%d of %d)' % (sum(1 for r in seen.values() if r['clock'] is not None), len(server_table)))
     infos = {r['itemid']: r for r in api('discoveryrule.get', {'hostids': [host_id], 'output': ['itemid', 'state', 'error', 'status']})}
-    for case in table:
+    for case in server_table:
         snap = seen.get('Row contract ' + case['name'], {})
         info = infos[rules[case['name']]]
         check(snap.get('rows_valid') == case['valid_rows'], '%s: %d of %d rows valid on the server (%s)' % (case['name'], case['valid_rows'], case['rows_total'], case['why']), snap.get('rows_valid'))

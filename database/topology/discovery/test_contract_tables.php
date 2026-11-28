@@ -12,6 +12,8 @@ require_once __DIR__.'/contract_tables.inc.php';
  * type, a macro, its required flag, its "one of" group, its numeric flag, the {#SNMPINDEX} fallback of {#IFINDEX} for PORTS. No server, no database, no UI login, no API token. It is in level 1.
  *
  * (1) The two real sources must say the same.
+ * (3) (task 144) Every macro of the server tables is used in at least one case of row_contract_cases.json; the fixtures: a macro added to a table, and a table whose cases are removed.
+ *
  * (2) It fails when it must: for each case of contract_tables_cases.json, one copy is changed in a scratch copy of its source (the repository is not touched) and the comparison must report the
  *     difference with the message of the case; the control case changes nothing and must report none.
  *
@@ -37,7 +39,7 @@ $defines = $root.'/ui/include/defines.inc.php';
 
 echo "== (1) the two sources ==\n";
 $differences = contract_tables_differences($c_path, $php_path, $defines);
-check($differences === [], 'lld_topology.c and CTopologyType.php say the same for every type, macro, required flag, "one of" group, numeric flag and the {#SNMPINDEX} fallback', $differences);
+check($differences === [], 'lld_topology.c and CTopologyType.php have the same topology types and say the same for every macro, required flag, "one of" group, numeric flag and the {#SNMPINDEX} fallback', $differences);
 
 echo "== (2) it fails when it must ==\n";
 $cases = json_decode((string) file_get_contents(__DIR__.'/contract_tables_cases.json'), true, 512, JSON_THROW_ON_ERROR)['cases'];
@@ -51,10 +53,10 @@ try {
 		copy($c_path, $copy['c']);
 		copy($php_path, $copy['php']);
 
-		if ($case['kind'] !== 'none') {
-			$text = (string) file_get_contents($copy[$case['file']]);
-			check(substr_count($text, $case['search']) === 1, 'the text to change is in the source exactly once: '.$case['name']);
-			file_put_contents($copy[$case['file']], str_replace($case['search'], $case['replace'], $text));
+		foreach ($case['kind'] === 'none' ? [] : ($case['edits'] ?? [['file' => $case['file'], 'search' => $case['search'], 'replace' => $case['replace']]]) as $edit) {
+			$text = (string) file_get_contents($copy[$edit['file']]);
+			check(substr_count($text, $edit['search']) === 1, 'the text to change is in the source exactly once: '.$case['name']);
+			file_put_contents($copy[$edit['file']], str_replace($edit['search'], $edit['replace'], $text));
 		}
 
 		try {
@@ -78,6 +80,25 @@ finally {
 	foreach (['/lld_topology.c', '/CTopologyType.php'] as $file) {
 		@unlink($scratch.$file);
 	}
+	@rmdir($scratch);
+}
+
+echo "== (3) every macro of the tables has a case ==\n";
+$row_cases = json_decode((string) file_get_contents(__DIR__.'/row_contract_cases.json'), true, 512, JSON_THROW_ON_ERROR)['cases'];
+check(contract_macros_without_case($c_path, $row_cases) === [], 'every macro of every server table is used in a case of row_contract_cases.json', contract_macros_without_case($c_path, $row_cases));
+$scratch_c = $scratch.'/lld_topology.c';
+mkdir($scratch, 0777, true);
+try {
+	$text = (string) file_get_contents($c_path);
+	$search = "\t{\"{#IFALIAS}\",";
+	check(substr_count($text, $search) === 1, 'the text to change is in the source exactly once: a macro added to the PORTS table');
+	file_put_contents($scratch_c, str_replace($search, "\t{\"{#NEWMAC}\",\t\t\"new\",\t\t\t\tZBX_LLD_TOPO_STR,\t0, 0, NULL},\n".$search, $text));
+	check(contract_macros_without_case($scratch_c, $row_cases) === ['PORTS {#NEWMAC}'], 'fixture: a macro added to the PORTS table has no case -> "PORTS {#NEWMAC}"', contract_macros_without_case($scratch_c, $row_cases));
+	$without_device = array_values(array_filter($row_cases, static fn (array $case): bool => (int) $case['type'] !== 5));
+	check(count(contract_macros_without_case($c_path, $without_device)) === 5, 'fixture: the cases of the DEVICE type removed -> its 5 macros have no case', contract_macros_without_case($c_path, $without_device));
+}
+finally {
+	@unlink($scratch_c);
 	@rmdir($scratch);
 }
 

@@ -104,6 +104,40 @@
    "search": "#define ZBX_LLD_TOPO_SNMPINDEX_MACRO\t\"{#SNMPINDEX}\"",
    "replace": "#define ZBX_LLD_TOPO_SNMPINDEX_MACRO\t\"{#SNMPIDX}\"",
    "expect": "the {#SNMPINDEX} macro differs"
+  },
+  {
+   "name": "topology type: a type that only CTopologyType has (type 9)",
+   "kind": "topology type",
+   "edits": [
+    {
+     "file": "php",
+     "search": "\tprivate const TYPES = [\n",
+     "replace": "\tprivate const TYPES = [\n\t\t9 => ['export' => 'FOO', 'required' => [], 'one_of' => [], 'optional' => ['{#FOO}'], 'numeric' => []],\n"
+    }
+   ],
+   "expect": "topology type 9: in CTopologyType, not in the server table"
+  },
+  {
+   "name": "topology type: a type that only the server has (type 9, FOO)",
+   "kind": "topology type",
+   "edits": [
+    {
+     "file": "c",
+     "search": "#define ZBX_LLD_TOPO_TYPE_DEVICE\t5",
+     "replace": "#define ZBX_LLD_TOPO_TYPE_DEVICE\t5\n#define ZBX_LLD_TOPO_TYPE_FOO\t\t9"
+    },
+    {
+     "file": "c",
+     "search": "static const zbx_lld_topo_field_t\ttopo_device[] = {",
+     "replace": "static const zbx_lld_topo_field_t\ttopo_foo[] = {\n\t{\"{#FOO}\",\t\t\"foo\",\t\tZBX_LLD_TOPO_STR,\t0, 0, NULL},\n\t{NULL, NULL, 0, 0, 0, NULL}\n};\n\nstatic const zbx_lld_topo_field_t\ttopo_device[] = {"
+    },
+    {
+     "file": "c",
+     "search": "\t\tcase ZBX_LLD_TOPO_TYPE_DEVICE:\n\t\t\treturn topo_device;",
+     "replace": "\t\tcase ZBX_LLD_TOPO_TYPE_FOO:\n\t\t\treturn topo_foo;\n\t\tcase ZBX_LLD_TOPO_TYPE_DEVICE:\n\t\t\treturn topo_device;"
+    }
+   ],
+   "expect": "topology type 9 (FOO): in the server table, not in CTopologyType"
   }
  ]
 }
