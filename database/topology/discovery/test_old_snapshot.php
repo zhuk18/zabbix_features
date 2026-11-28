@@ -25,6 +25,8 @@ function check(bool $condition, string $description, $detail = null): void {
 	echo "  ok: {$description}\n";
 }
 
+require_once __DIR__.'/../topology_json.inc.php';
+
 $args = array_slice($argv, 1);
 if (count($args) < 2 || count($args) > 3) {
 	fwrite(STDERR, "Usage: {$argv[0]} <PDO DSN> <database user> [password]\n");
@@ -219,7 +221,11 @@ $after = links($pdo);
 check(count($after) === 1 && !$after[0]['superseded'] && $after[0]['id'] === $before[0]['id'], 'the link is not superseded and not deleted');
 check($after[0]['last_seen'] === $before[0]['last_seen'], 'the last_seen of the link does not move (an old snapshot confirms nothing): the link goes stale', [$before[0]['last_seen'], $after[0]['last_seen']]);
 check(outcomes($pdo, 1012) === ['old_snapshot'] && outcomes($pdo, 1022) === ['old_snapshot'], 'the observations are old_snapshot');
-check((int) $pdo->query('SELECT COUNT(*) FROM topo_observations WHERE outcome = \'old_snapshot\' AND edge_id IS NOT NULL OR device_id IS NOT NULL')->fetchColumn() === 0, 'an old_snapshot observation has no link and no Device');
+check((int) $pdo->query('SELECT COUNT(*) FROM topo_observations WHERE outcome = \'old_snapshot\' AND edge_id IS NOT NULL')->fetchColumn() === 0, 'an old_snapshot observation has no link');
+// 2.128 (§7.2): the observation keeps the Device of its last verdict: SW1 saw the Device of C2 on Gi0/1, SW2 saw the Device of C1
+$device_of = static fn (string $chassis): int => (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
+$kept = $pdo->query("SELECT itemid, device_id FROM topo_observations WHERE outcome = 'old_snapshot' ORDER BY itemid")->fetchAll(PDO::FETCH_KEY_PAIR);
+check($kept === [1012 => $device_of($C2), 1022 => $device_of($C1)] && $device_of($C1) > 0 && $device_of($C2) > 0, '2.128: an old_snapshot observation keeps the Device it had (the Device it saw when its data was current)', $kept);
 check((int) $pdo->query("SELECT COUNT(*) FROM topo_nodes WHERE type = 'device'")->fetchColumn() === 2, 'no new Device');
 
 echo "\n=== 4. two runs over the same old snapshot change nothing (G-8) ===\n";
@@ -255,5 +261,38 @@ check(outcomes($pdo, 1012) === ['old_snapshot'], 'enabled again: its old snapsho
 snapshot($pdo, 1012, 101, 2, $NOW, [sees(1, $C2, 'Gi0/1') + ['loc_chassis' => $C1, 'source' => 'lldp']]);      // the next poll
 run_ingest($dsn, $user, $password);
 check(outcomes($pdo, 1012) === ['applied'] && count(active($pdo)) === 1, 'after the poll: the normal outcome');
+
+echo "\n=== 2.128 (§7.2): an old observation keeps its Device; one that never had a Device stays NULL; Delete Device makes it NULL for good; a second run changes nothing ===\n";
+reset_all($pdo);
+macro($pdo, '60');
+reporter($pdo, 101, $C1, [sees(1, $C2, 'Gi0/1'), sees(2, $C3, 'Gi0/1')], $NOW);
+reporter($pdo, 102, $C2, [sees(1, $C1, 'Gi0/1')], $NOW);
+run_ingest($dsn, $user, $password);
+$dev = static fn (string $chassis): int => (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
+$obs_device = static fn (int $itemid, string $remote): ?int => ($v = scalar($pdo, 'SELECT device_id FROM topo_observations WHERE itemid = ? AND remote_key LIKE ?', [$itemid, '%'.$remote.'%'])) === null || $v === false ? null : (int) $v;
+check($obs_device(1012, $C2) === $dev($C2) && $obs_device(1012, $C3) === $dev($C3) && $dev($C3) > 0, 'fresh: the observations name their Devices');
+$pdo->exec('UPDATE topo_lld_snapshot SET clock = '.($NOW - OLD).' WHERE itemid = 1012');      // SW1 stops answering
+$fp_before = $pdo->query('SELECT id, device_id FROM topo_observations ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+run_ingest($dsn, $user, $password);
+check(outcomes($pdo, 1012) === ['old_snapshot'] && $obs_device(1012, $C2) === $dev($C2) && $obs_device(1012, $C3) === $dev($C3), 'old: the observations of SW1 keep the Devices they had');
+check(scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE itemid = 1012 AND edge_id IS NOT NULL") == 0, 'old: no link is made by them');
+$fp = fingerprint($pdo);
+run_ingest($dsn, $user, $password);
+check(fingerprint($pdo) === $fp, 'a second run over the old snapshot changes nothing (the kept Device is stable)');
+// Delete Device: the observation names no Device any more, and stays so over two runs; the Device that the PORTS data of a reporter makes again is not taken back by an old row
+$gone = $dev($C3);
+$pdo->exec('DELETE FROM topo_nodes WHERE id = '.$gone);
+check($obs_device(1012, $C3) === null && $obs_device(1012, $C2) === $dev($C2), 'Delete Device: that observation has no Device, the other keeps its own');
+run_ingest($dsn, $user, $password);
+run_ingest($dsn, $user, $password);
+check($obs_device(1012, $C3) === null && $obs_device(1012, $C2) === $dev($C2), 'two runs after it: it stays NULL (an old row decides nothing and does not name a Device again)');
+// never had a Device: a snapshot that is old from its first run
+reset_all($pdo);
+macro($pdo, '60');
+reporter($pdo, 101, $C1, [sees(1, $C2, 'Gi0/1')], $NOW - OLD);
+run_ingest($dsn, $user, $password);
+check(outcomes($pdo, 1012) === ['old_snapshot'] && (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_observations WHERE device_id IS NOT NULL') === 0, 'a snapshot that was old at its first run: the observation never had a Device, it stays NULL');
+run_ingest($dsn, $user, $password);
+check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_observations WHERE device_id IS NOT NULL') === 0, 'a second run: still NULL');
 
 echo "\nAll old snapshot checks passed.\n";

@@ -133,6 +133,10 @@ class IngestStore {
 			' precision_lower, last_seen FROM topo_observations WHERE itemid = ? AND local_port_ref = ? AND remote_key = ?');
 		$stmt->execute([$itemid, $local_port_ref, $remote_key]);
 		if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+			if ($outcome === 'old_snapshot') {
+				// 2.128 (§7.2): the observation of a row of an old snapshot keeps the Device of its last verdict (NULL when it never had one); it decides nothing
+				$device_id = $row['device_id'] === null ? null : (int) $row['device_id'];
+			}
 			$same = json_decode($row['remote_attrs'], true) === $remote_attrs && $row['outcome'] === $outcome
 				&& ($row['local_port_id'] === null ? null : (int) $row['local_port_id']) === $local_port_id
 				&& ($row['edge_id'] === null ? null : (int) $row['edge_id']) === $edge_id
