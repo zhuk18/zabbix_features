@@ -22,12 +22,12 @@ class IngestSelf {
 		$snap_normalize_row = ['TopologyNormalize', 'row'];
 		$summary = &$this->run->summary;
 		$rows = $pdo->query(
-			'SELECT s.itemid, s.hostid, s.topology_type, s.clock, s.rows_hash, s.rows_json, i.topology_type AS rule_topology_type, i.type AS rule_type,'.
+			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, s.rows_json, i.topology_type AS rule_topology_type, i.type AS rule_type,'.
 			' i.status AS rule_status, h.status AS host_status, h.host, h.name AS host_name'.
 			' FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid JOIN hosts h ON h.hostid = s.hostid'.
-			' ORDER BY s.hostid, s.topology_type, s.itemid')->fetchAll(PDO::FETCH_ASSOC);
+			' ORDER BY s.hostid, s.unit, s.topology_type, s.itemid')->fetchAll(PDO::FETCH_ASSOC);
 		$reporters = [];
-		$transports = []; // hostid => topology type => source => transport => itemids
+		$transports = []; // reporter key => topology type => source => transport => itemids
 		foreach ($rows as $row) {
 			if ($host_filter && !in_array($row['host'], $host_filter, true)) {
 				continue;
@@ -67,7 +67,11 @@ class IngestSelf {
 				$normalized[] = $snapshot_row;
 			}
 			$hostid = (int) $row['hostid'];
-			$reporters[$hostid] ??= ['hostid' => $hostid, 'host' => $row['host'], 'name' => $row['host_name'],
+			// the reporter is the pair (host, unit) (model §5.4 "Reporting unit", 2.133); release 1 writes only the unit '', and its key is the hostid as it always was; the key of a unit
+			// other than '' (Later 1: one host, several devices) is "<hostid>|<unit>"
+			$unit = (string) ($row['unit'] ?? '');
+			$key = $unit === '' ? $hostid : $hostid.'|'.$unit;
+			$reporters[$key] ??= ['hostid' => $hostid, 'unit' => $unit, 'host' => $row['host'], 'name' => $row['host_name'],
 				'snapshots' => []];
 			// §6.2 (2.59): a NEIGHBORS snapshot whose clock is older than the run time minus the freshness threshold is old; each clock is compared with the run time only
 			// 2.96 (§6.2, FR-B D-55): the age that the rule allows (its interval or heartbeat), never more than the freshness threshold
@@ -76,7 +80,7 @@ class IngestSelf {
 			if ($old) {
 				$summary['snapshots_old'][] = ['hostid' => $hostid, 'itemid' => (int) $row['itemid'], 'clock' => (int) $row['clock'], 'allowed_age' => $allowed_age];
 			}
-			$reporters[$hostid]['snapshots'][(int) $row['topology_type']][] = ['itemid' => (int) $row['itemid'],
+			$reporters[$key]['snapshots'][(int) $row['topology_type']][] = ['itemid' => (int) $row['itemid'],
 				'clock' => (int) $row['clock'], 'rows' => $normalized, 'old' => $old, 'rows_hash' => (string) $row['rows_hash'], 'trapper' => (int) $row['rule_type'] === 2];
 			// ITEM_TYPE_TRAPPER = 2; every other rule type (SNMP agent, dependent on an SNMP walk, ...) is the LLD transport.
 			// The same data from two transports is what is reported: the same topology type and, for NEIGHBORS, the same protocol
@@ -90,16 +94,16 @@ class IngestSelf {
 				$sources = [''];
 			}
 			foreach ($sources as $source) {
-				$transports[$hostid][(int) $row['topology_type']][$source][$transport][] = (int) $row['itemid'];
+				$transports[$key][(int) $row['topology_type']][$source][$transport][] = (int) $row['itemid'];
 			}
 		}
 		// One host, one topology type (and protocol), rules of both transports: both are processed, the host is reported
 		// (topology-1-model.md "Duplicate transports").
-		foreach ($transports as $hostid => $by_type) {
+		foreach ($transports as $key => $by_type) {
 			foreach ($by_type as $topology_type => $by_source) {
 				foreach ($by_source as $source => $by_transport) {
 					if (count($by_transport) > 1) {
-						$summary['hosts_duplicate_transport'][] = ['hostid' => $hostid, 'host' => $reporters[$hostid]['host'],
+						$summary['hosts_duplicate_transport'][] = ['hostid' => $reporters[$key]['hostid'], 'host' => $reporters[$key]['host'],
 							'topology_type' => $topology_type, 'source' => $source, 'itemids' => $by_transport];
 					}
 				}

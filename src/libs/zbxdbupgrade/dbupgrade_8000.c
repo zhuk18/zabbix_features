@@ -40,6 +40,14 @@ static int	DBpatch_8000002(void)
 	return DBadd_field("topo_lld_snapshot", &field);
 }
 
+/* topology model 2.133 (FR-0 decision 13.4, FR-B D-15): the reporting unit; release 1 always '' (the server does not write it: the default applies) */
+static int	DBpatch_8000003(void)
+{
+	const zbx_db_field_t	field = {"unit", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0};
+
+	return DBadd_field("topo_lld_snapshot", &field);
+}
+
 #endif
 
 DBPATCH_START(8000)
@@ -49,5 +57,6 @@ DBPATCH_START(8000)
 DBPATCH_ADD(8000000, 0, 1)
 DBPATCH_ADD(8000001, 0, 1)
 DBPATCH_ADD(8000002, 0, 1)
+DBPATCH_ADD(8000003, 0, 1)
 
 DBPATCH_END()
