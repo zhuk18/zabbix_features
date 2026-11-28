@@ -197,7 +197,7 @@ class IngestKeys {
 
 		// 2. scope_ports of the chassis-less Devices, then the old key rows go
 		// 2.52: one `scope_port` P becomes `scope_ports` [P] (idempotent: a Device with `scope_ports` has no `scope_port`)
-		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%scope_port\"%'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::exists('attrs', '$.scope_port'))->fetchAll(PDO::FETCH_ASSOC) as $row) {
 			$attrs = json_decode($row['attrs'], true) ?: [];
 			if (!isset($attrs['scope_port'])) {
 				continue;

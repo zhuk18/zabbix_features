@@ -57,6 +57,7 @@ def link(a, b):
 
 
 def remove_data():
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     where = "attrs LIKE '%\"sysname\": \"MK-%' OR attrs LIKE '%\"sysname\":\"MK-%'"
     ids = "SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x" % where
     db("DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (%s)) OR dst_id IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (%s))" % (ids, ids))
@@ -66,6 +67,7 @@ def remove_data():
 
 
 def left_over():
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     return db("SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%MK-%'")
 
 

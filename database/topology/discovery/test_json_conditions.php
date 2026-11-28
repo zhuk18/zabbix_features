@@ -54,6 +54,11 @@ foreach (glob($root.'/ui/app/views/*topology*') as $file) {
 foreach (glob($root.'/ui/app/views/js/*topology*') as $file) {
 	$files[] = $file;
 }
+// task 144 (D9 item 1, report 139 proposal 1): `LIKE` on the text of a JSON column has no function name to find, but on MySQL 8.4 the text of a JSON column is its normalized form (a space after a colon
+// and a comma), on MariaDB the text as written: a pattern with punctuation matches on one and not on the other. A "has this member" condition is TopologyJson::exists(); a search for a value in the
+// text (an address, a name) that is decoded and verified in PHP says `json-ok: <reason>`.
+$like = '/\b(?:attrs|summary|remote_attrs|rows_json)\b(?:\s+AS\s+\w+)?\)*\s+(?:NOT\s+)?LIKE\b/i';
+$found_like = [];
 foreach ($files as $path) {
 	$name = basename($path);
 	$skipped = false;
@@ -70,10 +75,21 @@ foreach ($files as $path) {
 		if (preg_match($raw, $line) === 1 && !str_contains($line, 'json-ok:') && !str_contains($lines[$i - 1] ?? '', 'json-ok:')) {
 			$found[substr($path, strlen($root) + 1).':'.($i + 1)] = trim(substr($line, 0, 100));
 		}
+		if (preg_match($like, $line) === 1 && !str_contains($line, 'json-ok:') && !str_contains($lines[$i - 1] ?? '', 'json-ok:')) {
+			$found_like[substr($path, strlen($root) + 1).':'.($i + 1)] = trim(substr($line, 0, 100));
+		}
 	}
 }
 check($read > 40, "{$read} source files of the topology code read");
 check($found === [], 'no raw JSON comparison outside the helper (a place that keeps one says "json-ok: <reason>")', $found);
+check($found_like === [], 'no LIKE on the text of a JSON column (attrs, summary, remote_attrs, rows_json) outside a place that says "json-ok: <reason>"', $found_like);
+// the pattern itself: it finds the forms that the code has had (a fixture of the test, not of the sources)
+foreach (["SELECT id FROM topo_nodes WHERE attrs LIKE '%x%'", "WHERE d.attrs NOT LIKE '%x%'", "AND remote_attrs LIKE ?", "CAST(attrs AS CHAR) LIKE '%x%'", "summary like '%x%'", "LOWER(attrs) LIKE 'x'"] as $sample) {
+	check(preg_match($like, $sample) === 1, 'the LIKE pattern finds: '.$sample);
+}
+foreach (["WHERE name LIKE '%x%'", "attrs_note LIKE 'x'", "SELECT attrs FROM topo_nodes"] as $sample) {
+	check(preg_match($like, $sample) === 0, 'the LIKE pattern does not find: '.$sample);
+}
 
 echo "== (2) the helper on the database ==\n";
 $args = array_slice($argv, 1);

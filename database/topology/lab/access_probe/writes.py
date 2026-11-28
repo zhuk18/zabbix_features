@@ -2,6 +2,9 @@ import os
 import json, subprocess, sys, itertools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import evidence as EV
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
 TABLES = ['topo_nodes', 'topo_edges', 'topo_observations', 'topo_identity_keys', 'topo_decision']
 USERS = {'a': {'userid': '9001', 'username': 'lab-a', 'type': 2}, 'b': {'userid': '9002', 'username': 'lab-b', 'type': 2}, 's': {'userid': '1', 'username': 'Admin', 'type': 3}}
@@ -98,7 +101,7 @@ def run(hostids):
     # unlink a DISCOVERED link
     for (c1, c2) in [('A', 'A'), ('A', 'core'), ('B', 'B'), ('nobody', 'nobody')]:
         rows = EV.sql("select e.src_id, e.dst_id, s.device_id, d.device_id from topo_edges e join topo_nodes s on s.id=e.src_id join topo_nodes d on d.id=e.dst_id where e.type='physical_link' "
-                      "and JSON_UNQUOTE(JSON_EXTRACT(e.attrs,'$.discovered_via')) <> 'manual'")
+                      "and " + tj.text('e.attrs', '$.discovered_via') + " <> 'manual'")
         sel = [r for r in rows if {cls.get(r[2]), cls.get(r[3])} == {c1, c2}]
         if sel:
             case('unlink a discovered link %s-%s' % (c1, c2), 'unlinkPorts', [sel[0][0], sel[0][1]])

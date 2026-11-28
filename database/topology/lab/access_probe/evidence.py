@@ -1,6 +1,9 @@
 import os
 """Access spec §3.2 evidence hosts of every Device, read from the topo tables (read only). A Device is visible to a user when one evidence host is readable and the host of represented_by is not denied."""
 import subprocess
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
 def sql(q):
     out = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', q], capture_output=True, text=True, check=True).stdout
@@ -23,14 +26,14 @@ def evidence():
     for dev, host in repr_host.items():
         reporters.setdefault(dev, set()).add(host)
     rows = sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, "
-               "JSON_TYPE(JSON_EXTRACT(e.attrs,'$.last_seen_src')), JSON_TYPE(JSON_EXTRACT(e.attrs,'$.last_seen_dst')) "
+               "(" + tj.number('e.attrs', '$.last_seen_src') + " IS NOT NULL), (" + tj.number('e.attrs', '$.last_seen_dst') + " IS NOT NULL) "
                "from topo_edges e join topo_nodes s on s.id=e.src_id left join topo_nodes d on d.id=e.dst_id where e.type in ('physical_link','device_link')")
     for _, t, d1, d2, src, dst in rows:
         if d1 == 'NULL' or d2 == 'NULL' or d1 not in ev or d2 not in ev:
             continue
-        if src not in ('NULL', None) and src != 'None':
+        if src == '1':
             ev[d2] |= reporters.get(d1, set())
-        if dst not in ('NULL', None) and dst != 'None':
+        if dst == '1':
             ev[d1] |= reporters.get(d2, set())
     return ev, repr_host, reporters
 

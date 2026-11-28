@@ -57,12 +57,16 @@ def make_data():
 
 def remove_data():
     db("DELETE FROM topo_observations WHERE local_port_ref = 'FIND-CHECK' AND remote_key = 'find-check'")
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     db("DELETE FROM topo_identity_keys WHERE device_id IN (SELECT id FROM topo_nodes WHERE type = 'device' AND (attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%'))")
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     db("DELETE FROM topo_nodes WHERE type = 'port' AND device_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%')) x)")
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     db("DELETE FROM topo_nodes WHERE type = 'device' AND (attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%')")
 
 
 def left_over():
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     return db("SELECT (SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%') + (SELECT COUNT(*) FROM topo_identity_keys WHERE `key` LIKE '%aa:bb:cc:00:11:2%') + (SELECT COUNT(*) FROM topo_observations WHERE local_port_ref = 'FIND-CHECK')")
 
 

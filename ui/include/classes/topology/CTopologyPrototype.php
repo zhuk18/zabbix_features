@@ -3,6 +3,7 @@
 // The one definition of the hidden neighbor of a contradicted manual link, shared with database/topology/discovery/ingest.php.
 require_once __DIR__.'/../../../../database/topology/topology_contradiction.inc.php';
 require_once __DIR__.'/../../../../database/topology/topology_freshness.inc.php';
+require_once __DIR__.'/../../../../database/topology/topology_json.inc.php';        // the SQL conditions on the JSON attrs that give one result on MariaDB and MySQL 8.4 (model §18)
 
 class CTopologyPrototype {
 
@@ -877,7 +878,7 @@ class CTopologyPrototype {
 	 */
 	public static function duplicatesScope(?array $node_ids): array {
 		$seeds = [];
-		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND attrs LIKE '.zbx_dbstr('%duplicate_candidates%'));
+		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.TopologyJson::exists('attrs', '$.duplicate_candidates'));
 		while ($row = DBfetch($result)) {
 			foreach (self::attrs($row)['duplicate_candidates'] ?? [] as $candidate) {
 				$seeds[$row['id']] = true;
@@ -960,7 +961,7 @@ class CTopologyPrototype {
 		}
 		$own_caps = [];
 		foreach (DBfetchArray(DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.dbConditionId('id', $device_ids).
-				' AND attrs LIKE '.zbx_dbstr('%sys_cap%'))) as $own_row) {
+				' AND '.TopologyJson::exists('attrs', '$.sys_cap'))) as $own_row) {
 			$own_attrs = json_decode((string) $own_row['attrs'], true);
 
 			if (is_array($own_attrs) && isset($own_attrs['sys_cap']) && is_string($own_attrs['sys_cap']) && trim($own_attrs['sys_cap']) !== '') {
@@ -970,7 +971,7 @@ class CTopologyPrototype {
 
 		return CTopologyDeviceClass::ofObservations(DBfetchArray(DBselect(
 			'SELECT device_id,remote_attrs FROM topo_observations WHERE device_id IS NOT NULL AND '.dbConditionId('device_id', $device_ids).
-			' AND remote_attrs LIKE '.zbx_dbstr('%rem_sys_cap%')
+			' AND '.TopologyJson::exists('remote_attrs', '$.rem_sys_cap')
 		)), $own_caps);
 	}
 
@@ -1007,6 +1008,7 @@ class CTopologyPrototype {
 		// 1. name
 		// (the column may compare case-sensitively: both sides are lower case; the name is compared again in PHP below)
 		$needles = array_unique([mb_strtolower($text), mb_strtolower(substr(json_encode($text), 1, -1))]);
+		// json-ok: the free-text search of the box "Find a device" in the stored text of a Device; the hits are decoded and the matched values are shown
 		$conditions = array_map(static fn (string $needle): string => 'LOWER(attrs) LIKE '.$like($needle), $needles);
 		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND ('.implode(' OR ', $conditions).')');
 		while ($row = DBfetch($result, false)) {
@@ -1029,12 +1031,14 @@ class CTopologyPrototype {
 			while ($row = DBfetch($result, false)) {
 				$add($device_hits, $row['device_id'], _('hardware ID'));
 			}
+			// json-ok: a search for an address in the stored text; every hit is decoded and compared in PHP
 			$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND attrs LIKE '.$like($mac));
 			while ($row = DBfetch($result, false)) {
 				if (strtolower((string) (self::attrs($row)['chassis_id'] ?? '')) === $mac) {
 					$add($device_hits, $row['id'], _('hardware ID'));
 				}
 			}
+			// json-ok: a search for an address in the stored text; every hit is decoded and compared in PHP
 			$result = DBselect('SELECT id,device_id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id IS NOT NULL AND attrs LIKE '.$like($mac));
 			while ($row = DBfetch($result, false)) {
 				$attrs = self::attrs($row);
@@ -1047,16 +1051,19 @@ class CTopologyPrototype {
 		// 3. IP address (exact)
 		$ip = CTopologyAddress::ipText($text);
 		if ($ip !== null && !CTopologyAddress::isHidden($ip)) {
+			// json-ok: a search for an address in the stored text; every hit is decoded and compared in PHP
 			$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND attrs LIKE '.$like($ip));
 			while ($row = DBfetch($result, false)) {
 				if ((string) (self::attrs($row)['mgmt_ip'] ?? '') === $ip) {
 					$add($device_hits, $row['id'], _('management address'));
 				}
 			}
+			// json-ok: a search for an address in the text of the advertisement; every hit is decoded and compared in PHP
 			$where = ['remote_attrs LIKE '.$like('rem_mgmt_ip'), 'remote_attrs LIKE '.$like('rem_man_addrs')];
 			if (!str_contains($ip, ':')) {
 				// IPv4: the dotted text is in rem_mgmt_ip and in the LLDP entries; a CDP entry has the hex octets
-				$where = ['remote_attrs LIKE '.$like($ip), 'remote_attrs LIKE '.$like('cdp:1:'.implode(':', array_map(static fn (string $o): string => sprintf('%02x', (int) $o), explode('.', $ip))))];
+				// json-ok: a search for an address in the text of the advertisement; every hit is decoded and compared in PHP
+			$where = ['remote_attrs LIKE '.$like($ip), 'remote_attrs LIKE '.$like('cdp:1:'.implode(':', array_map(static fn (string $o): string => sprintf('%02x', (int) $o), explode('.', $ip))))];
 			}
 			$result = DBselect('SELECT device_id,remote_attrs FROM topo_observations WHERE device_id IS NOT NULL AND ('.implode(' OR ', $where).')');
 			while ($row = DBfetch($result, false)) {
@@ -3037,7 +3044,7 @@ class CTopologyPrototype {
 			DBexecute('UPDATE IGNORE topo_edges SET dst_id='.zbx_dbstr($keep_id).' WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
 			DBexecute('DELETE FROM topo_edges WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
 			DBexecute('UPDATE topo_observations SET device_id='.zbx_dbstr($keep_id).' WHERE device_id='.zbx_dbstr($remove_id));
-			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND attrs LIKE '.zbx_dbstr('%shadow_ack%'));
+			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.TopologyJson::exists('attrs', '$.shadow_ack'));
 			while ($edge = DBfetch($result, false)) {
 				$attrs = self::attrs($edge);
 				$changed = false;
@@ -3481,7 +3488,7 @@ class CTopologyPrototype {
 		try {
 			// the entries that name the Device elsewhere
 			$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND id<>'.zbx_dbstr($device_id).
-				' AND (attrs LIKE '.zbx_dbstr('%duplicate_dismissed%').' OR attrs LIKE '.zbx_dbstr('%duplicate_candidates%').')');
+				' AND ('.TopologyJson::exists('attrs', '$.duplicate_dismissed').' OR '.TopologyJson::exists('attrs', '$.duplicate_candidates').')');
 			while ($row = DBfetch($result, false)) {
 				$attrs = self::attrs($row);
 				$changed = false;
@@ -3511,7 +3518,7 @@ class CTopologyPrototype {
 				}
 			}
 
-			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE attrs LIKE '.zbx_dbstr('%shadow_ack%'));
+			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE '.TopologyJson::exists('attrs', '$.shadow_ack'));
 			while ($edge = DBfetch($result, false)) {
 				$attrs = self::attrs($edge);
 				$kept = array_values(array_filter($attrs['shadow_ack'] ?? [],

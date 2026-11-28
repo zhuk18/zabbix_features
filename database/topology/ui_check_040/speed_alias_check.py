@@ -48,6 +48,7 @@ def make_pair(left, right):
 
 
 def remove_data():
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     where = "attrs LIKE '%\"sysname\": \"MM-%' OR attrs LIKE '%\"sysname\":\"MM-%'"
     db("DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x))" % where)
     db("DELETE FROM topo_nodes WHERE type = 'port' AND device_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x)" % where)
@@ -55,6 +56,7 @@ def remove_data():
 
 
 def left_over():
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     return db("SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%MM-%'")
 
 
@@ -67,6 +69,7 @@ links = {
     'long': make_pair(('MM-G', LONG_PORT, 1000, 'up', LONG_ALIAS), ('MM-H', 'ge-1', 1000, 'up', None)),
 }
 # a port of MM-A that has no link: the Ports section lists the ports that are not connected, with the alias
+# json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
 db("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) SELECT 'port', id, '%s', 0, 0 FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%%\"MM-A\"%%'"
    % sql_json(if_index=7, name='ge-7', pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000', alias='spare uplink'))
 chrome, ws, js = P.open_page(cookie, 'speed', 9850)

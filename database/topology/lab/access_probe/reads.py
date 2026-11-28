@@ -3,6 +3,9 @@ import json, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zapi import *
 import evidence as EV
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
 def readable_hosts(state, key):
     names = {'a': ['SW16-09-ACC-2530-48G', 'SW17-09-ACC-2530-48G', 'SW18-09-ACC-2530-48G'], 'b': ['SW20-07-ACC-2530-48G', 'SW21-07-ACC-2530-48G', 'SW22-07-ACC-2530-48G']}.get(key)
@@ -14,8 +17,8 @@ def readable_hosts(state, key):
 
 
 def link_rows():
-    rows = EV.sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, JSON_UNQUOTE(JSON_EXTRACT(e.attrs,'$.discovered_via')), "
-                  "JSON_TYPE(JSON_EXTRACT(e.attrs,'$.last_seen_src')), JSON_TYPE(JSON_EXTRACT(e.attrs,'$.last_seen_dst')) from topo_edges e join topo_nodes s on s.id=e.src_id "
+    rows = EV.sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, " + tj.text('e.attrs', '$.discovered_via') + ", "
+                  "(" + tj.number('e.attrs', '$.last_seen_src') + " IS NOT NULL), (" + tj.number('e.attrs', '$.last_seen_dst') + " IS NOT NULL) from topo_edges e join topo_nodes s on s.id=e.src_id "
                   "left join topo_nodes d on d.id=e.dst_id where e.type in ('physical_link','device_link')")
     return rows
 
@@ -35,9 +38,9 @@ def expected(state, key, ev, rh, rep):
             links.add(lid)
             continue
         ok = False
-        if src not in ('NULL', 'None') and set(rep.get(d1, set())) & set(readable):
+        if src == '1' and set(rep.get(d1, set())) & set(readable):
             ok = True
-        if dst not in ('NULL', 'None') and set(rep.get(d2, set())) & set(readable):
+        if dst == '1' and set(rep.get(d2, set())) & set(readable):
             ok = True
         if ok:
             links.add(lid)
@@ -46,7 +49,7 @@ def expected(state, key, ev, rh, rep):
 
 def run(state):
     ev, rh, rep = EV.evidence()
-    names = dict(EV.sql("select id, JSON_UNQUOTE(JSON_EXTRACT(attrs,'$.sysname')) from topo_nodes where type='device'"))
+    names = dict(EV.sql("select id, " + tj.text('attrs', '$.sysname') + " from topo_nodes where type='device'"))
     by_name = {v: k for k, v in names.items() if v}
     probe_devices = {'own A (SW17)': by_name.get('SW17-09-ACC-2530-48G'), 'own B (SW21)': by_name.get('SW21-07-ACC-2530-48G'), 'core (SW12)': by_name.get('SW12-10-CORE-6000-48G'), 'nobody (SW13)': by_name.get('SW13-10-ACC-6000-48G')}
     result = {}

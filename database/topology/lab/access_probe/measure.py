@@ -4,6 +4,9 @@ import json, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zapi import *
 import setup as S
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
 def sql_rows(q, db='zabbix'):
     out = subprocess.run(['mysql', '-N', '-uzabbix', db, '-e', q], capture_output=True, text=True)
@@ -29,9 +32,9 @@ WITH rep AS (
   SELECT dev.id AS device_id, t.host_ref AS hostid FROM topo_nodes dev JOIN topo_nodes t ON t.id = dev.represented_by_node_id AND t.type = 'host' WHERE dev.type = 'device'
   UNION SELECT o.device_id, i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id IS NOT NULL
   UNION SELECT IF(e.type = 'device_link', e.dst_id, dp.device_id), r.hostid FROM topo_edges e JOIN topo_nodes sp ON sp.id = e.src_id LEFT JOIN topo_nodes dp ON dp.id = e.dst_id
-        JOIN rep r ON r.device_id = sp.device_id WHERE e.type IN ('physical_link', 'device_link') AND JSON_TYPE(JSON_EXTRACT(e.attrs, '$.last_seen_src')) <> 'NULL'
+        JOIN rep r ON r.device_id = sp.device_id WHERE e.type IN ('physical_link', 'device_link') AND """ + tj.number('e.attrs', '$.last_seen_src') + """ IS NOT NULL
   UNION SELECT sp.device_id, r.hostid FROM topo_edges e JOIN topo_nodes sp ON sp.id = e.src_id LEFT JOIN topo_nodes dp ON dp.id = e.dst_id
-        JOIN rep r ON r.device_id = IF(e.type = 'device_link', e.dst_id, dp.device_id) WHERE e.type IN ('physical_link', 'device_link') AND JSON_TYPE(JSON_EXTRACT(e.attrs, '$.last_seen_dst')) <> 'NULL'
+        JOIN rep r ON r.device_id = IF(e.type = 'device_link', e.dst_id, dp.device_id) WHERE e.type IN ('physical_link', 'device_link') AND """ + tj.number('e.attrs', '$.last_seen_dst') + """ IS NOT NULL
 )
 """
 
