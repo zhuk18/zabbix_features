@@ -32,6 +32,9 @@
  *
  * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologyType.php (macros,
  * required fields and "one of" groups) and with the field names read by database/topology/discovery/ingest.php.
+ *
+ * A change here needs the same change in ui/include/classes/topology/CTopologyType.php, a case in
+ * database/topology/discovery/row_contract_cases.json, and the level 1 test test_contract_tables.php green.
  */
 
 #define ZBX_LLD_TOPO_TYPE_PORTS		1

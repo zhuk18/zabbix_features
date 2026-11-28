@@ -19,6 +19,9 @@
  *
  * Single source of truth for the UI hint, the Test dialog contract check and export strings. The server-side
  * processing of the rows of a topology type (C) must stay in sync with the data below.
+ *
+ * A change here needs the same change in src/zabbix_server/lld/lld_topology.c, a case in
+ * database/topology/discovery/row_contract_cases.json, and the level 1 test test_contract_tables.php green.
  */
 class CTopologyType {
 
