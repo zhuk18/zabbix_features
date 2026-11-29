@@ -35,7 +35,7 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'zabbix-host:', 'lock-owner:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'zabbix-host:', 'lock-owner:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
@@ -51,6 +51,7 @@ require_once __DIR__.'/../topology_freshness.inc.php';        // the one definit
 require_once __DIR__.'/../topology_json.inc.php';              // the SQL conditions on JSON attrs that give one result on MariaDB and MySQL 8.4 (§18, 2.111)
 require_once __DIR__.'/../topology_run.inc.php';               // the run row: the run lock, the request, the heartbeat (§6.1)
 require_once __DIR__.'/ingest/TopologyNormalize.php';          // the step Normalize (model §6.0)
+require_once __DIR__.'/ingest/IngestProfile.php';              // --profile <file>: the time of the statements per stage and step (task 146); timing only
 require_once __DIR__.'/ingest/IngestRun.php';                  // the state of a run, the step modules
 require_once __DIR__.'/ingest/IngestKeys.php';
 require_once __DIR__.'/ingest/IngestStore.php';
@@ -96,7 +97,10 @@ function ingest_tick(string $step = ''): void {
 		$heartbeat_gap_step = $step;
 	}
 	$last_heartbeat = $now;
-	if (!TopologyRunRow::heartbeat($lock_pdo, $run_owner, $last_heartbeat)) {
+	$profile_at = microtime(true);
+	$alive = TopologyRunRow::heartbeat($lock_pdo, $run_owner, $last_heartbeat);
+	IngestProfile::coordination('heartbeat: UPDATE topo_run', microtime(true) - $profile_at);
+	if (!$alive) {
 		$run_owner = null;
 		fail('The run lock was taken by another run (the heartbeat timed out); this run stops.');
 	}
@@ -111,6 +115,9 @@ function ingest_tick(string $step = ''): void {
 $ingest_stage = 'normalize';
 $ingest_stage_at = INGEST_STARTED_FLOAT;
 $ingest_stages = ['normalize' => 0.0, 'self' => 0.0, 'observe' => 0.0, 'reconcile' => 0.0, 'closing' => 0.0];
+if (isset($options['profile'])) {
+	IngestProfile::start((string) $options['profile'], INGEST_STARTED_FLOAT);
+}
 function ingest_stage(string $to): void {
 	global $ingest_stage, $ingest_stage_at, $ingest_stages;
 
@@ -118,6 +125,7 @@ function ingest_stage(string $to): void {
 	$ingest_stages[$ingest_stage] += $now - $ingest_stage_at;
 	$ingest_stage = $to;
 	$ingest_stage_at = $now;
+	IngestProfile::stage($to);
 }
 
 function write_status(array $status): void {
@@ -126,6 +134,7 @@ function write_status(array $status): void {
 	$status['run_id'] = INGEST_RUN_ID;
 	$status['started_by'] = INGEST_STARTED_BY;
 	// the run row, for the run that holds the lock: the final status also frees the lock
+	$profile_at = microtime(true);
 	if ($run_owner !== null && $lock_pdo !== null) {
 		try {
 			if (!$zabbix_host_filter) {      // a partial run is not the last run of the page (§6.1, §12.7): the run row keeps the last full run
@@ -148,6 +157,7 @@ function write_status(array $status): void {
 	$tmp = INGEST_STATUS_FILE.'.tmp';
 	file_put_contents($tmp, json_encode($status, JSON_THROW_ON_ERROR));
 	rename($tmp, INGEST_STATUS_FILE);
+	IngestProfile::coordination('run row and status file', microtime(true) - $profile_at);      // the run row, the heartbeat and the serialization of the summary: coordination
 }
 
 /**
@@ -185,6 +195,7 @@ function finish_run(string $status, array $summary, ?string $error): void {
 		'reporters' => $summary['reporters_processed'] ?? 0, 'heartbeat_gap_max_seconds' => $heartbeat_gap_max, 'heartbeat_gap_step' => $heartbeat_gap_step] + ($summary['snapshots_total'] ?? []);
 	$final = ['status' => $status, 'started_at' => $run_started_at, 'finished_at' => time(), 'summary' => $summary, 'error' => $error];
 	write_status($final);
+	IngestProfile::finish($summary['stats']);
 	$final['started_by'] = INGEST_STARTED_BY;
 	echo "\n".CTopologyRunSummary::text($final);
 	exit(CTopologyRunSummary::exitCode(CTopologyRunSummary::result($status, $summary)));
@@ -221,8 +232,14 @@ class IngestStatement extends PDOStatement {
 
 	public function execute(?array $params = null): bool {
 		IngestPDO::$queries++;
+		if (!IngestProfile::$on) {
+			return parent::execute($params);
+		}
+		$at = microtime(true);
+		$done = parent::execute($params);
+		IngestProfile::statement($this->queryString, microtime(true) - $at, $this->rowCount());
 
-		return parent::execute($params);
+		return $done;
 	}
 }
 
@@ -231,14 +248,50 @@ class IngestPDO extends PDO {
 
 	public function exec(string $statement): int|false {
 		self::$queries++;
+		if (!IngestProfile::$on) {
+			return parent::exec($statement);
+		}
+		$at = microtime(true);
+		$rows = parent::exec($statement);
+		IngestProfile::statement($statement, microtime(true) - $at, (int) $rows);
 
-		return parent::exec($statement);
+		return $rows;
 	}
 
 	public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
 		self::$queries++;
+		$at = microtime(true);
+		$result = $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
+		if (IngestProfile::$on) {
+			IngestProfile::statement($query, microtime(true) - $at, $result === false ? 0 : $result->rowCount());
+		}
 
-		return $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
+		return $result;
+	}
+
+	// the transaction calls are not statements of the count; with --profile the commit is a write (the flush of the log), begin and rollback are coordination
+	public function beginTransaction(): bool {
+		$at = microtime(true);
+		$done = parent::beginTransaction();
+		IngestProfile::$on && IngestProfile::statement('BEGIN', microtime(true) - $at, 0, 'coord');
+
+		return $done;
+	}
+
+	public function commit(): bool {
+		$at = microtime(true);
+		$done = parent::commit();
+		IngestProfile::$on && IngestProfile::statement('COMMIT', microtime(true) - $at, 0, 'write');
+
+		return $done;
+	}
+
+	public function rollBack(): bool {
+		$at = microtime(true);
+		$done = parent::rollBack();
+		IngestProfile::$on && IngestProfile::statement('ROLLBACK', microtime(true) - $at, 0, 'coord');
+
+		return $done;
 	}
 }
 
@@ -272,7 +325,10 @@ if (isset($options['lock-owner'])) {
 // who started the run: the user whose request this run takes, else the caller (the CLI)
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
 // A partial run (model §6.1 "Partial run", 2.132) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
-if (!$inherited_lock && !TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter)) {
+$lock_at = microtime(true);
+$lock_taken = $inherited_lock || TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
+IngestProfile::coordination('take the run lock', microtime(true) - $lock_at);
+if (!$lock_taken) {
 	$message = 'Ingest already running (the run lock is held) — exiting rather than running concurrently or '.
 		'blocking. Try again once the in-progress run finishes.';
 	if (isset($options['if-requested'])) {
@@ -669,9 +725,12 @@ $processed = 0;
 $skipped = 0;
 
 // ---- LLD snapshot reporters (topology-1-model.md "Reporters and usable snapshots") ----
+IngestProfile::step('normalize: reindex pseudo ports');
 $reindex_pseudo_ports();
 $snapshot_reporters = $snap_load_reporters($zabbix_host_filter);
+IngestProfile::step('normalize: identity keys');
 $build_identity_keys();
+IngestProfile::step('normalize: decision records');
 // §6.7.8 (2.106, task 129): the operator's decisions are read here, before any Device is found or made (stage Normalize): the keys of a merge class find one Device
 $run->decisions->load();
 
@@ -740,6 +799,7 @@ foreach ($snapshot_reporters as $hostid => $reporter) {
 }
 
 ingest_stage('self');
+IngestProfile::step('self: pass A step 1 (own identity)');
 // ---- pass A, step 1: the own identity of every reporter ----
 $identified = [];
 $reporter_seen = [];          // hostid of a reporter => newest clock of its usable snapshots (§8.7)
@@ -839,6 +899,7 @@ foreach ($identified as $hostid => $result) {
 		$note_duplicate($others[0], $device, 'reporter_cdp_key', 'cdp_key', (string) $own['cdp_name']);
 	}
 }
+IngestProfile::step('self: pass A step 2 (PORTS, LAG, LEARNED_MACS)');
 // ---- pass A, step 2: PORTS, LAG, LEARNED_MACS of every identified reporter ----
 foreach ($identified as $hostid => $result) {
 	ingest_tick('pass A');
@@ -906,10 +967,12 @@ foreach ([0, 1, 2, 3] as $group) {
 }
 
 ingest_stage('reconcile');
+IngestProfile::step('reconcile: operator records');
 // §6.7.8: `associate` and `accept_chassis` apply to the Devices that pass A and pass B made (counted in the stage Reconcile)
 $run->decisions->applyOperatorRecords();
 // Phase 2: links and observations, decided once for all reporters (topology-1-model.md "Two phases").
 $phase_2_done = true;
+IngestProfile::step('reconcile: frozen edges');
 if ($link_candidates || $neighbor_snapshots) {
 	try {
 		$pdo->beginTransaction();
@@ -918,7 +981,9 @@ if ($link_candidates || $neighbor_snapshots) {
 			$frozen_edges = array_map('intval', $pdo->query('SELECT DISTINCT edge_id FROM topo_observations WHERE edge_id IS NOT NULL AND itemid IN ('.
 				implode(',', array_map('intval', array_keys($frozen_itemids))).')')->fetchAll(PDO::FETCH_COLUMN));
 		}
+		IngestProfile::step('reconcile: resolveLinks (before step 1)');
 		$snap_resolve_links($link_candidates, $neighbor_snapshots, !$zabbix_host_filter, $frozen_edges);
+		IngestProfile::step('reconcile: commit');
 		$pdo->commit();
 	}
 	catch (Throwable $exception) {
@@ -932,6 +997,7 @@ if ($link_candidates || $neighbor_snapshots) {
 	}
 }
 ingest_stage('closing');
+IngestProfile::step('closing: stale observations');
 if ($phase_2_done && !$zabbix_host_filter) {
 	try {
 		$pdo->beginTransaction();
@@ -946,6 +1012,7 @@ if ($phase_2_done && !$zabbix_host_filter) {
 	}
 }
 
+IngestProfile::step('closing: inventory MAC match');
 // ---- topology-1-model.md §10.2: the inventory MAC match, part of every run, after pass B ----
 try {
 	$pdo->beginTransaction();
@@ -978,6 +1045,7 @@ echo "\nDone: {$processed} reporter(s) ingested, {$skipped} skipped/failed.\n";
 // topology-1-model.md §8.7 "Device not seen": attrs.last_seen of a Device = the max of (a) the clock of the usable snapshots of the host of its
 // `represented_by` (any matched_by) and (b) last_seen of the observations whose device_id is this Device, whatever the outcome. It only moves
 // forward, so two runs without new snapshots change nothing and an older snapshot never makes it smaller. "Not seen" is computed by the reader.
+IngestProfile::step('closing: devices last seen');
 $observed = [];
 foreach ($pdo->query('SELECT device_id, MAX(last_seen) AS seen FROM topo_observations WHERE device_id IS NOT NULL GROUP BY device_id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
 	ingest_tick('closing: devices last seen');
@@ -1013,6 +1081,7 @@ foreach (array_chunk($last_seen_wanted, 1000, true) as $batch) {
 }
 
 $summary['duplicate_candidates'] = ['count' => 0, 'pairs' => 0, 'new' => 0];
+IngestProfile::step('closing: duplicate candidates');
 $candidate_pairs_before = [];
 $candidate_pairs_after = [];
 if (!$zabbix_host_filter) {
@@ -1248,12 +1317,14 @@ if (!$zabbix_host_filter) {
 	}
 }
 
+IngestProfile::step('closing: manual links contradicted, summary');
 $summary['duplicate_candidates']['pairs'] = count($candidate_pairs_after);
 $summary['duplicate_candidates']['new'] = count(array_diff_key($candidate_pairs_after, $candidate_pairs_before));
 $summary['manual_links_contradicted'] = $count_contradicted_manual_links();
 $ok = $processed > 0 || $skipped === 0;
 // model §12.7 (2.67, task 088): the hashes of the snapshots this run read, for "reporters with new data". A run that fails writes nothing; a reporter with a failed step gets no rows; a full run
 // replaces all rows, a partial run the rows of its reporters.
+IngestProfile::step('closing: topo_run_input');
 if ($ok && $phase_2_done) {
 	try {
 		$pdo->beginTransaction();
@@ -1288,4 +1359,5 @@ if ($ok && $phase_2_done) {
 		fwrite(STDERR, 'WARNING: the hashes of the snapshots were not written (is the table topo_run_input there? mysql_migrate_run_input.sql): '.$exception->getMessage()."\n");
 	}
 }
+IngestProfile::step('closing: run summary');
 finish_run($ok ? 'done' : 'error', $summary, $ok ? null : "{$skipped} reporter(s) failed and none succeeded — see stderr/run log for details.");

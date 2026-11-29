@@ -169,6 +169,7 @@ class IngestLinks {
 		$validate_edge = [$this->run->store, 'validateEdge'];
 		$now = $this->run->now;
 		$summary = &$this->run->summary;
+		IngestProfile::step('reconcile: resolveLinks 0. classify candidates (far port)');
 		$snap_classify_candidates($candidates);
 
 		$pair_key = static fn (int $x, int $y): string => min($x, $y).'-'.max($x, $y);
@@ -196,6 +197,7 @@ class IngestLinks {
 			return [$pair_key($c['local_port_id'], $c['remote_port_id']), [$c['local_port_id'], $c['remote_port_id']]];
 		};
 
+		IngestProfile::step('reconcile: resolveLinks 1. existing links by port');
 		// 1. Existing links of both types, by port.
 		$links = [];
 		$by_port = [];
@@ -319,6 +321,7 @@ class IngestLinks {
 			}
 		}
 
+		IngestProfile::step('reconcile: resolveLinks 2. what the latest snapshots say (rules per entity)');
 		// 2. What the latest snapshots say, whatever became of the candidate: the rules that contain each entity (from
 		//    either end), and the newest clock among them (only used to date a legacy cleanup).
 		$rules_port = [];      // key => itemid set, exactly that entity
@@ -380,6 +383,7 @@ class IngestLinks {
 			return json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$id}")->fetchColumn(), true,
 				512, JSON_THROW_ON_ERROR) ?: [];
 		};
+		IngestProfile::step('reconcile: resolveLinks 3. legacy data');
 		// 3. Legacy data: pre-spec ingest let a cable move leave two active discovered links on one port. Keep one per
 		//    port, once, whether or not a candidate arrives for that port. A partial run cannot see every reporter, so it
 		//    leaves the data alone (topology-1-model.md "Runs": partial runs).
@@ -450,6 +454,7 @@ class IngestLinks {
 				|| ($link['a'] === $claim['b'] && $link['b'] === $device_of($claim['a']));
 		};
 
+		IngestProfile::step('reconcile: resolveLinks 4. classify candidates');
 		// 4. Classify every candidate: fixed outcome, shadowed by a manual link, part of a several-neighbors group, or a claim.
 		$result = [];      // index => ['outcome' => ..., 'edge_id' => ..., 'key' => key|null, 'lower' => bool]
 		$claims = [];      // key => ['a' =>, 'b' => port|null, 'dev' => device|null, 'occupies' => [], 'T' =>, 'indexes' => []]
@@ -681,6 +686,7 @@ class IngestLinks {
 			}
 		}
 
+		IngestProfile::step('reconcile: resolveLinks 5. which claims win');
 		// 5. Which claims win, and which existing links they supersede. A device_link that is the same cable as a
 		//    port-level claim (forward half R:P -> D, or reverse half D:Q -> R) is refined by that claim (topology-1-model.md "Refinement: device-level → port-level"), not
 		//    contradicted by it.
@@ -739,6 +745,7 @@ class IngestLinks {
 			}
 		}
 
+		IngestProfile::step('reconcile: resolveLinks 6. write links');
 		// 6. Write links: winners (created / revived / refined), stayers (confirmed), then the superseded ones.
 		//    A manual link that hides a neighbor, or that has acknowledged neighbors, stays manual even when another
 		//    reporter confirms it: a neighbor that flickers out of a snapshot must not make it upgradeable.
@@ -902,6 +909,7 @@ class IngestLinks {
 			}
 		}
 
+		IngestProfile::step('reconcile: resolveLinks 7. outcomes of the claims');
 		// 7. Outcomes of the claims.
 		foreach ($claims as $key => $claim) {
 			ingest_tick('resolve: claims');
@@ -990,6 +998,7 @@ class IngestLinks {
 			}
 		}
 
+		IngestProfile::step('reconcile: resolveLinks 8. observations mirror the snapshot');
 		// 8. Observations mirror the latest snapshot of each rule.
 		$touched = [];
 		foreach ($candidates as $i => $candidate) {
@@ -1016,6 +1025,7 @@ class IngestLinks {
 			}
 		}
 
+		IngestProfile::step('reconcile: resolveLinks 9. diagnostics');
 		// 9. Diagnostics (topology-1-model.md "Run summary"): active device-level links at the end of the run, per reason.
 		$summary['links_device_level'] = 0;
 		$summary['device_level_reasons'] = [];
