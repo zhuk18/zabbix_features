@@ -405,6 +405,7 @@ class IngestObserve {
 					}
 					$remote_device_id = $snap_device($incoming, $local_port_id, $clock);
 					if ($remote_device_id !== null) {
+						$this->run->decisions->noteKeptName((int) $remote_device_id, (int) $reporter['hostid'], $local_port_id, (string) ($row['rem_sysname'] ?? ''));      // task 147: the name of the kept side of a `port:` merge
 						$register_port_device($local_port_id, $remote_device_id, $claim_addrs, (string) ($snap_node_attrs($remote_device_id)['sysname'] ?? ''));
 					}
 				}

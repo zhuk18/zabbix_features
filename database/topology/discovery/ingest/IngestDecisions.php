@@ -32,6 +32,8 @@ class IngestDecisions {
 	private ?array $port_keyed = null;
 	/** `port:` key => the other `port:` keys of its merge class (2.126) */
 	private array $port_class = [];
+	/** @var array<int, string> Device id => the name of the claim of the kept side of a `port:` merge (noteKeptName()) */
+	private array $kept_names = [];
 	/** reporter hostid => [port node id => name key of the port], built when first needed (the ports of the reporters exist after pass A) */
 	private ?array $reporter_ports = null;
 
@@ -149,6 +151,71 @@ class IngestDecisions {
 		$attrs['scope_ports'] = array_values($ports);
 		unset($attrs['scope_port']);
 		$store->writeAttrs($device_id, $attrs, $before);
+	}
+
+	/**
+	 * The claim of the kept side of a `port:` merge (the first `key_a` of its class) names the Device: its name is what the Device is called when the merge is separated (`own_name_before_merge`, as
+	 * the action keeps it). Pass B calls this for every claim without a chassis; the first name of a Device is kept.
+	 */
+	public function noteKeptName(int $device_id, int $hostid, int $local_port_id, string $name): void {
+		if (!$this->port_class || isset($this->kept_names[$device_id]) || trim($name) === '') {
+			return;
+		}
+		$own_key = $this->ownPortKey($hostid, $local_port_id, $name);
+		if ($own_key !== null && isset($this->port_class[$own_key]) && ($this->primary[$own_key] ?? null) === $own_key) {
+			$this->kept_names[$device_id] = $name;
+		}
+	}
+
+	/**
+	 * Task 147 part 1 (model 2.135 §6.7.8: `merged_keys` is marked "by the action, by the run and by the upgrade"): after pass B, the `port:` key of every merged side of a class (a key that is not the
+	 * first `key_a` of its class) is marked in `attrs.merged_keys` of the Device that holds the reporter port that the key names (`scope_ports`), as the action marks the key of R. The mark is what
+	 * a Separation reads after a rebuild: without it deleting the record gives R's port back to nobody. It does not depend on the order of the claims or on the name that the last claim left on
+	 * the Device (a key is marked once, and a second run marks nothing).
+	 */
+	public function markPortKeys(): void {
+		if (!$this->port_class) {
+			return;
+		}
+		$this->reporter_ports = null;      // the reporter ports exist now (pass A made them); the cache of an earlier read may be older
+		$this->loadReporterPorts();
+		$store = $this->run->store;
+		$by_port = [];      // reporter port id => the merged keys that name it
+		foreach (array_keys($this->port_class) as $key) {
+			if (($this->primary[$key] ?? null) === $key) {
+				continue;
+			}
+			$parts = explode(':', $key, 3);
+			$rest = (string) ($parts[2] ?? '');
+			foreach ($this->reporter_ports[(int) ($parts[1] ?? 0)] ?? [] as $port_id => $port_key) {
+				if (str_starts_with($rest, $port_key.':')) {
+					$by_port[(int) $port_id][] = $key;
+				}
+			}
+		}
+		if (!$by_port) {
+			return;
+		}
+		foreach ($this->run->pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			$before = json_decode($row['attrs'], true) ?: [];
+			$marked = (array) ($before['merged_keys'] ?? []);
+			$add = [];
+			foreach (CTopologyAddress::scopePorts($before) as $port_id) {
+				foreach ($by_port[$port_id] ?? [] as $key) {
+					if (!in_array($key, $marked, true)) {
+						$add[] = $key;
+					}
+				}
+			}
+			if ($add) {
+				$attrs = $before;
+				$attrs['merged_keys'] = array_values(array_unique(array_merge($marked, $add)));
+				if (!isset($attrs['own_name_before_merge']) && isset($this->kept_names[(int) $row['id']]) && !$marked) {
+					$attrs['own_name_before_merge'] = $this->kept_names[(int) $row['id']];      // the Device is called after the last claim; the Separation gives the name of the kept side back
+				}
+				$store->writeAttrs((int) $row['id'], $attrs, $before);
+			}
+		}
 	}
 
 	private function loadReporterPorts(): void {
@@ -441,6 +508,7 @@ class IngestDecisions {
 	public function applyOperatorRecords(): void {
 		$pdo = $this->run->pdo;
 		$store = $this->run->store;
+		$this->markPortKeys();
 		foreach ($this->records as $record) {
 			ingest_tick('decisions: operator records');
 			if ($record['kind'] === CTopologyDecision::KIND_ASSOCIATE) {

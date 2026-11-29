@@ -720,6 +720,53 @@ run_ingest($dsn, $user, $password);
 check($stable($pdo) === $fp, 'a second run changes nothing (ids and values)');
 
 // ============================================================================================================
+echo "\n=== 14b: a run that applies a port: merge marks the key that joined the scope in merged_keys, so that a Separation after a rebuild knows it (model 2.135 §6.7.8; task 147 part 1; D26 item 15) ===\n";
+foreach ([[[1 => 'k1', 2 => 'k2'], 'k1 then k2'], [[2 => 'k2', 1 => 'k1'], 'k2 then k1 (rows in the other order)']] as [$names, $label]) {
+	reset_all($pdo);
+	$keyless($pdo, $R, $names);
+	run_ingest($dsn, $user, $password);
+	$k = $name_id('k1');
+	$rr = $name_id('k2');
+	CTopologyPrototype::mergeDevices((string) $k, (string) $rr, 'Admin');
+	$rec = records($pdo, 'merge');
+	check(count($rec) === 1, "{$label}: the merge wrote its record", $rec);
+	$devices_merged = dev_count($pdo);
+	rebuild($pdo, $dsn, $user, $password);
+	$joined = array_values(array_filter($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device'")->fetchAll(PDO::FETCH_ASSOC), static fn (array $d): bool => count(CTopologyAddress::scopePorts(json_decode($d['attrs'], true) ?: [])) === 2));
+	check(dev_count($pdo) === $devices_merged && count($joined) === 1, "{$label}: after the rebuild the record joined the two claims in one Device with two reporter ports", [dev_count($pdo), $devices_merged, count($joined)]);
+	$j_attrs = json_decode($joined[0]['attrs'], true);
+	$marked = (array) ($j_attrs['merged_keys'] ?? []);
+	check(count($marked) === 1 && in_array($marked[0], [$rec[0]['key_a'], $rec[0]['key_b']], true) && ($label !== 'k1 then k2' || $marked[0] === $rec[0]['key_b']),
+		"{$label}: the Device has the port: key of the claim that joined in merged_keys (for R's claim: key_b of the record)", [$marked, $rec[0]['key_a'], $rec[0]['key_b']]);
+	$fp = $stable($pdo);
+	run_ingest($dsn, $user, $password);
+	check($stable($pdo) === $fp, "{$label}: a second run changes nothing (no id, no key, no merged_keys)");
+	$pdo->exec('DELETE FROM topo_decision');
+	run_ingest($dsn, $user, $password);
+	$ports = [];
+	foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device'")->fetchAll(PDO::FETCH_ASSOC) as $d) {
+		$scope = CTopologyAddress::scopePorts(json_decode($d['attrs'], true) ?: []);
+		if ($scope) {
+			$ports[(int) $d['id']] = $scope;
+		}
+	}
+	check(dev_count($pdo) === $devices_merged + 1 && count($ports) === 2 && array_map('count', $ports) === array_fill_keys(array_keys($ports), 1) && count(array_unique(array_merge(...array_values($ports)))) === 2,
+		"{$label}: after the record is deleted a run gives two Devices, each with its own reporter port", [dev_count($pdo), $devices_merged, $ports]);
+	$fp = $stable($pdo);
+	run_ingest($dsn, $user, $password);
+	check($stable($pdo) === $fp, "{$label}: the next run changes nothing (a report on a port finds its own Device)");
+}
+
+// the same for a merge by chassis keys: the run already marks the key that it gives (IngestDecisions::giveKeys); the test says it (task 147: "check, say which")
+reset_all($pdo);
+network($pdo, $R, [1 => [$AM, 'a'], 2 => [$BM, 'b']]);
+run_ingest($dsn, $user, $password);
+CTopologyPrototype::mergeDevices((string) device_id($pdo, $AM), (string) device_id($pdo, $BM), 'Admin');
+rebuild($pdo, $dsn, $user, $password);
+$merged_after_rebuild = (array) (json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id = ?', [device_id($pdo, $AM)]), true)['merged_keys'] ?? []);
+check($merged_after_rebuild === [$KEY($BM)], 'chassis merge: after a rebuild the run has marked the chassis key of R in merged_keys (nothing to fix there)', $merged_after_rebuild);
+
+// ============================================================================================================
 echo "\n=== 15: the manual:<uuid> record stays when the manual Device gets a hardware ID (model 2.133 §9.7; task 145; D9 item 3) ===\n";
 reset_all($pdo);
 $m1 = CTopologyPrototype::createDevice(['name' => 'man1', 'device_class' => 'router'], '1');
