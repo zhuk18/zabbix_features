@@ -602,14 +602,18 @@ const view = new class {
 			return false;
 		}
 		this.context_active = false;
+		let removed = false;
 		[...this.nodes.entries()].forEach(([id, node]) => {
 			if (node.context) {
 				this.nodes.delete(id);
+				removed = true;
 			}
 		});
+		const before = this.links.length;
 		this.links = this.links.filter(link => !link.context);
 
-		return true;
+		// true only when something left the view: the caller draws again then, and not otherwise (a selection that had no superseded link must not redraw the graph: a menu that is opening is anchored to an element of it)
+		return removed || this.links.length !== before;
 	}
 
 	applySupersededContext(answer) {
