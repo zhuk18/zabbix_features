@@ -789,13 +789,129 @@ class CTopologyPrototype {
 	public static function getGraph(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = []): array {
 		$empty_start = $groupids === [] && $hostid === '' && !$duplicates;
 		if ($empty_start && !$include && !$include_hostids) {
-			return ['devices' => [], 'relations' => [], 'leaf_groups' => [], 'junctions' => [], 'contradictions' => [], 'view_state' => ['state' => 'hint']];
+			return self::emptyGraph(['state' => 'hint']);
+		}
+		// 2.136: the scope is counted before the graph data is built; above VIEW_NODE_LIMIT nodes the view draws nothing and says how many nodes the filter selects. Find a device (`include`) is not counted:
+		// it draws the chosen node in this state too (a scope that is only the chosen nodes is never over the limit).
+		$view = self::getView($groupids, $hostid, $hops, $duplicates, $include, $include_hostids, $empty_start, true);
+		if (isset($view['too_many'])) {
+			if ($include || $include_hostids) {
+				// Find a device draws the chosen node in this state too (2.136): the scope is only the chosen nodes
+				return self::getView($groupids, $hostid, $hops, $duplicates, $include, $include_hostids, true) + ['view_state' => ['state' => 'ok']];
+			}
+
+			return self::emptyGraph(['state' => 'too_many', 'count' => (int) $view['too_many'], 'limit' => self::VIEW_NODE_LIMIT]);
+		}
+		// the exact count of what was built (the groups of §12.8, the staleness and the severity of the links are known now): the pre-count above leaves the cases where a leaf is not grouped
+		if (($count = self::viewNodeCount($view)) > self::VIEW_NODE_LIMIT) {
+			return self::emptyGraph(['state' => 'too_many', 'count' => $count, 'limit' => self::VIEW_NODE_LIMIT]);
 		}
 
-		return self::getView($groupids, $hostid, $hops, $duplicates, $include, $include_hostids, $empty_start) + ['view_state' => ['state' => 'ok']];
+		return $view + ['view_state' => ['state' => 'ok']];
 	}
 
-	public static function getView(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = [], bool $empty_scope = false): array {
+	private static function emptyGraph(array $state): array {
+		return ['devices' => [], 'relations' => [], 'leaf_groups' => [], 'junctions' => [], 'contradictions' => [], 'view_state' => $state];
+	}
+
+	/**
+	 * The nodes that a built view draws (model §12.1 "Too many nodes", 2.136): a Host or Proxy, a Device without association, a group of leaves (§12.8; its leaves are not nodes), a Junction
+	 * (§12.6). A Device with an association is drawn as its Host or Proxy, which is in the list too.
+	 */
+	public static function viewNodeCount(array $view): int {
+		$represented = [];
+		foreach ($view['relations'] as $relation) {
+			if ($relation['type'] === 'represented_by') {
+				$represented[(string) $relation['source']] = true;
+			}
+		}
+		$count = 0;
+		foreach ($view['devices'] as $node) {
+			$count += $node['type'] === 'device' && isset($represented[(string) $node['id']]) ? 0 : 1;
+		}
+		foreach ($view['leaf_groups'] as $group) {
+			$count += 1 - count($group['devices']);
+		}
+
+		return $count + count($view['junctions']);
+	}
+
+	/**
+	 * The number of nodes that the scope would draw, from the stored nodes only (no graph data is built; model §12.1 "Too many nodes", 2.136): the Hosts and Proxies, the Devices without association,
+	 * the Hosts of the associated Devices, the transient Hosts and the Junctions, less what the groups of leaves (§12.8) take out. A leaf is counted by the discovered link that it has; the staleness
+	 * and the severity of the link, and a badge, are known only when the graph is built (viewNodeCount() counts the built view exactly).
+	 *
+	 * @param string[] $node_ids          the scope: topo_nodes ids
+	 * @param string[] $transient_hostids Hosts without a Host node
+	 */
+	private static function scopeNodeCount(array $node_ids, array $transient_hostids, array $junctions): int {
+		$drawn = [];
+		$unrepresented = [];
+		$represented_by = [];
+		foreach (array_chunk($node_ids, 1000) as $chunk) {
+			$result = DBselect('SELECT id,type,represented_by_node_id FROM topo_nodes WHERE '.dbConditionId('id', $chunk));
+			while ($row = DBfetch($result, false)) {
+				if ($row['type'] === 'device' && $row['represented_by_node_id'] === null) {
+					$unrepresented[(string) $row['id']] = true;
+					$drawn[(string) $row['id']] = true;
+				}
+				elseif ($row['type'] === 'device') {
+					$represented_by[(string) $row['id']] = (string) $row['represented_by_node_id'];
+					$drawn[(string) $row['represented_by_node_id']] = true;
+				}
+				else {
+					$drawn[(string) $row['id']] = true;
+				}
+			}
+		}
+		$count = count($drawn) + count($transient_hostids) + count($junctions);
+		if ($count <= self::VIEW_NODE_LIMIT || !$unrepresented) {
+			return $count;
+		}
+		// the groups of leaves: a Device without association with one link that is not superseded in the whole topology, discovered, at a node of the view
+		$in_junction = array_flip(array_map('strval', self::junctionDeviceIds($junctions)));
+		$links = [];      // Device id => [number of links, the other end Device id or null, manual]
+		$cursor = DBselect('SELECT link.type,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS port_device_b,link.dst_id AS dst_id FROM topo_edges link'.
+			' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
+			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']));
+		while ($row = DBfetch($cursor, false)) {
+			$attrs = self::attrs($row);
+			if (self::supersededAt($attrs) !== null) {
+				continue;
+			}
+			$a = (string) $row['device_a'];
+			$b = (string) ($row['type'] === 'physical_link' ? $row['port_device_b'] : $row['dst_id']);
+			if ($a === '' || $b === '' || $a === $b) {
+				continue;
+			}
+			$manual = ($attrs['discovered_via'] ?? null) === 'manual';
+			foreach ([[$a, $b], [$b, $a]] as [$one, $other]) {
+				$links[$one] = [($links[$one][0] ?? 0) + 1, $other, $manual];
+			}
+		}
+		$parents = [];
+		foreach (array_keys($unrepresented) as $id) {
+			$id = (string) $id;
+			if (isset($in_junction[$id]) || ($links[$id][0] ?? 0) !== 1 || $links[$id][2]) {
+				continue;
+			}
+			$other = $links[$id][1];
+			$parent = $represented_by[$other] ?? (isset($unrepresented[$other]) ? $other : null);
+			if ($parent === null && !isset($drawn[$other])) {
+				continue;
+			}
+			$parents[$parent ?? $other][] = $id;
+		}
+		foreach ($parents as $leaves) {
+			if (count($leaves) >= CTopologyLeafGroups::LEAF_GROUP_MIN) {
+				$count -= count($leaves) - 1;
+			}
+		}
+
+		return $count;
+	}
+
+	public static function getView(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = [], bool $empty_scope = false, bool $limited = false): array {
 		// $empty_scope: the empty start with Find a device (2.117): the scope is empty and only the chosen nodes are in it
 		[$node_ids, $transient_hostids] = $empty_scope ? [[], []] : self::splitScope(self::resolveScope($groupids, $hostid, $hops));
 		// 2.80 (§12.1): a manual Device that the operator just created is in the view until the filter is applied. 2.100: a node that the operator chose in the search ("Find a device") is in
@@ -826,6 +942,10 @@ class CTopologyPrototype {
 		$junctions = $duplicates ? [] : self::getJunctions($node_ids);
 		if ($node_ids !== null && $junctions) {
 			$node_ids = array_values(array_unique(array_merge($node_ids, ...array_map(static fn (array $junction): array => array_column($junction['devices'], 'id'), $junctions))));
+		}
+		// 2.136: the scope is counted before the graph data is built (getGraph() answers with the count when it is over the limit)
+		if ($limited && $node_ids !== null && ($count = self::scopeNodeCount($node_ids, $duplicates ? [] : $transient_hostids, $junctions)) > self::VIEW_NODE_LIMIT) {
+			return ['too_many' => $count];
 		}
 
 		$devices = self::getDevices($node_ids, $duplicates ? [] : $transient_hostids);
@@ -1243,6 +1363,9 @@ class CTopologyPrototype {
 	}
 
 	/** The id of a transient Host node (model 2.95 §12.1): `host:<hostid>`; it is never a topo_nodes.id. */
+	/** model §12.1 "Too many nodes" (2.136; FR-C V-1): the most nodes the graph draws, one constant for the endpoint and its count */
+	public const VIEW_NODE_LIMIT = 300;
+
 	public const TRANSIENT_PREFIX = 'host:';
 
 	/** @return array [the stored node ids, the hostids of the transient nodes] of a scope of resolveScope(); null stays null */

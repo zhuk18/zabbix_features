@@ -426,14 +426,16 @@ const view = new class {
 		const element = document.getElementById('topology-graph-state');
 		const state = view_state?.state ?? 'ok';
 		const texts = {
-			hint: <?= json_encode(_('Choose a focus host or a host group, or find a device.')) ?>
+			hint: <?= json_encode(_('Choose a focus host or a host group, or find a device.')) ?>,
+			// 2.136 (FR-C V-1 "Too many nodes"): the count and the limit come from the server as numbers; they are put into the text as text
+			too_many: <?= json_encode(_s('The filter selects %1$s nodes; the graph shows at most %2$s. Choose a smaller host group, a focus host or a lower depth, or find a device.', '{count}', '{limit}')) ?>
 		};
 		if (state === 'ok' || texts[state] === undefined) {
 			element.hidden = true;
 			element.textContent = '';
 			return;
 		}
-		element.textContent = texts[state];
+		element.textContent = texts[state].replace('{count}', String(Number(view_state.count ?? 0))).replace('{limit}', String(Number(view_state.limit ?? 0)));
 		element.hidden = false;
 	}
 

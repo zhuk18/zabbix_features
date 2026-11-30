@@ -471,4 +471,61 @@ check(kept($pdo) === [], 'Reset deletes the kept filter', kept($pdo));
 $data = page(CControllerTopologyView::class, []);
 check($data['filter_groups'] === [] && $data['filter_host'] === [] && $data['filter_duplicates'] === false, 'after Reset the page opens as the first visit: the empty start');
 
+// ============================================================================================================
+echo "\n=== 3: too many nodes (model 2.136; FR-C V-1 \"Too many nodes\"): above 300 nodes the endpoint answers with the count and no graph data ===\n";
+/** The reporter 101 with ports 1..N and $per[port] neighbors on each (several neighbors on one port: no link, a Junction projection, §12.6; the Devices behind it are not leaves). */
+function junction_network(PDO $pdo, string $dsn, string $user, string $password, array $per): void {
+	reset_all($pdo);
+	login();
+	add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+	API::$visible = [101];
+	$R = 'a0:00:00:00:00:01';
+	snapshot($pdo, 1001, 101, 1, CLOCK, array_map(static fn (int $i): array => ['if_index' => $i, 'name' => 'Gi0/'.$i, 'if_type' => '6', 'admin_status' => '1', 'oper_status' => '1', 'loc_chassis' => $R], array_keys($per)));
+	$rows = [];
+	foreach ($per as $port => $n) {
+		for ($k = 1; $k <= $n; $k++) {
+			$rows[] = ['if_index' => $port, 'rem_chassis' => sprintf('c0:00:%02x:%02x:00:01', $port, $k), 'rem_chassis_type' => 'macAddress', 'rem_sysname' => "n{$port}-{$k}", 'rem_port' => 'Eth1', 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $R];
+		}
+	}
+	snapshot($pdo, 1002, 101, 2, CLOCK + 10, $rows);
+	$r = run_ingest($dsn, $user, $password);
+	if (!in_array($r['code'], [0, 3], true)) {
+		fail_test('the run failed: '.$r['err']);
+	}
+}
+
+$LIMIT = CTopologyPrototype::VIEW_NODE_LIMIT;
+check($LIMIT === 300, 'the limit is one constant of the code: 300 (CTopologyPrototype::VIEW_NODE_LIMIT)', $LIMIT);
+// 10 ports with 29 neighbors each: the Host (its reporter Device is drawn as it), 290 Devices behind the Junctions and 10 Junctions = 301 nodes
+junction_network($pdo, $dsn, $user, $password, array_fill(1, 10, 29));
+check(dev_count($pdo) === 291, 'the fixture: the reporter and 290 neighbors', dev_count($pdo));
+$whole = CTopologyPrototype::getView([], '101', 1);
+check(CTopologyPrototype::viewNodeCount($whole) === 301, 'the built view of the focus host has 301 nodes (the Host, 290 Devices, 10 Junctions)', CTopologyPrototype::viewNodeCount($whole));
+$early = CTopologyPrototype::getView([], '101', 1, false, [], [], false, true);
+check(($early['too_many'] ?? null) === 301 && !isset($early['devices']) && !isset($early['relations']), 'the scope is counted before the graph data is built: the count and no devices or relations', array_keys($early));
+$g = graph(['hostid' => '101', 'hops' => 1]);
+check(($g['view_state'] ?? null) === ['state' => 'too_many', 'count' => 301, 'limit' => 300], 'the endpoint answers with the count (301) and the limit', $g['view_state'] ?? null);
+check($g['devices'] === [] && $g['relations'] === [] && $g['leaf_groups'] === [] && $g['junctions'] === [], 'and with no node, no link and no junction');
+$g = graph(['groupids' => ['5']]);
+check(($g['view_state']['state'] ?? null) === 'too_many' && ($g['view_state']['count'] ?? null) === 301, 'a host group is counted the same way', $g['view_state'] ?? null);
+$b = (int) device_id($pdo, 'c0:00:01:01:00:01');
+$g = graph(['hostid' => '101', 'hops' => 1, 'include' => [(string) $b]]);
+check(($g['view_state']['state'] ?? null) === 'ok' && in_array((string) $b, array_map('strval', array_column($g['devices'], 'id')), true) && count($g['devices']) < 5,
+	'Find a device draws the chosen node in this state (state ok, only the chosen node)', array_column($g['devices'], 'id'));
+// one neighbor less: 300 nodes draw
+junction_network($pdo, $dsn, $user, $password, [1 => 28] + array_fill(2, 9, 29));
+$g = graph(['hostid' => '101', 'hops' => 1]);
+check(($g['view_state']['state'] ?? null) === 'ok' && CTopologyPrototype::viewNodeCount($g) === 300 && count($g['devices']) > 0, 'exactly 300 nodes draw', [$g['view_state'] ?? null, CTopologyPrototype::viewNodeCount($g)]);
+// the groups of leaves are counted: 500 leaves of one Host are one node
+reset_all($pdo);
+login();
+add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+API::$visible = [101];
+snapshot($pdo, 1001, 101, 1, CLOCK, array_map(static fn (int $i): array => ['if_index' => $i, 'name' => 'Gi0/'.$i, 'if_type' => '6', 'admin_status' => '1', 'oper_status' => '1', 'loc_chassis' => $R], range(1, 320)));
+snapshot($pdo, 1002, 101, 2, CLOCK + 10, array_map(static fn (int $i): array => ['if_index' => $i, 'rem_chassis' => sprintf('c0:00:%02x:%02x:00:02', intdiv($i, 256), $i % 256), 'rem_chassis_type' => 'macAddress', 'rem_sysname' => "leaf{$i}", 'rem_port' => 'Eth1', 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $R], range(1, 320)));
+$r = run_ingest($dsn, $user, $password);
+check(in_array($r['code'], [0, 3], true) && dev_count($pdo) === 321, 'the fixture: the reporter and 320 neighbors, one link each', dev_count($pdo));
+$g = graph(['hostid' => '101', 'hops' => 1]);
+check(($g['view_state']['state'] ?? null) === 'ok' && count($g['leaf_groups']) === 1 && CTopologyPrototype::viewNodeCount($g) === 2, '320 leaves of one Host are one group node: 2 nodes (below the limit)', [$g['view_state'] ?? null, count($g['leaf_groups']), CTopologyPrototype::viewNodeCount($g)]);
+
 echo "\nAll graph endpoint checks passed ({$checks}).\n";
