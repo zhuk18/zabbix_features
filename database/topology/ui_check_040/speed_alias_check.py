@@ -73,6 +73,9 @@ links = {
 db("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) SELECT 'port', id, '%s', 0, 0 FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%%\"MM-A\"%%'"
    % sql_json(if_index=7, name='ge-7', pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000', alias='spare uplink'))
 chrome, ws, js = P.open_page(cookie, 'speed', 9850)
+# task 151: the Devices of this check have no host and no host group, so the filter of R1 does not reach them (a scope walks links from hosts): ask for them as Find a device does (they are linked to each other)
+# json-ok: a page-check fixture found by its marker text, not a comparison of a typed value
+P.include_nodes(js, [row for row in db("SELECT id FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%MM-%'").split('\n') if row], 'the Devices of the check are in the view')
 
 
 def mouse(kind, x, y):

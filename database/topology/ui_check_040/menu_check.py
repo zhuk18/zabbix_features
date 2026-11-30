@@ -73,6 +73,12 @@ check('Fold' in text and 'Unfold' not in text.replace('Unfold ', 'x'), 'unfolded
 close_menu(js)
 
 print('=== the label of a Device without a host: the section Topology only ===')
+# task 151: the Device was a node of its own because its old link was superseded (a superseded link does not make a leaf, §12.8); now only the NA12501003431 of the active link is left, a leaf of SW15 in the
+# group of SW15: unfold the group first (the menu of SW15)
+text = P.node_menu(js, 'SW15-10-POE-6000-24G', node_type='host')
+check('Unfold' in text, 'SW15 has folded neighbors: "Unfold <N> devices"', text)
+js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim().startsWith('Unfold')).click()")
+P.until(js, "view.unfolded.has(String(Array.from(view.nodes.values()).find(n => n.label === 'SW15-10-POE-6000-24G' && n.type === 'host').id)) && view.idle", 'the group of SW15 is unfolded by the menu')
 text = P.node_menu(js, 'NA12501003431', node_type='device')
 check('Topology' in text and 'Neighbor reports' in text and 'Latest data' not in text and 'Inventory' not in text, 'a Device without a host: the section Topology, no host items', text)
 check('Promote to host' in text and 'Delete Device' in text, 'it has "Promote to host" and "Delete Device"', text)

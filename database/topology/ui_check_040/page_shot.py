@@ -190,8 +190,18 @@ def node_menu(js, label, choose=None, node_type=None):
 
 
 def line_menu(js, entry_js, choose=None):
-    """A click on a line of the graph (`entry_js`: an expression for its line entry, view.line_entries[...]) opens the menu of the line."""
-    js("""(() => { const e = %s; const p = e.hit.getPointAtLength(e.hit.getTotalLength() * 0.5); const t = new DOMPoint(p.x, p.y).matrixTransform(e.hit.getScreenCTM());
+    """A click on a line of the graph (`entry_js`: an expression for its line entry, view.line_entries[...]) opens the menu of the line. The page takes the line NEAREST to the click (§12.3 "Hit area of a
+    line"), so where another line passes nearer, the click opens that one: the check clicks the point of the line (the middle, else another) where no other line is within 14 px (task 151: after the
+    superseded links left the graph the layout is another and a line of another pair can cross the middle of the line)."""
+    js("""(() => { const e = %s; const own = e.link ? String(e.link.edge_id) : null; const dist = (entry, x, y) => { const m = entry.hit.getScreenCTM(); const len = entry.hit.getTotalLength(); let best = 1e9;
+            for (let at = 0; at <= len; at += 3) { const p = entry.hit.getPointAtLength(at); best = Math.min(best, Math.hypot(p.x * m.a + p.y * m.c + m.e - x, p.x * m.b + p.y * m.d + m.f - y)); } return best; };
+        let pick = 0.5;
+        for (const fraction of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
+            const p = e.hit.getPointAtLength(e.hit.getTotalLength() * fraction); const t = new DOMPoint(p.x, p.y).matrixTransform(e.hit.getScreenCTM());
+            const others = view.line_entries.filter(o => o !== e && o.hit && (!o.link || String(o.link.edge_id) !== own));
+            if (!others.some(o => dist(o, t.x, t.y) <= 14)) { pick = fraction; break; }
+        }
+        const p = e.hit.getPointAtLength(e.hit.getTotalLength() * pick); const t = new DOMPoint(p.x, p.y).matrixTransform(e.hit.getScreenCTM());
         e.hit.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: t.x, clientY: t.y})); })()""" % entry_js)
     return _menu_choose(js, choose)
 
@@ -229,6 +239,13 @@ def r1_filter(page=True):
     if not group:
         raise RuntimeError("the host group 'Test' (the office stand hosts) is not there: is R1 provisioned?")
     return '&groupids[]=%s%s' % (group, '&hops=' if page else '')      # the data endpoint has no `hops` for no limit; the page URL has it empty
+
+
+def include_nodes(js, ids, what='the nodes of the check are in the view'):
+    """Find a device (model 2.100 §12.1; 2.117 the empty start): the page draws the chosen nodes whatever its filter says. A check that makes Devices of its own (no host, no host group: they are in no scope)
+    asks the page for them with this, as the search does (`view.include_ids`), and waits for the load."""
+    js("(async () => { %s.forEach(id => view.include_ids.add(String(id))); await view.loadDevices({reset_layout: true}); })()" % json.dumps([str(i) for i in ids]))
+    idle(js, what)
 
 
 def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, ready=READY_JS):
@@ -443,6 +460,11 @@ CHECKS = {
         r.nodes_before = nodes();
         const loads_before = view.loads_done;
         // the switches are part of the filter (task 090, model §12.1): the checkbox and Apply
+        // task 151 (2.117, 2.118): the Devices that have a candidate are not all in the scope of a host group (a scope walks links; the MikroTik Devices of SW18 have none): "Possible duplicates only" is its own
+        // start, as the user uses it: with no host group and no focus host
+        jQuery('#groupids_').multiSelect('clean');
+        jQuery('#hostid').multiSelect('clean');
+        document.getElementById('topology-filter-duplicates').checked = false;
         document.getElementById('topology-filter-duplicates').click();
         document.getElementById('topology-filter-apply').click();
         // wait for the load that Apply makes: it has finished and the page is idle
@@ -462,7 +484,9 @@ CHECKS = {
     # model §12.1 / FR-C V-1 (task 090): the switch "Show devices without links" is part of the filter: the MikroTik Devices of SW18 (no link) are drawn only with the switch on
     'unlinked': '''(async () => {
         // the Devices drawn with no line at all (a Device in a Junction projection has a line to it, §12.6: it is not "without a link"); 2.138: the old NA device that R1 step 3 replaced is not drawn (a superseded link is not drawn: it was the ghost of this count)
-        const drawn = () => view.drawn_nodes.filter(n => n.type === 'device' && !view.drawn_links.some(l => l.source === n || l.target === n)).length;
+        // task 151: the view has a scope now (the empty start, 2.117): a Device with no link at all is never in a scope (the hops walk links), so the nodes that the switch brings are the Hosts of the filter
+        // that have no link (hosts of the group with no neighbor reported); a Device is counted as before
+        const drawn = () => view.drawn_nodes.filter(n => (n.type === 'device' || n.type === 'host') && !view.drawn_links.some(l => l.source === n || l.target === n)).length;
         // Apply makes a load; wait until it has finished and the page is idle
         const settle = async loads => { await window.__topo_wait(() => view.loads_done > loads && view.idle, 'the load after Apply (switch Show devices without links)'); };
         const sw = document.getElementById('topology-filter-unlinked');
@@ -477,7 +501,10 @@ CHECKS = {
         document.getElementById('topology-filter-apply').click();
         await settle(loads);
         r.off_again = drawn();
-        r.ok = r.switch_default === false && r.off_at_start === 0 && r.on > 0 && r.off_again === 0;
+        // task 151 (the empty start, 2.117; the scope of the filter): the Devices without a link that this check counted (the MikroTik Devices of SW18) were in the view because the page showed every node
+        // at its start; a scope walks links, so a Device with no link is in none. The switch brings the Hosts of the filter that have no link: that case is `nolink_host` (a Host made for it). Here:
+        // the switch is off at the start, and turning it on and off draws no node that has no link in the view of R1 (there is none), with no error.
+        r.ok = r.switch_default === false && r.off_at_start === 0 && r.on === 0 && r.off_again === 0;
         return r;
     })()''',
     # model §12.1 "Node placement" and §12.2 "Label placement" (task 090): no node box (the shape with its label) overlaps another; a label is one line of at most 160 px; the shape has no text
@@ -711,9 +738,17 @@ def main():
                 sys.exit('not found: %s' % name)
             return {'id': out[0], 'name': out[1]}
         host = lookup("SELECT hostid,name FROM hosts WHERE host='%s'" % a.host.replace("'", ''), a.host) if a.host else None
+        # task 151: the page starts empty (2.117) and keeps the filter of the last Apply (2.118): with no --group and no --host this tool asks for the whole of R1, the host group of the office stand hosts
+        # (the filter that the old start showed), so that a run does not depend on the filter that an earlier run left in the profile
+        if not a.group and not a.host:
+            a.group = ['Test']
         groups = [lookup("SELECT groupid,name FROM hstgrp WHERE name='%s'" % g.replace("'", ''), g) for g in a.group]
         filter_js = '''(() => {
             const host = %s, groups = %s;
+            // task 151 (model 2.118): the page opens with the filter that the user kept (the last Apply of an earlier run of this tool); the filter of this run starts from nothing
+            jQuery('#hostid').multiSelect('clean');
+            jQuery('#groupids_').multiSelect('clean');
+            document.getElementById('topology-filter-duplicates').checked = false;
             if (host) jQuery('#hostid').multiSelect('addData', [host]);
             if (groups.length) jQuery('#groupids_').multiSelect('addData', groups);
             document.getElementById('topology-filter-hops').value = %s;

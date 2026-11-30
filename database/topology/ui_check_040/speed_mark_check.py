@@ -90,6 +90,9 @@ links['e2'] = link(port('MK-E', 'p2', 1000, if_index=12), port('MK-F', 'p2', 100
 for i in range(1, 5):
     link(port('MK-HUB', 'ge-1%d' % i, 1000, if_index=10 + i), port('MK-L%d' % i, 'ge-1', 1000))
 chrome, ws, js = P.open_page(cookie, 'mark', 9860)
+# task 151: the Devices of this check have no host and no host group, so the filter of R1 does not reach them (a scope walks links from hosts): ask for them as Find a device does (they are linked to each other)
+# json-ok: a page-check fixture found by its marker text, not a comparison of a typed value
+P.include_nodes(js, [row for row in db("SELECT id FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%MK-%'").split('\n') if row], 'the Devices of the check are in the view')
 
 
 def mouse(kind, x, y):

@@ -56,6 +56,13 @@ def reset():
     js("document.getElementById('topology-filter-clear').click()")
     P.until(js, 'view.loads_done > %d' % loads, 'Reset made its load')
     P.idle(js)
+    # task 151: Reset is the empty start now (model 2.117): the groups of leaves come with a filter. The layout that this check measures is the first one of a view that was just Reset and then applied: the
+    # host group of R1, as the old Reset (every node) showed
+    group = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "SELECT groupid, name FROM hstgrp WHERE name = 'Test'"], capture_output=True, text=True).stdout.strip().split('\t')
+    loads = js('view.loads_done')
+    js("""(() => { jQuery('#groupids_').multiSelect('addData', [%s]); document.getElementById('topology-filter-hops').value = ''; document.getElementById('topology-filter-apply').click(); })()""" % json.dumps({'id': group[0], 'name': group[1]}))
+    P.until(js, 'view.loads_done > %d' % loads, 'the host group of R1 is applied after Reset')
+    P.idle(js)
     P.next_frames(js)
 
 

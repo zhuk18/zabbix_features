@@ -71,6 +71,16 @@ def normal_point(points, fraction, distance):
 
 
 
+def foreign_line_near(js, point, own_edges, distance=14):
+    """task 151: True when the hit line of a line that is not one of `own_edges` passes within `distance` px of the point. A pointer beside a line hovers THAT line only where no other line is nearer (§12.3
+    "Hit area of a line": the nearest line); after the superseded links left the graph (2.138) the layout is another and a line of another pair can pass there."""
+    return js("""(() => { const own = %s.map(String); const x = %f, y = %f, limit = %f;
+        return view.line_entries.some(e => { if (!e.link || !e.hit || own.includes(String(e.link.edge_id))) { return false; }
+            const m = e.hit.getScreenCTM(); const len = e.hit.getTotalLength();
+            for (let at = 0; at <= len; at += 3) { const p = e.hit.getPointAtLength(at); const px = p.x * m.a + p.y * m.c + m.e, py = p.x * m.b + p.y * m.d + m.f; if (Math.hypot(px - x, py - y) <= limit) { return true; } }
+            return false; }); })()""" % (json.dumps([str(e) for e in own_edges]), point[0], point[1], distance))
+
+
 def parallel_lines_check(ws, js, a, b):
     """Two parallel lines: the pointer 5 px beside each, away from the other, hovers it; a point between them 3 px nearer to one: the nearest line."""
     for line, other in ((a, b), (b, a)):
@@ -84,7 +94,7 @@ def parallel_lines_check(ws, js, a, b):
             step = min(5.0, norm / 2 - 1)
             probe = (p[0] - direction[0] / norm * step, p[1] - direction[1] / norm * step)
             free = js("(() => { const e = document.elementFromPoint(%f, %f); return !e || !(e.getAttribute('class') || '').includes('topology-label'); })()" % probe)
-            if free:
+            if free and not foreign_line_near(js, (p[0] + (p[0] - q[0]) / (math.hypot(p[0] - q[0], p[1] - q[1]) or 1) * 5, p[1] + (p[1] - q[1]) / (math.hypot(p[0] - q[0], p[1] - q[1]) or 1) * 5), [line['edge'], other['edge']]):
                 break
         target = (p[0] + direction[0] / norm * 5, p[1] + direction[1] / norm * 5)
         mouse(ws, target[0], target[1])
