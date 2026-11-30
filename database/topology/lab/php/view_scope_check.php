@@ -206,6 +206,18 @@ if ($bare) {
 	check(CTopologyPrototype::getProblems('host:x') === [], 'a malformed transient id gives no problems');
 }
 
+// task 150 part 1 (model 2.138 §12.1, §12.3; FR-C V-5): on R1 the old NA12501003431 (R1 step 3: the box came back with a new chassis MAC; the link of its old Device on SW15 1/1/1 is superseded) is not
+// drawn with the default filter of SW15, and no superseded link is in the graph data
+$sw15 = hostid('SW15');
+$graph = CTopologyPrototype::getGraph([], $sw15, 1);
+$na = array_values(array_filter($graph['devices'], static fn (array $node): bool => $node['type'] === 'device' && ($node['label'] ?? '') === 'NA12501003431'));
+check(count($na) === 1, 'SW15, depth 1: one NA12501003431 (the one that the active link names), the old Device is not in the view', json_encode(array_column($na, 'id')));
+check(array_filter($graph['relations'], static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null) === [], 'SW15, depth 1: no superseded link in the graph data');
+$all = CTopologyPrototype::getGraph([], $sw15, null);
+check(array_filter($all['relations'], static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null) === [], 'SW15, no depth limit: no superseded link either');
+$context = CTopologyPrototype::getRelations(null, true);
+check(count(array_filter($context, static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null)) >= 1, 'the superseded links of R1 can be read for the context of a selected node (at least the one of the old NA12501003431)');
+
 $after_state = $state();
 check($before_state === $after_state, 'the reads wrote nothing to topo_*: the row counts of all '.count($tables).' tables are the same before and after');
 echo $failed ? "\n{$failed} FAILED\n" : "\nALL OK\n";

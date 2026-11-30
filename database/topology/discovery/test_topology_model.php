@@ -557,9 +557,10 @@ check(!in_array((string) $Ud, array_map(static fn (array $x): string => (string)
 	'UPS1 is not a hidden neighbor');
 
 echo "\n  -- the superseded edges under the ghost lines are not drawn\n";
-$drawn = static function () use ($e_rp, $e_su): array {
+// 2.138: the graph data has no superseded link at all; `$context` reads them as the context of a selected node does (the ghost rule below still hides the ones under an unacknowledged ghost line)
+$drawn = static function (bool $context = false) use ($e_rp, $e_su): array {
 	$ids = [];
-	foreach (CTopologyPrototype::getRelations() as $relation) {
+	foreach (CTopologyPrototype::getRelations(null, $context) as $relation) {
 		if (($relation['type'] ?? '') === 'physical_link') {
 			$ids[(int) $relation['edge_id']] = true;
 		}
@@ -568,6 +569,8 @@ $drawn = static function () use ($e_rp, $e_su): array {
 };
 $ids = $drawn();
 check(isset($ids[$M]) && !isset($ids[$e_rp]) && !isset($ids[$e_su]), 'M is drawn; neither superseded edge is');
+$ids = $drawn(true);
+check(isset($ids[$M]) && !isset($ids[$e_rp]) && !isset($ids[$e_su]), 'in the context of a selected node neither superseded edge is read either while the ghost line is unacknowledged (the ghost rule does not change)');
 $neighbors = CTopologyPrototype::getNeighbors((string) $Ud);
 check(neighbor($neighbors, $Sd) === null, 'the neighbor expansion of UPS1 does not list Switch2 through the hidden superseded edge');
 
@@ -579,7 +582,9 @@ check(count($ack) === 1 && (int) $ack[0]['device_id'] === $Sd && $ack[0]['remote
 $c = CTopologyPrototype::getContradictions();
 check($c[0]['contradicted'] === true, 'M is still contradicted (Printer1 is not acknowledged)');
 $ids = $drawn();
-check(isset($ids[$e_su]) && !isset($ids[$e_rp]), 'the Switch2 - UPS1 edge renders again; the Router1 - Printer1 one stays hidden');
+check(!isset($ids[$e_su]) && !isset($ids[$e_rp]), '2.138: neither superseded edge is in the graph data, acknowledged or not');
+$ids = $drawn(true);
+check(isset($ids[$e_su]) && !isset($ids[$e_rp]), 'in the context of a selected node the Switch2 - UPS1 edge is read again; the Router1 - Printer1 one stays hidden');
 check(neighbor(CTopologyPrototype::getNeighbors((string) $Ud), $Sd) !== null, 'and UPS1\'s neighbor expansion lists Switch2 again');
 $rows = CTopologyPrototype::getObservations(['shadowed']);
 $ack_by_reporter = [];
@@ -595,7 +600,9 @@ echo "\n  -- keep manual for Printer1 too\n";
 CTopologyPrototype::keepManual((string) $M, (string) $Pd, 'Admin');
 check(CTopologyPrototype::getContradictions()[0]['contradicted'] === false, 'no longer contradicted');
 $ids = $drawn();
-check(isset($ids[$e_su]) && isset($ids[$e_rp]), 'both superseded edges render as usual');
+check(!isset($ids[$e_su]) && !isset($ids[$e_rp]), '2.138: the graph data has neither superseded edge');
+$ids = $drawn(true);
+check(isset($ids[$e_su]) && isset($ids[$e_rp]), 'both superseded edges are read in the context of a selected node (no ghost line hides them any more)');
 
 echo "\n  -- a far end of M seen at another precision is not a hidden neighbor\n";
 $pdo->exec('DELETE FROM topo_observations');

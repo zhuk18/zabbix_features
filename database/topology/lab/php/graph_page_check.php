@@ -170,8 +170,8 @@ $hidden = array_values(array_filter($entry['shadows'] ?? [], static fn (array $s
 $ack = $post('topology.manual.keep', ['edge_id' => (string) $manual, 'device_id' => (string) ($hidden['hidden_device_id'] ?? '')]);
 check(($ack['success'] ?? false) === true, 'keep manual: the neighbor is acknowledged', $ack);
 $view = $admin->json('topology.devices.get&groupids[]='.r1_group());
-$faded = array_values(array_filter($view['relations'], static fn (array $r): bool => (string) ($r['edge_id'] ?? '') === (string) $link['id']))[0] ?? null;
-check($faded !== null && $faded['superseded_at'] !== null, 'after the acknowledgement the superseded edge is drawn (its relation has superseded_at: the page draws it as a faded line)', $faded['superseded_at'] ?? null);
+// 2.138: a superseded link is not in the graph data, acknowledged or not (it is drawn faded only in the context of a selected node, which reads it with topology.links.superseded)
+check(!in_array((string) $link['id'], $edge_ids($view), true), 'after the acknowledgement the superseded edge is still not in the graph data (2.138)');
 // restore the data: M removed, a run revives L
 $post('topology.link.remove', ['id' => (string) $manual]);
 $cli();

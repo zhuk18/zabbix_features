@@ -448,10 +448,11 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * @param array|null $node_ids  restrict to relations where BOTH ends are in this set; null
-	 *                              = unrestricted, today's default behavior.
+	 * @param array|null $node_ids           restrict to relations where BOTH ends are in this set; null = unrestricted, today's default behavior.
+	 * @param bool       $include_superseded 2.138 (§12.3 "Superseded links"; FR-C V-5): the graph data has no superseded link, so the default is none; true reads them too (the context of a selected
+	 *                                       node, the panel's "Replaced links", and the tests of what a replaced link was)
 	 */
-	public static function getRelations(?array $node_ids = null): array {
+	public static function getRelations(?array $node_ids = null, bool $include_superseded = false): array {
 		$relations = [];
 		// Permission floor, always applied: represented_by (device->host, resolved below straight off
 		// the Device row — topology-1-model.md "Nodes: Storage", no topo_edges row for this anymore) is the only relationship here
@@ -483,7 +484,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link');
+			' WHERE link.type='.zbx_dbstr('physical_link').($include_superseded ? '' : ' AND '.TopologyJson::missing('link.attrs', '$.superseded_at'));
 		if ($node_ids !== null) {
 			$link_sql .= $node_ids
 				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('dst_port.device_id', $node_ids)
@@ -604,7 +605,7 @@ class CTopologyPrototype {
 		foreach ($device_links as $key => $relation) {
 			$relations[] = $relation + self::describeSeverity($severity_by_link[$key] ?? null);
 		}
-		foreach (self::getDeviceLevelRelations($node_ids, $own_line, $hidden_edges) as $relation) {
+		foreach (self::getDeviceLevelRelations($node_ids, $own_line, $hidden_edges, $include_superseded) as $relation) {
 			$relations[] = $relation;
 		}
 
@@ -621,13 +622,13 @@ class CTopologyPrototype {
 	 * @param array|null $node_ids  restrict to relations where BOTH Devices are in this set; null = unrestricted
 	 * @param array      $own_line  edge ids that keep a line of their own (contradicted / acknowledged manual links)
 	 */
-	private static function getDeviceLevelRelations(?array $node_ids, array $own_line, array $hidden_edges = []): array {
+	private static function getDeviceLevelRelations(?array $node_ids, array $own_line, array $hidden_edges = [], bool $include_superseded = false): array {
 		$sql = 'SELECT link.id AS link_id,link.src_id AS port_id,link.dst_id AS far_device,'.
 				'src_port.device_id AS near_device,link.attrs AS link_attrs,link.created_at AS link_created_at'.
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_device ON dst_device.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('device_link');
+			' WHERE link.type='.zbx_dbstr('device_link').($include_superseded ? '' : ' AND '.TopologyJson::missing('link.attrs', '$.superseded_at'));
 		if ($node_ids !== null) {
 			$sql .= $node_ids
 				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('link.dst_id', $node_ids)
@@ -744,7 +745,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link')
+			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.TopologyJson::missing('link.attrs', '$.superseded_at')      // 2.138: a superseded link is no hop
 		);
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];
@@ -755,7 +756,7 @@ class CTopologyPrototype {
 			'SELECT src_port.device_id AS device_a,link.dst_id AS device_b'.
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' WHERE link.type='.zbx_dbstr('device_link')
+			' WHERE link.type='.zbx_dbstr('device_link').' AND '.TopologyJson::missing('link.attrs', '$.superseded_at')
 		);
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];

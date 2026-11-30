@@ -606,4 +606,31 @@ API::$visible = [102];
 check(why() === ['state' => 'no_data'], 'a user who reads only another host: no_data (the checks never count the hosts that the user cannot read)', why());
 login();
 
+// ============================================================================================================
+echo "\n=== 5: a superseded link is not drawn and makes no node visible (model 2.138 §12.1, §12.3; FR-C V-1, V-5, decision 17) ===\n";
+reset_all($pdo);
+login();
+network($pdo, $dsn, $user, $password, $R, [1 => [$MAC('0a'), 'x-old'], 2 => [$MAC('0b'), 'b']]);
+$old = (int) device_id($pdo, $MAC('0a'));
+$b = (int) device_id($pdo, $MAC('0b'));
+// the neighbor on Gi0/1 is another one now (the cable moved): the link to X is superseded, X stays as a Device
+$rows = [['if_index' => 1, 'rem_chassis' => $MAC('0c'), 'rem_chassis_type' => 'macAddress', 'rem_sysname' => 'y-new', 'rem_port' => 'Eth1', 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $R],
+	['if_index' => 2, 'rem_chassis' => $MAC('0b'), 'rem_chassis_type' => 'macAddress', 'rem_sysname' => 'b', 'rem_port' => 'Eth2', 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $R]];
+snapshot($pdo, 1002, 101, 2, CLOCK + 100, $rows);
+$r = run_ingest($dsn, $user, $password);
+$new = (int) device_id($pdo, $MAC('0c'));
+$superseded = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type = 'physical_link' AND ".TopologyJson::exists('attrs', '$.superseded_at'));
+check($old > 0 && $new > 0 && $superseded === 1, 'the fixture: the old neighbor X has a superseded link on Gi0/1, the new neighbor Y the active one', [$old, $new, $superseded]);
+$links_of = static fn (array $g): array => array_values(array_filter($g['relations'], static fn (array $x): bool => in_array($x['type'], ['physical_link', 'device_link'], true)));
+$g = graph(['hostid' => '101', 'hops' => 2]);
+check(count($links_of($g)) === 2 && array_filter($links_of($g), static fn (array $x): bool => $x['superseded_at'] !== null) === [], 'the graph data has the two active links and no superseded one', array_column($links_of($g), 'superseded_at'));
+$ids = array_map('strval', array_column($g['devices'], 'id'));
+check(!in_array((string) $old, $ids, true) && in_array((string) $new, $ids, true) && in_array((string) $b, $ids, true), 'the old neighbor is not in the view (a node with only a superseded link is not drawn); the new one and B are', $ids);
+$whole = CTopologyPrototype::getView([], '', null);
+check(array_filter($whole['relations'], static fn (array $x): bool => ($x['superseded_at'] ?? null) !== null) === [], 'no scope (the whole topology): no superseded relation either');
+$ctx = CTopologyPrototype::getRelations(null, true);
+check(count(array_filter($ctx, static fn (array $x): bool => ($x['superseded_at'] ?? null) !== null)) === 1, 'getRelations() can still read the superseded link (for the context of a selected node)', count($ctx));
+$counts = CTopologyPrototype::getAdjacency();
+check(!in_array((string) $old, array_map('strval', array_merge(...$counts)), true), 'a superseded link is no hop: the adjacency of the view scope has no old neighbor');
+
 echo "\nAll graph endpoint checks passed ({$checks}).\n";
