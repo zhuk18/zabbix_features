@@ -164,6 +164,23 @@ class API {
 		};
 	}
 
+	/** the host groups that exist (id => name) */
+	public static array $groups = [5 => 'Group 5'];
+
+	public static function HostGroup() {
+		return new class {
+			public function get($options) {
+				$out = [];
+				foreach ($options['groupids'] ?? array_keys(API::$groups) as $id) {
+					if (isset(API::$groups[(int) $id])) {
+						$out[] = ['groupid' => (string) $id, 'name' => API::$groups[(int) $id]];
+					}
+				}
+				return $out;
+			}
+		};
+	}
+
 	public static function Problem() {
 		return new class {
 			public function get($options) {
@@ -183,7 +200,8 @@ class API {
 	public static function Host() {
 		return new class {
 			public function get($options) {
-				return array_map(static fn ($id): array => ['hostid' => (string) $id, 'proxyid' => '0', 'proxy_groupid' => '0', 'assigned_proxyid' => '0', 'monitored_by' => '0'], API::$visible);
+				$ids = isset($options['hostids']) ? array_values(array_intersect(API::$visible, array_map('intval', $options['hostids']))) : API::$visible;
+				return array_map(static fn ($id): array => ['hostid' => (string) $id, 'name' => 'Host '.$id, 'proxyid' => '0', 'proxy_groupid' => '0', 'assigned_proxyid' => '0', 'monitored_by' => '0'], $ids);
 			}
 		};
 	}
@@ -382,5 +400,75 @@ add_host($pdo, 102, 'Lonely', 'Lonely host', '10.0.0.2');
 API::$visible[] = 102;
 $g = graph(['include_hostids' => ['102']]);
 check(count($g['devices']) === 1 && $g['devices'][0]['type'] === 'host', 'Find a device draws a chosen Host without a Host node in the empty start too', array_column($g['devices'], 'type'));
+
+// ============================================================================================================
+echo "\n=== 2: the filter is kept in the profile (model 2.118 §12.7; FR-C V-1 decision 7) ===\n";
+$pdo->exec('DROP TABLE IF EXISTS profiles');
+$pdo->exec('CREATE TABLE profiles (profileid BIGINT UNSIGNED PRIMARY KEY, userid BIGINT UNSIGNED NOT NULL, idx VARCHAR(96) NOT NULL DEFAULT \'\', idx2 BIGINT UNSIGNED NOT NULL DEFAULT 0,'.
+	' value_id BIGINT UNSIGNED NOT NULL DEFAULT 0, value_int INT NOT NULL DEFAULT 0, value_str TEXT NOT NULL, source VARCHAR(96) NOT NULL DEFAULT \'\', type INT NOT NULL DEFAULT 0)');
+$pdo->exec('CREATE TABLE IF NOT EXISTS users (userid BIGINT UNSIGNED PRIMARY KEY)');
+$pdo->exec('REPLACE INTO users (userid) VALUES (1)');
+$pdo->exec('CREATE TABLE IF NOT EXISTS ids (table_name VARCHAR(64) NOT NULL, field_name VARCHAR(64) NOT NULL, nextid BIGINT UNSIGNED NOT NULL, PRIMARY KEY (table_name, field_name))');
+
+/** The keys of the filter in the profile (after the profile of the request is written): idx => the value. */
+function kept(PDO $pdo): array {
+	CProfile::flush();
+	$out = [];
+	foreach ($pdo->query("SELECT idx, idx2, value_id, value_int, value_str FROM profiles WHERE idx LIKE 'web.topology.filter.%' ORDER BY idx, idx2")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		$value = (string) $row['value_id'] !== '0' ? $row['value_id'] : ((string) $row['value_str'] !== '' ? $row['value_str'] : $row['value_int']);
+		$out[$row['idx']][] = (string) $value;
+	}
+	return $out;
+}
+
+/** A request to a controller of the page (the URL input); returns its data array, or the answer of a JSON action. */
+function page(string $class, array $input): array {
+	CProfile::init();
+	$controller = new $class();
+	$set = static function (string $property, $value) use ($controller): void {
+		$reflection = new ReflectionProperty(CController::class, $property);
+		$reflection->setAccessible(true);
+		$reflection->setValue($controller, $value);
+	};
+	$set('raw_input', $input);
+	$set('validate_csrf_token', false);
+	$response = $controller->run();
+	return $response->getData();
+}
+
+reset_all($pdo);
+login();
+API::$visible = [101, 102];
+add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+add_host($pdo, 102, 'Lonely', 'Lonely host', '10.0.0.2');
+$pdo->exec("DELETE FROM profiles");
+$data = page(CControllerTopologyView::class, []);
+check($data['filter_groups'] === [] && $data['filter_host'] === [] && $data['filter_hops'] === '1' && $data['filter_duplicates'] === false && $data['filter_unlinked'] === false, 'the first visit: no filter (the empty start)', $data);
+page(CControllerTopologyFilterState::class, ['groupids' => ['5'], 'hostid' => '101', 'hops' => '2', 'duplicates' => 0, 'unlinked' => 1]);
+$kept = kept($pdo);
+check(($kept['web.topology.filter.groupids'] ?? null) === ['5'] && ($kept['web.topology.filter.hostid'] ?? null) === ['101'] && ($kept['web.topology.filter.hops'] ?? null) === ['2']
+	&& ($kept['web.topology.filter.unlinked'] ?? null) === ['1'] && ($kept['web.topology.filter.duplicates'] ?? null) === ['0'], 'Apply keeps the fields of the filter in the profile (web.topology.filter.*)', $kept);
+$data = page(CControllerTopologyView::class, []);
+check(array_column($data['filter_groups'], 'id') === ['5'] && array_column($data['filter_host'], 'id') === ['101'] && $data['filter_hops'] === '2' && $data['filter_unlinked'] === true && $data['filter_duplicates'] === false,
+	'the page opened without a filter in the URL shows the kept filter', [$data['filter_groups'], $data['filter_host'], $data['filter_hops']]);
+$data = page(CControllerTopologyView::class, ['hops' => '1']);
+check(array_column($data['filter_host'], 'id') === ['101'], '`hops` alone in the URL is no filter (Reset writes it): the kept filter is shown');
+$data = page(CControllerTopologyView::class, ['hostid' => '102', 'hops' => '3']);
+check(array_column($data['filter_host'], 'id') === ['102'] && $data['filter_groups'] === [] && $data['filter_hops'] === '3', 'a link with a filter shows that filter', [$data['filter_host'], $data['filter_groups']]);
+check(kept($pdo) === $kept, 'and does not change the kept one');
+API::$visible = [102];
+$data = page(CControllerTopologyView::class, []);
+check($data['filter_host'] === [] && array_column($data['filter_groups'], 'id') === ['5'], 'a focus host that the user can no longer see is dropped from the filter when the page opens', $data['filter_host']);
+check(!isset(kept($pdo)['web.topology.filter.hostid']) && (kept($pdo)['web.topology.filter.groupids'] ?? null) === ['5'], 'and from the kept filter (the group stays)', kept($pdo));
+API::$groups = [];
+$data = page(CControllerTopologyView::class, []);
+check($data['filter_groups'] === [] && !isset(kept($pdo)['web.topology.filter.groupids']), 'a host group that was deleted is dropped the same way', kept($pdo));
+API::$groups = [5 => 'Group 5'];
+page(CControllerTopologyFilterState::class, ['groupids' => ['5'], 'hops' => '4', 'duplicates' => 1, 'unlinked' => 0]);
+check((kept($pdo)['web.topology.filter.duplicates'] ?? null) === ['1'], '"Possible duplicates only" is kept too');
+page(CControllerTopologyFilterState::class, ['reset' => 1]);
+check(kept($pdo) === [], 'Reset deletes the kept filter', kept($pdo));
+$data = page(CControllerTopologyView::class, []);
+check($data['filter_groups'] === [] && $data['filter_host'] === [] && $data['filter_duplicates'] === false, 'after Reset the page opens as the first visit: the empty start');
 
 echo "\nAll graph endpoint checks passed ({$checks}).\n";

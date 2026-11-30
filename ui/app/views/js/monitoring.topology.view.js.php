@@ -178,6 +178,7 @@ const view = new class {
 			this.show_unlinked = document.getElementById('topology-filter-unlinked').checked;
 			this.clearFound();
 			this.writeFilterToUrl();
+			this.keepFilter();
 			await this.loadDevices({reset_layout: true, select_focus: true});
 		}));
 		// Reset (2.117): clears the selection and the switches; with no host group and no focus host the view is empty again (the hint), Depth 1 as the page starts
@@ -191,6 +192,7 @@ const view = new class {
 			this.show_unlinked = false;
 			this.clearFound();
 			this.writeFilterToUrl();
+			this.keepFilter(true);
 			await this.loadDevices({reset_layout: true, select_focus: true});
 		}));
 		// the first layout waits for the fonts (the widths of the labels are measured with the real font, §12.3, 2.79)
@@ -363,6 +365,21 @@ const view = new class {
 	// Nothing selected: no scope parameters, the endpoint answers with no node (2.117, the empty start).
 	// §12.1 "Page header" (2.98): the filter of the graph is in the URL (the same names as the page reads at its load), so that Back from the last run view returns to the graph
 	// with its filter. The entry of the history is replaced, not added: Apply is no step of the history.
+	// 2.118 (model §12.7 "Filter in the profile"): Apply keeps the filter in the user's profile, Reset deletes it (the server reads it when the page opens without a filter in the URL)
+	keepFilter(reset = false) {
+		const body = reset ? {reset: 1} : {
+			groupids: jQuery('#groupids_').multiSelect('getData').map(item => String(item.id)),
+			hops: document.getElementById('topology-filter-hops').value,
+			duplicates: document.getElementById('topology-filter-duplicates').checked ? 1 : 0,
+			unlinked: document.getElementById('topology-filter-unlinked').checked ? 1 : 0
+		};
+		const hostid = jQuery('#hostid').multiSelect('getData')[0]?.id;
+		if (!reset && hostid) {
+			body.hostid = String(hostid);
+		}
+		this.request('topology.filter.state', {method: 'POST', body: JSON.stringify(body)}).catch(() => {});
+	}
+
 	writeFilterToUrl() {
 		const url = new URLSearchParams({action: 'topology.view'});
 		jQuery('#groupids_').multiSelect('getData').forEach(item => url.append('groupids[]', item.id));
