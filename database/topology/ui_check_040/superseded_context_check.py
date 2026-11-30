@@ -8,6 +8,8 @@ import json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
@@ -27,8 +29,8 @@ def sql(statement):
 
 
 sw15 = sql("SELECT hostid FROM hosts WHERE host LIKE 'SW15%' ORDER BY hostid LIMIT 1")
-old = sql("SELECT d.id FROM topo_nodes d WHERE d.type='device' AND JSON_UNQUOTE(JSON_EXTRACT(d.attrs, '$.sysname')) = 'NA12501003431' AND NOT EXISTS (SELECT 1 FROM topo_edges e JOIN topo_nodes p ON p.id IN (e.src_id, e.dst_id) "
-          "WHERE p.device_id = d.id AND e.type = 'physical_link' AND JSON_EXTRACT(e.attrs, '$.superseded_at') IS NULL)")
+old = sql("SELECT d.id FROM topo_nodes d WHERE d.type='device' AND " + tj.text('d.attrs', '$.sysname') + " = 'NA12501003431' AND NOT EXISTS (SELECT 1 FROM topo_edges e JOIN topo_nodes p ON p.id IN (e.src_id, e.dst_id) "
+          "WHERE p.device_id = d.id AND e.type = 'physical_link' AND " + tj.missing('e.attrs', '$.superseded_at') + ")")
 check(sw15 != '' and old != '', 'R1 has SW15 and the old NA12501003431 (R1 step 3)', [sw15, old])
 chrome, ws, js = P.open_page(cookie, 'ctx', 9650, action='topology.view&hostid=%s&hops=1' % sw15)
 STATE = """(() => ({superseded_links: view.links.filter(l => l.superseded_at).length, old_drawn: view.drawn_nodes.some(n => String(n.id) === %s),
