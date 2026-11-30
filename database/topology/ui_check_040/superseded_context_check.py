@@ -32,12 +32,14 @@ sw15 = sql("SELECT hostid FROM hosts WHERE host LIKE 'SW15%' ORDER BY hostid LIM
 old = sql("SELECT d.id FROM topo_nodes d WHERE d.type='device' AND " + tj.text('d.attrs', '$.sysname') + " = 'NA12501003431' AND NOT EXISTS (SELECT 1 FROM topo_edges e JOIN topo_nodes p ON p.id IN (e.src_id, e.dst_id) "
           "WHERE p.device_id = d.id AND e.type = 'physical_link' AND " + tj.missing('e.attrs', '$.superseded_at') + ")")
 check(sw15 != '' and old != '', 'R1 has SW15 and the old NA12501003431 (R1 step 3)', [sw15, old])
-chrome, ws, js = P.open_page(cookie, 'ctx', 9650, action='topology.view&hostid=%s&hops=1' % sw15)
+# the view of the host group of R1 with nothing selected: a focus host is selected at Apply (2.95), which reads its context at once
+chrome, ws, js = P.open_page(cookie, 'ctx', 9650)
 STATE = """(() => ({superseded_links: view.links.filter(l => l.superseded_at).length, old_drawn: view.drawn_nodes.some(n => String(n.id) === %s),
     drawn_superseded: view.drawn_links.filter(l => l.superseded_at).length, panel: view.details.innerText}))()""" % json.dumps(old)
 before = js(STATE)
-check(before['superseded_links'] == 0 and not before['old_drawn'] and before['drawn_superseded'] == 0, 'the default view of SW15: no superseded line, the old NA12501003431 is not drawn', before)
-P.node_menu(js, 'SW15-10-POE-6000-24G', node_type='host')      # a click on the label selects the node and opens its panel
+check(before['superseded_links'] == 0 and not before['old_drawn'] and before['drawn_superseded'] == 0, 'the view of R1 with nothing selected: no superseded line, the old NA12501003431 is not drawn', before)
+# a click on the node (its icon) selects it and opens its panel: the click handler of the node calls selectNode()
+js("(async () => { const n = [...view.nodes.values()].find(n => n.type === 'host' && n.label === 'SW15-10-POE-6000-24G'); await view.selectNode(n); })()")
 P.until(js, "view.selected_node && view.idle && view.context_active === true", 'the panel of SW15 is open and the context is read')
 sel = js(STATE)
 check(sel['drawn_superseded'] >= 1 and sel['old_drawn'], 'SW15 selected: the superseded line is drawn, with the old NA12501003431', sel)
@@ -50,5 +52,7 @@ js("view.clearSelection()")
 P.until(js, "view.context_active === false && view.idle", 'the selection ended')
 after = js(STATE)
 check(after['superseded_links'] == 0 and not after['old_drawn'] and after['drawn_superseded'] == 0, 'the selection ended: the line and the node are gone', after)
+legend = js("(document.getElementById('topology-legend') || {}).textContent || ''")
+check('Faded: stale; in the context of a selected node also its replaced links' in legend, 'the legend says what is faded (model 2.139 §12.3)', legend[:300])
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)
