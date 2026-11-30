@@ -340,10 +340,9 @@ $pdo->exec('CREATE TABLE IF NOT EXISTS proxy_rtdata (proxyid BIGINT UNSIGNED PRI
 $pdo->exec("ALTER TABLE items ADD COLUMN name VARCHAR(255) NOT NULL DEFAULT ''");
 $pdo->exec("ALTER TABLE items ADD COLUMN key_ VARCHAR(2048) NOT NULL DEFAULT ''");
 $pdo->exec('ALTER TABLE items ADD COLUMN flags INT NOT NULL DEFAULT 0');
-$pdo->exec('ALTER TABLE items ADD COLUMN state INT NOT NULL DEFAULT 0');
+$pdo->exec('CREATE TABLE IF NOT EXISTS item_rtdata (itemid BIGINT UNSIGNED PRIMARY KEY, lastlogsize BIGINT UNSIGNED NOT NULL DEFAULT 0, state INT NOT NULL DEFAULT 0, mtime INT NOT NULL DEFAULT 0, error VARCHAR(2048) NOT NULL DEFAULT \'\')');      // the state and the error of a rule are here, as in Zabbix (task 151: they are not columns of `items`)
 $pdo->exec("ALTER TABLE items ADD COLUMN delay VARCHAR(1024) NOT NULL DEFAULT '1m', ADD COLUMN master_itemid BIGINT UNSIGNED NULL");
 $pdo->exec('ALTER TABLE topo_lld_snapshot ADD COLUMN ignored_clock INT NULL, ADD COLUMN ignored_reason VARCHAR(16) NULL');
-$pdo->exec("ALTER TABLE items ADD COLUMN error VARCHAR(2048) NOT NULL DEFAULT ''");
 $pdo->exec('CREATE TABLE IF NOT EXISTS item_preproc (item_preprocid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, step INT NOT NULL DEFAULT 1, type INT NOT NULL DEFAULT 0, params TEXT NOT NULL)');
 $pdo->exec('CREATE TABLE IF NOT EXISTS item_discovery (itemdiscoveryid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, parent_itemid BIGINT UNSIGNED NULL, key_ VARCHAR(2048) NOT NULL DEFAULT \'\')');
 
@@ -535,7 +534,8 @@ check(($g['view_state']['state'] ?? null) === 'ok' && count($g['leaf_groups']) =
 // ============================================================================================================
 echo "\n=== 4: why the graph is empty (model 2.137; FR-C V-1 decision 16): the first failing check, in order ===\n";
 function rule(PDO $pdo, int $itemid, int $hostid, int $status = 0, int $state = 0, string $error = ''): void {
-	$pdo->prepare('REPLACE INTO items (itemid, hostid, status, topology_type, flags, state, error, name) VALUES (?, ?, ?, 2, 1, ?, ?, ?)')->execute([$itemid, $hostid, $status, $state, $error, 'Rule '.$itemid]);
+	$pdo->prepare('REPLACE INTO items (itemid, hostid, status, topology_type, flags, name) VALUES (?, ?, ?, 2, 1, ?)')->execute([$itemid, $hostid, $status, 'Rule '.$itemid]);
+	$pdo->prepare('REPLACE INTO item_rtdata (itemid, state, error) VALUES (?, ?, ?)')->execute([$itemid, $state, $error]);
 }
 function why(): array {
 	return graph()['view_state'];

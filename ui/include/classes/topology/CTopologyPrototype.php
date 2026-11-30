@@ -832,7 +832,8 @@ class CTopologyPrototype {
 		}
 		// 2. one of these rules has a snapshot with rows (§5.4); else the rules that are not supported (the state of the item) give the first text, none the second
 		if (!DBfetch(DBselect('SELECT i.itemid'.$rules.' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.rows_valid>0)', 1), false)) {
-			$unsupported = (int) DBfetch(DBselect('SELECT COUNT(*) AS c'.$rules.' AND i.state='.ITEM_STATE_NOTSUPPORTED), false)['c'];
+			// the state of a discovery rule is in `item_rtdata` (not in `items`): the rules that are not supported (task 151: `items.state` does not exist in Zabbix)
+			$unsupported = (int) DBfetch(DBselect('SELECT COUNT(*) AS c'.$rules.' AND EXISTS (SELECT NULL FROM item_rtdata rt WHERE rt.itemid=i.itemid AND rt.state='.ITEM_STATE_NOTSUPPORTED.')'), false)['c'];
 
 			return $unsupported > 0
 				? $why('rules_not_supported', (clone $snapshots)->setArgument('filter_snapshot_unsupported', '1')->getUrl(), $unsupported)
@@ -4697,9 +4698,9 @@ class CTopologyPrototype {
 		}
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
-		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,i.state AS rule_state,i.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
+		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
 			's.itemid AS snapshot'.
-			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid'.
+			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
 		while ($row = DBfetch($result, false)) {
 			// 2.107 (§12.7 part 3): the state `old` is computed for every topology type, with the allowed age of the rule (display only: ingest uses the age for the NEIGHBORS rows only, §6.2)
