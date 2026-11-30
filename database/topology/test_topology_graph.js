@@ -133,6 +133,8 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(G.isDrawn({type: 'host', device: null}, {...none, show_unlinked: true}) === true, 'a Host without a Device and without a link: drawn with the switch');
 	ok(G.isDrawn({type: 'host', device: null}, {...none, is_focus: true}) === true, 'a Host without a Device and without a link: drawn as the focus host');
 	ok(G.isDrawn({type: 'host', device: null}, {...none, only_duplicates: true}) === true, 'a node without a link: drawn with "Possible duplicates only"');
+	ok(G.isDrawn({type: 'device', context: true}, none) === true, '2.138: a node of the context of a selected node (the other end of a superseded line) is drawn without a drawn link');
+	ok(G.isDrawn({type: 'device'}, none) === false, '2.138: a Device with no drawn link (only a superseded one) is not drawn');
 	ok(G.isDrawn({type: 'host', device: {}}, none) === false && G.isDrawn({type: 'device'}, none) === false, 'a Host with a Device and a Device without a drawn link: not drawn');
 	ok(G.isDrawn({type: 'device', manual: true}, none) === true && G.isDrawn({type: 'device', manual: false}, none) === false, 'a manual Device is drawn without a link (§12.1, 2.80); a discovered one is not');
 	ok(G.isDrawn({type: 'host'}, {...none, has_link: true}) === true && G.isDrawn({type: 'device'}, {...none, has_link: true}) === true, 'a node with a drawn link: drawn');

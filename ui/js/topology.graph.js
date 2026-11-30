@@ -1311,7 +1311,8 @@
 			return true;
 		}
 		// 2.80 (§9.7, §12.1): a manual Device is drawn also without a link; 2.100: a node that the operator chose in the search too (`is_pinned`)
-		return ctx.has_link || ctx.show_unlinked || ctx.only_duplicates || ctx.is_focus || ctx.is_pinned === true || node.manual === true;
+		// 2.138 (§12.3 "Superseded links"): a node that the context of a selected node brings (the other end of a superseded line) is drawn as context
+		return ctx.has_link || ctx.show_unlinked || ctx.only_duplicates || ctx.is_focus || ctx.is_pinned === true || node.manual === true || node.context === true;
 	}
 
 	// ---- LAG bundle (§12.3, 2.72; FR-C V-6) ----

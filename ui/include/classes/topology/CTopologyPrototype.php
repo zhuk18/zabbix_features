@@ -867,6 +867,67 @@ class CTopologyPrototype {
 		return false;
 	}
 
+	/**
+	 * The superseded links of a selected node and the nodes at their other ends (model 2.138 §12.3 "Superseded links"; FR-C V-5 item 2): the context of a selection. The graph data has no superseded
+	 * link (§12.1), so the page reads them when a node is selected and draws them faded, with the node at the other end when it is not drawn, and removes them when the selection ends.
+	 *
+	 * @param string $node_id  a Device, a Host or a Proxy (for a Host or a Proxy: the Devices that it represents)
+	 *
+	 * @return array  ['relations' => the superseded physical and device-level links of the node, plus the represented_by relations of the nodes at the other ends, 'devices' => those nodes as getDevices()]
+	 */
+	public static function getSupersededContext(string $node_id): array {
+		$none = ['relations' => [], 'devices' => []];
+		$own = [];
+		$result = DBselect('SELECT id,type FROM topo_nodes WHERE id='.zbx_dbstr($node_id));
+		if (!($node = DBfetch($result, false))) {
+			return $none;
+		}
+		if ($node['type'] === 'device') {
+			$own[] = (string) $node['id'];
+		}
+		elseif (in_array($node['type'], ['host', 'proxy'], true)) {
+			$result = DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id='.zbx_dbstr($node['id']));
+			while ($row = DBfetch($result, false)) {
+				$own[] = (string) $row['id'];
+			}
+		}
+		if (!$own) {
+			return $none;
+		}
+		// the other ends of the superseded links of these Devices
+		$others = [];
+		$result = DBselect('SELECT src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
+			' JOIN topo_nodes src_port ON src_port.id=link.src_id JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
+			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.TopologyJson::exists('link.attrs', '$.superseded_at').
+			' AND ('.dbConditionId('src_port.device_id', $own).' OR '.dbConditionId('dst_port.device_id', $own).')');
+		while ($row = DBfetch($result, false)) {
+			$others[] = (string) (in_array((string) $row['device_a'], $own, true) ? $row['device_b'] : $row['device_a']);
+		}
+		$result = DBselect('SELECT src_port.device_id AS device_a,link.dst_id AS device_b FROM topo_edges link JOIN topo_nodes src_port ON src_port.id=link.src_id'.
+			' WHERE link.type='.zbx_dbstr('device_link').' AND '.TopologyJson::exists('link.attrs', '$.superseded_at').
+			' AND ('.dbConditionId('src_port.device_id', $own).' OR '.dbConditionId('link.dst_id', $own).')');
+		while ($row = DBfetch($result, false)) {
+			$others[] = (string) (in_array((string) $row['device_a'], $own, true) ? $row['device_b'] : $row['device_a']);
+		}
+		$others = array_values(array_unique(array_diff($others, $own)));
+		if (!$others) {
+			return $none;
+		}
+		$scope = array_merge($own, $others);
+		// the Host or Proxy of each Device is drawn instead of it (§12.1): it is in the answer too
+		$result = DBselect('SELECT represented_by_node_id FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id IS NOT NULL AND '.dbConditionId('id', $scope));
+		while ($row = DBfetch($result, false)) {
+			$scope[] = (string) $row['represented_by_node_id'];
+		}
+		$scope = array_values(array_unique($scope));
+		$relations = array_values(array_filter(self::getRelations($scope, true), static fn (array $relation): bool => $relation['type'] === 'represented_by'
+			|| (in_array($relation['type'], ['physical_link', 'device_link'], true) && ($relation['superseded_at'] ?? null) !== null
+				&& (in_array((string) $relation['source'], $own, true) || in_array((string) $relation['target'], $own, true)))));
+		$shown = array_diff($scope, $own);      // the nodes of the selection are drawn already
+
+		return ['relations' => $relations, 'devices' => self::getDevices(array_values($shown), [])];
+	}
+
 	private static function emptyGraph(array $state): array {
 		return ['devices' => [], 'relations' => [], 'leaf_groups' => [], 'junctions' => [], 'contradictions' => [], 'view_state' => $state];
 	}

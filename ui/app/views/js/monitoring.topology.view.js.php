@@ -484,6 +484,7 @@ const view = new class {
 		const query = this.filterQuery();
 		const {devices = [], relations = [], contradictions = [], leaf_groups = [], junctions = [], view_state = {state: 'ok'}} = await this.request(`topology.devices.get${query}`);
 		this.showGraphState(view_state);
+		this.context_active = false;      // the new data has no context nodes or links (a selection that stays reads them again)
 		this.contradictions = contradictions;
 		this.leaf_groups = leaf_groups;
 		this.junctions = junctions;       // the Junction projections (§12.6): a UI projection, nothing is stored
@@ -521,27 +522,7 @@ const view = new class {
 		// place that reads them already guards against. All of it comes from getRelations()
 		// itself (batched server-side, same cost regardless of edge count), present from the
 		// very first render — no click-through-both-devices step needed to see it.
-		this.links = relations.map(relation => ({
-			source: String(relation.source), target: String(relation.target), type: relation.type,
-			discovered_via: relation.discovered_via,
-			source_port: relation.source_port, target_port: relation.target_port,
-			source_port_id: relation.source_port_id, target_port_id: relation.target_port_id,
-			source_status: relation.source_status, target_status: relation.target_status,
-			source_speed: relation.source_speed, target_speed: relation.target_speed,
-			// 2.100: the port alias (ifAlias) of each end and the mark "speed mismatch" (V-25; the speeds of the two ends in bps), both decided by the server
-			source_alias: relation.source_alias ?? null, target_alias: relation.target_alias ?? null, speed_mismatch: relation.speed_mismatch ?? null,
-			ports_differ: relation.ports_differ ?? null,
-			// the LAG of each end (2.72, §12.3 "LAG bundle"): the id and the name, when known
-			source_lag_id: relation.source_lag_id ?? null, source_lag: relation.source_lag ?? null, target_lag_id: relation.target_lag_id ?? null, target_lag: relation.target_lag ?? null,
-			stale: relation.stale, superseded_at: relation.superseded_at ?? null,
-			// colour of the line (§12.3): severity of the problems on the items of the end ports
-			severity: relation.severity ?? null, severity_name: relation.severity_name ?? null, color: relation.color ?? null,
-			replaced_by_device: relation.replaced_by_device ?? null, edge_id: relation.edge_id ?? null,
-			// physical_link only (topology-1-model.md "Lost precision"): sides that see only the far Device.
-			lost_precision: relation.lost_precision ?? null, last_seen_port: relation.last_seen_port ?? null,
-			// device_link only (topology-1-model.md "Link channels"): the bundled links between the two Devices.
-			discovery_source: relation.discovery_source, count: relation.count ?? null, links: relation.links ?? null
-		}));
+		this.links = relations.map(relation => this.linkOfRelation(relation));
 		// topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored": monitoring assignment is no longer a stored edge — relations never carries a
 		// 'monitored_by' entry. Synthesize the line here from each Host's own live-resolved
 		// target_node_id (topology.devices.get, topology-1-model.md "API") instead; target_node_id is null when
@@ -588,6 +569,68 @@ const view = new class {
 		}
 	}
 
+	// A relation of the answer as the link of the graph (the channels of §12.3 ride along; represented_by and monitored_by get undefined for most of them, which every reader guards against)
+	linkOfRelation(relation) {
+		return {
+			source: String(relation.source), target: String(relation.target), type: relation.type,
+			discovered_via: relation.discovered_via,
+			source_port: relation.source_port, target_port: relation.target_port,
+			source_port_id: relation.source_port_id, target_port_id: relation.target_port_id,
+			source_status: relation.source_status, target_status: relation.target_status,
+			source_speed: relation.source_speed, target_speed: relation.target_speed,
+			// 2.100: the port alias (ifAlias) of each end and the mark "speed mismatch" (V-25; the speeds of the two ends in bps), both decided by the server
+			source_alias: relation.source_alias ?? null, target_alias: relation.target_alias ?? null, speed_mismatch: relation.speed_mismatch ?? null,
+			ports_differ: relation.ports_differ ?? null,
+			// the LAG of each end (2.72, §12.3 "LAG bundle"): the id and the name, when known
+			source_lag_id: relation.source_lag_id ?? null, source_lag: relation.source_lag ?? null, target_lag_id: relation.target_lag_id ?? null, target_lag: relation.target_lag ?? null,
+			stale: relation.stale, superseded_at: relation.superseded_at ?? null,
+			// colour of the line (§12.3): severity of the problems on the items of the end ports
+			severity: relation.severity ?? null, severity_name: relation.severity_name ?? null, color: relation.color ?? null,
+			replaced_by_device: relation.replaced_by_device ?? null, edge_id: relation.edge_id ?? null,
+			// physical_link only (topology-1-model.md "Lost precision"): sides that see only the far Device.
+			lost_precision: relation.lost_precision ?? null, last_seen_port: relation.last_seen_port ?? null,
+			// device_link only (topology-1-model.md "Link channels"): the bundled links between the two Devices.
+			discovery_source: relation.discovery_source, count: relation.count ?? null, links: relation.links ?? null
+		};
+	}
+
+	// ---- 2.138 (§12.3 "Superseded links"; FR-C V-5 item 2): the superseded links of the selected node ----
+	// The graph data has none. When a node is selected the page reads its superseded links (topology.links.superseded) and draws them faded, with the node at the other end when it is not drawn
+	// (`context`), and removes them when the selection ends. A context node is drawn like the hidden neighbor of §12.4: as context, not as a result of the filter.
+	dropSupersededContext() {
+		if (!this.context_active) {
+			return false;
+		}
+		this.context_active = false;
+		[...this.nodes.entries()].forEach(([id, node]) => {
+			if (node.context) {
+				this.nodes.delete(id);
+			}
+		});
+		this.links = this.links.filter(link => !link.context);
+
+		return true;
+	}
+
+	applySupersededContext(answer) {
+		this.dropSupersededContext();
+		const added = [];
+		(answer?.devices ?? []).forEach(node => {
+			if (!this.nodes.has(String(node.id))) {
+				this.nodes.set(String(node.id), Object.assign(node, {context: true, linked: node.type === 'host' || node.type === 'proxy' ? true : node.linked}));
+				added.push(node);
+			}
+		});
+		(answer?.relations ?? []).forEach(relation => {
+			const link = this.linkOfRelation(relation);
+			const exists = this.links.some(other => other.type === link.type && String(other.source) === link.source && String(other.target) === link.target && String(other.edge_id) === String(link.edge_id));
+			if (!exists) {
+				this.links.push(Object.assign(link, {context: link.type !== 'represented_by' || added.some(node => String(node.id) === link.source || String(node.id) === link.target)}));
+			}
+		});
+		this.context_active = true;
+	}
+
 	// A reload after an action (model 2.96 §12.1 "Reload after an action"): the open panel reads its object again; an object that is gone (merged, deleted, an unlinked link) or not in the view
 	// any more closes the panel and clears the selection.
 	async refreshPanel() {
@@ -604,6 +647,9 @@ const view = new class {
 	// No node, link or panel selected (model 2.95 §12.1): the panel is empty and closed; it shows the hint of the first load (2.96)
 	clearSelection() {
 		this.select_token = (this.select_token ?? 0) + 1;
+		if (this.dropSupersededContext()) {
+			this.render();
+		}
 		this.details.innerHTML = this.details_hint;
 		this.setDetailsTitle(<?= json_encode(_('Device details')) ?>);
 		this.selected_node = null;
@@ -1018,15 +1064,20 @@ const view = new class {
 		const device = node.type === 'device' ? node : node.device;
 		const id = value => encodeURIComponent(value);
 		// Problems: a Host only (Zabbix has no clean "this problem belongs to this proxy" semantics, so a Proxy never shows them), read live
-		const [problems, groups, addresses] = await Promise.all([
+		const [problems, groups, addresses, , context] = await Promise.all([
 			node.type === 'host' ? this.request(`topology.problems.get&id=${id(node.id)}`).then(answer => answer.problems) : null,
 			device ? this.request(`topology.ports.get&id=${id(device.id)}`).then(answer => answer.groups) : null,
 			device ? this.request(`topology.addresses.get&id=${id(device.id)}`) : null,
-			device ? this.mergeNeighbors(device) : null
+			device ? this.mergeNeighbors(device) : null,
+			// 2.138: the superseded links of the node, drawn faded while it is selected
+			device ? this.request(`topology.links.superseded&id=${id(node.id)}`) : null
 		]);
 		// the near side of the load of the links comes from ports.get, the far side from neighbors.get (§4.8, 2.88)
 		if (device && groups) {
 			TopologyGraph.applyNearLoads(this.links, Object.values(groups).flat(), device.id);
+		}
+		if (token === this.select_token) {
+			context ? this.applySupersededContext(context) : this.dropSupersededContext();
 		}
 		if (device) {
 			this.render();
@@ -1120,6 +1171,10 @@ const view = new class {
 	// simulation_links entirely (a represented_by edge is never drawn as a line at all — the
 	// Device side has no on-screen position once represented, so there's nothing to click).
 	selectLink(link) {
+		// 2.138: the selection of another object ends the context of the node (the line that is clicked keeps it: its details are what the user asked for)
+		if (!link.context && this.dropSupersededContext()) {
+			setTimeout(() => this.render(), 0);
+		}
 		this.setDetailsTitle(<?= json_encode(_('Link details')) ?>);
 		const type_labels = {
 			physical_link: <?= json_encode(_('Physical link (LLDP/manual)')) ?>,
@@ -1397,14 +1452,14 @@ const view = new class {
 			`${this.nodeName(side.remote_device)} ` + <?= json_encode(_('is still seen on this port.')) ?>);
 	}
 
-	// "Replaced on <date>", and the neighbor that took the port when the payload says which one it is.
+	// "Replaced at <time>" (the tooltip of a superseded line in the context of a selected node, 2.138), and the neighbor that took the port when the payload says which one it is.
 	replacedNote(link) {
 		const date = new Date(link.superseded_at * 1000).toLocaleString();
 		const node = link.replaced_by_device !== null && link.replaced_by_device !== undefined
 			? this.nodes.get(String(link.replaced_by_device))
 			: null;
 
-		return <?= json_encode(_('Replaced on')) ?> + ' ' + date + (node
+		return <?= json_encode(_('Replaced at')) ?> + ' ' + date + (node
 			? ' ' + <?= json_encode(_('by a link to')) ?> + ' ' + (node.name ?? node.sysname ?? '')
 			: '') + '.';
 	}

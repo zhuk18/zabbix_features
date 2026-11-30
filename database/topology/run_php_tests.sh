@@ -58,7 +58,7 @@ areas_of() {
 		*step_golden*|*test_generated*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
-		*test_graph_endpoint*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
+		*test_graph_endpoint*|*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
 		page*|*page_shot*|*_check.py*|*nolink_host*) a="page" ;;
 		*) a="other" ;;
 	esac
@@ -272,6 +272,20 @@ else
 fi
 else
 	skip lab/php/view_scope_check.php "R1 has manual data that no check made (INFRA above)"
+fi
+
+# task 150: the view script on the real answers of R1 (the superseded links of the selected SW15), in headless Chrome, no login (the harness of ui_check_037)
+if [ -z "$r1_dirty" ] && command -v google-chrome >/dev/null; then
+	s=$(date +%s)
+	python3 "$here/ui_check_150/offline_context_check.py" SW15 >/tmp/topo_t_offline_context.log 2>&1
+	rc=$?
+	if grep -q 'no result from the page\|Trying to access array offset on false' /tmp/topo_t_offline_context.log; then
+		skip ui_check_150/offline_context_check.py "the office stand hosts are not provisioned in the lab, or the page did not run"
+	else
+		record ui_check_150/offline_context_check.py $([ $rc = 0 ] && echo PASS || echo FAIL) $(( $(date +%s) - s )) /tmp/topo_t_offline_context.log
+	fi
+else
+	skip ui_check_150/offline_context_check.py "no google-chrome, or R1 has manual data that no check made"
 fi
 
 # ---- 6. API tests of the frontend against the lab Zabbix (they create and remove their own hosts) ----

@@ -633,4 +633,23 @@ check(count(array_filter($ctx, static fn (array $x): bool => ($x['superseded_at'
 $counts = CTopologyPrototype::getAdjacency();
 check(!in_array((string) $old, array_map('strval', array_merge(...$counts)), true), 'a superseded link is no hop: the adjacency of the view scope has no old neighbor');
 
+// ============================================================================================================
+echo "\n=== 6: the superseded links of a selected node (model 2.138 §12.3 \"Superseded links\"; FR-C V-5 item 2): read with topology.links.superseded ===\n";
+$host_node = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type = 'host' AND host_ref = 101");
+$a = call(CControllerTopologySupersededGet::class, ['id' => (string) $host_node]);
+check(is_array($a) && count($a['relations']) >= 1, 'selecting the Host of the reporter reads its superseded link (the node is a Host: the links of its Device)', $a);
+$superseded = array_values(array_filter($a['relations'], static fn (array $x): bool => ($x['superseded_at'] ?? null) !== null));
+check(count($superseded) === 1 && $superseded[0]['type'] === 'physical_link' && ($superseded[0]['superseded_at'] ?? 0) > 0, 'one superseded physical link, with superseded_at', array_column($superseded, 'type'));
+$ids = array_map('strval', array_column($a['devices'], 'id'));
+check(in_array((string) $old, $ids, true) && !in_array((string) $b, $ids, true) && !in_array((string) $new, $ids, true), 'and the node at the other end (the old neighbor X), not the nodes that have only active links', $ids);
+$s_ids = [(string) ($superseded[0]['source'] ?? ''), (string) ($superseded[0]['target'] ?? '')];
+check(in_array((string) $old, $s_ids, true), 'the line joins the old neighbor and the reporter', $s_ids);
+$a = call(CControllerTopologySupersededGet::class, ['id' => (string) $old]);
+check(is_array($a) && count(array_filter($a['relations'], static fn (array $x): bool => ($x['superseded_at'] ?? null) !== null)) === 1 && in_array((string) $host_node, array_map('strval', array_column($a['devices'], 'id')), true), 'selecting the old neighbor reads the same line and the Host at its other end');
+$a = call(CControllerTopologySupersededGet::class, ['id' => (string) $b]);
+check($a === ['relations' => [], 'devices' => []] || (is_array($a) && $a['relations'] === [] && $a['devices'] === []), 'a node with no superseded link reads nothing', $a);
+$before = $state_rows = (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges');
+call(CControllerTopologySupersededGet::class, ['id' => (string) $host_node]);
+check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges') === $before, 'the read writes nothing');
+
 echo "\nAll graph endpoint checks passed ({$checks}).\n";
