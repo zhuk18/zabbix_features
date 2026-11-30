@@ -222,10 +222,20 @@ def next_frames(js, count=2):
 READY_JS = "document.readyState === 'complete' && typeof view !== 'undefined' && view.first_load_done && view.drawn_nodes && view.drawn_nodes.length > 0 && !!document.getElementById('hostid')"
 
 
-def open_page(cookie, prefix, port_base, width=1500, height=900, action='topology.view', ready=READY_JS):
+def r1_filter(page=True):
+    """The filter that opens the page with the whole of R1 (task 149 part 6): the host group of the office stand hosts, no depth limit. The page starts empty now (model 2.117): a check that opens it
+    and expects nodes sets this filter in the URL (a link with a filter shows that filter and does not change the one kept in the profile, 2.118)."""
+    group = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "SELECT groupid FROM hstgrp WHERE name = 'Test'"], capture_output=True, text=True).stdout.strip()
+    if not group:
+        raise RuntimeError("the host group 'Test' (the office stand hosts) is not there: is R1 provisioned?")
+    return '&groupids[]=%s%s' % (group, '&hops=' if page else '')      # the data endpoint has no `hops` for no limit; the page URL has it empty
+
+
+def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, ready=READY_JS):
     """Start headless Chrome with its own profile, open the page logged in and wait for its first load (task 116: one start for all checks). Returns (chrome, ws, js); the browser is
     stopped and the profile removed at exit. `js(expr)` evaluates an expression on the page (promises are awaited) and raises RuntimeError when the page script fails."""
     import atexit
+    action = action if action is not None else 'topology.view' + r1_filter()      # task 149 part 6: no action = the graph with the whole of R1 (the empty start would draw nothing)
     profile = tempfile.mkdtemp(prefix=prefix + '-')
     port = port_base + os.getpid() % 90
     chrome = subprocess.Popen(['google-chrome', '--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=%d' % port, '--user-data-dir=' + profile,

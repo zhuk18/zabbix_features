@@ -57,7 +57,8 @@ def run(state):
         s = Session('lab-' + key, state['users'][key]['password'])
         r = {'user': 'lab-' + key}
         vis, links = expected(state, key, ev, rh, rep)
-        d = s.json('topology.devices.get')
+        # task 149 part 6: the page starts empty (model 2.117): the read asks for the hosts of R1 with their host group (the group of the office stand hosts), no depth limit
+        d = s.json('topology.devices.get&groupids[]=' + str(EV.sql("select groupid from hstgrp where name = 'Test'")[0][0]))
         got = {n['id'] for n in d.get('devices', []) if n['type'] == 'device'}
         r['devices'] = {'expected': len(vis), 'got': len(got), 'extra': len(got - vis), 'missing': len(vis - got)}
         rel = [x for x in d.get('relations', []) if x.get('type') in ('physical_link', 'device_link')]

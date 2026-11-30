@@ -49,7 +49,7 @@ def ingest():
 
 
 def entry(edge_id):
-    return next((c for c in http('topology.devices.get')['contradictions'] if str(c['edge_id']) == str(edge_id)), None)
+    return next((c for c in http('topology.devices.get' + P.r1_filter(page=False))['contradictions'] if str(c['edge_id']) == str(edge_id)), None)
 
 
 def real_click(ws, pos):

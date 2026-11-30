@@ -29,6 +29,24 @@ function check(bool $condition, string $description, $detail = null): void {
 	$failed += $condition ? 0 : 1;
 }
 
+/**
+ * Task 149 part 6: the page starts empty now (model 2.117), so a check that expects the nodes of R1 asks for them with a filter: the host group of the office stand hosts, no depth limit.
+ * The id of the group is read from the database of the lab (the socket and the user can be set with ZBX_DB_SOCKET and ZBX_DB_USER).
+ */
+function r1_group(): string {
+	static $id = null;
+	if ($id === null) {
+		$pdo = new PDO('mysql:unix_socket='.(getenv('ZBX_DB_SOCKET') ?: '/run/mysqld/mysqld.sock').';dbname=zabbix', getenv('ZBX_DB_USER') ?: 'zabbix', '');
+		$id = (string) $pdo->query("SELECT groupid FROM hstgrp WHERE name = 'Test'")->fetchColumn();
+		if ($id === '') {
+			fwrite(STDERR, "the host group 'Test' (the office stand hosts) is not there: is R1 provisioned?\n");
+			exit(2);
+		}
+	}
+
+	return $id;
+}
+
 /** One logged-in session: cookies in a private jar (removed at the end). */
 class Session {
 	private string $jar;
@@ -72,7 +90,10 @@ check(str_contains($page, 'id="topology-filter-clear"') && str_contains($page, '
 check(!str_contains($page, 'topology-link-filter') && !str_contains($page, 'Automatic + manual'), 'the page has no "Links" select');
 check(!str_contains($page, 'topology-clean-all') && !str_contains($page, 'Clean All'), 'the page has no "Clean all" button');
 check(str_contains($page, 'topology-filter-unlinked') && str_contains($page, 'Show devices without links') && str_contains($page, 'topology-filter-duplicates'), 'the filter has the two switches');
-check(str_contains($page, 'distance of Depth or less') && str_contains($page, 'Reset&quot; clears the selection and displays every node') || str_contains($page, 'Reset" clears the selection and displays every node'), 'the hint next to Depth has the help text, with "Reset" in the place of "Show all"');
+check(str_contains($page, 'distance of Depth or less') && (str_contains($page, 'Reset&quot; clears the selection and the filter: the graph is empty again') || str_contains($page, 'Reset" clears the selection and the filter: the graph is empty again')), 'the hint next to Depth has the help text, with "Reset" and the empty start (2.117)');
+// the empty start (2.117): no filter, no node and the hint (R1 has its rules, its snapshots, a run and links)
+$empty = $admin->json('topology.devices.get');
+check(($empty['devices'] ?? null) === [] && ($empty['relations'] ?? null) === [] && ($empty['view_state']['state'] ?? null) === 'hint', 'the endpoint with no filter draws nothing and says "hint" (the empty start)', $empty['view_state'] ?? null);
 check(preg_match('/class="topology-filter-hint"/', $page) !== 1, 'the help text is not fixed text above the graph any more');
 $clean = $admin->request('zabbix.php?action=topology.clean.all', null, json_encode(['_csrf_token' => '']));
 check(!str_contains($clean, '"status":"ok"') && !str_contains($clean, 'nodes_deleted'), 'the endpoint of "Clean all" is gone');
@@ -80,7 +101,7 @@ check(!str_contains($clean, '"status":"ok"') && !str_contains($clean, 'nodes_del
 echo "
 === links and leaf groups of the graph ===
 ";
-$view = $admin->json('topology.devices.get');
+$view = $admin->json('topology.devices.get&groupids[]='.r1_group());
 $devices = array_column($view['devices'] ?? [], null, 'id');
 $display = [];
 foreach ($view['relations'] ?? [] as $r) {
@@ -139,7 +160,7 @@ $made = $post('topology.ports.link', ['id' => (string) $link['src_id'], 'dst_id'
 $manual = (int) ($made['edge_id'] ?? 0);
 $cli();
 $edge_ids = static fn (array $v): array => array_map('strval', array_column(array_filter($v['relations'], static fn (array $r): bool => $r['type'] === 'physical_link'), 'edge_id'));
-$view = $admin->json('topology.devices.get');
+$view = $admin->json('topology.devices.get&groupids[]='.r1_group());
 $entry = array_values(array_filter($view['contradictions'], static fn (array $c): bool => (string) $c['edge_id'] === (string) $manual))[0] ?? null;
 check($entry !== null && !empty($entry['contradicted']), 'the manual link M is contradicted by discovery (a ghost line)', $manual);
 $superseded_in_db = (string) $pdo->query("SELECT ".TopologyJson::text('attrs', '$.superseded_at')." FROM topo_edges WHERE id = {$link['id']}")->fetchColumn();
@@ -148,7 +169,7 @@ check(!in_array((string) $link['id'], $edge_ids($view), true) && in_array((strin
 $hidden = array_values(array_filter($entry['shadows'] ?? [], static fn (array $sh): bool => empty($sh['acknowledged'])))[0] ?? null;
 $ack = $post('topology.manual.keep', ['edge_id' => (string) $manual, 'device_id' => (string) ($hidden['hidden_device_id'] ?? '')]);
 check(($ack['success'] ?? false) === true, 'keep manual: the neighbor is acknowledged', $ack);
-$view = $admin->json('topology.devices.get');
+$view = $admin->json('topology.devices.get&groupids[]='.r1_group());
 $faded = array_values(array_filter($view['relations'], static fn (array $r): bool => (string) ($r['edge_id'] ?? '') === (string) $link['id']))[0] ?? null;
 check($faded !== null && $faded['superseded_at'] !== null, 'after the acknowledgement the superseded edge is drawn (its relation has superseded_at: the page draws it as a faded line)', $faded['superseded_at'] ?? null);
 // restore the data: M removed, a run revives L

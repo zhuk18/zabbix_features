@@ -221,7 +221,7 @@ $html_page
 							'node at a distance of Depth or less from a start node (no Depth: no limit). Distance counts only links: one '.
 							'physical link or device-level link is 1; a Device and its Host or Proxy, and a Host and its monitoring Proxy, '.
 							'are never a hop. Only links whose two ends are in the view are drawn. Each node is drawn as its Host or Proxy, '.
-							'also at the edge of the view. "Reset" clears the selection and displays every node.'))
+							'also at the edge of the view. "Reset" clears the selection and the filter: the graph is empty again, as at the first visit.'))
 					]))->addClass('topology-filter-field'),
 					// §12.1 (2.47, FR-C V-16): only the Devices that have a duplicate candidate; V-1: the Devices without a link are drawn too (small); both are part of the filter
 					(new CDiv(
