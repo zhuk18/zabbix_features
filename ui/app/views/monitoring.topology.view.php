@@ -73,6 +73,14 @@ if (!$data['executor_missing']) {
 // a message box is displayed by its class: the attribute `hidden` alone does not hide it
 $html_page->addItem(new CTag('style', true, '#topology-executor-missing[hidden]{display:none}'));
 $html_page->addItem($executor_box);
+// FR-C V-21 (2.137): no run has ended yet and a topology rule has a snapshot; the script hides it when the status says a run has ended
+$never_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation has never run. Check the scheduled CLI job, or click Run reconciliation.'), false)
+	->setId('topology-never-ran');
+if (!$data['never_ran']) {
+	$never_box->setAttribute('hidden', 'hidden');
+}
+$html_page->addItem(new CTag('style', true, '#topology-never-ran[hidden]{display:none}'));
+$html_page->addItem($never_box);
 
 // the switch (the same control as View | Edit of Monitoring → Services): a click on the value that is not selected opens the URL of that view
 $view_urls = [

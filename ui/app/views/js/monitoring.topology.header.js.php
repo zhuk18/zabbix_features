@@ -46,6 +46,10 @@ const topology_header = new class {
 		if (this.box) {
 			this.box.hidden = !(status.requested && status.executor_missing);
 		}
+		const never = document.getElementById('topology-never-ran');
+		if (never) {
+			never.hidden = !status.never_ran;
+		}
 	}
 
 	async poll() {

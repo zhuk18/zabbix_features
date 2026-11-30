@@ -225,6 +225,9 @@ foreach ($snapshot_state_names as $state => $name) {
 	$state_links[] = ' ';
 	$state_links[] = (new CLink($name, (clone $snapshot_url)->setArgument('filter_snapshot_state', $state)))->addClass($data['snapshot_state'] === $state ? ZBX_STYLE_GREEN : null);
 }
+// 2.137 (FR-C V-18 item 3): the filter "Not supported": the rules that Zabbix keeps as not supported (the empty graph links here)
+$state_links[] = ' ';
+$state_links[] = (new CLink(_('Not supported'), (clone $snapshot_url)->setArgument('filter_snapshot_unsupported', '1')))->addClass($data['snapshot_unsupported'] ? ZBX_STYLE_GREEN : null);
 $html_page->addItem([new CTag('h4', true, _('Snapshots')), (new CDiv($state_links))->addStyle('margin: 4px 0')]);
 
 $snapshots = $data['snapshots'];
@@ -240,7 +243,10 @@ foreach ($snapshots['snapshots'] as $snapshot) {
 		(new CLink($snapshot['host'], (new CUrl('zabbix.php'))->setArgument('action', 'popup')->setArgument('popup', 'host.edit')->setArgument('hostid', $snapshot['hostid']))),
 		(new CLink($snapshot['rule'], (new CUrl('host_discovery.php'))->setArgument('form', 'update')->setArgument('itemid', $snapshot['itemid'])->setArgument('context', 'host'))),
 		CTopologyType::getLabel($snapshot['topology_type']),
-		$snapshot_state_names[$snapshot['state']],
+		// 2.137: a rule that is not supported shows it with the error of the rule as Zabbix gives it (a text from the network or the server: escaped by the tag), in every state
+		$snapshot['not_supported']
+			? [$snapshot_state_names[$snapshot['state']], (new CDiv([_('Not supported'), ': ', $snapshot['error']]))->addClass(ZBX_STYLE_RED)]
+			: $snapshot_state_names[$snapshot['state']],
 		$snapshot['clock'] !== null ? $time($snapshot['clock']) : '–',
 		$snapshot['rows_valid'] !== null ? (string) $snapshot['rows_valid'] : '–',
 		$snapshot['allowed_age'] !== null ? convertUnitsS($snapshot['allowed_age']) : '–',
@@ -257,6 +263,9 @@ if ($snapshot_pages > 1) {
 		$link = (clone $snapshot_url)->setArgument('snapshot_page', $n);
 		if ($data['snapshot_state'] !== null) {
 			$link->setArgument('filter_snapshot_state', $data['snapshot_state']);
+		}
+		if ($data['snapshot_unsupported']) {
+			$link->setArgument('filter_snapshot_unsupported', '1');
 		}
 		$pager[] = (new CLink((string) $n, $link))->addClass($n === $snapshots['page'] ? ZBX_STYLE_GREEN : null);
 		$pager[] = ' ';

@@ -341,7 +341,10 @@ $pdo->exec("ALTER TABLE items ADD COLUMN name VARCHAR(255) NOT NULL DEFAULT ''")
 $pdo->exec("ALTER TABLE items ADD COLUMN key_ VARCHAR(2048) NOT NULL DEFAULT ''");
 $pdo->exec('ALTER TABLE items ADD COLUMN flags INT NOT NULL DEFAULT 0');
 $pdo->exec('ALTER TABLE items ADD COLUMN state INT NOT NULL DEFAULT 0');
+$pdo->exec("ALTER TABLE items ADD COLUMN delay VARCHAR(1024) NOT NULL DEFAULT '1m', ADD COLUMN master_itemid BIGINT UNSIGNED NULL");
+$pdo->exec('ALTER TABLE topo_lld_snapshot ADD COLUMN ignored_clock INT NULL, ADD COLUMN ignored_reason VARCHAR(16) NULL');
 $pdo->exec("ALTER TABLE items ADD COLUMN error VARCHAR(2048) NOT NULL DEFAULT ''");
+$pdo->exec('CREATE TABLE IF NOT EXISTS item_preproc (item_preprocid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, step INT NOT NULL DEFAULT 1, type INT NOT NULL DEFAULT 0, params TEXT NOT NULL)');
 $pdo->exec('CREATE TABLE IF NOT EXISTS item_discovery (itemdiscoveryid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, parent_itemid BIGINT UNSIGNED NULL, key_ VARCHAR(2048) NOT NULL DEFAULT \'\')');
 
 // ============================================================================================================
@@ -359,6 +362,7 @@ function network(PDO $pdo, string $dsn, string $user, string $password, string $
 		$rows[] = ['if_index' => $if_index, 'rem_chassis' => $mac, 'rem_chassis_type' => 'macAddress', 'rem_sysname' => $name, 'rem_port' => 'Eth'.$if_index, 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $R];
 	}
 	snapshot($pdo, 1002, 101, 2, CLOCK + 10, $rows);
+	$pdo->exec('UPDATE items SET flags = 1');      // the items are discovery rules (the checks of 2.137 look for them)
 	$r = run_ingest($dsn, $user, $password);
 	if (!in_array($r['code'], [0, 3], true)) {
 		fail_test('the run failed: '.$r['err']);
@@ -527,5 +531,79 @@ $r = run_ingest($dsn, $user, $password);
 check(in_array($r['code'], [0, 3], true) && dev_count($pdo) === 321, 'the fixture: the reporter and 320 neighbors, one link each', dev_count($pdo));
 $g = graph(['hostid' => '101', 'hops' => 1]);
 check(($g['view_state']['state'] ?? null) === 'ok' && count($g['leaf_groups']) === 1 && CTopologyPrototype::viewNodeCount($g) === 2, '320 leaves of one Host are one group node: 2 nodes (below the limit)', [$g['view_state'] ?? null, count($g['leaf_groups']), CTopologyPrototype::viewNodeCount($g)]);
+
+// ============================================================================================================
+echo "\n=== 4: why the graph is empty (model 2.137; FR-C V-1 decision 16): the first failing check, in order ===\n";
+function rule(PDO $pdo, int $itemid, int $hostid, int $status = 0, int $state = 0, string $error = ''): void {
+	$pdo->prepare('REPLACE INTO items (itemid, hostid, status, topology_type, flags, state, error, name) VALUES (?, ?, ?, 2, 1, ?, ?, ?)')->execute([$itemid, $hostid, $status, $state, $error, 'Rule '.$itemid]);
+}
+function why(): array {
+	return graph()['view_state'];
+}
+reset_all($pdo);
+login();
+$pdo->exec('DELETE FROM topo_run');
+check(why()['code'] === 'no_rule' && why()['state'] === 'why' && str_contains(why()['url'], 'action=template.list'), '1: no host has a topology rule: no_rule, the link is Templates', why());
+add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+API::$visible = [101];
+rule($pdo, 2001, 101, 1);
+check(why()['code'] === 'no_rule', '1: a disabled rule does not count', why());
+rule($pdo, 2001, 101);
+$pdo->exec('UPDATE hosts SET status = 1 WHERE hostid = 101');
+check(why()['code'] === 'no_rule', '1: a rule of a disabled host does not count', why());
+$pdo->exec('UPDATE hosts SET status = 0 WHERE hostid = 101');
+$w = why();
+check($w['code'] === 'no_neighbors' && str_contains($w['url'], 'view=lastrun') && !str_contains($w['url'], 'unsupported'), '2: a rule with no snapshot and none unsupported: no_neighbors, the link is the Snapshots', $w);
+rule($pdo, 2001, 101, 0, 1, 'Timeout while connecting');
+add_host($pdo, 102, 'Sw2', 'Switch 2', '10.0.0.2');
+rule($pdo, 2002, 102, 0, 1, 'Cannot connect');
+rule($pdo, 2003, 102, 0, 0);
+$w = why();
+check($w['code'] === 'rules_not_supported' && $w['count'] === 2 && str_contains($w['url'], 'filter_snapshot_unsupported=1'), '2: two of the three rules are not supported: rules_not_supported 2, the link is the Snapshots filtered to "Not supported"', $w);
+$list = CTopologyPrototype::getSnapshots();
+$by_item = array_column($list['snapshots'], null, 'itemid');
+check(count($list['snapshots']) === 3 && $by_item['2001']['not_supported'] === true && $by_item['2001']['error'] === 'Timeout while connecting' && $by_item['2003']['not_supported'] === false && $by_item['2003']['error'] === '',
+	'the Snapshots row of a rule that is not supported has the flag and the error of the rule as Zabbix keeps it (none for a supported one)', array_map(static fn (array $r): array => [$r['not_supported'], $r['error']], $by_item));
+$only = CTopologyPrototype::getSnapshots(null, null, 1, 50, true);
+check(array_column($only['snapshots'], 'itemid') === ['2002', '2001'] && $only['total'] === 2, 'the filter "Not supported" lists the two rules that are not supported', array_column($only['snapshots'], 'itemid'));
+$pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (2003, 102, 2, 1, 'x', '[]', 0, 0)");
+check(why()['code'] === 'rules_not_supported', '2: a snapshot with no valid rows is no snapshot with rows', why());
+$pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (2003, 102, 2, 1, 'x', '[{}]', 1, 1)");
+$w = why();
+check($w['code'] === 'never_ran' && $w['url'] === '', '3: a snapshot with rows and no run row: never_ran', $w);
+$pdo->exec('INSERT INTO topo_run (id, status, finished_at) VALUES (1, \'idle\', 0) ON DUPLICATE KEY UPDATE finished_at = 0');
+check(why()['code'] === 'never_ran', '3: a run row with no finished run: never_ran', why());
+check(CTopologyRun::neverRan() === true, 'V-21: no run has ended and a rule has a snapshot: never_ran (the note of the header)');
+$pdo->exec('UPDATE topo_run SET finished_at = 1800000000 WHERE id = 1');
+check(CTopologyRun::neverRan() === false, 'V-21: a finished run: not never_ran');
+
+$w = why();
+check($w['code'] === 'no_links' && str_contains($w['url'], 'view=lastrun'), '4: a finished run and no link: no_links, the link is the last run (Needs attention)', $w);
+// a link that is superseded does not count; a link that is not does
+$pdo->exec("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (9001, 'device', '{}', 1, 1), (9002, 'device', '{}', 1, 1), (9003, 'port', '{}', 1, 1), (9004, 'port', '{}', 1, 1)");
+$pdo->exec("UPDATE topo_nodes SET device_id = 9001 WHERE id = 9003");
+$pdo->exec("UPDATE topo_nodes SET device_id = 9002 WHERE id = 9004");
+$pdo->exec("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs) VALUES (9005, 'physical_link', 9003, 9004, '{\"superseded_at\": 5}')");
+check(why()['code'] === 'no_links', '4: a superseded link is no link', why());
+$pdo->exec("UPDATE topo_edges SET attrs = '{}' WHERE id = 9005");
+check(why() === ['state' => 'hint'], 'every check passes: the hint (choose a focus host or a host group)', why());
+// the page does not say it when the filter is not empty or Find a device is used
+$g = graph(['hostid' => '101']);
+check(($g['view_state']['state'] ?? null) === 'ok', 'a filter is no empty start: no line', $g['view_state'] ?? null);
+
+echo "\n--- another user (access spec §3.2, FR-C A-2, A-4) ---\n";
+CWebUser::$data = ['userid' => '3', 'username' => 'zadmin', 'type' => USER_TYPE_ZABBIX_ADMIN];
+API::$visible = [];
+$w = why();
+check($w === ['state' => 'no_data'], 'a user who reads none of the reporters: "There is no topology data for the hosts you can see." (no_data), no count and no link of the topology', $w);
+$pdo->exec("UPDATE topo_nodes SET attrs = '{\"sysname\": \"d\"}' WHERE id = 9001");
+$pdo->exec("INSERT INTO topo_nodes (id, type, host_ref, created_at, updated_at, attrs) VALUES (9010, 'host', 101, 1, 1, '{}')");
+$pdo->exec('UPDATE topo_nodes SET represented_by_node_id = 9010 WHERE id = 9001');
+API::$visible = [101];
+$w = why();
+check($w === ['state' => 'hint'], 'a user who reads a reporter whose Device exists: the hint', $w);
+API::$visible = [102];
+check(why() === ['state' => 'no_data'], 'a user who reads only another host: no_data (the checks never count the hosts that the user cannot read)', why());
+login();
 
 echo "\nAll graph endpoint checks passed ({$checks}).\n";

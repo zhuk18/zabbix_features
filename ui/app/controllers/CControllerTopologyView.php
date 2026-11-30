@@ -50,7 +50,9 @@ class CControllerTopologyView extends CController {
 			'page' => 'ge 1',
 			// 2.104 (§12.7 part 3): the list of the snapshots: its state filter and its page
 			'filter_snapshot_state' => 'in '.implode(',', CTopologyPrototype::SNAPSHOT_STATES),
-			'snapshot_page' => 'ge 1'
+			'snapshot_page' => 'ge 1',
+			// 2.137: the Snapshots filtered to the rules that are not supported (the link of the empty graph)
+			'filter_snapshot_unsupported' => 'in 1'
 		]);
 
 		if ($ret) {
@@ -87,6 +89,7 @@ class CControllerTopologyView extends CController {
 			'running' => $state['locked'] && ($status['status'] ?? '') === 'running',
 			'requested' => (bool) $state['requested'],
 			'executor_missing' => (bool) ($state['requested'] && $state['executor_missing']),
+			'never_ran' => CTopologyRun::neverRan(),
 			'legend_collapsed' => (int) CProfile::get(self::PROFILE_LEGEND_COLLAPSED, 1)
 		];
 
@@ -207,11 +210,13 @@ class CControllerTopologyView extends CController {
 		$paging = CPagerHelper::paginate($page, $rows, ZBX_SORT_UP, $url);
 
 		$snapshot_state = $this->hasInput('filter_snapshot_state') ? (string) $this->getInput('filter_snapshot_state') : null;
-		$snapshots = CTopologyPrototype::getSnapshots($snapshot_state, $hostid, (int) $this->getInput('snapshot_page', 1), (int) (CWebUser::$data['rows_per_page'] ?? 50));
+		$unsupported = $this->hasInput('filter_snapshot_unsupported');
+		$snapshots = CTopologyPrototype::getSnapshots($snapshot_state, $hostid, (int) $this->getInput('snapshot_page', 1), (int) (CWebUser::$data['rows_per_page'] ?? 50), $unsupported);
 
 		return [
 			'snapshots' => $snapshots,
 			'snapshot_state' => $snapshot_state,
+			'snapshot_unsupported' => $unsupported,
 			'summary' => $summary,
 			'result' => CTopologyRunSummary::result($status['status'] ?? null, $summary),
 			'filter' => [

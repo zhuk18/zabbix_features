@@ -789,7 +789,7 @@ class CTopologyPrototype {
 	public static function getGraph(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = []): array {
 		$empty_start = $groupids === [] && $hostid === '' && !$duplicates;
 		if ($empty_start && !$include && !$include_hostids) {
-			return self::emptyGraph(['state' => 'hint']);
+			return self::emptyGraph(self::emptyStartState(CWebUser::getType() == USER_TYPE_SUPER_ADMIN));
 		}
 		// 2.136: the scope is counted before the graph data is built; above VIEW_NODE_LIMIT nodes the view draws nothing and says how many nodes the filter selects. Find a device (`include`) is not counted:
 		// it draws the chosen node in this state too (a scope that is only the chosen nodes is never over the limit).
@@ -808,6 +808,62 @@ class CTopologyPrototype {
 		}
 
 		return $view + ['view_state' => ['state' => 'ok']];
+	}
+
+	/**
+	 * The state of the empty start (model §12.1 "Why the graph is empty", 2.137; FR-C V-1 decision 16): for the Super admin the first check that fails, in this order; for another user "no data" when no
+	 * Device is visible to the user, else the hint. The checks are counts on indexed columns, one query each, and run only in the empty start; the checks for another user never count a host that the
+	 * user cannot read (FR-C A-4).
+	 *
+	 * @return array  ['state' => 'hint'] | ['state' => 'no_data'] | ['state' => 'why', 'code' => no_rule|rules_not_supported|no_neighbors|never_ran|no_links, 'count' => int|null, 'url' => the page of the fix]
+	 */
+	public static function emptyStartState(bool $super_admin): array {
+		if (!$super_admin) {
+			return ['state' => self::hasVisibleDevice() ? 'hint' : 'no_data'];
+		}
+		$why = static fn (string $code, string $url, ?int $count = null): array => ['state' => 'why', 'code' => $code, 'count' => $count, 'url' => $url];
+		$snapshots = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', 'lastrun');
+		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE i.topology_type<>0 AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
+			' AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED;
+		// 1. an enabled host with an enabled discovery rule of a topology type (FR-B D-15)
+		if (!DBfetch(DBselect('SELECT i.itemid'.$rules, 1), false)) {
+			return $why('no_rule', (new CUrl('zabbix.php'))->setArgument('action', 'template.list')->getUrl());
+		}
+		// 2. one of these rules has a snapshot with rows (§5.4); else the rules that are not supported (the state of the item) give the first text, none the second
+		if (!DBfetch(DBselect('SELECT i.itemid'.$rules.' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.rows_valid>0)', 1), false)) {
+			$unsupported = (int) DBfetch(DBselect('SELECT COUNT(*) AS c'.$rules.' AND i.state='.ITEM_STATE_NOTSUPPORTED), false)['c'];
+
+			return $unsupported > 0
+				? $why('rules_not_supported', (clone $snapshots)->setArgument('filter_snapshot_unsupported', '1')->getUrl(), $unsupported)
+				: $why('no_neighbors', $snapshots->getUrl());
+		}
+		// 3. a finished full run (§6.1)
+		$run = DBfetch(DBselect('SELECT finished_at FROM topo_run WHERE id=1'), false);
+		if (!$run || (int) $run['finished_at'] === 0) {
+			return $why('never_ran', '');
+		}
+		// 4. the last full run left a Device with a link that is not superseded
+		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']).' AND '.TopologyJson::missing('attrs', '$.superseded_at'), 1), false)) {
+			return $why('no_links', $snapshots->getUrl());
+		}
+
+		return ['state' => 'hint'];
+	}
+
+	/** A Device that the user can see (access spec §3.2): the Device of a host that the user can read, or one that a reporter that the user can read has reported. */
+	private static function hasVisibleDevice(): bool {
+		$visible = self::getVisibleHostIds();
+		if (!$visible) {
+			return false;
+		}
+		foreach (array_chunk($visible, 1000) as $chunk) {
+			if (DBfetch(DBselect('SELECT d.id FROM topo_nodes h JOIN topo_nodes d ON d.represented_by_node_id=h.id WHERE h.type='.zbx_dbstr('host').' AND '.dbConditionId('h.host_ref', $chunk), 1), false)
+					|| DBfetch(DBselect('SELECT o.id FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE o.device_id IS NOT NULL AND '.dbConditionId('i.hostid', $chunk), 1), false)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private static function emptyGraph(array $state): array {
@@ -4496,7 +4552,7 @@ class CTopologyPrototype {
 	 *
 	 * @return array  ['snapshots' => [...], 'total' => int, 'page' => int, 'page_size' => int]
 	 */
-	public static function getSnapshots(?string $state = null, ?string $hostid = null, int $page = 1, int $page_size = 50): array {
+	public static function getSnapshots(?string $state = null, ?string $hostid = null, int $page = 1, int $page_size = 50, bool $only_not_supported = false): array {
 		$page = max(1, $page);
 		$page_size = max(1, min(1000, $page_size));
 		$now = time();
@@ -4507,7 +4563,7 @@ class CTopologyPrototype {
 		}
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
-		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
+		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,i.state AS rule_state,i.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
 			's.itemid AS snapshot'.
 			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid'.
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
@@ -4526,10 +4582,12 @@ class CTopologyPrototype {
 			else {
 				$row_state = 'fresh';
 			}
-			if ($state !== null && $state !== $row_state) {
+			// 2.137 (FR-C V-18 item 3): a rule that is not supported shows it and the error that Zabbix keeps for it, in every state (a rule that became unsupported keeps its last snapshot)
+			$not_supported = (int) $row['rule_state'] === ITEM_STATE_NOTSUPPORTED;
+			if ($state !== null && $state !== $row_state || $only_not_supported && !$not_supported) {
 				continue;
 			}
-			$rows[] = ['hostid' => (string) $row['hostid'], 'host' => (string) $row['host'], 'itemid' => (string) $row['itemid'], 'rule' => (string) $row['rule'],
+			$rows[] = ['not_supported' => $not_supported, 'error' => $not_supported ? (string) $row['rule_error'] : '', 'hostid' => (string) $row['hostid'], 'host' => (string) $row['host'], 'itemid' => (string) $row['itemid'], 'rule' => (string) $row['rule'],
 				'topology_type' => (int) $row['topology_type'], 'clock' => $row['snapshot'] !== null ? (int) $row['clock'] : null,
 				'rows_valid' => $row['snapshot'] !== null ? (int) $row['rows_valid'] : null, 'state' => $row_state, 'allowed_age' => $allowed_age,
 				'ignored_clock' => $row['ignored_clock'] !== null ? (int) $row['ignored_clock'] : null, 'ignored_reason' => $row['ignored_reason'] !== null ? (string) $row['ignored_reason'] : null];

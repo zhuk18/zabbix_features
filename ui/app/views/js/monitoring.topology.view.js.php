@@ -245,6 +245,13 @@ const view = new class {
 	}
 
 	// "The reconciliation does not run. Check the scheduled CLI job." is a warning box under the header (server-rendered, hidden unless it applies), not text of the run state
+	setNeverRan(never) {
+		const box = document.getElementById('topology-never-ran');
+		if (box) {
+			box.hidden = !never;
+		}
+	}
+
 	setExecutorMissing(missing) {
 		const box = document.getElementById('topology-executor-missing');
 		if (box) {
@@ -290,6 +297,7 @@ const view = new class {
 			try {
 				status = await this.request('topology.ingest.status');
 				this.renderRunInfo(status);
+				this.setNeverRan(!!status.never_ran);
 			}
 			catch (error) {
 				this.ingest_polling = false;
@@ -428,11 +436,33 @@ const view = new class {
 		const texts = {
 			hint: <?= json_encode(_('Choose a focus host or a host group, or find a device.')) ?>,
 			// 2.136 (FR-C V-1 "Too many nodes"): the count and the limit come from the server as numbers; they are put into the text as text
-			too_many: <?= json_encode(_s('The filter selects %1$s nodes; the graph shows at most %2$s. Choose a smaller host group, a focus host or a lower depth, or find a device.', '{count}', '{limit}')) ?>
+			too_many: <?= json_encode(_s('The filter selects %1$s nodes; the graph shows at most %2$s. Choose a smaller host group, a focus host or a lower depth, or find a device.', '{count}', '{limit}')) ?>,
+			// another user, when no Device is visible to the user (FR-C V-1, A-2, A-4)
+			no_data: <?= json_encode(_('There is no topology data for the hosts you can see.')) ?>
 		};
+		// 2.137 (FR-C V-1 "Why the graph is empty"): the line of the first check that fails, with the link to where it is fixed (the URL is a page of this product, made by the server)
+		const why = {
+			no_rule: [<?= json_encode(_('No host has a topology discovery rule. Link a template with LLDP or CDP discovery to your network devices.')) ?>, <?= json_encode(_('Templates')) ?>],
+			rules_not_supported: [<?= json_encode(_s('%1$s topology rules are not supported.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
+			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Snapshots')) ?>],
+			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the scheduled CLI job, or click Run reconciliation.')) ?>, null],
+			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]
+		};
+		element.textContent = '';
+		if (state === 'why' && why[view_state.code] !== undefined) {
+			const [text, link_text] = why[view_state.code];
+			element.append(text.replace('{count}', String(Number(view_state.count ?? 0))));
+			if (link_text !== null && /^zabbix\.php\?/.test(String(view_state.url ?? ''))) {
+				const link = document.createElement('a');
+				link.href = view_state.url;
+				link.textContent = link_text;
+				element.append(' ', link);
+			}
+			element.hidden = false;
+			return;
+		}
 		if (state === 'ok' || texts[state] === undefined) {
 			element.hidden = true;
-			element.textContent = '';
 			return;
 		}
 		element.textContent = texts[state].replace('{count}', String(Number(view_state.count ?? 0))).replace('{limit}', String(Number(view_state.limit ?? 0)));

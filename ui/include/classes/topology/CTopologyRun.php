@@ -71,6 +71,19 @@ class CTopologyRun {
 	}
 
 	/**
+	 * FR-C V-21 / model "Behind the data" (2.137): no run has ended yet (the run row has no finished full run) and at least one topology rule has a snapshot: the page says "The reconciliation has
+	 * never run." A partial run is not the last run (§6.1), so it ends nothing here.
+	 */
+	public static function neverRan(): bool {
+		$run = DBfetch(DBselect('SELECT finished_at FROM topo_run WHERE id=1'), false);
+		if ($run && (int) $run['finished_at'] > 0) {
+			return false;
+		}
+
+		return (bool) DBfetch(DBselect('SELECT s.itemid FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid WHERE i.topology_type<>0', 1), false);
+	}
+
+	/**
 	 * The number of reporters with new data (model §12.7 "Behind the data", 2.67): the hosts with at least one usable snapshot (§6.2: an enabled rule of the current topology type on a
 	 * monitored host) whose `rows_hash` is not the hash that the last runs read (table topo_run_input), or that no run read. The hash, not `clock`: the clock changes at every poll.
 	 */

@@ -34,6 +34,7 @@ class CControllerTopologyIngestStatus extends CController {
 		$status['requested'] = $state['requested'];
 		$status['running'] = $state['locked'] && ($status['status'] ?? '') === 'running';
 		$status['executor_missing'] = $state['executor_missing'];
+		$status['never_ran'] = CTopologyRun::neverRan();
 
 		// done / done_with_warnings / failed (model §12.7): the list "Needs attention" of a finished run is in its summary
 		$status['result'] = CTopologyRunSummary::result($status['status'] ?? null, is_array($status['summary'] ?? null) ? $status['summary'] : null);
