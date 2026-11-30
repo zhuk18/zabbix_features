@@ -241,7 +241,8 @@ foreach ($snapshots['snapshots'] as $snapshot) {
 	}
 	$snapshot_list->addRow([
 		(new CLink($snapshot['host'], (new CUrl('zabbix.php'))->setArgument('action', 'popup')->setArgument('popup', 'host.edit')->setArgument('hostid', $snapshot['hostid']))),
-		(new CLink($snapshot['rule'], (new CUrl('host_discovery.php'))->setArgument('form', 'update')->setArgument('itemid', $snapshot['itemid'])->setArgument('context', 'host'))),
+		// the discovery rule: the form of the rule as the list of discovery rules opens it (zabbix.php?action=popup&popup=lldrule.edit, as lldrule.list.php does); host_discovery.php no longer exists in this tree (task 149 part 5)
+		(new CLink($snapshot['rule'], (new CUrl('zabbix.php'))->setArgument('action', 'popup')->setArgument('popup', 'lldrule.edit')->setArgument('context', 'host')->setArgument('itemid', $snapshot['itemid']))),
 		CTopologyType::getLabel($snapshot['topology_type']),
 		// 2.137: a rule that is not supported shows it with the error of the rule as Zabbix gives it (a text from the network or the server: escaped by the tag), in every state
 		$snapshot['not_supported']
