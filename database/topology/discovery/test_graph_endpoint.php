@@ -1,0 +1,386 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * test_graph_endpoint.php — the data endpoint of the graph (topology.devices.get, CControllerTopologyDevicesGet) on a throwaway database (task 149; model 2.117 empty start,
+ * 2.136 too many nodes, 2.137 why the graph is empty; FR-C V-1). The real controller class, the real CTopologyPrototype, the stub of the API facade (every host in API::$visible is visible).
+ *
+ * Usage: test_graph_endpoint.php <PDO DSN> <database user> [password]
+ * Expects a THROWAWAY database (see test_duplicate_candidates.php).
+ */
+
+function fail_test(string $message): void {
+	fwrite(STDERR, "FAIL: {$message}\n");
+	exit(1);
+}
+
+$checks = 0;
+function check(bool $condition, string $description, $detail = null): void {
+	global $checks;
+	$checks++;
+	if (!$condition) {
+		fail_test($description.($detail !== null ? ' '.json_encode($detail, JSON_UNESCAPED_SLASHES) : ''));
+	}
+	echo "  ok: {$description}\n";
+}
+
+$args = array_slice($argv, 1);
+if (count($args) < 2 || count($args) > 3) {
+	fwrite(STDERR, "Usage: {$argv[0]} <PDO DSN> <database user> [password]\n");
+	exit(1);
+}
+[$dsn, $user] = $args;
+$password = $args[2] ?? '';
+if (!preg_match('/dbname=([A-Za-z0-9_]+)/', $dsn, $dbm)) {
+	fail_test('the DSN needs dbname=');
+}
+$dbname = $dbm[1];
+
+$pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface',
+		'items', 'globalmacro', 'proxy', 'hosts', 'topo_decision'] as $table) {
+	$pdo->exec("DROP TABLE IF EXISTS {$table}");
+}
+$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+$pdo->exec("CREATE TABLE hosts (hostid BIGINT UNSIGNED PRIMARY KEY, host VARCHAR(128) NOT NULL, name VARCHAR(128) NOT NULL DEFAULT '', status INT NOT NULL DEFAULT 0)");
+$pdo->exec('CREATE TABLE proxy (proxyid BIGINT UNSIGNED PRIMARY KEY)');
+$pdo->exec('CREATE TABLE globalmacro (globalmacroid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, macro VARCHAR(255) NOT NULL DEFAULT \'\', value VARCHAR(2048) NOT NULL DEFAULT \'\')');
+$pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, status INT NOT NULL DEFAULT 0, topology_type INT NOT NULL DEFAULT 0, type INT NOT NULL DEFAULT 0)');
+$pdo->exec("CREATE TABLE interface (interfaceid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, type INT NOT NULL, useip INT NOT NULL DEFAULT 1, ip VARCHAR(64) NOT NULL DEFAULT '', main INT NOT NULL DEFAULT 1)");
+$pdo->exec("CREATE TABLE host_inventory (hostid BIGINT UNSIGNED PRIMARY KEY, macaddress_a VARCHAR(64) NOT NULL DEFAULT '', macaddress_b VARCHAR(64) NOT NULL DEFAULT '')");
+$pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
+	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
+	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+$pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
+
+// ---- helpers ----
+
+function add_host(PDO $pdo, int $hostid, string $host, string $name, ?string $ip): void {
+	$pdo->prepare('INSERT INTO hosts (hostid, host, name) VALUES (?, ?, ?)')->execute([$hostid, $host, $name]);
+	if ($ip !== null) {
+		$pdo->prepare('INSERT INTO interface (interfaceid, hostid, type, useip, ip, main) VALUES (?, ?, 2, 1, ?, 1)')
+			->execute([$hostid, $hostid, $ip]);
+	}
+}
+
+function snapshot(PDO $pdo, int $itemid, int $hostid, int $topology_type, int $clock, array $rows, int $current_topology_type = null,
+		int $status = 0): void {
+	$pdo->prepare('REPLACE INTO items (itemid, hostid, status, topology_type) VALUES (?, ?, ?, ?)')
+		->execute([$itemid, $hostid, $status, $current_topology_type ?? $topology_type]);
+	$json = json_encode($rows, JSON_THROW_ON_ERROR);
+	$pdo->prepare('REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid)'.
+		' VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute([$itemid, $hostid, $topology_type, $clock, hash('sha256', $json), $json,
+		count($rows), count($rows)]);
+}
+
+function run_ingest(string $dsn, string $user, string $password, array $extra = [], ?string $order = null): array {
+	$cmd = [PHP_BINARY, __DIR__.'/ingest.php', '--pdo-dsn', $dsn, '--pdo-user', $user, '--pdo-password', $password];
+	foreach ($extra as $host) {
+		array_push($cmd, '--zabbix-host', $host);
+	}
+	if ($order !== null) {
+		array_push($cmd, '--reporter-order', $order);
+	}
+	// A private temp dir keeps the run lock and status file away from any real ingest's.
+	$tmp = sys_get_temp_dir().'/topology-snapshot-ingest-test';
+	@mkdir($tmp);
+	$process = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['TMPDIR' => $tmp]);
+	$stdout = stream_get_contents($pipes[1]);
+	$stderr = stream_get_contents($pipes[2]);
+	fclose($pipes[1]);
+	fclose($pipes[2]);
+	$code = proc_close($process);
+	$status = json_decode((string) @file_get_contents($tmp.'/topology-ingest-status.json'), true);
+	return ['code' => $code, 'out' => $stdout, 'err' => $stderr, 'summary' => $status['summary'] ?? []];
+}
+
+function scalar(PDO $pdo, string $sql, array $params = []) {
+	$stmt = $pdo->prepare($sql);
+	$stmt->execute($params);
+	return $stmt->fetchColumn();
+}
+
+function device_id(PDO $pdo, string $chassis): ?int {
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	return $id === false ? null : (int) $id;
+}
+
+function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	return $id === false ? null : (int) $id;
+}
+
+function attrs(PDO $pdo, int $node_id): array {
+	return json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id=?', [$node_id]), true);
+}
+
+function edges(PDO $pdo): array {
+	return $pdo->query("SELECT id, src_id, dst_id, attrs FROM topo_edges WHERE type='physical_link' ORDER BY id")
+		->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** Every node/edge id and every last_seen value, for "nothing changed between two runs" comparisons. */
+function fingerprint(PDO $pdo): string {
+	$nodes = $pdo->query('SELECT id, type, device_id, lag_id, represented_by_node_id, attrs, updated_at FROM topo_nodes ORDER BY id')
+		->fetchAll(PDO::FETCH_ASSOC);
+	$edges = $pdo->query('SELECT id, src_id, dst_id, attrs FROM topo_edges ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+	$obs = $pdo->query('SELECT id, itemid, local_port_id, remote_key, outcome, edge_id, device_id, first_seen, last_seen FROM topo_observations ORDER BY id')
+		->fetchAll(PDO::FETCH_ASSOC);
+	return md5(json_encode([$nodes, $edges, $obs]));
+}
+
+
+// ---- the Zabbix PHP layer against the test database ----
+$ui = realpath(__DIR__.'/../../../ui');
+chdir($ui);
+set_include_path($ui);
+require_once 'include/classes/core/CAutoloader.php';
+
+/** Stub of the API facade: only the visible hosts matter to the topology classes. */
+class API {
+	public static array $visible = [];
+	public static array $visible_proxies = [];
+	/** @var array[] active triggers: ['priority' => int, 'itemids' => [..]] */
+	public static array $triggers = [];
+	public static int $trigger_calls = 0;
+
+	public static function Trigger() {
+		return new class {
+			public function get($options) {
+				API::$trigger_calls++;
+				$out = [];
+				foreach (API::$triggers as $trigger) {
+					$hit = array_values(array_intersect($trigger['itemids'], $options['itemids']));
+					if ($hit) {
+						$out[] = ['priority' => (string) $trigger['priority'],
+							'items' => array_map(static fn ($id): array => ['itemid' => (string) $id], $hit)];
+					}
+				}
+				return $out;
+			}
+		};
+	}
+
+	public static function Problem() {
+		return new class {
+			public function get($options) {
+				return [];
+			}
+		};
+	}
+
+	public static function Proxy() {
+		return new class {
+			public function get($options) {
+				return array_map(static fn ($id): array => ['proxyid' => (string) $id], array_values(array_intersect(API::$visible_proxies, array_map('intval', $options['proxyids'] ?? API::$visible_proxies))));
+			}
+		};
+	}
+
+	public static function Host() {
+		return new class {
+			public function get($options) {
+				return array_map(static fn ($id): array => ['hostid' => (string) $id, 'proxyid' => '0', 'proxy_groupid' => '0', 'assigned_proxyid' => '0', 'monitored_by' => '0'], API::$visible);
+			}
+		};
+	}
+}
+
+foreach (['debug', 'gettextwrapper', 'defines', 'func', 'html', 'perm', 'users', 'validate', 'locales', 'db'] as $file) {
+	require_once "include/{$file}.inc.php";
+}
+$loader = new CAutoloader();
+$loader->addNamespace('', array_map(static fn (string $path): string => "{$ui}/include/classes/{$path}", [
+	'api', 'api/services', 'api/helpers', 'api/item_types', 'api/managers', 'api/clients', 'api/wrappers', 'core', 'data',
+	'mvc', 'db', 'debug', 'validators', 'validators/schema', 'validators/string', 'validators/object', 'helpers', 'json',
+	'routing', 'controllers', 'user', 'topology', 'parsers', 'parsers/results', 'regexp', 'macros', 'items', 'triggers'
+]));
+$loader->addNamespace('', ["{$ui}/app/controllers"]);
+$loader->register();
+
+global $DB;
+$DB = ['TYPE' => ZBX_DB_MYSQL, 'SERVER' => 'localhost', 'PORT' => '0', 'DATABASE' => $dbname, 'USER' => $user,
+	'PASSWORD' => $password, 'SCHEMA' => '', 'ENCRYPTION' => false, 'TRANSACTIONS' => 0,
+	'TRANSACTION_NO_FAILED_SQLS' => true, 'SELECT_COUNT' => 0, 'EXECUTE_COUNT' => 0];
+$backend = new MysqlDbBackend();
+$DB['DB'] = $backend->connect($DB['SERVER'], $DB['PORT'], $DB['USER'], $DB['PASSWORD'], $DB['DATABASE'], $DB['SCHEMA']);
+if ($backend->getError()) {
+	fail_test('cannot connect: '.$backend->getError());
+}
+$backend->init();
+
+
+CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+
+
+/** Runs a controller class with $input as its JSON body; returns the decoded JSON answer, or 'denied'. */
+function call(string $class, array $input) {
+	$controller = new $class();
+	$set = static function (string $property, $value) use ($controller): void {
+		$reflection = new ReflectionProperty(CController::class, $property);
+		$reflection->setAccessible(true);
+		$reflection->setValue($controller, $value);
+	};
+	$set('raw_input', $input);
+	$set('validate_csrf_token', false);
+	try {
+		$response = $controller->run();
+	}
+	catch (CAccessDeniedException) {
+		return 'denied';
+	}
+	return $response === null ? null : json_decode($response->getData()['main_block'], true);
+}
+
+function login(bool $guest = false): void {
+	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+}
+
+const CLOCK = 1_800_000_000;
+$R = 'a0:00:00:00:00:01';
+$X = 'b0:00:00:00:00:0a';
+$Y = 'b0:00:00:00:00:0b';
+$LY = 'chassis-y';       // Devices with a chassis that is not a MAC: same_address needs one of the two without a MAC chassis (2.48)
+$LZ = 'chassis-z';
+$IP = '10.5.5.5';
+
+function reset_all(PDO $pdo): void {
+	$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+	foreach (['topo_decision', 'topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'hosts'] as $t) {
+		$pdo->exec("DELETE FROM {$t}");
+	}
+	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+	API::$visible = [];
+	API::$visible_proxies = [];
+}
+
+function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): int {
+	$pdo->prepare("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', ?, 1, 1)")
+		->execute([json_encode(['mac' => null, 'chassis_id' => $chassis, 'mgmt_ip' => $ip, 'sysname' => $sysname, 'vendor' => 'unknown', 'last_seen' => 1])]);
+	$id = (int) $pdo->lastInsertId();
+	// the identity keys of a Device made earlier in segment `server` (topology-1-model.md section 6.7.0)
+	if ($chassis !== null && $chassis !== '') {
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
+			->execute([$id, preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'chassis:mac:'.strtolower($chassis) : 'chassis:local:server:'.$chassis]);
+	}
+	if ($ip !== null && $ip !== '') {
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
+	}
+	return $id;
+}
+
+/** The identity keys of a Device: key => replaced (0/1). */
+function keys_of(PDO $pdo, int $id): array {
+	$stmt = $pdo->prepare('SELECT `key`, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY `key`');
+	$stmt->execute([$id]);
+	return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
+}
+
+function dev_attrs(PDO $pdo, int $id): ?array {
+	$raw = scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id=?', [$id]);
+	return $raw === false ? null : json_decode((string) $raw, true);
+}
+
+function candidates(PDO $pdo, int $id): array {
+	return dev_attrs($pdo, $id)['duplicate_candidates'] ?? [];
+}
+
+function dev_count(PDO $pdo): int {
+	return (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device'");
+}
+
+function exists(PDO $pdo, int $id): bool {
+	return (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE id=? AND type='device'", [$id]) === 1;
+}
+
+function nbr_row(string $R, string $sysname, ?string $chassis, ?string $ip, string $port = 'Gi0/1', string $source = 'lldp'): array {
+	$row = ['if_index' => 1, 'rem_sysname' => $sysname, 'rem_port' => $port, 'rem_port_type' => 'interfaceName', 'source' => $source, 'loc_chassis' => $R];
+	if ($chassis !== null) {
+		$row += ['rem_chassis' => $chassis, 'rem_chassis_type' => preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'macAddress' : 'local'];
+	}
+	if ($ip !== null) {
+		$row['rem_mgmt_ip'] = $ip;
+	}
+	return $row;
+}
+
+function setup_r(PDO $pdo, string $R): void {
+	add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+	API::$visible[] = 101;
+	snapshot($pdo, 1001, 101, 1, CLOCK, [['if_index' => 1, 'name' => 'Gi0/1', 'loc_chassis' => $R]]);
+}
+
+
+
+// the columns of the Zabbix tables that the view reads (the throwaway database has the minimal tables of the ingest tests)
+$pdo->exec('ALTER TABLE hosts ADD COLUMN maintenance_status INT NOT NULL DEFAULT 0');
+$pdo->exec("ALTER TABLE proxy ADD COLUMN name VARCHAR(128) NOT NULL DEFAULT ''");
+$pdo->exec('CREATE TABLE IF NOT EXISTS proxy_rtdata (proxyid BIGINT UNSIGNED PRIMARY KEY, state INT NOT NULL DEFAULT 0)');
+$pdo->exec("ALTER TABLE items ADD COLUMN name VARCHAR(255) NOT NULL DEFAULT ''");
+$pdo->exec("ALTER TABLE items ADD COLUMN key_ VARCHAR(2048) NOT NULL DEFAULT ''");
+$pdo->exec('ALTER TABLE items ADD COLUMN flags INT NOT NULL DEFAULT 0');
+$pdo->exec('ALTER TABLE items ADD COLUMN state INT NOT NULL DEFAULT 0');
+$pdo->exec("ALTER TABLE items ADD COLUMN error VARCHAR(2048) NOT NULL DEFAULT ''");
+$pdo->exec('CREATE TABLE IF NOT EXISTS item_discovery (itemdiscoveryid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, parent_itemid BIGINT UNSIGNED NULL, key_ VARCHAR(2048) NOT NULL DEFAULT \'\')');
+
+// ============================================================================================================
+// helpers of this test
+// ============================================================================================================
+require_once __DIR__.'/../topology_json.inc.php';
+
+/** The reporter R (host 101) with ports 1 to 4 and the neighbors $nbr = [if_index => [mac, sysname]] on them (one LLDP row each); a run makes the Devices and the links. */
+function network(PDO $pdo, string $dsn, string $user, string $password, string $R, array $nbr): void {
+	add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+	API::$visible[] = 101;
+	snapshot($pdo, 1001, 101, 1, CLOCK, array_map(static fn (int $i): array => ['if_index' => $i, 'name' => 'Gi0/'.$i, 'if_type' => '6', 'admin_status' => '1', 'oper_status' => '1', 'loc_chassis' => $R], [1, 2, 3, 4]));
+	$rows = [];
+	foreach ($nbr as $if_index => [$mac, $name]) {
+		$rows[] = ['if_index' => $if_index, 'rem_chassis' => $mac, 'rem_chassis_type' => 'macAddress', 'rem_sysname' => $name, 'rem_port' => 'Eth'.$if_index, 'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $R];
+	}
+	snapshot($pdo, 1002, 101, 2, CLOCK + 10, $rows);
+	$r = run_ingest($dsn, $user, $password);
+	if (!in_array($r['code'], [0, 3], true)) {
+		fail_test('the run failed: '.$r['err']);
+	}
+}
+
+/** The graph endpoint with a filter (the JSON body of the request). */
+function graph(array $filter = []): array {
+	$answer = call(CControllerTopologyDevicesGet::class, $filter);
+	if (!is_array($answer)) {
+		fail_test('the endpoint gave no answer: '.json_encode($answer));
+	}
+	return $answer;
+}
+
+$MAC = static fn (string $c): string => 'c0:00:00:00:00:'.$c;
+
+// ============================================================================================================
+echo "\n=== 1: the empty start (model 2.117; FR-C V-1): no host group, no focus host, duplicates off: no nodes and the hint ===\n";
+reset_all($pdo);
+login();
+network($pdo, $dsn, $user, $password, $R, [1 => [$MAC('0a'), 'a'], 2 => [$MAC('0b'), 'b']]);
+$all_devices = dev_count($pdo);
+check($all_devices === 3, 'the fixture: the reporter and two neighbors, three Devices', $all_devices);
+$g = graph();
+check($g['devices'] === [] && $g['relations'] === [] && $g['leaf_groups'] === [] && $g['junctions'] === [] && $g['contradictions'] === [], 'an empty filter draws no node and no link');
+check(($g['view_state']['state'] ?? null) === 'hint', 'the endpoint says "hint" (the page shows "Choose a focus host or a host group, or find a device.")', $g['view_state'] ?? null);
+$g = graph(['hostid' => '101']);
+check(count($g['devices']) > 0 && ($g['view_state']['state'] ?? null) === 'ok', 'a focus host draws its scope (state ok)', array_column($g['devices'], 'id'));
+$g = graph(['groupids' => ['5']]);
+check(count($g['devices']) > 0 && ($g['view_state']['state'] ?? null) === 'ok', 'a host group draws the scope of its hosts (state ok)');
+$g = graph(['duplicates' => 1]);
+check(($g['view_state']['state'] ?? null) === 'ok', '"Possible duplicates only" is not the empty start (state ok, its own scope)', $g['view_state'] ?? null);
+$a = (int) device_id($pdo, $MAC('0a'));
+$g = graph(['include' => [(string) $a]]);
+check(array_column($g['devices'], 'id') === [(string) $a] || in_array((string) $a, array_map('strval', array_column($g['devices'], 'id')), true), 'Find a device draws the chosen node in the empty start', array_column($g['devices'], 'id'));
+check(count($g['devices']) < $all_devices, 'only the chosen node (and what represents it), not the whole topology', count($g['devices']));
+add_host($pdo, 102, 'Lonely', 'Lonely host', '10.0.0.2');
+API::$visible[] = 102;
+$g = graph(['include_hostids' => ['102']]);
+check(count($g['devices']) === 1 && $g['devices'][0]['type'] === 'host', 'Find a device draws a chosen Host without a Host node in the empty start too', array_column($g['devices'], 'type'));
+
+echo "\nAll graph endpoint checks passed ({$checks}).\n";

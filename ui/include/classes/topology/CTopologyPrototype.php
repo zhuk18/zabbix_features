@@ -781,8 +781,23 @@ class CTopologyPrototype {
 	 * The answer of topology.devices.get (the view page, topology-1-model.md §12.1): the nodes and relations of the view scope and the contradictions.
 	 * $hops null: no limit. Nothing selected: every node.
 	 */
-	public static function getView(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = []): array {
-		[$node_ids, $transient_hostids] = self::splitScope(self::resolveScope($groupids, $hostid, $hops));
+	/**
+	 * The answer of the graph endpoint (topology.devices.get; task 149): the view of getView() and `view_state` (model §12.1 "View scope"). With no host group, no focus host and "Possible duplicates
+	 * only" off (2.117, FR-C V-1) the view is empty: no node, no link, state `hint` (the page asks for a filter); Find a device (`include`, `include_hostids`) draws the chosen nodes in this state too.
+	 * getView() itself keeps its meaning (no scope = every node) for the code and the tests that need the whole topology.
+	 */
+	public static function getGraph(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = []): array {
+		$empty_start = $groupids === [] && $hostid === '' && !$duplicates;
+		if ($empty_start && !$include && !$include_hostids) {
+			return ['devices' => [], 'relations' => [], 'leaf_groups' => [], 'junctions' => [], 'contradictions' => [], 'view_state' => ['state' => 'hint']];
+		}
+
+		return self::getView($groupids, $hostid, $hops, $duplicates, $include, $include_hostids, $empty_start) + ['view_state' => ['state' => 'ok']];
+	}
+
+	public static function getView(array $groupids, string $hostid, ?int $hops, bool $duplicates = false, array $include = [], array $include_hostids = [], bool $empty_scope = false): array {
+		// $empty_scope: the empty start with Find a device (2.117): the scope is empty and only the chosen nodes are in it
+		[$node_ids, $transient_hostids] = $empty_scope ? [[], []] : self::splitScope(self::resolveScope($groupids, $hostid, $hops));
 		// 2.80 (§12.1): a manual Device that the operator just created is in the view until the filter is applied. 2.100: a node that the operator chose in the search ("Find a device") is in
 		// the view the same way: the Devices of `$include` (with the Host or Proxy that represents them) and the Host without a Host node (`$include_hostids`)
 		if ($node_ids !== null && $include) {

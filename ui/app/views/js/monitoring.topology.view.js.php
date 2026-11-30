@@ -180,7 +180,7 @@ const view = new class {
 			this.writeFilterToUrl();
 			await this.loadDevices({reset_layout: true, select_focus: true});
 		}));
-		// Reset (the former "Show all"): clears the selection and the switches and shows every node (Depth 1 as the page starts)
+		// Reset (2.117): clears the selection and the switches; with no host group and no focus host the view is empty again (the hint), Depth 1 as the page starts
 		document.getElementById('topology-filter-clear').addEventListener('click', () => this.guard(async () => {
 			jQuery('#groupids_').multiSelect('clean');
 			jQuery('#hostid').multiSelect('clean');
@@ -360,7 +360,7 @@ const view = new class {
 	// a selected host overrides the group selection (same precedence as the community
 	// network_topology module's own filter).
 	// topology-1-model.md §12.1 "View scope": the Hosts of the selected groups and the focus host are the start nodes, together; Depth empty = no limit.
-	// Nothing selected: no scope parameters, every node.
+	// Nothing selected: no scope parameters, the endpoint answers with no node (2.117, the empty start).
 	// §12.1 "Page header" (2.98): the filter of the graph is in the URL (the same names as the page reads at its load), so that Back from the last run view returns to the graph
 	// with its filter. The entry of the history is replaced, not added: Apply is no step of the history.
 	writeFilterToUrl() {
@@ -403,6 +403,23 @@ const view = new class {
 		return query;
 	}
 
+	// The graph area says what it is not drawing (model §12.1 "View scope", 2.117): `view_state` of the answer of topology.devices.get; `ok` hides the message.
+	// The texts are fixed here (translated); the only value from the server that is shown is a number (escaped as text).
+	showGraphState(view_state) {
+		const element = document.getElementById('topology-graph-state');
+		const state = view_state?.state ?? 'ok';
+		const texts = {
+			hint: <?= json_encode(_('Choose a focus host or a host group, or find a device.')) ?>
+		};
+		if (state === 'ok' || texts[state] === undefined) {
+			element.hidden = true;
+			element.textContent = '';
+			return;
+		}
+		element.textContent = texts[state];
+		element.hidden = false;
+	}
+
 	async loadDevices(options = {}) {
 		this.busy++;
 		try {
@@ -416,7 +433,8 @@ const view = new class {
 
 	async loadDevicesRun({reselect_edge = null, reselect_device = null, reset_layout = false, select_focus = false} = {}) {
 		const query = this.filterQuery();
-		const {devices = [], relations = [], contradictions = [], leaf_groups = [], junctions = []} = await this.request(`topology.devices.get${query}`);
+		const {devices = [], relations = [], contradictions = [], leaf_groups = [], junctions = [], view_state = {state: 'ok'}} = await this.request(`topology.devices.get${query}`);
+		this.showGraphState(view_state);
 		this.contradictions = contradictions;
 		this.leaf_groups = leaf_groups;
 		this.junctions = junctions;       // the Junction projections (§12.6): a UI projection, nothing is stored

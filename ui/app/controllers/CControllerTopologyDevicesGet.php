@@ -27,7 +27,7 @@ class CControllerTopologyDevicesGet extends CController {
 		$hops = $this->hasInput('hops') ? min(6, max(1, (int) $this->getInput('hops'))) : null;
 
 		$this->setResponse(new CControllerResponseData(['main_block' => json_encode(
-			CTopologyPrototype::getView($groupids, $hostid, $hops, (int) $this->getInput('duplicates', 0) === 1, $this->getInput('include', []), $this->getInput('include_hostids', [])),
+			CTopologyPrototype::getGraph($groupids, $hostid, $hops, (int) $this->getInput('duplicates', 0) === 1, $this->getInput('include', []), $this->getInput('include_hostids', [])),
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
 		)]));
 	}

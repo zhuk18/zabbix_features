@@ -41,6 +41,8 @@ $page_styles = '
 .topology-node.device rect{fill:#f3f4f6;stroke:#697386;stroke-width:2;stroke-dasharray:6 4}
 .topology-node.host rect{fill:#fff;stroke:#1f2937;stroke-width:2}
 .topology-node.proxy rect{fill:#fff;stroke:#1f2937;stroke-width:2}
+.topology-graph-state{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2;max-width:560px;padding:12px 20px;text-align:center;font-size:14px;color:#4f5b6b;background:rgba(255,255,255,.92);border-radius:6px}
+.topology-graph-state[hidden]{display:none}
 .topology-find{position:absolute;left:48px;top:8px;z-index:3;width:300px}
 .topology-find-input{width:100%}
 .topology-find-results{margin-top:2px;max-height:60vh;overflow:auto;font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
@@ -245,6 +247,8 @@ $html_page
 					(new CDiv())->setId('topology-find-results')->addClass('topology-find-results')->setAttribute('hidden', 'hidden')->setAttribute('role', 'listbox')
 				]))->setId('topology-find')->addClass('topology-find'),
 				(new CTag('svg', true))->setId('topology-canvas'),
+				// 2.117 (model §12.1 "View scope"): the empty start asks for a filter; 2.136 and 2.137 say why nothing is drawn (the page sets the text from `view_state` of the answer)
+				(new CDiv())->setId('topology-graph-state')->addClass('topology-graph-state')->setAttribute('hidden', 'hidden')->setAttribute('role', 'status'),
 				(new CDiv([
 					(new CButton('topology-panel-toggle', '»'))
 						->addClass(ZBX_STYLE_BTN_ALT)
