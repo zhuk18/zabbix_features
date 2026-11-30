@@ -1064,14 +1064,16 @@ const view = new class {
 		const device = node.type === 'device' ? node : node.device;
 		const id = value => encodeURIComponent(value);
 		// Problems: a Host only (Zabbix has no clean "this problem belongs to this proxy" semantics, so a Proxy never shows them), read live
-		const [problems, groups, addresses, , context] = await Promise.all([
+		const [problems, ports_answer, addresses, , context] = await Promise.all([
 			node.type === 'host' ? this.request(`topology.problems.get&id=${id(node.id)}`).then(answer => answer.problems) : null,
-			device ? this.request(`topology.ports.get&id=${id(device.id)}`).then(answer => answer.groups) : null,
+			device ? this.request(`topology.ports.get&id=${id(device.id)}`) : null,
 			device ? this.request(`topology.addresses.get&id=${id(device.id)}`) : null,
 			device ? this.mergeNeighbors(device) : null,
 			// 2.138: the superseded links of the node, drawn faded while it is selected
 			device ? this.request(`topology.links.superseded&id=${id(node.id)}`) : null
 		]);
+		const groups = ports_answer?.groups ?? null;
+		const replaced = ports_answer?.replaced ?? [];      // 2.138: the Replaced links of the panel (§12.5)
 		// the near side of the load of the links comes from ports.get, the far side from neighbors.get (§4.8, 2.88)
 		if (device && groups) {
 			TopologyGraph.applyNearLoads(this.links, Object.values(groups).flat(), device.id);
@@ -1086,7 +1088,7 @@ const view = new class {
 			return;
 		}
 		this.selected_node = node;
-		this.showNodePanel(node, {device, problems, groups, addresses});
+		this.showNodePanel(node, {device, problems, groups, addresses, replaced});
 		this.registerPanel('node:' + node.id, node.label ?? node.name, () => this.selectNode(this.nodes.get(String(node.id)) ?? node), {kind: 'node', id: String(node.id)});
 	}
 
@@ -1881,20 +1883,7 @@ const view = new class {
 				alias: port.alias ?? null, remote_alias: port.remote_alias ?? null, speed_mismatch: port.speed_mismatch ?? null
 			};
 		});
-		const known = new Set(entries.map(entry => String(entry.edge_id)));
-		this.links.filter(link => link.type === 'physical_link' && link.superseded_at && (link.source === own || link.target === own)
-				&& link.edge_id !== null && !known.has(String(link.edge_id))).forEach(link => {
-			const near = link.source === own;
-			const far = this.nodes.get(near ? link.target : link.source);
-			entries.push({
-				port_id: near ? link.source_port_id : link.target_port_id, edge_id: link.edge_id, port: near ? link.source_port : link.target_port, remote_port: near ? link.target_port : link.source_port,
-				remote_device_id: near ? link.target : link.source, connected_to: far?.label ?? far?.name ?? null, status: near ? link.source_status : link.target_status,
-				source: link.discovered_via === 'manual' ? 'Manual' : 'LLDP', source_text: this.sourceText(link.discovered_via === 'manual' ? 'manual' : link.discovery_source ?? 'lldp'),
-				load: null, stale: true, last_seen: link.last_seen_port ?? null, superseded_at: link.superseded_at, lag_id: near ? link.source_lag_id : link.target_lag_id,
-				lag: near ? link.source_lag : link.target_lag, remote_lag_id: near ? link.target_lag_id : link.source_lag_id, remote_lag: near ? link.target_lag : link.source_lag,
-				device_link_id: null, linked_port_id: null, severity: link.severity ?? null, color: link.color ?? null
-			});
-		});
+		// 2.138 (§12.5): a superseded link has no row here; it is in the folded group Replaced links (buildReplacedSection)
 
 		return entries;
 	}
@@ -1991,6 +1980,25 @@ const view = new class {
 		return `<details class="topology-section topology-links" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Links')) ?>)} (${count})</summary>${body}</details>`;
 	}
 
+	// 2.138 (§12.5 "Replaced links"; FR-C V-14): below the port groups, folded; one row for each superseded link of the Device: the old neighbor, both ports, "replaced at <time>" and the link that
+	// replaced it on the port. Not shown when empty. The neighbor is selected on the graph when it is in the view (the context of the node brings it).
+	buildReplacedSection(rows) {
+		if (!rows || !rows.length) {
+			return '';
+		}
+		const esc = value => this.escape(value);
+		const body = rows.map(row => {
+			const node = this.nodeOfDevice(row.neighbor_id);
+			const ports = `${esc(row.port ?? '?')} ↔ ${esc(row.remote_port ?? '?')}`;
+			const when = `${<?= json_encode(_('replaced at')) ?>} ${new Date(Number(row.superseded_at) * 1000).toLocaleString()}`;
+			const by = row.replaced_by
+				? `${<?= json_encode(_('by a link to')) ?>} ${row.replaced_by.neighbor ?? '?'}${row.replaced_by.port ? ' (' + row.replaced_by.port + ')' : ''}` : null;
+			return this.linkRowHtml({edges: String(row.edge_id), cls: 'topology-replaced-row', neighbor_text: row.neighbor, neighbor_node_id: node?.id ?? null,
+				line2: [`<span class="topology-link-ports">${ports}</span>`, `<span class="topology-link-mark">${esc(when)}</span>`, by !== null ? `<span class="topology-link-source">${esc(by)}</span>` : null]});
+		}).join('');
+		return `<details class="topology-section topology-replaced"><summary>${esc(<?= json_encode(_('Replaced links')) ?>)} (${rows.length})</summary><table class="topology-links-table"><tbody>${body}</tbody></table></details>`;
+	}
+
 	buildIdentitySection(node, device, addresses, open) {
 		const esc = value => this.escape(value);
 		// task 117 section 8: Copy is the standard copy icon button of the frontend (the icon font), not a text button
@@ -2070,7 +2078,7 @@ const view = new class {
 		return `<a class="problem-icon-link topology-problem-counters" href="zabbix.php?action=problem.view&hostids%5B%5D=${encodeURIComponent(node.hostid)}&filter_set=1">${items}</a>`;
 	}
 
-	showNodePanel(node, {device, problems, groups, addresses}) {
+	showNodePanel(node, {device, problems, groups, addresses, replaced = []}) {
 		const G = TopologyGraph;
 		this.hideDetailsTitle();
 		this.panel_device = device;      // the menus of a manual port (Bind to interface) need to know whether the Device is associated with a host
@@ -2081,7 +2089,7 @@ const view = new class {
 				return this.buildLinksSection(rows, section.open);
 			}
 			if (section.id === 'ports') {
-				return this.buildPortGroups(groups ?? {}, section.open);
+				return this.buildPortGroups(groups ?? {}, section.open) + this.buildReplacedSection(replaced);
 			}
 			return this.buildIdentitySection(node, device, addresses, section.open);
 		}).join('');

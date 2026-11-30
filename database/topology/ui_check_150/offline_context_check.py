@@ -15,7 +15,7 @@ dump = os.path.join(RV.S, 'ctx-dump.json')
 open(dump, 'w').write(json.dumps(data['graph']))
 page = RV.build('ctx', RV.REPO + '/ui/app/views/js/monitoring.topology.view.js.php', RV.REPO + '/ui/app/views/monitoring.topology.graph.php', dump)
 html = open(page).read()
-routes = {'topology.links.superseded': data['superseded'], 'topology.ports.get': {'groups': {}}, 'topology.neighbors.get': {'neighbors': []}, 'topology.addresses.get': {'addresses': []},
+routes = {'topology.links.superseded': data['superseded'], 'topology.ports.get': data['ports'], 'topology.neighbors.get': {'neighbors': []}, 'topology.addresses.get': {'addresses': []},
           'topology.problems.get': {'problems': []}}
 html = html.replace("const payload = action === 'topology.devices.get' ? DUMP : (action === 'topology.ingest.status' ? {status: 'idle'} : {});",
                     "const ROUTES = %s; const payload = action === 'topology.devices.get' ? DUMP : (action === 'topology.ingest.status' ? {status: 'idle'} : (ROUTES[action] ?? {}));" % json.dumps(routes))
@@ -29,6 +29,7 @@ check_js = '''
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const out = {};
   try {
+    const SUPERSEDED_EDGES = %s;
     for (let i = 0; i < 400 && !view.first_load_done; i++) { await sleep(50); }
     const state = () => ({
       superseded_links: view.links.filter(link => link.superseded_at).length,
@@ -45,13 +46,23 @@ check_js = '''
     await view.selectNode(host);
     await sleep(300);
     out.selected = state();
+    const panel = view.details;
+    out.panel = {
+      replaced_rows: panel.querySelectorAll('.topology-replaced-row').length,
+      replaced_summary: panel.querySelector('.topology-replaced > summary')?.textContent ?? null,
+      replaced_open: panel.querySelector('.topology-replaced')?.hasAttribute('open') ?? null,
+      replaced_text: panel.querySelector('.topology-replaced-row')?.textContent ?? null,
+      links_rows: panel.querySelectorAll('.topology-links .topology-link-row').length,
+      links_with_old: [...panel.querySelectorAll('.topology-links .topology-link-row')].filter(row => (row.dataset.edges ?? '').split(',').some(id => SUPERSEDED_EDGES.includes(id))).length,
+      after_ports: (panel.querySelector('.topology-ports')?.compareDocumentPosition(panel.querySelector('.topology-replaced') ?? panel) & Node.DOCUMENT_POSITION_FOLLOWING) ? true : false
+    };
     view.clearSelection();
     await sleep(300);
     out.after = state();
   } catch (error) { out.error = String(error && error.stack || error); }
   document.getElementById('check-result').textContent = JSON.stringify(out);
 })();
-</script>''' % json.dumps(data['hostid'])
+</script>''' % (json.dumps([str(r['edge_id']) for r in data['ports']['replaced']]), json.dumps(data['hostid']))
 html = html.replace('</body>', check_js + '</body>')
 open(page, 'w').write(html)
 run = subprocess.run(['google-chrome', '--headless=new', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=30000', '--dump-dom', 'file://' + page], capture_output=True, text=True, timeout=120)
@@ -72,7 +83,10 @@ if 'error' not in r:
     check(r['selected']['context_links'] >= 1 and r['selected']['superseded_links'] >= 1, 'selected: the superseded link is in the data of the view (context)', r['selected'])
     check(bool(old) and set(old) <= set(r['selected']['drawn']), 'selected: the node at the other end is drawn (as context)', [old, r['selected']['drawn']])
     check(r['before']['drawn_superseded'] == 0 and r['selected']['drawn_superseded'] >= 1 and r['after']['drawn_superseded'] == 0, 'the superseded line is drawn (view.drawn_links) only while the node is selected', [r['before']['drawn_superseded'], r['selected']['drawn_superseded'], r['after']['drawn_superseded']])
-    check(r['after']['superseded_links'] == 0 and r['after']['context_links'] == 0 and not r['after']['context_nodes'] and not (set(old) & set(r['after']['drawn'])), 'selection ended: the line and the node are gone', r['after'])
+    check(r['panel']['replaced_rows'] == len(data['ports']['replaced']) >= 1 and r['panel']['replaced_open'] is False and 'Replaced links (%d)' % len(data['ports']['replaced']) in (r['panel']['replaced_summary'] or ''), 'part 3: the panel has the folded group Replaced links with one row for each superseded link', r['panel'])
+    check('replaced at' in (r['panel']['replaced_text'] or '') and 'NA12501003431' in (r['panel']['replaced_text'] or ''), 'part 3: the row has the old neighbor and "replaced at <time>"', r['panel']['replaced_text'])
+    check(r['panel']['links_with_old'] == 0 and r['panel']['after_ports'], 'part 3: the Links section has no superseded row, and the group is below the port groups', r['panel'])
+check(r['after']['superseded_links'] == 0 and r['after']['context_links'] == 0 and not r['after']['context_nodes'] and not (set(old) & set(r['after']['drawn'])), 'selection ended: the line and the node are gone', r['after'])
 print(json.dumps(r.get('debug')))
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)

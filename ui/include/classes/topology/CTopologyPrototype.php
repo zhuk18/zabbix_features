@@ -1903,6 +1903,78 @@ class CTopologyPrototype {
 	}
 
 	/**
+	 * The Replaced links of a node panel (model 2.138 §12.5; FR-C V-5 item 3, V-14): one row for each superseded link of the Device, newest first: the old neighbor, both ports, `superseded_at` and the
+	 * link that replaced it on the port (the active link of the same local port: its neighbor and port), null when nothing did. Read with the ports of the panel, as the Links section.
+	 *
+	 * @return array  list of ['edge_id', 'neighbor_id', 'neighbor' (label), 'port', 'remote_port' (null at device level), 'superseded_at', 'discovered_via', 'replaced_by' => [...]|null]
+	 */
+	public static function getReplacedLinks(string $deviceid): array {
+		$rows = [];
+		$result = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
+			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
+			' LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
+			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.TopologyJson::exists('link.attrs', '$.superseded_at').
+			' AND (src_port.device_id='.zbx_dbstr($deviceid).' OR dst_port.device_id='.zbx_dbstr($deviceid).' OR (link.type='.zbx_dbstr('device_link').' AND link.dst_id='.zbx_dbstr($deviceid).'))');
+		while ($row = DBfetch($result, false)) {
+			$rows[] = $row;
+		}
+		if (!$rows) {
+			return [];
+		}
+		// the near and the far end of each link, from the Device of the panel
+		$ends = [];
+		foreach ($rows as $row) {
+			$near_is_src = (string) $row['device_a'] === $deviceid;
+			$ends[$row['id']] = [
+				'near_port' => $near_is_src ? (string) $row['src_id'] : ($row['type'] === 'physical_link' ? (string) $row['dst_id'] : null),
+				'far_port' => $row['type'] === 'physical_link' ? ($near_is_src ? (string) $row['dst_id'] : (string) $row['src_id']) : null,
+				'far_device' => $row['type'] === 'physical_link' ? (string) ($near_is_src ? $row['device_b'] : $row['device_a']) : (string) ($near_is_src ? $row['dst_id'] : $row['device_a'])
+			];
+		}
+		// the active links on the same local ports: what replaced the superseded ones
+		$near_ports = array_values(array_filter(array_column($ends, 'near_port')));
+		$active = [];      // local port id => ['edge_id', 'far_port', 'far_device']
+		if ($near_ports) {
+			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
+				' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
+				' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.TopologyJson::missing('link.attrs', '$.superseded_at').
+				' AND ('.dbConditionId('link.src_id', $near_ports).' OR (link.type='.zbx_dbstr('physical_link').' AND '.dbConditionId('link.dst_id', $near_ports).'))');
+			while ($link = DBfetch($cursor, false)) {
+				$near = in_array((string) $link['src_id'], $near_ports, true) ? (string) $link['src_id'] : (string) $link['dst_id'];
+				$far_is_dst = $near === (string) $link['src_id'];
+				$active[$near] ??= ['edge_id' => (string) $link['id'], 'far_port' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['dst_id'] : $link['src_id']) : null,
+					'far_device' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['device_b'] : $link['device_a']) : (string) $link['dst_id']];
+			}
+		}
+		$port_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'near_port'), array_column($ends, 'far_port'), array_column($active, 'far_port')))));
+		$ports = $port_ids ? self::getPortDetails($port_ids) : [];
+		$device_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'far_device'), array_column($active, 'far_device')))));
+		$labels = [];
+		if ($device_ids) {
+			$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.dbConditionId('id', $device_ids));
+			while ($device = DBfetch($cursor, false)) {
+				$attrs = self::attrs($device);
+				$labels[(string) $device['id']] = self::nodeLabel('device', null, $attrs['sysname'] ?? null, $attrs['chassis_id'] ?? null, $attrs['mgmt_ip'] ?? null);
+			}
+		}
+		$out = [];
+		foreach ($rows as $row) {
+			$end = $ends[$row['id']];
+			$link_attrs = self::attrs($row);
+			$replacement = $end['near_port'] !== null ? ($active[$end['near_port']] ?? null) : null;
+			$out[] = ['edge_id' => (string) $row['id'], 'neighbor_id' => $end['far_device'], 'neighbor' => $labels[$end['far_device']] ?? '?',
+				'port' => $end['near_port'] !== null ? ($ports[$end['near_port']]['name'] ?? null) : null,
+				'remote_port' => $end['far_port'] !== null ? ($ports[$end['far_port']]['name'] ?? null) : null,
+				'superseded_at' => (int) self::supersededAt($link_attrs), 'discovered_via' => ($link_attrs['discovered_via'] ?? 'lldp') === 'manual' ? 'manual' : 'lldp',
+				'replaced_by' => $replacement === null ? null : ['edge_id' => $replacement['edge_id'], 'neighbor_id' => $replacement['far_device'], 'neighbor' => $labels[$replacement['far_device']] ?? '?',
+					'port' => $replacement['far_port'] !== null ? ($ports[$replacement['far_port']]['name'] ?? null) : null]];
+		}
+		usort($out, static fn (array $a, array $b): int => $b['superseded_at'] <=> $a['superseded_at'] ?: (int) $b['edge_id'] <=> (int) $a['edge_id']);
+
+		return $out;
+	}
+
+	/**
 	 * The port table of a Device (topology-1-model.md §11 /ports, §12.5 "Port table groups"): each port in exactly one group, by the first rule that is true:
 	 * connected (an end of a physical_link or device_link that is not superseded; stale counts), lag, mgmt, virtual (by if_type), mac_only (learned_macs not
 	 * empty or learned_mac_count set), no_neighbor (all other ports). oper_status / admin_status are columns, not groups. Groups in this order; an empty

@@ -652,4 +652,20 @@ $before = $state_rows = (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges');
 call(CControllerTopologySupersededGet::class, ['id' => (string) $host_node]);
 check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges') === $before, 'the read writes nothing');
 
+// ============================================================================================================
+echo "\n=== 7: Replaced links in the panel of a node (model 2.138 §12.5; FR-C V-14): read with the ports of the Device ===\n";
+$reporter = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type = 'device' AND represented_by_node_id = ?", [$host_node]);
+$p = call(CControllerTopologyPortsGet::class, ['id' => (string) $reporter]);
+check(is_array($p) && isset($p['groups']) && isset($p['replaced']), 'topology.ports.get answers with the groups and the Replaced links', array_keys((array) $p));
+check(count($p['replaced']) === 1, 'one row for the one superseded link of the Device', $p['replaced']);
+$row = $p['replaced'][0];
+check($row['neighbor'] === 'x-old' && $row['port'] === 'Gi0/1' && $row['remote_port'] === 'Eth1' && (int) $row['superseded_at'] > 0 && (string) $row['neighbor_id'] === (string) $old, 'the old neighbor, both ports, replaced at', $row);
+check(is_array($row['replaced_by']) && $row['replaced_by']['neighbor'] === 'y-new' && $row['replaced_by']['port'] === 'Eth1' && (string) $row['replaced_by']['neighbor_id'] === (string) $new, 'and the link that replaced it on the port: the new neighbor and its port', $row['replaced_by']);
+$connected = $p['groups']['connected'] ?? [];
+check(count($connected) === 2 && !in_array((string) $row['edge_id'], array_map('strval', array_column($connected, 'edge_id')), true), 'the Links (connected) have the two active links and no superseded row', array_column($connected, 'edge_id'));
+$p2 = call(CControllerTopologyPortsGet::class, ['id' => (string) $b]);
+check($p2['replaced'] === [], 'a Device with no superseded link has no Replaced links (not shown when empty)', $p2['replaced']);
+$p3 = call(CControllerTopologyPortsGet::class, ['id' => (string) $old]);
+check(count($p3['replaced']) === 1 && $p3['replaced'][0]['neighbor'] === 'Switch R' && $p3['replaced'][0]['replaced_by'] === null, 'seen from the old neighbor: the reporter is the old neighbor of the row, and nothing replaced the link on its port', $p3['replaced']);
+
 echo "\nAll graph endpoint checks passed ({$checks}).\n";
