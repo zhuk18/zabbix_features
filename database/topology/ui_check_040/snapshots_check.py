@@ -149,7 +149,8 @@ try:
 
     print('=== the page ===')
     js("location.href = 'zabbix.php?action=topology.view&view=lastrun&filter_snapshot_state=old'")
-    P.until(js, "document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length > 0", 'the list of the snapshots is shown')
+    # the wait names the new URL: on the page that is being left the list is there too (task 151: the table was read during the navigation, a flake)
+    P.until(js, "document.readyState === 'complete' && location.search.includes('filter_snapshot_state=old') && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length > 0", 'the list of the snapshots is shown')
     table = js("""(() => { const t = document.getElementById('topology-snapshot-list'); return {head: Array.from(t.querySelectorAll('thead th')).map(e => e.textContent.trim()),
         rows: Array.from(t.querySelectorAll('tbody tr')).map(r => Array.from(r.children).map(c => c.textContent.trim())), links: Array.from(document.querySelectorAll('h4')).map(h => h.textContent.trim())}; })()""")
     check(table['head'] == ['Host', 'Rule', 'Topology type', 'State', 'Snapshot time', 'Valid rows', 'Allowed age', 'Value not used'] and 'Snapshots' in table['links'], 'the section "Snapshots" has its columns', table['head'])
