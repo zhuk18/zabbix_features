@@ -724,10 +724,16 @@ const view = new class {
 		const parts = [`<h3>${this.escape(<?= json_encode(_('Manual link')) ?>)}</h3>`,
 			`<p>${this.escape(<?= json_encode(_('Manual link, created')) ?>)} ${this.escape(this.formatDate(entry.created_at))}.</p>`];
 		const unacknowledged = entry.shadows.filter(shadow => !shadow.acknowledged);
+		// 2.145 (D42): after Accept discovery the link stays until the next run, drawn as accepted; its hidden neighbors and ghost lines are drawn as before; it has no Accept discovery and no Keep manual
+		const accepted = entry.accepted_at !== null && entry.accepted_at !== undefined;
+		if (accepted) {
+			parts.push(`<p><strong>${this.escape(<?= json_encode(_('Replaced at the next run')) ?>)}</strong> — ${this.escape(<?= json_encode(_('discovery accepted by')) ?>)} ` +
+				`${this.escape(entry.accepted_by ?? '')} ${this.escape(<?= json_encode(_('on')) ?>)} ${this.escape(this.formatDate(entry.accepted_at))}.</p>`);
+		}
 		if (unacknowledged.length) {
 			parts.push(`<p><strong>${this.escape(<?= json_encode(_('Contradicted by discovery')) ?>)}</strong></p><ul>`);
 			unacknowledged.forEach(shadow => {
-				const buttons = shadow.hidden_device_id === null
+				const buttons = accepted ? '' : shadow.hidden_device_id === null
 					? `<em>${this.escape(<?= json_encode(_('unknown device: it cannot be acknowledged')) ?>)}</em> `
 					: `<button type="button" class="btn-alt" data-topology-manual="keep" data-edge="${edge}" ` +
 						`data-device="${this.escape(shadow.hidden_device_id)}">${this.escape(<?= json_encode(_('Keep manual')) ?>)}</button> `;
@@ -735,8 +741,8 @@ const view = new class {
 					`${shadow.remote_port ? ' (' + this.escape(shadow.remote_port) + ')' : ''}, ` +
 					`${this.escape(<?= json_encode(_('reported by')) ?>)} ${this.escape(shadow.reporter.name)}, ` +
 					`${this.escape(<?= json_encode(_('since')) ?>)} ${this.escape(this.formatDate(shadow.first_seen))}<br>${buttons}` +
-					`<button type="button" class="btn-alt" data-topology-manual="accept" data-edge="${edge}">` +
-					`${this.escape(<?= json_encode(_('Accept discovery')) ?>)}</button></li>`);
+					(accepted ? '' : `<button type="button" class="btn-alt" data-topology-manual="accept" data-edge="${edge}">` +
+					`${this.escape(<?= json_encode(_('Accept discovery')) ?>)}</button>`) + '</li>');
 			});
 			parts.push('</ul>');
 		}
@@ -797,45 +803,24 @@ const view = new class {
 			await this.loadDevices({reselect_edge: edge_id});
 		}
 		else if (action === 'accept') {
-			if (!confirm(<?= json_encode(_('Delete this manual link and let discovery take the port?')) ?>)) {
+			if (!confirm(<?= json_encode(_('Let discovery take the port? The manual link is replaced at the next run.')) ?>)) {
 				return;
 			}
 			const answer = await post('topology.manual.accept', {edge_id});
-			// The server deleted the manual link and ran a partial run of the reporters in the same request (model §9.6, FR-C O-3): the graph shows the result at once.
+			// The server marked the manual link as accepted and requested a run (model §9.6 2.145, FR-C O-3): nothing is deleted until the run; the graph shows the link as accepted.
 			await this.showAcceptResult(answer);
 		}
 	}
 
-	// FR-C O-3: after Accept discovery the graph is loaded again (the manual link, its badge and its ghost lines are gone; the new or the revived link is drawn and selected), and a
-	// result `none` is told in a message with its reason and "A run is requested" (the full run that the server requested decides what the partial run could not).
+	// FR-C O-3 (2.145): after Accept discovery the graph is loaded again: the manual link is drawn as accepted ("Replaced at the next run") with its hidden neighbors and ghost lines, and the message
+	// says that a run is requested; the run deletes the link and applies the rules.
 	async showAcceptResult(answer) {
-		const results = answer?.result ?? [];
-		const reason_text = {
-			ambiguous: <?= json_encode(_('several neighbors on the port')) ?>,
-			conflict: <?= json_encode(_('the far port has another link')) ?>,
-			port_limit: <?= json_encode(_('the port has more neighbors than the limit')) ?>,
-			local_port_unresolved: <?= json_encode(_('the local port is not known')) ?>,
-			partial_run_failed: <?= json_encode(_('the reconciliation of the reporters failed')) ?>
-		};
-		const made = results.map(result => result.newlinkid).filter(id => id !== null && id !== undefined);
-		await this.loadDevices({reselect_edge: made.length ? made[0] : null});
-		const lines = [];
-		results.forEach(result => (result.links ?? []).filter(link => link.status === 'none').forEach(link => {
-			const why = reason_text[link.reason] ?? link.reason ?? '';
-			const blocking = link.blocking_linkid ? ` (${<?= json_encode(_('link')) ?>} ${link.blocking_linkid})` : '';
-			lines.push(`${link.hidden_name ?? ''}: ${why}${blocking}`.trim());
-		}));
-		if (answer?.partial_run && answer.partial_run.ok === false && answer.partial_run.error) {
-			lines.push(answer.partial_run.error);
-		}
+		await this.loadDevices({reselect_edge: (answer?.linkids ?? [])[0] ?? null});
 		if (answer?.run) {
 			this.requested_here = true;
-			lines.push(<?= json_encode(_('A run is requested.')) ?>);
 			this.pollIngestStatus();
 		}
-		if (lines.length) {
-			alert(lines.join('\n'));
-		}
+		alert(<?= json_encode(_('A run is requested. The manual link is replaced at the next run.')) ?>);
 	}
 
 	// Duplicate candidates of a Device (topology-1-model.md §6.7.5, "Side panels"): every value shown comes from the network or from
@@ -1752,6 +1737,9 @@ const view = new class {
 		const link = entry.link ?? null;
 		if (entry.ghost) {
 			item(<?= json_encode(_('Link details')) ?>, () => entry.open());
+			if (entry.ghost.entry.accepted_at !== null && entry.ghost.entry.accepted_at !== undefined) {
+				return items;      // 2.145: an accepted manual link has no Accept discovery and no Keep manual
+			}
 			if (entry.ghost.shadow.hidden_device_id !== null) {
 				item(<?= json_encode(_('Keep manual')) ?>, () => this.guard(() => this.manualAction('keep', entry.ghost.entry.edge_id, entry.ghost.shadow.hidden_device_id)));
 			}
@@ -3491,6 +3479,10 @@ const view = new class {
 				if (link.type === 'device_link') {
 					return '1 4';
 				}
+				// 2.145 (D42): an accepted manual link ("Replaced at the next run") is dashed finer than a manual link
+				if (link.accepted_at !== null && link.accepted_at !== undefined) {
+					return '2 2';
+				}
 				return (['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
 			})
 			// staleness (§12.3): a third independent channel; never collapse it into the dash pattern or the colour
@@ -3519,6 +3511,9 @@ const view = new class {
 				}
 				if (link.severity !== null && link.severity !== undefined) {
 					marks.push(`${<?= json_encode(_('Severity')) ?>}: ${link.severity_name}.`);
+				}
+				if (link.accepted_at !== null && link.accepted_at !== undefined) {
+					marks.unshift(<?= json_encode(_('Replaced at the next run')) ?>);      // 2.145 (D42): the tooltip of an accepted manual link
 				}
 				const source = link.discovered_via === 'manual' ? <?= json_encode(_('manual')) ?> : this.sourceText(link.discovery_source || 'lldp');
 				const near_load = TopologyGraph.loadText(link.source_load ?? link.target_load, {in: <?= json_encode(_('in')) ?>, out: <?= json_encode(_('out')) ?>});

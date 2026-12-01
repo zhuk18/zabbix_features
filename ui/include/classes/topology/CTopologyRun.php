@@ -124,7 +124,7 @@ class CTopologyRun {
 		return false;
 	}
 
-	/** The owner token of the lock this request holds (null: none): the partial run of an action runs under it (`ingest.php --lock-owner`). */
+	/** The owner token of the lock this request holds (null: none): an action that changes the topology runs under it (CTopologyRun::guard). */
 	public static function owner(): ?string {
 		return self::$held;
 	}

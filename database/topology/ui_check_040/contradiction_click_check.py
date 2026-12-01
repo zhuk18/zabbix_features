@@ -4,8 +4,8 @@ the "!" badge alone, with no data); this check has no injected state.
 
 On R1, as an operator would: a manual link M from the port of a discovered link L to a free port (the page's own endpoint topology.ports.link), then one run of ingest (the CLI, as the server does it): discovery
 contradicts M, L is superseded, the neighbor is hidden. The page shows the "!" badge on the line of M and the "!" badge on the hidden neighbor; a real click on the line badge opens the menu of the ghost line; a real
-click on "Keep manual" acknowledges the neighbor (both badges go); "Revoke" (the panel's action, by the endpoint) brings it back; a real click on "Accept discovery" deletes M and the partial run of the request lets discovery take
-the port at once (task 142: L is active again, M is gone, no run is requested). M is removed in a `finally` when it is still there. Needs R1, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome. Exit code 1 when a check fails."""
+click on "Keep manual" acknowledges the neighbor (both badges go); "Revoke" (the panel's action, by the endpoint) brings it back; a real click on "Accept discovery" marks M as accepted and requests a run (task 158, D42: nothing is deleted in the request; M is drawn as accepted, "Replaced at the next run"); the next run deletes M lets discovery take
+the port (L is active again with its old id). M is removed in a `finally` when it is still there. Needs R1, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome. Exit code 1 when a check fails."""
 import json, os, re, subprocess, sys, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -171,37 +171,36 @@ try:
         check(c['line'] >= 1 and c['hidden'] >= 1, 'after Revoke both badges are back', c)
         line_menu(ws, js)
         panel_button(ws, js, 'accept')
-        P.until(js, "document.querySelectorAll('#topology-canvas g.topology-contradiction-badge').length === 0 && !document.querySelector('.menu-popup')", 'the page has reloaded after Accept discovery (no badge)', 240)
-        said = js('window.__alerts')      # task 142 (model §9.6 2.131, FR-C O-3): Accept discovery runs a partial run in the request; the old link comes back at once, so there is nothing to tell (no alert, no run is requested)
-        check(said == [], 'the page tells nothing to confirm: the link is back, no run is requested (no alert)', said)
-        shown = js("(() => { const l = (typeof view !== 'undefined' ? Array.from(view.links) : []).find(l => String(l.edge_id) === '%s'); return l ? {edge_id: l.edge_id, stale: !!l.stale, superseded: !!l.superseded} : null; })()" % l_id)
-        check(shown is not None and not shown['superseded'], 'the revived link L (the old edge id) is in the graph that the page loaded after the click, with no run in between', shown)
-    finally:
-        chrome.close()
-    gone = sql("select count(*) from topo_edges where id = %d" % manual)[0][0] == '0'
-    check(gone, 'Accept discovery deleted M')
-    req = sql("select requested_at from topo_run order by id desc limit 1")
-    check(bool(req) and int(req[0][0] or 0) == 0, 'Accept discovery requested no run (`revived`: the partial run decided)', req)
-    active = sql("select count(*) from topo_edges where id = %s and " % l_id + tj.missing('attrs', '$.superseded_at'))[0][0] == '1'
-    check(active, 'L is active again at once, with no CLI run (the partial run of the request did it)')
-    print('=== the message of a result `none` (FR-C O-3 item 2): the reason and "A run is requested" ===')
-    chrome, ws, js = open_view()
-    try:
-        # the answers of the server for a port with several neighbors and for a far port that has another link, given to the page code that shows them (the data of these two cases is not on R1;
-        # the server side of both is in discovery/test_accept_discovery.php)
-        js("window.__alerts = []")
-        js("""view.showAcceptResult({success: true, linkids: ['1'], result: [{linkid: '1', status: 'none', newlinkid: null, reason: 'ambiguous', blocking_linkid: null,
-              links: [{status: 'none', newlinkid: null, reason: 'ambiguous', blocking_linkid: null, hidden_device_id: '5', hidden_name: 'Printer1'}]},
-            {linkid: '2', status: 'none', newlinkid: null, reason: 'conflict', blocking_linkid: '77',
-              links: [{status: 'none', newlinkid: null, reason: 'conflict', blocking_linkid: '77', hidden_device_id: '6', hidden_name: 'Printer2'}]}],
-            run: {status: 'requested', requested_at: 1}, partial_run: {ok: true, seconds: 0.1, error: ''}})""")
-        P.until(js, "window.__alerts.length === 1", 'the page shows one message for the answer', 60)
+        # task 158 (D42, model 2.145 §9.6): Accept discovery marks M as accepted and requests a run; nothing is deleted and nothing runs in the request. The page tells it and draws M as accepted.
+        P.until(js, "window.__alerts && window.__alerts.length === 1", 'the page tells that a run is requested', 120)
         said = js('window.__alerts')[0]
-        check('Printer1' in said and 'several neighbors' in said and 'Printer2' in said and 'another link' in said and '77' in said and 'A run is requested' in said,
-              'the message names each neighbor with its reason, the blocking link, and says that a run is requested', said)
-        check(js("document.querySelectorAll('#topology-canvas g.topology-contradiction-badge').length") == 0, 'no badge is left on a deleted M')
+        check('A run is requested' in said and 'replaced at the next run' in said, 'the message says that a run is requested and that M is replaced at the next run', said)
+        P.idle(js)
+        e = entry(manual)
+        check(e is not None and e.get('accepted_at') and e.get('contradicted'), 'the entry of M says accepted, and it still lists the hidden neighbor (the ghost line stays until the run)', e)
+        c = counts(js)
+        check(c['line'] >= 1 and c['hidden'] >= 1, 'the badges of M and of the hidden neighbor are still drawn until the run', c)
+        menu = line_menu(ws, js)
+        check('Link details' in menu and 'Accept discovery' not in menu and 'Keep manual' not in menu, 'the menu of the accepted M has no Accept discovery and no Keep manual', menu)
+        real_click(ws, center(js, '.menu-popup-item', 'Link details'))
+        P.until(js, "document.body.innerText.includes('Replaced at the next run')", 'the panel of M says "Replaced at the next run"', 30)
+        check(js("!document.querySelector('button[data-topology-manual=\"accept\"]') && !document.querySelector('button[data-topology-manual=\"keep\"]')"), 'and has no Accept discovery and no Keep manual button')
+        shown = js("(() => { const l = (typeof view !== 'undefined' ? Array.from(view.links) : []).find(l => String(l.edge_id) === '%s'); return l ? {accepted_at: l.accepted_at} : null; })()" % manual)
+        check(shown is not None and shown['accepted_at'], 'the link M in the graph data of the page has accepted_at (drawn as accepted)', shown)
     finally:
         chrome.close()
+    still = sql("select count(*) from topo_edges where id = %d" % manual)[0][0] == '1'
+    check(still, 'Accept discovery deleted nothing: M is still there until the run')
+    req = sql("select requested_at from topo_run order by id desc limit 1")
+    check(bool(req) and int(req[0][0] or 0) > 0, 'Accept discovery requested a run', req)
+    print('=== the run: M is deleted at its start, L is active again with its old id ===')
+    ingest()
+    gone = sql("select count(*) from topo_edges where id = %d" % manual)[0][0] == '0'
+    check(gone, 'the run deleted M')
+    active = sql("select count(*) from topo_edges where id = %s and " % l_id + tj.missing('attrs', '$.superseded_at'))[0][0] == '1'
+    check(active, 'L is active again (the same edge id, revived)')
+    req = sql("select requested_at from topo_run order by id desc limit 1")
+    check(bool(req) and int(req[0][0] or 0) == 0, 'the run took the request', req)
     manual = 0
 finally:
     if manual and sql("select count(*) from topo_edges where id = %d" % manual)[0][0] != '0':

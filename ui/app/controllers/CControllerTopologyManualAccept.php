@@ -1,10 +1,9 @@
 <?php
 
 /**
- * POST topology.manual.accept — "accept discovery" for a manual link contradicted by discovery, or for several (`edge_ids`) in one call
- * (topology-1-model.md §9.6, 2.131; FR-C O-3): under the run lock the manual links are deleted and a partial run of the reporters of their ends
- * and of their hidden neighbors reconciles at once (CTopologyPrototype::acceptDiscoveryNow); the answer tells, for each manual link, `made`, `revived`
- * or `none` with the reason. With a `none` a full run is requested (the UI does not execute it, §6.1) and the answer has `run`. Was: delete and request a run.
+ * POST topology.manual.accept — "accept discovery" for a manual link contradicted by discovery, or for several (`edge_ids`) in one call (topology-1-model.md §9.6, 2.145; D42; FR-C O-3): under the run
+ * lock the manual links are marked as accepted and a full run is requested (CTopologyPrototype::acceptDiscovery); the answer is `{linkids, run: {status, requested_at}}`. The next full run deletes
+ * them and applies the rules. Was (2.131 to 2.144): the manual links were deleted and a partial run reconciled the reporters in the same request.
  */
 class CControllerTopologyManualAccept extends CController {
 	use CTopologyJsonInput;
@@ -29,7 +28,7 @@ class CControllerTopologyManualAccept extends CController {
 		}
 
 		try {
-			$answer = CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscoveryNow($edge_ids));
+			$answer = CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery($edge_ids));
 			$answer['success'] = true;
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode($answer)]));
 		}

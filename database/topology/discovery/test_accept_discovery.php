@@ -4,10 +4,10 @@
 declare(strict_types=1);
 
 /**
- * test_accept_discovery.php — task 142 part 3, topology-1-model.md §9.6 "Accept discovery" (2.131; FR-C O-3, O-14; API spec 0.8 §6.3): under the run lock the manual link M is deleted and ONE partial
- * run (§6.1 "Partial run") of the reporters of the ends of M and of its hidden neighbors reconciles at once; the answer per M is `made`, `revived` or `none` with the reason; with a `none` a full run is
- * requested. The partial run is the code of `ingest.php --zabbix-host` (a child process under the lock of the action). For each case the links after the action plus one full run equal the links after the
- * old way (delete M, then a full run).
+ * test_accept_discovery.php — task 158 (D42; topology-1-model.md 2.145 §9.6 "Accept discovery, release 1"; FR-C O-3, O-14; API spec 0.13 §6.3): release 1 has no partial run. Accept discovery marks the
+ * manual link M as accepted (`accepted_at`, `accepted_by` in its attrs, kept by ingest as `shadow_ack` is) and requests a full run; nothing is deleted and nothing runs in the request. The next full
+ * run deletes every accepted manual link at its start, before Observe, and then applies its rules: the discovered link is revived (same edge id) or made, or the observation says why there is none.
+ * For each case the links after the run equal the links after the old way (delete M, then a full run).
  *
  * The calls go through CTopologyPrototype and CTopologyRun, the code of the UI endpoint, on the database layer against the throwaway database; ingest.php runs against the same database.
  *
@@ -330,7 +330,7 @@ function link_state(PDO $pdo): array {
 
 /** The answer of the page action for one or several manual links, under the run lock as the controller does. */
 function accept(array $ids): array {
-	return CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscoveryNow(array_map('strval', $ids)));
+	return CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery(array_map('strval', $ids)));
 }
 
 /**
@@ -394,62 +394,96 @@ function scene(PDO $pdo, string $dsn, string $user, string $password, string $ki
 	throw new RuntimeException($kind);
 }
 
-$cases = ['revived' => 'revived', 'made' => 'made', 'ambiguous' => 'none', 'conflict' => 'none', 'third' => 'revived'];
-$answers = [];
 
-echo "\n=== 1. the answer per manual link, at once ===\n";
+function m_attrs(PDO $pdo, int $edge_id): ?array {
+	$raw = scalar($pdo, 'SELECT attrs FROM topo_edges WHERE id=?', [$edge_id]);
+	return $raw === false ? null : json_decode((string) $raw, true);
+}
+
+$cases = ['revived' => 'revived', 'made' => 'made', 'ambiguous' => 'none', 'conflict' => 'none', 'third' => 'revived'];
+
+echo "\n=== 1. the mark: Accept discovery deletes nothing, runs nothing, marks M and requests a run ===\n";
 foreach ($cases as $kind => $status) {
 	$s = scene($pdo, $dsn, $user, $password, $kind);
-	check(count($s['m']) === 1 && observation($pdo, 1002, $PR) !== null || $kind === 'third', "{$kind}: the scene is in place, M = #{$s['m'][0]} is contradicted");
+	$m = $s['m'][0];
+	check(observation($pdo, 1002, $PR) !== null || $kind === 'third', "{$kind}: the scene is in place, M = #{$m} is contradicted");
 	$last = run_row($pdo);
+	$state_before = link_state($pdo);
 	$t0 = microtime(true);
 	$a = accept($s['m']);
-	$answers[$kind] = $a;
-	$res = $a['result'][0];
-	check($res['status'] === $status, "{$kind}: the answer is `{$status}`", $res);
-	check(array_keys($a) === ['linkids', 'result', 'partial_run'] || array_keys($a) === ['linkids', 'result', 'partial_run', 'run'], "{$kind}: the shape of API spec 0.8 §6.3 (linkids, result, run only when requested)", array_keys($a));
-	check($a['partial_run']['ok'] === true, "{$kind}: the partial run ended (".$a['partial_run']['seconds'].' s)', $a['partial_run']);
-	check(scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$s['m'][0]]) === '0' || (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$s['m'][0]]) === 0, "{$kind}: M stays deleted");
-	$after = run_row($pdo);
-	check($after['owner'] === '' && $after['started_by'] === $last['started_by'] && $after['summary'] === $last['summary'] && $after['status'] === $last['status'], "{$kind}: the lock is free and the run row is that of the last full run (a partial run is not the last run)");
-	if ($status === 'none') {
-		check(isset($a['run']) && $a['run']['status'] === 'requested' && (int) $after['requested_at'] > 0, "{$kind}: a full run is requested and the answer says so", $a);
+	check(array_keys($a) === ['linkids', 'run'] && $a['linkids'] === [(string) $m] && $a['run']['status'] === 'requested' && $a['run']['requested_at'] > 0, "{$kind}: the answer is {linkids, run: {status, requested_at}} (API spec §6.3)", $a);
+	check(microtime(true) - $t0 < 2.0, "{$kind}: the action returns at once (no run in the request): ".round(microtime(true) - $t0, 2).' s');
+	$attrs = m_attrs($pdo, $m);
+	check($attrs !== null && ($attrs['accepted_at'] ?? 0) >= time() - 10 && $attrs['accepted_by'] === 'Admin' && $attrs['discovered_via'] === 'manual', "{$kind}: M is still there, marked accepted by Admin", $attrs);
+	$after = link_state($pdo);
+	check(count($after) === count($state_before), "{$kind}: no link was deleted, made or revived by the action", [$state_before, $after]);
+	$run = run_row($pdo);
+	check($run['owner'] === '' && (int) $run['requested_at'] > 0 && $run['started_by'] === $last['started_by'] && $run['summary'] === $last['summary'] && $run['status'] === $last['status'], "{$kind}: a run is requested, the lock is free, the last run is untouched", $run);
+	$entry = null;
+	foreach (CTopologyPrototype::getContradictions() as $e) {
+		if ((int) $e['edge_id'] === $m) {
+			$entry = $e;
+		}
 	}
-	else {
-		check(!isset($a['run']) && (int) $after['requested_at'] === 0, "{$kind}: no run is requested, the answer has no `run`");
-	}
+	check($entry !== null && $entry['accepted_at'] === $attrs['accepted_at'] && $entry['accepted_by'] === 'Admin' && $entry['contradicted'] === true, "{$kind}: the contradiction entry says accepted and still lists the hidden neighbors and the ghost lines until the run", $entry);
+	$again = attempt(fn () => accept([$m]));
+	check($again !== null && str_contains($again, 'already') && m_attrs($pdo, $m)['accepted_at'] === $attrs['accepted_at'], "{$kind}: a second Accept discovery is refused (\"{$again}\")");
+	$keep = attempt(fn () => CTopologyPrototype::keepManual((string) $m, (string) $entry['shadows'][0]['hidden_device_id'], 'Admin'));
+	check($kind === 'third' || ($keep !== null && !isset(m_attrs($pdo, $m)['shadow_ack'])), "{$kind}: Keep manual on an accepted link is refused (\"{$keep}\")");
+	$pdo->exec('UPDATE topo_run SET requested_at = 0, requested_by = \'\' WHERE id = 1');
+}
+
+echo "\n=== 2. the run: it deletes the accepted link first, then the rules decide ===\n";
+foreach ($cases as $kind => $status) {
+	$s = scene($pdo, $dsn, $user, $password, $kind);
+	$m = $s['m'][0];
+	accept($s['m']);
+	$r = ingest($dsn, $user, $password, $pdo, "{$kind}: the full run after Accept discovery");
+	check(scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$m]) === '0' || (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$m]) === 0, "{$kind}: the full run deleted M");
+	check(($r['summary']['manual_links_accepted_deleted'] ?? null) === 1, "{$kind}: the run summary counts it (manual_links_accepted_deleted 1)", $r['summary']['manual_links_accepted_deleted'] ?? null);
+	check((int) run_row($pdo)['requested_at'] === 0, "{$kind}: the run took the request that Accept discovery made");
+	$new_way = link_state($pdo);
 	if ($status === 'revived') {
-		check(array_map('intval', array_column($res['links'], 'newlinkid')) === array_map('intval', $s['discovered']) || count($res['links']) === count($s['discovered']), "{$kind}: the old edge ids are back", [$res['links'], $s['discovered']]);
 		foreach ($s['discovered'] as $id) {
-			check(in_array((string) $id, array_column($res['links'], 'newlinkid'), true), "{$kind}: edge #{$id} is active again, the same id", $res['links']);
+			$attrs = m_attrs($pdo, $id);
+			check($attrs !== null && !array_key_exists('superseded_at', $attrs), "{$kind}: edge #{$id} is active again, the same id (revived)");
 		}
 	}
 	if ($kind === 'made') {
-		check($res['newlinkid'] !== null && is_numeric($res['newlinkid']), 'made: the id of the new link is in the answer', $res);
+		$P = ports_of($pdo, $GLOBALS['R'])['Gi0/1'];
+		check(active_link_count($pdo, $P) === 1, 'made: a link is made on the port (no superseded one to revive)');
 	}
 	if ($kind === 'ambiguous') {
-		check($res['reason'] === 'ambiguous', 'ambiguous: the reason is the outcome of the port\'s observations', $res);
+		$o = observation($pdo, 1002, $PR);
+		check($o !== null && $o['outcome'] === 'ambiguous', 'ambiguous: no link, the observation says ambiguous', $o);
 	}
 	if ($kind === 'conflict') {
-		check($res["reason"] === "conflict" && $res["blocking_linkid"] !== null, "conflict: the reason and the blocking link", $res);
-		check(is_active(['id' => (int) $res['blocking_linkid']] + (json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_edges WHERE id=?', [$res['blocking_linkid']]), true) ?: [])), 'conflict: the blocking link is the active link of the far port');
+		$o = observation($pdo, 1002, $PR);
+		check($o !== null && $o['outcome'] === 'conflict', 'conflict: the far port has another active link: no link, the observation says conflict', $o);
 	}
-	$new_way = link_state($pdo);
-	ingest($dsn, $user, $password, $pdo, "{$kind}: a full run after the action");
-	$new_way_full = link_state($pdo);
 	// the old way: delete M, then a full run
 	$s = scene($pdo, $dsn, $user, $password, $kind);
-	CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery((string) $s['m'][0]));
+	CTopologyPrototype::removeLink((string) $s['m'][0]);
 	ingest($dsn, $user, $password, $pdo, "{$kind}: a full run after the delete (the old way)");
-	check($new_way_full === link_state($pdo), "{$kind}: the links after the action plus one full run equal the links after the old way", [$new_way_full, link_state($pdo)]);
-	if ($status !== 'none') {
-		check($new_way === $new_way_full, "{$kind}: the action already shows the links of the full run (nothing waits for a run)", [$new_way, $new_way_full]);
-	}
+	check($new_way === link_state($pdo), "{$kind}: the links after Accept discovery and one full run equal the links after the old way", [$new_way, link_state($pdo)]);
 }
 
-echo "\n=== 2. a batch of two manual links: one call, one partial run, two answers ===\n";
+echo "\n=== 3. an accepted link whose contradiction went before the run is still deleted ===\n";
 $s = scene($pdo, $dsn, $user, $password, 'revived');
-// a second manual link on Router1:Gi0/2 → UPS2 with a discovered link behind it
+$m = $s['m'][0];
+accept($s['m']);
+snapshot($pdo, 1002, 101, 2, CLOCK + 20, []);      // Router1 no longer sees the printer: nothing contradicts M now
+$r = ingest($dsn, $user, $password, $pdo, 'the contradiction is gone');
+check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$m]) === 0 && ($r['summary']['manual_links_accepted_deleted'] ?? null) === 1, 'M is deleted by the run all the same (the operator said that the data is right)', $r['summary']['manual_links_accepted_deleted'] ?? null);
+
+echo "\n=== 4. a manual link that is not accepted is not touched by the run ===\n";
+$s = scene($pdo, $dsn, $user, $password, 'revived');
+$m = $s['m'][0];
+$r = ingest($dsn, $user, $password, $pdo, 'no Accept discovery');
+check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$m]) === 1 && ($r['summary']['manual_links_accepted_deleted'] ?? null) === 0, 'the contradicted manual link stays (counter 0)');
+
+echo "\n=== 5. a batch of two manual links: one call, two marks, one request ===\n";
+$s = scene($pdo, $dsn, $user, $password, 'revived');
 add_host($pdo, 107, 'Router2', 'Router2', '10.0.0.7');
 $R2 = 'a0:00:00:00:00:07';
 snapshot($pdo, 1071, 107, 1, CLOCK, ports_rows($R2, [1 => 'Gi0/1']));
@@ -461,10 +495,11 @@ CTopologyPrototype::linkPorts((string) $P2, (string) $ups2['port']);
 ingest($dsn, $user, $password, $pdo, 'with the second manual link');
 $m2 = link_between($pdo, $P2, $ups2['port'])['id'];
 $a = accept([$s['m'][0], $m2]);
-check(count($a['result']) === 2 && array_column($a['result'], 'linkid') === [(string) $s['m'][0], (string) $m2] && array_column($a['result'], 'status') === ['revived', 'revived'], 'a batch of two: two answers, both revived', $a['result']);
-check($a['linkids'] === [(string) $s['m'][0], (string) $m2] && !isset($a['run']), 'linkids as given, no run requested');
+check($a['linkids'] === [(string) $s['m'][0], (string) $m2] && isset($a['run']['requested_at']) && isset(m_attrs($pdo, $s['m'][0])['accepted_at']) && isset(m_attrs($pdo, $m2)['accepted_at']), 'a batch of two: both marked, linkids as given, one request', $a);
+$r = ingest($dsn, $user, $password, $pdo, 'the batch');
+check(($r['summary']['manual_links_accepted_deleted'] ?? null) === 2 && count(array_filter(link_state($pdo), static fn (string $l): bool => str_contains($l, '| manual |'))) === 0, 'the run deleted both', $r['summary']['manual_links_accepted_deleted'] ?? null);
 
-echo "\n=== 3. a link that is not contradicted refuses the whole call, nothing is deleted ===\n";
+echo "\n=== 6. a link that is not contradicted (or accepted already) refuses the whole call, nothing is marked ===\n";
 $s = scene($pdo, $dsn, $user, $password, 'revived');
 $plain = add_device_with_port($pdo, 'b0:00:00:00:00:09', 'UPS3', 'eth0');
 $plain2 = add_device_with_port($pdo, 'b0:00:00:00:00:0a', 'UPS4', 'eth0');
@@ -472,25 +507,23 @@ CTopologyPrototype::linkPorts((string) $plain['port'], (string) $plain2['port'])
 $not = link_between($pdo, $plain['port'], $plain2['port'])['id'];
 $before = fingerprint($pdo);
 $msg = attempt(fn () => accept([$s['m'][0], $not]));
-check($msg !== null && fingerprint($pdo) === $before, 'one manual link that is not contradicted: the call is refused and nothing changed ("'.$msg.'")');
+check($msg !== null && fingerprint($pdo) === $before && (int) run_row($pdo)['requested_at'] === 0, 'one manual link that is not contradicted: the call is refused, nothing is marked, no run is requested ("'.$msg.'")');
 
-echo "\n=== 4. a run holds the lock: the action waits 5 s, then is refused; M is not deleted (FR-C O-14) ===\n";
+echo "\n=== 7. a run holds the lock: the action waits 5 s, then is refused; nothing is marked (FR-C O-14) ===\n";
 $s = scene($pdo, $dsn, $user, $password, 'revived');
 $pdo->exec("UPDATE topo_run SET owner = 'someone:1:x', heartbeat = ".time().", status = 'running' WHERE id = 1");
 $t0 = microtime(true);
 $msg = attempt(fn () => accept([$s['m'][0]]));
 $waited = microtime(true) - $t0;
-check($msg === TOPOLOGY_BUSY_MESSAGE && $waited >= TOPOLOGY_ACTION_WAIT - 0.5 && $waited < TOPOLOGY_ACTION_WAIT + 3, 'refused with the text of the model after about '.TOPOLOGY_ACTION_WAIT.' s ('.round($waited, 1).' s)', $msg);
-check((int) scalar($pdo, 'SELECT COUNT(*) FROM topo_edges WHERE id=?', [$s['m'][0]]) === 1, 'M is not deleted');
+check($msg === TOPOLOGY_BUSY_MESSAGE && $waited >= TOPOLOGY_ACTION_WAIT - 0.5 && $waited < TOPOLOGY_ACTION_WAIT + 3, 'refused with the text of the model after about '.TOPOLOGY_ACTION_WAIT.' s ('.round($waited, 1).' s)');
+check(!isset(m_attrs($pdo, $s['m'][0])['accepted_at']), 'M is not marked');
 check(run_row($pdo)['owner'] === 'someone:1:x', 'the lock of the run is not touched');
 $pdo->exec("UPDATE topo_run SET owner = '', status = 'done' WHERE id = 1");
 
-echo "\n=== 5. the partial run of an action takes no waiting request and leaves the last run ===\n";
+echo "\n=== 8. a request that waits keeps its time and requester (a request is not replaced) ===\n";
 $s = scene($pdo, $dsn, $user, $password, 'revived');
 $pdo->exec("UPDATE topo_run SET requested_at = ".(time() - 7).", requested_by = 'operator-b' WHERE id = 1");
-$last = run_row($pdo);
 $a = accept([$s['m'][0]]);
-$after = run_row($pdo);
-check($after === $last && !isset($a['run']), 'a request that waits is still there (same time and requester), not taken; the run row is as it was', [$last, $after]);
+check(isset(m_attrs($pdo, $s['m'][0])['accepted_at']) && (string) run_row($pdo)['requested_at'] !== '0', 'M is marked; a run was requested already and stays requested');
 
 echo "\nAll accept discovery tests passed.\n";

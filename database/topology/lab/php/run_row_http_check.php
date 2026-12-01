@@ -142,8 +142,8 @@ check(($done['success'] ?? false) === true && (int) $pdo->query('SELECT COUNT(*)
 check(row($pdo)['owner'] === '', 'the action freed the lock');
 $pdo->exec('DELETE FROM topo_nodes WHERE id = '.$ids[0]);
 
-echo "\n=== 4. accept discovery: the result at once, in the request (a partial run, task 142) ===\n";
-// a discovered link L between two real ports; a manual link M from one of its ports to a free port makes the discovered one shadowed at the next run; accepting deletes M
+echo "\n=== 4. accept discovery: the mark and a request, the run deletes the manual link (task 158, D42) ===\n";
+// a discovered link L between two real ports; a manual link M from one of its ports to a free port makes the discovered one shadowed at the next run; accepting marks M and requests a run; the run deletes it
 $link = $pdo->query("SELECT e.id, e.src_id, e.dst_id FROM topo_edges e WHERE e.type = 'physical_link' AND ".TopologyJson::text('e.attrs', '$.discovered_via')." <> 'manual' AND ".TopologyJson::missing('e.attrs', '$.superseded_at')." ORDER BY e.id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $free = (int) $pdo->query("SELECT p.id FROM topo_nodes p WHERE p.type = 'port' AND ".TopologyJson::isFalse('p.attrs', '$.pseudo')." AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) ORDER BY p.id LIMIT 1")->fetchColumn();
 check($link !== false && $free > 0, 'the data has a discovered link and a free port', [$link, $free]);
@@ -156,11 +156,15 @@ check($contradicted >= 1, 'the next run: discovery contradicts the manual link (
 $pdo->exec('UPDATE topo_run SET requested_at = 0 WHERE id = 1');
 $last_run = $pdo->query('SELECT status, started_by, run_id, summary FROM topo_run WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
 $answer = post($admin, 'topology.manual.accept', ['edge_id' => (string) $manual]);
-check(($answer['success'] ?? false) === true && ($answer['result'][0]['status'] ?? '') === 'revived' && (string) ($answer['result'][0]['newlinkid'] ?? '') === (string) $link['id'] && !isset($answer['run']), 'the answer in the same request: `revived`, the old link id, no run requested', $answer);
-check((int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$manual}")->fetchColumn() === 0 && (int) row($pdo)['requested_at'] === 0, 'the manual link is deleted and no run is requested');
+check(($answer['success'] ?? false) === true && array_keys(array_diff_key($answer, ['success' => 1])) === ['linkids', 'run'] && ($answer['run']['status'] ?? '') === 'requested', 'the answer is {linkids, run: {status, requested_at}} (task 158, D42: no partial run, no result)', $answer);
+check((int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$manual}")->fetchColumn() === 1 && (int) row($pdo)['requested_at'] > 0, 'the manual link is still there, marked accepted, and a run is requested');
+$attrs = json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$manual}")->fetchColumn(), true);
+check(isset($attrs['accepted_at']) && ($attrs['accepted_by'] ?? '') !== '', 'the marks accepted_at and accepted_by are in the attrs of the manual link', $attrs);
+check($pdo->query('SELECT status, started_by, run_id, summary FROM topo_run WHERE id = 1')->fetch(PDO::FETCH_ASSOC) === $last_run && row($pdo)['owner'] === '', 'the run row is that of the last full run and the lock is free: nothing ran in the request');
+cli();
+check((int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$manual}")->fetchColumn() === 0 && (int) row($pdo)['requested_at'] === 0, 'the next run deleted the manual link and took the request');
 $active = (int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE id = {$link['id']} AND ".TopologyJson::missing('attrs', '$.superseded_at')."")->fetchColumn();
-check($active === 1, 'the discovered link is active again at once, before any CLI run', $active);
-check($pdo->query('SELECT status, started_by, run_id, summary FROM topo_run WHERE id = 1')->fetch(PDO::FETCH_ASSOC) === $last_run && row($pdo)['owner'] === '', 'the run row is that of the last full run and the lock is free: a partial run is not the last run');
+check($active === 1, 'the discovered link is active again after the run (the same edge id)', $active);
 
 echo "\n=== 5. reporters with new data (task 088) ===\n";
 cli();

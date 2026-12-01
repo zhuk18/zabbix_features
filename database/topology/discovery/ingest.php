@@ -36,7 +36,7 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'memory-limit:', 'zabbix-conf:', 'zabbix-host:', 'lock-owner:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'memory-limit:', 'zabbix-conf:', 'zabbix-host:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
@@ -144,7 +144,7 @@ function ingest_stage(string $to): void {
 }
 
 function write_status(array $status): void {
-	global $lock_pdo, $run_owner, $zabbix_host_filter, $inherited_lock;
+	global $lock_pdo, $run_owner, $zabbix_host_filter;
 
 	$status['run_id'] = INGEST_RUN_ID;
 	$status['started_by'] = INGEST_STARTED_BY;
@@ -157,9 +157,7 @@ function write_status(array $status): void {
 					$status['summary'] === null ? null : json_encode($status['summary'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
 			}
 			if ($status['status'] !== 'running') {
-				if (!$inherited_lock) {      // the lock of an action is freed by the action
-					TopologyRunRow::release($lock_pdo, $run_owner);
-				}
+				TopologyRunRow::release($lock_pdo, $run_owner);
 				$run_owner = null;
 			}
 		}
@@ -256,25 +254,12 @@ if (isset($options['if-requested']) && !TopologyRunRow::requested($lock_pdo)) {
 	exit(0);
 }
 $owner_token = (gethostname() ?: 'host').':'.getmypid().':'.INGEST_RUN_ID;
-// --lock-owner <token> (Accept discovery, model §9.6 2.131): the partial run of an operator action runs under the lock that the action holds (the token is its owner), so no other run starts between the
-// deletion of the manual link and the partial run. The run takes no lock and gives none back; the action frees it. Only with --zabbix-host: a full run is never started this way.
-$inherited_lock = false;
-if (isset($options['lock-owner'])) {
-	if (!$zabbix_host_filter) {
-		fail('--lock-owner is only for a partial run (--zabbix-host).');
-	}
-	if (TopologyRunRow::owner($lock_pdo) !== (string) $options['lock-owner']) {
-		fail('The run lock is not held by the owner that --lock-owner names.');
-	}
-	$owner_token = (string) $options['lock-owner'];
-	$inherited_lock = true;
-}
 // A run takes the request it was started for (--if-requested), and a full run takes a waiting request too: it does what the request asks. A partial run does not (it is not the full run).
 // who started the run: the user whose request this run takes, else the caller (the CLI)
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
-// A partial run (model §6.1 "Partial run", 2.132) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
+// A run scoped with --zabbix-host (an ad-hoc scoping for the lab and the tests; release 1 has no partial run, task 158) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
 $lock_at = microtime(true);
-$lock_taken = $inherited_lock || TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
+$lock_taken = TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
 IngestProfile::coordination('take the run lock', microtime(true) - $lock_at);
 if (!$lock_taken) {
 	$message = 'Ingest already running (the run lock is held) — exiting rather than running concurrently or '.
@@ -527,6 +512,7 @@ $summary += [
 	'links_ports_differ' => 0,
 	// topology-1-model.md "Run summary": manual links that discovery contradicts and nobody acknowledged.
 	'manual_links_contradicted' => 0,
+	'manual_links_accepted_deleted' => 0,      // task 158: the accepted manual links that the run deleted at its start
 	// Observations of rules that have no usable snapshot any more (rule or host disabled, topology type changed, reporter skipped,
 	// snapshot gone): removed by a full run, see $clean_stale_observations.
 	'observations_removed' => 0,
@@ -747,6 +733,19 @@ foreach ($snapshot_reporters as $hostid => $reporter) {
 	$match = $resolve_device(['chassis' => [$own['lookup_key'], $own['lookup_raw'], $own['lookup_kind']]], true);
 	if ($match !== null && $match[0] === 'shared') {
 		$key_shared_hosts[(int) $hostid] = $match;      // the reporter's own chassis finds several Devices
+	}
+}
+
+// Accept discovery (task 158, D42, model 2.145 §9.6): a full run deletes the manual links that the operator accepted discovery for at its start, before Observe, and then runs as usual.
+if (!$zabbix_host_filter) {
+	$pdo->beginTransaction();
+	try {
+		$summary['manual_links_accepted_deleted'] = $run->marks->deleteAcceptedManualLinks();
+		$pdo->commit();
+	}
+	catch (Throwable $exception) {
+		$pdo->rollBack();
+		fail('Cannot delete the accepted manual links: '.$exception->getMessage());
 	}
 }
 

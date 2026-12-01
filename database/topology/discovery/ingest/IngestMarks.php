@@ -14,6 +14,24 @@ class IngestMarks {
 		$this->run = $run;
 	}
 
+	/**
+	 * Accept discovery (model 2.145 §9.6; D42; task 158): the manual links that the operator accepted discovery for (`attrs.accepted_at`, written by the page) are deleted at the start of a full run, before
+	 * Observe, by the code path of a manual deletion (`DELETE FROM topo_edges WHERE id = ?`); then the run applies its rules as usual: a superseded discovered link for the same port pair is revived, else
+	 * a link is made, or the observation says why there is none. An accepted link is deleted whatever the data says now (the operator said that the data is right). Returns the number of links deleted.
+	 */
+	public function deleteAcceptedManualLinks(): int {
+		$pdo = $this->run->pdo;
+		$ids = $pdo->query("SELECT id FROM topo_edges WHERE type IN ('physical_link', 'device_link') AND ".TopologyJson::exists('attrs', '$.accepted_at').
+			" AND COALESCE(".TopologyJson::text('attrs', '$.discovered_via').", 'manual') = 'manual' ORDER BY id")->fetchAll(IngestDb::FETCH_COLUMN);
+		foreach ($ids as $id) {
+			ingest_tick('accepted manual links');
+			$pdo->prepare('DELETE FROM topo_edges WHERE id = ?')->execute([(int) $id]);
+		}
+		$this->run->data->invalidateEdges();
+
+		return count($ids);
+	}
+
 	// topology-1-model.md §10.2 "Automatic MAC match (Host only)": part of every run (full and partial), after pass B; there is no separate action. One batched read of the
 	// inventory MACs (host_inventory.macaddress_a / macaddress_b of the monitored and not monitored hosts: what host.get with selectInventory returns; a run has no API
 	// user, so it reads the table, like the reporters), matched against the MACs of the Devices (the Device's own `mac` and the MAC of its Ports). A MAC in the inventory of

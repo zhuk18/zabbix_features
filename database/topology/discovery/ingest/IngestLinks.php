@@ -44,6 +44,7 @@ class IngestLinks {
 			// link back to the upgrade. Every other attr, shadow_ack included, is carried over untouched.
 			if (($attrs['discovered_via'] ?? 'manual') === 'manual' && !$keep_manual) {
 				$attrs['discovered_via'] = $source;
+				unset($attrs['accepted_at'], $attrs['accepted_by']); // task 158: an accepted manual link is deleted at the start of the run; the mark is no mark of a discovered link
 				unset($attrs['shadow_ack']); // acknowledgments only make sense on a manual link (topology-1-model.md "Confirmation by discovery")
 			}
 			$attrs[$side] = max((int) ($attrs[$side] ?? 0), $seen_at);
@@ -86,6 +87,7 @@ class IngestLinks {
 			if (!$manual || !$keep_manual) {
 				if ($manual) {
 					$attrs['discovered_via'] = $source;
+					unset($attrs['accepted_at'], $attrs['accepted_by']); // task 158
 					unset($attrs['shadow_ack']); // confirmation turns it into a discovered link (topology-1-model.md "Confirmation by discovery")
 				}
 				$attrs['far_port_reason'] = $reason;
