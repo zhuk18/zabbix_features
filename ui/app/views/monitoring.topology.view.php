@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The topology page (topology-1-model.md 2.98, §12.1 "Page header"): one header for the two views, the graph and the last run. The body of each view is in its own file
+ * The topology page (topology-1-model.md 2.98, §12.1 "Page header"): one header for the three views: the graph, the last run and the snapshots (2.140). The body of each view is in its own file
  * (monitoring.topology.graph.php, monitoring.topology.lastrun.body.php), included below.
  *
  * @var CView $this
@@ -39,6 +39,14 @@ if (($data['status']['finished_at'] ?? null) !== null) {
 	$run_parts[] = _s('Last run: %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $data['status']['finished_at']));
 }
 
+// the switch of the views (the same control as View | Edit of Monitoring → Services): 2.140 (FR-C V-26, A-6): the third item, Snapshots, is for the Super admin only; the user does not see it otherwise
+$view_names = [CControllerTopologyView::VIEW_GRAPH => _('Graph'), CControllerTopologyView::VIEW_LASTRUN => _('Last run'), CControllerTopologyView::VIEW_SNAPSHOTS => _('Snapshots')];
+$view_switch = (new CRadioButtonList('view', $data['view']))->setId('topology-view-switch');
+foreach (CControllerTopologyView::viewsFor((int) CWebUser::getType()) as $view_value) {
+	$view_switch->addValue($view_names[$view_value], $view_value);
+}
+$view_switch->disableAutocomplete()->setModern(true);
+
 $html_page = (new CHtmlPage())
 	->setTitle(_('Topology'))
 	->setWebLayoutMode($web_layout_mode)
@@ -50,14 +58,7 @@ $html_page = (new CHtmlPage())
 						->setId('topology-run-line')
 						->addClass(ZBX_STYLE_GREY)
 				)
-				->addItem(
-					(new CRadioButtonList('view', $data['view']))
-						->setId('topology-view-switch')
-						->addValue(_('Graph'), CControllerTopologyView::VIEW_GRAPH)
-						->addValue(_('Last run'), CControllerTopologyView::VIEW_LASTRUN)
-						->disableAutocomplete()
-						->setModern(true)
-				)
+				->addItem($view_switch)
 				->addItem((new CSimpleButton(_('Run reconciliation')))->setId('topology-ingest-run'))
 				->addItem($is_graph ? (new CSimpleButton(_('Create device')))->setId('topology-create-device') : null)
 				->addItem(get_icon('kioskmode', ['mode' => $web_layout_mode]))
@@ -85,7 +86,8 @@ $html_page->addItem($never_box);
 // the switch (the same control as View | Edit of Monitoring → Services): a click on the value that is not selected opens the URL of that view
 $view_urls = [
 	CControllerTopologyView::VIEW_GRAPH => $view_url(CControllerTopologyView::VIEW_GRAPH),
-	CControllerTopologyView::VIEW_LASTRUN => $view_url(CControllerTopologyView::VIEW_LASTRUN)
+	CControllerTopologyView::VIEW_LASTRUN => $view_url(CControllerTopologyView::VIEW_LASTRUN),
+	CControllerTopologyView::VIEW_SNAPSHOTS => $view_url(CControllerTopologyView::VIEW_SNAPSHOTS)
 ];
 $switch_script = '
 	document.querySelectorAll("input[type=radio][name=view]").forEach(input => {
@@ -101,7 +103,7 @@ if ($is_graph) {
 else {
 	$this->addJsFile('topology.graph.js');
 	$this->includeJsFile('monitoring.topology.header.js.php');
-	include __DIR__.'/monitoring.topology.lastrun.body.php';
+	include __DIR__.'/'.($data['view'] === CControllerTopologyView::VIEW_SNAPSHOTS ? 'monitoring.topology.snapshots.body.php' : 'monitoring.topology.lastrun.body.php');
 }
 
 $html_page->show();

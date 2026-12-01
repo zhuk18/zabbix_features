@@ -12,11 +12,13 @@ class CControllerTopologyView extends CController {
 
 	public const VIEW_GRAPH = 'graph';
 	public const VIEW_LASTRUN = 'lastrun';
+	public const VIEW_SNAPSHOTS = 'snapshots';      // 2.140 (FR-C 0.69 V-26): the state of the data collection now, the third view, for the Super admin only
 
 	// the legend of the graph can be collapsed; the state is kept per user (topology-1-model.md §12.2)
 	public const PROFILE_LEGEND_COLLAPSED = 'web.topology.legend.collapsed';
 	public const PROFILE_OUTCOMES = 'web.topology.lastrun.outcomes';
 	public const PROFILE_HOSTID = 'web.topology.lastrun.hostid';
+	public const PROFILE_SNAPSHOTS_HOSTID = 'web.topology.snapshots.hostid';
 
 	// the filter of the graph (model §12.7 "Filter in the profile", 2.118): kept at Apply, deleted at Reset, read when the page opens without a filter in the URL
 	public const PROFILE_FILTER_GROUPIDS = 'web.topology.filter.groupids';
@@ -28,13 +30,23 @@ class CControllerTopologyView extends CController {
 	// the rows of the list that one request reads; the pages cut them (the standard pager of the list pages)
 	private const ROW_LIMIT = 5000;
 
+	/**
+	 * The views of the page that a user of this type is offered in the switch of the page header (model 2.140 §12.7, FR-C V-26, A-6): the Snapshots view count the whole installation and is only for the
+	 * Super admin; the other views are for every user that has the page.
+	 *
+	 * @return string[]
+	 */
+	public static function viewsFor(int $user_type): array {
+		return $user_type == USER_TYPE_SUPER_ADMIN ? [self::VIEW_GRAPH, self::VIEW_LASTRUN, self::VIEW_SNAPSHOTS] : [self::VIEW_GRAPH, self::VIEW_LASTRUN];
+	}
+
 	protected function init(): void {
 		$this->disableCsrfValidation();
 	}
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
-			'view' => 'in '.self::VIEW_GRAPH.','.self::VIEW_LASTRUN,
+			'view' => 'in '.self::VIEW_GRAPH.','.self::VIEW_LASTRUN.','.self::VIEW_SNAPSHOTS,
 			// the filter of the graph (the URL keeps it, so that Back returns to the graph with its filter: §12.1 "Page header")
 			'groupids' => 'array_id',
 			'hostid' => 'id',
@@ -72,7 +84,8 @@ class CControllerTopologyView extends CController {
 
 	// release 1 (model §12.7): the page is for Super admin; anyone else gets the standard "no permissions" page
 	protected function checkPermissions(): bool {
-		return CWebUser::getType() == USER_TYPE_SUPER_ADMIN;
+		// the page is for the Super admin in release 1; the Snapshots view is for the Super admin whoever else gets the page (A-6: the user is refused as if the view did not exist: no list, no count)
+		return in_array($this->hasInput('view') ? $this->getInput('view') : self::VIEW_GRAPH, self::viewsFor((int) CWebUser::getType()), true) && CWebUser::getType() == USER_TYPE_SUPER_ADMIN;
 	}
 
 	protected function doAction() {
@@ -95,6 +108,9 @@ class CControllerTopologyView extends CController {
 
 		if ($view === self::VIEW_LASTRUN) {
 			$data += $this->lastRunData($status);
+		}
+		elseif ($view === self::VIEW_SNAPSHOTS) {
+			$data += $this->snapshotsData();
 		}
 		else {
 			$data += $this->graphFilterData();
@@ -162,6 +178,35 @@ class CControllerTopologyView extends CController {
 		}
 	}
 
+	/**
+	 * The Snapshots view (model 2.140 §12.7; FR-C 0.69 V-26): one row for each topology rule with the state of its snapshot, read now (no run needed). Filters: the state, the host (kept in the profile of the
+	 * user: `filter_set` sets it, `filter_rst` deletes it) and "Not supported"; paginated.
+	 */
+	private function snapshotsData(): array {
+		if ($this->hasInput('filter_set')) {
+			CProfile::updateArray(self::PROFILE_SNAPSHOTS_HOSTID, array_slice(array_values((array) $this->getInput('filter_hostids', [])), 0, 1), PROFILE_TYPE_ID);
+		}
+		elseif ($this->hasInput('filter_rst')) {
+			CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTID);
+		}
+		$hostid = CProfile::getArray(self::PROFILE_SNAPSHOTS_HOSTID, [])[0] ?? null;
+		$hosts = $hostid !== null ? API::Host()->get(['output' => ['hostid', 'name'], 'hostids' => [$hostid]]) : [];
+		if ($hostid !== null && !$hosts) {
+			// a host that the user cannot see any more, or that was deleted, leaves the filter
+			CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTID);
+			$hostid = null;
+		}
+		$snapshot_state = $this->hasInput('filter_snapshot_state') ? (string) $this->getInput('filter_snapshot_state') : null;
+		$unsupported = $this->hasInput('filter_snapshot_unsupported');
+
+		return [
+			'snapshots' => CTopologyPrototype::getSnapshots($snapshot_state, $hostid, (int) $this->getInput('snapshot_page', 1), (int) (CWebUser::$data['rows_per_page'] ?? 50), $unsupported),
+			'snapshot_state' => $snapshot_state,
+			'snapshot_unsupported' => $unsupported,
+			'filter' => ['hosts' => CArrayHelper::renameObjectsKeys($hosts, ['hostid' => 'id'])]
+		];
+	}
+
 	private function lastRunData(array $status): array {
 		if ($this->hasInput('filter_set')) {
 			CProfile::updateArray(self::PROFILE_OUTCOMES, array_values((array) $this->getInput('filter_outcomes', [])), PROFILE_TYPE_STR);
@@ -209,14 +254,7 @@ class CControllerTopologyView extends CController {
 		}
 		$paging = CPagerHelper::paginate($page, $rows, ZBX_SORT_UP, $url);
 
-		$snapshot_state = $this->hasInput('filter_snapshot_state') ? (string) $this->getInput('filter_snapshot_state') : null;
-		$unsupported = $this->hasInput('filter_snapshot_unsupported');
-		$snapshots = CTopologyPrototype::getSnapshots($snapshot_state, $hostid, (int) $this->getInput('snapshot_page', 1), (int) (CWebUser::$data['rows_per_page'] ?? 50), $unsupported);
-
 		return [
-			'snapshots' => $snapshots,
-			'snapshot_state' => $snapshot_state,
-			'snapshot_unsupported' => $unsupported,
 			'summary' => $summary,
 			'result' => CTopologyRunSummary::result($status['status'] ?? null, $summary),
 			'filter' => [

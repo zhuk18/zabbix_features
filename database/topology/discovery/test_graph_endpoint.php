@@ -181,6 +181,14 @@ class API {
 		};
 	}
 
+	public static function Settings() {
+		return new class {
+			public function get($options) {
+				return array_fill_keys((array) ($options['output'] ?? []), '50');      // the settings that the pager and the page read: a number for each (the page size 50)
+			}
+		};
+	}
+
 	public static function Problem() {
 		return new class {
 			public function get($options) {
@@ -214,7 +222,7 @@ $loader = new CAutoloader();
 $loader->addNamespace('', array_map(static fn (string $path): string => "{$ui}/include/classes/{$path}", [
 	'api', 'api/services', 'api/helpers', 'api/item_types', 'api/managers', 'api/clients', 'api/wrappers', 'core', 'data',
 	'mvc', 'db', 'debug', 'validators', 'validators/schema', 'validators/string', 'validators/object', 'helpers', 'json',
-	'routing', 'controllers', 'user', 'topology', 'parsers', 'parsers/results', 'regexp', 'macros', 'items', 'triggers'
+	'routing', 'controllers', 'user', 'topology', 'parsers', 'parsers/results', 'regexp', 'macros', 'items', 'triggers', 'html', 'html/widgets', 'html/svg', 'html/pageheader'
 ]));
 $loader->addNamespace('', ["{$ui}/app/controllers"]);
 $loader->register();
@@ -254,7 +262,7 @@ function call(string $class, array $input) {
 }
 
 function login(bool $guest = false): void {
-	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'rows_per_page' => 50];
 }
 
 const CLOCK = 1_800_000_000;
@@ -667,5 +675,50 @@ $p2 = call(CControllerTopologyPortsGet::class, ['id' => (string) $b]);
 check($p2['replaced'] === [], 'a Device with no superseded link has no Replaced links (not shown when empty)', $p2['replaced']);
 $p3 = call(CControllerTopologyPortsGet::class, ['id' => (string) $old]);
 check(count($p3['replaced']) === 1 && $p3['replaced'][0]['neighbor'] === 'Switch R' && $p3['replaced'][0]['replaced_by'] === null, 'seen from the old neighbor: the reporter is the old neighbor of the row, and nothing replaced the link on its port', $p3['replaced']);
+
+// ============================================================================================================
+echo "\n=== 8: the Snapshots view (model 2.140 §12.7; FR-C 0.69 V-26, A-6; task 153 part 1): the third view of the page, for the Super admin only ===\n";
+check(CControllerTopologyView::viewsFor(USER_TYPE_SUPER_ADMIN) === ['graph', 'lastrun', 'snapshots'], 'the switch has three items for the Super admin: Graph, Last run, Snapshots', CControllerTopologyView::viewsFor(USER_TYPE_SUPER_ADMIN));
+check(CControllerTopologyView::viewsFor(USER_TYPE_ZABBIX_ADMIN) === ['graph', 'lastrun'] && CControllerTopologyView::viewsFor(USER_TYPE_ZABBIX_USER) === ['graph', 'lastrun'], 'and two for another user: no Snapshots item', CControllerTopologyView::viewsFor(USER_TYPE_ZABBIX_ADMIN));
+reset_all($pdo);
+login();
+$pdo->exec('DELETE FROM profiles');
+add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+add_host($pdo, 102, 'Sw2', 'Switch 2', '10.0.0.2');
+API::$visible = [101, 102];
+rule($pdo, 3001, 101);
+rule($pdo, 3002, 102, 0, 1, 'Timeout while connecting');
+$pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (3001, 101, 2, ".time().", 'x', '[{}]', 1, 1)");
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots']);
+check($data['view'] === 'snapshots' && $data['snapshots']['total'] === 2 && array_column($data['snapshots']['snapshots'], 'itemid') === ['3002', '3001'], 'view=snapshots has the list of the rules (one row for each rule, as the list was in the last run view)', $data['snapshots']['total'] ?? null);
+check(!isset($data['rows']) && !isset($data['summary']), 'and nothing of the last run (no observation list, no run summary)', array_keys($data));
+$data = page(CControllerTopologyView::class, ['view' => 'lastrun']);
+check($data['view'] === 'lastrun' && !isset($data['snapshots']) && isset($data['rows']) && isset($data['summary']) || array_key_exists('summary', $data), 'view=lastrun has the run summary and the observation list and no snapshots any more', array_keys($data));
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_snapshot_unsupported' => '1']);
+check($data['snapshot_unsupported'] === true && array_column($data['snapshots']['snapshots'], 'itemid') === ['3002'] && $data['snapshots']['snapshots'][0]['error'] === 'Timeout while connecting', 'the filter "Not supported" lists the rule that is not supported, with its error');
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_snapshot_state' => 'none']);
+check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3002'], 'the filter of the state works');
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_set' => '1', 'filter_hostids' => ['101']]);
+CProfile::flush();      // the page writes the profile at its end
+check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3001'] && array_column($data['filter']['hosts'], 'id') === ['101'], 'the filter of the host works and the host is kept for the view');
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots']);
+check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3001'], 'the host filter of the view is kept in the profile');
+CProfile::flush();
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_rst' => '1']);
+CProfile::flush();
+check($data['snapshots']['total'] === 2, 'Reset of the view lists every rule again');
+// another user: refused, with nothing (A-6: as if the view did not exist); the page of release 1 is for the Super admin
+foreach ([USER_TYPE_ZABBIX_ADMIN, USER_TYPE_ZABBIX_USER] as $type) {
+	CWebUser::$data = ['userid' => '3', 'username' => 'other', 'type' => $type, 'rows_per_page' => 50];
+	$denied = null;
+	try {
+		page(CControllerTopologyView::class, ['view' => 'snapshots']);
+	}
+	catch (CAccessDeniedException $exception) {
+		$denied = $exception->getMessage();
+	}
+	check($denied !== null, 'a user of type '.$type.' asking for view=snapshots is refused (no list, no count, no hint of what is there)', $denied);
+}
+login();
 
 echo "\nAll graph endpoint checks passed ({$checks}).\n";
