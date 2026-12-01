@@ -114,10 +114,10 @@ $last = $admin->request('zabbix.php?action=topology.view&view=lastrun');
 check(str_contains($last, 'topology-lastrun-result') && str_contains($last, $user), 'the last run view shows the run of the row');
 
 echo "\n=== 2. a request that waits and an executor that was not seen for 3 poll intervals: executor_missing (2.146) ===\n";
-$pdo->exec('UPDATE topo_run SET requested_at = '.(time() - 20).", requested_reason = 'user', executor_seen_at = ".(time() - 31).' WHERE id = 1');
+$pdo->exec('UPDATE topo_run SET requested_at = '.(time() - 20).", requested_reason = 'user', executor_seen_at = ".(time() - 121).' WHERE id = 1');
 $status = $admin->json('topology.ingest.status');
 check(($status['executor_missing'] ?? false) === true && ($status['requested'] ?? false) === true && ($status['requested_reason'] ?? '') === 'user' && ($status['requested_by_user'] ?? false) === true,
-	'executor_missing is true when the executor was seen 31 seconds ago (3 poll intervals are 30 s), though the request is 20 s old', $status);
+	'executor_missing is true when the executor was seen 121 seconds ago (2 minutes, D45), though the request is 20 s old', $status);
 $pdo->exec('UPDATE topo_run SET executor_seen_at = '.(time() - 5).' WHERE id = 1');
 check(($admin->json('topology.ingest.status')['executor_missing'] ?? true) === false, 'the executor seen 5 seconds ago: not missing');
 $pdo->exec("UPDATE topo_run SET requested_reason = 'data', requested_at = ".(time() - 3600).' WHERE id = 1');

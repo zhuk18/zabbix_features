@@ -88,15 +88,15 @@ try:
     check(done, 'a run started by the worker ended; the request is cleared', r)
     check(r['started_reason'] == 'data', 'started_reason is `data` (the reason of the request that the run took)', r)
 
-    print('=== 4. the worker stopped, a user request waits: executor_missing after 30 s ===')
+    print('=== 4. the worker stopped, a user request waits: executor_missing after 2 minutes ===')
     subprocess.run([PY, '-m', 'labsim', '--lab', LAB, 'step', '0'], capture_output=True, text=True, cwd=HERE)
     stop = subprocess.run([WORKER, 'stop'], capture_output=True, text=True)
     check('stopped' in stop.stdout, 'SIGTERM stops the worker between runs', stop.stdout + stop.stderr)
     sql("UPDATE topo_run SET requested_at = UNIX_TIMESTAMP(), requested_reason = 'user', requested_by = 'Admin' WHERE id = 1")
     seen_at = int(row()['executor_seen_at'])
-    check(state_missing() is False or time.time() - seen_at > 30, 'right after the stop the executor was seen less than 30 s ago: not missing', row())
-    time.sleep(max(0, seen_at + 31 - time.time()))
-    check(state_missing() is True, 'a `user` request waits and the executor was last seen more than 30 s ago: executor_missing', row())
+    check(state_missing() is False or time.time() - seen_at > 120, 'right after the stop the executor was seen less than 2 minutes ago: not missing', row())
+    time.sleep(max(0, seen_at + 121 - time.time()))
+    check(state_missing() is True, 'a `user` request waits and the executor was last seen more than 2 minutes ago: executor_missing', row())
 finally:
     if master_id:
         try:

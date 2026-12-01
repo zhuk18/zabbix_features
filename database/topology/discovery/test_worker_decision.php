@@ -22,7 +22,7 @@ $NOW = 100000;
 $row = static fn (array $over = []): array => $over + ['requested_at' => $NOW - 20, 'requested_reason' => 'user', 'owner' => '', 'heartbeat' => 0, 'finished_at' => $NOW - 3600];
 $d = static fn (array $over = [], int $min = TOPOLOGY_WORKER_MIN_INTERVAL): string => topology_worker_decision($row($over), $NOW, $min);
 
-check(TOPOLOGY_WORKER_POLL === 10 && TOPOLOGY_WORKER_MIN_INTERVAL === 300 && TOPOLOGY_EXECUTOR_MISSING_POLLS === 3, 'the defaults of D44: poll 10 s, minimum interval 5 min, executor missing after 3 polls');
+check(TOPOLOGY_WORKER_POLL === 10 && TOPOLOGY_WORKER_MIN_INTERVAL === 300 && TOPOLOGY_EXECUTOR_MISSING_AFTER === 120, 'the defaults of D44 and D45: poll 10 s, minimum interval 5 min, executor missing after 2 minutes');
 check(topology_worker_decision(null, $NOW) === 'idle', 'no row: idle');
 check($d(['requested_at' => 0, 'requested_reason' => '']) === 'idle', 'no request waits: idle');
 

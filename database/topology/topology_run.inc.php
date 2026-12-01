@@ -16,11 +16,12 @@ const TOPOLOGY_BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
 /**
  * The executor (model 2.146 §6.1 "Requests and the executor"; D44), the values in one place: the worker (`ingest.php --worker`) polls the run row every TOPOLOGY_WORKER_POLL seconds, writes
  * `executor_seen_at` and starts a run when a request waits and the lock is free; a `data` request starts a run only TOPOLOGY_WORKER_MIN_INTERVAL seconds or more after the last run ended
- * (`timer` and `user` at once); `executor_missing` is a request that waits while the executor was last seen more than TOPOLOGY_EXECUTOR_MISSING_POLLS poll intervals ago.
+ * (`timer` and `user` at once); `executor_missing` is a request that waits while the executor was last seen more than TOPOLOGY_EXECUTOR_MISSING_AFTER (2 minutes) ago.
  */
 const TOPOLOGY_WORKER_POLL = 10;
 const TOPOLOGY_WORKER_MIN_INTERVAL = 300;
-const TOPOLOGY_EXECUTOR_MISSING_POLLS = 3;
+/** `executor_missing`: a request waits and the executor (the worker, or the CLI job each minute) was last seen more than this many seconds ago (2 minutes: longer than the minute of a CLI job; D45 item 5.1). */
+const TOPOLOGY_EXECUTOR_MISSING_AFTER = 120;
 /**
  * The reasons of a request (model 2.146 §6.1 "Requests and the executor"; D44), weakest first: `data` (the server wrote a snapshot with new rows), `timer` (the server's timer), `user` (the frontend:
  * "Run reconciliation", Accept discovery). One request waits at a time; a weaker reason does not replace a stronger one.
@@ -96,8 +97,8 @@ function topology_run_state(?array $row, int $now): array {
 		// the reason of the waiting request (data, timer, user), and "Run requested" on the page only for a user's request (FR-C V-21, 2.146)
 		'requested_reason' => $requested_at > 0 && $reason !== '' ? $reason : null, 'requested_by_user' => $requested_at > 0 && $reason === 'user',
 		'started_reason' => ($row['started_reason'] ?? '') !== '' ? (string) $row['started_reason'] : null,
-		// 2.146 (D44): a request waits and the executor (the worker or the CLI job) was last seen more than 3 poll intervals ago; was: a request older than 5 minutes (a `data` request waits on purpose)
-		'executor_missing' => $requested_at > 0 && (int) ($row['executor_seen_at'] ?? 0) < $now - TOPOLOGY_EXECUTOR_MISSING_POLLS * TOPOLOGY_WORKER_POLL];
+		// 2.146 (D44), 2.147 (D45): a request waits and the executor (the worker or the CLI job each minute) was last seen more than 2 minutes ago; was 3 poll intervals (30 s), before:  a request older than 5 minutes (a `data` request waits on purpose)
+		'executor_missing' => $requested_at > 0 && (int) ($row['executor_seen_at'] ?? 0) < $now - TOPOLOGY_EXECUTOR_MISSING_AFTER];
 }
 
 /** The run row through IngestDb (or a PDO in a test) (ingest.php, the tests, the lab). */

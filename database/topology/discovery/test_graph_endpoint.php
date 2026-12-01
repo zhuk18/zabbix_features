@@ -829,10 +829,12 @@ foreach (['user', 'timer', 'data'] as $reason) {
 	check($st['requested'] === true && $st['requested_reason'] === $reason && $st['executor_missing'] === false, "a {$reason} request, the executor seen 2 s ago: the reason is in the answer, the executor is not missing", $st);
 	check(($st['requested_by_user'] ?? null) === ($reason === 'user'), "'Run requested' is for a user request only (requested_by_user is ".($reason === 'user' ? 'true' : 'false').' for '.$reason.')', $st['requested_by_user'] ?? null);
 }
-$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 29]);
-check($status()['executor_missing'] === false, 'the executor seen 29 s ago (3 poll intervals are 30 s): not missing');
-$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 31]);
-check($status()['executor_missing'] === true, 'a request waits and the executor was seen 31 s ago: executor_missing, though the request is 5 s old (was: a request older than 5 minutes)');
+$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 119]);
+check($status()['executor_missing'] === false, 'the executor seen 119 s ago (the limit is 2 minutes, longer than the minute of a CLI job): not missing');
+$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 121]);
+check($status()['executor_missing'] === true, 'a request waits and the executor was seen 121 s ago: executor_missing, though the request is 5 s old (was: 30 s, shorter than the minute of a CLI job; before 2.146: a request older than 5 minutes)');
+$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 61]);
+check($status()['executor_missing'] === false, 'a CLI job each minute (seen 61 s ago, the job runs once a minute): not missing');
 $set_run(['requested_at' => time() - 3600, 'requested_reason' => 'data', 'executor_seen_at' => time() - 3]);
 check($status()['executor_missing'] === false, 'a `data` request that waits for an hour on purpose (the executor is seen): not missing (was: missing after 5 minutes)');
 $set_run(['requested_at' => time() - 20, 'requested_reason' => 'user', 'executor_seen_at' => 0]);
@@ -849,7 +851,7 @@ $page = page(CControllerTopologyView::class, ['view' => 'graph']);
 $set_run(['requested_at' => time() - 100, 'requested_reason' => 'data', 'executor_seen_at' => time() - 2]);
 $page = page(CControllerTopologyView::class, ['view' => 'lastrun']);
 check($page['requested'] === true && $page['requested_by_user'] === false && $page['executor_missing'] === false, 'the page header data: a `data` request is a request but not a "Run requested" (requested_by_user false)', [$page['requested'], $page['requested_by_user'] ?? null]);
-$set_run(['requested_at' => time() - 100, 'requested_reason' => 'user', 'executor_seen_at' => time() - 100]);
+$set_run(['requested_at' => time() - 200, 'requested_reason' => 'user', 'executor_seen_at' => time() - 130]);
 $page = page(CControllerTopologyView::class, ['view' => 'lastrun']);
 check($page['requested_by_user'] === true && $page['executor_missing'] === true, 'a user request and an executor away: "Run requested" and the warning');
 $set_run([]);
