@@ -561,13 +561,13 @@ $pdo->exec('UPDATE hosts SET status = 1 WHERE hostid = 101');
 check(why()['code'] === 'no_rule', '1: a rule of a disabled host does not count', why());
 $pdo->exec('UPDATE hosts SET status = 0 WHERE hostid = 101');
 $w = why();
-check($w['code'] === 'no_neighbors' && str_contains($w['url'], 'view=lastrun') && !str_contains($w['url'], 'unsupported'), '2: a rule with no snapshot and none unsupported: no_neighbors, the link is the Snapshots', $w);
+check($w['code'] === 'no_neighbors' && str_contains($w['url'], 'view=snapshots') && !str_contains($w['url'], 'unsupported'), '2: a rule with no snapshot and none unsupported: no_neighbors, the link is the Snapshots view (2.140)', $w);
 rule($pdo, 2001, 101, 0, 1, 'Timeout while connecting');
 add_host($pdo, 102, 'Sw2', 'Switch 2', '10.0.0.2');
 rule($pdo, 2002, 102, 0, 1, 'Cannot connect');
 rule($pdo, 2003, 102, 0, 0);
 $w = why();
-check($w['code'] === 'rules_not_supported' && $w['count'] === 2 && str_contains($w['url'], 'filter_snapshot_unsupported=1'), '2: two of the three rules are not supported: rules_not_supported 2, the link is the Snapshots filtered to "Not supported"', $w);
+check($w['code'] === 'rules_not_supported' && $w['count'] === 2 && str_contains($w['url'], 'view=snapshots') && str_contains($w['url'], 'filter_snapshot_unsupported=1'), '2: two of the three rules are not supported: rules_not_supported 2, the link is the Snapshots filtered to "Not supported"', $w);
 $list = CTopologyPrototype::getSnapshots();
 $by_item = array_column($list['snapshots'], null, 'itemid');
 check(count($list['snapshots']) === 3 && $by_item['2001']['not_supported'] === true && $by_item['2001']['error'] === 'Timeout while connecting' && $by_item['2003']['not_supported'] === false && $by_item['2003']['error'] === '',

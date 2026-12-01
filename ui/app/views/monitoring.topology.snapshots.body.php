@@ -38,7 +38,7 @@ $html_page->addItem((new CFilter())
 // One row for each topology rule of a host (disabled ones too): the state of its snapshot is computed when the list is read, with the allowed age of the rule. The host filter of the list above
 // applies; the state is chosen with the links.
 $snapshot_state_names = ['fresh' => _('Fresh'), 'old' => _('Old'), 'not_used' => _('Not used'), 'none' => _('None')];
-$snapshot_url = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_LASTRUN);
+$snapshot_url = clone $snapshots_url;      // 2.140: the links of the list lead to the Snapshots view (the moved code named the last run view)
 $state_links = [(new CLink(_('All'), $data['snapshot_state'] === null ? null : (clone $snapshot_url)))->addClass($data['snapshot_state'] === null ? ZBX_STYLE_GREEN : null)];
 foreach ($snapshot_state_names as $state => $name) {
 	$state_links[] = ' ';

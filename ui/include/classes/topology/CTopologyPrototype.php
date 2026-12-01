@@ -823,7 +823,9 @@ class CTopologyPrototype {
 			return ['state' => self::hasVisibleDevice() ? 'hint' : 'no_data'];
 		}
 		$why = static fn (string $code, string $url, ?int $count = null): array => ['state' => 'why', 'code' => $code, 'count' => $count, 'url' => $url];
-		$snapshots = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', 'lastrun');
+		// 2.140 (FR-C 0.69 V-26): the lines about the snapshots lead to the Snapshots view; the line about the last run (no link) leads to the last run view (Needs attention)
+		$snapshots = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS);
+		$lastrun = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_LASTRUN);
 		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE i.topology_type<>0 AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
 			' AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED;
 		// 1. an enabled host with an enabled discovery rule of a topology type (FR-B D-15)
@@ -846,7 +848,7 @@ class CTopologyPrototype {
 		}
 		// 4. the last full run left a Device with a link that is not superseded
 		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']).' AND '.TopologyJson::missing('attrs', '$.superseded_at'), 1), false)) {
-			return $why('no_links', $snapshots->getUrl());
+			return $why('no_links', $lastrun->getUrl());
 		}
 
 		return ['state' => 'hint'];

@@ -56,6 +56,47 @@ foreach ($files as $file) {
 		}
 	}
 }
+// task 153 part 2 (model 2.140, FR-C 0.69 V-26): every link that leads to the snapshots leads to the Snapshots view: a URL that carries a snapshot argument (`filter_snapshot_state`, `filter_snapshot_unsupported`,
+// `snapshot_page`) comes from a statement that names `view` VIEW_SNAPSHOTS: the URL variable is followed back to its definition (through `clone`), a chain is read in the lines around it
+$leading = 0;
+$names_snapshots = static function (array $lines, int $n, ?string $variable, int $depth = 0) use (&$names_snapshots): bool {
+	if ($variable === null) {
+		return str_contains(implode('', array_slice($lines, max(0, $n - 4), 9)), 'VIEW_SNAPSHOTS');
+	}
+	for ($i = $n; $i >= 0; $i--) {
+		if (preg_match('/^\s*'.preg_quote($variable, '/').'\s*=\s*(.*)$/', $lines[$i], $m)) {
+			$statement = $m[1];
+			for ($j = $i + 1; $j < count($lines) && !preg_match('/;\s*$/', $lines[$j - 1]); $j++) {
+				$statement .= $lines[$j];
+			}
+			if (str_contains($statement, 'VIEW_SNAPSHOTS')) {
+				return true;
+			}
+			if ($depth < 3 && preg_match('/clone\s+(\$[a-z_]+)/', $statement, $c)) {
+				return $names_snapshots($lines, $i, $c[1], $depth + 1);
+			}
+
+			return false;
+		}
+	}
+
+	return false;
+};
+foreach ($files as $file) {
+	$lines = file($file);
+	foreach ($lines as $n => $line) {
+		if (preg_match('~^\s*(//|\*|/\*)~', $line) || !preg_match("/filter_snapshot_(state|unsupported)|'snapshot_page'/", $line)
+				|| preg_match("/=> 'in |=> 'ge 1'|hasInput|getInput|->addVar|setActiveTab/", $line)) {
+			continue;
+		}
+		$where = basename($file).':'.($n + 1);
+		$variable = preg_match("/(\\$[a-z_]+)\)?\s*->setArgument\('(filter_snapshot|snapshot_page)/", $line, $m) ? $m[1] : null;
+		$leading++;
+		$check($names_snapshots($lines, $n, $variable), "the link with the snapshot argument at {$where} leads to the Snapshots view", $where);
+		$check(!str_contains($line, 'VIEW_LASTRUN') && !str_contains($line, "'lastrun'") && !str_contains($line, 'view=lastrun'), "and not to the last run view ({$where})", $where);
+	}
+}
+$check($leading >= 4, 'the scan found the links that lead to the Snapshots (the state links, the Not supported link, the pages, the old snapshot line, the empty graph lines): at least 4', (string) $leading);
 $check($checked > 20, 'the scan found the links of the page (more than 20)', (string) $checked);
 echo $failed === 0 ? "\nAll link checks passed ({$checked}).\n" : "\n{$failed} of {$checked} link checks failed.\n";
 exit($failed === 0 ? 0 : 1);

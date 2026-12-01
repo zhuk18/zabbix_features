@@ -96,8 +96,12 @@ if ($summary !== null) {
 			->setArgument('action', 'popup')->setArgument('popup', 'lldrule.edit')->setArgument('itemid', $line['itemid'])
 			->setArgument('context', 'host')));
 		// an old snapshot: the time of the snapshot in the time zone of the user (the text of the run has the time zone of the process)
+		// 2.140 (FR-C 0.69 V-26): the line of an old snapshot leads to the Snapshots view, filtered to the old rules of its host
 		$problem = $line['kind'] === CTopologyRunSummary::ATTENTION_SNAPSHOT_OLD && ($line['clock'] ?? null) !== null
-			? _s('Old data: snapshot of %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $line['clock']))
+			? (new CLink(_s('Old data: snapshot of %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $line['clock'])),
+				(new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS)->setArgument('filter_snapshot_state', 'old')
+					->setArgument('filter_set', 1)->setArgument('filter_hostids', $line['hostid'] !== null ? [$line['hostid']] : [])
+			))
 			: ($problem_labels[$line['kind']] ?? $line['kind']).': '.$line['reason'];
 		$attention_table->addRow([$host, $rule, $problem, $line['count']]);
 	}
