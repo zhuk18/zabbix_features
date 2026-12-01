@@ -115,4 +115,34 @@ else {
 	echo "  note: the first run finished before it could be stopped; this scenario not exercised\n";
 }
 
+echo "\n=== task 157 part 5: a request made while a full run works stays set when that run ends, and the next run takes it ===\n";
+$reset();
+$pdo->exec('UPDATE topo_run SET requested_at = '.(time() - 30).' WHERE id = 1');      // the request that this run takes when it starts
+$first = start($dsn, $user, $password, $base.'-c', [], ['--if-requested']);
+$holder = false;
+for ($i = 0; $i < 150 && !$holder; $i++) {
+	usleep(20000);
+	$holder = $row()['status'] === 'running' && $row()['owner'] !== '';
+}
+$st = proc_get_status($first[0]);
+if ($st['running'] && $holder) {
+	posix_kill($st['pid'], SIGSTOP);
+	check((int) $row()['requested_at'] === 0, 'the run took its request when it started (cleared at the start, not at the end)', $row());
+	TopologyRunRow::request($pdo, time(), 'Admin');      // the page: "Run reconciliation" or Accept discovery while the run works
+	check((int) $row()['requested_at'] > 0 && $row()['requested_by'] === 'Admin', 'a request made while the run works is recorded (the run is in progress)', $row());
+	posix_kill($st['pid'], SIGCONT);
+	$r = finish($first);
+	$after = $row();
+	check(in_array($r['code'], [0, 3], true) && $after['status'] === 'done' && (int) $after['requested_at'] > 0 && $after['requested_by'] === 'Admin',
+		'the run ends: the request that came during it is still set (the end of a run clears no request)', $after);
+	$next = finish(start($dsn, $user, $password, $base.'-c', [], ['--if-requested']));
+	$after = $row();
+	check(in_array($next['code'], [0, 3], true) && $after['status'] === 'done' && (int) $after['requested_at'] === 0 && $after['started_by'] === 'Admin',
+		'the next run (--if-requested) starts because of it, takes it and is started by the user who asked', $after);
+}
+else {
+	finish($first);
+	echo "  note: the first run finished before it could be stopped; this scenario not exercised\n";
+}
+
 echo "\nAll ingest lock tests passed.\n";
