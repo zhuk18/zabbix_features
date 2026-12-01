@@ -38,7 +38,7 @@ try:
     LAST = "document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')"
     # the list of rules has 100 rows and pages: the filter of the host (Last run keeps it in the profile; the check clears it at the end) puts the rules of SW14 on the page; other hosts of R1 have rules that
     # are not supported for their own reasons (host D), so the checks that say 'only' are about the rows of this host
-    chrome, ws, js = P.open_page(cookie, 'unsup', 9670, action='topology.view&view=lastrun&filter_set=1&filter_hostids[]=' + hostid, ready=LAST)
+    chrome, ws, js = P.open_page(cookie, 'unsup', 9670, action='topology.view&view=snapshots&filter_set=1&filter_hostids[]=' + hostid, ready=LAST)
     ROWS = """(() => Array.from(document.querySelectorAll('#topology-snapshot-list tbody tr')).map(tr => ({host: tr.children[0].textContent.trim(), rule: tr.children[1].textContent.trim(),
         state: tr.children[3].textContent.trim(), html_injected: !!tr.querySelector('#not-supported-injected')})))()"""
     rows = js(ROWS)
@@ -50,14 +50,14 @@ try:
     P.wait_state(ws, js, "location.search.includes('filter_snapshot_unsupported=1') && " + LAST, 'the page filtered to Not supported')
     rows = js(ROWS)
     check(len(rows) == 1 and rows[0]['host'] == host and rows[0]['rule'] == rule, 'the filter "Not supported" lists the rule and only it (of the host in the filter)', rows)
-    all_hosts = js("""fetch('zabbix.php?action=topology.view&view=lastrun&filter_rst=1&filter_snapshot_unsupported=1').then(r => r.text()).then(t => (t.match(/Not supported: /g) || []).length)""")
+    all_hosts = js("""fetch('zabbix.php?action=topology.view&view=snapshots&filter_rst=1&filter_snapshot_unsupported=1').then(r => r.text()).then(t => (t.match(/Not supported: /g) || []).length)""")
     check(all_hosts >= 1, 'the filter "Not supported" without the host filter lists the rule among the others that Zabbix keeps as not supported', all_hosts)
     answer = js("""fetch('zabbix.php?action=topology.snapshots.get&page_size=1000').then(r => r.json()).then(d => d.snapshots.filter(s => s.itemid === '%s').map(s => ({not_supported: s.not_supported, error: s.error})))""" % itemid)
     check(len(answer) == 1 and answer[0]['not_supported'] is True and answer[0]['error'] == ERROR, 'topology.snapshots.get has not_supported and the error of the rule', answer)
 finally:
     if chrome is not None:
         try:
-            js("fetch('zabbix.php?action=topology.view&view=lastrun&filter_rst=1')")      # the host filter of Last run is kept in the profile: cleared
+            js("fetch('zabbix.php?action=topology.view&view=snapshots&filter_rst=1')")      # the host filter of Last run is kept in the profile: cleared
         except Exception:
             pass
         chrome.kill()

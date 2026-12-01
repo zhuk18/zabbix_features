@@ -26,7 +26,7 @@ def sql(statement):
 
 hostid = sql("SELECT hostid FROM hosts WHERE host LIKE 'SW14%' ORDER BY hostid LIMIT 1")
 LAST = "document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')"
-chrome, ws, js = P.open_page(cookie, 'rulelink', 9680, action='topology.view&view=lastrun&filter_set=1&filter_hostids[]=' + hostid, ready=LAST)
+chrome, ws, js = P.open_page(cookie, 'rulelink', 9680, action='topology.view&view=snapshots&filter_set=1&filter_hostids[]=' + hostid, ready=LAST)
 try:
     link = js("""(() => { const a = document.querySelector('#topology-snapshot-list tbody tr td:nth-child(2) a'); return a ? {href: a.getAttribute('href'), text: a.textContent.trim()} : null; })()""")
     check(link is not None and 'action=popup' in link['href'] and 'popup=lldrule.edit' in link['href'] and 'host_discovery.php' not in link['href'], 'the rule link of the first Snapshots row is the popup lldrule.edit', link)
@@ -40,6 +40,6 @@ try:
     check(form, 'the form of the discovery rule (the popup) is on the page', form)
 finally:
     chrome.kill()
-    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.lastrun%' AND userid = (SELECT userid FROM users WHERE username = 'Admin')")
+    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = 'Admin')")
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)

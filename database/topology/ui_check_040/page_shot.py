@@ -291,7 +291,7 @@ def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, re
     js.ws = ws      # `until(js, ...)` and `idle(js)` need the connection for the screenshot of a timeout
 
     wait_state(ws, js, ready, 'the page %s is complete and has made its first load' % action)
-    if action.startswith('topology.view') and 'view=lastrun' not in action:      # the graph view has the script that counts loads and requests (view.idle); the last run view has none
+    if action.startswith('topology.view') and 'view=lastrun' not in action and 'view=snapshots' not in action:      # the graph view has the script that counts loads and requests (view.idle); the last run view has none
         settled(ws, js, 'the first load has finished (no request, no action)')
     return chrome, ws, js
 

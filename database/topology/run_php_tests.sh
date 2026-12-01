@@ -385,6 +385,7 @@ else
 	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
 	page_test "page: a rule that is not supported (Last run, Snapshots, the filter, the error escaped)" /tmp/topo_t_not_supported.log python3 "$here/ui_check_040/not_supported_check.py"
+	page_test "page: the Snapshots view (three items of the switch, the list, the filters; nothing of it in Last run)" /tmp/topo_t_snapshots_view.log python3 "$here/ui_check_040/snapshots_view_check.py"
 	page_test "page: the discovery rule link of a Snapshots row opens the rule" /tmp/topo_t_rule_link.log python3 "$here/ui_check_040/rule_link_check.py"
 	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)

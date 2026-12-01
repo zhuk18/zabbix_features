@@ -91,7 +91,7 @@ try:
     for name, (key, topology_type, value) in other_types.items():
         rules[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Snapshot check ' + name, 'key_': key, 'type': 2, 'topology_type': topology_type})['itemids'][0]
     now = int(time.time())
-    chrome, ws, js = P.open_page(cookie, 'snap', 9840, action='topology.view&view=lastrun', ready="document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')")
+    chrome, ws, js = P.open_page(cookie, 'snap', 9840, action='topology.view&view=snapshots', ready="document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')")
 
     print('=== R1: the rules of the reporters ===')
     everything = fetch(js, 'page_size=1000')
@@ -148,7 +148,7 @@ try:
     check(paged['total'] == 7 and len(paged['snapshots']) == 1 and paged['page'] == 4, 'the pages: 7 rules, 2 on a page, page 4 has one', paged)
 
     print('=== the page ===')
-    js("location.href = 'zabbix.php?action=topology.view&view=lastrun&filter_snapshot_state=old'")
+    js("location.href = 'zabbix.php?action=topology.view&view=snapshots&filter_snapshot_state=old'")
     # the wait names the new URL: on the page that is being left the list is there too (task 151: the table was read during the navigation, a flake)
     P.until(js, "document.readyState === 'complete' && location.search.includes('filter_snapshot_state=old') && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length > 0", 'the list of the snapshots is shown')
     table = js("""(() => { const t = document.getElementById('topology-snapshot-list'); return {head: Array.from(t.querySelectorAll('thead th')).map(e => e.textContent.trim()),
@@ -156,16 +156,16 @@ try:
     check(table['head'] == ['Host', 'Rule', 'Topology type', 'State', 'Snapshot time', 'Valid rows', 'Allowed age', 'Value not used'] and 'Snapshots' in table['links'], 'the section "Snapshots" has its columns', table['head'])
     check(any(row[0] == HOST and row[1] == 'Snapshot check old' and row[3] == 'Old' for row in table['rows']) and all(row[3] == 'Old' for row in table['rows']), 'the filter "Old" shows only old rules, among them the rule of the check', table['rows'][:3])
     # the host filter of the list above (it is kept in the profile of the user: reset at the end)
-    js("location.href = 'zabbix.php?action=topology.view&view=lastrun&filter_set=1&filter_hostids[]=%s'" % host_id)
+    js("location.href = 'zabbix.php?action=topology.view&view=snapshots&filter_set=1&filter_hostids[]=%s'" % host_id)
     P.until(js, "document.readyState === 'complete' && location.search.includes('filter_set') && document.querySelectorAll('#topology-snapshot-list tbody tr').length === 7", 'the seven rules of the host are listed')
     text = js("document.getElementById('topology-snapshot-list').textContent")
     check('Snapshot check future' in text and 'later than the server time' in text and 'older than the snapshot' not in text, 'the value that was not used is shown with its reason (the rule `older` got a new snapshot: nothing shown for it)', text[:300])
-    js("location.href = 'zabbix.php?action=topology.view&view=lastrun&filter_rst=1'")
+    js("location.href = 'zabbix.php?action=topology.view&view=snapshots&filter_rst=1'")
     P.until(js, "document.readyState === 'complete' && location.search.includes('filter_rst') && !!document.getElementById('topology-snapshot-list')", 'the filter is reset')
 finally:
     if chrome is not None:
         try:
-            js("location.href = 'zabbix.php?action=topology.view&view=lastrun&filter_rst=1'")
+            js("location.href = 'zabbix.php?action=topology.view&view=snapshots&filter_rst=1'")
             P.until(js, "document.readyState === 'complete' && location.search.includes('filter_rst')", 'the filter is reset')
         except Exception:
             pass
