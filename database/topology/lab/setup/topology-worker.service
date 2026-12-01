@@ -1,0 +1,22 @@
+# The worker of the topology reconciliation as a systemd unit (task 159 part 6; model 2.146 §6.1 "Requests and the executor"; D44). A file of the lab, for the documentation: not a package.
+# Install on the frontend host (the host that has ui/ and database/topology/ and the PHP CLI with mysqli): copy to /etc/systemd/system/topology-worker.service, adjust WorkingDirectory and
+# User, then `systemctl daemon-reload && systemctl enable --now topology-worker`. The worker reads ui/conf/zabbix.conf.php as the frontend does (no password here). It polls the run row every
+# 10 s, starts one full run at a time as a child process, and stops between runs on SIGTERM (`systemctl stop`): a run that works is waited for. Zabbix server decides WHEN a run is needed
+# (TopologyRunPeriod in zabbix_server.conf, a snapshot with new rows); there is no cron job and no timer of its own here.
+[Unit]
+Description=Zabbix topology reconciliation worker
+After=network.target mariadb.service mysql.service
+
+[Service]
+Type=simple
+User=www-data
+WorkingDirectory=/usr/share/zabbix
+ExecStart=/usr/bin/php /usr/share/zabbix/database/topology/discovery/ingest.php --worker
+# a run that works may take minutes: give it time to end before the unit is killed
+TimeoutStopSec=900
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
