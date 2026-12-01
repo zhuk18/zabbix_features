@@ -799,6 +799,8 @@ class CDiscoveryRule extends CDiscoveryRuleGeneral {
 		// A topology snapshot must never be read under a topology type it was not written for.
 		if ($topology_type_changed_itemids) {
 			DB::delete('topo_lld_snapshot', ['itemid' => $topology_type_changed_itemids]);
+			// model 2.146 §6.1 (D44): a snapshot deleted by a change of the topology type (§5.5 rule 6) asks for a run, with the reason `data`, as the server does when it writes one
+			CTopologyRun::requestData();
 		}
 
 		self::updateParameters($items, $db_items, $upd_itemids);

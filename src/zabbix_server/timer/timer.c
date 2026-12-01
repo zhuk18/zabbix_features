@@ -736,7 +736,7 @@ static int	update_host_maintenances(void)
 ZBX_THREAD_ENTRY(timer_thread, args)
 {
 #define ZBX_MAINTENANCE_TIMER_DELAY	SEC_PER_MIN
-	time_t			schedule_time = 0, update_time = 0;
+	time_t			schedule_time = 0, update_time = 0, topology_request_time;
 	char			*info = NULL;
 	size_t			info_alloc = 0, info_offset = 0;
 	const zbx_thread_info_t	*thread_info = &((zbx_thread_args_t *)args)->info;
@@ -753,6 +753,9 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 
 	zbx_update_selfmon_counter(thread_info, ZBX_PROCESS_STATE_BUSY);
 
+	/* the timer of the topology run (model 2.146 section 6.1, D44): the first request is one period after the start */
+	topology_request_time = time(NULL);
+
 	zbx_setproctitle("%s #%d [connecting to the database]", get_process_type_string(process_type), process_num);
 	zbx_strcpy_alloc(&info, &info_alloc, &info_offset, "started");
 
@@ -766,6 +769,15 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 		if (1 == process_num)
 		{
 			zbx_maintenance_timer_t	maintenance_timer;
+
+			/* every run period the server asks for a topology run, also without new data (data gets old, */
+			/* model 6.2); timer #1 holds it: it exists once, and the server processes run on the active   */
+			/* HA node only (server.c: server_startup() after ZBX_NODE_STATUS_ACTIVE)                      */
+			if (0 < args_in->topology_run_period && args_in->topology_run_period <= sec - (double)topology_request_time)
+			{
+				topology_request_time = (time_t)sec;
+				zbx_topology_run_request("timer");
+			}
 
 			if (ZBX_MAINTENANCE_TIMER_DELAY <= sec - (double)schedule_time)
 				maintenance_timer = MAINTENANCE_TIMER_PENDING;

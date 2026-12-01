@@ -355,6 +355,43 @@ static void	lld_topology_reasons_format(const zbx_lld_topo_field_t *contract, co
 	*out = buf;
 }
 
+/******************************************************************************
+ *                                                                            *
+ * Purpose: request a run of the topology reconciliation (the run row)        *
+ *                                                                            *
+ * Parameters: reason - [IN] "data" (a snapshot with new rows was written or  *
+ *                      deleted), "timer" (the server's timer)                *
+ *                                                                            *
+ * Comments: Model 2.146 section 6.1 "Requests and the executor" (D44). One    *
+ *           conditional UPDATE of the row `topo_run` (id 1), no other read:  *
+ *           no request waits: its time and its reason are recorded; one      *
+ *           waits: its time stays, a stronger reason (user > timer > data)   *
+ *           replaces the reason and the user, a weaker or equal one changes  *
+ *           nothing. The statement never reads or waits for the lock of a    *
+ *           run (`owner`, `heartbeat`): it does not touch them, and the row  *
+ *           lock of the run is held only by single-statement writes of the   *
+ *           run. The assignments are in the order that lets each one read    *
+ *           `requested_at` and `requested_reason` as they were: the same     *
+ *           statement as topology_request_statement() of the PHP side        *
+ *           (database/topology/topology_run.inc.php).                        *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_topology_run_request(const char *reason)
+{
+#define ZBX_TOPO_REASON_RANK	"case requested_reason when 'user' then 3 when 'timer' then 2 when 'data' then 1 else 0 end"
+	int	rank = 0 == strcmp(reason, "timer") ? 2 : 1;
+
+	if (ZBX_DB_OK > zbx_db_execute("update topo_run set"
+			" requested_by=case when (requested_at=0 or %d>" ZBX_TOPO_REASON_RANK ") then '' else requested_by end,"
+			" requested_reason=case when (requested_at=0 or %d>" ZBX_TOPO_REASON_RANK ") then '%s' else requested_reason end,"
+			" requested_at=case when requested_at=0 then %d else requested_at end"
+			" where id=1", rank, rank, reason, (int)time(NULL)))
+	{
+		zabbix_log(LOG_LEVEL_WARNING, "cannot request a topology run (%s): is the table topo_run there?", reason);
+	}
+#undef ZBX_TOPO_REASON_RANK
+}
+
 static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type, int now, int server_time,
 		const char *rows_json, const char *hash, int rows_total, int rows_valid)
 {
@@ -418,6 +455,8 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
 			ret = FAIL;
+		else
+			zbx_topology_run_request("data");      /* other rows_hash or topology type: new rows (model 5.5 rule 5 does not apply) */
 
 		zbx_free(sql);
 		zbx_free(rows_esc);
@@ -433,6 +472,8 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 	if (ZBX_DB_OK > zbx_db_insert_execute(&db_insert))
 		ret = FAIL;
+	else
+		zbx_topology_run_request("data");      /* a new snapshot */
 
 	zbx_db_insert_clean(&db_insert);
 

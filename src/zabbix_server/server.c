@@ -328,6 +328,7 @@ static char	*zbx_config_listen_ip		= NULL;
 static char	*config_server		= NULL;		/* not used in zabbix_server, required for linking */
 
 static int	config_housekeeping_frequency	= 1;
+static int	config_topology_run_period	= SEC_PER_HOUR;	/* TopologyRunPeriod: the server asks for a topology run this often (model 2.146 section 6.1) */
 static int	config_max_housekeeper_delete	= 5000;		/* applies for every separate field value */
 static int	config_confsyncer_frequency	= 10;
 
@@ -1037,6 +1038,8 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 				ZBX_CONF_PARM_OPT,	1,			SEC_PER_HOUR},
 		{"HousekeepingFrequency",	&config_housekeeping_frequency,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			24},
+		{"TopologyRunPeriod",		&config_topology_run_period,		ZBX_CFG_TYPE_INT,
+				ZBX_CONF_PARM_OPT,	0,			SEC_PER_WEEK},
 		{"MaxHousekeeperDelete",	&config_max_housekeeper_delete,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000000},
 		{"TmpDir",			&zbx_config_tmpdir,			ZBX_CFG_TYPE_STRING,
@@ -1919,7 +1922,8 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 
 	zbx_thread_timer_args		timer_args =
 		{
-			.get_process_forks_cb_arg = get_config_forks
+			.get_process_forks_cb_arg = get_config_forks,
+			.topology_run_period = config_topology_run_period
 		};
 
 	zbx_thread_snmptrapper_args	snmptrapper_args =

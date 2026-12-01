@@ -49,6 +49,15 @@ class CTopologyRun {
 	}
 
 	/**
+	 * Records a request with the reason `data` (a snapshot was deleted by a change of the topology type, model §5.5 rule 6, §6.1; the server records the same for a snapshot that it writes): one
+	 * conditional UPDATE, the first time stays, a stronger reason (`timer`, `user`) is not replaced.
+	 */
+	public static function requestData(): void {
+		self::ensure();
+		DBexecute(topology_request_statement('data', '', time(), static fn (string $value): string => zbx_dbstr($value)));
+	}
+
+	/**
 	 * The status of the last run as the status endpoint and the last run view read it (the shape of the status file): status, started_at, finished_at, started_by, run_id, error, summary.
 	 * A run that died (status running, heartbeat older than the timeout) is an error.
 	 */
