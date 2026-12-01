@@ -151,7 +151,7 @@ class CTopologyRunSummary {
 		$lines = [
 			'Run summary',
 			'  status:      '.str_replace('_', ' ', $result).(($status['error'] ?? null) !== null ? ' ('.$status['error'].')' : ''),
-			'  started:     '.$time($status['started_at'] ?? null).' by '.($status['started_by'] ?? '-'),
+			'  started:     '.$time($status['started_at'] ?? null).' by '.($status['started_by'] ?? '-').(($status['started_reason'] ?? null) !== null ? ' ('.$status['started_reason'].')' : ''),
 			'  finished:    '.$time($status['finished_at'] ?? null)
 		];
 		if ($summary) {

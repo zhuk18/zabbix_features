@@ -806,4 +806,52 @@ foreach ([USER_TYPE_ZABBIX_ADMIN, USER_TYPE_ZABBIX_USER] as $type) {
 }
 login();
 
+// ============================================================================================================
+echo "\n=== 10: the status endpoint and the header: the reason of a request, started_reason, executor_missing from executor_seen_at (model 2.146 §6.1; FR-C V-21; task 159 part 5) ===\n";
+login();
+$set_run = static function (array $columns) use ($pdo): void {
+	$pdo->exec("UPDATE topo_run SET status = 'done', owner = '', heartbeat = 0, requested_at = 0, requested_by = '', requested_reason = '', started_reason = '', executor_seen_at = 0, finished_at = ".(time() - 600)." WHERE id = 1");
+	$sets = [];
+	foreach ($columns as $name => $value) {
+		$sets[] = $name.' = '.(is_string($value) ? $pdo->quote($value) : (int) $value);
+	}
+	if ($sets) {
+		$pdo->exec('UPDATE topo_run SET '.implode(', ', $sets).' WHERE id = 1');
+	}
+};
+$status = static fn (): array => call(CControllerTopologyIngestStatus::class, []);
+$set_run([]);
+$st = $status();
+check($st['requested'] === false && $st['requested_reason'] === null && $st['executor_missing'] === false, 'no request: no reason, the executor is not missing', $st);
+foreach (['user', 'timer', 'data'] as $reason) {
+	$set_run(['requested_at' => time() - 100, 'requested_reason' => $reason, 'requested_by' => $reason === 'user' ? 'Admin' : '', 'executor_seen_at' => time() - 2]);
+	$st = $status();
+	check($st['requested'] === true && $st['requested_reason'] === $reason && $st['executor_missing'] === false, "a {$reason} request, the executor seen 2 s ago: the reason is in the answer, the executor is not missing", $st);
+	check(($st['requested_by_user'] ?? null) === ($reason === 'user'), "'Run requested' is for a user request only (requested_by_user is ".($reason === 'user' ? 'true' : 'false').' for '.$reason.')', $st['requested_by_user'] ?? null);
+}
+$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 29]);
+check($status()['executor_missing'] === false, 'the executor seen 29 s ago (3 poll intervals are 30 s): not missing');
+$set_run(['requested_at' => time() - 5, 'requested_reason' => 'user', 'executor_seen_at' => time() - 31]);
+check($status()['executor_missing'] === true, 'a request waits and the executor was seen 31 s ago: executor_missing, though the request is 5 s old (was: a request older than 5 minutes)');
+$set_run(['requested_at' => time() - 3600, 'requested_reason' => 'data', 'executor_seen_at' => time() - 3]);
+check($status()['executor_missing'] === false, 'a `data` request that waits for an hour on purpose (the executor is seen): not missing (was: missing after 5 minutes)');
+$set_run(['requested_at' => time() - 20, 'requested_reason' => 'user', 'executor_seen_at' => 0]);
+check($status()['executor_missing'] === true, 'a request and an executor that was never seen: missing');
+$set_run(['requested_at' => 0, 'executor_seen_at' => time() - 5000]);
+check($status()['executor_missing'] === false, 'no request: never missing, however old executor_seen_at is');
+$set_run(['started_reason' => 'timer', 'started_by' => 'CLI', 'run_id' => 'abc']);
+$st = $status();
+check(($st['started_reason'] ?? null) === 'timer', 'the answer has started_reason (the reason of the request that the last run took)', $st['started_reason'] ?? null);
+$set_run(['started_reason' => '']);
+$st = $status();
+check(array_key_exists('started_reason', $st) && $st['started_reason'] === null, 'a run that took no request: started_reason is null');
+$page = page(CControllerTopologyView::class, ['view' => 'graph']);
+$set_run(['requested_at' => time() - 100, 'requested_reason' => 'data', 'executor_seen_at' => time() - 2]);
+$page = page(CControllerTopologyView::class, ['view' => 'lastrun']);
+check($page['requested'] === true && $page['requested_by_user'] === false && $page['executor_missing'] === false, 'the page header data: a `data` request is a request but not a "Run requested" (requested_by_user false)', [$page['requested'], $page['requested_by_user'] ?? null]);
+$set_run(['requested_at' => time() - 100, 'requested_reason' => 'user', 'executor_seen_at' => time() - 100]);
+$page = page(CControllerTopologyView::class, ['view' => 'lastrun']);
+check($page['requested_by_user'] === true && $page['executor_missing'] === true, 'a user request and an executor away: "Run requested" and the warning');
+$set_run([]);
+
 echo "\nAll graph endpoint checks passed ({$checks}).\n";

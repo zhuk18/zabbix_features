@@ -12,8 +12,6 @@ const TOPOLOGY_RUN_LOCK_TIMEOUT = 120;
 const TOPOLOGY_RUN_HEARTBEAT_EVERY = 10;
 /** An operator write action waits this many seconds for the lock, then is refused. */
 const TOPOLOGY_ACTION_WAIT = 5;
-/** A request that no run took within this many seconds: `executor_missing`. */
-const TOPOLOGY_REQUEST_MISSING_AFTER = 300;
 const TOPOLOGY_BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
 /**
  * The executor (model 2.146 §6.1 "Requests and the executor"; D44), the values in one place: the worker (`ingest.php --worker`) polls the run row every TOPOLOGY_WORKER_POLL seconds, writes
@@ -78,11 +76,11 @@ function topology_worker_decision(?array $row, int $now, int $min_interval = TOP
  * @param array $row  the row of topo_run (null: no row yet)
  *
  * @return array  status (idle|running|done|error: a "running" row whose heartbeat is older than the timeout is a run that died: error), locked (a run or an action holds the lock),
- *                requested (a request waits), requested_at, executor_missing
+ *                requested (a request waits), requested_at, requested_reason, requested_by_user, started_reason, executor_missing
  */
 function topology_run_state(?array $row, int $now): array {
 	if ($row === null) {
-		return ['status' => 'idle', 'locked' => false, 'requested' => false, 'requested_at' => 0, 'executor_missing' => false];
+		return ['status' => 'idle', 'locked' => false, 'requested' => false, 'requested_at' => 0, 'requested_reason' => null, 'requested_by_user' => false, 'started_reason' => null, 'executor_missing' => false];
 	}
 	$alive = (int) $row['heartbeat'] >= $now - TOPOLOGY_RUN_LOCK_TIMEOUT;
 	$locked = $row['owner'] !== '' && $alive;
@@ -92,8 +90,14 @@ function topology_run_state(?array $row, int $now): array {
 	}
 	$requested_at = (int) $row['requested_at'];
 
+	$reason = (string) ($row['requested_reason'] ?? '');
+
 	return ['status' => $status, 'locked' => $locked, 'requested' => $requested_at > 0, 'requested_at' => $requested_at,
-		'executor_missing' => $requested_at > 0 && $requested_at < $now - TOPOLOGY_REQUEST_MISSING_AFTER];      // part 5 of task 159 changes this to executor_seen_at
+		// the reason of the waiting request (data, timer, user), and "Run requested" on the page only for a user's request (FR-C V-21, 2.146)
+		'requested_reason' => $requested_at > 0 && $reason !== '' ? $reason : null, 'requested_by_user' => $requested_at > 0 && $reason === 'user',
+		'started_reason' => ($row['started_reason'] ?? '') !== '' ? (string) $row['started_reason'] : null,
+		// 2.146 (D44): a request waits and the executor (the worker or the CLI job) was last seen more than 3 poll intervals ago; was: a request older than 5 minutes (a `data` request waits on purpose)
+		'executor_missing' => $requested_at > 0 && (int) ($row['executor_seen_at'] ?? 0) < $now - TOPOLOGY_EXECUTOR_MISSING_POLLS * TOPOLOGY_WORKER_POLL];
 }
 
 /** The run row through IngestDb (or a PDO in a test) (ingest.php, the tests, the lab). */

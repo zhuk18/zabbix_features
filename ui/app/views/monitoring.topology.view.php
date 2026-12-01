@@ -26,7 +26,7 @@ $run_parts = [];
 if ($data['running']) {
 	$run_parts[] = _('Reconciliation in progress');
 }
-elseif ($data['requested']) {
+elseif ($data['requested_by_user']) {      // 2.146 (FR-C V-21): only a user's request; a timer or data request shows only as "<N> reporters have new data"
 	$run_parts[] = _('Run requested');
 }
 if ($data['reporters_new_data'] > 0) {

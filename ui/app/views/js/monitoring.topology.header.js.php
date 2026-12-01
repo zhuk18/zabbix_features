@@ -34,7 +34,7 @@ const topology_header = new class {
 	show(status) {
 		const time = status.finished_at_text ?? '';
 		const state = (status.running || status.status === 'running') ? <?= json_encode(_('Reconciliation in progress')) ?>
-			: (status.requested ? <?= json_encode(_('Run requested')) ?> : '');
+			: (status.requested_by_user ? <?= json_encode(_('Run requested')) ?> : '');      // 2.146 (FR-C V-21): a user's request only
 		const info = TopologyGraph.runInfoText(status.reporters_new_data ?? 0, time, {
 			one: <?= json_encode(_('%1$s reporter has new data since the last run')) ?>,
 			many: <?= json_encode(_('%1$s reporters have new data since the last run')) ?>,

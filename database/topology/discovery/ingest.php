@@ -147,8 +147,10 @@ function ingest_stage(string $to): void {
 function write_status(array $status): void {
 	global $lock_pdo, $run_owner, $zabbix_host_filter;
 
+	global $run_started_reason;
 	$status['run_id'] = INGEST_RUN_ID;
 	$status['started_by'] = INGEST_STARTED_BY;
+	$status['started_reason'] = $run_started_reason !== '' ? $run_started_reason : null;      // 2.146: the reason of the request that this run took (data, timer, user)
 	// the run row, for the run that holds the lock: the final status also frees the lock
 	$profile_at = microtime(true);
 	if ($run_owner !== null && $lock_pdo !== null) {
@@ -211,6 +213,7 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	write_status($final);
 	IngestProfile::finish($summary['stats']);
 	$final['started_by'] = INGEST_STARTED_BY;
+	$final['started_reason'] = $GLOBALS['run_started_reason'] !== '' ? $GLOBALS['run_started_reason'] : null;
 	echo "\n".CTopologyRunSummary::text($final);
 	exit(CTopologyRunSummary::exitCode(CTopologyRunSummary::result($status, $summary)));
 }
@@ -282,7 +285,11 @@ $owner_token = (gethostname() ?: 'host').':'.getmypid().':'.INGEST_RUN_ID;
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
 // A run scoped with --zabbix-host (an ad-hoc scoping for the lab and the tests; release 1 has no partial run, task 158) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
 $lock_at = microtime(true);
+$run_started_reason = '';      // set below, from the run row, when this run took a request
 $lock_taken = TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
+if ($lock_taken && !$zabbix_host_filter) {
+	$run_started_reason = (string) (TopologyRunRow::fetch($lock_pdo)['started_reason'] ?? '');      // the lock copied the reason of the request that it took (2.146)
+}
 IngestProfile::coordination('take the run lock', microtime(true) - $lock_at);
 if (!$lock_taken) {
 	$message = 'Ingest already running (the run lock is held) — exiting rather than running concurrently or '.

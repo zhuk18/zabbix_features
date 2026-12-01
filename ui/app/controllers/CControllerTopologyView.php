@@ -104,6 +104,7 @@ class CControllerTopologyView extends CController {
 			'reporters_new_data' => CTopologyRun::reportersNewData(),
 			'running' => $state['locked'] && ($status['status'] ?? '') === 'running',
 			'requested' => (bool) $state['requested'],
+			'requested_by_user' => (bool) $state['requested_by_user'],      // 2.146 (FR-C V-21): "Run requested" only for a user's request
 			'executor_missing' => (bool) ($state['requested'] && $state['executor_missing']),
 			'never_ran' => CTopologyRun::neverRan(),
 			'legend_collapsed' => (int) CProfile::get(self::PROFILE_LEGEND_COLLAPSED, 1)

@@ -32,7 +32,7 @@ if (($status['error'] ?? null) !== null) {
 }
 $summary_table->addRow([_('Started'), $time($status['started_at'] ?? null)]);
 $summary_table->addRow([_('Finished'), $time($status['finished_at'] ?? null)]);
-$summary_table->addRow([_('Started by'), (string) ($status['started_by'] ?? '–')]);
+$summary_table->addRow([_('Started by'), (string) ($status['started_by'] ?? '–').(($status['started_reason'] ?? null) !== null ? ' ('.$status['started_reason'].')' : '')]);      // 2.146: started_reason, the reason of the request that this run took
 
 if ($summary !== null) {
 	$summary_table->addRow([_('Changes'), implode(', ', [

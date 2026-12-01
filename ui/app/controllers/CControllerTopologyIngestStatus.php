@@ -32,6 +32,8 @@ class CControllerTopologyIngestStatus extends CController {
 		$status['finished_at_text'] = ($status['finished_at'] ?? null) ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $status['finished_at']) : '';
 		$status['requested_at'] = $state['requested_at'] ?: null;
 		$status['requested'] = $state['requested'];
+		$status['requested_reason'] = $state['requested_reason'];      // 2.146: data, timer or user; "Run requested" is for a user's request only (FR-C V-21)
+		$status['requested_by_user'] = $state['requested_by_user'];
 		$status['running'] = $state['locked'] && ($status['status'] ?? '') === 'running';
 		$status['executor_missing'] = $state['executor_missing'];
 		$status['never_ran'] = CTopologyRun::neverRan();

@@ -74,6 +74,7 @@ class CTopologyRun {
 			'started_at' => (int) $row['started_at'] ?: null,
 			'finished_at' => (int) $row['finished_at'] ?: null,
 			'started_by' => $row['started_by'],
+			'started_reason' => ($row['started_reason'] ?? '') !== '' ? (string) $row['started_reason'] : null,      // 2.146: the reason of the request that this run took
 			'run_id' => $row['run_id'],
 			'error' => $state['status'] === 'error' && $row['status'] === 'running' ? 'The run stopped without a final status' : $row['error'],
 			'summary' => is_array($summary) ? $summary : null
