@@ -763,6 +763,7 @@ check(str_contains($html, 'No data') && !preg_match('/>None</', $html), 'the sta
 check(!preg_match('/<a [^>]*>(All|Fresh|Old|Not used|None|Not supported)<\/a>/', $html), 'and the row of links is gone');
 check(str_contains($html, 'name="filter_set"') && str_contains($html, 'filter_rst=1'), 'Apply sends filter_set, Reset goes to filter_rst');
 check(str_contains($html, 'filter_hostids[]') || str_contains($html, 'filter_hostids'), 'Hosts is the multiselect of the host filter');
+check(str_contains($html, 'id="topology-snapshot-state-old"') && str_contains($html, 'id="topology-rule-state-not_supported"') && str_contains($html, 'id="topology-snapshots-apply"') && str_contains($html, 'id="topology-snapshots-reset"'), 'the ids that the page check clicks are there');
 check(str_contains($html, 'topology-filter-wrap'), 'the row may wrap at a narrow page (part 7: no control is cut)');
 
 // the kept filter (part 3; the profile keys web.topology.snapshots.filter.*)
