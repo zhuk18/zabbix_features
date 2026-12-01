@@ -27,11 +27,16 @@ def check(condition, text, detail=None):
 chrome, ws, js = P.open_page(cookie, 'snapview', 9690, action='topology.view&view=lastrun', ready=LAST)
 try:
     SWITCH = "(() => { const r = Array.from(document.querySelectorAll('input[type=radio][name=view]')); return {values: r.map(e => e.value), selected: (r.find(e => e.checked) || {}).value || null, labels: r.map(e => (e.labels && e.labels[0] || {}).textContent) }; })()"
+    NO_ERROR = "(() => ({boxes: Array.from(document.querySelectorAll('.msg-bad, .msg-details')).map(e => e.textContent.trim()), unsupported: document.body.textContent.includes('unsupported option')}))()"
+    e = js(NO_ERROR)
+    check(e['boxes'] == [] and not e['unsupported'], 'the Last run view shows no error message box', e)
     s = js(SWITCH)
     check(s['values'] == ['graph', 'lastrun', 'snapshots'] and s['selected'] == 'lastrun' and s['labels'] == ['Graph', 'Last run', 'Snapshots'], 'the switch has three items for the Super admin: Graph, Last run, Snapshots', s)
     check(js("!document.getElementById('topology-snapshot-list') && !!document.getElementById('topology-lastrun-summary')"), 'the Last run view has the run summary and no list of snapshots (they moved)')
     js("document.querySelector('input[type=radio][name=view][value=snapshots]').click()")
     P.wait_state(ws, js, "location.search.includes('view=snapshots') && " + SNAP, 'the Snapshots view is open')
+    e = js(NO_ERROR)
+    check(e['boxes'] == [] and not e['unsupported'], 'the Snapshots view shows no error message box (the host filter of the view had an option that the multiselect does not support: found by Dima)', e)
     s = js(SWITCH)
     check(s['selected'] == 'snapshots', 'a click on Snapshots opens view=snapshots; the switch shows it selected', s)
     t = js("""(() => { const t = document.getElementById('topology-snapshot-list'); return {head: Array.from(t.querySelectorAll('thead th')).map(e => e.textContent.trim()), rows: t.querySelectorAll('tbody tr').length,

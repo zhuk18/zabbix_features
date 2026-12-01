@@ -26,7 +26,7 @@ $html_page->addItem((new CFilter())
 				'multiple' => false,
 				'data' => $data['filter']['hosts'],
 				'popup' => ['parameters' => [
-					'srctbl' => 'hosts', 'srcfld1' => 'hostid', 'dstfrm' => 'zbx_filter', 'dstfld1' => 'filter_hostids_', 'real_hosts'
+					'srctbl' => 'hosts', 'srcfld1' => 'hostid', 'dstfrm' => 'zbx_filter', 'dstfld1' => 'filter_hostids_', 'real_hosts' => 1
 				]]
 			]))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH)
 		)
