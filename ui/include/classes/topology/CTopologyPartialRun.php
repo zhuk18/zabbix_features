@@ -26,13 +26,12 @@ class CTopologyPartialRun {
 			return ['ok' => true, 'code' => 0, 'error' => '', 'seconds' => 0.0];
 		}
 
-		$postgres = ($DB['TYPE'] ?? '') === ZBX_DB_POSTGRESQL;
-		$dsn = ($postgres ? 'pgsql:' : 'mysql:').'host='.$DB['SERVER'].((int) ($DB['PORT'] ?? 0) > 0 ? ';port='.(int) $DB['PORT'] : '').';dbname='.$DB['DATABASE'];
-		$command = [self::php(), __DIR__.'/../../../../database/topology/discovery/ingest.php', '--pdo-dsn', $dsn, '--pdo-user', (string) $DB['USER'], '--lock-owner', $lock_owner];
+		// task 157 part 1 (D43): the run connects as the frontend does (its configuration file, Vault, TLS, the schema), so no DSN and no password go through the command line or the environment
+		$command = [self::php(), __DIR__.'/../../../../database/topology/discovery/ingest.php', '--lock-owner', $lock_owner];
 		foreach ($hosts as $host) {
 			array_push($command, '--zabbix-host', $host);
 		}
-		$environment = ['TOPOLOGY_PDO_PASSWORD' => (string) ($DB['PASSWORD'] ?? ''), 'TMPDIR' => sys_get_temp_dir(), 'PATH' => '/usr/local/bin:/usr/bin:/bin'];
+		$environment = ['TMPDIR' => sys_get_temp_dir(), 'PATH' => '/usr/local/bin:/usr/bin:/bin'];
 		$process = @proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $environment);
 		if (!is_resource($process)) {
 			return ['ok' => false, 'code' => -1, 'error' => 'The partial run could not be started.', 'seconds' => 0.0];

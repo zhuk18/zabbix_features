@@ -23,9 +23,10 @@ declare(strict_types=1);
  * --zabbix-host is an optional operator filter to scope a run to specific host(s) (e.g. ad-hoc testing); omitting it runs everything.
  *
  * Usage:
- *   ingest.php --pdo-dsn <dsn> --pdo-user <user> [--pdo-password <password>] [--zabbix-host <host> ...] [--if-requested]
+ *   ingest.php [--zabbix-conf <file>] [--zabbix-host <host> ...] [--if-requested] [--memory-limit <size>]   (the connection: ui/conf/zabbix.conf.php; for the lab and the tests --pdo-dsn <dsn> --pdo-user <user>
+ *   [--pdo-password <password>] override the server, database and login)
  *   --if-requested: run only when a run is requested (the UI button, "accept discovery"); else exit 0 at once. The scheduled CLI job calls it each minute (model §6.1).
- *   (the same settings may come from TOPOLOGY_PDO_DSN / _USER / _PASSWORD: a run started by the web server passes them that way, so nothing
+ *   (the same settings may come from TOPOLOGY_PDO_DSN / _USER / _PASSWORD; since task 157 they only OVERRIDE the settings of ui/conf/zabbix.conf.php, which the run reads itself, so nothing
  *   secret is on the command line.)
  */
 
@@ -64,10 +65,9 @@ require_once __DIR__.'/ingest/IngestLinks.php';
 require_once __DIR__.'/ingest/IngestObserve.php';
 require_once __DIR__.'/ingest/IngestSelf.php';
 require_once __DIR__.'/ingest/IngestMarks.php';
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyRunSummary.php';   // the run summary: status label, "Needs attention", the CLI text (§12.7)
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';      // the natural key of a Device and the merge classes of the operator's decisions (§6.7.8)
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyAddress.php';      // the decoder of the addresses of a neighbor (§4.3, §4.4), shared with the side panel
 
+// task 157 part 3: CTopologyRunSummary, CTopologyDecision and CTopologyAddress (the run summary, the natural key of a Device, the decoder of the addresses) are shared with the page: they stay in
+// ui/include/classes/topology/, the one place the frontend's autoloader loads them from (IngestDb::load() registers it, before the connection); the run names no file of ui/ any more
 define('TOPOLOGY_INGEST_RUNTIME_DIR', sys_get_temp_dir());
 const INGEST_STATUS_FILE = TOPOLOGY_INGEST_RUNTIME_DIR.'/topology-ingest-status.json';
 // Identifies this run in the status file: a caller that has just started a run can tell "my run" from the previous

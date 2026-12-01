@@ -16,9 +16,9 @@ from labsim import bench, db, model, zbx
 BENCH_YAML = os.path.join(HERE, 'stands', 'bench', 'bench-model61.yaml')
 
 
-def run_ingest(settings, code):
+def run_ingest(settings, code, php='php'):
     dsn = 'mysql:unix_socket=%s;dbname=%s' % (settings['db_socket'], settings['database'])
-    cmd = ['/usr/bin/time', '-f', 'RSSKB %M', 'php', code, '--pdo-dsn', dsn, '--pdo-user', settings.get('db_user', 'zabbix')]
+    cmd = ['/usr/bin/time', '-f', 'RSSKB %M', php, code, '--pdo-dsn', dsn, '--pdo-user', settings.get('db_user', 'zabbix')]
     t0 = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=3000)
     wall = time.time() - t0
@@ -49,6 +49,7 @@ def main():
     ap.add_argument('--base', required=True)
     ap.add_argument('--new', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--new-php', default='php', help='the php command for the NEW code (task 157: a CLI with only the extensions of the web image)')
     ap.add_argument('--reporters', type=int, default=300)
     ap.add_argument('--keep', action='store_true')
     ap.add_argument('--reuse', action='store_true', help='b1: the bench hosts and their snapshots are there already (made by an earlier --keep run): do not make them again')
@@ -78,7 +79,7 @@ def main():
         for name, code, cold in (('base_cold', a.base, True), ('base_warm', a.base, False), ('new_cold', a.new, True), ('new_warm', a.new, False)):
             if cold:
                 wipe(conn)
-            result['runs'][name] = run_ingest(settings, code)
+            result['runs'][name] = run_ingest(settings, code, a.new_php if name.startswith('new') else 'php')
             fps[name] = E.fingerprint(conn)
             json.dump(fps[name], open(os.path.join(a.out, 'fp-%s-%s.json' % (a.target, name)), 'w'))
             print('%-10s %s' % (name, result['runs'][name]), flush=True)
