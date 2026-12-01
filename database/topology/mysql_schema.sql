@@ -124,9 +124,13 @@ CREATE TABLE IF NOT EXISTS topo_run (
 	heartbeat INT UNSIGNED NOT NULL DEFAULT 0,
 	requested_at INT UNSIGNED NOT NULL DEFAULT 0,
 	requested_by VARCHAR(100) NOT NULL DEFAULT '',
+	-- 2.146 (task 159): why a run is requested ('data', 'timer', 'user'), why the last run started (the reason of the request it took), when the executor was last seen (`executor_missing`)
+	requested_reason VARCHAR(16) NOT NULL DEFAULT '',
+	executor_seen_at INT UNSIGNED NOT NULL DEFAULT 0,
 	started_at INT UNSIGNED NOT NULL DEFAULT 0,
 	finished_at INT UNSIGNED NOT NULL DEFAULT 0,
 	started_by VARCHAR(100) NOT NULL DEFAULT '',
+	started_reason VARCHAR(16) NOT NULL DEFAULT '',
 	run_id VARCHAR(32) NOT NULL DEFAULT '',
 	error TEXT NULL,
 	summary LONGTEXT NULL,

@@ -15,6 +15,31 @@ const TOPOLOGY_ACTION_WAIT = 5;
 /** A request that no run took within this many seconds: `executor_missing`. */
 const TOPOLOGY_REQUEST_MISSING_AFTER = 300;
 const TOPOLOGY_BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
+/**
+ * The reasons of a request (model 2.146 §6.1 "Requests and the executor"; D44), weakest first: `data` (the server wrote a snapshot with new rows), `timer` (the server's timer), `user` (the frontend:
+ * "Run reconciliation", Accept discovery). One request waits at a time; a weaker reason does not replace a stronger one.
+ */
+const TOPOLOGY_REQUEST_REASONS = ['data' => 1, 'timer' => 2, 'user' => 3];
+/** The SQL that gives the rank of the reason that a waiting request has (the column `requested_reason`). */
+const TOPOLOGY_REASON_RANK_SQL = "CASE requested_reason WHEN 'user' THEN 3 WHEN 'timer' THEN 2 WHEN 'data' THEN 1 ELSE 0 END";
+
+/**
+ * The statement that records a request: one conditional UPDATE, the same on both sides (the frontend's layer and the run's connection). No request waits: the time, the user and the reason are recorded.
+ * A request waits: its time stays (the first request of a series keeps its time); a stronger reason replaces the reason (and the user); a weaker or equal one changes nothing. The assignments are
+ * in the order that makes each one read the columns that it needs as they were before the statement: MySQL and MariaDB read a column that an assignment before it changed as it is now, so the
+ * columns that the others read (`requested_at`, `requested_reason`) are assigned last.
+ *
+ * @param callable $quote  string => the quoted literal
+ */
+function topology_request_statement(string $reason, string $by, int $now, callable $quote): string {
+	if (!isset(TOPOLOGY_REQUEST_REASONS[$reason])) {
+		throw new InvalidArgumentException("unknown reason of a request: {$reason}");
+	}
+	$stronger = '(requested_at = 0 OR '.TOPOLOGY_REQUEST_REASONS[$reason].' > '.TOPOLOGY_REASON_RANK_SQL.')';
+
+	return 'UPDATE topo_run SET requested_by = IF('.$stronger.', '.$quote(substr($by, 0, 100)).', requested_by), requested_reason = IF('.$stronger.', '.$quote($reason).', requested_reason),'.
+		' requested_at = IF(requested_at = 0, '.(int) $now.', requested_at) WHERE id = 1';
+}
 
 /**
  * What the row says now.
@@ -71,9 +96,8 @@ class TopologyRunRow {
 		if ($run !== null) {
 			$set .= ", status = 'running', started_at = ?, finished_at = 0, started_by = ?, run_id = ?, error = NULL, summary = NULL";
 			array_push($params, $now, $run[0], $run[1]);
-			if ($clear_request) {
-				$set .= ", requested_at = 0, requested_by = ''";
-			}
+			// the reason of the request that the run takes is copied before the request is cleared (a later assignment reads the columns that an earlier one changed as they are now: started_reason comes first)
+			$set .= $clear_request ? ", started_reason = IF(requested_at > 0, requested_reason, ''), requested_at = 0, requested_by = '', requested_reason = ''" : ", started_reason = ''";
 		}
 		$stmt = $pdo->prepare("UPDATE topo_run SET {$set} WHERE id = 1 AND (owner = '' OR heartbeat < ?)");
 		$stmt->execute(array_merge($params, [$now - TOPOLOGY_RUN_LOCK_TIMEOUT]));
@@ -104,9 +128,15 @@ class TopologyRunRow {
 	}
 
 	/** The UI side of the request, for the tests: record a request. */
-	public static function request($pdo, int $now, string $by = ''): void {
+	public static function request($pdo, int $now, string $by = '', string $reason = 'user'): void {
 		self::ensure($pdo);
-		$pdo->prepare('UPDATE topo_run SET requested_at = ?, requested_by = ? WHERE id = 1 AND requested_at = 0')->execute([$now, $by]);
+		$pdo->exec(topology_request_statement($reason, $by, $now, static fn (string $value): string => $pdo instanceof IngestDb ? $pdo->escape($value) : $pdo->quote($value)));
+	}
+
+	/** The executor (the worker or the CLI job) was seen now: `executor_missing` is told from it (model 2.146 §6.1). */
+	public static function seen($pdo, int $now): void {
+		self::ensure($pdo);
+		$pdo->prepare('UPDATE topo_run SET executor_seen_at = ? WHERE id = 1')->execute([$now]);
 	}
 
 	/** The version of the normalization rules of the stored identity keys and records (model §6.7.8 "One version for the installation", 2.133): one value for the installation. */

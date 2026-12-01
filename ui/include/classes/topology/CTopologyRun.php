@@ -42,7 +42,8 @@ class CTopologyRun {
 	public static function request(): int {
 		self::ensure();
 		$now = time();
-		DBexecute('UPDATE topo_run SET requested_at='.zbx_dbstr($now).', requested_by='.zbx_dbstr(substr((string) (CWebUser::$data['username'] ?? ''), 0, 100)).' WHERE id=1 AND requested_at=0');
+		// 2.146 (D44): the frontend's request has the reason `user`; a waiting request of a weaker reason (a server's `timer` or `data`) becomes a `user` request and keeps its time
+		DBexecute(topology_request_statement('user', (string) (CWebUser::$data['username'] ?? ''), $now, static fn (string $value): string => zbx_dbstr($value)));
 
 		return (int) (self::row()['requested_at'] ?? $now);
 	}
