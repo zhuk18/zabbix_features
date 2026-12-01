@@ -36,7 +36,7 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'memory-limit:', 'zabbix-conf:', 'zabbix-host:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'memory-limit:', 'worker', 'worker-poll:', 'worker-min-interval:', 'zabbix-conf:', 'zabbix-host:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
@@ -66,6 +66,7 @@ require_once __DIR__.'/../topology_json.inc.php';              // the SQL condit
 require_once __DIR__.'/../topology_run.inc.php';               // the run row: the run lock, the request, the heartbeat (§6.1)
 require_once __DIR__.'/ingest/TopologyNormalize.php';          // the step Normalize (model §6.0)
 require_once __DIR__.'/ingest/IngestProfile.php';
+require_once __DIR__.'/ingest/IngestWorker.php';                // the worker (task 159): `--worker`
 require_once __DIR__.'/ingest/IngestDb.php';                    // the database connection of the run over the layer of the frontend (task 157)              // --profile <file>: the time of the statements per stage and step (task 146); timing only
 require_once __DIR__.'/ingest/IngestRun.php';                  // the state of a run, the step modules
 require_once __DIR__.'/ingest/IngestKeys.php';
@@ -240,6 +241,25 @@ catch (Throwable $exception) {
 	fail('Cannot connect to the database: '.$exception->getMessage());
 }
 
+// --worker (task 159 part 4, model 2.146 §6.1): the executor on the frontend side: it polls the run row and starts one full run at a time as a child process (`--if-requested`); no run here
+if (isset($options['worker'])) {
+	try {
+		$worker_db = IngestDb::connect($db_settings, false)->unmeasured();
+		TopologyRunRow::ensure($worker_db);
+	}
+	catch (Throwable $exception) {
+		fail('Cannot use the run row (is the table topo_run there? mysql_migrate_run_row.sql): '.$exception->getMessage());
+	}
+	$passthrough = [];
+	foreach (['zabbix-conf', 'pdo-dsn', 'pdo-user', 'memory-limit'] as $name) {
+		if (isset($options[$name])) {
+			array_push($passthrough, '--'.$name, (string) $options[$name]);
+		}
+	}
+	$worker = new IngestWorker($worker_db, __FILE__, $passthrough, (int) ($options['worker-poll'] ?? TOPOLOGY_WORKER_POLL), (int) ($options['worker-min-interval'] ?? TOPOLOGY_WORKER_MIN_INTERVAL));
+	exit($worker->run());
+}
+
 // The measures of a run (task 078 §5): the number of SQL statements the run sent (a statement counts when it is executed), the time, the peak memory. Written into the run summary.
 try {
 	$lock_pdo = IngestDb::connect($db_settings, false)->unmeasured();      // the second connection of the run: the lock and its heartbeat do not wait for the transactions of the run
@@ -248,7 +268,10 @@ try {
 catch (Throwable $exception) {
 	fail('Cannot use the run row (is the table topo_run there? mysql_migrate_run_row.sql): '.$exception->getMessage());
 }
-// --if-requested (the scheduled job, each minute): run only when a run is requested
+// --if-requested (the scheduled job, each minute; the child of the worker): the executor is seen now (`executor_seen_at`, model 2.146 §6.1), then run only when a run is requested
+if (isset($options['if-requested'])) {
+	TopologyRunRow::seen($lock_pdo, time());
+}
 if (isset($options['if-requested']) && !TopologyRunRow::requested($lock_pdo)) {
 	echo "No run is requested.\n";
 	exit(0);

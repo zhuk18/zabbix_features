@@ -16,6 +16,14 @@ const TOPOLOGY_ACTION_WAIT = 5;
 const TOPOLOGY_REQUEST_MISSING_AFTER = 300;
 const TOPOLOGY_BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
 /**
+ * The executor (model 2.146 §6.1 "Requests and the executor"; D44), the values in one place: the worker (`ingest.php --worker`) polls the run row every TOPOLOGY_WORKER_POLL seconds, writes
+ * `executor_seen_at` and starts a run when a request waits and the lock is free; a `data` request starts a run only TOPOLOGY_WORKER_MIN_INTERVAL seconds or more after the last run ended
+ * (`timer` and `user` at once); `executor_missing` is a request that waits while the executor was last seen more than TOPOLOGY_EXECUTOR_MISSING_POLLS poll intervals ago.
+ */
+const TOPOLOGY_WORKER_POLL = 10;
+const TOPOLOGY_WORKER_MIN_INTERVAL = 300;
+const TOPOLOGY_EXECUTOR_MISSING_POLLS = 3;
+/**
  * The reasons of a request (model 2.146 §6.1 "Requests and the executor"; D44), weakest first: `data` (the server wrote a snapshot with new rows), `timer` (the server's timer), `user` (the frontend:
  * "Run reconciliation", Accept discovery). One request waits at a time; a weaker reason does not replace a stronger one.
  */
@@ -42,6 +50,29 @@ function topology_request_statement(string $reason, string $by, int $now, callab
 }
 
 /**
+ * The decision of the worker at one poll: what to do with the run row now. No database, no clock: the row and the time are the arguments (tested without a database).
+ *
+ * @param array|null $row           the row of topo_run (null: no row yet)
+ * @param int        $min_interval  the minimum time between the end of the last run and the start of a run for a `data` request
+ *
+ * @return string  `idle` (no request waits), `locked` (a run or an action holds the lock: wait), `wait` (a `data` request, the last run ended less than $min_interval ago: wait),
+ *                 `start` (start one full run now)
+ */
+function topology_worker_decision(?array $row, int $now, int $min_interval = TOPOLOGY_WORKER_MIN_INTERVAL): string {
+	if ($row === null || (int) $row['requested_at'] <= 0) {
+		return 'idle';
+	}
+	if ($row['owner'] !== '' && (int) $row['heartbeat'] >= $now - TOPOLOGY_RUN_LOCK_TIMEOUT) {
+		return 'locked';
+	}
+	if ((string) $row['requested_reason'] === 'data' && (int) $row['finished_at'] > 0 && $now - (int) $row['finished_at'] < $min_interval) {
+		return 'wait';
+	}
+
+	return 'start';
+}
+
+/**
  * What the row says now.
  *
  * @param array $row  the row of topo_run (null: no row yet)
@@ -62,7 +93,7 @@ function topology_run_state(?array $row, int $now): array {
 	$requested_at = (int) $row['requested_at'];
 
 	return ['status' => $status, 'locked' => $locked, 'requested' => $requested_at > 0, 'requested_at' => $requested_at,
-		'executor_missing' => $requested_at > 0 && $requested_at < $now - TOPOLOGY_REQUEST_MISSING_AFTER];
+		'executor_missing' => $requested_at > 0 && $requested_at < $now - TOPOLOGY_REQUEST_MISSING_AFTER];      // part 5 of task 159 changes this to executor_seen_at
 }
 
 /** The run row through IngestDb (or a PDO in a test) (ingest.php, the tests, the lab). */

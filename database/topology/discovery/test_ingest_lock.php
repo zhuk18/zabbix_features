@@ -145,4 +145,48 @@ else {
 	echo "  note: the first run finished before it could be stopped; this scenario not exercised\n";
 }
 
+echo "\n=== task 159 part 4: the worker (ingest.php --worker) executes the requests ===\n";
+$reset();
+$worker_cmd = [PHP_BINARY, __DIR__.'/ingest.php', '--worker', '--worker-poll', '1', '--worker-min-interval', '3600', '--pdo-dsn', $dsn, '--pdo-user', $user];
+@mkdir($base.'-w');
+$wp = proc_open($worker_cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $wpipes, null, ['TMPDIR' => $base.'-w', 'TOPOLOGY_PDO_PASSWORD' => $password]);
+stream_set_blocking($wpipes[1], false);
+stream_set_blocking($wpipes[2], false);
+$wait_until = static function (callable $condition, float $seconds) {
+	$end = microtime(true) + $seconds;
+	while (microtime(true) < $end) {
+		if ($condition()) {
+			return true;
+		}
+		usleep(100000);
+	}
+	return $condition();
+};
+check($wait_until(fn () => (int) $row()['executor_seen_at'] > 0, 10), 'the worker writes executor_seen_at at its poll', $row());
+$seen = (int) $row()['executor_seen_at'];
+check($wait_until(fn () => (int) $row()['executor_seen_at'] >= $seen && time() - (int) $row()['executor_seen_at'] <= 2, 10), 'and keeps it fresh (a poll every second here)');
+check($row()['status'] === 'idle' && (int) $row()['started_at'] === 0, 'no request: no run starts');
+TopologyRunRow::request($pdo, time(), 'Admin', 'user');
+check($wait_until(fn () => $row()['status'] === 'done' && (int) $row()['finished_at'] > 0, 60), 'a `user` request: the worker starts a run (a child process) and it ends done', $row());
+$r = $row();
+check($r['started_by'] === 'Admin' && $r['started_reason'] === 'user' && (int) $r['requested_at'] === 0 && $r['owner'] === '', 'the run is the request taken: started_by Admin, started_reason `user`, the request cleared, the lock free', $r);
+$finished = (int) $r['finished_at'];
+TopologyRunRow::request($pdo, time(), '', 'data');
+sleep(4);
+check((int) $row()['requested_at'] > 0 && (int) $row()['finished_at'] === $finished, 'a `data` request right after a run waits (the minimum interval is 3600 s here): no run starts', $row());
+$pdo->exec('UPDATE topo_run SET finished_at = '.(time() - 4000).' WHERE id = 1');
+check($wait_until(fn () => (int) $row()['requested_at'] === 0 && (int) $row()['finished_at'] > time() - 100 && $row()['status'] === 'done', 60), 'the last run ended long ago: the `data` request starts a run', $row());
+check($row()['started_reason'] === 'data', 'started_reason is `data`', $row());
+TopologyRunRow::request($pdo, time(), '', 'timer');
+check($wait_until(fn () => (int) $row()['requested_at'] === 0 && $row()['started_reason'] === 'timer', 60), 'a `timer` request starts a run at once, also right after the last run', $row());
+$status = proc_get_status($wp);
+posix_kill($status['pid'], SIGTERM);
+$ended = $wait_until(function () use ($wp) {
+	return !proc_get_status($wp)['running'];
+}, 10);
+check($ended, 'SIGTERM: the worker stops between runs');
+$output = stream_get_contents($wpipes[1]).stream_get_contents($wpipes[2]);
+proc_close($wp);
+check(str_contains($output, 'worker: started') && str_contains($output, 'worker: stopped') && substr_count($output, 'starting a run') === 3, 'the log of the worker: started, three runs, stopped', $output);
+
 echo "\nAll ingest lock tests passed.\n";
