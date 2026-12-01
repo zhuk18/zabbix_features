@@ -95,7 +95,7 @@ class IngestFarPort {
 		$edges_stmt = $pdo->prepare(
 			"SELECT id, src_id, dst_id, attrs FROM topo_edges WHERE type = 'physical_link' AND (src_id = ? OR dst_id = ?)");
 		$edges_stmt->execute([$pseudo_port_id, $pseudo_port_id]);
-		$edges = $edges_stmt->fetchAll(PDO::FETCH_ASSOC);
+		$edges = $edges_stmt->fetchAll(IngestDb::FETCH_ASSOC);
 
 		$all_repointed = true;
 		foreach ($edges as $edge) {
@@ -149,7 +149,7 @@ class IngestFarPort {
 				" OR (type = 'device_link' AND src_id = ?))");
 			$busy->execute([$edge['id'], $real_port_id, $real_port_id, $real_port_id]);
 			$occupied = false;
-			foreach ($busy->fetchAll(PDO::FETCH_ASSOC) as $other_link) {
+			foreach ($busy->fetchAll(IngestDb::FETCH_ASSOC) as $other_link) {
 				$occupied = $occupied || !isset((json_decode($other_link['attrs'], true) ?: [])['superseded_at']);
 			}
 			if ($occupied) {
@@ -164,7 +164,7 @@ class IngestFarPort {
 					->execute([$new_src, $new_dst, json_encode($attrs, JSON_THROW_ON_ERROR), $edge['id']]);
 				$this->run->data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			}
-			catch (PDOException $exception) {
+			catch (PDOException|IngestDbException $exception) {
 				// Not expected after the checks above (a unique-key violation); reported instead of aborting the reporter.
 				$pseudo_note('move_failed', $reporter_device_id, $pseudo_port_id, (string) $matches[0]['name'],
 					['edge_id' => (int) $edge['id'], 'error' => $exception->getMessage()]);
@@ -289,7 +289,7 @@ class IngestFarPort {
 			$kept_manual = [];
 			$failed = [];
 			$links = 0;
-			foreach ($edges->fetchAll(PDO::FETCH_ASSOC) as $edge) {
+			foreach ($edges->fetchAll(IngestDb::FETCH_ASSOC) as $edge) {
 				ingest_tick('closing: pseudo ports');
 				$links++;
 				$attrs = json_decode($edge['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
@@ -451,7 +451,7 @@ class IngestFarPort {
 		$now = $this->run->now;
 		$summary = &$this->run->summary;
 		$rows = $pdo->query("SELECT id, device_id, attrs FROM topo_nodes WHERE type = 'port' AND device_id IS NOT NULL".
-			" AND ".TopologyJson::isTrue('attrs', '$.pseudo')." AND ".TopologyJson::number('attrs', '$.if_index')." > 0 ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+			" AND ".TopologyJson::isTrue('attrs', '$.pseudo')." AND ".TopologyJson::number('attrs', '$.if_index')." > 0 ORDER BY id")->fetchAll(IngestDb::FETCH_ASSOC);
 		foreach ($rows as $row) {
 			$attrs = json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
 			if (!empty($attrs['local_ifindex']) || (string) ($attrs['name'] ?? '') === (string) $attrs['if_index']) {

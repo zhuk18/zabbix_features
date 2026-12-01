@@ -75,7 +75,7 @@ class IngestData {
 		$pdo = $this->run->pdo;
 		$q_key = $this->run->q_key;
 		$stmt = $pdo->query('SELECT id, type, device_id, lag_id, represented_by_node_id, represented_by_matched_by, attrs FROM topo_nodes ORDER BY id');
-		while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
+		while ($row = $stmt->fetch(IngestDb::FETCH_NUM)) {
 			$id = (int) $row[0];
 			$this->type[$id] = $row[1];
 			$this->raw[$id] = (string) $row[6];
@@ -99,14 +99,14 @@ class IngestData {
 			}
 		}
 		$stmt = $pdo->query("SELECT device_id, {$q_key}, kind, replaced FROM topo_identity_keys ORDER BY device_id");
-		while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
+		while ($row = $stmt->fetch(IngestDb::FETCH_NUM)) {
 			$device = (int) $row[0];
 			if (isset($this->type[$device])) {      // a key row whose Device is not there is nothing (the join of the statement that this replaces)
 				$this->addKey($device, (string) $row[1], (string) $row[2], (int) $row[3]);
 			}
 		}
 		$stmt = $pdo->query('SELECT id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower, last_seen FROM topo_observations');
-		while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+		while ($row = $stmt->fetch(IngestDb::FETCH_ASSOC)) {
 			$this->putObservation($row);
 		}
 	}
@@ -124,7 +124,7 @@ class IngestData {
 		}
 		$this->edges_loaded = true;
 		$stmt = $this->run->pdo->query('SELECT id, type, src_id, dst_id, attrs FROM topo_edges ORDER BY id');
-		while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
+		while ($row = $stmt->fetch(IngestDb::FETCH_NUM)) {
 			$this->edge_by_ends[$row[1]."\0".$row[2]."\0".$row[3]] ??= (int) $row[0];
 			$this->edge_raw[(int) $row[0]] = (string) $row[4];
 		}
@@ -379,7 +379,7 @@ class IngestData {
 		}
 		$stmt = $this->run->pdo->prepare("SELECT id, lag_id FROM topo_nodes WHERE device_id = ? AND type = 'port'");
 		$stmt->execute([$device_id]);
-		foreach ($stmt->fetchAll(PDO::FETCH_NUM) as [$id, $lag]) {
+		foreach ($stmt->fetchAll(IngestDb::FETCH_NUM) as [$id, $lag]) {
 			$id = (int) $id;
 			$lag = $lag === null ? null : (int) $lag;
 			$before = $this->lag_id[$id] ?? null;
@@ -451,7 +451,7 @@ class IngestData {
 		$q_key = $this->run->q_key;
 		$stmt = $this->run->pdo->prepare("SELECT {$q_key}, kind, replaced FROM topo_identity_keys WHERE device_id = ?");
 		$stmt->execute([$device_id]);
-		foreach ($stmt->fetchAll(PDO::FETCH_NUM) as $row) {
+		foreach ($stmt->fetchAll(IngestDb::FETCH_NUM) as $row) {
 			if (isset($this->type[$device_id])) {
 				$this->addKey($device_id, (string) $row[0], (string) $row[1], (int) $row[2]);
 			}

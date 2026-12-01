@@ -36,9 +36,9 @@ class IngestMarks {
 		$hosts_by_mac = [];
 		try {
 			$rows = $pdo->query('SELECT hi.hostid, hi.macaddress_a, hi.macaddress_b FROM host_inventory hi JOIN hosts h ON h.hostid = hi.hostid'.
-				' WHERE h.status IN (0, 1) AND (hi.macaddress_a <> \'\' OR hi.macaddress_b <> \'\') ORDER BY hi.hostid')->fetchAll(PDO::FETCH_ASSOC);
+				' WHERE h.status IN (0, 1) AND (hi.macaddress_a <> \'\' OR hi.macaddress_b <> \'\') ORDER BY hi.hostid')->fetchAll(IngestDb::FETCH_ASSOC);
 		}
-		catch (PDOException $exception) {
+		catch (PDOException|IngestDbException $exception) {
 			return;                    // a database without the Zabbix inventory table (a test stand-in): nothing to match
 		}
 		foreach ($rows as $row) {
@@ -55,7 +55,7 @@ class IngestMarks {
 		}
 		$devices_by_mac = [];
 		foreach ($pdo->query("SELECT id, device_id, type, ".TopologyJson::text('attrs', '$.mac')." AS mac FROM topo_nodes".
-				" WHERE type IN ('device', 'port') AND ".TopologyJson::exists('attrs', '$.mac')." ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+				" WHERE type IN ('device', 'port') AND ".TopologyJson::exists('attrs', '$.mac')." ORDER BY id")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			ingest_tick('closing: inventory MAC match');
 			$device_id = $row['type'] === 'device' ? (int) $row['id'] : ($row['device_id'] === null ? null : (int) $row['device_id']);
 			if ($device_id !== null && ($mac = $mac_text($row['mac'])) !== null) {
@@ -121,7 +121,7 @@ class IngestMarks {
 		$summary = &$this->run->summary;
 		$usable = array_fill_keys(array_map('intval', $usable_itemids), true);
 		$stale = [];
-		foreach ($pdo->query('SELECT id, itemid FROM topo_observations')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($pdo->query('SELECT id, itemid FROM topo_observations')->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			ingest_tick('closing: stale observations');
 			if (!isset($usable[(int) $row['itemid']])) {
 				$stale[] = (int) $row['id'];

@@ -103,7 +103,7 @@ class IngestProfile {
 		$site = '?';
 		foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 6) as $frame) {
 			// the frame of the PDO wrapper call (exec, query, execute, commit, ...) has the file and line of the code that sent the statement
-			if (isset($frame['class']) && in_array($frame['class'], ['IngestPDO', 'IngestStatement'], true)) {
+			if (isset($frame['class']) && in_array($frame['class'], ['IngestDb', 'IngestDbStatement'], true)) {
 				$site = basename($frame['file'] ?? '?').':'.($frame['line'] ?? 0);
 				break;
 			}

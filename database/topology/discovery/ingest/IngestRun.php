@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/IngestDb.php';      // the constants of the fetch modes and the exception (task 157): the run and the tests that give it a PDO read the same ones
+
 /**
  * IngestRun — the state of one run, passed to the step modules (topology-1-model.md §6.0, §6.8).
  *
@@ -10,7 +12,7 @@ declare(strict_types=1);
  * The step modules are properties too (`$run->keys`, ...), so a step reaches another step through the run.
  */
 class IngestRun {
-	public PDO $pdo;
+	public $pdo;      // IngestDb (or a PDO in a test)
 	public int $now;
 	/** the quoted name of the column `key` of topo_identity_keys (it is a reserved word) */
 	public string $q_key;
@@ -42,10 +44,10 @@ class IngestRun {
 	public array $run_segments = [];
 
 	/** the prepared statements of topo_nodes and topo_edges */
-	public PDOStatement $insert_node;
-	public PDOStatement $insert_port_node;
-	public PDOStatement $update_node;
-	public PDOStatement $insert_edge;
+	public $insert_node;
+	public $insert_port_node;
+	public $update_node;
+	public $insert_edge;
 
 	public IngestKeys $keys;
 	public IngestStore $store;
@@ -58,7 +60,7 @@ class IngestRun {
 	public IngestMarks $marks;
 	public IngestDecisions $decisions;
 
-	public function __construct(PDO $pdo, int $now, string $q_key) {
+	public function __construct($pdo, int $now, string $q_key) {
 		$this->pdo = $pdo;
 		$this->now = $now;
 		$this->q_key = $q_key;

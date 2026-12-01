@@ -25,7 +25,7 @@ class IngestSelf {
 			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, s.rows_json, i.topology_type AS rule_topology_type, i.type AS rule_type,'.
 			' i.status AS rule_status, h.status AS host_status, h.host, h.name AS host_name'.
 			' FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid JOIN hosts h ON h.hostid = s.hostid'.
-			' ORDER BY s.hostid, s.unit, s.topology_type, s.itemid')->fetchAll(PDO::FETCH_ASSOC);
+			' ORDER BY s.hostid, s.unit, s.topology_type, s.itemid')->fetchAll(IngestDb::FETCH_ASSOC);
 		$reporters = [];
 		$transports = []; // reporter key => topology type => source => transport => itemids
 		foreach ($rows as $row) {
@@ -124,7 +124,7 @@ class IngestSelf {
 		}
 		$threshold = $this->run->fresh_seconds;
 		$pdo = $this->run->pdo;
-		$base = topology_rule_base(static fn (string $sql): array => $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC), $itemid);
+		$base = topology_rule_base(static fn (string $sql): array => $pdo->query($sql)->fetchAll(IngestDb::FETCH_ASSOC), $itemid);
 
 		return $this->allowed_ages[$itemid] = topology_allowed_age($base, $threshold);
 	}
@@ -533,7 +533,7 @@ class IngestSelf {
 			}
 			$ports = $pdo->prepare("SELECT id, attrs FROM topo_nodes WHERE device_id = ? AND type = 'port'");
 			$ports->execute([$device_id]);
-			foreach ($ports->fetchAll(PDO::FETCH_ASSOC) as $port_row) {
+			foreach ($ports->fetchAll(IngestDb::FETCH_ASSOC) as $port_row) {
 				$before = json_decode($port_row['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
 				$attrs = $before;
 				$entry = $per_port[(int) ($before['if_index'] ?? -1)] ?? null;

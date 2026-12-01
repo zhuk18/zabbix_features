@@ -20,7 +20,7 @@ class IngestStore {
 
 	public function lastInsertId(): int {
 		$pdo = $this->run->pdo;
-		return (int) $pdo->lastInsertId($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'topo_nodes_id_seq' : null);
+		return (int) $pdo->lastInsertId($pdo->getAttribute(IngestDb::ATTR_DRIVER_NAME) === 'pgsql' ? 'topo_nodes_id_seq' : null);
 	}
 
 	public function nodeAttrs(int $node_id): array {
@@ -196,7 +196,7 @@ class IngestStore {
 		$last_insert_id = [$this, 'lastInsertId'];
 		$stmt = $pdo->prepare("SELECT id FROM topo_nodes WHERE type = 'host' AND host_ref = ?");
 		$stmt->execute([$hostid]);
-		if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+		if ($row = $stmt->fetch(IngestDb::FETCH_ASSOC)) {
 			return (int) $row['id'];
 		}
 		$pdo->prepare('INSERT INTO topo_nodes (type, host_ref, attrs, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
@@ -217,7 +217,7 @@ class IngestStore {
 		$stmt->execute([$port_a, $port_b, $port_a, $port_b]);
 		$manual = [];
 		$discovered = [];
-		foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $edge) {
+		foreach ($stmt->fetchAll(IngestDb::FETCH_ASSOC) as $edge) {
 			$pair = [(int) $edge['src_id'], (int) $edge['dst_id']];
 			sort($pair);
 			$wanted = [$port_a, $port_b];
@@ -243,7 +243,7 @@ class IngestStore {
 		$pdo = $this->run->pdo;
 		$stmt = $pdo->prepare('SELECT src_id, dst_id, attrs FROM topo_edges WHERE id = ?');
 		$stmt->execute([$edge_id]);
-		if (!($row = $stmt->fetch(PDO::FETCH_ASSOC))) {
+		if (!($row = $stmt->fetch(IngestDb::FETCH_ASSOC))) {
 			return;
 		}
 		$before = json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];

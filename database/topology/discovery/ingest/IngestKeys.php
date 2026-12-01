@@ -23,7 +23,7 @@ class IngestKeys {
 			try {
 				$stmt = $pdo->prepare('SELECT monitored_by, proxyid, proxy_groupid FROM hosts WHERE hostid = ?');
 				$stmt->execute([$hostid]);
-				if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+				if ($row = $stmt->fetch(IngestDb::FETCH_ASSOC)) {
 					if ((int) $row['monitored_by'] === 2 && $row['proxy_groupid'] !== null) {
 						$segment = 'pg:'.$row['proxy_groupid'];
 					}
@@ -32,7 +32,7 @@ class IngestKeys {
 					}
 				}
 			}
-			catch (PDOException $exception) {
+			catch (PDOException|IngestDbException $exception) {
 				// a database without the monitoring assignment columns (a test stand-in): everything is in the segment `server`
 			}
 			$run_segments[$hostid] = $segment;
@@ -185,7 +185,7 @@ class IngestKeys {
 
 		// 2. scope_ports of the chassis-less Devices, then the old key rows go
 		// 2.52: one `scope_port` P becomes `scope_ports` [P] (idempotent: a Device with `scope_ports` has no `scope_port`)
-		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::exists('attrs', '$.scope_port'))->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::exists('attrs', '$.scope_port'))->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			$attrs = json_decode($row['attrs'], true) ?: [];
 			if (!isset($attrs['scope_port'])) {
 				continue;
@@ -195,14 +195,14 @@ class IngestKeys {
 			$pdo->prepare('UPDATE topo_nodes SET attrs = ?, updated_at = ? WHERE id = ?')->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $now, (int) $row['id']]);
 		}
 		$sysname_keys = [];
-		foreach ($pdo->query("SELECT device_id, {$q_key} AS k FROM topo_identity_keys WHERE kind = 'sysname' AND replaced = 0 ORDER BY device_id, first_seen DESC, {$q_key}")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($pdo->query("SELECT device_id, {$q_key} AS k FROM topo_identity_keys WHERE kind = 'sysname' AND replaced = 0 ORDER BY device_id, first_seen DESC, {$q_key}")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			if (preg_match('/^sysname:(\d+):/', $row['k'], $m) === 1) {
 				$sysname_keys[(int) $row['device_id']] ??= (int) $m[1];       // the newest key first
 			}
 		}
 		$latest_port = $pdo->prepare('SELECT local_port_id FROM topo_observations WHERE device_id = ? AND local_port_id IS NOT NULL AND outcome <> \'old_snapshot\' ORDER BY last_seen DESC, id DESC LIMIT 1');
 		foreach ($pdo->query("SELECT d.id, d.attrs FROM topo_nodes d WHERE d.type = 'device' AND d.represented_by_node_id IS NULL".
-				" AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id AND k.kind IN ('chassis', 'cdp'))")->fetchAll(PDO::FETCH_ASSOC) as $device) {
+				" AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id AND k.kind IN ('chassis', 'cdp'))")->fetchAll(IngestDb::FETCH_ASSOC) as $device) {
 			$attrs = json_decode($device['attrs'], true) ?: [];
 			if (($attrs['chassis_id'] ?? '') !== '' || CTopologyAddress::scopePorts($attrs)) {
 				continue;
@@ -224,7 +224,7 @@ class IngestKeys {
 		// 3. chassis keys of Devices that hold none
 		$devices = $pdo->query("SELECT d.id, d.attrs, d.represented_by_matched_by AS matched_by, h.host_ref FROM topo_nodes d".
 			" LEFT JOIN topo_nodes h ON h.id = d.represented_by_node_id AND h.type = 'host'".
-			" WHERE d.type = 'device' AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id) ORDER BY d.id")->fetchAll(PDO::FETCH_ASSOC);
+			" WHERE d.type = 'device' AND NOT EXISTS (SELECT 1 FROM topo_identity_keys k WHERE k.device_id = d.id) ORDER BY d.id")->fetchAll(IngestDb::FETCH_ASSOC);
 		foreach ($devices as $device) {
 			$attrs = json_decode($device['attrs'], true) ?: [];
 			$wanted = [];      // [value, replaced]

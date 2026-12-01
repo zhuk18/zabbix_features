@@ -205,7 +205,7 @@ class IngestLinks {
 		$by_port = [];
 		$link_by_key = [];
 		$rows = $pdo->query("SELECT id, type, src_id, dst_id, attrs FROM topo_edges".
-			" WHERE type IN ('physical_link', 'device_link') ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+			" WHERE type IN ('physical_link', 'device_link') ORDER BY id")->fetchAll(IngestDb::FETCH_ASSOC);
 		$register_link = static function (array $edge) use (&$links, &$by_port, &$link_by_key, $pair_key, $dev_key): void {
 			$attrs = json_decode($edge['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
 			$device_level = $edge['type'] === 'device_link';
@@ -984,7 +984,7 @@ class IngestLinks {
 
 		// 7c. last_seen_dst of a device_link: the far Device's own reporter names the local Device on some port.
 		$dev_links = $pdo->query("SELECT id, src_id, dst_id, attrs FROM topo_edges WHERE type = 'device_link'")
-			->fetchAll(PDO::FETCH_ASSOC);
+			->fetchAll(IngestDb::FETCH_ASSOC);
 		foreach ($dev_links as $edge) {
 			$local_device = $device_of((int) $edge['src_id']);
 			$reply = 0;
@@ -1034,7 +1034,7 @@ class IngestLinks {
 		// 9. Diagnostics (topology-1-model.md "Run summary"): active device-level links at the end of the run, per reason.
 		$summary['links_device_level'] = 0;
 		$summary['device_level_reasons'] = [];
-		foreach ($pdo->query("SELECT attrs FROM topo_edges WHERE type = 'device_link'")->fetchAll(PDO::FETCH_COLUMN) as $raw) {
+		foreach ($pdo->query("SELECT attrs FROM topo_edges WHERE type = 'device_link'")->fetchAll(IngestDb::FETCH_COLUMN) as $raw) {
 			ingest_tick('closing: device-level diagnostics');
 			$attrs = json_decode($raw, true, 512, JSON_THROW_ON_ERROR) ?: [];
 			if (isset($attrs['superseded_at'])) {
@@ -1056,7 +1056,7 @@ class IngestLinks {
 		$links = [];
 		$device_of = $pdo->prepare("SELECT device_id FROM topo_nodes WHERE id = ? AND type = 'port'");
 		foreach ($pdo->query("SELECT id, type, src_id, dst_id, attrs FROM topo_edges WHERE type IN ('physical_link', 'device_link')")
-				->fetchAll(PDO::FETCH_ASSOC) as $edge) {
+				->fetchAll(IngestDb::FETCH_ASSOC) as $edge) {
 			ingest_tick('closing: contradicted manual links');
 			$attrs = json_decode($edge['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
 			if (($attrs['discovered_via'] ?? 'manual') === 'manual') {
@@ -1087,7 +1087,7 @@ class IngestLinks {
 				" JOIN hosts h ON h.hostid = i.hostid AND h.status = 0".
 				" JOIN topo_lld_snapshot s ON s.itemid = o.itemid AND s.topology_type = i.topology_type".
 				" LEFT JOIN topo_nodes p ON p.id = o.local_port_id".
-				" WHERE o.outcome = 'shadowed' AND o.edge_id IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $observation) {
+				" WHERE o.outcome = 'shadowed' AND o.edge_id IS NOT NULL")->fetchAll(IngestDb::FETCH_ASSOC) as $observation) {
 			ingest_tick('closing: contradicted manual links');
 			$edge_id = (int) $observation['edge_id'];
 			if (!isset($links[$edge_id])) {

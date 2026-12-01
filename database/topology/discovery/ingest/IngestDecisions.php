@@ -52,9 +52,9 @@ class IngestDecisions {
 		$summary['decisions_not_applied'] = [];
 		try {
 			$this->records = $this->run->pdo->query('SELECT decisionid, kind, key_a, key_b, hostid, proxyid, keys_b, created_at, created_by FROM topo_decision ORDER BY decisionid')
-				->fetchAll(PDO::FETCH_ASSOC);
+				->fetchAll(IngestDb::FETCH_ASSOC);
 		}
-		catch (PDOException $exception) {
+		catch (PDOException|IngestDbException $exception) {
 			$this->records = [];
 		}
 		foreach ($this->records as $record) {
@@ -196,7 +196,7 @@ class IngestDecisions {
 		if (!$by_port) {
 			return;
 		}
-		foreach ($this->run->pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($this->run->pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device'")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			$before = json_decode($row['attrs'], true) ?: [];
 			$marked = (array) ($before['merged_keys'] ?? []);
 			$add = [];
@@ -225,7 +225,7 @@ class IngestDecisions {
 		$this->reporter_ports = [];
 		$stmt = $this->run->pdo->query("SELECT p.id, p.attrs, h.host_ref FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id JOIN topo_nodes h ON h.id = d.represented_by_node_id AND h.type = 'host'".
 			" WHERE p.type = 'port'");
-		foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($stmt->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			$key = CTopologyAddress::nameKey((string) (json_decode($row['attrs'], true)['name'] ?? ''));
 			if ($key !== '') {
 				$this->reporter_ports[(int) $row['host_ref']][(int) $row['id']] = $key;
@@ -264,7 +264,7 @@ class IngestDecisions {
 		$have = [];
 		$stmt = $pdo->prepare("SELECT {$q_key} AS k FROM topo_identity_keys WHERE device_id = ?");
 		$stmt->execute([$device_id]);
-		foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $key) {
+		foreach ($stmt->fetchAll(IngestDb::FETCH_COLUMN) as $key) {
 			$have[$key] = true;
 		}
 		$wanted = [];
@@ -322,7 +322,7 @@ class IngestDecisions {
 			$all = $pdo->prepare("SELECT {$q_key} AS k FROM topo_identity_keys WHERE device_id = ? AND kind = 'chassis'");
 			$all->execute([$device_id]);
 			$replaced = [];
-			foreach ($all->fetchAll(PDO::FETCH_COLUMN) as $chassis_key) {
+			foreach ($all->fetchAll(IngestDb::FETCH_COLUMN) as $chassis_key) {
 				$value = CTopologyDecision::chassisOfKey($chassis_key);
 				if ($value === null) {
 					continue;
@@ -349,7 +349,7 @@ class IngestDecisions {
 		$pdo = $this->run->pdo;
 		$store = $this->run->store;
 		$q_key = $this->run->q_key;
-		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::exists('attrs', '$.merged_keys'))->fetchAll(PDO::FETCH_ASSOC) as $row) {      // §18: the key is present (the code removes it when the list is empty), not a text search
+		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' AND ".TopologyJson::exists('attrs', '$.merged_keys'))->fetchAll(IngestDb::FETCH_ASSOC) as $row) {      // §18: the key is present (the code removes it when the list is empty), not a text search
 			ingest_tick('decisions: release keys');
 			$device_id = (int) $row['id'];
 			$attrs = json_decode($row['attrs'], true) ?: [];
@@ -359,7 +359,7 @@ class IngestDecisions {
 			}
 			$have = $pdo->prepare("SELECT {$q_key} AS k FROM topo_identity_keys WHERE device_id = ?");
 			$have->execute([$device_id]);
-			$held = array_flip($have->fetchAll(PDO::FETCH_COLUMN));
+			$held = array_flip($have->fetchAll(IngestDb::FETCH_COLUMN));
 			$keep = [];
 			$release = [];
 			foreach ($merged as $key) {
@@ -429,7 +429,7 @@ class IngestDecisions {
 			if ((int) $active->fetchColumn() === 0) {
 				$left = $pdo->prepare("SELECT {$q_key} AS k FROM topo_identity_keys WHERE device_id = ? AND kind = 'chassis' AND replaced = 1 ORDER BY {$q_key}");
 				$left->execute([$device_id]);
-				foreach ($left->fetchAll(PDO::FETCH_COLUMN) as $chassis_key) {
+				foreach ($left->fetchAll(IngestDb::FETCH_COLUMN) as $chassis_key) {
 					if (($value = CTopologyDecision::chassisOfKey($chassis_key)) === null) {
 						continue;
 					}
@@ -481,13 +481,13 @@ class IngestDecisions {
 		}
 		$this->port_keyed = [];
 		$pdo = $this->run->pdo;
-		$has_key = array_flip(array_map('intval', $pdo->query('SELECT DISTINCT device_id FROM topo_identity_keys')->fetchAll(PDO::FETCH_COLUMN)));
+		$has_key = array_flip(array_map('intval', $pdo->query('SELECT DISTINCT device_id FROM topo_identity_keys')->fetchAll(IngestDb::FETCH_COLUMN)));
 		$ports = [];
 		foreach ($pdo->query("SELECT p.id, p.attrs, h.host_ref FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id JOIN topo_nodes h ON h.id = d.represented_by_node_id AND h.type = 'host'".
-				" WHERE p.type = 'port'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+				" WHERE p.type = 'port'")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			$ports[(int) $row['id']] = ['hostid' => (int) $row['host_ref'], 'name' => (string) (json_decode($row['attrs'], true)['name'] ?? '')];
 		}
-		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' ORDER BY id")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 			$id = (int) $row['id'];
 			if (isset($has_key[$id])) {
 				continue;

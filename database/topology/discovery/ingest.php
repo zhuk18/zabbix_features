@@ -35,7 +35,7 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'zabbix-host:', 'lock-owner:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'zabbix-conf:', 'zabbix-host:', 'lock-owner:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
@@ -51,7 +51,8 @@ require_once __DIR__.'/../topology_freshness.inc.php';        // the one definit
 require_once __DIR__.'/../topology_json.inc.php';              // the SQL conditions on JSON attrs that give one result on MariaDB and MySQL 8.4 (§18, 2.111)
 require_once __DIR__.'/../topology_run.inc.php';               // the run row: the run lock, the request, the heartbeat (§6.1)
 require_once __DIR__.'/ingest/TopologyNormalize.php';          // the step Normalize (model §6.0)
-require_once __DIR__.'/ingest/IngestProfile.php';              // --profile <file>: the time of the statements per stage and step (task 146); timing only
+require_once __DIR__.'/ingest/IngestProfile.php';
+require_once __DIR__.'/ingest/IngestDb.php';                    // the database connection of the run over the layer of the frontend (task 157)              // --profile <file>: the time of the statements per stage and step (task 146); timing only
 require_once __DIR__.'/ingest/IngestRun.php';                  // the state of a run, the step modules
 require_once __DIR__.'/ingest/IngestKeys.php';
 require_once __DIR__.'/ingest/IngestStore.php';
@@ -172,13 +173,13 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	if ($ids = CTopologyRunSummary::itemIds($summary)) {
 		try {
 			foreach ($pdo->query('SELECT i.itemid, i.hostid, i.name AS rule, h.name AS host FROM items i JOIN hosts h ON h.hostid = i.hostid WHERE i.itemid IN ('.implode(',', $ids).')')
-					->fetchAll(PDO::FETCH_ASSOC) as $row) {
+					->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 				$rules[(int) $row['itemid']] = $row;
 			}
 		}
-		catch (PDOException $exception) {
+		catch (PDOException|IngestDbException $exception) {
 			// a database that is only a stand-in of the Zabbix tables (a test): no names, the ids still tell where to look
-			foreach ($pdo->query('SELECT itemid, hostid FROM items WHERE itemid IN ('.implode(',', $ids).')')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			foreach ($pdo->query('SELECT itemid, hostid FROM items WHERE itemid IN ('.implode(',', $ids).')')->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 				$rules[(int) $row['itemid']] = ['hostid' => $row['hostid'], 'host' => 'host '.$row['hostid'], 'rule' => 'rule '.$row['itemid']];
 			}
 		}
@@ -192,7 +193,7 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	}
 	global $ingest_stages;
 	ingest_stage('closing');      // the clock stops here: the stages add up to `seconds`
-	$summary['stats'] = ['seconds' => round(microtime(true) - INGEST_STARTED_FLOAT, 2), 'stages' => array_map(static fn (float $seconds): float => round($seconds, 2), $ingest_stages), 'peak_memory_bytes' => memory_get_peak_usage(true), 'sql_queries' => IngestPDO::$queries,
+	$summary['stats'] = ['seconds' => round(microtime(true) - INGEST_STARTED_FLOAT, 2), 'stages' => array_map(static fn (float $seconds): float => round($seconds, 2), $ingest_stages), 'peak_memory_bytes' => memory_get_peak_usage(true), 'sql_queries' => IngestDb::$queries,
 		'reporters' => $summary['reporters_processed'] ?? 0, 'heartbeat_gap_max_seconds' => $heartbeat_gap_max, 'heartbeat_gap_step' => $heartbeat_gap_step] + ($summary['snapshots_total'] ?? []);
 	$final = ['status' => $status, 'started_at' => $run_started_at, 'finished_at' => time(), 'summary' => $summary, 'error' => $error];
 	write_status($final);
@@ -202,16 +203,16 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	exit(CTopologyRunSummary::exitCode(CTopologyRunSummary::result($status, $summary)));
 }
 
+// The connection (task 157 part 1, D43): the run connects as the frontend does, with `ui/conf/zabbix.conf.php` (`--zabbix-conf` or TOPOLOGY_ZABBIX_CONF name another file), through the database
+// layer of the frontend (IngestDb): TLS, the PostgreSQL schema and Vault are the frontend's. `--pdo-dsn`, `--pdo-user` and `--pdo-password` (and TOPOLOGY_PDO_DSN / _USER / _PASSWORD) stay as an
+// OVERRIDE of the server, the port, the database and the user of that connection, for the lab and the tests (a test database has only the tables of the topology): the layer is still the frontend's,
+// there is no PDO. The DSN is read for `host`, `port`, `dbname` and `unix_socket` (the socket is the default socket of mysqli).
 $pdo_dsn = $options['pdo-dsn'] ?? getenv('TOPOLOGY_PDO_DSN') ?: null;
 $pdo_user = $options['pdo-user'] ?? getenv('TOPOLOGY_PDO_USER') ?: null;
 $pdo_password = $options['pdo-password'] ?? getenv('TOPOLOGY_PDO_PASSWORD') ?: '';
+$zabbix_conf = $options['zabbix-conf'] ?? getenv('TOPOLOGY_ZABBIX_CONF') ?: __DIR__.'/../../../ui/conf/zabbix.conf.php';
 
-if (!$pdo_dsn || !$pdo_user) {
-	fail("Usage: {$argv[0]} --pdo-dsn <dsn> --pdo-user <user> [--pdo-password <password>] [--zabbix-host <host> ...]\n\n".
-		"The settings may also come from the TOPOLOGY_PDO_DSN / TOPOLOGY_PDO_USER / TOPOLOGY_PDO_PASSWORD env vars — never hardcode them in a script.\n\n".
-		"Reporters are the hosts with a usable LLD snapshot (topology-1-model.md, Reporters and usable snapshots) — no reporter list needed. ".
-		"--zabbix-host optionally scopes a run to specific host(s) for ad-hoc testing.");
-}
+$db_override = IngestDb::overrideFrom($pdo_dsn, $pdo_user, $pdo_password);
 
 // Optional operator scoping — a filter on top of dynamic discovery, never a substitute for it (see the
 // file header). Empty means "no filter": every host with a usable snapshot is a reporter.
@@ -220,87 +221,17 @@ $zabbix_host_filter = isset($options['zabbix-host']) ? (array) $options['zabbix-
 // ---- Connect, then take the run lock (the very first thing a run does with the database) ----
 
 try {
-	$pdo = new IngestPDO($pdo_dsn, $pdo_user, $pdo_password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_STATEMENT_CLASS => [IngestStatement::class]]);
+	IngestDb::load(__DIR__.'/../../../ui');
+	$db_settings = IngestDb::settings($zabbix_conf, $db_override);
+	$pdo = IngestDb::connect($db_settings, $db_override === []);
 }
 catch (Throwable $exception) {
 	fail('Cannot connect to the database: '.$exception->getMessage());
 }
 
 // The measures of a run (task 078 §5): the number of SQL statements the run sent (a statement counts when it is executed), the time, the peak memory. Written into the run summary.
-class IngestStatement extends PDOStatement {
-	protected function __construct() {
-	}
-
-	public function execute(?array $params = null): bool {
-		IngestPDO::$queries++;
-		if (!IngestProfile::$on) {
-			return parent::execute($params);
-		}
-		$at = microtime(true);
-		$done = parent::execute($params);
-		IngestProfile::statement($this->queryString, microtime(true) - $at, $this->rowCount());
-
-		return $done;
-	}
-}
-
-class IngestPDO extends PDO {
-	public static int $queries = 0;
-	/** called after a rollback: the data of the run that was written inside the transaction is undone (IngestData::invalidate(), task 154) */
-	public static ?Closure $on_rollback = null;
-
-	public function exec(string $statement): int|false {
-		self::$queries++;
-		if (!IngestProfile::$on) {
-			return parent::exec($statement);
-		}
-		$at = microtime(true);
-		$rows = parent::exec($statement);
-		IngestProfile::statement($statement, microtime(true) - $at, (int) $rows);
-
-		return $rows;
-	}
-
-	public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false {
-		self::$queries++;
-		$at = microtime(true);
-		$result = $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
-		if (IngestProfile::$on) {
-			IngestProfile::statement($query, microtime(true) - $at, $result === false ? 0 : $result->rowCount());
-		}
-
-		return $result;
-	}
-
-	// the transaction calls are not statements of the count; with --profile the commit is a write (the flush of the log), begin and rollback are coordination
-	public function beginTransaction(): bool {
-		$at = microtime(true);
-		$done = parent::beginTransaction();
-		IngestProfile::$on && IngestProfile::statement('BEGIN', microtime(true) - $at, 0, 'coord');
-
-		return $done;
-	}
-
-	public function commit(): bool {
-		$at = microtime(true);
-		$done = parent::commit();
-		IngestProfile::$on && IngestProfile::statement('COMMIT', microtime(true) - $at, 0, 'write');
-
-		return $done;
-	}
-
-	public function rollBack(): bool {
-		$at = microtime(true);
-		$done = parent::rollBack();
-		self::$on_rollback !== null && (self::$on_rollback)();
-		IngestProfile::$on && IngestProfile::statement('ROLLBACK', microtime(true) - $at, 0, 'coord');
-
-		return $done;
-	}
-}
-
 try {
-	$lock_pdo = new PDO($pdo_dsn, $pdo_user, $pdo_password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+	$lock_pdo = IngestDb::connect($db_settings, false)->unmeasured();      // the second connection of the run: the lock and its heartbeat do not wait for the transactions of the run
 	TopologyRunRow::ensure($lock_pdo);
 }
 catch (Throwable $exception) {
@@ -359,7 +290,7 @@ write_status(['status' => 'running', 'started_at' => $run_started_at, 'finished_
 try {
 	$stored_norm_version = TopologyRunRow::normVersion($lock_pdo);
 }
-catch (PDOException $exception) {
+catch (PDOException|IngestDbException $exception) {
 	$stored_norm_version = null;
 	$norm_error = 'The run row has no normalization version (topo_run.norm_version): run database/topology/mysql_migrate_norm_version.sql ('.$exception->getMessage().')';
 }
@@ -398,7 +329,7 @@ $now = time();
 // chassis subtype and a management IP are scoped to the segment of the reporter that saw them (`chassis:<type>:<segment>:<value>`,
 // `ip:<segment>:<addr>`). Segment of a reporter: its proxy group, else its proxy, else `server` (`pg:<id>`, `proxy:<id>`, `server`).
 // attrs.chassis_id and attrs.mgmt_ip stay what the UI shows; identity is the key set.
-$q_key = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
+$q_key = $pdo->getAttribute(IngestDb::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
 // the state of the run and the step modules (ingest/): what the closures shared is a property of $run
 $run = new IngestRun($pdo, $now, $q_key);
 // The freshness threshold (§8.8), read once per run from the global macro through the one definition; a rejected value gives the default and a warning (escaped by the definition).
@@ -407,7 +338,7 @@ try {
 	$fresh_stmt->execute([TOPOLOGY_FRESH_MACRO]);
 	$fresh_raw = $fresh_stmt->fetchColumn();
 }
-catch (PDOException $exception) {
+catch (PDOException|IngestDbException $exception) {
 	$fresh_raw = false;      // a database that is only a stand-in of the Zabbix tables (a test): no macro, the default
 }
 [$run->fresh_seconds, $fresh_warning] = topology_fresh_seconds($fresh_raw === false ? null : (string) $fresh_raw);
@@ -420,7 +351,7 @@ try {
 	$limit_stmt->execute([TOPOLOGY_PORT_NEIGHBORS_MACRO]);
 	$limit_raw = $limit_stmt->fetchColumn();
 }
-catch (PDOException $exception) {
+catch (PDOException|IngestDbException $exception) {
 	$limit_raw = false;
 }
 [$run->port_neighbors_max, $limit_warning] = topology_port_neighbors_max($limit_raw === false ? null : (string) $limit_raw);
@@ -430,7 +361,7 @@ if ($limit_warning !== null) {
 $run->keys = new IngestKeys($run);
 $run->store = new IngestStore($run);
 $run->data = new IngestData($run);      // task 154: the data that the run asks for again and again, read once and kept up to date by the writes
-IngestPDO::$on_rollback = static function () use ($run): void {
+IngestDb::$on_rollback = static function () use ($run): void {
 	$run->data->invalidate();      // the writes of the transaction are undone: the structure is read again at its next use
 };
 $run->identify = new IngestIdentify($run);
@@ -987,7 +918,7 @@ if ($link_candidates || $neighbor_snapshots) {
 		$frozen_edges = [];
 		if ($frozen_itemids) {
 			$frozen_edges = array_map('intval', $pdo->query('SELECT DISTINCT edge_id FROM topo_observations WHERE edge_id IS NOT NULL AND itemid IN ('.
-				implode(',', array_map('intval', array_keys($frozen_itemids))).')')->fetchAll(PDO::FETCH_COLUMN));
+				implode(',', array_map('intval', array_keys($frozen_itemids))).')')->fetchAll(IngestDb::FETCH_COLUMN));
 		}
 		IngestProfile::step('reconcile: resolveLinks (before step 1)');
 		$snap_resolve_links($link_candidates, $neighbor_snapshots, !$zabbix_host_filter, $frozen_edges);
@@ -1055,7 +986,7 @@ echo "\nDone: {$processed} reporter(s) ingested, {$skipped} skipped/failed.\n";
 // forward, so two runs without new snapshots change nothing and an older snapshot never makes it smaller. "Not seen" is computed by the reader.
 IngestProfile::step('closing: devices last seen');
 $observed = [];
-foreach ($pdo->query('SELECT device_id, MAX(last_seen) AS seen FROM topo_observations WHERE device_id IS NOT NULL GROUP BY device_id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+foreach ($pdo->query('SELECT device_id, MAX(last_seen) AS seen FROM topo_observations WHERE device_id IS NOT NULL GROUP BY device_id')->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 	ingest_tick('closing: devices last seen');
 	$observed[(int) $row['device_id']] = (int) $row['seen'];
 }
@@ -1064,7 +995,7 @@ $summary['devices_last_seen_moved'] = 0;
 // condition as the loop of one UPDATE for each Device had: only a Device whose wanted clock is newer than its attrs.last_seen is written (the key only moves forward, no threshold).
 $last_seen_wanted = [];
 foreach ($pdo->query("SELECT d.id, h.host_ref FROM topo_nodes d LEFT JOIN topo_nodes h ON h.id = d.represented_by_node_id AND h.type = 'host'".
-		" WHERE d.type = 'device'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		" WHERE d.type = 'device'")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 	ingest_tick('closing: devices last seen');
 	$id = (int) $row['id'];
 	// (a): the host of the Device's `represented_by`, whatever `matched_by` is (reporter_self, manual, mac); a host without a usable snapshot gives nothing
@@ -1100,7 +1031,7 @@ if (!$zabbix_host_filter) {
 	// of a failed reporter are the ones of its last good snapshot.
 	$by_address = [];      // "segment|address" => [device id => true]
 	$device_segments = []; // device id => [segment => true]: where the Device is seen from (its observations, its own host, the port it is scoped to)
-	foreach ($pdo->query('SELECT o.device_id, o.remote_attrs, i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id IS NOT NULL AND o.outcome <> \'old_snapshot\'')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+	foreach ($pdo->query('SELECT o.device_id, o.remote_attrs, i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id IS NOT NULL AND o.outcome <> \'old_snapshot\'')->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 		ingest_tick('closing: duplicate candidates');
 		$device_segments[(int) $row['device_id']][$segment_of($row['hostid'])] = true;
 		foreach (CTopologyAddress::claimAddresses(json_decode((string) $row['remote_attrs'], true) ?: []) as $address) {
@@ -1115,14 +1046,14 @@ if (!$zabbix_host_filter) {
 	// a Device without a chassis that no row sees now ("not seen") still has its last address (attrs.mgmt_ip), in the segment of the reporter whose port it is scoped to
 	$port_hosts = [];
 	foreach ($pdo->query("SELECT p.id, h.host_ref FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id JOIN topo_nodes h ON h.id = d.represented_by_node_id AND h.type = 'host'".
-			" WHERE p.type = 'port'")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+			" WHERE p.type = 'port'")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 		ingest_tick('closing: duplicate candidates');
 		$port_hosts[(int) $row['id']] = (int) $row['host_ref'];
 	}
 	// 2.114 (task 136): the Devices are read and decoded ONCE for the whole section (they were read four times: the scope ports, the addresses, the names, the lists of candidates; nothing in the
 	// section writes the attrs of a Device before the lists at the end, so the one read is what each of those reads saw)
 	$all_attrs = [];       // Device id => decoded attrs
-	foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+	foreach ($pdo->query("SELECT id, attrs FROM topo_nodes WHERE type = 'device' ORDER BY id")->fetchAll(IngestDb::FETCH_ASSOC) as $row) {
 		ingest_tick('closing: duplicate candidates');
 		$all_attrs[(int) $row['id']] = json_decode($row['attrs'], true) ?: [];
 	}
@@ -1153,7 +1084,7 @@ if (!$zabbix_host_filter) {
 	}
 	// 2.48: a pair is marked only when at least one of the two Devices has no MAC chassis (four FortiAP with four MAC chassis and one factory address are four devices)
 	$mac_chassis = array_flip(array_map('intval', $pdo->query("SELECT DISTINCT device_id FROM topo_identity_keys WHERE kind = 'chassis' AND replaced = 0".
-		" AND {$q_key} LIKE 'chassis:mac:%'")->fetchAll(PDO::FETCH_COLUMN)));
+		" AND {$q_key} LIKE 'chassis:mac:%'")->fetchAll(IngestDb::FETCH_COLUMN)));
 	foreach ($by_address as $key => $device_ids) {
 		ingest_tick('closing: duplicate candidates');
 		$device_ids = array_keys($device_ids);
@@ -1169,7 +1100,7 @@ if (!$zabbix_host_filter) {
 		}
 	}
 	$by_name = [];         // name key => [device id => true], the Devices without a chassis
-	$has_chassis_key = array_flip(array_map('intval', $pdo->query("SELECT DISTINCT device_id FROM topo_identity_keys WHERE kind = 'chassis'")->fetchAll(PDO::FETCH_COLUMN)));
+	$has_chassis_key = array_flip(array_map('intval', $pdo->query("SELECT DISTINCT device_id FROM topo_identity_keys WHERE kind = 'chassis'")->fetchAll(IngestDb::FETCH_COLUMN)));
 	foreach ($all_attrs as $device_id => $device_attrs) {
 		ingest_tick('closing: duplicate candidates');
 		if (!isset($has_chassis_key[$device_id]) && ($device_attrs['chassis_id'] ?? '') === '' && ($name_key = CTopologyAddress::nameKey((string) ($device_attrs['sysname'] ?? ''))) !== '') {
@@ -1234,9 +1165,9 @@ if (!$zabbix_host_filter) {
 	$dismissed_entries = [];      // Device id => the entries of its attrs.duplicate_dismissed
 	$user_names = [];
 	try {
-		$user_names = $pdo->query('SELECT userid, username FROM users')->fetchAll(PDO::FETCH_KEY_PAIR);
+		$user_names = $pdo->query('SELECT userid, username FROM users')->fetchAll(IngestDb::FETCH_KEY_PAIR);
 	}
-	catch (PDOException $exception) {
+	catch (PDOException|IngestDbException $exception) {
 		$user_names = [];      // a database that is only a stand-in of the Zabbix tables (a test)
 	}
 	foreach ($run->decisions->dismissedPairs() as $pair => $record) {
