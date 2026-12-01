@@ -52,6 +52,13 @@ def menu(js, mode):
     P.next_frames(js)
 
 
+# task 160 part 4: the checks of the header say "nothing requested" and "the executor works": the run row is put in that state first (an earlier check may have left a request: a user request waiting
+# with no executor shows "Run requested" and the warning box, as it should since 2.146) and back at the end
+import atexit
+_saved_run = sql("select requested_at, requested_by, requested_reason, executor_seen_at from topo_run where id = 1").split('\t')
+sql("update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1")
+atexit.register(lambda: sql("update topo_run set requested_at = %s, requested_by = '%s', requested_reason = '%s', executor_seen_at = %s where id = 1" % (_saved_run[0], _saved_run[1], _saved_run[2], _saved_run[3])) if len(_saved_run) == 4 else None)
+
 print('=== the same header in both views (1452 px, menu open) ===')
 chrome, ws, js = graph()
 g = js(HEADER)
@@ -120,7 +127,8 @@ chrome.close()
 print('=== the executor does not run: a warning box in both views ===')
 saved = sql('select requested_at, requested_by from topo_run where id = 1').split('\t')
 try:
-    sql("update topo_run set requested_at = unix_timestamp() - 600, requested_by = 'header_check' where id = 1")
+    # a user request waits and the executor was not seen for 2 minutes (2.146, 2.147): the warning box
+    sql("update topo_run set requested_at = unix_timestamp() - 600, requested_by = 'header_check', requested_reason = 'user', executor_seen_at = unix_timestamp() - 600 where id = 1")
     chrome, ws, js = graph()
     g = js(HEADER)
     text = js("(document.getElementById('topology-executor-missing') || {}).textContent")
@@ -128,10 +136,10 @@ try:
     chrome, ws, js = lastrun()
     l = js(HEADER)
     chrome.close()
-    check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check the scheduled CLI job.', 'a request older than 5 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
+    check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check the scheduled CLI job.', 'a request waits and the executor was not seen for 2 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
     check(not any('does not run' in i['text'] for i in g['items'] + l['items']), 'the warning is not part of the header text', [g['items'], l['items']])
 finally:
-    sql("update topo_run set requested_at = %s, requested_by = '%s' where id = 1" % (saved[0], saved[1] if len(saved) > 1 else ''))
+    sql("update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1")
 
 print('=== the controls of the graph area (task 117 section 2) ===')
 chrome, ws, js = graph()

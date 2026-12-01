@@ -3,7 +3,7 @@
 
 One row under the page header with Hosts (multiselect), Snapshot (Any, Fresh, Old, Not used, No data), State (Any, Normal, Not supported), Apply and Reset; each field and Apply; the filter that Apply keeps in
 the profile of the user (`web.topology.snapshots.filter.*`, read from the table `profiles` by the check) and that the view shows when it opens with no filter in the URL; a link with a filter that shows it and
-does not change the kept one; Reset; the width (1 460 px and the minimum page width, 1 200 px: no control cut, no horizontal scroll; a page shot of each in /tmp/topo_t_snapshots_filter_<width>.png).
+does not change the kept one; Reset; the width (1 460 px and the minimum page width, 1 432 px = the 1 200 px of content of the theme and the open menu of 232 px: no control cut, no horizontal scroll; a page shot of each in /tmp/topo_t_snapshots_filter_<width>.png).
 Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome and R1 in the lab. The profile rows of the view are deleted at the end. Exit code 1 when a check fails."""
 import base64, json, os, subprocess, sys
 
@@ -62,7 +62,7 @@ try:
     js("document.getElementById('topology-snapshot-state-old').click(); document.getElementById('topology-snapshots-apply').click()")
     P.wait_state(ws, js, "location.search.includes('filter_snapshot_state=old') && " + LIST, 'Snapshot Old applied')
     s = js(STATE)
-    check(s['snapshot'] == 'old' and all(r['state'].startswith('Old') for r in s['rows']), 'Snapshot Old: only old rules (R1 has none, so the list is empty or all old)', s)
+    check(s['snapshot'] == 'old' and all(r['state'].startswith('Old') for r in s['rows'] if r['host'] != 'No data found'), 'Snapshot Old: only old rules (R1 has none: the list says "No data found", which is an empty list, not a row)', s)
     check(int(kept()) >= 1, 'Apply keeps the filter in the profile (web.topology.snapshots.filter.*)', kept())
     js("document.getElementById('topology-snapshot-state-any').click(); document.getElementById('topology-rule-state-normal').click(); document.getElementById('topology-snapshots-apply').click()")
     P.wait_state(ws, js, "location.search.includes('filter_state=normal') && " + LIST, 'State Normal applied')
@@ -88,7 +88,9 @@ try:
     check(s['snapshot'] == 'any' and s['state'] == 'any', 'the view opens with no filter after Reset')
 
     print('=== the width ===')
-    for width in (1460, 1200):
+    # the minimum page width: the content area of the Zabbix theme has --min-content-size 1200 px, and the menu (open) takes 232 px: the window is 1432 px wide at the minimum (a narrower window scrolls
+    # sideways in Zabbix itself, whatever the page shows)
+    for width in (1460, 1432):
         chrome.close()
         chrome, ws, js = P.open_page(cookie, 'snapfilter', 9700, width=width, action='topology.view&view=snapshots&filter_rst=1', ready=LIST)
         fit = js("""(() => { const f = document.getElementById('topology-snapshots-filter'), r = f.getBoundingClientRect(), cut = [];

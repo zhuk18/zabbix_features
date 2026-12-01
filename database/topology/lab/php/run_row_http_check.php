@@ -122,7 +122,8 @@ $pdo->exec('UPDATE topo_run SET executor_seen_at = '.(time() - 5).' WHERE id = 1
 check(($admin->json('topology.ingest.status')['executor_missing'] ?? true) === false, 'the executor seen 5 seconds ago: not missing');
 $pdo->exec("UPDATE topo_run SET requested_reason = 'data', requested_at = ".(time() - 3600).' WHERE id = 1');
 $status = $admin->json('topology.ingest.status');
-check(($status['executor_missing'] ?? true) === false && ($status['requested_by_user'] ?? true) === false && str_contains($admin->request('zabbix.php?action=topology.view&view=lastrun'), 'Run requested') === false,
+check(($status['executor_missing'] ?? true) === false && ($status['requested_by_user'] ?? true) === false && !preg_match('/id="topology-run-line"[^>]*>[^<]*Run requested/', $admin->request('zabbix.php?action=topology.view&view=lastrun')),      /* the text of the header line, not the script that holds the words */
+	
 	'a `data` request that waits for an hour: not missing, and the header does not say "Run requested" (a user request only)', $status);
 $run = cli(['--if-requested']);
 check(($admin->json('topology.ingest.status')['requested'] ?? true) === false, 'the CLI run clears it');

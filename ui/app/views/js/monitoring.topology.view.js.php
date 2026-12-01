@@ -584,6 +584,8 @@ const view = new class {
 			// the LAG of each end (2.72, §12.3 "LAG bundle"): the id and the name, when known
 			source_lag_id: relation.source_lag_id ?? null, source_lag: relation.source_lag ?? null, target_lag_id: relation.target_lag_id ?? null, target_lag: relation.target_lag ?? null,
 			stale: relation.stale, superseded_at: relation.superseded_at ?? null,
+			// 2.145 (D42): a manual link that Accept discovery marked: drawn as accepted ("Replaced at the next run"); without this key the page dropped the mark and drew a plain manual link
+			accepted_at: relation.accepted_at ?? null,
 			// colour of the line (§12.3): severity of the problems on the items of the end ports
 			severity: relation.severity ?? null, severity_name: relation.severity_name ?? null, color: relation.color ?? null,
 			replaced_by_device: relation.replaced_by_device ?? null, edge_id: relation.edge_id ?? null,

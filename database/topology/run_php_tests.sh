@@ -131,6 +131,7 @@ kept_rows_count() {
 	mysql -N -u"$user" zabbix -e "SELECT COUNT(*) FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = 'Admin') AND idx LIKE 'web.topology.filter.%'" 2>/dev/null
 }
 kept_rows_last=$(kept_rows_count)
+kept_rows_start=$kept_rows_last
 
 record() {   # record <name> <PASS|FAIL|SKIP> <seconds> <log or reason>
 	local name=$1 status=$2 secs=$3 info=$4 count=0 kept_now
@@ -425,7 +426,7 @@ else
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
 	page_test "page: a rule that is not supported (Last run, Snapshots, the filter, the error escaped)" /tmp/topo_t_not_supported.log python3 "$here/ui_check_040/not_supported_check.py"
 	page_test "page: the Snapshots view (three items of the switch, the list, the filters; nothing of it in Last run)" /tmp/topo_t_snapshots_view.log python3 "$here/ui_check_040/snapshots_view_check.py"
-	page_test "page: the filter row of the Snapshots view (fields, Apply, kept filter, link, Reset, width 1460 and 1200; C-255 C-256 C-257 C-283)" /tmp/topo_t_snapshots_filter.log python3 "$here/ui_check_040/snapshots_filter_check.py"
+	page_test "page: the filter row of the Snapshots view (fields, Apply, kept filter, link, Reset, width 1460 and 1432; C-255 C-256 C-257 C-283)" /tmp/topo_t_snapshots_filter.log python3 "$here/ui_check_040/snapshots_filter_check.py"
 	page_test "page: the discovery rule link of a Snapshots row opens the rule" /tmp/topo_t_rule_link.log python3 "$here/ui_check_040/rule_link_check.py"
 	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)
@@ -485,6 +486,7 @@ else
 fi
 
 restore_kept_filter
+echo "kept filter rows of Admin: $(kept_rows_count) at the end, $kept_rows_start at the start of the run"
 
 # ---- the table ----
 echo
