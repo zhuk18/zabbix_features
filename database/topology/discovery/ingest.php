@@ -542,7 +542,8 @@ $summary += [
 	'links_ports_differ' => 0,
 	// topology-1-model.md "Run summary": manual links that discovery contradicts and nobody acknowledged.
 	'manual_links_contradicted' => 0,
-	'manual_links_accepted_deleted' => 0,      // task 158: the accepted manual links that the run deleted at its start
+	'manual_links_accepted_deleted' => 0,
+	'associations_orphaned_cleared' => 0,      // task 160: Devices whose Host or Proxy was deleted in Zabbix: the stale matched_by and time cleared at the start of the run      // task 158: the accepted manual links that the run deleted at its start
 	// Observations of rules that have no usable snapshot any more (rule or host disabled, topology type changed, reporter skipped,
 	// snapshot gone): removed by a full run, see $clean_stale_observations.
 	'observations_removed' => 0,
@@ -771,6 +772,7 @@ if (!$zabbix_host_filter) {
 	$pdo->beginTransaction();
 	try {
 		$summary['manual_links_accepted_deleted'] = $run->marks->deleteAcceptedManualLinks();
+		$summary['associations_orphaned_cleared'] = $run->marks->clearOrphanedAssociations();      // task 160: the provenance of an association that a delete in Zabbix removed
 		$pdo->commit();
 	}
 	catch (Throwable $exception) {
@@ -1332,6 +1334,11 @@ if ($ok && $phase_2_done) {
 					$input_rows[] = [(int) $snapshot['itemid'], $snapshot['rows_hash']];
 				}
 			}
+		}
+		// task 160 (D45 item 2): the rules that a delete in Zabbix itself removed while the run worked are left out (one query for the rules that are still there: a row of a deleted rule would fail the whole insert)
+		if ($input_rows) {
+			$live_items = array_flip($pdo->query('SELECT itemid FROM items WHERE itemid IN ('.implode(',', array_map(static fn (array $row): int => $row[0], $input_rows)).')')->fetchAll(IngestDb::FETCH_COLUMN));
+			$input_rows = array_values(array_filter($input_rows, static fn (array $row): bool => isset($live_items[$row[0]])));
 		}
 		foreach (array_chunk($input_rows, 500) as $chunk) {
 			ingest_tick('closing: topo_run_input');

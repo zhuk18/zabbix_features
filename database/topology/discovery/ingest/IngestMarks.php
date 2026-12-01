@@ -15,6 +15,21 @@ class IngestMarks {
 	}
 
 	/**
+	 * Task 160 (D45 item 2; schema: `represented_by_matched_by` and `represented_by_at` are NULL exactly when `represented_by_node_id` is NULL): a delete in Zabbix itself (the Host or the Proxy that
+	 * a Device represented) sets the owner to NULL by the foreign key and leaves the provenance: the stale matched_by and time are cleared at the start of a full run. Returns the number of Devices.
+	 */
+	public function clearOrphanedAssociations(): int {
+		$pdo = $this->run->pdo;
+		$count = (int) $pdo->query("SELECT COUNT(*) FROM topo_nodes WHERE type = 'device' AND represented_by_node_id IS NULL AND (represented_by_matched_by IS NOT NULL OR represented_by_at IS NOT NULL)")->fetchColumn();
+		if ($count > 0) {
+			$pdo->exec("UPDATE topo_nodes SET represented_by_matched_by = NULL, represented_by_at = NULL WHERE type = 'device' AND represented_by_node_id IS NULL AND (represented_by_matched_by IS NOT NULL OR represented_by_at IS NOT NULL)");
+			$this->run->data->invalidate();
+		}
+
+		return $count;
+	}
+
+	/**
 	 * Accept discovery (model 2.145 §9.6; D42; task 158): the manual links that the operator accepted discovery for (`attrs.accepted_at`, written by the page) are deleted at the start of a full run, before
 	 * Observe, by the code path of a manual deletion (`DELETE FROM topo_edges WHERE id = ?`); then the run applies its rules as usual: a superseded discovered link for the same port pair is revived, else
 	 * a link is made, or the observation says why there is none. An accepted link is deleted whatever the data says now (the operator said that the data is right). Returns the number of links deleted.

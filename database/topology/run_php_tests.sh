@@ -125,8 +125,20 @@ count_of() {
 		END { print (total > lines ? total : lines) + 0 }' "$1"
 }
 
+# task 160 part 6: the rows of the kept graph filter of Admin are watched: a test that changes their number is named in the output ("NOTE: ... changed the kept filter rows of Admin"), so the statement
+# that removes them is found by the run itself. The count is read after each test; the first reading is the start of the run.
+kept_rows_count() {
+	mysql -N -u"$user" zabbix -e "SELECT COUNT(*) FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = 'Admin') AND idx LIKE 'web.topology.filter.%'" 2>/dev/null
+}
+kept_rows_last=$(kept_rows_count)
+
 record() {   # record <name> <PASS|FAIL|SKIP> <seconds> <log or reason>
-	local name=$1 status=$2 secs=$3 info=$4 count=0
+	local name=$1 status=$2 secs=$3 info=$4 count=0 kept_now
+	kept_now=$(kept_rows_count)
+	if [ "$kept_now" != "$kept_rows_last" ]; then
+		echo "NOTE: $name changed the kept filter rows of Admin ($kept_rows_last -> $kept_now)"
+		kept_rows_last=$kept_now
+	fi
 	if [ "$status" != SKIP ]; then count=$(count_of "$info"); info=$info; fi
 	printf '%s|%s|%s|%s|%s\n' "$name" "$status" "$count" "$secs" "$info" >>"$results"
 	case $status in

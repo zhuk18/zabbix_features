@@ -1013,11 +1013,22 @@ class IngestLinks {
 			ingest_tick('resolve: observations');
 			$outcome = $result[$i]['outcome'];
 			$precision = $candidate['pre_outcome'] !== null ? null : $candidate['level'];
-			$touched[$candidate['itemid']][] = $snap_observation($candidate['itemid'], $candidate['local_port_ref'], $candidate['local_port_id'],
-				$candidate['remote_key'], $candidate['remote_attrs'], $outcome, $result[$i]['edge_id'],
-				$candidate['remote_device_id'], $candidate['clock'], $precision,
-				// the reason of a `local_port_unresolved` row (§6.7.6) is kept in the column far_port_reason (there is no other reason for a row that made no link)
-				$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']));
+			try {
+				$touched[$candidate['itemid']][] = $snap_observation($candidate['itemid'], $candidate['local_port_ref'], $candidate['local_port_id'],
+					$candidate['remote_key'], $candidate['remote_attrs'], $outcome, $result[$i]['edge_id'],
+					$candidate['remote_device_id'], $candidate['clock'], $precision,
+					// the reason of a `local_port_unresolved` row (§6.7.6) is kept in the column far_port_reason (there is no other reason for a row that made no link)
+					$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']));
+			}
+			catch (PDOException|IngestDbException $exception) {
+				// task 160 (D45 item 2): a delete in Zabbix itself (a host, a discovery rule: ON DELETE CASCADE, no run lock) removed the rule while this run worked: the row of that reporter is dropped, the
+				// other reporters keep their observations and links (without this one failure ended the whole link step: "failed to resolve the neighbor links")
+				if (($stmt = $pdo->query('SELECT 1 FROM items WHERE itemid = '.(int) $candidate['itemid']))->fetchColumn() !== false) {
+					throw $exception;      // the rule is there: it is another error
+				}
+				$summary['observations_rule_deleted'] = ($summary['observations_rule_deleted'] ?? 0) + 1;
+				continue;
+			}
 			$summary['observations'][$outcome]++;
 		}
 		// a partial run deletes nothing (§7.3, §6.1 "Partial run"): the observations that the rule's snapshot no longer has go with the next full run
