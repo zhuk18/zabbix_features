@@ -211,5 +211,18 @@ $p = json_decode((string) file_get_contents($profile_file), true);
 check($partial['code'] === 0 || $partial['code'] === 3, 'the partial run ends');
 check($p['totals']['queries'] > 0 && $p['totals']['queries'] < $t['queries'], 'the partial run is profiled too, with fewer statements', [$p['totals']['queries'], $t['queries']]);
 
+// task 157 part 4: the memory limit of the run: --memory-limit or TOPOLOGY_MEMORY_LIMIT, default 2G, set at the start of the run and written to stats.memory_limit
+echo "5. the memory limit\n";
+$r = run_ingest($dsn, $user, $password);
+check(($r['summary']['stats']['memory_limit'] ?? null) === '2G', 'the default memory limit of the run is 2G (whatever php.ini says)', $r['summary']['stats']['memory_limit'] ?? null);
+$r = run_ingest($dsn, $user, $password, [], ['memory-limit' => '300M']);
+check(($r['summary']['stats']['memory_limit'] ?? null) === '300M', '--memory-limit 300M sets it', $r['summary']['stats']['memory_limit'] ?? null);
+$r = run_ingest($dsn, $user, $password, [], [], ['TOPOLOGY_MEMORY_LIMIT' => '512M']);
+check(($r['summary']['stats']['memory_limit'] ?? null) === '512M', 'TOPOLOGY_MEMORY_LIMIT sets it', $r['summary']['stats']['memory_limit'] ?? null);
+$r = run_ingest($dsn, $user, $password, [], ['memory-limit' => '300M'], ['TOPOLOGY_MEMORY_LIMIT' => '512M']);
+check(($r['summary']['stats']['memory_limit'] ?? null) === '300M', 'the option wins over the variable', $r['summary']['stats']['memory_limit'] ?? null);
+$r = run_ingest($dsn, $user, $password, [], ['memory-limit' => 'lots']);
+check($r['code'] === 1 && str_contains($r['err'], 'is not a size'), 'a value that is no size is refused at once (exit 1, a message)', [$r['code'], $r['err']]);
+
 @unlink($profile_file);
 echo "\nAll profile checks passed.\n";

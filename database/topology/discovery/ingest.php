@@ -36,11 +36,24 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'zabbix-conf:', 'zabbix-host:', 'lock-owner:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'memory-limit:', 'zabbix-conf:', 'zabbix-host:', 'lock-owner:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
 	exit(0);
+}
+
+// The memory limit of the run (task 157 part 4; server/003: a run that hits a too small `memory_limit` dies in the middle with a fatal error). `--memory-limit <size>` or TOPOLOGY_MEMORY_LIMIT
+// ("512M", "2G", "-1" for none), set here, at the very start, whatever php.ini says (the CLI of the web image has 128M, the frontend's own minimum, which a run of 300 reporters passes at 262 MB).
+// Default 2G: the run needs about 0.4 GB at 300 reporters and 0.8 GB at 600 (task 154: the data of the run is kept in memory; the estimate at the release 1 target of 1 000 reporters is 0.8 to 1 GB),
+// so 2G is twice the estimate; the limit is a ceiling, not an allocation.
+const INGEST_MEMORY_LIMIT_DEFAULT = '2G';
+$memory_limit = (string) ($options['memory-limit'] ?? (getenv('TOPOLOGY_MEMORY_LIMIT') ?: INGEST_MEMORY_LIMIT_DEFAULT));
+if (preg_match('/^(-1|[1-9][0-9]*[KMGkmg]?)$/', $memory_limit) !== 1) {
+	fail("--memory-limit \"{$memory_limit}\" is not a size (a number with K, M or G, or -1).");
+}
+if (ini_set('memory_limit', $memory_limit) === false) {
+	fail("The memory limit \"{$memory_limit}\" could not be set.");
 }
 
 // ---- Run exclusion + status (topology-1-model.md "Runs", "Run summary"). The run lock is the row of the table topo_run (task 087, §6.1): one conditional UPDATE takes it, the heartbeat
@@ -193,7 +206,7 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	}
 	global $ingest_stages;
 	ingest_stage('closing');      // the clock stops here: the stages add up to `seconds`
-	$summary['stats'] = ['seconds' => round(microtime(true) - INGEST_STARTED_FLOAT, 2), 'stages' => array_map(static fn (float $seconds): float => round($seconds, 2), $ingest_stages), 'peak_memory_bytes' => memory_get_peak_usage(true), 'sql_queries' => IngestDb::$queries,
+	$summary['stats'] = ['seconds' => round(microtime(true) - INGEST_STARTED_FLOAT, 2), 'stages' => array_map(static fn (float $seconds): float => round($seconds, 2), $ingest_stages), 'peak_memory_bytes' => memory_get_peak_usage(true), 'memory_limit' => ini_get('memory_limit'), 'sql_queries' => IngestDb::$queries,
 		'reporters' => $summary['reporters_processed'] ?? 0, 'heartbeat_gap_max_seconds' => $heartbeat_gap_max, 'heartbeat_gap_step' => $heartbeat_gap_step] + ($summary['snapshots_total'] ?? []);
 	$final = ['status' => $status, 'started_at' => $run_started_at, 'finished_at' => time(), 'summary' => $summary, 'error' => $error];
 	write_status($final);
