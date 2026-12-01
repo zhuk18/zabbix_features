@@ -56,7 +56,7 @@ foreach ($files as $file) {
 		}
 	}
 }
-// task 153 part 2 (model 2.140, FR-C 0.69 V-26): every link that leads to the snapshots leads to the Snapshots view: a URL that carries a snapshot argument (`filter_snapshot_state`, `filter_snapshot_unsupported`,
+// task 153 part 2 (model 2.140, FR-C 0.69 V-26): every link that leads to the snapshots leads to the Snapshots view: a URL that carries a snapshot argument (`filter_snapshot_state`, `filter_state`,
 // `snapshot_page`) comes from a statement that names `view` VIEW_SNAPSHOTS: the URL variable is followed back to its definition (through `clone`), a chain is read in the lines around it
 $leading = 0;
 $names_snapshots = static function (array $lines, int $n, ?string $variable, int $depth = 0) use (&$names_snapshots): bool {
@@ -85,14 +85,17 @@ $names_snapshots = static function (array $lines, int $n, ?string $variable, int
 foreach ($files as $file) {
 	$lines = file($file);
 	foreach ($lines as $n => $line) {
-		if (preg_match('~^\s*(//|\*|/\*)~', $line) || !preg_match("/filter_snapshot_(state|unsupported)|'snapshot_page'/", $line)
-				|| preg_match("/=> 'in |=> 'ge 1'|hasInput|getInput|->addVar|setActiveTab/", $line)) {
+		if (preg_match('~^\s*(//|\*|/\*)~', $line) || !preg_match("/'filter_snapshot_state'|'filter_state'|filter_snapshot_unsupported|'snapshot_page'/", $line)
+				|| preg_match("/=> 'in |=> 'ge 1'|hasInput|getInput|->addVar|setActiveTab|radio\(/", $line)) {
 			continue;
 		}
 		$where = basename($file).':'.($n + 1);
-		$variable = preg_match("/(\\$[a-z_]+)\)?\s*->setArgument\('(filter_snapshot|snapshot_page)/", $line, $m) ? $m[1] : null;
+		$variable = preg_match("/(\\$[a-z_]+)\)?\s*->setArgument\('(filter_snapshot|filter_state|snapshot_page)/", $line, $m) ? $m[1] : null;
 		$leading++;
 		$check($names_snapshots($lines, $n, $variable), "the link with the snapshot argument at {$where} leads to the Snapshots view", $where);
+		// task 155 part 3 (model 2.142): a link with a filter shows it and does not change the kept filter: no `filter_set` in the link (Apply of the row sets it, a link does not)
+		$check(!str_contains(implode('', array_slice($lines, max(0, $n - 1), 4)), "'filter_set'"), "and the link does not set filter_set, so it does not change the kept filter ({$where})", $where);
+		$check(!str_contains($line, 'filter_snapshot_unsupported'), "and it does not use the old argument filter_snapshot_unsupported ({$where})", $where);
 		$check(!str_contains($line, 'VIEW_LASTRUN') && !str_contains($line, "'lastrun'") && !str_contains($line, 'view=lastrun'), "and not to the last run view ({$where})", $where);
 	}
 }

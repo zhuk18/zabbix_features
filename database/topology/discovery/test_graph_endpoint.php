@@ -222,7 +222,7 @@ $loader = new CAutoloader();
 $loader->addNamespace('', array_map(static fn (string $path): string => "{$ui}/include/classes/{$path}", [
 	'api', 'api/services', 'api/helpers', 'api/item_types', 'api/managers', 'api/clients', 'api/wrappers', 'core', 'data',
 	'mvc', 'db', 'debug', 'validators', 'validators/schema', 'validators/string', 'validators/object', 'helpers', 'json',
-	'routing', 'controllers', 'user', 'topology', 'parsers', 'parsers/results', 'regexp', 'macros', 'items', 'triggers', 'html', 'html/widgets', 'html/svg', 'html/pageheader'
+	'routing', 'controllers', 'user', 'topology', 'parsers', 'parsers/results', 'regexp', 'macros', 'items', 'triggers', 'html', 'html/interfaces', 'html/widgets', 'html/svg', 'html/pageheader'
 ]));
 $loader->addNamespace('', ["{$ui}/app/controllers"]);
 $loader->register();
@@ -567,12 +567,12 @@ add_host($pdo, 102, 'Sw2', 'Switch 2', '10.0.0.2');
 rule($pdo, 2002, 102, 0, 1, 'Cannot connect');
 rule($pdo, 2003, 102, 0, 0);
 $w = why();
-check($w['code'] === 'rules_not_supported' && $w['count'] === 2 && str_contains($w['url'], 'view=snapshots') && str_contains($w['url'], 'filter_snapshot_unsupported=1'), '2: two of the three rules are not supported: rules_not_supported 2, the link is the Snapshots filtered to "Not supported"', $w);
+check($w['code'] === 'rules_not_supported' && $w['count'] === 2 && str_contains($w['url'], 'view=snapshots') && str_contains($w['url'], 'filter_state=not_supported') && !str_contains($w['url'], 'filter_snapshot_unsupported'), '2: two of the three rules are not supported: rules_not_supported 2, the link is the Snapshots filtered to "Not supported"', $w);
 $list = CTopologyPrototype::getSnapshots();
 $by_item = array_column($list['snapshots'], null, 'itemid');
 check(count($list['snapshots']) === 3 && $by_item['2001']['not_supported'] === true && $by_item['2001']['error'] === 'Timeout while connecting' && $by_item['2003']['not_supported'] === false && $by_item['2003']['error'] === '',
 	'the Snapshots row of a rule that is not supported has the flag and the error of the rule as Zabbix keeps it (none for a supported one)', array_map(static fn (array $r): array => [$r['not_supported'], $r['error']], $by_item));
-$only = CTopologyPrototype::getSnapshots(null, null, 1, 50, true);
+$only = CTopologyPrototype::getSnapshots(null, null, 1, 50, 'not_supported');
 check(array_column($only['snapshots'], 'itemid') === ['2002', '2001'] && $only['total'] === 2, 'the filter "Not supported" lists the two rules that are not supported', array_column($only['snapshots'], 'itemid'));
 $pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (2003, 102, 2, 1, 'x', '[]', 0, 0)");
 check(why()['code'] === 'rules_not_supported', '2: a snapshot with no valid rows is no snapshot with rows', why());
@@ -694,19 +694,103 @@ check($data['view'] === 'snapshots' && $data['snapshots']['total'] === 2 && arra
 check(!isset($data['rows']) && !isset($data['summary']), 'and nothing of the last run (no observation list, no run summary)', array_keys($data));
 $data = page(CControllerTopologyView::class, ['view' => 'lastrun']);
 check($data['view'] === 'lastrun' && !isset($data['snapshots']) && isset($data['rows']) && isset($data['summary']) || array_key_exists('summary', $data), 'view=lastrun has the run summary and the observation list and no snapshots any more', array_keys($data));
-$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_snapshot_unsupported' => '1']);
-check($data['snapshot_unsupported'] === true && array_column($data['snapshots']['snapshots'], 'itemid') === ['3002'] && $data['snapshots']['snapshots'][0]['error'] === 'Timeout while connecting', 'the filter "Not supported" lists the rule that is not supported, with its error');
+$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_state' => 'not_supported']);
+check($data['rule_state'] === 'not_supported' && array_column($data['snapshots']['snapshots'], 'itemid') === ['3002'] && $data['snapshots']['snapshots'][0]['error'] === 'Timeout while connecting', 'the State filter "Not supported" lists the rule that is not supported, with its error');
 $data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_snapshot_state' => 'none']);
-check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3002'], 'the filter of the state works');
-$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_set' => '1', 'filter_hostids' => ['101']]);
-CProfile::flush();      // the page writes the profile at its end
-check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3001'] && array_column($data['filter']['hosts'], 'id') === ['101'], 'the filter of the host works and the host is kept for the view');
-$data = page(CControllerTopologyView::class, ['view' => 'snapshots']);
-check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3001'], 'the host filter of the view is kept in the profile');
+check(array_column($data['snapshots']['snapshots'], 'itemid') === ['3002'], 'the filter of the snapshot state works');
+
+// ============================================================================================================
+echo "\n=== 9: the filter row of the Snapshots view (model 2.142 §12.7; FR-C 0.70 V-26; D38; task 155 parts 1 to 3, 6) ===\n";
+$pdo->exec('DELETE FROM profiles');
+add_host($pdo, 103, 'Sw3', 'Switch 3', '10.0.0.3');
+API::$visible = [101, 102, 103];
+rule($pdo, 3003, 103);                                      // supported, no snapshot: none, normal
+rule($pdo, 3004, 103, 0, 1, 'Cannot connect');              // not supported, no snapshot: none, not supported
+$pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (3002, 102, 2, 1, 'x', '[{}]', 1, 1)");      // 3002: old and not supported
+$ids = static function (array $data): array {      // sorted: the list is by host name, rule name
+	$list = array_column($data['snapshots']['snapshots'], 'itemid');
+	sort($list);
+
+	return $list;
+};
+$show = static fn (array $input): array => page(CControllerTopologyView::class, ['view' => 'snapshots'] + $input);
+// the rows: 3001 fresh normal (host 101), 3002 old not supported (102), 3003 none normal (103), 3004 none not supported (103)
+check($ids($show([])) === ['3001', '3002', '3003', '3004'], 'no filter: the four rules', $ids($show([])));
+check($ids($show(['filter_snapshot_state' => 'any', 'filter_state' => 'any'])) === $ids($show([])), 'Any and Any is no filter (the radios send "any")');
+check($ids($show(['filter_snapshot_state' => 'fresh'])) === ['3001'], 'Snapshot Fresh', $ids($show(['filter_snapshot_state' => 'fresh'])));
+check($ids($show(['filter_snapshot_state' => 'old'])) === ['3002'], 'Snapshot Old');
+check($ids($show(['filter_snapshot_state' => 'none'])) === ['3003', '3004'], 'Snapshot No data (the value is none)');
+check($ids($show(['filter_state' => 'normal'])) === ['3001', '3003'], 'State Normal: the rules that are supported', $ids($show(['filter_state' => 'normal'])));
+check($ids($show(['filter_state' => 'not_supported'])) === ['3002', '3004'], 'State Not supported', $ids($show(['filter_state' => 'not_supported'])));
+check($ids($show(['filter_snapshot_state' => 'old', 'filter_state' => 'not_supported'])) === ['3002'], 'Snapshot Old and State Not supported: only the old rules that are not supported');
+check($ids($show(['filter_snapshot_state' => 'old', 'filter_state' => 'normal'])) === [], 'Snapshot Old and State Normal: none (the only old rule is not supported)');
+check($ids($show(['filter_snapshot_state' => 'none', 'filter_state' => 'not_supported'])) === ['3004'], 'Snapshot No data and State Not supported');
+check($ids($show(['filter_hostids' => ['103']])) === ['3003', '3004'] && $ids($show(['filter_hostids' => ['101', '102']])) === ['3001', '3002'], 'Hosts is a multiselect: one host, or two', $ids($show(['filter_hostids' => ['101', '102']])));
+check($ids($show(['filter_hostids' => ['103'], 'filter_snapshot_state' => 'none', 'filter_state' => 'normal'])) === ['3003'], 'the three filters together');
+$data = $show(['filter_hostids' => ['101', '102'], 'filter_snapshot_state' => 'old']);
+check(array_column($data['filter']['hosts'], 'id') === ['101', '102'] && $data['snapshot_state'] === 'old' && $data['rule_state'] === null, 'the data of the page has the filter as the row shows it (the hosts for the multiselect, the two radios)', [$data['snapshot_state'], $data['rule_state']]);
+// the HTML of the row (parts 1, 2, 7): the view file is rendered with the data of the controller (no login needed; the page check does the same in Chrome)
+if (!defined('DATE_TIME_FORMAT_SECONDS')) {
+	define('DATE_TIME_FORMAT_SECONDS', 'Y-m-d H:i:s');      // the format of the user's language, set by the page at its start
+}
+if (!function_exists('zbx_add_post_js')) {
+	function zbx_add_post_js(string $script): void {      // the multiselect puts its script into the page: no page here
+	}
+}
+$render = static function (array $data): string {
+	$html_page = new class {
+		public array $items = [];
+
+		public function addItem($item): self {
+			$this->items[] = $item;
+
+			return $this;
+		}
+	};
+	include __DIR__.'/../../../ui/app/views/monitoring.topology.snapshots.body.php';
+
+	return implode("\n", array_map(static fn ($item): string => is_object($item) ? $item->toString() : (string) $item, $html_page->items));
+};
+$html = $render($show(['filter_snapshot_state' => 'old', 'filter_state' => 'not_supported', 'filter_hostids' => ['102']]));
+check(substr_count($html, 'topology-snapshots-filter') >= 1 && str_contains($html, 'topology-filter-bar'), 'the row is one form with the class of the graph filter row');
+foreach (['Hosts', 'Snapshot', 'State', 'Apply', 'Reset'] as $label) {
+	check(str_contains($html, '>'.$label.'<'), "the row has the control {$label}", $label);
+}
+check(preg_match_all('/<input[^>]+name="filter_snapshot_state"[^>]*>/', $html, $m) === 5 && str_contains(implode('', $m[0]), 'value="any"') && str_contains(implode('', $m[0]), 'value="none"'), 'Snapshot is a radio of five: Any, Fresh, Old, Not used, No data (the value of the last is none)', count($m[0] ?? []));
+check(preg_match_all('/<input[^>]+name="filter_state"[^>]*>/', $html, $m) === 3 && str_contains(implode('', $m[0]), 'value="normal"') && str_contains(implode('', $m[0]), 'value="not_supported"'), 'State is a radio of three: Any, Normal, Not supported');
+check(preg_match('/<input[^>]+value="old"[^>]*checked|<input[^>]+checked[^>]+value="old"/', $html) === 1 && preg_match('/<input[^>]+value="not_supported"[^>]*checked|<input[^>]+checked[^>]+value="not_supported"/', $html) === 1, 'the radios show the filter that is set (Old, Not supported)');
+check(str_contains($html, 'No data') && !preg_match('/>None</', $html), 'the state none is shown as "No data" (no "None")');
+check(!preg_match('/<a [^>]*>(All|Fresh|Old|Not used|None|Not supported)<\/a>/', $html), 'and the row of links is gone');
+check(str_contains($html, 'name="filter_set"') && str_contains($html, 'filter_rst=1'), 'Apply sends filter_set, Reset goes to filter_rst');
+check(str_contains($html, 'filter_hostids[]') || str_contains($html, 'filter_hostids'), 'Hosts is the multiselect of the host filter');
+check(str_contains($html, 'topology-filter-wrap'), 'the row may wrap at a narrow page (part 7: no control is cut)');
+
+// the kept filter (part 3; the profile keys web.topology.snapshots.filter.*)
+$pdo->exec('DELETE FROM profiles');
+$data = $show(['filter_set' => '1', 'filter_hostids' => ['103'], 'filter_snapshot_state' => 'none', 'filter_state' => 'not_supported']);
 CProfile::flush();
-$data = page(CControllerTopologyView::class, ['view' => 'snapshots', 'filter_rst' => '1']);
+check($ids($data) === ['3004'], 'Apply shows the filter', $ids($data));
+check(scalar($pdo, "SELECT COUNT(*) FROM profiles WHERE idx LIKE 'web.topology.snapshots.filter.%'") >= 3 && scalar($pdo, "SELECT COUNT(*) FROM profiles WHERE idx = 'web.topology.snapshots.hostid'") == 0, 'it is kept in web.topology.snapshots.filter.* (and not in the old key of the host)', scalar($pdo, "SELECT GROUP_CONCAT(idx) FROM profiles WHERE idx LIKE 'web.topology.snapshots%'"));
+$data = $show([]);
+check($ids($data) === ['3004'] && $data['snapshot_state'] === 'none' && $data['rule_state'] === 'not_supported' && array_column($data['filter']['hosts'], 'id') === ['103'], 'the view opens with the filter of the last Apply (all three fields)', $ids($data));
+$data = $show(['filter_snapshot_state' => 'old']);
 CProfile::flush();
-check($data['snapshots']['total'] === 2, 'Reset of the view lists every rule again');
+check($ids($data) === ['3002'] && $data['rule_state'] === null && $data['filter']['hosts'] === [], 'a link with a filter shows that filter alone (the fields it does not name are Any), not the kept one', $ids($data));
+$data = $show([]);
+check($ids($data) === ['3004'], 'and the link did not change the kept filter');
+CProfile::flush();
+$data = $show(['filter_rst' => '1']);
+CProfile::flush();
+check($data['snapshots']['total'] === 4 && scalar($pdo, "SELECT COUNT(*) FROM profiles WHERE idx LIKE 'web.topology.snapshots%'") == 0, 'Reset clears the filter and the profile keys', scalar($pdo, "SELECT COUNT(*) FROM profiles WHERE idx LIKE 'web.topology.snapshots%'"));
+check($show([])['snapshots']['total'] === 4, 'the view opens with no filter after Reset');
+$pdo->exec("INSERT INTO profiles (profileid, userid, idx, idx2, value_id, value_int, value_str, source, type) VALUES (9001, 1, 'web.topology.snapshots.hostid', 0, 102, 0, '', '', 1)");
+$data = $show([]);
+CProfile::flush();
+check($ids($data) === ['3002'] && scalar($pdo, "SELECT COUNT(*) FROM profiles WHERE idx = 'web.topology.snapshots.hostid'") == 0, 'part 6: the host kept under the old key web.topology.snapshots.hostid is moved to the new keys (used once, the old key is gone)', $ids($data));
+$show(['filter_rst' => '1']);
+CProfile::flush();
+$pdo->exec('DELETE FROM profiles');
+
 // another user: refused, with nothing (A-6: as if the view did not exist); the page of release 1 is for the Super admin
 foreach ([USER_TYPE_ZABBIX_ADMIN, USER_TYPE_ZABBIX_USER] as $type) {
 	CWebUser::$data = ['userid' => '3', 'username' => 'other', 'type' => $type, 'rows_per_page' => 50];

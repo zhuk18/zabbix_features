@@ -100,7 +100,7 @@ if ($summary !== null) {
 		$problem = $line['kind'] === CTopologyRunSummary::ATTENTION_SNAPSHOT_OLD && ($line['clock'] ?? null) !== null
 			? (new CLink(_s('Old data: snapshot of %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $line['clock'])),
 				(new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS)->setArgument('filter_snapshot_state', 'old')
-					->setArgument('filter_set', 1)->setArgument('filter_hostids', $line['hostid'] !== null ? [$line['hostid']] : [])
+					->setArgument('filter_hostids', $line['hostid'] !== null ? [$line['hostid']] : [])      // 2.142: a link shows its filter and does not keep it (no filter_set)
 			))
 			: ($problem_labels[$line['kind']] ?? $line['kind']).': '.$line['reason'];
 		$attention_table->addRow([$host, $rule, $problem, $line['count']]);

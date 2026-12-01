@@ -248,8 +248,8 @@ def include_nodes(js, ids, what='the nodes of the check are in the view'):
     idle(js, what)
 
 
-def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, ready=READY_JS):
-    """Start headless Chrome with its own profile, open the page logged in and wait for its first load (task 116: one start for all checks). Returns (chrome, ws, js); the browser is
+def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, ready=READY_JS, allow_error_box=False):
+    """Start headless Chrome with its own profile, open the page logged in and wait for its first load (task 116: one start for all checks; task 155: an error message box `.msg-bad` after the load raises, `allow_error_box=True` is for a check that makes one on purpose). Returns (chrome, ws, js); the browser is
     stopped and the profile removed at exit. `js(expr)` evaluates an expression on the page (promises are awaited) and raises RuntimeError when the page script fails."""
     import atexit
     action = action if action is not None else 'topology.view' + r1_filter()      # task 149 part 6: no action = the graph with the whole of R1 (the empty start would draw nothing)
@@ -293,6 +293,11 @@ def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, re
     wait_state(ws, js, ready, 'the page %s is complete and has made its first load' % action)
     if action.startswith('topology.view') and 'view=lastrun' not in action and 'view=snapshots' not in action:      # the graph view has the script that counts loads and requests (view.idle); the last run view has none
         settled(ws, js, 'the first load has finished (no request, no action)')
+    if not allow_error_box:      # task 155 part 5 (D40 item 4): a page that shows an error message box after its load is a failed check, whatever the check looks at
+        boxes = js("Array.from(document.querySelectorAll('.msg-bad')).map(e => e.textContent.trim().slice(0, 300))")
+        if boxes:
+            chrome.close()
+            raise RuntimeError('the page %s shows an error message box after its load: %s' % (action, boxes))
     return chrome, ws, js
 
 

@@ -13,41 +13,52 @@
 $time = static fn (?int $clock): string => $clock ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, $clock) : '–';
 $snapshots_url = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS);
 
-// the filter of the host (kept in the profile of the user; Reset deletes it)
-$html_page->addItem((new CFilter())
-	->setResetUrl($snapshots_url)
-	->setProfile('web.topology.snapshots.filter')
-	->setActiveTab(1)
-	->addFilterTab(_('Filter'), [
-		(new CFormList())->addRow(new CLabel(_('Host'), 'filter_hostids__ms'),
+// ---- the filter: one row under the page header, as the graph filter (model 2.142 §12.7, 2.98; FR-C 0.70 V-26; D38) ----
+// Hosts (multiselect), Snapshot (Any, Fresh, Old, Not used, No data) and State (Any, Normal, Not supported), Apply and Reset. Kept in the profile of the user (web.topology.snapshots.filter.*): Apply keeps it
+// (filter_set), Reset clears it (filter_rst); a link that names a field shows it and does not keep it. The state `none` is shown as "No data"; its value in the URL and the code stays `none`.
+$snapshot_state_names = ['fresh' => _('Fresh'), 'old' => _('Old'), 'not_used' => _('Not used'), 'none' => _('No data')];
+$rule_state_names = [CTopologyPrototype::RULE_STATE_NORMAL => _('Normal'), CTopologyPrototype::RULE_STATE_NOT_SUPPORTED => _('Not supported')];
+$radio = static function (string $name, ?string $value, array $names, string $id): CRadioButtonList {
+	$list = (new CRadioButtonList($name, $value ?? 'any'))->setModern()->addValue(_('Any'), 'any', $id.'-any');
+	foreach ($names as $key => $label) {
+		$list->addValue($label, $key, $id.'-'.$key);
+	}
+
+	return $list;
+};
+$filter_form = (new CForm('get'))
+	->setId('topology-snapshots-filter')
+	->addClass('topology-filter-bar')
+	->addClass('topology-filter-wrap')
+	->addVar('action', 'topology.view')
+	->addVar('view', CControllerTopologyView::VIEW_SNAPSHOTS)
+	->addVar('filter_set', '1')
+	->addItem([
+		(new CDiv([
+			new CLabel(_('Hosts'), 'filter_hostids__ms'),
 			(new CMultiSelect([
 				'name' => 'filter_hostids[]',
 				'object_name' => 'hosts',
-				'multiple' => false,
 				'data' => $data['filter']['hosts'],
 				'popup' => ['parameters' => [
-					'srctbl' => 'hosts', 'srcfld1' => 'hostid', 'dstfrm' => 'zbx_filter', 'dstfld1' => 'filter_hostids_', 'real_hosts' => 1
+					'srctbl' => 'hosts', 'srcfld1' => 'hostid', 'dstfrm' => 'topology-snapshots-filter', 'dstfld1' => 'filter_hostids_', 'real_hosts' => 1
 				]]
-			]))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH)
-		)
-	])
-	->addVar('action', 'topology.view')
-	->addVar('view', CControllerTopologyView::VIEW_SNAPSHOTS));
+			]))->setWidth(260)
+		]))->addClass('topology-filter-field'),
+		(new CDiv([new CLabel(_('Snapshot')), $radio('filter_snapshot_state', $data['snapshot_state'], $snapshot_state_names, 'topology-snapshot-state')]))->addClass('topology-filter-field'),
+		(new CDiv([new CLabel(_('State')), $radio('filter_state', $data['rule_state'], $rule_state_names, 'topology-rule-state')]))->addClass('topology-filter-field'),
+		(new CSubmitButton(_('Apply')))->addClass(ZBX_STYLE_BTN_ALT)->setId('topology-snapshots-apply'),
+		(new CRedirectButton(_('Reset'), (clone $snapshots_url)->setArgument('filter_rst', '1')))->addClass(ZBX_STYLE_BTN_ALT)->setId('topology-snapshots-reset')
+	]);
+$html_page->addItem((new CTag('style', true, '.topology-filter-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:nowrap;flex:0 0 auto;margin-bottom:12px;padding:6px 10px;border:1px solid #d9d9d9;background:#fbfbfb}'.
+	'.topology-filter-field{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}.topology-filter-bar label{font-size:12px;color:#1f2933;margin-right:4px}'.
+	'.topology-filter-bar.topology-filter-wrap{flex-wrap:wrap}')));
+$html_page->addItem($filter_form);
 
 // ---- the snapshots (2.104; FR-C V-18 item 3, V-26 since 0.69) ----
-// One row for each topology rule of a host (disabled ones too): the state of its snapshot is computed when the list is read, with the allowed age of the rule. The host filter of the list above
-// applies; the state is chosen with the links.
-$snapshot_state_names = ['fresh' => _('Fresh'), 'old' => _('Old'), 'not_used' => _('Not used'), 'none' => _('None')];
+// One row for each topology rule of a host (disabled ones too): the state of its snapshot is computed when the list is read, with the allowed age of the rule. The filter row above applies.
 $snapshot_url = clone $snapshots_url;      // 2.140: the links of the list lead to the Snapshots view (the moved code named the last run view)
-$state_links = [(new CLink(_('All'), $data['snapshot_state'] === null ? null : (clone $snapshot_url)))->addClass($data['snapshot_state'] === null ? ZBX_STYLE_GREEN : null)];
-foreach ($snapshot_state_names as $state => $name) {
-	$state_links[] = ' ';
-	$state_links[] = (new CLink($name, (clone $snapshot_url)->setArgument('filter_snapshot_state', $state)))->addClass($data['snapshot_state'] === $state ? ZBX_STYLE_GREEN : null);
-}
-// 2.137 (FR-C V-18 item 3): the filter "Not supported": the rules that Zabbix keeps as not supported (the empty graph links here)
-$state_links[] = ' ';
-$state_links[] = (new CLink(_('Not supported'), (clone $snapshot_url)->setArgument('filter_snapshot_unsupported', '1')))->addClass($data['snapshot_unsupported'] ? ZBX_STYLE_GREEN : null);
-$html_page->addItem([new CTag('h4', true, _('Snapshots')), (new CDiv($state_links))->addStyle('margin: 4px 0')]);
+$html_page->addItem(new CTag('h4', true, _('Snapshots')));
 
 $snapshots = $data['snapshots'];
 $snapshot_list = (new CTableInfo())
@@ -81,11 +92,15 @@ if ($snapshot_pages > 1) {
 	$pager = [];
 	for ($n = 1; $n <= $snapshot_pages; $n++) {
 		$link = (clone $snapshot_url)->setArgument('snapshot_page', $n);
+		// a page of the list keeps the filter of the row (the URL names every field that is set)
 		if ($data['snapshot_state'] !== null) {
 			$link->setArgument('filter_snapshot_state', $data['snapshot_state']);
 		}
-		if ($data['snapshot_unsupported']) {
-			$link->setArgument('filter_snapshot_unsupported', '1');
+		if ($data['rule_state'] !== null) {
+			$link->setArgument('filter_state', $data['rule_state']);
+		}
+		if ($data['filter']['hosts']) {
+			$link->setArgument('filter_hostids', array_column($data['filter']['hosts'], 'id'));
 		}
 		$pager[] = (new CLink((string) $n, $link))->addClass($n === $snapshots['page'] ? ZBX_STYLE_GREEN : null);
 		$pager[] = ' ';

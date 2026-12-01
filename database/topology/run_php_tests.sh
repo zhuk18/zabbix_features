@@ -314,7 +314,30 @@ else
 	skip discovery/test_snapshot_clock.py "needs ZBX_TOKEN in the environment and bin/zabbix_sender"
 fi
 
+# Task 155 part 5 (D40 item 5): the page checks change the kept filter of the UI user Admin (the rows `web.topology.filter.*` of the table `profiles`, the filter of the graph that Dima keeps) and the
+# kept filter of the Snapshots view. The rows of the graph filter are saved before the page checks and written back after them, also when a check fails or the run is stopped (the EXIT trap); the rows of
+# the Snapshots filter are deleted (the checks end with Reset: the UI user keeps no filter of that view). The statements are in a file of /tmp (tmpfs), with the values as they were, never by hand.
+kept_filter_file=""
+save_kept_filter() {
+	kept_filter_file=$(mktemp /tmp/topo_t_kept_filter.XXXXXX)
+	if ! mysql -N -u"$user" zabbix -e "SELECT CONCAT('INSERT INTO profiles (profileid, userid, idx, idx2, value_id, value_int, value_str, source, type) VALUES (', profileid, ', ', userid, ', ', QUOTE(idx), ', ', idx2, ', ', value_id, ', ', value_int, ', ', QUOTE(value_str), ', ', QUOTE(source), ', ', type, ');') FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = 'Admin') AND idx LIKE 'web.topology.filter.%'" > "$kept_filter_file" 2>/dev/null; then
+		rm -f "$kept_filter_file"; kept_filter_file=""
+	fi
+}
+restore_kept_filter() {
+	[ -n "$kept_filter_file" ] || return 0
+	local admin
+	admin=$(mysql -N -u"$user" zabbix -e "SELECT userid FROM users WHERE username = 'Admin'" 2>/dev/null)
+	if [ -n "$admin" ]; then
+		mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE userid = $admin AND (idx LIKE 'web.topology.filter.%' OR idx LIKE 'web.topology.snapshots.%')" 2>/dev/null
+		[ -s "$kept_filter_file" ] && mysql -u"$user" zabbix < "$kept_filter_file" 2>/dev/null
+	fi
+	rm -f "$kept_filter_file"; kept_filter_file=""
+}
+trap restore_kept_filter EXIT
+
 # ---- 7. the real page: layout and escaping (headless Chrome, logged in; the login comes from the environment) ----
+save_kept_filter
 if [ -n "$r1_dirty" ]; then
 	skip "page checks and lab/php checks of the real page" "R1 has manual data that no check made (INFRA above)"
 else
@@ -387,6 +410,7 @@ else
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
 	page_test "page: a rule that is not supported (Last run, Snapshots, the filter, the error escaped)" /tmp/topo_t_not_supported.log python3 "$here/ui_check_040/not_supported_check.py"
 	page_test "page: the Snapshots view (three items of the switch, the list, the filters; nothing of it in Last run)" /tmp/topo_t_snapshots_view.log python3 "$here/ui_check_040/snapshots_view_check.py"
+	page_test "page: the filter row of the Snapshots view (fields, Apply, kept filter, link, Reset, width 1460 and 1200; C-255 C-256 C-257 C-283)" /tmp/topo_t_snapshots_filter.log python3 "$here/ui_check_040/snapshots_filter_check.py"
 	page_test "page: the discovery rule link of a Snapshots row opens the rule" /tmp/topo_t_rule_link.log python3 "$here/ui_check_040/rule_link_check.py"
 	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)
@@ -427,6 +451,8 @@ else
 		skip "page layout and escaping (ui_check_040/page_shot.py)" "needs ZBX_UI_USER and ZBX_UI_PASSWORD in the environment, google-chrome, and the office stand host SW12 in the lab"
 	fi
 fi
+
+restore_kept_filter
 
 # ---- 8. the path through a Zabbix proxy and what the blind-spot badge reads (task 128 parts 3 and 4; model §6.7.0, §4.8). Not in a default run: it runs ingest on R1 after three reporters moved to the proxy, so R1 must be restored after it
 #         (a new Device for every CDP-only neighbor of those reporters, in the segment of the proxy). Set LAB_PROXY=1; the proxy is made once with lab/setup/lab-proxy.sh create and started and stopped by the check ----

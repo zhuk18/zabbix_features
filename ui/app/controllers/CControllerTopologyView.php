@@ -18,7 +18,11 @@ class CControllerTopologyView extends CController {
 	public const PROFILE_LEGEND_COLLAPSED = 'web.topology.legend.collapsed';
 	public const PROFILE_OUTCOMES = 'web.topology.lastrun.outcomes';
 	public const PROFILE_HOSTID = 'web.topology.lastrun.hostid';
-	public const PROFILE_SNAPSHOTS_HOSTID = 'web.topology.snapshots.hostid';
+	// the kept filter of the Snapshots view (2.142; task 155): the keys of the three fields; PROFILE_SNAPSHOTS_HOSTID_OLD is the key of task 153, moved at the first read
+	public const PROFILE_SNAPSHOTS_HOSTIDS = 'web.topology.snapshots.filter.hostids';
+	public const PROFILE_SNAPSHOTS_SNAPSHOT = 'web.topology.snapshots.filter.snapshot';
+	public const PROFILE_SNAPSHOTS_STATE = 'web.topology.snapshots.filter.state';
+	public const PROFILE_SNAPSHOTS_HOSTID_OLD = 'web.topology.snapshots.hostid';
 
 	// the filter of the graph (model §12.7 "Filter in the profile", 2.118): kept at Apply, deleted at Reset, read when the page opens without a filter in the URL
 	public const PROFILE_FILTER_GROUPIDS = 'web.topology.filter.groupids';
@@ -60,11 +64,10 @@ class CControllerTopologyView extends CController {
 			'device_id' => 'id',
 			'port_id' => 'id',
 			'page' => 'ge 1',
-			// 2.104 (§12.7 part 3): the list of the snapshots: its state filter and its page
-			'filter_snapshot_state' => 'in '.implode(',', CTopologyPrototype::SNAPSHOT_STATES),
-			'snapshot_page' => 'ge 1',
-			// 2.137: the Snapshots filtered to the rules that are not supported (the link of the empty graph)
-			'filter_snapshot_unsupported' => 'in 1'
+			// 2.104 (§12.7 part 3): the list of the snapshots: its page; 2.142 (D38): the filter row, Snapshot (the state of the snapshot, or any) and State (the rule is supported now or not, or any)
+			'filter_snapshot_state' => 'in any,'.implode(',', CTopologyPrototype::SNAPSHOT_STATES),
+			'filter_state' => 'in any,'.implode(',', CTopologyPrototype::RULE_STATES),
+			'snapshot_page' => 'ge 1'
 		]);
 
 		if ($ret) {
@@ -179,32 +182,66 @@ class CControllerTopologyView extends CController {
 	}
 
 	/**
-	 * The Snapshots view (model 2.140 §12.7; FR-C 0.69 V-26): one row for each topology rule with the state of its snapshot, read now (no run needed). Filters: the state, the host (kept in the profile of the
-	 * user: `filter_set` sets it, `filter_rst` deletes it) and "Not supported"; paginated.
+	 * The Snapshots view (model 2.140 §12.7; FR-C 0.69 V-26): one row for each topology rule with the state of its snapshot, read now (no run needed). The filter (2.142, D38) is one row under the
+	 * header: Hosts, Snapshot (any, fresh, old, not used, none: shown as "No data"), State (any, normal, not supported). It is kept in the profile of the user as the graph filter is (2.118): `filter_set`
+	 * (Apply) keeps what the row sends, `filter_rst` (Reset) clears it; a URL that names a field (a link: "Why the graph is empty", Needs attention) shows that filter alone and does not change the kept
+	 * one; no field in the URL: the kept filter. Paginated.
 	 */
 	private function snapshotsData(): array {
-		if ($this->hasInput('filter_set')) {
-			CProfile::updateArray(self::PROFILE_SNAPSHOTS_HOSTID, array_slice(array_values((array) $this->getInput('filter_hostids', [])), 0, 1), PROFILE_TYPE_ID);
+		$this->moveSnapshotsHostKey();
+		$in_url = $this->hasInput('filter_hostids') || $this->hasInput('filter_snapshot_state') || $this->hasInput('filter_state');
+		if ($this->hasInput('filter_rst')) {
+			foreach ([self::PROFILE_SNAPSHOTS_HOSTIDS, self::PROFILE_SNAPSHOTS_SNAPSHOT, self::PROFILE_SNAPSHOTS_STATE] as $idx) {
+				CProfile::deleteIdx($idx);
+			}
+			$hostids = [];
+			$snapshot_state = $rule_state = null;
 		}
-		elseif ($this->hasInput('filter_rst')) {
-			CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTID);
+		elseif ($this->hasInput('filter_set') || $in_url) {
+			$hostids = array_values(array_unique(array_map('strval', (array) $this->getInput('filter_hostids', []))));
+			$snapshot_state = $this->hasInput('filter_snapshot_state') && $this->getInput('filter_snapshot_state') !== 'any' ? (string) $this->getInput('filter_snapshot_state') : null;
+			$rule_state = $this->hasInput('filter_state') && $this->getInput('filter_state') !== 'any' ? (string) $this->getInput('filter_state') : null;
+			if ($this->hasInput('filter_set')) {
+				$hostids ? CProfile::updateArray(self::PROFILE_SNAPSHOTS_HOSTIDS, $hostids, PROFILE_TYPE_ID) : CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTIDS);
+				$snapshot_state !== null ? CProfile::update(self::PROFILE_SNAPSHOTS_SNAPSHOT, $snapshot_state, PROFILE_TYPE_STR) : CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_SNAPSHOT);
+				$rule_state !== null ? CProfile::update(self::PROFILE_SNAPSHOTS_STATE, $rule_state, PROFILE_TYPE_STR) : CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_STATE);
+			}
 		}
-		$hostid = CProfile::getArray(self::PROFILE_SNAPSHOTS_HOSTID, [])[0] ?? null;
-		$hosts = $hostid !== null ? API::Host()->get(['output' => ['hostid', 'name'], 'hostids' => [$hostid]]) : [];
-		if ($hostid !== null && !$hosts) {
-			// a host that the user cannot see any more, or that was deleted, leaves the filter
-			CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTID);
-			$hostid = null;
+		else {
+			$hostids = array_map('strval', CProfile::getArray(self::PROFILE_SNAPSHOTS_HOSTIDS, []));
+			$snapshot_state = CProfile::get(self::PROFILE_SNAPSHOTS_SNAPSHOT, null);
+			$rule_state = CProfile::get(self::PROFILE_SNAPSHOTS_STATE, null);
+			// a value that the code does not know any more (a profile written by another version) is no filter
+			$snapshot_state = in_array($snapshot_state, CTopologyPrototype::SNAPSHOT_STATES, true) ? $snapshot_state : null;
+			$rule_state = in_array($rule_state, CTopologyPrototype::RULE_STATES, true) ? $rule_state : null;
 		}
-		$snapshot_state = $this->hasInput('filter_snapshot_state') ? (string) $this->getInput('filter_snapshot_state') : null;
-		$unsupported = $this->hasInput('filter_snapshot_unsupported');
+		$hosts = $hostids ? API::Host()->get(['output' => ['hostid', 'name'], 'hostids' => $hostids, 'preservekeys' => false]) : [];
+		if ($hostids && count($hosts) !== count($hostids)) {
+			// a host that the user cannot see any more, or that was deleted, leaves the filter (and the kept one)
+			$hostids = array_values(array_intersect($hostids, array_column($hosts, 'hostid')));
+			if (!$in_url && !$this->hasInput('filter_set')) {
+				$hostids ? CProfile::updateArray(self::PROFILE_SNAPSHOTS_HOSTIDS, $hostids, PROFILE_TYPE_ID) : CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTIDS);
+			}
+		}
 
 		return [
-			'snapshots' => CTopologyPrototype::getSnapshots($snapshot_state, $hostid, (int) $this->getInput('snapshot_page', 1), (int) (CWebUser::$data['rows_per_page'] ?? 50), $unsupported),
+			'snapshots' => CTopologyPrototype::getSnapshots($snapshot_state, $hostids, (int) $this->getInput('snapshot_page', 1), (int) (CWebUser::$data['rows_per_page'] ?? 50), $rule_state),
 			'snapshot_state' => $snapshot_state,
-			'snapshot_unsupported' => $unsupported,
+			'rule_state' => $rule_state,
 			'filter' => ['hosts' => CArrayHelper::renameObjectsKeys($hosts, ['hostid' => 'id'])]
 		];
+	}
+
+	/** Task 155 part 6: the host that task 153 kept in `web.topology.snapshots.hostid` is moved to the keys of the filter (once: the old key is deleted). */
+	private function moveSnapshotsHostKey(): void {
+		$old = CProfile::getArray(self::PROFILE_SNAPSHOTS_HOSTID_OLD, []);
+		if (!$old) {
+			return;
+		}
+		if (!CProfile::getArray(self::PROFILE_SNAPSHOTS_HOSTIDS, [])) {
+			CProfile::updateArray(self::PROFILE_SNAPSHOTS_HOSTIDS, array_values($old), PROFILE_TYPE_ID);
+		}
+		CProfile::deleteIdx(self::PROFILE_SNAPSHOTS_HOSTID_OLD);
 	}
 
 	private function lastRunData(array $status): array {

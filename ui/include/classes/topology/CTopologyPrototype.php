@@ -838,7 +838,7 @@ class CTopologyPrototype {
 			$unsupported = (int) DBfetch(DBselect('SELECT COUNT(*) AS c'.$rules.' AND EXISTS (SELECT NULL FROM item_rtdata rt WHERE rt.itemid=i.itemid AND rt.state='.ITEM_STATE_NOTSUPPORTED.')'), false)['c'];
 
 			return $unsupported > 0
-				? $why('rules_not_supported', (clone $snapshots)->setArgument('filter_snapshot_unsupported', '1')->getUrl(), $unsupported)
+				? $why('rules_not_supported', (clone $snapshots)->setArgument('filter_state', CTopologyPrototype::RULE_STATE_NOT_SUPPORTED)->getUrl(), $unsupported)
 				: $why('no_neighbors', $snapshots->getUrl());
 		}
 		// 3. a finished full run (§6.1)
@@ -4677,6 +4677,10 @@ class CTopologyPrototype {
 	const OBSERVATION_OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
 
 	public const SNAPSHOT_STATES = ['fresh', 'old', 'not_used', 'none'];
+	/** the State filter of the Snapshots view (2.142; as the State filter of the item list): the rule is supported now, or it is not (a rule can be fresh or old and fail now) */
+	public const RULE_STATE_NORMAL = 'normal';
+	public const RULE_STATE_NOT_SUPPORTED = 'not_supported';
+	public const RULE_STATES = [self::RULE_STATE_NORMAL, self::RULE_STATE_NOT_SUPPORTED];
 
 	/**
 	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, topology type, the
@@ -4685,18 +4689,19 @@ class CTopologyPrototype {
 	 * when the rule has no snapshot, `old` when a snapshot of any topology type is older than its allowed age (2.107: display only), else `fresh`. The names are untrusted text: the caller escapes them. The caller checks that the user is a Super admin.
 	 *
 	 * @param string|null $state   one of SNAPSHOT_STATES
-	 * @param string|null $hostid  only the rules of that host
+	 * @param string|array|null $hostid  only the rules of that host, or of these hosts (2.142: the Hosts multiselect)
+	 * @param string|null $rule_state  RULE_STATES: only the rules that are supported now, or only those that are not (2.142)
 	 *
 	 * @return array  ['snapshots' => [...], 'total' => int, 'page' => int, 'page_size' => int]
 	 */
-	public static function getSnapshots(?string $state = null, ?string $hostid = null, int $page = 1, int $page_size = 50, bool $only_not_supported = false): array {
+	public static function getSnapshots(?string $state = null, string|array|null $hostid = null, int $page = 1, int $page_size = 50, ?string $rule_state = null): array {
 		$page = max(1, $page);
 		$page_size = max(1, min(1000, $page_size));
 		$now = time();
 		$fresh = self::freshSeconds();
 		$conditions = ['i.topology_type<>0', dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]), dbConditionInt('h.status', [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])];
-		if ($hostid !== null) {
-			$conditions[] = dbConditionId('h.hostid', [$hostid]);
+		if ($hostid !== null && $hostid !== []) {
+			$conditions[] = dbConditionId('h.hostid', (array) $hostid);
 		}
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
@@ -4721,7 +4726,7 @@ class CTopologyPrototype {
 			}
 			// 2.137 (FR-C V-18 item 3): a rule that is not supported shows it and the error that Zabbix keeps for it, in every state (a rule that became unsupported keeps its last snapshot)
 			$not_supported = (int) $row['rule_state'] === ITEM_STATE_NOTSUPPORTED;
-			if ($state !== null && $state !== $row_state || $only_not_supported && !$not_supported) {
+			if ($state !== null && $state !== $row_state || $rule_state !== null && $not_supported !== ($rule_state === self::RULE_STATE_NOT_SUPPORTED)) {
 				continue;
 			}
 			$rows[] = ['not_supported' => $not_supported, 'error' => $not_supported ? (string) $row['rule_error'] : '', 'hostid' => (string) $row['hostid'], 'host' => (string) $row['host'], 'itemid' => (string) $row['itemid'], 'rule' => (string) $row['rule'],
