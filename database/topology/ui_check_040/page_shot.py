@@ -486,7 +486,7 @@ CHECKS = {
         // the Devices drawn with no line at all (a Device in a Junction projection has a line to it, §12.6: it is not "without a link"); 2.138: the old NA device that R1 step 3 replaced is not drawn (a superseded link is not drawn: it was the ghost of this count)
         // task 151: the view has a scope now (the empty start, 2.117): a Device with no link at all is never in a scope (the hops walk links), so the nodes that the switch brings are the Hosts of the filter
         // that have no link (hosts of the group with no neighbor reported); a Device is counted as before
-        const drawn = () => view.drawn_nodes.filter(n => (n.type === 'device' || n.type === 'host') && !view.drawn_links.some(l => l.source === n || l.target === n)).length;
+        const drawn = (type = null) => view.drawn_nodes.filter(n => (type === null ? (n.type === 'device' || n.type === 'host') : n.type === type) && !view.drawn_links.some(l => l.source === n || l.target === n)).length;
         // Apply makes a load; wait until it has finished and the page is idle
         const settle = async loads => { await window.__topo_wait(() => view.loads_done > loads && view.idle, 'the load after Apply (switch Show devices without links)'); };
         const sw = document.getElementById('topology-filter-unlinked');
@@ -496,6 +496,8 @@ CHECKS = {
         document.getElementById('topology-filter-apply').click();
         await settle(loads);
         r.on = drawn();
+        r.on_devices = drawn('device');
+        r.on_hosts = drawn('host');
         sw.checked = false;
         loads = view.loads_done;
         document.getElementById('topology-filter-apply').click();
@@ -503,8 +505,9 @@ CHECKS = {
         r.off_again = drawn();
         // task 151 (the empty start, 2.117; the scope of the filter): the Devices without a link that this check counted (the MikroTik Devices of SW18) were in the view because the page showed every node
         // at its start; a scope walks links, so a Device with no link is in none. The switch brings the Hosts of the filter that have no link: that case is `nolink_host` (a Host made for it). Here:
-        // the switch is off at the start, and turning it on and off draws no node that has no link in the view of R1 (there is none), with no error.
-        r.ok = r.switch_default === false && r.off_at_start === 0 && r.on === 0 && r.off_again === 0;
+        // the switch is off at the start (nothing without a link is drawn), turning it on brings no Device without a link (there is none in a scope) and only Hosts of the filter that have no link (how
+        // many depends on the data of R1: the hosts of the group that no neighbor report reaches), and turning it off takes them away again.
+        r.ok = r.switch_default === false && r.off_at_start === 0 && r.on_devices === 0 && r.on === r.on_hosts && r.off_again === 0;
         return r;
     })()''',
     # model §12.1 "Node placement" and §12.2 "Label placement" (task 090): no node box (the shape with its label) overlaps another; a label is one line of at most 160 px; the shape has no text
