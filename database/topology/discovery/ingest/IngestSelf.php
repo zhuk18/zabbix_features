@@ -598,10 +598,8 @@ class IngestSelf {
 				$rows_with_name[$name][] = $index;
 			}
 		}
-		$stored = $this->run->pdo->prepare("SELECT id FROM topo_nodes WHERE device_id = ? AND type = 'port' ORDER BY id");
-		$stored->execute([$device_id]);
-		$ports = [];      // id => attrs of the stored Ports of the Device
-		foreach ($stored->fetchAll(PDO::FETCH_COLUMN) as $id) {
+		$ports = [];      // id => attrs of the stored Ports of the Device (task 154: the ids from the structure)
+		foreach ($this->run->data->portIds((int) $device_id) as $id) {
 			$ports[(int) $id] = $store->nodeAttrs((int) $id);
 		}
 		$real_by_name = [];

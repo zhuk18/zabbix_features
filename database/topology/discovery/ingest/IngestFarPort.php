@@ -104,6 +104,7 @@ class IngestFarPort {
 				// Pseudo-Port and real Port were somehow already directly linked to each other — nothing
 				// sensible to "merge" here, just drop the now-redundant edge.
 				$pdo->prepare('DELETE FROM topo_edges WHERE id = ?')->execute([$edge['id']]);
+				$this->run->data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 				continue;
 			}
 			// topology-1-model.md "`physical_link` (Port ↔ Port)": src_id is always the numerically smaller Port id — re-canonicalize for the new endpoint.
@@ -136,6 +137,7 @@ class IngestFarPort {
 			$dup->execute([$new_src, $new_dst, $edge['id']]);
 			if ($dup->fetch()) {
 				$pdo->prepare('DELETE FROM topo_edges WHERE id = ?')->execute([$edge['id']]);
+				$this->run->data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 				continue;
 			}
 
@@ -160,6 +162,7 @@ class IngestFarPort {
 			try {
 				$pdo->prepare('UPDATE topo_edges SET src_id = ?, dst_id = ?, attrs = ? WHERE id = ?')
 					->execute([$new_src, $new_dst, json_encode($attrs, JSON_THROW_ON_ERROR), $edge['id']]);
+				$this->run->data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			}
 			catch (PDOException $exception) {
 				// Not expected after the checks above (a unique-key violation); reported instead of aborting the reporter.
@@ -190,12 +193,7 @@ class IngestFarPort {
 		$normalize_port_name = [$this, 'normalizePortName'];
 		$norm_numeric_id = ['TopologyNormalize', 'numericId'];
 		$norm_port_mac = ['TopologyNormalize', 'portMac'];
-		$stmt = $pdo->prepare("SELECT id, attrs FROM topo_nodes WHERE device_id = ? AND type = 'port' AND ".TopologyJson::isFalse('attrs', '$.pseudo')." ORDER BY id");
-		$stmt->execute([$device_id]);
-		$ports = [];
-		foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $port) {
-			$ports[(int) $port['id']] = json_decode($port['attrs'], true) ?: [];
-		}
+		$ports = $this->run->data->realPorts((int) $device_id);      // task 154: from the structure (was a SELECT for each far Device)
 		// ports whose name key equals the key of $name (normalization §4.6)
 		$by_name = static function (string $name) use ($ports, $normalize_port_name): array {
 			$key = $normalize_port_name($name);
@@ -272,16 +270,13 @@ class IngestFarPort {
 		$pdo = $this->run->pdo;
 		$validate_edge = [$this->run->store, 'validateEdge'];
 		$pseudo_note = [$this, 'pseudoNote'];
-		$real = $pdo->prepare("SELECT 1 FROM topo_nodes WHERE device_id = ? AND type = 'port'".
-			" AND ".TopologyJson::isFalse('attrs', '$.pseudo')." LIMIT 1");
-		$real->execute([$device_id]);
-		if (!$real->fetchColumn()) {
+		// task 154: from the structure (was two SELECTs for each Device)
+		if (!$this->run->data->hasRealPort($device_id)) {
 			return;
 		}
-		$pseudo = $pdo->prepare("SELECT id, attrs FROM topo_nodes WHERE device_id = ? AND type = 'port'".
-			" AND ".TopologyJson::isTrue('attrs', '$.pseudo')." ORDER BY id");
-		$pseudo->execute([$device_id]);
-		$ports = $pseudo->fetchAll(PDO::FETCH_ASSOC);
+		$data = $this->run->data;      // no tick: a conversion of the ids that the loop below ticks for
+		$ports = array_map(static fn (int $pseudo_id): array => ['id' => $pseudo_id, 'attrs' => json_encode($data->attrs($pseudo_id), JSON_THROW_ON_ERROR)],
+			array_keys($data->pseudoPorts($device_id)));
 
 		foreach ($ports as $port_row) {
 			ingest_tick('closing: pseudo ports');
@@ -342,6 +337,7 @@ class IngestFarPort {
 				$validate_edge('device_link', $other, $device_id, $new);
 				$pdo->prepare("UPDATE topo_edges SET type = 'device_link', src_id = ?, dst_id = ?, attrs = ? WHERE id = ?")
 					->execute([$other, $device_id, json_encode($new, JSON_THROW_ON_ERROR), $edge['id']]);
+				$this->run->data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 				$converted++;
 			}
 
@@ -407,10 +403,8 @@ class IngestFarPort {
 	public function allocPseudoIndex(int $device_id, string $key): int {
 		$pdo = $this->run->pdo;
 		$index = -((int) (crc32($key) % 999999) + 1);
-		$used = $pdo->prepare("SELECT 1 FROM topo_nodes WHERE device_id = ? AND type = 'port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?");
 		for ($tries = 0; $tries < 1000; $tries++, $index--) {
-			$used->execute([$device_id, $index]);
-			if ($used->fetchColumn() === false) {
+			if ($this->run->data->findPort($device_id, $index) === null) {      // task 154: from the structure (was a SELECT for each index tried)
 				break;
 			}
 		}

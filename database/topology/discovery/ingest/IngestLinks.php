@@ -34,9 +34,8 @@ class IngestLinks {
 		$side = $reporter_is_a ? 'last_seen_src' : 'last_seen_dst';
 		$validate_edge('physical_link', $port_a, $port_b);
 
-		$stmt = $pdo->prepare("SELECT id, attrs FROM topo_edges WHERE type = 'physical_link' AND src_id = ? AND dst_id = ?");
-		$stmt->execute([$port_a, $port_b]);
-		if ($existing = $stmt->fetch(PDO::FETCH_ASSOC)) {
+		$data = $this->run->data;      // task 154: the edge by its ends comes from the structure
+		if ($existing = $data->edgeByEnds('physical_link', $port_a, $port_b)) {
 			$before = json_decode($existing['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
 			$attrs = $before;
 			// A discovery source upgrades a manual link it confirms, except while discovery also shows a different
@@ -54,13 +53,16 @@ class IngestLinks {
 			if ($attrs !== $before) {
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $existing['id']]);
+				$data->noteEdgeAttrs((int) $existing['id'], json_encode($attrs, JSON_THROW_ON_ERROR));
 			}
 			return (int) $existing['id'];
 		}
 		$attrs = ['discovered_via' => $source, $side => $seen_at, 'last_seen' => $seen_at, 'last_seen_port' => $seen_at];
 		$insert_edge->execute(['physical_link', $port_a, $port_b, json_encode($attrs, JSON_THROW_ON_ERROR), $now]);
 		$summary['links_created']++;
-		return $last_insert_id();
+		$new_id = $last_insert_id();
+		$data->noteEdgeInserted($new_id, 'physical_link', $port_a, $port_b, json_encode($attrs, JSON_THROW_ON_ERROR));
+		return $new_id;
 	}
 
 	// device_link upsert (topology-1-model.md "`device_link` (Port → Device)"): src = the local Port, dst = the far Device, directed by
@@ -76,9 +78,8 @@ class IngestLinks {
 		$last_insert_id = [$this->run->store, 'lastInsertId'];
 		$validate_edge = [$this->run->store, 'validateEdge'];
 		$summary = &$this->run->summary;
-		$stmt = $pdo->prepare("SELECT id, attrs FROM topo_edges WHERE type = 'device_link' AND src_id = ? AND dst_id = ?");
-		$stmt->execute([$port_id, $device_id]);
-		if ($existing = $stmt->fetch(PDO::FETCH_ASSOC)) {
+		$data = $this->run->data;      // task 154
+		if ($existing = $data->edgeByEnds('device_link', $port_id, $device_id)) {
 			$before = json_decode($existing['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
 			$attrs = $before;
 			$manual = ($attrs['discovered_via'] ?? 'manual') === 'manual';
@@ -98,6 +99,7 @@ class IngestLinks {
 				$validate_edge('device_link', $port_id, $device_id, $attrs);
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $existing['id']]);
+				$data->noteEdgeAttrs((int) $existing['id'], json_encode($attrs, JSON_THROW_ON_ERROR));
 			}
 			return (int) $existing['id'];
 		}
@@ -109,7 +111,9 @@ class IngestLinks {
 		$validate_edge('device_link', $port_id, $device_id, $attrs);
 		$insert_edge->execute(['device_link', $port_id, $device_id, json_encode($attrs, JSON_THROW_ON_ERROR), $now]);
 		$summary['links_created']++;
-		return $last_insert_id();
+		$new_id = $last_insert_id();
+		$data->noteEdgeInserted($new_id, 'device_link', $port_id, $device_id, json_encode($attrs, JSON_THROW_ON_ERROR));
+		return $new_id;
 	}
 
 	// The reporter's own Device is represented by its own Host (topology-1-model.md "Reporter identity (`reporter_self`)"). $promote() itself is untouched.
@@ -373,9 +377,10 @@ class IngestLinks {
 
 		// Helpers for rewriting a stored link's attrs (used by the refinement below). There is no port-level ->
 		// device-level conversion here: a link's precision only goes up (topology-1-model.md "Lost precision").
-		$set_attrs = static function (int $id, array $attrs) use ($pdo): void {
+		$set_attrs = static function (int $id, array $attrs) use ($pdo, $data): void {
 			$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 				->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
+			$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 		};
 		$load_attrs = static function (int $id) use ($pdo): array {
 			return json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$id}")->fetchColumn(), true,
@@ -395,7 +400,7 @@ class IngestLinks {
 				}
 				return $out;
 			};
-			$supersede_legacy = static function (int $lid, int $at) use ($pdo, &$links, &$summary, &$frozen_keys): void {
+			$supersede_legacy = static function (int $lid, int $at) use ($pdo, $data, &$links, &$summary, &$frozen_keys): void {
 				if (isset($frozen_keys[$links[$lid]['key']])) {
 					return;
 				}
@@ -404,6 +409,7 @@ class IngestLinks {
 				$attrs['superseded_at'] = $at;
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $lid]);
+				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 				$links[$lid]['superseded_at'] = $at;
 				$summary['links_superseded']++;
 			};
@@ -756,7 +762,7 @@ class IngestLinks {
 		// topology-1-model.md "Refinement: device-level → port-level": the port-level claim X = R:P <-> D:Q takes over an existing device_link of the same cable: the forward
 		// half R:P -> D is converted in place (edge id kept), the reverse half D:Q -> R is absorbed (deleted, its clock
 		// folded into the side for Q). Without a forward half, a reverse half is converted instead.
-		$refine = static function (string $key, array $claim) use ($pdo, $pair_key, $device_of, $refinable, $candidates, &$links,
+		$refine = static function (string $key, array $claim) use ($pdo, $data, $pair_key, $device_of, $refinable, $candidates, &$links,
 				&$by_port, &$link_by_key, $load_attrs, $set_attrs, $validate_edge, &$summary): void {
 			$forward = null;
 			$reverse = null;
@@ -817,14 +823,17 @@ class IngestLinks {
 				$into['last_seen'] = max((int) ($into['last_seen_src'] ?? 0), (int) ($into['last_seen_dst'] ?? 0));
 				$set_attrs($existing_id, $into);
 				$pdo->prepare('DELETE FROM topo_edges WHERE id = ?')->execute([$converted['id']]);
+				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			}
 			else {
 				$validate_edge('physical_link', $new_src, $new_dst);
 				$pdo->prepare("UPDATE topo_edges SET type = 'physical_link', src_id = ?, dst_id = ?, attrs = ? WHERE id = ?")
 					->execute([$new_src, $new_dst, json_encode($new, JSON_THROW_ON_ERROR), $converted['id']]);
+				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			}
 			if ($absorbed !== null) {
 				$pdo->prepare('DELETE FROM topo_edges WHERE id = ?')->execute([$absorbed['id']]);
+				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			}
 			// Keep the in-memory picture in step: the converted / absorbed device_links are gone as such.
 			foreach (array_filter([$converted, $absorbed]) as $gone) {
@@ -846,7 +855,7 @@ class IngestLinks {
 			$summary['links_refined']++;
 		};
 
-		$write_link = static function (string $key, array $indexes) use ($candidates, $snap_link, $snap_device_link, &$links,
+		$write_link = static function (string $key, array $indexes) use ($data, $candidates, $snap_link, $snap_device_link, &$links,
 				&$link_by_key, &$shadowing_manual): int {
 			$id = 0;
 			$existing = $link_by_key[$key] ?? null;
@@ -883,6 +892,7 @@ class IngestLinks {
 					unset($attrs['superseded_at']);
 					$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 						->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
+					$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 					$summary['links_revived']++;
 				}
 				$after[$key] = $id;
@@ -898,6 +908,7 @@ class IngestLinks {
 			$attrs['superseded_at'] = $at;
 			$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 				->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
+			$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			$summary['links_superseded']++;
 		}
 		// Existing active links that stay are active too; a conflict points at them.
@@ -993,6 +1004,7 @@ class IngestLinks {
 				$attrs['last_seen'] = max((int) ($attrs['last_seen_src'] ?? 0), $reply);
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $edge['id']]);
+				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 			}
 		}
 

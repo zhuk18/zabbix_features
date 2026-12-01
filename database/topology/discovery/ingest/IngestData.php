@@ -47,6 +47,10 @@ class IngestData {
 	/** observation id => its claim key; itemid => [observation id => true] */
 	private array $obs_claim = [];
 	private array $obs_of_item = [];
+	/** edges (task 154 part 3): "type\0src\0dst" => edge id; id => attrs JSON text. Read at the first lookup by ends; the two upserts of IngestLinks write through, every other writer calls invalidateEdges() */
+	private bool $edges_loaded = false;
+	private array $edge_by_ends = [];
+	private array $edge_raw = [];
 	/** the number of statements that the structure saved is counted by the run profile, not here */
 	public int $loads = 0;
 
@@ -57,6 +61,7 @@ class IngestData {
 	/** Forget everything: the structure is read again at the next use (a rolled back transaction, a bulk rewrite of a table). */
 	public function invalidate(): void {
 		$this->loaded = false;
+		$this->invalidateEdges();
 		$this->type = $this->device_id = $this->raw = $this->decoded = $this->lag_id = $this->lag_count = $this->owner = $this->represented_target = [];
 		$this->ports_of = $this->port_info = $this->key_holders = $this->device_keys = $this->obs = $this->obs_claim = $this->obs_of_item = [];
 	}
@@ -103,6 +108,47 @@ class IngestData {
 		$stmt = $pdo->query('SELECT id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower, last_seen FROM topo_observations');
 		while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
 			$this->putObservation($row);
+		}
+	}
+
+	// ---- edges ----
+
+	public function invalidateEdges(): void {
+		$this->edges_loaded = false;
+		$this->edge_by_ends = $this->edge_raw = [];
+	}
+
+	private function ensureEdges(): void {
+		if ($this->edges_loaded) {
+			return;
+		}
+		$this->edges_loaded = true;
+		$stmt = $this->run->pdo->query('SELECT id, type, src_id, dst_id, attrs FROM topo_edges ORDER BY id');
+		while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
+			$this->edge_by_ends[$row[1]."\0".$row[2]."\0".$row[3]] ??= (int) $row[0];
+			$this->edge_raw[(int) $row[0]] = (string) $row[4];
+		}
+	}
+
+	/** The edge of a type between two ends (`SELECT id, attrs FROM topo_edges WHERE type = ? AND src_id = ? AND dst_id = ?`): ['id' => int, 'attrs' => JSON text] or null. */
+	public function edgeByEnds(string $type, int $src_id, int $dst_id): ?array {
+		$this->ensureEdges();
+		$id = $this->edge_by_ends[$type."\0".$src_id."\0".$dst_id] ?? null;
+
+		return $id === null ? null : ['id' => $id, 'attrs' => $this->edge_raw[$id]];
+	}
+
+	public function noteEdgeInserted(int $id, string $type, int $src_id, int $dst_id, string $attrs_json): void {
+		if (!$this->edges_loaded) {
+			return;
+		}
+		$this->edge_by_ends[$type."\0".$src_id."\0".$dst_id] ??= $id;
+		$this->edge_raw[$id] = $attrs_json;
+	}
+
+	public function noteEdgeAttrs(int $id, string $attrs_json): void {
+		if ($this->edges_loaded && isset($this->edge_raw[$id])) {
+			$this->edge_raw[$id] = $attrs_json;
 		}
 	}
 
@@ -171,6 +217,7 @@ class IngestData {
 
 	/** A node was deleted (a Port). */
 	public function noteNodeDeleted(int $id): void {
+		$this->invalidateEdges();      // the edges of the node go with it (the foreign key)
 		if (!$this->loaded || !isset($this->type[$id])) {
 			return;
 		}
@@ -278,6 +325,23 @@ class IngestData {
 		}
 
 		return $out;
+	}
+
+	/** The real Ports of a Device with their attributes, in the order of the ids: [id => attrs] (`SELECT id, attrs … AND isFalse(attrs.pseudo) ORDER BY id`). */
+	public function realPorts(int $device_id): array {
+		$out = [];
+		foreach ($this->portsOf($device_id) as $id => $info) {
+			if ($info['real']) {
+				$out[$id] = $this->attrs($id);
+			}
+		}
+
+		return $out;
+	}
+
+	/** The ids of all Ports of a Device, in the order of the ids. */
+	public function portIds(int $device_id): array {
+		return array_keys($this->portsOf($device_id));
 	}
 
 	/** Does the Device have a real Port (`isFalse(attrs.pseudo)`: the key is there and false)? */

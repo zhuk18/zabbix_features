@@ -257,6 +257,7 @@ class IngestStore {
 		if ($attrs !== $before) {
 			$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 				->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $edge_id]);
+			$this->run->data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
 		}
 	}
 }
