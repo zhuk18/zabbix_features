@@ -362,7 +362,7 @@ class IngestFarPort {
 		if (in_array($value, TOPO_PORT_CLASSES, true)) {
 			return $value;
 		}
-		if (ctype_digit($value)) {
+		if (preg_match('/^[0-9]+$/D', $value) === 1) {      // task 157 part 2: was the ctype function for digits (the web image has no ctype): a non-empty text of the digits 0 to 9
 			if (in_array((int) $value, TOPO_PORT_CLASS_LAG, true)) {
 				return 'lag';
 			}

@@ -93,6 +93,28 @@ foreach ([['SELECT ?, ?', [1]], ['SELECT ?', [1, 2]]] as [$sql, $params]) {
 	}
 	check($threw !== null, 'a count of values that does not fit the placeholders is an error: '.$sql.' with '.count($params), $threw);
 }
+echo "\n=== no ctype (task 157 part 2) ===\n";
+$sources = array_merge([__DIR__.'/ingest.php'], glob(__DIR__.'/ingest/*.php'), glob(__DIR__.'/../topology_*.inc.php'), [$ui.'/include/classes/topology/CTopologyRunSummary.php', $ui.'/include/classes/topology/CTopologyDecision.php', $ui.'/include/classes/topology/CTopologyAddress.php']);
+$uses = [];
+foreach ($sources as $source) {
+	foreach (file($source) as $n => $line) {
+		if (preg_match('/\bctype_[a-z]+\s*\(/', $line) === 1 && !preg_match('~^\s*(//|\*|/\*)~', $line)) {
+			$uses[] = basename($source).':'.($n + 1);
+		}
+	}
+}
+check($uses === [], 'no file of the run (and the three classes it loads from the frontend) calls a ctype function (the web image has no ctype)', $uses);
+mt_srand(11);
+$alphabet = ['0', '1', '9', 'a', ' ', "\n", '-', '.', "\0", "\xD9\xA3"];
+$bad = 0;
+for ($i = 0; $i < 200000; $i++) {
+	$text = '';
+	for ($j = mt_rand(0, 5); $j > 0; $j--) {
+		$text .= $alphabet[mt_rand(0, count($alphabet) - 1)];
+	}
+	$bad += ctype_digit($text) === (preg_match('/^[0-9]+$/D', $text) === 1) ? 0 : 1;
+}
+check($bad === 0, 'the regular expression of ifType() gives what ctype_digit() gave for 200 000 random texts (digits, space, a new line, NUL, a minus, a dot, a non-ASCII digit)', $bad);
 unlink($file);
 echo $failures ? "\nFAILED: {$failures}\n" : "\nOK: all checks passed\n";
 exit($failures ? 1 : 0);
