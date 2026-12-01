@@ -1346,7 +1346,7 @@ if ($ok && $phase_2_done) {
 		else {
 			$pdo->exec('DELETE FROM topo_run_input');
 		}
-		$insert_input = $pdo->prepare('INSERT INTO topo_run_input (itemid, rows_hash) VALUES (?, ?)');
+		$input_rows = [];      // task 154: one multi-row INSERT for each 500 rules (was one for each rule); nothing reads the table before the commit
 		foreach ($snapshot_reporters as $hostid => $reporter) {
 			ingest_tick('closing: topo_run_input');
 			if (isset($run->failed_hosts[(int) $hostid]) || isset($pass_b_failed[$hostid])) {
@@ -1356,9 +1356,14 @@ if ($ok && $phase_2_done) {
 				ingest_tick('closing: topo_run_input');
 				foreach ($by_type as $snapshot) {
 					ingest_tick('closing: topo_run_input');
-					$insert_input->execute([(int) $snapshot['itemid'], $snapshot['rows_hash']]);
+					$input_rows[] = [(int) $snapshot['itemid'], $snapshot['rows_hash']];
 				}
 			}
+		}
+		foreach (array_chunk($input_rows, 500) as $chunk) {
+			ingest_tick('closing: topo_run_input');
+			$pdo->prepare('INSERT INTO topo_run_input (itemid, rows_hash) VALUES '.implode(', ', array_fill(0, count($chunk), '(?, ?)')))
+				->execute(array_merge(...$chunk));
 		}
 		$pdo->commit();
 	}

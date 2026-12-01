@@ -380,11 +380,10 @@ class IngestLinks {
 		$set_attrs = static function (int $id, array $attrs) use ($pdo, $data): void {
 			$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 				->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
-			$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
+			$data->noteEdgeAttrs($id, json_encode($attrs, JSON_THROW_ON_ERROR));      // task 154: written through
 		};
-		$load_attrs = static function (int $id) use ($pdo): array {
-			return json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$id}")->fetchColumn(), true,
-				512, JSON_THROW_ON_ERROR) ?: [];
+		$load_attrs = static function (int $id) use ($data): array {
+			return $data->edgeAttrsById($id) ?? [];      // task 154: from the structure
 		};
 		IngestProfile::step('reconcile: resolveLinks 3. legacy data');
 		// 3. Legacy data: pre-spec ingest let a cable move leave two active discovered links on one port. Keep one per
@@ -404,12 +403,11 @@ class IngestLinks {
 				if (isset($frozen_keys[$links[$lid]['key']])) {
 					return;
 				}
-				$attrs = json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$lid}")->fetchColumn(),
-					true, 512, JSON_THROW_ON_ERROR);
+				$attrs = $data->edgeAttrsById($lid) ?? [];      // task 154: from the structure
 				$attrs['superseded_at'] = $at;
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $lid]);
-				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
+				$data->noteEdgeAttrs($lid, json_encode($attrs, JSON_THROW_ON_ERROR));
 				$links[$lid]['superseded_at'] = $at;
 				$summary['links_superseded']++;
 			};
@@ -887,12 +885,11 @@ class IngestLinks {
 				}
 				$id = $write_link($key, $claim['indexes']);
 				if ($existing !== null && $existing['superseded_at'] !== null && $wins[$key]) {
-					$attrs = json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$id}")->fetchColumn(),
-						true, 512, JSON_THROW_ON_ERROR);
+					$attrs = $data->edgeAttrsById($id) ?? [];      // task 154: from the structure
 					unset($attrs['superseded_at']);
 					$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 						->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
-					$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
+					$data->noteEdgeAttrs($id, json_encode($attrs, JSON_THROW_ON_ERROR));
 					$summary['links_revived']++;
 				}
 				$after[$key] = $id;
@@ -903,12 +900,11 @@ class IngestLinks {
 		}
 		foreach ($superseded as $key => $at) {
 			$id = $link_by_key[$key];
-			$attrs = json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id = {$id}")->fetchColumn(),
-				true, 512, JSON_THROW_ON_ERROR);
+			$attrs = $data->edgeAttrsById($id) ?? [];      // task 154: from the structure
 			$attrs['superseded_at'] = $at;
 			$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 				->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
-			$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
+			$data->noteEdgeAttrs($id, json_encode($attrs, JSON_THROW_ON_ERROR));
 			$summary['links_superseded']++;
 		}
 		// Existing active links that stay are active too; a conflict points at them.
@@ -1004,7 +1000,7 @@ class IngestLinks {
 				$attrs['last_seen'] = max((int) ($attrs['last_seen_src'] ?? 0), $reply);
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $edge['id']]);
-				$data->invalidateEdges();      // task 154: the edge structure is read again at the next lookup
+				$data->noteEdgeAttrs((int) $edge['id'], json_encode($attrs, JSON_THROW_ON_ERROR));
 			}
 		}
 

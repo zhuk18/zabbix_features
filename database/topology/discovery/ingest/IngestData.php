@@ -138,6 +138,16 @@ class IngestData {
 		return $id === null ? null : ['id' => $id, 'attrs' => $this->edge_raw[$id]];
 	}
 
+	/** The attributes of an edge by its id (`SELECT attrs FROM topo_edges WHERE id = ?`), decoded; null when there is no such edge. */
+	public function edgeAttrsById(int $id): ?array {
+		$this->ensureEdges();
+		if (!isset($this->edge_raw[$id])) {
+			return null;
+		}
+
+		return $this->edge_raw[$id] === '' ? [] : (json_decode($this->edge_raw[$id], true, 512, JSON_THROW_ON_ERROR) ?: []);
+	}
+
 	public function noteEdgeInserted(int $id, string $type, int $src_id, int $dst_id, string $attrs_json): void {
 		if (!$this->edges_loaded) {
 			return;
