@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 class TopologyNormalize {
 	private const WHITE = " \t\n\x0B\f\r";
+	private const QUOTES = [['"', '"'], ["'", "'"], ["\u{201C}", "\u{201D}"]];
 
 	/** normalization §4.1: the normal form `00:1a:2b:3c:4d:5e` is shaped like this (any case) */
 	public static function macLike(string $value): bool {
@@ -39,10 +40,18 @@ class TopologyNormalize {
 
 	/** §4.5 steps 2-4, repeated until the value does not change (step 5, 0.12): trailing NUL characters, white space, one pair of surrounding quotes (".." '..' U+201C U+201D), white space; null = no value */
 	public static function clean(string $value): ?string {
+		// task 154: nearly every value has nothing to remove: the first byte is no white space, no quote and no start of U+201C (0xE2), the last byte is no white space,
+		// no NUL, no quote and no end of U+201D (0x9D): then no step changes it
+		if ($value === '') {
+			return null;
+		}
+		if (strpbrk($value[0], " \t\n\x0B\f\r\"'\xE2") === false && strpbrk($value[strlen($value) - 1], " \t\n\x0B\f\r\"'\0\x9D") === false) {
+			return $value;
+		}
 		do {
 			$before = $value;
 			$value = trim(rtrim($value, "\0"), self::WHITE);
-			foreach ([['"', '"'], ["'", "'"], ["\u{201C}", "\u{201D}"]] as [$left, $right]) {
+			foreach (self::QUOTES as [$left, $right]) {
 				if (strlen($value) >= strlen($left) + strlen($right) && str_starts_with($value, $left) && str_ends_with($value, $right)) {
 					$value = trim(substr($value, strlen($left), strlen($value) - strlen($left) - strlen($right)), self::WHITE);
 					break;
