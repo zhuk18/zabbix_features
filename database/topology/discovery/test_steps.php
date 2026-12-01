@@ -36,6 +36,7 @@ require_once __DIR__.'/../topology_contradiction.inc.php';
 require_once __DIR__.'/../topology_json.inc.php';
 require_once __DIR__.'/ingest/TopologyNormalize.php';
 require_once __DIR__.'/ingest/IngestRun.php';
+require_once __DIR__.'/ingest/IngestData.php';
 require_once __DIR__.'/ingest/IngestKeys.php';
 require_once __DIR__.'/ingest/IngestStore.php';
 require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
@@ -70,6 +71,7 @@ function new_run(PDO $pdo): IngestRun {
 	$run->insert_port_node = $pdo->prepare('INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
 	$run->update_node = $pdo->prepare('UPDATE topo_nodes SET attrs = ?, updated_at = ? WHERE id = ?');
 	$run->insert_edge = $pdo->prepare('INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES (?, ?, ?, ?, ?)');
+	$run->data = new IngestData($run);
 	$run->keys = new IngestKeys($run);
 	$run->store = new IngestStore($run);
 	$run->identify = new IngestIdentify($run);
@@ -77,6 +79,8 @@ function new_run(PDO $pdo): IngestRun {
 	$run->links = new IngestLinks($run);
 	$run->decisions = new IngestDecisions($run);
 	$run->summary = ['devices_created' => 0, 'devices_updated' => 0, 'ports_created' => 0, 'links_created' => 0, 'identity_keys_shared' => ['count' => 0, 'list' => []]];
+
+	$GLOBALS['current_run'] = $run;      // task 154: the helpers that write by SQL tell the structure of the run
 
 	return $run;
 }
@@ -87,6 +91,7 @@ function make_device(PDO $pdo, array $attrs, ?string $key = null): int {
 	if ($key !== null) {
 		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, ?, ?, 0)')->execute([$id, $key, 'chassis', NOW]);
 	}
+	($GLOBALS['current_run'] ?? null)?->data->invalidate();      // task 154: written by SQL, the run's structure reads the table again
 
 	return $id;
 }

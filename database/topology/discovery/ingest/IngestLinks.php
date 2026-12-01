@@ -176,12 +176,10 @@ class IngestLinks {
 		$dev_key = static fn (int $port, int $device): string => $port.'>d'.$device;
 
 		$device_of_cache = [];
-		$device_of = static function (int $port) use ($pdo, &$device_of_cache): ?int {
+		$data = $this->run->data;
+		$device_of = static function (int $port) use ($data, &$device_of_cache): ?int {
 			if (!array_key_exists($port, $device_of_cache)) {
-				$stmt = $pdo->prepare("SELECT device_id FROM topo_nodes WHERE id = ? AND type = 'port'");
-				$stmt->execute([$port]);
-				$value = $stmt->fetchColumn();
-				$device_of_cache[$port] = ($value === false || $value === null) ? null : (int) $value;
+				$device_of_cache[$port] = $data->deviceOfPort($port);      // task 154: from the structure
 			}
 			return $device_of_cache[$port];
 		};
@@ -1015,13 +1013,12 @@ class IngestLinks {
 		// a partial run deletes nothing (§7.3, §6.1 "Partial run"): the observations that the rule's snapshot no longer has go with the next full run
 		foreach ($full_run ? $neighbor_snapshots : [] as $itemid => $snapshot) {
 			ingest_tick('closing: stale observations of a rule');
-			$all = $pdo->prepare('SELECT id FROM topo_observations WHERE itemid = ?');
-			$all->execute([$itemid]);
-			$stale = array_diff(array_map('intval', $all->fetchAll(PDO::FETCH_COLUMN)), $touched[$itemid] ?? []);
+			$stale = array_diff($this->run->data->observationIdsOfItem((int) $itemid), $touched[$itemid] ?? []);      // task 154: from the structure
 			foreach (array_chunk($stale, 500) as $chunk) {
 				ingest_tick('closing: stale observations of a rule');
 				$pdo->prepare('DELETE FROM topo_observations WHERE id IN ('.implode(',', array_fill(0, count($chunk), '?')).')')
 					->execute($chunk);
+				$this->run->data->noteObservationsDeleted($chunk);
 			}
 		}
 

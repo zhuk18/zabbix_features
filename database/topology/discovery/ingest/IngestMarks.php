@@ -131,6 +131,7 @@ class IngestMarks {
 			ingest_tick('closing: stale observations');
 			$pdo->prepare('DELETE FROM topo_observations WHERE id IN ('.implode(',', array_fill(0, count($chunk), '?')).')')
 				->execute($chunk);
+			$this->run->data->noteObservationsDeleted($chunk);
 		}
 		$summary['observations_removed'] += count($stale);
 	}

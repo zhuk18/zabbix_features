@@ -109,9 +109,8 @@ class IngestIdentify {
 		}
 		if ($match !== null) {
 			[$device_id, $matched_by] = $match;
-			$owner = $pdo->prepare('SELECT represented_by_node_id, represented_by_matched_by FROM topo_nodes WHERE id = ?');
-			$owner->execute([$device_id]);
-			$owner = $owner->fetch(PDO::FETCH_ASSOC);
+			[$owner_node, $owner_by] = $this->run->data->ownerOf((int) $device_id);      // task 154: from the structure
+			$owner = ['represented_by_node_id' => $owner_node, 'represented_by_matched_by' => $owner_by];
 			// The reporter's own data wins (topology-1-model.md §6.7.1, §6.4 step 6): a neighbor row refreshes a Device without a reporter, and on a
 			// reporter's Device it only fills what is empty. The reporter writes its own values itself ($snap_ingest_reporter).
 			$has_reporter = $owner['represented_by_matched_by'] === 'reporter_self' && $owner['represented_by_node_id'] !== null;
@@ -187,6 +186,7 @@ class IngestIdentify {
 		$insert_node->execute(['device', json_encode($attrs, JSON_THROW_ON_ERROR), $now, $now]);
 		$summary['devices_created']++;
 		$created_id = $last_insert_id();
+		$this->run->data->noteNodeInserted((int) $created_id, 'device', null, json_encode($attrs, JSON_THROW_ON_ERROR));
 		if (isset($incoming['chassis_key'])) {
 			$insert_key($created_id, $incoming['chassis_key'], 'chassis', $seen_at);
 		}

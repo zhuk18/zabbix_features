@@ -73,13 +73,8 @@ class IngestKeys {
 
 	/** Devices that hold a key (replaced keys only when asked for), ordered by id. */
 	public function keyHolders(string $key, bool $replaced = false): array {
-		$pdo = $this->run->pdo;
-		$q_key = $this->run->q_key;
-		// only keys of Devices that exist (a key row whose Device was removed without the cascade, for example by a reset with the foreign keys off, is nothing)
-		$stmt = $pdo->prepare("SELECT k.device_id FROM topo_identity_keys k JOIN topo_nodes d ON d.id = k.device_id".
-			" WHERE k.{$q_key} = ? AND k.replaced = ? ORDER BY k.device_id");
-		$stmt->execute([$key, $replaced ? 1 : 0]);
-		return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+		// task 154: from the structure, which keeps only the keys of Devices that exist (was a SELECT with a join for each call)
+		return $this->run->data->keyHolders($key, $replaced);
 	}
 
 	/**
@@ -108,18 +103,11 @@ class IngestKeys {
 	}
 
 	public function deviceHasKind(int $device_id, string $kind): bool {
-		$pdo = $this->run->pdo;
-		$stmt = $pdo->prepare('SELECT 1 FROM topo_identity_keys WHERE device_id = ? AND kind = ? LIMIT 1');
-		$stmt->execute([$device_id, $kind]);
-		return $stmt->fetchColumn() !== false;
+		return $this->run->data->deviceHasKind($device_id, $kind);      // task 154
 	}
 
 	public function deviceHoldsKey(int $device_id, string $key): bool {
-		$pdo = $this->run->pdo;
-		$q_key = $this->run->q_key;
-		$stmt = $pdo->prepare("SELECT 1 FROM topo_identity_keys WHERE device_id = ? AND {$q_key} = ?");
-		$stmt->execute([$device_id, $key]);
-		return $stmt->fetchColumn() !== false;
+		return $this->run->data->deviceHoldsKey($device_id, $key);      // task 154
 	}
 
 	public function insertKey(int $device_id, string $key, string $kind, int $seen_at, bool $replaced = false): void {
@@ -127,6 +115,7 @@ class IngestKeys {
 		$q_key = $this->run->q_key;
 		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, {$q_key}, kind, first_seen, replaced) VALUES (?, ?, ?, ?, ?)")
 			->execute([$device_id, $key, $kind, $seen_at, $replaced ? 1 : 0]);
+		$this->run->data->noteKeyInserted($device_id, $key, $kind, $replaced);
 	}
 
 	// The keys a row or a reporter gives to the Device it found or created. A Device keeps the chassis it has (a stored stronger key is never replaced by a
@@ -140,9 +129,7 @@ class IngestKeys {
 		$insert_key = [$this, 'insertKey'];
 		if (!$by_reporter) {
 			// §6.4 step 6, §6.7.1: a neighbor row never adds a key to a reporter's Device, in any segment; the reporter writes its own keys
-			$reporter = $pdo->prepare("SELECT 1 FROM topo_nodes WHERE id = ? AND represented_by_matched_by = 'reporter_self' AND represented_by_node_id IS NOT NULL");
-			$reporter->execute([$device_id]);
-			if ($reporter->fetchColumn() !== false) {
+			if ($this->run->data->isReporterSelf($device_id)) {      // task 154: from the structure
 				return;
 			}
 		}
@@ -194,6 +181,7 @@ class IngestKeys {
 		$summary = &$this->run->summary;
 		$summary['identity_keys_orphaned'] = (int) $pdo->query("SELECT COUNT(*) FROM topo_identity_keys WHERE device_id NOT IN (SELECT id FROM topo_nodes WHERE type = 'device')")->fetchColumn();
 		$pdo->exec("DELETE FROM topo_identity_keys WHERE device_id NOT IN (SELECT id FROM topo_nodes WHERE type = 'device')");
+		$this->run->data->invalidate();      // task 154: the migration below rewrites keys and attrs by SQL
 
 		// 2. scope_ports of the chassis-less Devices, then the old key rows go
 		// 2.52: one `scope_port` P becomes `scope_ports` [P] (idempotent: a Device with `scope_ports` has no `scope_port`)
@@ -231,6 +219,7 @@ class IngestKeys {
 			}
 		}
 		$pdo->exec("DELETE FROM topo_identity_keys WHERE kind IN ('ip', 'sysname')");
+		$this->run->data->invalidate();
 
 		// 3. chassis keys of Devices that hold none
 		$devices = $pdo->query("SELECT d.id, d.attrs, d.represented_by_matched_by AS matched_by, h.host_ref FROM topo_nodes d".

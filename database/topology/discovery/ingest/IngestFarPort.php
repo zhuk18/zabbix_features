@@ -72,12 +72,10 @@ class IngestFarPort {
 		$pseudo_note = [$this, 'pseudoNote'];
 		$normalized_real = $normalize_port_name($real_port_name);
 
-		$stmt = $pdo->prepare(
-			"SELECT id, ".TopologyJson::text('attrs', '$.name')." AS name FROM topo_nodes".
-			" WHERE device_id = ? AND type = 'port' AND id != ?".
-			" AND ".TopologyJson::isTrue('attrs', '$.pseudo')."");
-		$stmt->execute([$reporter_device_id, $real_port_id]);
-		$pseudo_ports = $stmt->fetchAll(PDO::FETCH_ASSOC);
+		$pseudo_ports = [];      // task 154: from the structure (was a SELECT for each real Port)
+		foreach ($this->run->data->pseudoPorts((int) $reporter_device_id, (int) $real_port_id) as $pid => $pname) {
+			$pseudo_ports[] = ['id' => $pid, 'name' => $pname];
+		}
 
 		$matches = array_values(array_filter($pseudo_ports,
 			static fn (array $p): bool => $normalize_port_name((string) $p['name']) === $normalized_real));
@@ -176,6 +174,7 @@ class IngestFarPort {
 		}
 
 		$pdo->prepare("DELETE FROM topo_nodes WHERE id = ? AND type = 'port'")->execute([$pseudo_port_id]);
+		$this->run->data->noteNodeDeleted((int) $pseudo_port_id);
 		echo "OK: merged pseudo-Port #{$pseudo_port_id} into real Port #{$real_port_id} ('{$real_port_name}') ".
 			"on device #{$reporter_device_id}\n";
 	}
@@ -356,6 +355,7 @@ class IngestFarPort {
 				continue; // the port stays: something is still attached to it
 			}
 			$pdo->prepare("DELETE FROM topo_nodes WHERE id = ? AND type = 'port'")->execute([$port_id]);
+			$this->run->data->noteNodeDeleted((int) $port_id);
 			$pseudo_note($links > 0 ? 'converted' : 'removed', $device_id, $port_id, $name, ['links' => $converted]);
 		}
 	}
@@ -430,18 +430,14 @@ class IngestFarPort {
 		$device_id = $candidate['remote_device_id'];
 		$key = (string) $candidate['pseudo_key'];
 		if ($candidate['pseudo_index'] !== null) {
-			$stmt = $pdo->prepare("SELECT id FROM topo_nodes WHERE device_id = ? AND type = 'port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?");
-			$stmt->execute([$device_id, $candidate['pseudo_index']]);
-			if (($found = $stmt->fetchColumn()) !== false) {
-				return (int) $found;
+			// task 154: from the structure
+			if (($found = $this->run->data->findPort((int) $device_id, (int) $candidate['pseudo_index'])) !== null) {
+				return $found;
 			}
 		}
-		$stmt = $pdo->prepare("SELECT id, ".TopologyJson::text('attrs', '$.name')." AS name FROM topo_nodes".
-			" WHERE device_id = ? AND type = 'port' AND ".TopologyJson::isTrue('attrs', '$.pseudo')." ORDER BY id");
-		$stmt->execute([$device_id]);
-		foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $pseudo) {
-			if ($normalize_port_name((string) $pseudo['name']) === $key) {
-				return (int) $pseudo['id'];
+		foreach ($this->run->data->pseudoPorts((int) $device_id) as $pid => $pname) {
+			if ($normalize_port_name((string) $pname) === $key) {
+				return $pid;
 			}
 		}
 		$local = $candidate['pseudo_index'] !== null;
@@ -469,6 +465,7 @@ class IngestFarPort {
 			}
 			$attrs['if_index'] = $alloc_pseudo_index((int) $row['device_id'], $normalize_port_name((string) ($attrs['name'] ?? '')));
 			$update_node->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $now, $row['id']]);
+			$this->run->data->noteNodeAttrs((int) $row['id'], json_encode($attrs, JSON_THROW_ON_ERROR));
 			$summary['pseudo_ports_reindexed']++;
 		}
 	}
@@ -479,12 +476,10 @@ class IngestFarPort {
 		$snap_port = [$this->run->store, 'port'];
 		$snap_pseudo_port = [$this, 'pseudoPort'];
 		$authoritative = [];
-		$is_authoritative = static function (int $device_id) use ($pdo, &$authoritative): bool {
+		$data = $this->run->data;
+		$is_authoritative = static function (int $device_id) use ($data, &$authoritative): bool {
 			if (!array_key_exists($device_id, $authoritative)) {
-				$stmt = $pdo->prepare("SELECT 1 FROM topo_nodes WHERE device_id = ? AND type = 'port'".
-					" AND ".TopologyJson::isFalse('attrs', '$.pseudo')." LIMIT 1");
-				$stmt->execute([$device_id]);
-				$authoritative[$device_id] = (bool) $stmt->fetchColumn();
+				$authoritative[$device_id] = $data->hasRealPort((int) $device_id);      // task 154: from the structure
 			}
 			return $authoritative[$device_id];
 		};

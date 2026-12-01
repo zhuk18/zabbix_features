@@ -15,12 +15,7 @@ class IngestStore {
 	}
 
 	public function findPort(int $device_id, int $if_index): ?int {
-		$pdo = $this->run->pdo;
-		$stmt = $pdo->prepare("SELECT id FROM topo_nodes".
-			" WHERE device_id = ? AND type = 'port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?");
-		$stmt->execute([$device_id, $if_index]);
-		$row = $stmt->fetch(PDO::FETCH_ASSOC);
-		return $row ? (int) $row['id'] : null;
+		return $this->run->data->findPort($device_id, $if_index);      // task 154: was `SELECT id … WHERE device_id = ? AND type = 'port' AND number(attrs.if_index) = ?`
 	}
 
 	public function lastInsertId(): int {
@@ -29,11 +24,7 @@ class IngestStore {
 	}
 
 	public function nodeAttrs(int $node_id): array {
-		$pdo = $this->run->pdo;
-		$stmt = $pdo->prepare('SELECT attrs FROM topo_nodes WHERE id = ?');
-		$stmt->execute([$node_id]);
-		$raw = $stmt->fetchColumn();
-		return $raw ? (json_decode($raw, true, 512, JSON_THROW_ON_ERROR) ?: []) : [];
+		return $this->run->data->attrs($node_id);      // task 154: was `SELECT attrs FROM topo_nodes WHERE id = ?`
 	}
 
 	// Writes attrs only when they actually changed, so an idempotent re-run leaves updated_at alone too.
@@ -47,7 +38,9 @@ class IngestStore {
 		if ($sorted_attrs === $sorted_before) {
 			return false;
 		}
-		$update_node->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $now, $node_id]);
+		$json = json_encode($attrs, JSON_THROW_ON_ERROR);
+		$update_node->execute([$json, $now, $node_id]);
+		$this->run->data->noteNodeAttrs($node_id, $json);
 		return true;
 	}
 
@@ -55,12 +48,11 @@ class IngestStore {
 	// device_link goes from a Port to a Device; any other combination (and an unknown far_port_reason) is rejected, so
 	// code that assumes "a physical link joins two ports" can never receive a device row.
 	public function validateEdge(string $type, int $src_id, int $dst_id, ?array $attrs = null): void {
-		$pdo = $this->run->pdo;
-		$stmt = $pdo->prepare('SELECT id, type FROM topo_nodes WHERE id IN (?, ?)');
-		$stmt->execute([$src_id, $dst_id]);
-		$types = [];
-		foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-			$types[(int) $row['id']] = $row['type'];
+		$types = [];      // task 154: was `SELECT id, type FROM topo_nodes WHERE id IN (?, ?)`
+		foreach (array_unique([$src_id, $dst_id]) as $node_id) {
+			if (($node_type = $this->run->data->nodeType($node_id)) !== null) {
+				$types[$node_id] = $node_type;
+			}
 		}
 		$want = ['physical_link' => ['port', 'port'], 'device_link' => ['port', 'device']][$type] ?? null;
 		if ($want === null) {
@@ -112,9 +104,12 @@ class IngestStore {
 				$attrs[$key] = $value;
 			}
 		}
-		$insert_port_node->execute(['port', $device_id, json_encode($attrs, JSON_THROW_ON_ERROR), $now, $now]);
+		$json = json_encode($attrs, JSON_THROW_ON_ERROR);
+		$insert_port_node->execute(['port', $device_id, $json, $now, $now]);
 		$summary['ports_created']++;
-		return $last_insert_id();
+		$new_id = $last_insert_id();
+		$this->run->data->noteNodeInserted($new_id, 'port', $device_id, $json);
+		return $new_id;
 	}
 
 	// Observation upsert keyed by (rule, local port, remote identity). first_seen survives while the observation
@@ -129,10 +124,8 @@ class IngestStore {
 		$attrs_json = json_encode($remote_attrs, JSON_THROW_ON_ERROR);
 		$lower = $precision_lower ? 1 : 0;
 		// the identity of an observation is the claim (itemid, local_port_ref, remote_key), model §7.1: a change of the resolution of the Port keeps the row and its first_seen
-		$stmt = $pdo->prepare('SELECT id, local_port_id, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason,'.
-			' precision_lower, last_seen FROM topo_observations WHERE itemid = ? AND local_port_ref = ? AND remote_key = ?');
-		$stmt->execute([$itemid, $local_port_ref, $remote_key]);
-		if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+		// task 154: the row of the claim comes from the structure (was one SELECT for each observation)
+		if (($row = $this->run->data->observationOf($itemid, $local_port_ref, $remote_key)) !== null) {
 			if ($outcome === 'old_snapshot') {
 				// 2.128 (§7.2): the observation of a row of an old snapshot keeps the Device of its last verdict (NULL when it never had one); it decides nothing
 				$device_id = $row['device_id'] === null ? null : (int) $row['device_id'];
@@ -149,6 +142,8 @@ class IngestStore {
 					' link_precision = ?, far_port_reason = ?, precision_lower = ?, last_seen = ? WHERE id = ?')
 					->execute([$local_port_id, $attrs_json, $outcome, $edge_id, $device_id, $precision, $far_port_reason, $lower, $seen_at,
 						$row['id']]);
+				$this->run->data->noteObservation(['id' => (int) $row['id'], 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
+					'outcome' => $outcome, 'edge_id' => $edge_id, 'device_id' => $device_id, 'link_precision' => $precision, 'far_port_reason' => $far_port_reason, 'precision_lower' => $lower, 'last_seen' => $seen_at]);
 			}
 			return (int) $row['id'];
 		}
@@ -157,7 +152,10 @@ class IngestStore {
 			' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
 			->execute([$itemid, $local_port_ref, $local_port_id, $remote_key, $attrs_json, $outcome, $edge_id, $device_id, $precision,
 				$far_port_reason, $lower, $seen_at, $seen_at]);
-		return (int) $pdo->lastInsertId();
+		$new_id = (int) $pdo->lastInsertId();
+		$this->run->data->noteObservation(['id' => $new_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
+			'outcome' => $outcome, 'edge_id' => $edge_id, 'device_id' => $device_id, 'link_precision' => $precision, 'far_port_reason' => $far_port_reason, 'precision_lower' => $lower, 'last_seen' => $seen_at]);
+		return $new_id;
 	}
 
 	// Byte-for-byte mirror of CTopologyPrototype::promote()'s 1:1-guard + write, called only from
@@ -169,21 +167,18 @@ class IngestStore {
 	public function promote(int $device_id, int $target_nodeid, string $matched_by): bool {
 		$pdo = $this->run->pdo;
 		$now = $this->run->now;
-		$represented = $pdo->prepare("SELECT 1 FROM topo_nodes WHERE id = ? AND represented_by_node_id IS NOT NULL");
-		$represented->execute([$device_id]);
-		if ($represented->fetch()) {
+		// task 154: the owner of the Device and the Device of the Host or Proxy come from the structure (were two SELECTs)
+		if ($this->run->data->ownerOf($device_id)[0] !== null) {
 			return false; // this Device is already represented — not an error, just no match (1:1, topology-1-model.md "`represented_by` (Device → Host or Proxy)").
 		}
-		$represented_target = $pdo->prepare(
-			"SELECT 1 FROM topo_nodes WHERE type = 'device' AND represented_by_node_id = ?");
-		$represented_target->execute([$target_nodeid]);
-		if ($represented_target->fetch()) {
+		if ($this->run->data->isRepresented($target_nodeid)) {
 			return false; // this Host/Proxy is already represented by some other Device.
 		}
 		$pdo->prepare(
 			"UPDATE topo_nodes SET represented_by_node_id = ?, represented_by_matched_by = ?, represented_by_at = ?".
 			" WHERE id = ? AND type = 'device'"
 		)->execute([$target_nodeid, $matched_by, $now, $device_id]);
+		$this->run->data->noteOwner($device_id, $target_nodeid, $matched_by);
 		return true;
 	}
 
@@ -206,7 +201,9 @@ class IngestStore {
 		}
 		$pdo->prepare('INSERT INTO topo_nodes (type, host_ref, attrs, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
 			->execute(['host', $hostid, '{}', $now, $now]);
-		return $last_insert_id();
+		$new_id = $last_insert_id();
+		$this->run->data->noteNodeInserted($new_id, 'host', null, '{}');
+		return $new_id;
 	}
 
 	// Physical links touching either port, other than the (a,b) pair itself, split by provenance. A manual link

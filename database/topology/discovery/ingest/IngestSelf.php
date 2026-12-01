@@ -301,6 +301,7 @@ class IngestSelf {
 			// reporter's own and the replaced ones. (A Device that already was somebody's - found by `represented_by` below - keeps its chassis: §6.4 step 1.)
 			$pdo->prepare("DELETE FROM topo_identity_keys WHERE device_id = ? AND kind = 'chassis' AND replaced = 0".($loc_key !== null ? " AND {$q_key} <> ?" : ''))
 				->execute($loc_key !== null ? [(int) $device_id, $loc_key] : [(int) $device_id]);
+			$this->run->data->refreshDeviceKeys((int) $device_id);      // task 154: the keys of the Device were rewritten by SQL
 		}
 		else {
 			$device_id = (int) $device_id;
@@ -362,6 +363,7 @@ class IngestSelf {
 		$others = array_values(array_diff($key_holders($cdp_key), [$device_id]));
 		// the old own key goes: the key of a renamed device (the kind cdp of a reporter's Device comes from its own data only)
 		$pdo->prepare("DELETE FROM topo_identity_keys WHERE device_id = ? AND kind = 'cdp' AND replaced = 0 AND {$q_key} <> ?")->execute([$device_id, $cdp_key]);
+		$this->run->data->refreshDeviceKeys($device_id);      // task 154
 		if (count($others) === 1 && !$this->hasHost($others[0])) {
 			return;      // two own keys, two Devices (step 8): no automatic merge; the candidate `reporter_cdp_key` is noted at the end of pass A
 		}
@@ -444,15 +446,9 @@ class IngestSelf {
 				}
 				// A port that is the target of a LAG membership stays typed "lag" even when its ifType says
 				// otherwise (some vendors report port-channels as ethernetCsmacd); the LAG rule set it.
-				$existing_id = $pdo->prepare("SELECT id FROM topo_nodes WHERE device_id = ? AND type = 'port'".
-					" AND ".TopologyJson::number('attrs', '$.if_index')." = ?");
-				$existing_id->execute([$device_id, $if_index]);
-				if (($port_row = $existing_id->fetchColumn()) !== false) {
-					$members = $pdo->prepare('SELECT COUNT(*) FROM topo_nodes WHERE lag_id = ?');
-					$members->execute([$port_row]);
-					if ((int) $members->fetchColumn() > 0) {
-						unset($overlay['if_type']);
-					}
+				// task 154: the Port of the index and its LAG members come from the structure (were two SELECTs for each Port)
+				if (($port_row = $this->run->data->findPort((int) $device_id, $if_index)) !== null && $this->run->data->lagMembers($port_row) > 0) {
+					unset($overlay['if_type']);
 				}
 				$port_id = $snap_port($device_id, $if_index, $overlay);
 				// model §9.7 "Host with a PORTS rule" (2.92, task 108): a manual Port that a row takes (by its bound index, or by its name, §6.6) is a reported port from now on: `source` is
@@ -501,6 +497,7 @@ class IngestSelf {
 					$member_id = $snap_port($device_id, $member_index, ['if_index' => $member_index, 'pseudo' => false]);
 					$pdo->prepare('UPDATE topo_nodes SET lag_id = ? WHERE id = ? AND (lag_id IS NULL OR lag_id <> ?)')
 						->execute([$lag_port_id, $member_id, $lag_port_id]);
+					$this->run->data->refreshDeviceLags((int) $device_id);      // task 154: the LAG of the Ports was written by SQL
 					$member_ids[] = $member_id;
 				}
 			}
@@ -512,6 +509,7 @@ class IngestSelf {
 				$params = array_merge($params, $member_ids);
 			}
 			$pdo->prepare($sql)->execute($params);
+			$this->run->data->refreshDeviceLags((int) $device_id);      // task 154
 		}
 
 		// ---- LEARNED_MACS (only when the reporter has such a snapshot) ----

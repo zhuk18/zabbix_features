@@ -328,6 +328,7 @@ class IngestDecisions {
 					continue;
 				}
 				$pdo->prepare("UPDATE topo_identity_keys SET replaced = ? WHERE device_id = ? AND {$q_key} = ?")->execute([$value === $primary_value ? 0 : 1, $device_id, $chassis_key]);
+				$this->run->data->refreshDeviceKeys((int) $device_id);      // task 154
 				if ($value !== $primary_value) {
 					$replaced[] = $value;
 				}
@@ -416,6 +417,7 @@ class IngestDecisions {
 			}
 			foreach ($release as $key) {
 				$pdo->prepare("DELETE FROM topo_identity_keys WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $key]);
+				$this->run->data->refreshDeviceKeys((int) $device_id);      // task 154
 				if (($value = CTopologyDecision::chassisOfKey($key)) !== null) {
 					$replaced = array_values(array_diff($replaced, [$value]));
 				}
@@ -432,6 +434,7 @@ class IngestDecisions {
 						continue;
 					}
 					$pdo->prepare("UPDATE topo_identity_keys SET replaced = 0 WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $chassis_key]);
+					$this->run->data->refreshDeviceKeys((int) $device_id);      // task 154
 					$attrs['chassis_id'] = $value;
 					$attrs['mac'] = preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $value) === 1 ? strtolower($value) : null;
 					$replaced = array_values(array_diff($replaced, [$value]));
@@ -551,6 +554,7 @@ class IngestDecisions {
 		}
 		$this->run->insert_node->execute(['proxy', '{}', $this->run->now, $this->run->now]);
 		$id = (int) $pdo->lastInsertId();
+		$this->run->data->noteNodeInserted($id, 'proxy', null, '{}');
 		$pdo->prepare('UPDATE topo_nodes SET proxy_ref = ? WHERE id = ?')->execute([$proxyid, $id]);
 
 		return $id;
@@ -588,6 +592,7 @@ class IngestDecisions {
 		$q_key = $this->run->q_key;
 		if ($this->run->keys->deviceHoldsKey($device_id, $old_key)) {
 			$pdo->prepare("UPDATE topo_identity_keys SET replaced = 1 WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $old_key]);
+			$this->run->data->refreshDeviceKeys((int) $device_id);      // task 154
 		}
 		else {
 			$this->run->keys->insertKey($device_id, $old_key, 'chassis', $this->run->now, true);

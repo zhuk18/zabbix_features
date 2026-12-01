@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Task 154 part 1: the equality check of two stored topologies by natural keys, independent of the raw ids (report 148; server/001 p5_equal.py).
+
+What is compared (everything that a run writes, without the ids and the times):
+  - Devices: the sorted set of identity keys (and `replaced`) and the attributes without the times; a Device without a key by its sysname and its Ports;
+    `represented_by` (the Host or Proxy by host_ref / proxy_ref, and matched_by); `duplicate_candidates` / `duplicate_dismissed` / `scope_ports` with the ids replaced by the natural signature;
+  - Ports: the Device, if_index, name, the attributes without the times, the LAG (by the name of the aggregate);
+  - links (physical and device level): the type, the two ends by the signature of their Ports (or Device), the attributes without the times, superseded or not;
+  - observations: by claim (the rule `itemid`, the reporter port `local_port_ref`, `remote_key`): the outcome, the precision, the far port reason, the remote attributes, the Device and the link by signature;
+  - the counts of each table and the observations by outcome.
+Usage:  topo_equal.py fingerprint OUT.json     (the `zabbix` database of the lab through the socket of settings)
+        topo_equal.py compare A.json B.json    (exit 1 when they differ; prints the differences)
+"""
+import json, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+VOLATILE = {'last_seen', 'last_seen_src', 'last_seen_dst', 'last_seen_port', 'created_at', 'updated_at', 'first_seen', 'confirmed_at', 'represented_by_at', 'superseded_at', 'seen_at'}
+
+
+def _clean(value, sig_of_node):
+    """The attributes without the times; ids that name nodes are replaced by their signature."""
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if k in VOLATILE:
+                out[k] = bool(v)      # whether it is there, not when
+                continue
+            if k in ('device_id', 'port_id', 'edge_id') and isinstance(v, (int, str)) and str(v).isdigit():
+                out[k] = sig_of_node.get(int(v), 'id?')
+                continue
+            if k in ('scope_ports', 'scope_port'):
+                v = sorted(str(sig_of_node.get(int(p), p)) for p in (v if isinstance(v, list) else [v]) if str(p).isdigit())
+            out[k] = _clean(v, sig_of_node)
+        return out
+    if isinstance(value, list):
+        items = [_clean(i, sig_of_node) for i in value]
+        try:
+            return sorted(items, key=lambda x: json.dumps(x, sort_keys=True, default=str))
+        except TypeError:
+            return items
+    return value
+
+
+def fingerprint(conn):
+    cur = conn.cursor()
+    cur.execute('SELECT device_id, `key`, kind, replaced FROM topo_identity_keys')
+    keys = {}
+    for d, k, kind, rep in cur.fetchall():
+        keys.setdefault(d, []).append((k, int(rep)))
+    cur.execute('SELECT id, type, device_id, lag_id, host_ref, proxy_ref, represented_by_node_id, represented_by_matched_by, attrs FROM topo_nodes')
+    nodes = {}
+    for i, t, d, lag, host_ref, proxy_ref, rb, matched, a in cur.fetchall():
+        nodes[i] = {'id': i, 'type': t, 'device_id': d, 'lag_id': lag, 'host_ref': host_ref, 'proxy_ref': proxy_ref, 'rb': rb, 'matched': matched, 'attrs': json.loads(a) if a else {}}
+    sig = {}
+    # the signature of a node: a Host or a Proxy by its reference, a Device by its keys (else its sysname and the names of its Ports), a Port by its Device and its if_index and name
+    for i, n in nodes.items():
+        if n['type'] == 'host':
+            sig[i] = 'host:%s' % n['host_ref']
+        elif n['type'] == 'proxy':
+            sig[i] = 'proxy:%s' % n['proxy_ref']
+    ports_of = {}
+    for i, n in nodes.items():
+        if n['type'] == 'port':
+            ports_of.setdefault(n['device_id'], []).append(n['attrs'].get('name'))
+    for i, n in nodes.items():
+        if n['type'] == 'device':
+            ks = sorted(k for k, _ in keys.get(i, []))
+            sig[i] = 'D[' + '|'.join(ks) + ']' if ks else 'D<%s;%s>' % (n['attrs'].get('sysname'), ','.join(sorted(str(p) for p in ports_of.get(i, []))))
+    for i, n in nodes.items():
+        if n['type'] == 'port':
+            sig[i] = 'P(%s;%s;%s)' % (sig.get(n['device_id'], '?'), n['attrs'].get('if_index'), n['attrs'].get('name'))
+    devices, ports = [], []
+    for i, n in nodes.items():
+        if n['type'] == 'device':
+            devices.append(json.dumps({'sig': sig[i], 'keys': sorted(keys.get(i, [])), 'rb': sig.get(n['rb']), 'matched': n['matched'], 'attrs': _clean(n['attrs'], sig)}, sort_keys=True, default=str))
+        elif n['type'] == 'port':
+            lag = sig.get(n['lag_id'])
+            ports.append(json.dumps({'sig': sig[i], 'lag': lag, 'attrs': _clean(n['attrs'], sig)}, sort_keys=True, default=str))
+    devices.sort(), ports.sort()
+    cur.execute('SELECT id, type, src_id, dst_id, attrs FROM topo_edges')
+    edges, edge_sig = [], {}
+    rows = cur.fetchall()
+    for i, t, s, d, a in rows:
+        edge_sig[i] = '%s(%s>%s)' % (t, sig.get(s, s), sig.get(d, d))
+    for i, t, s, d, a in rows:
+        at = json.loads(a) if a else {}
+        edges.append(json.dumps({'sig': edge_sig[i], 'superseded': 'superseded_at' in at, 'attrs': _clean(at, sig)}, sort_keys=True, default=str))
+    edges.sort()
+    cur.execute('SELECT itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower FROM topo_observations')
+    obs = []
+    by_outcome = {}
+    for itemid, ref, lp, rk, ra, outcome, eid, did, prec, reason, lower in cur.fetchall():
+        by_outcome[outcome] = by_outcome.get(outcome, 0) + 1
+        obs.append(json.dumps({'item': itemid, 'ref': ref, 'remote': rk, 'outcome': outcome, 'local_port': sig.get(lp), 'edge': edge_sig.get(eid), 'device': sig.get(did), 'precision': prec,
+                               'reason': reason, 'lower': int(lower or 0), 'attrs': _clean(json.loads(ra) if ra else {}, sig)}, sort_keys=True, default=str))
+    obs.sort()
+    return {'devices': devices, 'ports': ports, 'edges': edges, 'observations': obs, 'counts': {'devices': len(devices), 'ports': len(ports), 'edges': len(edges), 'observations': len(obs)},
+            'observations_by_outcome': dict(sorted(by_outcome.items()))}
+
+
+def compare(a, b):
+    out = {}
+    for section in ('devices', 'ports', 'edges', 'observations'):
+        sa, sb = a[section], b[section]
+        if sa != sb:
+            ca, cb = set(sa), set(sb)
+            out[section] = {'only_a': len(ca - cb), 'only_b': len(cb - ca), 'count_a': len(sa), 'count_b': len(sb), 'sample_a': sorted(ca - cb)[:2], 'sample_b': sorted(cb - ca)[:2]}
+    if a['observations_by_outcome'] != b['observations_by_outcome']:
+        out['observations_by_outcome'] = [a['observations_by_outcome'], b['observations_by_outcome']]
+    return out
+
+
+def _conn():
+    from labsim import db, model
+    return db.connect(model.load_lab(None).settings)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == 'fingerprint':
+        json.dump(fingerprint(_conn()), open(sys.argv[2], 'w'))
+        print('fingerprint written:', sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == 'compare':
+        d = compare(json.load(open(sys.argv[2])), json.load(open(sys.argv[3])))
+        print('EQUAL' if not d else 'DIFFERENT ' + json.dumps(d)[:3000])
+        sys.exit(1 if d else 0)
+    else:
+        print(__doc__)
+        sys.exit(2)

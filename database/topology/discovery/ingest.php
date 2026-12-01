@@ -55,6 +55,7 @@ require_once __DIR__.'/ingest/IngestProfile.php';              // --profile <fil
 require_once __DIR__.'/ingest/IngestRun.php';                  // the state of a run, the step modules
 require_once __DIR__.'/ingest/IngestKeys.php';
 require_once __DIR__.'/ingest/IngestStore.php';
+require_once __DIR__.'/ingest/IngestData.php';
 require_once __DIR__.'/ingest/IngestDecisions.php';
 require_once __DIR__.'/ingest/IngestIdentify.php';
 require_once __DIR__.'/ingest/IngestFarPort.php';
@@ -245,6 +246,8 @@ class IngestStatement extends PDOStatement {
 
 class IngestPDO extends PDO {
 	public static int $queries = 0;
+	/** called after a rollback: the data of the run that was written inside the transaction is undone (IngestData::invalidate(), task 154) */
+	public static ?Closure $on_rollback = null;
 
 	public function exec(string $statement): int|false {
 		self::$queries++;
@@ -289,6 +292,7 @@ class IngestPDO extends PDO {
 	public function rollBack(): bool {
 		$at = microtime(true);
 		$done = parent::rollBack();
+		self::$on_rollback !== null && (self::$on_rollback)();
 		IngestProfile::$on && IngestProfile::statement('ROLLBACK', microtime(true) - $at, 0, 'coord');
 
 		return $done;
@@ -425,6 +429,10 @@ if ($limit_warning !== null) {
 }
 $run->keys = new IngestKeys($run);
 $run->store = new IngestStore($run);
+$run->data = new IngestData($run);      // task 154: the data that the run asks for again and again, read once and kept up to date by the writes
+IngestPDO::$on_rollback = static function () use ($run): void {
+	$run->data->invalidate();      // the writes of the transaction are undone: the structure is read again at its next use
+};
 $run->identify = new IngestIdentify($run);
 $run->farport = new IngestFarPort($run);
 $run->links = new IngestLinks($run);
@@ -1077,6 +1085,7 @@ foreach (array_chunk($last_seen_wanted, 1000, true) as $batch) {
 	$moved = $pdo->prepare('UPDATE topo_nodes SET attrs = '.TopologyJson::setNumber('attrs', '$.last_seen', $case).', updated_at = ?'.
 		' WHERE type = \'device\' AND id IN ('.implode(',', array_map('intval', array_keys($batch))).') AND COALESCE('.$last_seen_now.', 0) < '.$case);
 	$moved->execute([$run->now]);
+	$run->data->invalidate();      // task 154: attrs were written by SQL
 	$summary['devices_last_seen_moved'] += $moved->rowCount();
 }
 
@@ -1314,6 +1323,7 @@ if (!$zabbix_host_filter) {
 			$parameters[] = $text;
 		}
 		$pdo->prepare('UPDATE topo_nodes SET attrs = CASE id'.$cases.' END WHERE id IN ('.implode(',', array_map('intval', array_keys($batch))).')')->execute($parameters);
+		$run->data->invalidate();      // task 154
 	}
 }
 

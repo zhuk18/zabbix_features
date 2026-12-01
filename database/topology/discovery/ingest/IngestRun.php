@@ -49,6 +49,7 @@ class IngestRun {
 
 	public IngestKeys $keys;
 	public IngestStore $store;
+	public IngestData $data;      // task 154: the structure of the data that the run reads again and again (IngestData)
 	public IngestIdentify $identify;
 	public IngestFarPort $farport;
 	public IngestLinks $links;
