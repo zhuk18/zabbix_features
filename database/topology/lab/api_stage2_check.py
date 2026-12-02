@@ -56,7 +56,7 @@ def expected(user, method):
 
 
 def role_names():
-    return ['lab164-admin-off', 'lab164-super-noui', 'lab164-user-ui', 'lab164-user-api']
+    return ['lab164-admin-off', 'lab164-super-noui', 'lab164-user-ui', 'lab164-user-api', 'lab164-admin-deny']
 
 
 def cleanup():
@@ -154,6 +154,16 @@ try:
         check(((not ok) and ('No permissions' in text)) == (want == 'deny') and (want == 'deny' or 'Not implemented.' in text), '%s: topologydevice.update with proxyid: %s' % (key, 'permission error' if want == 'deny' else '"Not implemented."'), text)
     ok, text = api.try_call('topologydevice.update', [{'deviceid': '1', 'hostid': '1'}], token=users['admin']['token'])
     check((not ok) and 'Not implemented.' in text, 'admin: topologydevice.update with hostid passes the frame (the rights of the host are stage 4)', text)
+
+    # C-274: a role API rule that denies a topology service makes its methods fail (the services are listed one by one: the mask `topology*` is not a role mask, API §3)
+    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-deny', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'api': ['topologydevice.*']}})
+    check(ok, 'role.create: an Admin role that denies the service topologydevice by the API rule', answer)
+    deny_roles = api.call('role.get', {'output': ['roleid'], 'filter': {'name': 'lab164-admin-deny'}})
+    if deny_roles:
+        users['admin-deny'] = make_user('admin-deny', deny_roles[0]['roleid'], group)
+        for method, want in (('topologydevice.get', 'deny'), ('topologydevice.create', 'deny'), ('topologyport.get', 'pass'), ('topologylink.create', 'pass')):
+            ok, text = api.try_call(method, {} if method.endswith('.get') else [], token=users['admin-deny']['token'])
+            check(('No permissions to call' in text) == (want == 'deny') and (want == 'deny' or 'Not implemented.' in text), 'admin-deny: %s %s' % (method, 'is refused by the role API rule' if want == 'deny' else 'passes the frame'), text)
 
     print('=== 3. the page (the page stays Super admin only, D49) ===')
     expected_open = {'super': True, 'user': False, 'admin': False}

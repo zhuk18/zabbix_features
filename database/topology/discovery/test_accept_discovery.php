@@ -295,7 +295,8 @@ function busy_discovered(PDO $pdo, string $dsn, string $user, string $password, 
 }
 
 
-CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+require_once __DIR__.'/test_role_seed.php';      // task 164: the role element of the topology page for a test user
+CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'roleid' => '3'];
 require_once __DIR__.'/../topology_run.inc.php';
 
 const PR2 = 'c0:00:00:00:00:04';     // Printer2: a second neighbor on the port

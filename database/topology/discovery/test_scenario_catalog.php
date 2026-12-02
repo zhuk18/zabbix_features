@@ -1731,7 +1731,8 @@ oh('L-27', 'Ограничение', 'not modeled (backlog: a separate link type
 // 4. Ручные связи
 // ============================================================================================================
 
-CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+require_once __DIR__.'/test_role_seed.php';      // task 164: the role element of the topology page for a test user
+CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'roleid' => '3'];
 
 function m_port(string $dev, string $port): string {
 	$id = h_node_id_of_port($dev, $port);

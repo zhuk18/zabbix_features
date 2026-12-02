@@ -206,7 +206,8 @@ function edge_count(PDO $pdo): int {
 }
 
 function login(bool $guest = false): void {
-	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+	require_once __DIR__.'/test_role_seed.php';      // task 164: the role element of the topology page for a test user
+	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'roleid' => '3'];
 }
 
 /** Runs a controller class with $input as its JSON body; returns the decoded JSON answer, or 'denied'. */

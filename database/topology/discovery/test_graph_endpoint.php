@@ -239,7 +239,8 @@ if ($backend->getError()) {
 $backend->init();
 
 
-CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN];
+require_once __DIR__.'/test_role_seed.php';      // task 164: the role element of the topology page for a test user
+CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'roleid' => '3'];
 
 
 /** Runs a controller class with $input as its JSON body; returns the decoded JSON answer, or 'denied'. */
@@ -262,7 +263,7 @@ function call(string $class, array $input) {
 }
 
 function login(bool $guest = false): void {
-	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'rows_per_page' => 50];
+	CWebUser::$data = ['userid' => $guest ? '2' : '1', 'username' => $guest ? ZBX_GUEST_USER : 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'roleid' => '3', 'rows_per_page' => 50];
 }
 
 const CLOCK = 1_800_000_000;
@@ -600,7 +601,7 @@ $g = graph(['hostid' => '101']);
 check(($g['view_state']['state'] ?? null) === 'ok', 'a filter is no empty start: no line', $g['view_state'] ?? null);
 
 echo "\n--- another user (access spec §3.2, FR-C A-2, A-4) ---\n";
-CWebUser::$data = ['userid' => '3', 'username' => 'zadmin', 'type' => USER_TYPE_ZABBIX_ADMIN];
+CWebUser::$data = ['userid' => '3', 'username' => 'zadmin', 'type' => USER_TYPE_ZABBIX_ADMIN, 'roleid' => '2'];
 API::$visible = [];
 $w = why();
 check($w === ['state' => 'no_data'], 'a user who reads none of the reporters: "There is no topology data for the hosts you can see." (no_data), no count and no link of the topology', $w);
@@ -794,7 +795,7 @@ $pdo->exec('DELETE FROM profiles');
 
 // another user: refused, with nothing (A-6: as if the view did not exist); the page of release 1 is for the Super admin
 foreach ([USER_TYPE_ZABBIX_ADMIN, USER_TYPE_ZABBIX_USER] as $type) {
-	CWebUser::$data = ['userid' => '3', 'username' => 'other', 'type' => $type, 'rows_per_page' => 50];
+	CWebUser::$data = ['userid' => '3', 'username' => 'other', 'type' => $type, 'roleid' => $type == USER_TYPE_SUPER_ADMIN ? '3' : '2', 'rows_per_page' => 50];
 	$denied = null;
 	try {
 		page(CControllerTopologyView::class, ['view' => 'snapshots']);
