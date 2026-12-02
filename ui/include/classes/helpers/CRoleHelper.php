@@ -351,6 +351,8 @@ class CRoleHelper {
 			$rules[] = self::ACTIONS_MANAGE_SCHEDULED_REPORTS;
 			$rules[] = self::ACTIONS_MANAGE_SLA;
 			$rules[] = self::ACTIONS_SELECT_SERVER_FOR_MONITORING;
+			$rules[] = self::ACTIONS_MANAGE_TOPOLOGY;
+			$rules[] = self::ACTIONS_RUN_TOPOLOGY_RECONCILIATION;
 		}
 
 		$rules = array_merge($rules, [self::ACTIONS_INVOKE_EXECUTE_NOW, self::ACTIONS_CHANGE_PROBLEM_RANKING,
@@ -623,7 +625,9 @@ class CRoleHelper {
 
 		if ($user_type === USER_TYPE_ZABBIX_ADMIN || $user_type === USER_TYPE_SUPER_ADMIN) {
 			$labels += [
-				self::ACTIONS_SELECT_SERVER_FOR_MONITORING => _('Select "Server" for monitoring and discovery')
+				self::ACTIONS_SELECT_SERVER_FOR_MONITORING => _('Select "Server" for monitoring and discovery'),
+				self::ACTIONS_MANAGE_TOPOLOGY => _('Manage topology'),
+				self::ACTIONS_RUN_TOPOLOGY_RECONCILIATION => _('Run topology reconciliation')
 			];
 		}
 

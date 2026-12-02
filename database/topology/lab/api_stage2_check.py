@@ -110,7 +110,7 @@ try:
     check(not ok, 'role.create: the rule %s is refused for a role of the type User' % MANAGE, answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-user-act2', 'type': 1, 'rules': {'actions': [{'name': RUN, 'status': '1'}]}})
     check(not ok, 'role.create: the rule %s is refused for a role of the type User' % RUN, answer)
-    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-off', 'type': 2, 'rules': {'actions': [{'name': MANAGE, 'status': '0'}, {'name': RUN, 'status': '0'}]}})
+    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '0'}, {'name': RUN, 'status': '0'}]}})
     check(ok, 'role.create: both rules are accepted for a role of the type Admin', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-super-noui', 'type': 3, 'rules': {'ui': [{'name': 'monitoring.topology', 'status': '0'}]}})
     check(ok, 'role.create: the UI element is accepted for a role of the type Super admin', answer)
@@ -126,6 +126,7 @@ try:
     if 'lab164-super-noui' in roles:
         check(rule_status(roles['lab164-super-noui'], 'ui', 'monitoring.topology') == 0, 'role.get gives the UI element of the Super admin role as it was written (off)', roles['lab164-super-noui']['rules'].get('ui'))
 
+    form = Session  # the role form is read in section 3 with the Super admin session
     print('=== 1. the access matrix by API token (API §7.2) ===')
     group = api.call('usergroup.create', {'name': 'lab164-ug'})['usrgrpids'][0]
     users = {
@@ -175,6 +176,13 @@ try:
         check('topology-canvas' not in page and ('not permitted' in page or 'Access denied' in page or 'No permissions' in page), 'super-noui: a Super admin without the element: the URL gives "Access denied"', page[:160].replace('\n', ' '))
         check('action=topology.view' not in menu, 'super-noui: no menu item')
 
+    print('=== 2b. the role form: the two rules by the user type ===')
+    # the form lists every rule and the script of the form shows only the rules of the type that is chosen (user type map of administration.userrole.edit.js.php), as for Manage SLA
+    for roleid, kind in (('2', 'Admin'), ('3', 'Super admin'), ('1', 'User')):
+        form_html = sessions['super'].get('zabbix.php?action=userrole.edit&roleid=%s' % roleid)
+        check('Manage topology' in form_html and 'Run topology reconciliation' in form_html, 'the role form of a %s role lists the rules "Manage topology" and "Run topology reconciliation"' % kind)
+        check('"actions.manage_topology":2' in form_html.replace(' ', '') and '"actions.run_topology_reconciliation":2' in form_html.replace(' ', ''), 'the script of the form of a %s role shows them for the user type Admin and above only' % kind)
+        check('Topology' in form_html, 'the role form of a %s role lists the UI element "Topology" (Monitoring)' % kind)
     print('=== 4. the audit log: the resources of the filter ===')
     audit = sessions['super'].get('zabbix.php?action=auditlog.list')
     for label in ('Topology device', 'Topology port', 'Topology link', 'Topology run'):
