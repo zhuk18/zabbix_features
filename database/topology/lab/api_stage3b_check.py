@@ -137,6 +137,26 @@ def section_proxy_rights():
     check({p['proxyid'] for p in ok} == {p1}, 'proxy.get as the user who reads proxy 1 gives proxy 1 only (the rule that the topology follows)', ok)
 
 
+def section_port_key():
+    print('=== C-275: a Device whose natural key is a `port:` key of a host the user can not read ===')
+    cleanup()
+    hosts, users = tenants()
+    ta = users['a']['token']
+    now = int(time.time())
+    core = device_of_host(hosts[CORE[0]])
+    core_port = sql("select id from topo_nodes where type = 'port' and device_id = %s limit 1" % core)[0][0]
+    # D5: no identity key, no chassis; its scope Port is a Port of the core switch (a reporter A can not read), its name gives the name key: natural key `port:<core hostid>:<port name key>:<name key>`
+    d5 = add_device({'sysname': 'lab166-d5', 'scope_ports': [int(core_port)], 'last_seen': now})
+    observe(d5, hosts[A[0]], {'rem_sysname': 'lab166-d5', 'source': 'lldp'})
+    sup = api.call('topologydevice.get', {'deviceids': [d5], 'output': ['deviceid', 'natural_key']})
+    check(len(sup) == 1 and sup[0]['natural_key'].startswith('port:%s:' % hosts[CORE[0]]), 'Super admin: the natural key of the Device is a `port:` key of the host of the core', sup)
+    got = api.call('topologydevice.get', {'deviceids': [d5], 'output': ['deviceid', 'natural_key'], 'selectIdentityKeys': 'extend'}, token=ta)
+    check(len(got) == 1 and got[0]['natural_key'] == '' and got[0]['identitykeys'] == [], 'A: the Device is seen, its natural key is "" (the key names a host that A can not read)', got)
+    key = sup[0]['natural_key'] if sup else ''
+    check(api.call('topologydevice.get', {'natural_keys': [key], 'output': ['deviceid']}, token=ta) == [], 'A: a search by that natural key finds nothing')
+    check([d['deviceid'] for d in api.call('topologydevice.get', {'natural_keys': [key], 'output': ['deviceid']})] == [d5], 'Super admin: the search by that natural key finds the Device')
+
+
 def section_deny():
     print('=== 2. deny: the rule of the tree (CUser.php:1892 to 1966; no inheritance at read time) ===')
     hosts = hostids()
@@ -419,6 +439,7 @@ try:
     cleanup()
     section_proxy_rights()
     section_deny()
+    section_port_key()
     section_selects()
     section_links()
     section_others()
