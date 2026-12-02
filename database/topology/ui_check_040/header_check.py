@@ -136,7 +136,7 @@ try:
     chrome, ws, js = lastrun()
     l = js(HEADER)
     chrome.close()
-    check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check the scheduled CLI job.', 'a request waits and the executor was not seen for 2 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
+    check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check the process that executes the runs.', 'a request waits and the executor was not seen for 2 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
     check(not any('does not run' in i['text'] for i in g['items'] + l['items']), 'the warning is not part of the header text', [g['items'], l['items']])
 finally:
     sql("update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1")

@@ -25,7 +25,7 @@ declare(strict_types=1);
  * Usage:
  *   ingest.php [--zabbix-conf <file>] [--zabbix-host <host> ...] [--if-requested] [--memory-limit <size>]   (the connection: ui/conf/zabbix.conf.php; for the lab and the tests --pdo-dsn <dsn> --pdo-user <user>
  *   [--pdo-password <password>] override the server, database and login)
- *   --if-requested: run only when a run is requested (the UI button, "accept discovery"); else exit 0 at once. The scheduled CLI job calls it each minute (model §6.1).
+ *   --if-requested: run only when a run is requested (the UI button, "accept discovery"); else exit 0 at once. The process that executes the runs calls it (model §6.1; which process is open, FR-0 question 13).
  *   (the same settings may come from TOPOLOGY_PDO_DSN / _USER / _PASSWORD; since task 157 they only OVERRIDE the settings of ui/conf/zabbix.conf.php, which the run reads itself, so nothing
  *   secret is on the command line.)
  */

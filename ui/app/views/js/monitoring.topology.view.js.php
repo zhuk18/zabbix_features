@@ -205,8 +205,8 @@ const view = new class {
 		this.first_load_done = true;      // the checks wait for it (the page makes no first panel since 2.95)
 	}
 
-	// "Run discovery ingest" (topology-1-model.md §6.1, FR-C O-7, V-21): the page only REQUESTS a run (POST topology.ingest.run); the scheduled CLI job executes it. The status shows
-	// the state: "Run requested" until a run takes the request, "Reconciliation in progress" while a run works, and "The reconciliation does not run. Check the scheduled CLI job."
+	// "Run discovery ingest" (topology-1-model.md §6.1, FR-C O-7, V-21): the page only REQUESTS a run (POST topology.ingest.run); the process that executes the runs takes it. The status shows
+	// the state: "Run requested" until a run takes the request, "Reconciliation in progress" while a run works, and "The reconciliation does not run. Check the process that executes the runs."
 	// when the request waits for more than 5 minutes (`executor_missing`). this.ingest_polling guards against a second poll loop.
 	async runIngest() {
 		if (this.ingest_polling) {
@@ -244,7 +244,7 @@ const view = new class {
 		this.updateRunLine();
 	}
 
-	// "The reconciliation does not run. Check the scheduled CLI job." is a warning box under the header (server-rendered, hidden unless it applies), not text of the run state
+	// "The reconciliation does not run. Check the process that executes the runs." is a warning box under the header (server-rendered, hidden unless it applies), not text of the run state
 	setNeverRan(never) {
 		const box = document.getElementById('topology-never-ran');
 		if (box) {
@@ -445,7 +445,7 @@ const view = new class {
 			no_rule: [<?= json_encode(_('No host has a topology discovery rule. Link a template with LLDP or CDP discovery to your network devices.')) ?>, <?= json_encode(_('Templates')) ?>],
 			rules_not_supported: [<?= json_encode(_s('%1$s topology rules are not supported.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
 			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Snapshots')) ?>],
-			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the scheduled CLI job, or click Run reconciliation.')) ?>, null],
+			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the process that executes the runs, or click Run reconciliation.')) ?>, null],
 			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]
 		};
 		element.textContent = '';
