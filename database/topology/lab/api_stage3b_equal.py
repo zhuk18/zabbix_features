@@ -91,6 +91,17 @@ try:
         check(len([l for l in manual if l['contradiction'] != '0']) == len(contradictions), 'no manual link is contradicted in the API that the page does not list', [l['linkid'] for l in manual if l['contradiction'] != '0'])
         dec = api.call('topologydecision.get', {})
         check(len(dec) == int(sql('select count(*) from topo_decision')[0][0]), 'decisions: the %d records of the table' % len(dec))
+        # task 167: the Devices that the keys of a record find (the rule of the run) against what the run says: a record that finds no Device is in `decisions_not_applied`, one that finds several in `decisions_ambiguous`
+        devices_all = api.call('topologydevice.get', {'output': ['deviceid']})
+        if dec and len(devices_all) <= 600:
+            found = {r['decisionid']: set() for r in dec}
+            for d in devices_all:
+                for r in api.call('topologydecision.get', {'deviceids': [d['deviceid']]}):
+                    found[r['decisionid']].add(d['deviceid'])
+            summary = run['summary'] or {}
+            none = sorted(k for k, v in found.items() if not v)
+            many = sorted(k for k, v in found.items() if len(v) > 1)
+            check(len(summary.get('decisions_not_applied', [])) == len(none) and len(summary.get('decisions_ambiguous', [])) == len(many), 'decision keys: the run lists %d records as not applied and %d as ambiguous; the API finds no Device for %d and several for %d' % (len(summary.get('decisions_not_applied', [])), len(summary.get('decisions_ambiguous', [])), len(none), len(many)), [none, many])
     if '--time' in sys.argv:
         print('times (s), 3 calls:')
         for label, method, params in (('topologyobservation.get all rows', 'topologyobservation.get', {'output': ['observationid']}), ('topologylink.get all links with selectSeverity', 'topologylink.get', {'output': ['linkid'], 'selectSeverity': True})):
