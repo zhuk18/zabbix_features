@@ -7,7 +7,7 @@
   3. the page: a Super admin with the element opens it; a Super admin without it, an Admin (with the element) and a User: no menu item, the URL gives "Access denied" (the page stays Super admin only, D49);
   4. the audit log: the four resources are in the filter of Reports > Audit log.
 Needs ZBX_TOKEN (a Super admin): it makes the test users, roles and tokens and deletes them in a `finally`. Tokens and passwords stay in memory. Exit code 1 when a check fails."""
-import os, sys
+import os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'access_probe'))
@@ -142,7 +142,7 @@ try:
             want = expected(user, method)
             denied = (not ok) and 'No permissions to call' in text
             # tasks 165 and 166: every get answers now; every other method still fails with "Not implemented." after the access check
-            answers = method.endswith('.get')
+            answers = method.endswith('.get') or method == 'topologyrun.request'      # task 168: topologyrun.request records a request now
             passed = ok if answers else ((not ok) and 'Not implemented.' in text)
             counted += 1
             if want == 'deny':
@@ -150,6 +150,7 @@ try:
             else:
                 check(passed, '%s: %s passes the access check and %s' % (user['key'], method, 'answers (task 165)' if answers else 'fails with "Not implemented."'), text)
     print('matrix: %d calls' % counted)
+    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1"])      # the requests of the matrix (task 168)
     # the rights that depend on the fields of the call (API §7.2): a proxyid on a Device needs a Super admin
     for key, want in (('admin', 'deny'), ('super', 'pass')):
         ok, text = api.try_call('topologydevice.update', [{'deviceid': '1', 'proxyid': '1'}], token=users[key]['token'])

@@ -11295,6 +11295,27 @@ return [
 			]
 		]
 	],
+	'topo_run' => [      // task 168: the run row (database/topology/mysql_schema.sql), for the audit record of a run request (CAudit::RESOURCE_TOPOLOGY_RUN); the table itself is not changed
+		'key' => 'id',
+		'fields' => [
+			'id' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 3],
+			'status' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 16, 'default' => 'idle'],
+			'owner' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 190, 'default' => ''],
+			'heartbeat' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'requested_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'requested_by' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 100, 'default' => ''],
+			'requested_reason' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 16, 'default' => ''],
+			'executor_seen_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'started_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'finished_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'started_by' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 100, 'default' => ''],
+			'started_reason' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 16, 'default' => ''],
+			'run_id' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 32, 'default' => ''],
+			'error' => ['null' => true, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535],
+			'summary' => ['null' => true, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535],
+			'norm_version' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '1']
+		]
+	],
 	'dbversion' => [
 		'key' => 'dbversionid',
 		'fields' => [
