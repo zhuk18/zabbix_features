@@ -141,12 +141,14 @@ try:
             ok, text = api.try_call(method, [] if not method.endswith('.get') else {}, token=user['token'])
             want = expected(user, method)
             denied = (not ok) and 'No permissions to call' in text
-            passed = (not ok) and 'Not implemented.' in text
+            # task 165: the three gets (device, port, link) answer now; every other method still fails with "Not implemented." after the access check
+            answers = method in ('topologydevice.get', 'topologyport.get', 'topologylink.get')
+            passed = ok if answers else ((not ok) and 'Not implemented.' in text)
             counted += 1
             if want == 'deny':
                 check(denied, '%s: %s is refused with the permission error' % (user['key'], method), text)
             else:
-                check(passed, '%s: %s passes the access check and fails with "Not implemented."' % (user['key'], method), text)
+                check(passed, '%s: %s passes the access check and %s' % (user['key'], method, 'answers (task 165)' if answers else 'fails with "Not implemented."'), text)
     print('matrix: %d calls' % counted)
     # the rights that depend on the fields of the call (API §7.2): a proxyid on a Device needs a Super admin
     for key, want in (('admin', 'deny'), ('super', 'pass')):
@@ -163,7 +165,7 @@ try:
         users['admin-deny'] = make_user('admin-deny', deny_roles[0]['roleid'], group)
         for method, want in (('topologydevice.get', 'deny'), ('topologydevice.create', 'deny'), ('topologyport.get', 'pass'), ('topologylink.create', 'pass')):
             ok, text = api.try_call(method, {} if method.endswith('.get') else [], token=users['admin-deny']['token'])
-            check(('No permissions to call' in text) == (want == 'deny') and (want == 'deny' or 'Not implemented.' in text), 'admin-deny: %s %s' % (method, 'is refused by the role API rule' if want == 'deny' else 'passes the frame'), text)
+            check(('No permissions to call' in str(text)) == (want == 'deny') and (want == 'deny' or ok or 'Not implemented.' in str(text)), 'admin-deny: %s %s' % (method, 'is refused by the role API rule' if want == 'deny' else 'passes the frame'), text)
 
     print('=== 3. the page (the page stays Super admin only, D49) ===')
     expected_open = {'super': True, 'user': False, 'admin': False}

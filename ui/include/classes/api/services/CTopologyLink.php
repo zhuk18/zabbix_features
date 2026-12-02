@@ -40,7 +40,7 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function get(array $params) {
-		self::notImplemented();
+		return CTopologyGets::links(self::$userData, $params);
 	}
 
 	/**

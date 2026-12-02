@@ -1,0 +1,436 @@
+<?php declare(strict_types = 0);
+/*
+** Zabbix topology: the get methods of the Device, the Port and the link (task 165, plan D18 stage 3 part 1; API spec §5.1 to §5.3).
+**/
+
+/**
+ * The three get methods that every other read depends on. They read `topo_*` through CTopologyVisibility and CTopologyReader and write nothing. The selects that need the reads of row "144c"
+ * fail with "Not implemented.": `selectAddresses`, `selectDuplicateCandidates`, `selectDismissed` and the parameter `with_duplicates` of the Device; `selectItems`, `selectLoad`,
+ * `selectInterfaces` of the Port; `selectSeverity`, `selectLoad`, `selectAcknowledgments` and the parameter `contradicted` of the link; the link field `contradiction`.
+ * An id that the user can't read gives an empty answer, the same as an id that does not exist (API §7.1).
+ */
+class CTopologyGets {
+
+	/** @throws APIException */
+	private static function fail(int $code, string $message): void {
+		throw new APIException($code, $message);
+	}
+
+
+	public const DEVICE_FIELDS = ['deviceid', 'natural_key', 'name', 'sysname', 'chassis_id', 'chassis_text', 'mgmt_ip', 'vendor', 'device_class', 'source', 'hostid', 'proxyid', 'association_type',
+		'associated_at', 'last_seen', 'stale', 'created_at', 'created_by', 'updated_by', 'updated_at'
+	];
+	public const DEVICE_TEXT = ['natural_key', 'name', 'sysname', 'chassis_id', 'chassis_text', 'mgmt_ip', 'vendor', 'device_class', 'source', 'hostid', 'proxyid', 'association_type', 'deviceid'];
+	public const PORT_FIELDS = ['portid', 'deviceid', 'name', 'description', 'alias', 'if_index', 'if_type', 'lag_portid', 'mac', 'speed', 'admin_status', 'oper_status', 'source', 'learned_mac_count',
+		'binding', 'has_link'
+	];
+	public const PORT_TEXT = ['name', 'description', 'alias', 'mac', 'speed', 'portid', 'deviceid'];
+	public const LINK_FIELDS = ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid', 'src_deviceid', 'discovered_via', 'far_port_reason', 'far_port_hint', 'last_seen', 'last_seen_src',
+		'last_seen_dst', 'last_seen_port', 'superseded_at', 'stale', 'ports_differ', 'created_at', 'created_by'
+	];
+	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid', 'type'];
+
+	private static function notImplemented(): void {
+		self::fail(ZBX_API_ERROR_PARAMETERS, _('Not implemented.'));
+	}
+
+	/** @return array|null  the ids of an id parameter as strings, null when it is not given */
+	private static function ids(array $options, string $name): ?array {
+		if (!array_key_exists($name, $options) || $options[$name] === null) {
+			return null;
+		}
+
+		$value = (array) $options[$name];
+
+		foreach ($value as $id) {
+			if (!is_scalar($id) || !ctype_digit((string) $id)) {
+				self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.$name, _('a number is expected')));
+			}
+		}
+
+		return array_values(array_unique(array_map('strval', $value)));
+	}
+
+	/** The intersection of the candidate id lists (null = no restriction yet). */
+	private static function intersect(?array $current, array $new): array {
+		return $current === null ? $new : array_values(array_intersect($current, $new));
+	}
+
+	private static function column(string $sql, string $column): array {
+		$ids = [];
+		$result_set = DBselect($sql);
+
+		while ($row = DBfetch($result_set)) {
+			$ids[] = (string) $row[$column];
+		}
+
+		return array_values(array_unique($ids));
+	}
+
+	/** A select parameter: 'count', 'extend' or a list of fields. @return array [mode, fields] */
+	private static function select($value, array $fields, string $name): array {
+		if ($value === null || $value === false) {
+			return ['none', []];
+		}
+
+		if ($value === 'count') {
+			return ['count', []];
+		}
+
+		if ($value === 'extend' || $value === true) {
+			return ['extend', $fields];
+		}
+
+		if (!is_array($value)) {
+			self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.$name, _('an array is expected')));
+		}
+
+		foreach ($value as $field) {
+			if (!in_array($field, $fields, true)) {
+				self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": value must be one of %2$s.', '/'.$name, implode(', ', $fields)));
+			}
+		}
+
+		return ['fields', $value];
+	}
+
+	private static function pick(array $object, array $fields): array {
+		$out = [];
+
+		foreach ($fields as $field) {
+			$out[$field] = $object[$field];
+		}
+
+		return $out;
+	}
+
+	private static function attach(array $objects, string $mode, array $fields): array|string {
+		if ($mode === 'count') {
+			return (string) count($objects);
+		}
+
+		return array_map(static fn (array $object): array => self::pick($object, $fields), array_values($objects));
+	}
+
+	// --- topologydevice.get ---------------------------------------------------------------------------------------------------------------------------------------------------------
+
+	public static function devices(array $user_data, array $options) {
+		$options = CTopologyGetOptions::validate($options, ['deviceids', 'hostids', 'proxyids', 'groupids', 'portids', 'natural_keys', 'neighborsof', 'with_duplicates', 'selectPorts', 'selectLinks',
+			'selectIdentityKeys', 'selectAddresses', 'selectDuplicateCandidates', 'selectDismissed'
+		], 'topologydevice.get');
+
+		foreach (['selectAddresses', 'selectDuplicateCandidates', 'selectDismissed'] as $name) {
+			if (($options[$name] ?? null) !== null && $options[$name] !== false) {
+				self::notImplemented();
+			}
+		}
+
+		if (CTopologyGetOptions::flag($options['with_duplicates'] ?? false)) {
+			self::notImplemented();
+		}
+
+		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
+		$visibility = $reader->visibility();
+		$ids = self::ids($options, 'deviceids');
+
+		if (($portids = self::ids($options, 'portids')) !== null) {
+			$ids = self::intersect($ids, $portids ? self::column('SELECT device_id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionInt('id', $portids), 'device_id') : []);
+		}
+
+		foreach (['hostids' => 'host_ref', 'proxyids' => 'proxy_ref'] as $name => $column) {
+			if (($list = self::ids($options, $name)) !== null) {
+				$ids = self::intersect($ids, $list ? self::column('SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id WHERE d.type='.zbx_dbstr('device').
+					' AND '.dbConditionInt('h.'.$column, $list), 'id') : []);
+			}
+		}
+
+		if (($neighbors_of = self::ids($options, 'neighborsof')) !== null) {
+			$near = [];
+
+			foreach ($reader->linkObjects(null, $neighbors_of) as $link) {
+				foreach ($link['_visible_devices'] as $end) {
+					if (!in_array($end, $neighbors_of, true)) {
+						$near[$end] = true;
+					}
+				}
+			}
+
+			$ids = self::intersect($ids, array_keys($near));
+		}
+
+		if ($ids !== null && !$ids) {
+			return CTopologyGetOptions::flag($options['countOutput']) ? '0' : [];
+		}
+
+		$visible = $reader->visibleDevices($ids);
+
+		if (($groupids = self::ids($options, 'groupids')) !== null) {
+			// the Devices whose evidence hosts include a host of these groups (access spec §3.2); a user counts only the hosts that the user can read
+			$hosts = $groupids ? self::column('SELECT DISTINCT hostid FROM hosts_groups WHERE '.dbConditionInt('groupid', $groupids), 'hostid') : [];
+			$readable = $visibility->readableHosts($hosts);
+			$evidence = $visibility->evidence(array_keys($visible));
+			$visible = array_filter($visible, static fn (array $device, $id): bool => (bool) array_intersect_key($evidence[(string) $id] ?? [], $readable), ARRAY_FILTER_USE_BOTH);
+		}
+
+		$rows = $reader->deviceObjects($visible);
+
+		if (CTopologyGetOptions::flag($options['editable'])) {
+			$rows = array_filter($rows, static fn (array $row): bool => $row['_editable']);
+		}
+
+		if (($natural_keys = $options['natural_keys'] ?? null) !== null) {
+			$natural_keys = array_map('strval', (array) $natural_keys);
+			$rows = array_filter($rows, static fn (array $row): bool => $row['natural_key'] !== '' && in_array($row['natural_key'], $natural_keys, true));
+		}
+
+		$select_ports = self::select($options['selectPorts'] ?? null, self::PORT_FIELDS, 'selectPorts');
+		$select_links = self::select($options['selectLinks'] ?? null, self::LINK_FIELDS, 'selectLinks');
+		$select_keys = self::select($options['selectIdentityKeys'] ?? null, ['key', 'kind', 'first_seen', 'replaced'], 'selectIdentityKeys');
+		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::DEVICE_FIELDS, [], self::DEVICE_TEXT, 'deviceid');
+
+		if (is_string($rows)) {
+			return $rows;
+		}
+
+		$result = [];
+
+		if ($rows && ($select_ports[0] !== 'none' || $select_links[0] !== 'none')) {
+			$links = $reader->linkObjects(null, array_keys($rows));
+			$ports = $select_ports[0] === 'none' ? [] : $reader->portObjects(array_intersect_key($visible, $rows), $links);
+		}
+
+		foreach ($rows as $id => $object) {
+			if ($select_ports[0] !== 'none') {
+				$mine = array_filter($ports, static fn (array $port): bool => $port['deviceid'] === (string) $id);
+				$object['ports'] = self::attach($mine, $select_ports[0], $select_ports[1]);
+			}
+
+			if ($select_links[0] !== 'none') {
+				$mine = array_filter($links, static fn (array $link): bool => in_array((string) $id, $link['_visible_devices'], true));
+				$object['links'] = self::attach($mine, $select_links[0], $select_links[1]);
+			}
+
+			if ($select_keys[0] !== 'none') {
+				$all = $reader->deviceObjects([$id => $visible[$id]])[$id]['_keys'] ?? [];
+				$shown = [];
+
+				foreach ($all as $key) {
+					if (!$reader->keyHidden((string) $key['k'])) {
+						$shown[] = ['key' => (string) $key['k'], 'kind' => (string) $key['kind'], 'first_seen' => (string) (int) $key['first_seen'], 'replaced' => (string) (int) $key['replaced']];
+					}
+				}
+
+				$object['identitykeys'] = $select_keys[0] === 'count' ? (string) count($shown) : array_map(static fn (array $k): array => self::pick($k, $select_keys[1]), $shown);
+			}
+
+			$result[$id] = $object;
+		}
+
+		return CTopologyGetOptions::flag($options['preservekeys']) ? $result : array_values($result);
+	}
+
+	// --- topologyport.get -----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+	public static function ports(array $user_data, array $options) {
+		$options = CTopologyGetOptions::validate($options, ['portids', 'deviceids', 'hostids', 'linkids', 'if_indexes', 'with_links', 'selectDevice', 'selectLink', 'selectItems', 'selectLoad',
+			'selectInterfaces'
+		], 'topologyport.get');
+
+		foreach (['selectItems', 'selectLoad', 'selectInterfaces'] as $name) {
+			if (($options[$name] ?? null) !== null && $options[$name] !== false) {
+				self::notImplemented();
+			}
+		}
+
+		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
+		$portids = self::ids($options, 'portids');
+		$deviceids = self::ids($options, 'deviceids');
+
+		if ($portids !== null) {
+			$deviceids = self::intersect($deviceids, $portids ? self::column('SELECT device_id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionInt('id', $portids), 'device_id') : []);
+		}
+
+		if (($hostids = self::ids($options, 'hostids')) !== null) {
+			$deviceids = self::intersect($deviceids, $hostids ? self::column('SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id WHERE d.type='.zbx_dbstr('device').
+				' AND '.dbConditionInt('h.host_ref', $hostids), 'id') : []);
+		}
+
+		if (($linkids = self::ids($options, 'linkids')) !== null) {
+			$ends = [];
+
+			foreach ($linkids ? $reader->linkObjects($linkids) : [] as $link) {
+				$ends[$link['src_portid']] = true;
+
+				if ($link['dst_portid'] !== '0') {
+					$ends[$link['dst_portid']] = true;
+				}
+			}
+
+			$portids = self::intersect($portids, array_keys($ends));
+			$deviceids = self::intersect($deviceids, $portids ? self::column('SELECT device_id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionInt('id', $portids), 'device_id') : []);
+		}
+
+		if (($deviceids !== null && !$deviceids) || ($portids !== null && !$portids)) {
+			return CTopologyGetOptions::flag($options['countOutput']) ? '0' : [];
+		}
+
+		$visible = $reader->visibleDevices($deviceids);
+		$links = $reader->linkObjects(null, $deviceids === null ? null : array_keys($visible), null);
+		$rows = $reader->portObjects($visible, $links, $portids, $deviceids);
+
+		if (CTopologyGetOptions::flag($options['editable'])) {
+			$rows = array_filter($rows, static fn (array $row): bool => $visible[$row['deviceid']]['editable']);
+		}
+
+		if (($if_indexes = self::ids($options, 'if_indexes')) !== null) {
+			$rows = array_filter($rows, static fn (array $row): bool => in_array($row['if_index'], $if_indexes, true));
+		}
+
+		if (CTopologyGetOptions::flag($options['with_links'] ?? false)) {
+			$rows = array_filter($rows, static fn (array $row): bool => $row['has_link'] === '1');
+		}
+
+		$select_device = self::select($options['selectDevice'] ?? null, self::DEVICE_FIELDS, 'selectDevice');
+		$select_link = self::select($options['selectLink'] ?? null, self::LINK_FIELDS, 'selectLink');
+		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::PORT_FIELDS, [], self::PORT_TEXT, 'portid');
+
+		if (is_string($rows)) {
+			return $rows;
+		}
+
+		$devices = $select_device[0] !== 'none' ? $reader->deviceObjects(array_intersect_key($visible, array_flip(array_unique(array_column($reader->portObjects($visible, $links, array_keys($rows)), 'deviceid'))))) : [];
+		$all_ports = $select_device[0] !== 'none' || $select_link[0] !== 'none' ? $reader->portObjects($visible, $links, array_keys($rows)) : [];
+		$result = [];
+
+		foreach ($rows as $id => $object) {
+			$device_id = $all_ports[(string) $id]['deviceid'] ?? null;
+
+			if ($select_device[0] !== 'none') {
+				$object['device'] = $device_id !== null && isset($devices[$device_id]) ? self::pick($devices[$device_id], $select_device[0] === 'count' ? ['deviceid'] : $select_device[1]) : null;
+			}
+
+			if ($select_link[0] !== 'none') {
+				$object['link'] = null;
+
+				foreach ($links as $link) {
+					if ($link['superseded_at'] === '0' && ((string) $id === $link['src_portid'] || (string) $id === $link['dst_portid'])) {
+						$object['link'] = self::pick($link, $select_link[0] === 'count' ? ['linkid'] : $select_link[1]);
+						break;
+					}
+				}
+			}
+
+			$result[$id] = $object;
+		}
+
+		return CTopologyGetOptions::flag($options['preservekeys']) ? $result : array_values($result);
+	}
+
+	// --- topologylink.get -----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+	public static function links(array $user_data, array $options) {
+		$options = CTopologyGetOptions::validate($options, ['linkids', 'deviceids', 'portids', 'hostids', 'types', 'manual', 'discovered', 'active', 'contradicted', 'selectPorts', 'selectDevices',
+			'selectSeverity', 'selectLoad', 'selectAcknowledgments'
+		], 'topologylink.get');
+
+		foreach (['selectSeverity', 'selectLoad', 'selectAcknowledgments'] as $name) {
+			if (($options[$name] ?? null) !== null && $options[$name] !== false) {
+				self::notImplemented();
+			}
+		}
+
+		if (CTopologyGetOptions::flag($options['contradicted'] ?? false)) {
+			self::notImplemented();
+		}
+
+		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
+		$deviceids = self::ids($options, 'deviceids');
+
+		if (($hostids = self::ids($options, 'hostids')) !== null) {
+			$deviceids = self::intersect($deviceids, $hostids ? self::column('SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id WHERE d.type='.zbx_dbstr('device').
+				' AND '.dbConditionInt('h.host_ref', $hostids), 'id') : []);
+		}
+
+		$linkids = self::ids($options, 'linkids');
+		$portids = self::ids($options, 'portids');
+
+		if (($linkids !== null && !$linkids) || ($deviceids !== null && !$deviceids) || ($portids !== null && !$portids)) {
+			return CTopologyGetOptions::flag($options['countOutput']) ? '0' : [];
+		}
+
+		$rows = $reader->linkObjects($linkids, $deviceids, $portids);
+
+		if (($types = self::ids($options, 'types')) !== null) {
+			$rows = array_filter($rows, static fn (array $row): bool => in_array($row['type'], $types, true));
+		}
+
+		if (CTopologyGetOptions::flag($options['manual'] ?? false)) {
+			$rows = array_filter($rows, static fn (array $row): bool => $row['_manual']);
+		}
+
+		if (CTopologyGetOptions::flag($options['discovered'] ?? false)) {
+			$rows = array_filter($rows, static fn (array $row): bool => !$row['_manual']);
+		}
+
+		if (CTopologyGetOptions::flag($options['active'] ?? false)) {
+			$rows = array_filter($rows, static fn (array $row): bool => $row['superseded_at'] === '0');
+		}
+
+		if (CTopologyGetOptions::flag($options['editable'])) {
+			$visible_all = $reader->visibleDevices(null);
+			$rows = array_filter($rows, static fn (array $row): bool => $row['_manual'] || true);
+			$rows = array_filter($rows, static fn (array $row): bool => ($visible_all[$row['src_deviceid']]['editable'] ?? false) && ($visible_all[$row['dst_deviceid']]['editable'] ?? false));
+		}
+
+		$select_ports = self::select($options['selectPorts'] ?? null, self::PORT_FIELDS, 'selectPorts');
+		$select_devices = self::select($options['selectDevices'] ?? null, self::DEVICE_FIELDS, 'selectDevices');
+		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::LINK_FIELDS, [], self::LINK_TEXT, 'linkid');
+
+		if (is_string($rows)) {
+			return $rows;
+		}
+
+		$device_objects = $port_objects = [];
+
+		if ($rows && ($select_ports[0] !== 'none' || $select_devices[0] !== 'none')) {
+			$ends = [];
+
+			foreach ($rows as $id => $row) {
+				$full = $reader->linkObjects([(string) $id])[(string) $id] ?? null;
+
+				if ($full !== null) {
+					$ends[(string) $id] = $full;
+				}
+			}
+
+			$device_ids = array_unique(array_merge(...array_map(static fn (array $link): array => $link['_visible_devices'], $ends ?: [['_visible_devices' => []]])));
+			$visible = $reader->visibleDevices($device_ids);
+			$device_objects = $reader->deviceObjects($visible);
+			$port_objects = $reader->portObjects($visible, $ends);
+		}
+
+		$result = [];
+
+		foreach ($rows as $id => $object) {
+			$full = $ends[(string) $id] ?? null;
+
+			if ($select_ports[0] !== 'none' && $full !== null) {
+				$src = $port_objects[$full['src_portid']] ?? null;
+				$dst = $full['dst_portid'] !== '0' ? ($port_objects[$full['dst_portid']] ?? null) : null;
+				$object['ports'] = $select_ports[0] === 'count' ? (string) (($src !== null ? 1 : 0) + ($dst !== null ? 1 : 0))
+					: ['src' => $src === null ? null : self::pick($src, $select_ports[1]), 'dst' => $dst === null ? null : self::pick($dst, $select_ports[1])];
+			}
+
+			if ($select_devices[0] !== 'none' && $full !== null) {
+				$src = $device_objects[$full['src_deviceid']] ?? null;
+				$dst = $device_objects[$full['dst_deviceid']] ?? null;
+				$object['devices'] = $select_devices[0] === 'count' ? (string) (($src !== null ? 1 : 0) + ($dst !== null ? 1 : 0))
+					: ['src' => $src === null ? null : self::pick($src, $select_devices[1]), 'dst' => $dst === null ? null : self::pick($dst, $select_devices[1])];
+			}
+
+			$result[$id] = $object;
+		}
+
+		return CTopologyGetOptions::flag($options['preservekeys']) ? $result : array_values($result);
+	}
+}

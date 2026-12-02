@@ -37,7 +37,7 @@ class CTopologyPort extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function get(array $params) {
-		self::notImplemented();
+		return CTopologyGets::ports(self::$userData, $params);
 	}
 
 	/**
