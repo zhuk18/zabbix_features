@@ -39,11 +39,11 @@ class CTopologyRunRow {
 	/**
 	 * Records "run requested" (POST /topo/ingest/run, "accept discovery") with the user name: the run that takes the request records it as `started_by`. The first request of a series keeps its time and its user, so `executor_missing` counts from it.
 	 */
-	public static function request(): int {
+	public static function request(?string $username = null): int {      // task 168: the API gives the name of its user (a call by token has no web session)
 		self::ensure();
 		$now = time();
 		// 2.146 (D44): the frontend's request has the reason `user`; a waiting request of a weaker reason (a server's `timer` or `data`) becomes a `user` request and keeps its time
-		DBexecute(topology_request_statement('user', (string) (CWebUser::$data['username'] ?? ''), $now, static fn (string $value): string => zbx_dbstr($value)));
+		DBexecute(topology_request_statement('user', $username ?? (string) (CWebUser::$data['username'] ?? ''), $now, static fn (string $value): string => zbx_dbstr($value)));
 
 		return (int) (self::row()['requested_at'] ?? $now);
 	}

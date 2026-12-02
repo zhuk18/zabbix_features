@@ -803,7 +803,8 @@ class CTopologyGets {
 	// --- topologyrun.get ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 	/** The run object (API §4.6), not a list (API §5.6); `selectSummary` (the summary of model §6.11) for a Super admin only (access spec §3.10). */
-	public static function run(array $user_data, array $options): array {
+	public static function run(array $user_data, array $options, ?ITopologyExecutor $executor = null): array {
+		$executor ??= new CTopologyCliExecutor();
 		$options = array_merge(['output' => 'extend', 'selectSummary' => null], $options);
 
 		foreach (array_keys($options) as $name) {
@@ -813,11 +814,9 @@ class CTopologyGets {
 		}
 
 		$fields = ['status', 'requested_at', 'started_at', 'finished_at', 'requested_by', 'started_by', 'requested_reason', 'started_reason', 'executor_missing', 'error'];
-		$status = CTopologyRunRow::status();
-		$state = CTopologyRunRow::state();
-		$row = DBfetch(DBselect('SELECT requested_by,started_by FROM topo_run WHERE id=1'), false) ?: ['requested_by' => '', 'started_by' => ''];
+		$run = $executor->getRun();      // the run row through the executor (task 168)
 		$visibility = new CTopologyVisibility($user_data);
-		$names = array_values(array_filter([(string) $row['requested_by'], (string) $status['started_by'] ?? ''], static fn (string $n): bool => $n !== '' && $n !== 'Zabbix server'));
+		$names = array_values(array_filter([(string) $run['requested_by']], static fn (string $n): bool => $n !== '' && $n !== 'Zabbix server'));
 		$ids = [];
 
 		if ($names) {
@@ -837,13 +836,13 @@ class CTopologyGets {
 		}
 
 		$user_id = static fn (string $name): string => $name !== '' && isset($ids[$name]) && ($visibility->isSuper() || isset($seen[$ids[$name]])) ? $ids[$name] : '0';
-		$run_status = $state['status'] === 'running' ? '2' : ($state['requested'] ? '1' : ['idle' => '0', 'done' => '3', 'done with warnings' => '3', 'error' => '4', 'failed' => '4'][(string) $status['status']] ?? '0');
+		$run_status = ['idle' => '0', 'requested' => '1', 'running' => '2', 'done' => '3', 'done with warnings' => '3', 'error' => '4', 'failed' => '4'][(string) $run['status']] ?? '0';
 		$object = [
-			'status' => $run_status, 'requested_at' => (string) (int) $state['requested_at'], 'started_at' => (string) (int) ($status['started_at'] ?? 0), 'finished_at' => (string) (int) ($status['finished_at'] ?? 0),
-			'requested_by' => $state['requested_reason'] === 'user' ? $user_id((string) $row['requested_by']) : '0',
-			'started_by' => ($status['started_reason'] ?? null) === 'user' ? '1' : '0',
-			'requested_reason' => (string) ($state['requested_reason'] ?? ''), 'started_reason' => (string) ($status['started_reason'] ?? ''), 'executor_missing' => $state['executor_missing'] ? '1' : '0',
-			'error' => (string) ($status['error'] ?? '')
+			'status' => $run_status, 'requested_at' => (string) $run['requested_at'], 'started_at' => (string) $run['started_at'], 'finished_at' => (string) $run['finished_at'],
+			'requested_by' => $run['requested_reason'] === 'user' && $run['requested_at'] > 0 ? $user_id((string) $run['requested_by']) : '0',
+			'started_by' => $run['started_reason'] === 'user' ? '1' : '0',
+			'requested_reason' => (string) $run['requested_reason'], 'started_reason' => (string) $run['started_reason'], 'executor_missing' => $run['executor_missing'] ? '1' : '0',
+			'error' => (string) $run['error']
 		];
 
 		if (is_array($options['output'])) {
@@ -861,7 +860,7 @@ class CTopologyGets {
 				self::fail(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
 			}
 
-			$object['summary'] = $status['summary'] ?? null;
+			$object['summary'] = $run['summary'];
 		}
 
 		return $object;
