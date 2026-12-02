@@ -88,8 +88,8 @@ const INGEST_STATUS_FILE = TOPOLOGY_INGEST_RUNTIME_DIR.'/topology-ingest-status.
 // one (started_at has a resolution of one second, so two runs can share it).
 define('INGEST_RUN_ID', bin2hex(random_bytes(6)));
 define('INGEST_STARTED_FLOAT', microtime(true));
-// Who started the run (§12.7): the web user name that the page passes in the environment, else the CLI.
-define('INGEST_STARTED_BY', (string) (getenv('TOPOLOGY_STARTED_BY') ?: 'CLI'));
+// Who started the run (§12.7; 2.149, FR-C V-18): the web user name that the page passes in the environment, else Zabbix server (a run is requested by a user or by Zabbix server; it is not "started by CLI").
+define('INGEST_STARTED_BY', (string) (getenv('TOPOLOGY_STARTED_BY') ?: 'Zabbix server'));
 
 /** The lock connection (a second connection of the run: its UPDATEs are never part of a transaction of the run) and the owner token of the lock this run holds; null: not held. */
 $lock_pdo = null;
@@ -147,9 +147,9 @@ function ingest_stage(string $to): void {
 function write_status(array $status): void {
 	global $lock_pdo, $run_owner, $zabbix_host_filter;
 
-	global $run_started_reason;
+	global $run_started_reason, $run_started_by;
 	$status['run_id'] = INGEST_RUN_ID;
-	$status['started_by'] = INGEST_STARTED_BY;
+	$status['started_by'] = $run_started_by ?? INGEST_STARTED_BY;      // 2.149: the user of a `user` request, else Zabbix server (the status file and the text say what the row says)
 	$status['started_reason'] = $run_started_reason !== '' ? $run_started_reason : null;      // 2.146: the reason of the request that this run took (data, timer, user)
 	// the run row, for the run that holds the lock: the final status also frees the lock
 	$profile_at = microtime(true);
@@ -212,7 +212,7 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	$final = ['status' => $status, 'started_at' => $run_started_at, 'finished_at' => time(), 'summary' => $summary, 'error' => $error];
 	write_status($final);
 	IngestProfile::finish($summary['stats']);
-	$final['started_by'] = INGEST_STARTED_BY;
+	$final['started_by'] = $GLOBALS['run_started_by'] ?? INGEST_STARTED_BY;
 	$final['started_reason'] = $GLOBALS['run_started_reason'] !== '' ? $GLOBALS['run_started_reason'] : null;
 	echo "\n".CTopologyRunSummary::text($final);
 	exit(CTopologyRunSummary::exitCode(CTopologyRunSummary::result($status, $summary)));
@@ -281,7 +281,7 @@ if (isset($options['if-requested']) && !TopologyRunRow::requested($lock_pdo)) {
 }
 $owner_token = (gethostname() ?: 'host').':'.getmypid().':'.INGEST_RUN_ID;
 // A run takes the request it was started for (--if-requested), and a full run takes a waiting request too: it does what the request asks. A partial run does not (it is not the full run).
-// who started the run: the user whose request this run takes, else the caller (the CLI)
+// who started the run: the user whose request this run takes, else Zabbix server (2.149)
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
 // A run scoped with --zabbix-host (an ad-hoc scoping for the lab and the tests; release 1 has no partial run, task 158) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
 $lock_at = microtime(true);

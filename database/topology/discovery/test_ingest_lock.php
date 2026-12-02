@@ -57,7 +57,7 @@ $pdo->exec('UPDATE topo_run SET requested_at = '.(time() - 30).' WHERE id = 1');
 $run = finish(start($dsn, $user, $password, $base.'-cli', [], ['--if-requested']));
 $r = $row();
 check(in_array($run['code'], [0, 3], true) && $r['status'] === 'done' && (int) $r['requested_at'] === 0 && $r['owner'] === '' && (int) $r['finished_at'] > 0, 'a request: the run takes it (cleared), status done, the lock is free again', $r);
-check(is_array(json_decode((string) $r['summary'], true)) && $r['started_by'] === 'CLI' && $r['run_id'] !== '', 'the row has the summary, started_by and the run id');
+check(is_array(json_decode((string) $r['summary'], true)) && $r['started_by'] === 'Zabbix server' && $r['run_id'] !== '', 'the row has the summary, started_by and the run id');
 
 echo "\n=== a full run takes a waiting request, a partial run does not ===\n";
 $pdo->exec('UPDATE topo_run SET requested_at = '.time().' WHERE id = 1');

@@ -143,10 +143,16 @@ reset_all($pdo);
 reporter($pdo, 101, '10.0.0.1', 'a0:00:00:00:00:01', [$lldp(1, 'c0:00:00:00:00:01', 'N1')]);
 $r = run_ingest($dsn, $user, $password);
 check($r['code'] === 0 && $r['status']['status'] === 'done' && ($r['summary']['attention'] ?? null) === [], 'done: exit 0, the list "Needs attention" is empty');
-check(($r['status']['started_by'] ?? null) === 'CLI', 'started_by is CLI for a run from the command line');
-check(str_contains($r['out'], "Run summary\n  status:      done\n") && str_contains($r['out'], 'by CLI') && str_contains($r['out'], 'needs attention: nothing'), 'the CLI prints the run summary as text');
+check(($r['status']['started_by'] ?? null) === 'Zabbix server', 'started_by is Zabbix server for a run that no user asked for (2.149, requirements 1.1 V-18; was: CLI)');
+check(str_contains($r['out'], "Run summary\n  status:      done\n") && str_contains($r['out'], 'by Zabbix server') && str_contains($r['out'], 'needs attention: nothing'), 'the CLI prints the run summary as text');
 $r = run_ingest($dsn, $user, $password, [], [], ['TOPOLOGY_STARTED_BY' => 'alice']);
 check(($r['status']['started_by'] ?? null) === 'alice' && str_contains($r['out'], 'by alice'), 'started_by is the user name that the page passes in the environment');
+// 2.149: the request decides who started the run: a `user` request gives the user name, a `timer` or `data` request gives Zabbix server (nothing gives CLI)
+foreach ([['user', 'alice', 'alice'], ['timer', '', 'Zabbix server'], ['data', '', 'Zabbix server']] as [$reason, $by, $expected]) {
+	$pdo->exec('UPDATE topo_run SET requested_at = '.(time() - 30).", requested_by = '{$by}', requested_reason = '{$reason}' WHERE id = 1");
+	$r = run_ingest($dsn, $user, $password);      // a full run takes a waiting request (§6.1)
+	check(($r['status']['started_by'] ?? null) === $expected && ($r['status']['started_reason'] ?? null) === $reason && str_contains($r['out'], "by {$expected} ({$reason})") && !str_contains($r['out'], 'CLI'), "a {$reason} request: started_by is {$expected}, the text says it", [$r['status']['started_by'] ?? null, $r['status']['started_reason'] ?? null]);
+}
 $status_file = sys_get_temp_dir().'/topology-snapshot-ingest-test/topology-ingest-status.json';
 check(CTopologyRunSummary::result($r['status']['status'], $r['summary']) === 'done', 'the label of the file is done');
 
