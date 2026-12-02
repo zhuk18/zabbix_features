@@ -328,7 +328,7 @@ static char	*zbx_config_listen_ip		= NULL;
 static char	*config_server		= NULL;		/* not used in zabbix_server, required for linking */
 
 static int	config_housekeeping_frequency	= 1;
-static int	config_topology_run_period	= SEC_PER_HOUR;	/* TopologyRunPeriod: the server asks for a topology run this often, 60 s to a week (model 2.146 section 6.1) */
+static int	config_topology_run_period	= SEC_PER_HOUR;	/* TopologyRunPeriod: the server asks for a topology run this often, 300 s to a week (model 2.148 section 6.1) */
 static int	config_max_housekeeper_delete	= 5000;		/* applies for every separate field value */
 static int	config_confsyncer_frequency	= 10;
 
@@ -1039,7 +1039,7 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 		{"HousekeepingFrequency",	&config_housekeeping_frequency,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			24},
 		{"TopologyRunPeriod",		&config_topology_run_period,		ZBX_CFG_TYPE_INT,
-				ZBX_CONF_PARM_OPT,	SEC_PER_MIN,		SEC_PER_WEEK},	/* no 0: data gets old without new snapshots and only a run shows it (task 160, D45) */
+				ZBX_CONF_PARM_OPT,	5 * SEC_PER_MIN,	SEC_PER_WEEK},	/* no 0: data gets old without new snapshots and only a run shows it (D45); the lowest is the minimum interval of data requests, 300 s (task 161, D46) */
 		{"MaxHousekeeperDelete",	&config_max_housekeeper_delete,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000000},
 		{"TmpDir",			&zbx_config_tmpdir,			ZBX_CFG_TYPE_STRING,

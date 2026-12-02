@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Task 159 parts 2 and 3 (model 2.146 §6.1 "Requests and the executor"; D44): the server asks for a run. On the lab, with the server built from the tree and started with a short TopologyRunPeriod
-(60 s in the check below; the default is 3600), through the API of Zabbix (ZBX_TOKEN), `zabbix_sender` and the table `topo_run` only:
+(300 s in the check below; the default is 3600), through the API of Zabbix (ZBX_TOKEN), `zabbix_sender` and the table `topo_run` only:
   1. a new snapshot (a trapper rule with its first value) sets the request with the reason `data`;
   2. the same rows again (a later clock, the same rows_hash) set nothing (§5.5 rule 5);
   3. other rows set `data` again;
   4. a change of the topology type of the rule deletes the snapshot (§5.5 rule 6): the frontend's API code sets `data` (the server does not write that one);
   5. the timer: a request that waits with the reason `data` becomes `timer` within one period, its time stays (a stronger reason replaces a weaker one), and with no request one is made.
-The check makes a host RUNREQ-CHECK with one rule and removes it in a `finally`; the run row is put back as it was. Needs ZBX_TOKEN, bin/zabbix_sender and the server with TopologyRunPeriod=60.
+The check makes a host RUNREQ-CHECK with one rule and removes it in a `finally`; the run row is put back as it was. Needs ZBX_TOKEN, bin/zabbix_sender and the server with TopologyRunPeriod=300.
 Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time, urllib.request
 
@@ -17,7 +17,7 @@ URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 HERE = os.path.dirname(os.path.abspath(__file__))
 SENDER = os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender')
 HOST, KEY = 'RUNREQ-CHECK', 'runreq.check'
-PERIOD = int(os.environ.get('TOPOLOGY_RUN_PERIOD', '60'))
+PERIOD = int(os.environ.get('TOPOLOGY_RUN_PERIOD', '300'))
 failed = 0
 
 
