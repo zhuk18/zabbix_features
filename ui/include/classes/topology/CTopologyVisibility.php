@@ -173,7 +173,7 @@ class CTopologyVisibility {
 			return $devices;
 		}
 
-		$evidence = $this->evidence(array_keys($devices));
+		$evidence = $this->evidence($device_ids);      // null: every Device, with no list of ids in the queries
 		$all_hosts = [];
 
 		foreach ($devices as $id => $device) {
@@ -222,24 +222,38 @@ class CTopologyVisibility {
 	 *
 	 * @return array  deviceid => [hostid => true]
 	 */
-	public function evidence(array $device_ids): array {
-		$ids = array_values(array_unique(array_map('strval', $device_ids)));
+	public function evidence(?array $device_ids): array {
+		if ($device_ids === null) {
+			$ids = null;
+		}
+		else {
+			$ids = array_values(array_unique(array_map('strval', $device_ids)));
 
-		return $ids ? $this->addManualGroups($this->evidenceBase($ids)) : [];
+			if (!$ids) {
+				return [];
+			}
+		}
+
+		return $this->addManualGroups($this->evidenceBase($ids));
+	}
+
+	/** SQL: the column is in the list of ids; no condition for null (every Device: a list of 14 000 ids is a query of its own that the frontend keeps in memory). */
+	private static function in(string $column, ?array $ids): string {
+		return $ids === null ? '1=1' : dbConditionInt($column, $ids);
 	}
 
 	/** The hosts that report on the Devices (they are the "reporter" of a side value): the host that the Device represents and the host of every observation that is made on a port of the Device. */
-	public function reportersOf(array $device_ids): array {
-		$device_ids = array_values(array_unique(array_map('strval', $device_ids)));
+	public function reportersOf(?array $device_ids): array {
+		$device_ids = $device_ids === null ? null : array_values(array_unique(array_map('strval', $device_ids)));
 		$result = [];
 
-		if (!$device_ids) {
+		if ($device_ids !== null && !$device_ids) {
 			return $result;
 		}
 
 		$result_set = DBselect(
 			'SELECT d.id,h.host_ref FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id'.
-			' WHERE d.type='.zbx_dbstr('device').' AND h.type='.zbx_dbstr('host').' AND '.dbConditionInt('d.id', $device_ids)
+			' WHERE d.type='.zbx_dbstr('device').' AND h.type='.zbx_dbstr('host').' AND '.self::in('d.id', $device_ids)
 		);
 
 		while ($row = DBfetch($result_set)) {
@@ -248,7 +262,7 @@ class CTopologyVisibility {
 
 		$result_set = DBselect(
 			'SELECT DISTINCT p.device_id,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid JOIN topo_nodes p ON p.id=o.local_port_id'.
-			' WHERE '.dbConditionInt('p.device_id', $device_ids)
+			' WHERE '.self::in('p.device_id', $device_ids)
 		);
 
 		while ($row = DBfetch($result_set)) {
@@ -261,12 +275,15 @@ class CTopologyVisibility {
 	/** Access spec §3.2 (0.13): the manual Devices joined by manual links share the evidence hosts of the discovered Devices that the group is joined to by a manual link. */
 	private function addManualGroups(array $ev): array {
 		$manual = [];
-		$result_set = DBselect('SELECT d.id FROM topo_nodes d WHERE d.type='.zbx_dbstr('device').' AND '.dbConditionInt('d.id', array_keys($ev)).' AND '.
-			TopologyJson::text('d.attrs', '$.source').'='.zbx_dbstr('manual')
-		);
+		$all_manual = [];
+		$result_set = DBselect('SELECT d.id FROM topo_nodes d WHERE d.type='.zbx_dbstr('device').' AND '.TopologyJson::text('d.attrs', '$.source').'='.zbx_dbstr('manual'));
 
 		while ($row = DBfetch($result_set)) {
-			$manual[(string) $row['id']] = true;
+			$all_manual[(string) $row['id']] = true;
+
+			if (isset($ev[(string) $row['id']])) {
+				$manual[(string) $row['id']] = true;
+			}
 		}
 
 		if (!$manual) {
@@ -285,13 +302,6 @@ class CTopologyVisibility {
 			if ($row['d1'] !== null && $row['d2'] !== null) {
 				$edges[] = [(string) $row['d1'], (string) $row['d2']];
 			}
-		}
-
-		$all_manual = $manual;
-		$result_set = DBselect('SELECT d.id FROM topo_nodes d WHERE d.type='.zbx_dbstr('device').' AND '.TopologyJson::text('d.attrs', '$.source').'='.zbx_dbstr('manual'));
-
-		while ($row = DBfetch($result_set)) {
-			$all_manual[(string) $row['id']] = true;
 		}
 
 		// components of the manual Devices joined by manual links, and the discovered Devices that they touch
@@ -355,28 +365,42 @@ class CTopologyVisibility {
 		return $this->evidenceBase(array_map('strval', $device_ids));
 	}
 
-	private function evidenceBase(array $ids): array {
-		$ev = array_fill_keys($ids, []);
+	private function evidenceBase(?array $ids): array {
+		if ($ids === null) {
+			$ids_all = [];
+			$result_set = DBselect('SELECT d.id FROM topo_nodes d WHERE d.type='.zbx_dbstr('device'));
+
+			while ($row = DBfetch($result_set)) {
+				$ids_all[] = (string) $row['id'];
+			}
+
+			$ev = array_fill_keys($ids_all, []);
+		}
+		else {
+			$ev = array_fill_keys($ids, []);
+		}
+
 		$result_set = DBselect(
 			'SELECT d.id,h.host_ref FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id'.
-			' WHERE d.type='.zbx_dbstr('device').' AND h.type='.zbx_dbstr('host').' AND '.dbConditionInt('d.id', $ids)
+			' WHERE d.type='.zbx_dbstr('device').' AND h.type='.zbx_dbstr('host').' AND '.self::in('d.id', $ids)
 		);
 
 		while ($row = DBfetch($result_set)) {
 			$ev[(string) $row['id']][(string) $row['host_ref']] = true;
 		}
 
-		$result_set = DBselect('SELECT DISTINCT o.device_id,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE '.dbConditionInt('o.device_id', $ids));
+		$result_set = DBselect('SELECT DISTINCT o.device_id,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE '.self::in('o.device_id', $ids));
 
 		while ($row = DBfetch($result_set)) {
 			$ev[(string) $row['device_id']][(string) $row['hostid']] = true;
 		}
 
+		$end_sql = 'CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END';
 		$result_set = DBselect(
-			'SELECT e.attrs,sp.device_id AS d1,CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END AS d2'.
+			'SELECT e.attrs,sp.device_id AS d1,'.$end_sql.' AS d2'.
 			' FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id LEFT JOIN topo_nodes dp ON dp.id=e.dst_id'.
-			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND ('.dbConditionInt('sp.device_id', $ids).
-			' OR '.dbConditionInt('CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END', $ids).')'
+			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')'.
+			($ids === null ? '' : ' AND ('.dbConditionInt('sp.device_id', $ids).' OR '.dbConditionInt($end_sql, $ids).')')
 		);
 		$links = [];
 
@@ -388,13 +412,20 @@ class CTopologyVisibility {
 			}
 		}
 
-		$ends = [];
+		$reporters = null;
 
-		foreach ($links as [$d1, $d2]) {
-			$ends[$d1] = $ends[$d2] = true;
+		if ($ids === null) {
+			$reporters = $this->reportersOf(null);
 		}
+		else {
+			$ends = [];
 
-		$reporters = $this->reportersOf(array_keys($ends));
+			foreach ($links as [$d1, $d2]) {
+				$ends[$d1] = $ends[$d2] = true;
+			}
+
+			$reporters = $this->reportersOf(array_keys($ends));
+		}
 
 		foreach ($links as [$d1, $d2, $src, $dst]) {
 			if ($src && isset($ev[$d2])) {

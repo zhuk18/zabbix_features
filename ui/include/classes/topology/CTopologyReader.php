@@ -54,17 +54,37 @@ class CTopologyReader {
 			$nodes[(string) $row['id']] = $row + ['attrs_decoded' => json_decode((string) $row['attrs'], true) ?: []];
 		}
 
-		$keys = $ports = [];
-		$result_set = DBselect('SELECT device_id,`key` AS k,kind,first_seen,replaced FROM topo_identity_keys WHERE '.dbConditionInt('device_id', $ids));
+		$keys = [];
+		$result_set = DBselect('SELECT device_id,`key` AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionInt('device_id', $ids));
 
 		while ($row = DBfetch($result_set)) {
-			$keys[(string) $row['device_id']][] = $row;
+			$keys[(string) $row['device_id']][] = $row['k'];
 		}
 
-		$result_set = DBselect('SELECT p.device_id,p.attrs FROM topo_nodes p WHERE p.type='.zbx_dbstr('port').' AND '.dbConditionInt('p.device_id', $ids));
+		// the natural key of a Device with no key: `port:<reporter hostid>:<port name key>:<name key>` from its scope ports (CTopologyPrototype::deviceNaturalKey)
+		$scope = $ports = [];
 
-		while ($row = DBfetch($result_set)) {
-			$ports[(string) $row['device_id']][] = json_decode((string) $row['attrs'], true) ?: [];
+		foreach ($nodes as $id => $node) {
+			if (!isset($keys[$id])) {
+				foreach (CTopologyAddress::scopePorts($node['attrs_decoded']) as $port_id) {
+					$scope[(string) $port_id][] = $id;
+				}
+			}
+		}
+
+		if ($scope) {
+			$result_set = DBselect(
+				'SELECT p.id,p.attrs,h.host_ref FROM topo_nodes p JOIN topo_nodes d ON d.id=p.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id AND h.type='.zbx_dbstr('host').
+				' WHERE p.type='.zbx_dbstr('port').' AND '.dbConditionInt('p.id', array_keys($scope))
+			);
+
+			while ($row = DBfetch($result_set)) {
+				$port_attrs = json_decode((string) $row['attrs'], true) ?: [];
+
+				foreach ($scope[(string) $row['id']] ?? [] as $device_id) {
+					$ports[$device_id][] = ['hostid' => (int) $row['host_ref'], 'name' => (string) ($port_attrs['name'] ?? '')];
+				}
+			}
 		}
 
 		// observations: the capabilities of every Device (the class), and the values of a Device whose host the user can't read, from the readable reporters only (§3.12)
@@ -184,8 +204,7 @@ class CTopologyReader {
 				'updated_at' => $manual ? (string) (int) ($attrs['updated_at'] ?? 0) : '0',
 				'_addresses' => array_keys($addresses),
 				'_editable' => $device['editable'],
-				'_host_visible' => $host_visible,
-				'_keys' => $keys[$id] ?? []
+				'_host_visible' => $host_visible
 			];
 		}
 
@@ -196,11 +215,29 @@ class CTopologyReader {
 	 * The natural key of §6.7.8 (the strongest identity key, else the `port:` key), `""` when it names a host that the user can't read, or a proxy or a proxy group (API §7.1: a key that
 	 * names such an object is given only to a Super admin or to a user who can read it; the proxies are not checked: only a Super admin gets such a key).
 	 */
-	private function naturalKey(array $key_rows, array $attrs, array $ports): string {
-		$names = array_column($key_rows, 'k');
+	private function naturalKey(array $names, array $attrs, array $ports): string {
 		$key = CTopologyDecisionRules::naturalKey(array_map('strval', $names), $attrs, $ports);
 
 		return $key === null || $this->keyHidden($key) ? '' : $key;
+	}
+
+	/** The identity keys of API §5.1 `selectIdentityKeys` of the Devices: deviceid => [{k, kind, first_seen, replaced}], without the keys that API §7.1 hides. */
+	public function deviceKeys(array $device_ids): array {
+		$result = [];
+
+		if (!$device_ids) {
+			return $result;
+		}
+
+		$result_set = DBselect('SELECT device_id,`key` AS k,kind,first_seen,replaced FROM topo_identity_keys WHERE '.dbConditionInt('device_id', array_map('strval', $device_ids)));
+
+		while ($row = DBfetch($result_set)) {
+			if (!$this->keyHidden((string) $row['k'])) {
+				$result[(string) $row['device_id']][] = $row;
+			}
+		}
+
+		return $result;
 	}
 
 	/** Is the key one that names a host, proxy or proxy group that the user can't read (API §7.1). */
@@ -299,12 +336,12 @@ class CTopologyReader {
 			$ends[(string) $row['d2']] = true;
 		}
 
-		$visible = $visible_devices ?? $this->visibility->devices(array_keys($ends));
+		$visible = $visible_devices ?? $this->visibility->devices(count($ends) > 1000 ? null : array_keys($ends));
 		$super = $this->visibility->isSuper();
 		$readable_reporters = [];
 
 		if (!$super) {
-			$reporters = $this->visibility->reportersOf(array_keys($ends));
+			$reporters = $this->visibility->reportersOf(count($ends) > 1000 ? null : array_keys($ends));
 			$all_hosts = [];
 
 			foreach ($reporters as $set) {
@@ -415,11 +452,18 @@ class CTopologyReader {
 
 		$where = $port_ids === null ? '' : ' AND '.dbConditionInt('p.id', array_map('strval', $port_ids));
 		$result = [];
-		$result_set = DBselect('SELECT p.id,p.device_id,p.lag_id,p.attrs FROM topo_nodes p WHERE p.type='.zbx_dbstr('port').' AND '.dbConditionInt('p.device_id', $ids).$where);
+		$in_sql = count($ids) > 1000 ? '1=1' : dbConditionInt('p.device_id', $ids);      // a long list of ids is a query that the frontend keeps in memory: filtered here instead
+		$wanted = count($ids) > 1000 ? array_flip($ids) : null;
+		$result_set = DBselect('SELECT p.id,p.device_id,p.lag_id,p.attrs FROM topo_nodes p WHERE p.type='.zbx_dbstr('port').' AND '.$in_sql.$where);
 
 		while ($row = DBfetch($result_set)) {
 			$device_id = (string) $row['device_id'];
 			$id = (string) $row['id'];
+
+			if ($wanted !== null && !isset($wanted[$device_id])) {
+				continue;
+			}
+
 			$device = $visible[$device_id];
 			$restricted = !$this->visibility->isSuper() && !$device['host_readable'] && !$device['manual'];
 

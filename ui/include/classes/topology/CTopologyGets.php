@@ -172,10 +172,17 @@ class CTopologyGets {
 			$visible = array_filter($visible, static fn (array $device, $id): bool => (bool) array_intersect_key($evidence[(string) $id] ?? [], $readable), ARRAY_FILTER_USE_BOTH);
 		}
 
-		$rows = $reader->deviceObjects($visible);
+		// in chunks: the objects of 14 000 Devices with their observations do not fit in the memory of a frontend request (128 MB); the rows that stay are small
+		$rows = [];
 
-		if (CTopologyGetOptions::flag($options['editable'])) {
-			$rows = array_filter($rows, static fn (array $row): bool => $row['_editable']);
+		foreach (array_chunk($visible, 1500, true) as $chunk) {
+			foreach ($reader->deviceObjects($chunk) as $id => $row) {
+				if (CTopologyGetOptions::flag($options['editable']) && !$row['_editable']) {
+					continue;
+				}
+
+				$rows[$id] = $row;
+			}
 		}
 
 		if (($natural_keys = $options['natural_keys'] ?? null) !== null) {
@@ -193,31 +200,40 @@ class CTopologyGets {
 		}
 
 		$result = [];
+		$keys_of = $select_keys[0] !== 'none' ? $reader->deviceKeys(array_keys($rows)) : [];
 
 		if ($rows && ($select_ports[0] !== 'none' || $select_links[0] !== 'none')) {
-			$links = $reader->linkObjects(null, array_keys($rows));
+			// the visible Devices are known: no second derivation of the evidence, and no list of 14 000 ids in the query
+			$links = $reader->linkObjects(null, count($rows) > 1000 ? null : array_keys($rows), null, $ids === null && $groupids === null && $neighbors_of === null ? $visible : null);
 			$ports = $select_ports[0] === 'none' ? [] : $reader->portObjects(array_intersect_key($visible, $rows), $links);
+		}
+
+		$ports_of = $links_of = [];      // grouped once: a filter of all the Ports for each Device is quadratic
+
+		foreach ($ports ?? [] as $port) {
+			$ports_of[$port['deviceid']][] = $port;
+		}
+
+		foreach ($links ?? [] as $link) {
+			foreach (array_unique($link['_visible_devices']) as $end) {
+				$links_of[$end][] = $link;
+			}
 		}
 
 		foreach ($rows as $id => $object) {
 			if ($select_ports[0] !== 'none') {
-				$mine = array_filter($ports, static fn (array $port): bool => $port['deviceid'] === (string) $id);
-				$object['ports'] = self::attach($mine, $select_ports[0], $select_ports[1]);
+				$object['ports'] = self::attach($ports_of[(string) $id] ?? [], $select_ports[0], $select_ports[1]);
 			}
 
 			if ($select_links[0] !== 'none') {
-				$mine = array_filter($links, static fn (array $link): bool => in_array((string) $id, $link['_visible_devices'], true));
-				$object['links'] = self::attach($mine, $select_links[0], $select_links[1]);
+				$object['links'] = self::attach($links_of[(string) $id] ?? [], $select_links[0], $select_links[1]);
 			}
 
 			if ($select_keys[0] !== 'none') {
-				$all = $reader->deviceObjects([$id => $visible[$id]])[$id]['_keys'] ?? [];
 				$shown = [];
 
-				foreach ($all as $key) {
-					if (!$reader->keyHidden((string) $key['k'])) {
-						$shown[] = ['key' => (string) $key['k'], 'kind' => (string) $key['kind'], 'first_seen' => (string) (int) $key['first_seen'], 'replaced' => (string) (int) $key['replaced']];
-					}
+				foreach ($keys_of[(string) $id] ?? [] as $key) {
+					$shown[] = ['key' => (string) $key['k'], 'kind' => (string) $key['kind'], 'first_seen' => (string) (int) $key['first_seen'], 'replaced' => (string) (int) $key['replaced']];
 				}
 
 				$object['identitykeys'] = $select_keys[0] === 'count' ? (string) count($shown) : array_map(static fn (array $k): array => self::pick($k, $select_keys[1]), $shown);
@@ -301,6 +317,16 @@ class CTopologyGets {
 		$devices = $select_device[0] !== 'none' ? $reader->deviceObjects(array_intersect_key($visible, array_flip(array_unique(array_column($reader->portObjects($visible, $links, array_keys($rows)), 'deviceid'))))) : [];
 		$all_ports = $select_device[0] !== 'none' || $select_link[0] !== 'none' ? $reader->portObjects($visible, $links, array_keys($rows)) : [];
 		$result = [];
+		$link_of_port = [];      // the active link of each Port, indexed once
+
+		if ($select_link[0] !== 'none') {
+			foreach ($links as $link) {
+				if ($link['superseded_at'] === '0') {
+					$link_of_port[$link['src_portid']] ??= $link;
+					$link_of_port[$link['dst_portid']] ??= $link;
+				}
+			}
+		}
 
 		foreach ($rows as $id => $object) {
 			$device_id = $all_ports[(string) $id]['deviceid'] ?? null;
@@ -310,14 +336,8 @@ class CTopologyGets {
 			}
 
 			if ($select_link[0] !== 'none') {
-				$object['link'] = null;
-
-				foreach ($links as $link) {
-					if ($link['superseded_at'] === '0' && ((string) $id === $link['src_portid'] || (string) $id === $link['dst_portid'])) {
-						$object['link'] = self::pick($link, $select_link[0] === 'count' ? ['linkid'] : $select_link[1]);
-						break;
-					}
-				}
+				$linked = $link_of_port[(string) $id] ?? null;
+				$object['link'] = $linked === null ? null : self::pick($linked, $select_link[0] === 'count' ? ['linkid'] : $select_link[1]);
 			}
 
 			$result[$id] = $object;
