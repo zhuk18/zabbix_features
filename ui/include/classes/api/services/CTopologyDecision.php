@@ -33,6 +33,6 @@ class CTopologyDecision extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function get(array $params) {
-		self::notImplemented();
+		return CTopologyGets::decisions(self::$userData, $params);
 	}
 }

@@ -494,6 +494,7 @@ class CTopologyReader {
 				}
 			}
 
+			$links[$id]['_open_shadows'] = array_values(array_map(static fn (array $shadow): string => (string) $shadow['observation_id'], array_filter($counted, static fn (array $shadow): bool => !$shadow['acknowledged'])));
 			$links[$id]['contradiction'] = !$counted ? '0' : (array_filter($counted, static fn (array $shadow): bool => !$shadow['acknowledged']) ? '1' : '2');
 			$links[$id]['_hidden_neighbors'] = array_values(array_map(static fn (array $shadow): array => ['deviceid' => (string) $shadow['hidden_device_id'],
 				'observationid' => (string) $shadow['observation_id'], 'acknowledged' => $shadow['acknowledged'] ? '1' : '0'

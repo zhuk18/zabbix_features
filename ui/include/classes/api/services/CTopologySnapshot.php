@@ -34,6 +34,6 @@ class CTopologySnapshot extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function get(array $params) {
-		self::notImplemented();
+		return CTopologyGets::snapshots(self::$userData, $params);
 	}
 }

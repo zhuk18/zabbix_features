@@ -34,7 +34,7 @@ class CTopologyRun extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function get(array $params) {
-		self::notImplemented();
+		return CTopologyGets::run(self::$userData, $params);
 	}
 
 	/**

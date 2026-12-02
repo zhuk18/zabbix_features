@@ -141,8 +141,8 @@ try:
             ok, text = api.try_call(method, [] if not method.endswith('.get') else {}, token=user['token'])
             want = expected(user, method)
             denied = (not ok) and 'No permissions to call' in text
-            # task 165: the three gets (device, port, link) answer now; every other method still fails with "Not implemented." after the access check
-            answers = method in ('topologydevice.get', 'topologyport.get', 'topologylink.get')
+            # tasks 165 and 166: every get answers now; every other method still fails with "Not implemented." after the access check
+            answers = method.endswith('.get')
             passed = ok if answers else ((not ok) and 'Not implemented.' in text)
             counted += 1
             if want == 'deny':

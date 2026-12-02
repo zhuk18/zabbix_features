@@ -28,6 +28,15 @@ class CTopologyGets {
 	public const LINK_FIELDS = ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid', 'src_deviceid', 'discovered_via', 'far_port_reason', 'far_port_hint', 'last_seen', 'last_seen_src',
 		'last_seen_dst', 'last_seen_port', 'superseded_at', 'stale', 'contradiction', 'ports_differ', 'created_at', 'created_by'
 	];
+	public const OBSERVATION_FIELDS = ['observationid', 'hostid', 'unit', 'itemid', 'local_port_ref', 'local_portid', 'remote_key', 'remote', 'source', 'outcome', 'deviceid', 'linkid', 'link_precision',
+		'far_port_reason', 'precision_lower', 'first_seen', 'last_seen'
+	];
+	public const OBSERVATION_TEXT = ['observationid', 'hostid', 'itemid', 'local_port_ref', 'local_portid', 'remote_key', 'source', 'outcome', 'deviceid', 'linkid'];
+	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7'];
+	public const SNAPSHOT_FIELDS = ['itemid', 'hostid', 'unit', 'topology_type', 'clock', 'rows_valid', 'state', 'allowed_age', 'ignored_clock', 'ignored_reason'];
+	public const SNAPSHOT_STATES = ['fresh' => '0', 'old' => '1', 'not_used' => '2', 'none' => '3'];
+	public const DECISION_FIELDS = ['decisionid', 'kind', 'key_a', 'key_b', 'keys_b', 'hostid', 'proxyid', 'created_at', 'created_by'];
+	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3'];
 	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid', 'type'];
 
 	private static function notImplemented(): void {
@@ -554,5 +563,391 @@ class CTopologyGets {
 		}
 
 		return CTopologyGetOptions::flag($options['preservekeys']) ? $result : array_values($result);
+	}
+	// --- topologyobservation.get ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+	public static function observations(array $user_data, array $options) {
+		$options = CTopologyGetOptions::validate($options, ['observationids', 'hostids', 'itemids', 'deviceids', 'linkids', 'portids', 'outcomes', 'contradicted', 'precision', 'selectDevice', 'selectLink',
+			'selectLocalPort'
+		], 'topologyobservation.get');
+		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
+		$visibility = $reader->visibility();
+		$where = [];
+
+		foreach (['observationids' => 'o.id', 'hostids' => 'i.hostid', 'itemids' => 'o.itemid', 'deviceids' => 'o.device_id', 'portids' => 'o.local_port_id'] as $name => $column) {
+			if (($list = self::ids($options, $name)) !== null) {
+				if (!$list) {
+					return CTopologyGetOptions::flag($options['countOutput']) ? '0' : [];
+				}
+
+				$where[] = dbConditionInt($column, $list);
+			}
+		}
+
+		if (($linkids = self::ids($options, 'linkids')) !== null) {
+			$where[] = $linkids ? dbConditionInt('o.edge_id', $linkids) : '1=0';
+		}
+
+		if (($outcomes = self::ids($options, 'outcomes')) !== null) {
+			$names = array_keys(array_filter(self::OBSERVATION_OUTCOMES, static fn (string $number): bool => in_array($number, $outcomes, true)));
+			$where[] = $names ? dbConditionString('o.outcome', $names) : '1=0';
+		}
+
+		if (CTopologyGetOptions::flag($options['contradicted'] ?? false)) {
+			$where[] = 'o.outcome='.zbx_dbstr('shadowed');
+		}
+
+		if (($precision = $options['precision'] ?? null) !== null) {
+			$where[] = dbConditionString('o.link_precision', array_map(static fn ($p): string => (string) $p === '1' ? 'port' : 'device', (array) $precision));
+		}
+
+		// only the observations of a rule that still has a usable snapshot (model §7.3 read side), of a reporter that the user can read
+		$rows = [];
+		$result_set = DBselect(
+			'SELECT o.id,o.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,o.precision_lower,o.first_seen,o.last_seen,'.
+				'i.hostid,port.device_id AS local_device'.
+			' FROM topo_observations o'.
+			' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
+			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type=i.topology_type'.
+			' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
+			' LEFT JOIN topo_nodes port ON port.id=o.local_port_id'.
+			' WHERE '.$visibility->readableHostSql('i.hostid').($where ? ' AND '.implode(' AND ', $where) : '').' ORDER BY o.id'
+		);
+
+		while ($row = DBfetch($result_set, false)) {
+			$rows[(string) $row['id']] = $row;
+		}
+
+		// the rows name a reporter (read), the reporter's Port and Device, the Device that the claim resolved to and the link of the verdict: every one must be visible (access spec §3.8, §3.10)
+		$visible = [];
+		$links = [];
+
+		if (!$visibility->isSuper() && $rows) {
+			$device_ids = [];
+			$edge_ids = [];
+
+			foreach ($rows as $row) {
+				foreach (['local_device', 'device_id'] as $field) {
+					if ($row[$field] !== null) {
+						$device_ids[(string) $row[$field]] = true;
+					}
+				}
+
+				if ($row['edge_id'] !== null) {
+					$edge_ids[(string) $row['edge_id']] = true;
+				}
+			}
+
+			$visible = $reader->visibleDevices(count($device_ids) > 1000 ? null : array_keys($device_ids));
+			$links = $edge_ids ? $reader->linkObjects(count($edge_ids) > 1000 ? null : array_keys($edge_ids), null, null, $visible) : [];
+		}
+
+		$open_shadows = [];
+
+		if (CTopologyGetOptions::flag($options['contradicted'] ?? false)) {
+			foreach ($reader->linkObjects(null) as $link) {
+				foreach ($link['_open_shadows'] ?? [] as $observation_id) {
+					$open_shadows[(string) $observation_id] = true;
+				}
+			}
+		}
+
+		$objects = [];
+
+		foreach ($rows as $id => $row) {
+			if (!$visibility->isSuper()) {
+				if (($row['local_device'] !== null && !isset($visible[(string) $row['local_device']])) || ($row['device_id'] !== null && !isset($visible[(string) $row['device_id']]))
+						|| ($row['edge_id'] !== null && !isset($links[(string) $row['edge_id']]))) {
+					continue;
+				}
+			}
+
+			if (CTopologyGetOptions::flag($options['contradicted'] ?? false) && !isset($open_shadows[(string) $id])) {
+				continue;
+			}
+
+			$remote = json_decode((string) $row['remote_attrs'], true) ?: [];
+			$addresses = [];
+
+			foreach (is_string($remote['rem_man_addrs'] ?? null) ? CTopologyAddress::decodeEntries($remote['rem_man_addrs']) : [] as $entry) {
+				$addresses[] = (string) $entry['address'];
+			}
+
+			if (is_string($remote['rem_mgmt_ip'] ?? null) && $remote['rem_mgmt_ip'] !== '' && !in_array($remote['rem_mgmt_ip'], $addresses, true)) {
+				$addresses[] = (string) $remote['rem_mgmt_ip'];
+			}
+
+			$key = (string) $row['remote_key'];
+			$objects[(string) $id] = [
+				'observationid' => (string) $id, 'hostid' => (string) $row['hostid'], 'unit' => '', 'itemid' => (string) $row['itemid'], 'local_port_ref' => (string) $row['local_port_ref'],
+				'local_portid' => $row['local_port_id'] === null ? '0' : (string) $row['local_port_id'], 'remote_key' => $reader->keyHidden($key) ? '' : $key,
+				'remote' => ['chassis_id' => (string) ($remote['rem_chassis'] ?? ''), 'chassis_subtype' => (string) ($remote['rem_chassis_type'] ?? ''), 'port_id' => (string) ($remote['rem_port'] ?? ''),
+					'port_subtype' => (string) ($remote['rem_port_type'] ?? ''), 'port_desc' => (string) ($remote['rem_port_desc'] ?? ''), 'sysname' => (string) ($remote['rem_sysname'] ?? ''),
+					'sysdesc' => (string) ($remote['rem_sysdesc'] ?? ''), 'mgmt_addresses' => $addresses, 'capabilities' => CTopologyDeviceClass::bitsOf(is_string($remote['rem_sys_cap'] ?? null) ? $remote['rem_sys_cap'] : null)
+				],
+				'source' => (string) ($remote['source'] ?? ''), 'outcome' => self::OBSERVATION_OUTCOMES[(string) $row['outcome']] ?? '0',
+				'deviceid' => $row['device_id'] === null ? '0' : (string) $row['device_id'], 'linkid' => $row['edge_id'] === null ? '0' : (string) $row['edge_id'],
+				'link_precision' => $row['link_precision'] === 'port' ? '1' : ($row['link_precision'] === 'device' ? '2' : '0'),
+				'far_port_reason' => ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6'][(string) $row['far_port_reason']] ?? '0',
+				'precision_lower' => (string) (int) $row['precision_lower'], 'first_seen' => (string) (int) $row['first_seen'], 'last_seen' => (string) (int) $row['last_seen'],
+				'_device' => $row['device_id'] === null ? null : (string) $row['device_id'], '_link' => $row['edge_id'] === null ? null : (string) $row['edge_id'], '_port' => $row['local_port_id'] === null ? null : (string) $row['local_port_id']
+			];
+		}
+
+		if (CTopologyGetOptions::flag($options['editable'])) {
+			$objects = [];      // observations are evidence, not objects that a user changes (API §7.2)
+		}
+
+		$full = $objects;
+		$select_device = self::select($options['selectDevice'] ?? null, self::DEVICE_FIELDS, 'selectDevice');
+		$select_link = self::select($options['selectLink'] ?? null, self::LINK_FIELDS, 'selectLink');
+		$select_port = self::select($options['selectLocalPort'] ?? null, self::PORT_FIELDS, 'selectLocalPort');
+		$objects = CTopologyGetOptions::apply($objects, array_merge($options, ['preservekeys' => true]), self::OBSERVATION_FIELDS, [], self::OBSERVATION_TEXT, 'observationid');
+
+		if (is_string($objects)) {
+			return $objects;
+		}
+
+		$dev_objects = $link_objects = $port_objects = [];
+
+		if ($objects && $select_device[0] !== 'none') {
+			$ids = array_filter(array_unique(array_column(array_intersect_key($full, $objects), '_device')));
+			$vis = $ids ? $reader->visibleDevices($ids) : [];
+			$dev_objects = $reader->deviceObjects($vis);
+		}
+
+		if ($objects && $select_link[0] !== 'none') {
+			$ids = array_filter(array_unique(array_column(array_intersect_key($full, $objects), '_link')));
+			$link_objects = $ids ? $reader->linkObjects($ids) : [];
+		}
+
+		if ($objects && $select_port[0] !== 'none') {
+			$port_ids = array_filter(array_unique(array_column(array_intersect_key($full, $objects), '_port')));
+			$dev_of = $port_ids ? self::column('SELECT device_id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionInt('id', $port_ids), 'device_id') : [];
+			$vis = $dev_of ? $reader->visibleDevices($dev_of) : [];
+			$port_objects = $reader->portObjects($vis, $reader->linkObjects(null, array_keys($vis), null, $vis), $port_ids);
+		}
+
+		$result = [];
+
+		foreach ($objects as $id => $object) {
+			if ($select_device[0] !== 'none') {
+				$d = $dev_objects[(string) ($full[(string) $id]['_device'] ?? '')] ?? null;
+				$object['device'] = $d === null ? null : self::pick($d, $select_device[0] === 'count' ? ['deviceid'] : $select_device[1]);
+			}
+
+			if ($select_link[0] !== 'none') {
+				$l = $link_objects[(string) ($full[(string) $id]['_link'] ?? '')] ?? null;
+				$object['link'] = $l === null ? null : self::pick($l, $select_link[0] === 'count' ? ['linkid'] : $select_link[1]);
+			}
+
+			if ($select_port[0] !== 'none') {
+				$pt = $port_objects[(string) ($full[(string) $id]['_port'] ?? '')] ?? null;
+				$object['localport'] = $pt === null ? null : self::pick($pt, $select_port[0] === 'count' ? ['portid'] : $select_port[1]);
+			}
+
+			$result[$id] = $object;
+		}
+
+		return CTopologyGetOptions::flag($options['preservekeys']) ? $result : array_values($result);
+	}
+
+	// --- topologysnapshot.get (Super admin: ACCESS_RULES) ---------------------------------------------------------------------------------------------------------------------------
+
+	public static function snapshots(array $user_data, array $options) {
+		$options = CTopologyGetOptions::validate($options, ['itemids', 'hostids', 'states', 'topology_types'], 'topologysnapshot.get');
+		$hostids = self::ids($options, 'hostids');
+		$rows = [];
+		$page = 1;
+
+		do {
+			$answer = CTopologyPrototype::getSnapshots(null, $hostids, $page, 1000);
+
+			foreach ($answer['snapshots'] as $snapshot) {
+				$rows[(string) $snapshot['itemid']] = [
+					'itemid' => (string) $snapshot['itemid'], 'hostid' => (string) $snapshot['hostid'], 'unit' => '', 'topology_type' => (string) $snapshot['topology_type'],
+					'clock' => $snapshot['clock'] === null ? '0' : (string) $snapshot['clock'], 'rows_valid' => $snapshot['rows_valid'] === null ? '0' : (string) $snapshot['rows_valid'],
+					'state' => self::SNAPSHOT_STATES[(string) $snapshot['state']] ?? '3', 'allowed_age' => (string) (int) $snapshot['allowed_age'],
+					'ignored_clock' => $snapshot['ignored_clock'] === null ? '0' : (string) $snapshot['ignored_clock'], 'ignored_reason' => (string) ($snapshot['ignored_reason'] ?? '')
+				];
+			}
+
+			$page++;
+		} while ($answer['total'] > ($page - 1) * 1000);
+
+		if (($itemids = self::ids($options, 'itemids')) !== null) {
+			$rows = array_filter($rows, static fn (array $row): bool => in_array($row['itemid'], $itemids, true));
+		}
+
+		if (($states = self::ids($options, 'states')) !== null) {
+			$rows = array_filter($rows, static fn (array $row): bool => in_array($row['state'], $states, true));
+		}
+
+		if (($types = self::ids($options, 'topology_types')) !== null) {
+			$rows = array_filter($rows, static fn (array $row): bool => in_array($row['topology_type'], $types, true));
+		}
+
+		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::SNAPSHOT_FIELDS, [], ['itemid', 'hostid', 'state', 'topology_type'], 'itemid');
+
+		return is_string($rows) ? $rows : (CTopologyGetOptions::flag($options['preservekeys']) ? $rows : array_values($rows));
+	}
+
+	// --- topologyrun.get ------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+	/** The run object (API §4.6), not a list (API §5.6); `selectSummary` (the summary of model §6.11) for a Super admin only (access spec §3.10). */
+	public static function run(array $user_data, array $options): array {
+		$options = array_merge(['output' => 'extend', 'selectSummary' => null], $options);
+
+		foreach (array_keys($options) as $name) {
+			if (!in_array($name, ['output', 'selectSummary'], true)) {
+				self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": unexpected parameter "%2$s".', '/', $name));
+			}
+		}
+
+		$fields = ['status', 'requested_at', 'started_at', 'finished_at', 'requested_by', 'started_by', 'requested_reason', 'started_reason', 'executor_missing', 'error'];
+		$status = CTopologyRunRow::status();
+		$state = CTopologyRunRow::state();
+		$row = DBfetch(DBselect('SELECT requested_by,started_by FROM topo_run WHERE id=1'), false) ?: ['requested_by' => '', 'started_by' => ''];
+		$visibility = new CTopologyVisibility($user_data);
+		$names = array_values(array_filter([(string) $row['requested_by'], (string) $status['started_by'] ?? ''], static fn (string $n): bool => $n !== '' && $n !== 'Zabbix server'));
+		$ids = [];
+
+		if ($names) {
+			$result_set = DBselect('SELECT userid,username FROM users WHERE '.dbConditionString('username', $names));
+
+			while ($u = DBfetch($result_set)) {
+				$ids[(string) $u['username']] = (string) $u['userid'];
+			}
+		}
+
+		$seen = $visibility->isSuper() ? array_flip($ids) : [];
+
+		if (!$visibility->isSuper() && $ids) {
+			foreach (API::User()->get(['output' => ['userid'], 'userids' => array_values($ids)]) as $u) {
+				$seen[(string) $u['userid']] = true;
+			}
+		}
+
+		$user_id = static fn (string $name): string => $name !== '' && isset($ids[$name]) && ($visibility->isSuper() || isset($seen[$ids[$name]])) ? $ids[$name] : '0';
+		$run_status = $state['status'] === 'running' ? '2' : ($state['requested'] ? '1' : ['idle' => '0', 'done' => '3', 'done with warnings' => '3', 'error' => '4', 'failed' => '4'][(string) $status['status']] ?? '0');
+		$object = [
+			'status' => $run_status, 'requested_at' => (string) (int) $state['requested_at'], 'started_at' => (string) (int) ($status['started_at'] ?? 0), 'finished_at' => (string) (int) ($status['finished_at'] ?? 0),
+			'requested_by' => $state['requested_reason'] === 'user' ? $user_id((string) $row['requested_by']) : '0',
+			'started_by' => ($status['started_reason'] ?? null) === 'user' ? '1' : '0',
+			'requested_reason' => (string) ($state['requested_reason'] ?? ''), 'started_reason' => (string) ($status['started_reason'] ?? ''), 'executor_missing' => $state['executor_missing'] ? '1' : '0',
+			'error' => (string) ($status['error'] ?? '')
+		];
+
+		if (is_array($options['output'])) {
+			foreach ($options['output'] as $field) {
+				if (!in_array($field, $fields, true)) {
+					self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": value must be one of %2$s.', '/output', implode(', ', $fields)));
+				}
+			}
+
+			$object = self::pick($object, $options['output']);
+		}
+
+		if ($options['selectSummary'] !== null && $options['selectSummary'] !== false) {
+			if (!$visibility->isSuper()) {
+				self::fail(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
+			}
+
+			$object['summary'] = $status['summary'] ?? null;
+		}
+
+		return $object;
+	}
+
+	// --- topologydecision.get -------------------------------------------------------------------------------------------------------------------------------------------------------
+
+	/**
+	 * API §5.7. A record is visible when every Device that its keys find now is visible; a record that finds no Device is for a Super admin only (no trace of a Device the user can't see). The keys
+	 * find a Device through `topo_identity_keys` (a `port:` natural key, which is no identity key, finds none here). No $tableName: the table is not in include/schema.inc.php and the read is SQL.
+	 */
+	public static function decisions(array $user_data, array $options) {
+		$options = CTopologyGetOptions::validate($options, ['decisionids', 'kinds', 'deviceids', 'hostids', 'proxyids'], 'topologydecision.get');
+		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
+		$visibility = $reader->visibility();
+		$where = [];
+
+		foreach (['decisionids' => 'decisionid', 'hostids' => 'hostid', 'proxyids' => 'proxyid'] as $name => $column) {
+			if (($list = self::ids($options, $name)) !== null) {
+				$where[] = $list ? dbConditionInt($column, $list) : '1=0';
+			}
+		}
+
+		if (($kinds = self::ids($options, 'kinds')) !== null) {
+			$names = array_keys(array_filter(self::DECISION_KINDS, static fn (string $number): bool => in_array($number, $kinds, true)));
+			$where[] = $names ? dbConditionString('kind', $names) : '1=0';
+		}
+
+		$records = [];
+		$result_set = DBselect('SELECT decisionid,kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by FROM topo_decision'.($where ? ' WHERE '.implode(' AND ', $where) : '').' ORDER BY decisionid');
+
+		while ($row = DBfetch($result_set, false)) {
+			$records[(string) $row['decisionid']] = $row;
+		}
+
+		// the Devices that the keys find now
+		$keys = [];
+
+		foreach ($records as $row) {
+			foreach (array_merge([(string) $row['key_a'], (string) ($row['key_b'] ?? '')], json_decode((string) ($row['keys_b'] ?? ''), true) ?: []) as $key) {
+				if ($key !== '') {
+					$keys[$key] = true;
+				}
+			}
+		}
+
+		$found = [];
+
+		foreach (array_chunk(array_keys($keys), 500) as $chunk) {
+			$result_set = DBselect('SELECT device_id,`key` AS k FROM topo_identity_keys WHERE '.dbConditionString('`key`', array_map('strval', $chunk)));
+
+			while ($row = DBfetch($result_set)) {
+				$found[(string) $row['k']][(string) $row['device_id']] = true;
+			}
+		}
+
+		$device_ids = [];
+
+		foreach ($found as $set) {
+			$device_ids += $set;
+		}
+
+		$visible = $visibility->isSuper() || !$device_ids ? [] : $reader->visibleDevices(count($device_ids) > 1000 ? null : array_keys($device_ids));
+		$deviceids = self::ids($options, 'deviceids');
+		$objects = [];
+
+		foreach ($records as $id => $row) {
+			$record_keys = array_values(array_filter(array_merge([(string) $row['key_a'], (string) ($row['key_b'] ?? '')], json_decode((string) ($row['keys_b'] ?? ''), true) ?: []), static fn (string $k): bool => $k !== ''));
+			$devices = [];
+
+			foreach ($record_keys as $key) {
+				$devices += $found[$key] ?? [];
+			}
+
+			if (!$visibility->isSuper()) {
+				if (!$devices || array_diff_key($devices, $visible)) {
+					continue;
+				}
+			}
+
+			if ($deviceids !== null && !array_intersect($deviceids, array_keys($devices))) {
+				continue;
+			}
+
+			$hide = static fn (string $key): string => $reader->keyHidden($key) ? '' : $key;
+			$keys_b = array_values(array_filter(array_map($hide, json_decode((string) ($row['keys_b'] ?? ''), true) ?: []), static fn (string $k): bool => $k !== ''));
+			$objects[(string) $id] = ['decisionid' => (string) $id, 'kind' => self::DECISION_KINDS[(string) $row['kind']] ?? '0', 'key_a' => $hide((string) $row['key_a']),
+				'key_b' => $hide((string) ($row['key_b'] ?? '')), 'keys_b' => $keys_b, 'hostid' => $row['hostid'] === null ? '0' : (string) $row['hostid'],
+				'proxyid' => $row['proxyid'] === null ? '0' : (string) $row['proxyid'], 'created_at' => (string) (int) $row['created_at'], 'created_by' => $row['created_by'] === null ? '0' : (string) $row['created_by']
+			];
+		}
+
+		$objects = CTopologyGetOptions::apply($objects, array_merge($options, ['preservekeys' => true]), self::DECISION_FIELDS, [], ['decisionid', 'kind', 'key_a', 'key_b', 'hostid', 'proxyid'], 'decisionid');
+
+		return is_string($objects) ? $objects : (CTopologyGetOptions::flag($options['preservekeys']) ? $objects : array_values($objects));
 	}
 }
