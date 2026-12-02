@@ -283,12 +283,13 @@ def run():
     check(not sa or not sa[0]['natural_key'] or [d['deviceid'] for d in kd] == [sa[0]['deviceid']], 'natural_keys finds the Device')
     pr = api.call('topologydevice.get', {'deviceids': [sorted(sw_a)[0]], 'selectPorts': ['portid', 'name'], 'selectLinks': 'count', 'selectIdentityKeys': ['key']}, token=tok_a)
     check(len(pr) == 1 and pr[0]['ports'] and set(pr[0]['ports'][0]) == {'portid', 'name'} and pr[0]['links'].isdigit() and pr[0]['identitykeys'], 'selectPorts (fields), selectLinks (count), selectIdentityKeys')
+    # the selects of row 144c were stubs in task 165; task 166 built them (api_stage3b_check.py tests them): they answer now
     for method, bad in (('topologydevice.get', 'selectDuplicateCandidates'), ('topologydevice.get', 'selectAddresses'), ('topologydevice.get', 'selectDismissed'), ('topologyport.get', 'selectItems'),
                         ('topologyport.get', 'selectLoad'), ('topologylink.get', 'selectSeverity'), ('topologylink.get', 'selectAcknowledgments'), ('topologylink.get', 'selectLoad')):
-        ok, text = api.try_call(method, {bad: 'extend'}, token=tok_a)
-        check((not ok) and 'Not implemented.' in text, '%s with %s: "Not implemented." (row 144c)' % (method, bad), text)
+        ok, text = api.try_call(method, {bad: 'extend', 'limit': 1}, token=tok_a)
+        check(ok, '%s with %s answers (built in task 166)' % (method, bad), text)
     ok, text = api.try_call('topologylink.get', {'contradicted': True}, token=tok_a)
-    check((not ok) and 'Not implemented.' in text, 'topologylink.get with contradicted: "Not implemented." (row 144c)', text)
+    check(ok, 'topologylink.get with contradicted answers (built in task 166)', text)
     lk = api.call('topologylink.get', {'selectPorts': 'extend', 'selectDevices': ['deviceid'], 'limit': 2}, token=tok_a)
     check(lk and lk[0]['ports']['src'] and 'deviceid' in lk[0]['devices']['src'], 'topologylink.get selectPorts and selectDevices give {src, dst}')
     pl = api.call('topologyport.get', {'selectDevice': ['deviceid', 'name'], 'selectLink': ['linkid'], 'with_links': True, 'limit': 2}, token=tok_a)
