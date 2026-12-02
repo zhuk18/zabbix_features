@@ -889,26 +889,8 @@ class CTopologyGets {
 			$records[(string) $row['decisionid']] = $row;
 		}
 
-		// the Devices that the keys find now
-		$keys = [];
-
-		foreach ($records as $row) {
-			foreach (array_merge([(string) $row['key_a'], (string) ($row['key_b'] ?? '')], json_decode((string) ($row['keys_b'] ?? ''), true) ?: []) as $key) {
-				if ($key !== '') {
-					$keys[$key] = true;
-				}
-			}
-		}
-
-		$found = [];
-
-		foreach (array_chunk(array_keys($keys), 500) as $chunk) {
-			$result_set = DBselect('SELECT device_id,`key` AS k FROM topo_identity_keys WHERE '.dbConditionString('`key`', array_map('strval', $chunk)));
-
-			while ($row = DBfetch($result_set)) {
-				$found[(string) $row['k']][(string) $row['device_id']] = true;
-			}
-		}
+		// the Devices that the keys find now: the rule of the run (IngestDecisions::devicesOf, model §6.7.8), see devicesOfKeys()
+		$found = self::devicesOfKeys($records);
 
 		$device_ids = [];
 
@@ -949,5 +931,136 @@ class CTopologyGets {
 		$objects = CTopologyGetOptions::apply($objects, array_merge($options, ['preservekeys' => true]), self::DECISION_FIELDS, [], ['decisionid', 'kind', 'key_a', 'key_b', 'hostid', 'proxyid'], 'decisionid');
 
 		return is_string($objects) ? $objects : (CTopologyGetOptions::flag($options['preservekeys']) ? $objects : array_values($objects));
+	}
+	/**
+	 * The Devices that the keys of the records find now, as the run finds them (`IngestDecisions::devicesOf`, model §6.7.8 "Effect in each run"):
+	 *  - a `port:<hostid>:<port name key>:<name key>` key finds the Devices with no identity key at all whose scope Port is a Port of that reporter with that port name key and whose own name key is
+	 *    the name key (2.126, §6.7.1);
+	 *  - any other key finds the Devices that hold it (`topo_identity_keys`, a key that is not replaced) and the holders of the other named keys of its merge class (the `alias` of the run); a
+	 *    `manual:<uuid>` key is such a key: createDevice stores it in `topo_identity_keys` with the kind `manual` (CTopologyPrototype.php:3960).
+	 * Why not the code of the run: IngestDecisions works on the PDO connection and the structures that a run loads (IngestRun, IngestKeys data); the frontend has the Zabbix database layer and no
+	 * run. The rule is the same; the check lab/api_stage3b_check.py and lab/api_stage3b_equal.py compare with what the run lists ("not applied", "ambiguous").
+	 *
+	 * @param array $records  decisionid => row of topo_decision
+	 *
+	 * @return array  key => [deviceid => true]
+	 */
+	private static function devicesOfKeys(array $records): array {
+		$record_keys = [];
+
+		foreach ($records as $row) {
+			foreach (array_merge([(string) $row['key_a'], (string) ($row['key_b'] ?? '')], json_decode((string) ($row['keys_b'] ?? ''), true) ?: []) as $key) {
+				if ($key !== '') {
+					$record_keys[$key] = true;
+				}
+			}
+		}
+
+		if (!$record_keys) {
+			return [];
+		}
+
+		// the merge classes are of ALL the records (a key finds the holders of the other keys of its class)
+		$all = [];
+		$result_set = DBselect('SELECT decisionid,kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by FROM topo_decision ORDER BY decisionid');
+
+		while ($row = DBfetch($result_set, false)) {
+			$all[] = $row;
+		}
+
+		$classes = CTopologyDecisionRules::mergeClasses($all);
+		$alias = [];
+
+		foreach ($classes['keys'] as $keys) {
+			$named = array_values(array_filter($keys, static fn (string $key): bool => !CTopologyDecisionRules::isPortKey($key)));
+
+			if (count($named) < 2) {
+				continue;
+			}
+
+			foreach ($named as $key) {
+				$alias[$key] = array_values(array_diff($named, [$key]));
+			}
+		}
+
+		$needed = [];
+
+		foreach (array_keys($record_keys) as $key) {
+			if (!CTopologyDecisionRules::isPortKey($key)) {
+				$needed[$key] = true;
+
+				foreach ($alias[$key] ?? [] as $other) {
+					$needed[$other] = true;
+				}
+			}
+		}
+
+		$holders = [];
+
+		foreach (array_chunk(array_keys($needed), 500) as $chunk) {
+			$result_set = DBselect('SELECT device_id,`key` AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionString('`key`', array_map('strval', $chunk)));
+
+			while ($row = DBfetch($result_set)) {
+				$holders[(string) $row['k']][(string) $row['device_id']] = true;
+			}
+		}
+
+		$port_keyed = [];
+
+		if (array_filter(array_keys($record_keys), static fn (string $key): bool => CTopologyDecisionRules::isPortKey($key))) {
+			$port_keyed = self::portKeyedDevices();
+		}
+
+		$found = [];
+
+		foreach (array_keys($record_keys) as $key) {
+			if (CTopologyDecisionRules::isPortKey($key)) {
+				foreach ($port_keyed[$key] ?? [] as $id) {
+					$found[$key][(string) $id] = true;
+				}
+
+				continue;
+			}
+
+			$found[$key] = $holders[$key] ?? [];
+
+			foreach ($alias[$key] ?? [] as $other) {
+				$found[$key] += $holders[$other] ?? [];
+			}
+		}
+
+		return $found;
+	}
+
+	/** The Devices with no identity key by their natural key `port:<reporter hostid>:<port name key>:<name key>` (every scope Port of a Device is a name of it): key => [deviceid, ...]. */
+	private static function portKeyedDevices(): array {
+		$ports = [];
+		$result_set = DBselect('SELECT p.id,p.attrs,h.host_ref FROM topo_nodes p JOIN topo_nodes d ON d.id=p.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id AND h.type='.zbx_dbstr('host').
+			' WHERE p.type='.zbx_dbstr('port')
+		);
+
+		while ($row = DBfetch($result_set)) {
+			$ports[(string) $row['id']] = ['hostid' => (int) $row['host_ref'], 'name' => (string) ((json_decode((string) $row['attrs'], true) ?: [])['name'] ?? '')];
+		}
+
+		$keyed = [];
+		$result_set = DBselect('SELECT d.id,d.attrs FROM topo_nodes d WHERE d.type='.zbx_dbstr('device').' AND NOT EXISTS (SELECT NULL FROM topo_identity_keys k WHERE k.device_id=d.id)');
+
+		while ($row = DBfetch($result_set)) {
+			$attrs = json_decode((string) $row['attrs'], true) ?: [];
+			$name_key = CTopologyAddress::nameKey((string) ($attrs['sysname'] ?? ''));
+
+			if ($name_key === '') {
+				continue;
+			}
+
+			foreach (CTopologyAddress::scopePorts($attrs) as $port_id) {
+				if (isset($ports[(string) $port_id]) && ($port_key = CTopologyAddress::nameKey($ports[(string) $port_id]['name'])) !== '') {
+					$keyed['port:'.$ports[(string) $port_id]['hostid'].':'.$port_key.':'.$name_key][] = (string) $row['id'];
+				}
+			}
+		}
+
+		return $keyed;
 	}
 }

@@ -56,7 +56,8 @@ def cleanup():
     for g in api.call('proxygroup.get', {'output': ['proxy_groupid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('proxygroup.delete', [g['proxy_groupid']])
     ids = [r[0] for r in sql("select id from topo_nodes where json_unquote(json_extract(attrs,'$.lab166')) = 'true'")]
-    sqlx("delete from topo_observations where remote_key like 'lab166:%'")
+    sqlx("delete from topo_observations where remote_key like 'lab166:%' or remote_key like 'lab167:%'")
+    sqlx("delete from topo_decision where key_a like 'manual:lab167%' or key_a like 'port:%lab167%' or key_a like 'port:%zzz:never'")
     sqlx("delete from topo_nodes where type = 'proxy' and json_unquote(json_extract(attrs,'$.lab166')) = 'true'")
     if ids:
         sqlx('delete from topo_identity_keys where device_id in (%s)' % ','.join(ids))
@@ -155,6 +156,141 @@ def section_port_key():
     key = sup[0]['natural_key'] if sup else ''
     check(api.call('topologydevice.get', {'natural_keys': [key], 'output': ['deviceid']}, token=ta) == [], 'A: a search by that natural key finds nothing')
     check([d['deviceid'] for d in api.call('topologydevice.get', {'natural_keys': [key], 'output': ['deviceid']})] == [d5], 'Super admin: the search by that natural key finds the Device')
+
+
+def section_decision_keys():
+    print('=== task 167 part 1: the keys of decision records find the Devices as the run finds them (model §6.7.8) ===')
+    cleanup()
+    hosts, users = tenants()
+    ta, tb = users['a']['token'], users['b']['token']
+    now = int(time.time())
+    sw_a, sw_b = device_of_host(hosts[A[0]]), device_of_host(hosts[B[0]])
+    core = device_of_host(hosts[CORE[0]])
+    pa = sql("select id from topo_nodes where type = 'port' and device_id = %s order by id limit 4" % sw_a)
+    pb = sql("select id from topo_nodes where type = 'port' and device_id = %s order by id limit 2" % sw_b)
+    pc = sql("select id from topo_nodes where type = 'port' and device_id = %s limit 1" % core)[0][0]
+    # keyless Devices (no identity key): their natural key is `port:<reporter hostid>:<port name key>:<name key>` (the smallest of their scope Ports)
+    x1 = add_device({'sysname': 'lab167-x1', 'scope_ports': [int(pa[0][0])], 'last_seen': now})
+    x2 = add_device({'sysname': 'lab167-x2', 'scope_ports': [int(pa[1][0])], 'last_seen': now})
+    x3 = add_device({'sysname': 'lab167-x3', 'scope_ports': [int(pa[2][0])], 'last_seen': now})
+    x4 = add_device({'sysname': 'lab167-x4', 'scope_ports': [int(pa[3][0])], 'last_seen': now})
+    xb = add_device({'sysname': 'lab167-xb', 'scope_ports': [int(pb[0][0])], 'last_seen': now})
+    xc = add_device({'sysname': 'lab167-xc', 'scope_ports': [int(pc)], 'last_seen': now})      # the scope Port is a Port of the core: the key names a reporter that nobody of A and B reads
+    dup1 = add_device({'sysname': 'lab167-dup', 'scope_ports': [int(pa[0][0]), int(pa[1][0])], 'last_seen': now})      # the same name key at two Ports of A's switch: its two port keys
+    manual = add_device({'sysname': 'lab167-manual', 'source': 'manual', 'device_class': 'other', 'created_by': 1, 'last_seen': now})
+    muuid = 'manual:lab167-0000-4000-8000-000000000001'
+    sqlx("insert into topo_identity_keys (device_id, `key`, kind, first_seen, replaced) values (%s, '%s', 'manual', 1, 0)" % (manual, muuid))
+    for dev, host in ((x1, hosts[A[0]]), (x2, hosts[A[0]]), (x3, hosts[A[0]]), (x4, hosts[A[0]]), (xc, hosts[A[0]]), (manual, hosts[A[0]]), (dup1, hosts[A[0]]), (xb, hosts[B[0]])):
+        observe(dev, host, {'rem_sysname': 'lab167', 'source': 'lldp'})
+    nk = {d['deviceid']: d['natural_key'] for d in api.call('topologydevice.get', {'deviceids': [x1, x2, x3, x4, xb, xc, dup1], 'output': ['deviceid', 'natural_key']})}
+    check(all(nk.get(d, '').startswith('port:') for d in (x1, x2, x3, x4, xb, xc)), 'the fixture Devices have a `port:` natural key (no identity key)', nk)
+    records = [('merge', nk[x1], nk[x2], None), ('not_same', nk[x3], nk[x4], None), ('merge', muuid, muuid, None), ('merge', nk[xb], nk[xb], None), ('associate', nk[xc], nk[xc], None),
+               ('merge', 'port:%s:zzz:never' % hosts[A[0]], 'port:%s:zzz:never' % hosts[A[0]], None)]
+    for kind, key_a, key_b, _ in records:
+        sqlx("insert into topo_decision (kind, key_a, key_b, created_at, created_by) values ('%s', '%s', '%s', %d, 1)" % (kind, key_a, key_b, now))
+    rid = {r[1]: r[0] for r in sql("select decisionid, key_a from topo_decision where key_a in (%s)" % ','.join("'%s'" % k[1] for k in records))}
+    try:
+        got = lambda tok, **p: {d['key_a']: d for d in api.call('topologydecision.get', dict({'decisionids': list(rid.values())}, **p), token=tok)} if tok else {d['key_a']: d for d in api.call('topologydecision.get', dict({'decisionids': list(rid.values())}, **p))}
+        sa, sb, ss = got(ta), got(tb), got(None)
+        check({nk[x1], nk[x3], muuid, ''} <= set(sa) and nk[xb] not in sa, 'A gets the records that find A\'s Devices by their `port:` keys, the `manual:` key and the core-reporter key (that key is given as ""); not the record of B\'s Device', sorted(sa))
+        check(nk[xb] in sb and nk[x1] not in sb and nk[x3] not in sb and muuid not in sb, 'B gets only the record of its own Device', sorted(sb))
+        check(set(ss) >= set(k[1] for k in records), 'Super admin gets every record, also the one whose key finds no Device', sorted(ss))
+        check('port:%s:zzz:never' % hosts[A[0]] not in sa and 'port:%s:zzz:never' % hosts[A[0]] in ss, 'a record whose key finds no Device is for a Super admin only', None)
+        # C-275: the record whose `port:` key names a reporter that the user can not read: the record is seen (its Device is visible), the key is not given
+        hidden = [d for d in api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]}, token=ta)]
+        check(len(hidden) == 1 and hidden[0]['key_a'] == '' and hidden[0]['key_b'] == '', 'C-275: A sees the record of the Device made at a Port of the core, but not its key (it names a host that A can not read)', hidden)
+        check(api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]})[0]['key_a'] == nk[xc], 'C-275: a Super admin gets the key')
+        check(api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]}, token=tb) == [], 'C-275: B does not see the record (the Device is not visible to B)')
+        # deviceids
+        check([d['key_a'] for d in api.call('topologydecision.get', {'deviceids': [x1]}, token=ta)] == [nk[x1]] and [d['key_a'] for d in api.call('topologydecision.get', {'deviceids': [x2]}, token=ta)] == [nk[x1]], 'deviceids: the merge record finds both Devices (x1 and x2) by their port keys', None)
+        check(api.call('topologydecision.get', {'deviceids': [x1]}, token=tb) == [], 'deviceids of A\'s Device: nothing for B')
+        check([d['key_a'] for d in api.call('topologydecision.get', {'deviceids': [manual]}, token=ta)] == [muuid], 'deviceids: the manual Device is found by its `manual:` key (stored in topo_identity_keys, kind manual)')
+        # a key that finds several Devices: two keyless Devices with the same name and scope Port
+        x5 = add_device({'sysname': 'lab167-x1', 'scope_ports': [int(pa[0][0])], 'last_seen': now})
+        observe(x5, hosts[A[0]], {'rem_sysname': 'lab167', 'source': 'lldp'}, suffix=':5')
+        many = api.call('topologydecision.get', {'deviceids': [x5]}, token=ta)
+        check([d['key_a'] for d in many] == [nk[x1]] and sorted(d['deviceid'] for d in api.call('topologydevice.get', {'deviceids': [x1, x5], 'output': ['deviceid']}, token=ta)) == sorted([x1, x5]), 'a key that finds several Devices: the record is given for each of them (the run does nothing and lists it in "Needs attention"); the user sees it only when every Device that it finds is visible', many)
+    finally:
+        sqlx("delete from topo_decision where decisionid in (%s)" % ','.join(rid.values()))
+
+
+def section_load():
+    print('=== task 167 part 2: selectLoad is null without a speed or a value in the window (model §4.8) ===')
+    cleanup()
+    hosts, users = tenants()
+    ta = users['a']['token']
+    s_a = device_of_host(hosts[A[0]])
+    now = int(time.time())
+    # four Ports of A's switch that have the three items of the load; the values are written to the history for the check and removed in the `finally`
+    ports = api.call('topologyport.get', {'deviceids': [s_a], 'selectItems': 'extend', 'output': ['portid']}, token=ta)
+    full = []
+    for p in ports:
+        keys = {i['key_'].split('[')[0]: i['itemid'] for i in p['items']}
+        if {'net.if.in', 'net.if.out', 'net.if.speed'} <= set(keys):
+            full.append((p['portid'], keys))
+    check(len(full) >= 6, 'A\'s switch has Ports with the three items of the load (%d)' % len(full))
+    linked = {p['portid'] for p in api.call('topologyport.get', {'deviceids': [s_a], 'with_links': True, 'output': ['portid']}, token=ta)}
+    full.sort(key=lambda x: (x[0] not in linked, int(x[0])))      # the linked Ports first: the check of a link needs one
+    p1, p2, p3, p4, p5 = full[0], full[1], full[2], full[3], full[4]
+    inserted = []
+
+    disabled = []
+
+    def silence(itemid):
+        # the stand polls these items: to have a Port with no value in the window the item is disabled and its recent history removed; it is enabled again in the `finally`
+        api.call('item.update', [{'itemid': itemid, 'status': 1}])
+        disabled.append(itemid)
+        vt = sql("select value_type from items where itemid = %s" % itemid)[0][0]
+        sqlx("delete from %s where itemid = %s and clock > %d" % ('history_uint' if vt == '3' else 'history', itemid, now - 86400))
+
+    def put(itemid, value, clock=now):
+        vt = sql("select value_type from items where itemid = %s" % itemid)[0][0]
+        table = 'history_uint' if vt == '3' else 'history'
+        sqlx("insert into %s (itemid, clock, value, ns) values (%s, %d, %s, 0)" % (table, itemid, clock, value))
+        inserted.append((table, itemid, clock))
+    try:
+        for kind, value in (('net.if.in', 1000), ('net.if.out', 2000), ('net.if.speed', 1000000000)):
+            silence(p1[1][kind])
+            put(p1[1][kind], value)                                  # P1: values and speed
+        silence(p2[1]['net.if.speed'])
+        silence(p2[1]['net.if.in'])
+        silence(p2[1]['net.if.out'])
+        put(p2[1]['net.if.in'], 5000)
+        put(p2[1]['net.if.out'], 6000)                               # P2: values, no speed value in the window
+        for kind in ('net.if.in', 'net.if.out', 'net.if.speed'):
+            silence(p3[1][kind])                                     # P3: nothing in the window
+        for kind, value in (('net.if.in', 0), ('net.if.out', 0), ('net.if.speed', 1000000000)):
+            silence(p4[1][kind])
+            put(p4[1][kind], value)                                  # P4: known zero
+        silence(p5[1]['net.if.in'])
+        silence(p5[1]['net.if.out'])
+        silence(p5[1]['net.if.speed'])
+        put(p5[1]['net.if.in'], 3000)
+        put(p5[1]['net.if.speed'], 1000000000)                       # P5: only one direction is known
+        got = {p['portid']: p['load'] for p in api.call('topologyport.get', {'portids': [p1[0], p2[0], p3[0], p4[0], p5[0]], 'selectLoad': 'extend', 'output': ['portid']}, token=ta)}
+        check(got[p1[0]] is not None and got[p1[0]]['bits_in'] == '1000' and got[p1[0]]['bits_out'] == '2000' and got[p1[0]]['speed'] == '1000000000', 'a Port with values and a speed: the object', got[p1[0]])
+        check(got[p2[0]] is None, 'a Port with values and no speed: null (not an object of zeros)', got[p2[0]])
+        check(got[p3[0]] is None, 'a Port with no value in the window: null', got[p3[0]])
+        check(got[p4[0]] is not None and got[p4[0]]['bits_in'] == '0' and got[p4[0]]['bits_out'] == '0' and got[p4[0]]['utilization'] == '0', 'a value that is known and 0 stays "0"', got[p4[0]])
+        check(got[p5[0]] is not None and got[p5[0]]['bits_in'] == '3000' and got[p5[0]]['bits_out'] is None, 'one direction known, the other not: the known value is given, the other is null', got[p5[0]])
+        # a link whose two sides differ: the link of P1 (a linked Port with values): the Port at its other end gets no value in the window
+        link = api.call('topologylink.get', {'portids': [p1[0]], 'active': True, 'output': ['linkid', 'src_portid', 'dst_portid']})[0]
+        far_port = link['dst_portid'] if link['src_portid'] == p1[0] else link['src_portid']
+        far_items = {i['key_'].split('[')[0]: i['itemid'] for i in api.call('topologyport.get', {'portids': [far_port], 'selectItems': 'extend', 'output': ['portid']})[0]['items']}
+        for kind in ('net.if.in', 'net.if.out', 'net.if.speed'):
+            if kind in far_items:
+                silence(far_items[kind])
+        sl = api.call('topologylink.get', {'linkids': [link['linkid']], 'selectLoad': 'extend', 'output': ['linkid']})[0]['load']
+        near = 'src' if link['src_portid'] == p1[0] else 'dst'
+        far = 'dst' if near == 'src' else 'src'
+        check(sl[near] is not None and sl[near]['bits_in'] == '1000' and sl[far] is None, 'a link whose two sides differ: the side with values is the object, the other side has no value in the window: null (Super admin)', sl)
+        loads = [x['load'] for x in api.call('topologyport.get', {'selectLoad': 'extend', 'output': ['portid']}) if x['load'] is not None]
+        check(loads and all(l['bits_in'] is not None or l['bits_out'] is not None for l in loads) and all(l['speed'] != '0' for l in loads), 'no Port of R1 has a load object without a speed or without a value (%d objects)' % len(loads))
+    finally:
+        for table, itemid, clock in inserted:
+            sqlx("delete from %s where itemid = %s and clock = %d" % (table, itemid, clock))
+        for itemid in disabled:
+            api.try_call('item.update', [{'itemid': itemid, 'status': 0}])
 
 
 def section_deny():
@@ -269,7 +405,7 @@ def section_selects():
     sw_a = device_of_host(hosts[A[0]])
     own = api.call('topologyport.get', {'deviceids': [sw_a], 'selectItems': 'extend', 'selectLoad': 'extend', 'limit': 3}, token=ta)
     check(own and all(p['items'] for p in own) and all(p['items_reason'] == '' for p in own), 'selectItems: the items of a Port of a host that A reads', own[:1])
-    check(own and own[0]['load'] is not None and set(own[0]['load']) == {'bits_in', 'bits_out', 'speed', 'utilization'}, 'selectLoad: {bits_in, bits_out, speed, utilization}', own[:1] and own[0]['load'])
+    check(own and all(p['load'] is None or set(p['load']) == {'bits_in', 'bits_out', 'speed', 'utilization'} for p in own), 'selectLoad: null or {bits_in, bits_out, speed, utilization} (the cases of a value, no speed, no value: section of task 167)', [p['load'] for p in own])
     far = api.call('topologyport.get', {'deviceids': [device_of_host(hosts[B[0]])], 'selectItems': 'extend'}, token=ta)
     check(far == [], 'the Ports of the other tenant\'s switch: nothing for A')
     core = device_of_host(hostids()[CORE[0]])
@@ -440,6 +576,8 @@ try:
     section_proxy_rights()
     section_deny()
     section_port_key()
+    section_decision_keys()
+    section_load()
     section_selects()
     section_links()
     section_others()
