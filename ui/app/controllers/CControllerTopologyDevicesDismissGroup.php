@@ -15,7 +15,7 @@ class CControllerTopologyDevicesDismissGroup extends CController {
 		return $this->validateJsonInput(['ids' => 'required|array']);
 	}
 
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		try {

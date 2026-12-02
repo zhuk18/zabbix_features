@@ -66,7 +66,8 @@ class CMenuHelper {
 				: null
 		];
 		// topology-1-model.md §12.7: Monitoring → Topology, after Maps; Super admin only in release 1 (the page itself refuses everyone else)
-		if (CWebUser::getType() == USER_TYPE_SUPER_ADMIN) {
+		// task 164 (FR-C A-1): the role element Monitoring > Topology decides too; until the visibility of the reads (D18 stage 3, model §12.9) the page stays Super admin only
+		if (CWebUser::getType() == USER_TYPE_SUPER_ADMIN && CWebUser::checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY)) {
 			array_splice($submenu_monitoring, 4, 0, [
 				(new CMenuItem(_('Topology')))
 					->setAction('topology.view')

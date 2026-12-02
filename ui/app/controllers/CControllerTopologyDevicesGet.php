@@ -19,7 +19,7 @@ class CControllerTopologyDevicesGet extends CController {
 			'include_hostids' => 'array_id'
 		]);
 	}
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 	protected function doAction() {
 		$groupids = $this->getInput('groupids', []);
 		$hostid = (string) $this->getInput('hostid', '');

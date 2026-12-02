@@ -25,6 +25,7 @@ class CRoleHelper {
 	public const UI_MONITORING_LATEST_DATA = 'ui.monitoring.latest_data';
 	public const UI_MONITORING_MAPS = 'ui.monitoring.maps';
 	public const UI_MONITORING_DISCOVERY = 'ui.monitoring.discovery';
+	public const UI_MONITORING_TOPOLOGY = 'ui.monitoring.topology';
 	public const UI_APM_TRACES = 'ui.apm.traces';
 	public const UI_APM_METRICS = 'ui.apm.metrics';
 	public const UI_APM_LOGS = 'ui.apm.logs';
@@ -273,6 +274,7 @@ class CRoleHelper {
 			self::UI_MONITORING_HOSTS,
 			self::UI_MONITORING_LATEST_DATA,
 			self::UI_MONITORING_MAPS,
+			self::UI_MONITORING_TOPOLOGY,
 			self::UI_APM_TRACES,
 			self::UI_APM_METRICS,
 			self::UI_APM_LOGS,
@@ -430,7 +432,8 @@ class CRoleHelper {
 					self::UI_MONITORING_PROBLEMS => _('Problems'),
 					self::UI_MONITORING_HOSTS => _('Hosts'),
 					self::UI_MONITORING_LATEST_DATA => _('Latest data'),
-					self::UI_MONITORING_MAPS => _('Maps')
+					self::UI_MONITORING_MAPS => _('Maps'),
+					self::UI_MONITORING_TOPOLOGY => _('Topology')
 				];
 
 				if ($user_type === USER_TYPE_ZABBIX_ADMIN || $user_type === USER_TYPE_SUPER_ADMIN) {

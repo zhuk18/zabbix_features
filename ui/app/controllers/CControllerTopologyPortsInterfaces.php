@@ -15,7 +15,7 @@ class CControllerTopologyPortsInterfaces extends CController {
 		return $this->validateJsonInput(['id' => 'required|id']);
 	}
 
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		try {

@@ -16,7 +16,7 @@ class CControllerTopologyDeviceLinkCreate extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		return !CWebUser::isGuest();
+		return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY);
 	}
 
 	protected function doAction() {

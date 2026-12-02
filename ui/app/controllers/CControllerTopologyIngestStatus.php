@@ -11,7 +11,7 @@ class CControllerTopologyIngestStatus extends CController {
 	}
 
 	protected function checkInput(): bool { return true; }
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		// the run row (model §6.1): written by the run, whatever its temporary directory

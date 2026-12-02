@@ -88,7 +88,7 @@ class CControllerTopologyView extends CController {
 	// release 1 (model §12.7): the page is for Super admin; anyone else gets the standard "no permissions" page
 	protected function checkPermissions(): bool {
 		// the page is for the Super admin in release 1; the Snapshots view is for the Super admin whoever else gets the page (A-6: the user is refused as if the view did not exist: no list, no count)
-		return in_array($this->hasInput('view') ? $this->getInput('view') : self::VIEW_GRAPH, self::viewsFor((int) CWebUser::getType()), true) && CWebUser::getType() == USER_TYPE_SUPER_ADMIN;
+		return in_array($this->hasInput('view') ? $this->getInput('view') : self::VIEW_GRAPH, self::viewsFor((int) CWebUser::getType()), true) && CWebUser::getType() == USER_TYPE_SUPER_ADMIN && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY);
 	}
 
 	protected function doAction() {

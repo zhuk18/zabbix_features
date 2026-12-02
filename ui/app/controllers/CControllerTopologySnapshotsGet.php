@@ -25,7 +25,7 @@ class CControllerTopologySnapshotsGet extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		return CWebUser::getType() == USER_TYPE_SUPER_ADMIN;
+		return CWebUser::getType() == USER_TYPE_SUPER_ADMIN && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY);
 	}
 
 	protected function doAction() {

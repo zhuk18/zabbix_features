@@ -7,7 +7,7 @@ class CControllerTopologyPortsLink extends CController {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
 	}
 	protected function checkInput(): bool { return $this->validateJsonInput(['id' => 'required|id', 'dst_id' => 'required|id']); }
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 	protected function doAction() {
 		try {
 			$edge_id = CTopologyRunRow::guard(fn () => CTopologyPrototype::linkPorts($this->getInput('id'), $this->getInput('dst_id'),

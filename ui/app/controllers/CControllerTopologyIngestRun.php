@@ -23,7 +23,7 @@ class CControllerTopologyIngestRun extends CController {
 	}
 
 	protected function checkInput(): bool { return true; }
-	protected function checkPermissions(): bool { return CWebUser::getType() == USER_TYPE_SUPER_ADMIN; }
+	protected function checkPermissions(): bool { return CWebUser::getType() == USER_TYPE_SUPER_ADMIN && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		try {

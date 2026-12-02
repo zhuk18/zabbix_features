@@ -15,7 +15,7 @@ class CControllerTopologyLegendState extends CController {
 		return $this->validateJsonInput(['collapsed' => 'required|in 0,1']);
 	}
 
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		$collapsed = (int) $this->getInput('collapsed');

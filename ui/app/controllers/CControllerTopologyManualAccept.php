@@ -19,7 +19,7 @@ class CControllerTopologyManualAccept extends CController {
 	}
 
 	// The same permission as editing a manual link today (ports.link / ports.unlink).
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		$edge_ids = $this->getInput('edge_ids', []);

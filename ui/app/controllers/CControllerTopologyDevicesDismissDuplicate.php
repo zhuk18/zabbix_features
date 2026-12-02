@@ -16,7 +16,7 @@ class CControllerTopologyDevicesDismissDuplicate extends CController {
 	}
 
 	// the same permission as manual link editing
-	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
+	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
 	protected function doAction() {
 		try {
