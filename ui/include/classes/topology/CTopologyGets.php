@@ -119,16 +119,6 @@ class CTopologyGets {
 			'selectIdentityKeys', 'selectAddresses', 'selectDuplicateCandidates', 'selectDismissed'
 		], 'topologydevice.get');
 
-		foreach (['selectAddresses', 'selectDuplicateCandidates', 'selectDismissed'] as $name) {
-			if (($options[$name] ?? null) !== null && $options[$name] !== false) {
-				self::notImplemented();
-			}
-		}
-
-		if (CTopologyGetOptions::flag($options['with_duplicates'] ?? false)) {
-			self::notImplemented();
-		}
-
 		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
 		$visibility = $reader->visibility();
 		$ids = self::ids($options, 'deviceids');
@@ -190,6 +180,23 @@ class CTopologyGets {
 			$rows = array_filter($rows, static fn (array $row): bool => $row['natural_key'] !== '' && in_array($row['natural_key'], $natural_keys, true));
 		}
 
+		$full_rows = $rows;
+		$select_addresses = self::select($options['selectAddresses'] ?? null, ['address', 'family', 'management', 'link_local', 'not_reported_now', 'sources'], 'selectAddresses');
+		$select_duplicates = self::select($options['selectDuplicateCandidates'] ?? null, ['deviceid', 'reason', 'key', 'value'], 'selectDuplicateCandidates');
+		$select_dismissed = self::select($options['selectDismissed'] ?? null, ['deviceid', 'created_at', 'created_by'], 'selectDismissed');
+		$with_duplicates = CTopologyGetOptions::flag($options['with_duplicates'] ?? false);
+		$dups = [];
+
+		if ($with_duplicates || $select_duplicates[0] !== 'none' || $select_dismissed[0] !== 'none') {
+			// the pairs of two visible Devices only (access spec §3.9)
+			$dups = CTopologyExtras::duplicates($reader, array_keys($rows));
+		}
+
+		if ($with_duplicates) {
+			$rows = array_filter($rows, static fn (array $row, $id): bool => (bool) ($dups[(string) $id]['candidates'] ?? []), ARRAY_FILTER_USE_BOTH);
+			$full_rows = $rows;
+		}
+
 		$select_ports = self::select($options['selectPorts'] ?? null, self::PORT_FIELDS, 'selectPorts');
 		$select_links = self::select($options['selectLinks'] ?? null, self::LINK_FIELDS, 'selectLinks');
 		$select_keys = self::select($options['selectIdentityKeys'] ?? null, ['key', 'kind', 'first_seen', 'replaced'], 'selectIdentityKeys');
@@ -201,6 +208,7 @@ class CTopologyGets {
 
 		$result = [];
 		$keys_of = $select_keys[0] !== 'none' ? $reader->deviceKeys(array_keys($rows)) : [];
+		$addresses_of = $select_addresses[0] !== 'none' ? CTopologyExtras::addresses($reader, array_intersect_key($full_rows, $rows)) : [];
 
 		if ($rows && ($select_ports[0] !== 'none' || $select_links[0] !== 'none')) {
 			// the visible Devices are known: no second derivation of the evidence, and no list of 14 000 ids in the query
@@ -229,6 +237,18 @@ class CTopologyGets {
 				$object['links'] = self::attach($links_of[(string) $id] ?? [], $select_links[0], $select_links[1]);
 			}
 
+			if ($select_addresses[0] !== 'none') {
+				$object['addresses'] = self::attach($addresses_of[(string) $id] ?? [], $select_addresses[0], $select_addresses[1]);
+			}
+
+			if ($select_duplicates[0] !== 'none') {
+				$object['duplicatecandidates'] = self::attach($dups[(string) $id]['candidates'] ?? [], $select_duplicates[0], $select_duplicates[1]);
+			}
+
+			if ($select_dismissed[0] !== 'none') {
+				$object['dismissed'] = self::attach($dups[(string) $id]['dismissed'] ?? [], $select_dismissed[0], $select_dismissed[1]);
+			}
+
 			if ($select_keys[0] !== 'none') {
 				$shown = [];
 
@@ -251,12 +271,6 @@ class CTopologyGets {
 		$options = CTopologyGetOptions::validate($options, ['portids', 'deviceids', 'hostids', 'linkids', 'if_indexes', 'with_links', 'selectDevice', 'selectLink', 'selectItems', 'selectLoad',
 			'selectInterfaces'
 		], 'topologyport.get');
-
-		foreach (['selectItems', 'selectLoad', 'selectInterfaces'] as $name) {
-			if (($options[$name] ?? null) !== null && $options[$name] !== false) {
-				self::notImplemented();
-			}
-		}
 
 		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
 		$portids = self::ids($options, 'portids');
@@ -306,6 +320,10 @@ class CTopologyGets {
 			$rows = array_filter($rows, static fn (array $row): bool => $row['has_link'] === '1');
 		}
 
+		$full_ports = $rows;
+		$want_items = ($options['selectItems'] ?? null) !== null && $options['selectItems'] !== false;
+		$want_load = ($options['selectLoad'] ?? null) !== null && $options['selectLoad'] !== false;
+		$want_interfaces = ($options['selectInterfaces'] ?? null) !== null && $options['selectInterfaces'] !== false;
 		$select_device = self::select($options['selectDevice'] ?? null, self::DEVICE_FIELDS, 'selectDevice');
 		$select_link = self::select($options['selectLink'] ?? null, self::LINK_FIELDS, 'selectLink');
 		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::PORT_FIELDS, [], self::PORT_TEXT, 'portid');
@@ -316,6 +334,7 @@ class CTopologyGets {
 
 		$devices = $select_device[0] !== 'none' ? $reader->deviceObjects(array_intersect_key($visible, array_flip(array_unique(array_column($reader->portObjects($visible, $links, array_keys($rows)), 'deviceid'))))) : [];
 		$all_ports = $select_device[0] !== 'none' || $select_link[0] !== 'none' ? $reader->portObjects($visible, $links, array_keys($rows)) : [];
+		$more = $want_items || $want_load || $want_interfaces ? CTopologyExtras::portReads($reader, array_intersect_key($full_ports, $rows), $visible, $want_items, $want_load, $want_interfaces) : [];
 		$result = [];
 		$link_of_port = [];      // the active link of each Port, indexed once
 
@@ -338,6 +357,19 @@ class CTopologyGets {
 			if ($select_link[0] !== 'none') {
 				$linked = $link_of_port[(string) $id] ?? null;
 				$object['link'] = $linked === null ? null : self::pick($linked, $select_link[0] === 'count' ? ['linkid'] : $select_link[1]);
+			}
+
+			if ($want_items) {
+				$object['items'] = $more[(string) $id]['items'] ?? [];
+				$object['items_reason'] = $object['items'] ? '' : (string) ($more[(string) $id]['reason'] ?? 'no_items');
+			}
+
+			if ($want_load) {
+				$object['load'] = $more[(string) $id]['load'] ?? null;
+			}
+
+			if ($want_interfaces) {
+				$object['interfaces'] = $more[(string) $id]['interfaces'] ?? null;
 			}
 
 			$result[$id] = $object;

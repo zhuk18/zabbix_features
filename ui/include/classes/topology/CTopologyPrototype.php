@@ -4239,7 +4239,10 @@ class CTopologyPrototype {
 	 * @return string[]
 	 */
 	private static function readableHostIds(array $hostids): array {
-		if (!$hostids || CWebUser::getType() == USER_TYPE_SUPER_ADMIN) {
+		// the page has a web session, an API call has the user of the call (task 166)
+		$type = CWebUser::$data['type'] ?? (CApiService::$userData['type'] ?? null);
+
+		if (!$hostids || $type == USER_TYPE_SUPER_ADMIN) {
 			return $hostids;
 		}
 
@@ -4971,7 +4974,7 @@ class CTopologyPrototype {
 	 *
 	 * @return array  key => severity (0..5)
 	 */
-	private static function getMaxActiveSeverityByItemIds(array $itemids_by_key): array {
+	public static function getMaxActiveSeverityByItemIds(array $itemids_by_key): array {      // task 166: public, for topologylink.get selectSeverity (problem.get: the tag filters of the user)
 		$all = array_values(array_unique(array_merge(...array_values($itemids_by_key ?: [[]]))));
 		if (!$all) {
 			return [];
@@ -5025,7 +5028,7 @@ class CTopologyPrototype {
 	 *
 	 * @return array  port id => ['in', 'out', 'speed', 'percent', 'items' => ['in' => itemid, 'out' => itemid, 'speed' => itemid]]
 	 */
-	private static function getPortLoads(array $itemids_by_port): array {
+	public static function getPortLoads(array $itemids_by_port): array {      // task 166: public, for topologyport.get selectLoad (the same read, by the rights of the API user)
 		$all = array_values(array_unique(array_merge(...array_values($itemids_by_port ?: [[]]))));
 		if (!$all) {
 			return [];

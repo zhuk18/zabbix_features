@@ -174,10 +174,97 @@ def section_deny():
     return
 
 
+def observe(device, hostid, remote, outcome='applied', suffix=''):
+    """An observation of the host `hostid` that names `device` (the rule item of the host, a local Port of the host's Device): evidence for the user who reads the host."""
+    item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hostid)[0][0]
+    port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(hostid))[0][0]
+    ref = 'lab166:%s:%s%s' % (device, hostid, suffix)
+    sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%s, '%s', %s, 'lab166:%s%s', '%s', '%s', %s, 1, %d)" % (item, ref, port, device, suffix, json.dumps(remote), outcome, device, int(time.time())))
+
+
+def tenants():
+    """Users A and B (Admin; A reads the hosts A, B the hosts B), as in task 165, and the manual-free fixtures that the sections need."""
+    hosts = hostids()
+    gid = {}
+    for name, members in (('a', A), ('b', B)):
+        gid[name] = api.call('hostgroup.create', {'name': '%s-t-%s' % (PREFIX, name)})['groupids'][0]
+        api.call('host.massadd', {'hosts': [{'hostid': hosts[n]} for n in members], 'groups': [{'groupid': gid[name]}]})
+    users = {}
+    for name in ('a', 'b'):
+        ug = api.call('usergroup.create', {'name': '%s-ug-t-%s' % (PREFIX, name), 'hostgroup_rights': [{'id': gid[name], 'permission': 3}]})['usrgrpids'][0]
+        users[name] = make_user('t-' + name, ug)
+    return hosts, users
+
+
+def section_selects():
+    print('=== 3. the selects of the Device and the Port (row 144c): addresses, duplicates, items, load, interfaces ===')
+    hosts, users = tenants()
+    ta, tb = users['a']['token'], users['b']['token']
+    now = int(time.time())
+    # Devices: Xa reported by A only, Xb by B only, Xab by both with different addresses (C-281), Y1 and Y2 both reported by A (a pair that A sees), Z reported by B only
+    xa = add_device({'sysname': 'lab166-xa', 'last_seen': now})
+    xb = add_device({'sysname': 'lab166-xb', 'last_seen': now})
+    xab = add_device({'sysname': 'lab166-xab', 'last_seen': now})
+    y1 = add_device({'sysname': 'lab166-y1', 'last_seen': now})
+    y2 = add_device({'sysname': 'lab166-y2', 'last_seen': now})
+    observe(xa, hosts[A[0]], {'rem_sysname': 'lab166-xa', 'rem_mgmt_ip': '10.166.1.1', 'source': 'lldp'})
+    observe(xb, hosts[B[0]], {'rem_sysname': 'lab166-xb', 'rem_mgmt_ip': '10.166.2.2', 'source': 'lldp'})
+    observe(xab, hosts[A[0]], {'rem_sysname': 'lab166-xab', 'rem_mgmt_ip': '10.166.1.5', 'source': 'lldp'})
+    observe(xab, hosts[B[0]], {'rem_sysname': 'lab166-xab', 'rem_mgmt_ip': '10.166.2.6', 'source': 'cdp'}, suffix=':b')
+    observe(y1, hosts[A[0]], {'rem_sysname': 'lab166-y1', 'source': 'lldp'})
+    observe(y2, hosts[A[1]], {'rem_sysname': 'lab166-y2', 'source': 'lldp'})
+    # the stored pairs: xa-xb (A sees only xa, B only xb: the pair is hidden from both), y1-y2 (both visible to A), and a dismissed pair y1-xb (xb is not visible to A)
+    def set_attrs(dev, extra):
+        a = json.loads(sql("select attrs from topo_nodes where id = %s" % dev)[0][0])
+        a.update(extra)
+        sqlx("update topo_nodes set attrs = '%s' where id = %s" % (json.dumps(a).replace("'", "''"), dev))
+    set_attrs(xa, {'duplicate_candidates': [{'device_id': int(xb), 'reason': 'same_name', 'key': 'name', 'value': 'lab166'}]})
+    set_attrs(xb, {'duplicate_candidates': [{'device_id': int(xa), 'reason': 'same_name', 'key': 'name', 'value': 'lab166'}]})
+    set_attrs(y1, {'duplicate_candidates': [{'device_id': int(y2), 'reason': 'same_address', 'key': 'address', 'value': '10.166.9.9'}], 'duplicate_dismissed': [{'device_id': int(xb), 'at': now, 'by': 1}, {'device_id': int(y2), 'at': now, 'by': 1}]})
+    set_attrs(y2, {'duplicate_candidates': [{'device_id': int(y1), 'reason': 'same_address', 'key': 'address', 'value': '10.166.9.9'}]})
+    mine = [xa, xb, xab, y1, y2]
+    got_a = {d['deviceid']: d for d in api.call('topologydevice.get', {'deviceids': mine, 'selectDuplicateCandidates': 'extend', 'selectDismissed': 'extend', 'selectAddresses': 'extend'}, token=ta)}
+    got_b = {d['deviceid']: d for d in api.call('topologydevice.get', {'deviceids': mine, 'selectDuplicateCandidates': 'extend', 'selectAddresses': 'extend'}, token=tb)}
+    sup = {d['deviceid']: d for d in api.call('topologydevice.get', {'deviceids': mine, 'selectDuplicateCandidates': 'extend', 'selectDismissed': 'extend', 'selectAddresses': 'extend'})}
+    check(set(got_a) == {xa, xab, y1, y2} and set(got_b) == {xb, xab}, 'A sees xa, xab, y1, y2; B sees xb, xab', [sorted(got_a), sorted(got_b)])
+    check(got_a[xa]['duplicatecandidates'] == [] and got_b[xb]['duplicatecandidates'] == [], 'a duplicate pair of two Devices that the user does not both see is not given (access spec §3.9): xa-xb is hidden from A and from B')
+    check([c['deviceid'] for c in got_a[y1]['duplicatecandidates']] == [y2] and got_a[y1]['duplicatecandidates'][0]['reason'] == '0', 'a pair of two visible Devices is given: y1 has y2 (reason same_address = 0)', got_a[y1]['duplicatecandidates'])
+    check([c['deviceid'] for c in sup[xa]['duplicatecandidates']] == [xb] and [c['deviceid'] for c in sup[y1]['duplicatecandidates']] == [y2], 'Super admin: every pair')
+    check([d['deviceid'] for d in got_a[y1]['dismissed']] == [y2] and len(sup[y1]['dismissed']) == 2, 'selectDismissed: the pair y1-y2 for A (the pair y1-xb names a Device that A can not see: not given); both for a Super admin', got_a[y1]['dismissed'])
+    wd = {d['deviceid'] for d in api.call('topologydevice.get', {'with_duplicates': True, 'output': ['deviceid']}, token=ta)}
+    check(wd >= {y1, y2} and xa not in wd, 'with_duplicates: only the Devices with a candidate that A sees (y1, y2; not xa)', sorted(wd))
+    addr_a = {l['address'] for l in got_a[xab]['addresses']}
+    addr_b = {l['address'] for l in got_b[xab]['addresses']}
+    addr_s = {l['address'] for l in sup[xab]['addresses']}
+    check(addr_a == {'10.166.1.5'} and addr_b == {'10.166.2.6'} and addr_s == {'10.166.1.5', '10.166.2.6'}, 'selectAddresses: only the sources whose reporter the user reads (A: 10.166.1.5, B: 10.166.2.6, Super admin both)', [sorted(addr_a), sorted(addr_b), sorted(addr_s)])
+    src = got_a[xab]['addresses'][0]['sources'][0]
+    check(src['hostid'] == hosts[A[0]] and src['source'] == 'lldp' and src['portid'].isdigit(), 'a source is {hostid, portid, source}', src)
+    # C-281: the address that only an unreadable reporter gave finds nothing for A, and finds the Device for a Super admin; a part of the address finds it
+    check(api.call('topologydevice.get', {'filter': {'address': ['10.166.1.5']}, 'output': ['deviceid']}, token=ta) == [{'deviceid': xab}], 'C-281: filter by address 10.166.1.5 finds the Device for A')
+    check(api.call('topologydevice.get', {'filter': {'address': ['10.166.2.6']}, 'output': ['deviceid'], 'deviceids': [xab]}, token=ta) == [], 'C-281: the address that only B\'s reporter gave finds nothing for A')
+    check([d['deviceid'] for d in api.call('topologydevice.get', {'filter': {'address': ['10.166.2.6']}, 'output': ['deviceid']})] == [xab], 'C-281: a Super admin finds the Device by the address of B\'s reporter')
+    check([d['deviceid'] for d in api.call('topologydevice.get', {'search': {'address': '10.166.1.'}, 'output': ['deviceid'], 'deviceids': mine}, token=ta)] and xab in [d['deviceid'] for d in api.call('topologydevice.get', {'search': {'address': '10.166.1.'}, 'output': ['deviceid']}, token=ta)], 'C-281: search with a part of the address finds the Device')
+    # the Ports: items of a host that the user reads, none for a Device whose host the user can not read
+    sw_a = device_of_host(hosts[A[0]])
+    own = api.call('topologyport.get', {'deviceids': [sw_a], 'selectItems': 'extend', 'selectLoad': 'extend', 'limit': 3}, token=ta)
+    check(own and all(p['items'] for p in own) and all(p['items_reason'] == '' for p in own), 'selectItems: the items of a Port of a host that A reads', own[:1])
+    check(own and own[0]['load'] is not None and set(own[0]['load']) == {'bits_in', 'bits_out', 'speed', 'utilization'}, 'selectLoad: {bits_in, bits_out, speed, utilization}', own[:1] and own[0]['load'])
+    far = api.call('topologyport.get', {'deviceids': [device_of_host(hosts[B[0]])], 'selectItems': 'extend'}, token=ta)
+    check(far == [], 'the Ports of the other tenant\'s switch: nothing for A')
+    core = device_of_host(hostids()[CORE[0]])
+    core_ports = api.call('topologyport.get', {'deviceids': [core], 'selectItems': 'extend', 'selectLoad': 'extend'}, token=ta)
+    check(core_ports and all(p['items'] == [] and p['load'] is None for p in core_ports), 'a Port of the core (a Device whose host A can not read, access spec §3.12): no items, no load', core_ports[:1])
+    sup_core = api.call('topologyport.get', {'portids': [p['portid'] for p in core_ports], 'selectItems': 'extend'})
+    check(sup_core and all(p['items'] for p in sup_core), 'Super admin: the same Ports of the core have their items')
+    ni = api.call('topologyport.get', {'deviceids': [sw_a], 'selectInterfaces': 'extend', 'limit': 1}, token=ta)
+    check(ni and ni[0]['interfaces'] is None, 'selectInterfaces of a discovered Port: null (manual Ports of an associated Device only)', ni)
+
+
 try:
     cleanup()
     section_proxy_rights()
     section_deny()
+    section_selects()
 finally:
     cleanup()
 
