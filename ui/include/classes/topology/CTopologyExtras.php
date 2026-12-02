@@ -223,9 +223,14 @@ class CTopologyExtras {
 			}
 
 			if ($load) {
+				// model §4.8: a Port with no known speed, or with no value of its items in the window, has no load: null (not an object of zeros); a value that is known and 0 stays "0"
 				foreach (CTopologyPrototype::getPortLoads(array_filter($itemids_by_port)) as $id => $l) {
-					$result[(string) $id]['load'] = ['bits_in' => $l['in'] === null ? '0' : (string) $l['in'], 'bits_out' => $l['out'] === null ? '0' : (string) $l['out'],
-						'speed' => $l['speed'] === null ? '0' : (string) $l['speed'], 'utilization' => $l['percent'] === null ? '0' : (string) $l['percent']
+					if ($l['percent'] === null) {
+						continue;
+					}
+
+					$result[(string) $id]['load'] = ['bits_in' => $l['in'] === null ? null : (string) $l['in'], 'bits_out' => $l['out'] === null ? null : (string) $l['out'],
+						'speed' => (string) $l['speed'], 'utilization' => (string) $l['percent']
 					];
 				}
 			}
