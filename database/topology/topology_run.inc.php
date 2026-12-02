@@ -4,7 +4,7 @@ require_once __DIR__.'/discovery/ingest/IngestDb.php';      // the constants of 
 
 /**
  * The run row of the topology reconciliation (topology-1-model.md §6.1, 2.65): the constants of the run lock and the request, and the state that the row tells. No Zabbix dependencies:
- * ingest.php and the tests use the PDO functions, the frontend reads and writes the row through its own database layer (CTopologyRun) with the same constants and the same state function.
+ * ingest.php and the tests use the PDO functions, the frontend reads and writes the row through its own database layer (CTopologyRunRow) with the same constants and the same state function.
  */
 
 /** A lock whose `heartbeat` is older than this many seconds is free (the run or the action that took it died). A run updates the heartbeat at least every TOPOLOGY_RUN_HEARTBEAT_EVERY seconds. */

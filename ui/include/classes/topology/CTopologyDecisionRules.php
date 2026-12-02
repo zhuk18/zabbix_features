@@ -23,7 +23,7 @@
  *   2. for a manual Device without such a key: its key `manual:<uuid>` (§9.7, 2.126; no claim finds a Device by it);
  *   3. for a Device without a key: `port:<reporter hostid>:<port name key>:<name key>`.
  */
-class CTopologyDecision {
+class CTopologyDecisionRules {
 
 	public const KIND_MERGE = 'merge';
 	public const KIND_NOT_SAME = 'not_same';

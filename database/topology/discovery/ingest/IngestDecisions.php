@@ -6,7 +6,7 @@ declare(strict_types=1);
  * IngestDecisions — the operator's decisions as records (topology-1-model.md §6.7.8, 2.106; task 129).
  *
  * Every run reads the table `topo_decision` (the operator actions write it, ingest never does) and applies the records:
- *   - `merge`: every key of `key_a`, `key_b` and `keys_b` finds the Device of `key_a` as one Device (the merge class of CTopologyDecision::mergeClasses). Chains join, a pair with a `not_same`
+ *   - `merge`: every key of `key_a`, `key_b` and `keys_b` finds the Device of `key_a` as one Device (the merge class of CTopologyDecisionRules::mergeClasses). Chains join, a pair with a `not_same`
  *     record is not joined (also through a chain) and the conflict is listed. The keys of a class find the Device in IngestKeys::classHolders(); a Device found or made gets the other keys of
  *     its class (giveKeys()), so a run over the snapshots alone (the rebuild property) ends with the same Device and the same keys as the operator's merge.
  *   - `not_same`: the pair is no duplicate candidate; `attrs.duplicate_dismissed` is computed from the records (dismissedPairs(), written by the candidates pass).
@@ -60,13 +60,13 @@ class IngestDecisions {
 		foreach ($this->records as $record) {
 			$summary['decisions'][$record['kind']] = ($summary['decisions'][$record['kind']] ?? 0) + 1;
 		}
-		$this->classes = CTopologyDecision::mergeClasses($this->records);
+		$this->classes = CTopologyDecisionRules::mergeClasses($this->records);
 		foreach ($this->classes['conflicts'] as $conflict) {
 			$summary['decisions_conflict'][] = $conflict;
 		}
 		$first_a = [];
 		foreach ($this->records as $record) {
-			if ($record['kind'] === CTopologyDecision::KIND_MERGE && isset($this->classes['class_of'][(string) $record['key_a']])) {
+			if ($record['kind'] === CTopologyDecisionRules::KIND_MERGE && isset($this->classes['class_of'][(string) $record['key_a']])) {
 				$first_a[$this->classes['class_of'][(string) $record['key_a']]] ??= (string) $record['key_a'];
 			}
 		}
@@ -76,7 +76,7 @@ class IngestDecisions {
 					$this->primary[$key] = $first_a[$class];
 				}
 			}
-			$named = array_values(array_filter($keys, static fn (string $key): bool => !CTopologyDecision::isPortKey($key)));
+			$named = array_values(array_filter($keys, static fn (string $key): bool => !CTopologyDecisionRules::isPortKey($key)));
 			if (count($named) < 2) {
 				continue;
 			}
@@ -86,7 +86,7 @@ class IngestDecisions {
 		}
 		// 2.126: the `port:` keys of a class find the Devices that were made at those reporter ports (portClassDevices())
 		foreach ($this->classes['keys'] as $keys) {
-			$ports = array_values(array_filter($keys, static fn (string $key): bool => CTopologyDecision::isPortKey($key)));
+			$ports = array_values(array_filter($keys, static fn (string $key): bool => CTopologyDecisionRules::isPortKey($key)));
 			if (count($ports) > 1) {
 				foreach ($ports as $key) {
 					$this->port_class[$key] = array_values(array_diff($ports, [$key]));
@@ -289,7 +289,7 @@ class IngestDecisions {
 				continue;      // another Device holds it: the key would be shared; the record finds several Devices (listed by classHolders)
 			}
 			$merged[] = $other;      // a key that a record gave: released when the record is gone (releaseKeys)
-			$value = CTopologyDecision::chassisOfKey($other);
+			$value = CTopologyDecisionRules::chassisOfKey($other);
 			if ($value === null) {
 				$keys->insertKey($device_id, $other, str_starts_with($other, 'cdp:') ? 'cdp' : 'chassis', $seen_at);
 				continue;
@@ -313,7 +313,7 @@ class IngestDecisions {
 		foreach (array_merge(array_keys($have), array_keys($wanted)) as $held_key) {
 			$primary_key ??= $this->primary[$held_key] ?? null;
 		}
-		$primary_value = $primary_key !== null ? CTopologyDecision::chassisOfKey($primary_key) : null;
+		$primary_value = $primary_key !== null ? CTopologyDecisionRules::chassisOfKey($primary_key) : null;
 		$reporter = $pdo->prepare("SELECT 1 FROM topo_nodes WHERE id = ? AND represented_by_matched_by = 'reporter_self' AND represented_by_node_id IS NOT NULL");
 		$reporter->execute([$device_id]);
 		if ($primary_value !== null && $primary_value !== $chassis && $reporter->fetchColumn() === false && $keys->deviceHoldsKey($device_id, $primary_key)) {
@@ -323,7 +323,7 @@ class IngestDecisions {
 			$all->execute([$device_id]);
 			$replaced = [];
 			foreach ($all->fetchAll(IngestDb::FETCH_COLUMN) as $chassis_key) {
-				$value = CTopologyDecision::chassisOfKey($chassis_key);
+				$value = CTopologyDecisionRules::chassisOfKey($chassis_key);
 				if ($value === null) {
 					continue;
 				}
@@ -418,7 +418,7 @@ class IngestDecisions {
 			foreach ($release as $key) {
 				$pdo->prepare("DELETE FROM topo_identity_keys WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $key]);
 				$this->run->data->refreshDeviceKeys((int) $device_id);      // task 154
-				if (($value = CTopologyDecision::chassisOfKey($key)) !== null) {
+				if (($value = CTopologyDecisionRules::chassisOfKey($key)) !== null) {
 					$replaced = array_values(array_diff($replaced, [$value]));
 				}
 			}
@@ -430,7 +430,7 @@ class IngestDecisions {
 				$left = $pdo->prepare("SELECT {$q_key} AS k FROM topo_identity_keys WHERE device_id = ? AND kind = 'chassis' AND replaced = 1 ORDER BY {$q_key}");
 				$left->execute([$device_id]);
 				foreach ($left->fetchAll(IngestDb::FETCH_COLUMN) as $chassis_key) {
-					if (($value = CTopologyDecision::chassisOfKey($chassis_key)) === null) {
+					if (($value = CTopologyDecisionRules::chassisOfKey($chassis_key)) === null) {
 						continue;
 					}
 					$pdo->prepare("UPDATE topo_identity_keys SET replaced = 0 WHERE device_id = ? AND {$q_key} = ?")->execute([$device_id, $chassis_key]);
@@ -462,7 +462,7 @@ class IngestDecisions {
 
 	/** The Devices that a key (a natural key of a record or any key of its class) finds: [Device id, ...]. */
 	public function devicesOf(string $key): array {
-		if (CTopologyDecision::isPortKey($key)) {
+		if (CTopologyDecisionRules::isPortKey($key)) {
 			$this->loadPortKeyed();
 			return $this->port_keyed[$key] ?? [];
 		}
@@ -514,7 +514,7 @@ class IngestDecisions {
 		$this->markPortKeys();
 		foreach ($this->records as $record) {
 			ingest_tick('decisions: operator records');
-			if ($record['kind'] === CTopologyDecision::KIND_ASSOCIATE) {
+			if ($record['kind'] === CTopologyDecisionRules::KIND_ASSOCIATE) {
 				$ids = $this->devicesOf((string) $record['key_a']);
 				if (count($ids) > 1) {
 					$this->noteAmbiguous((string) $record['key_a'], $ids);
@@ -539,7 +539,7 @@ class IngestDecisions {
 				}
 				$store->promote($ids[0], $target_node, 'manual');      // false (already represented, target taken): nothing to do, the first association wins as it did
 			}
-			elseif ($record['kind'] === CTopologyDecision::KIND_ACCEPT_CHASSIS) {
+			elseif ($record['kind'] === CTopologyDecisionRules::KIND_ACCEPT_CHASSIS) {
 				$this->applyAcceptChassis($record);
 			}
 		}
@@ -564,8 +564,8 @@ class IngestDecisions {
 	private function applyAcceptChassis(array $record): void {
 		$old_key = (string) $record['key_a'];
 		$new_key = (string) ($record['key_b'] ?? '');
-		$old_chassis = CTopologyDecision::chassisOfKey($old_key);
-		if ($new_key === '' || $old_chassis === null || CTopologyDecision::chassisOfKey($new_key) === null) {
+		$old_chassis = CTopologyDecisionRules::chassisOfKey($old_key);
+		if ($new_key === '' || $old_chassis === null || CTopologyDecisionRules::chassisOfKey($new_key) === null) {
 			return;
 		}
 		$ids = $this->run->keys->keyHolders($new_key);
@@ -606,7 +606,7 @@ class IngestDecisions {
 	 */
 	public function dismissedPairs(): array {
 		$pairs = [];
-		foreach (CTopologyDecision::notSamePairs($this->records, $this->classes) as $n => [$keys_a, $keys_b]) {
+		foreach (CTopologyDecisionRules::notSamePairs($this->records, $this->classes) as $n => [$keys_a, $keys_b]) {
 			ingest_tick('closing: duplicate candidates');
 			$a_ids = [];
 			$b_ids = [];
@@ -629,8 +629,8 @@ class IngestDecisions {
 		return $pairs;
 	}
 
-	/** The `not_same` rows in the order of CTopologyDecision::notSamePairs() (the ones that have a key_b). */
+	/** The `not_same` rows in the order of CTopologyDecisionRules::notSamePairs() (the ones that have a key_b). */
 	private function notSameRecords(): array {
-		return array_values(array_filter($this->records, static fn (array $r): bool => $r['kind'] === CTopologyDecision::KIND_NOT_SAME && ($r['key_b'] ?? null) !== null));
+		return array_values(array_filter($this->records, static fn (array $r): bool => $r['kind'] === CTopologyDecisionRules::KIND_NOT_SAME && ($r['key_b'] ?? null) !== null));
 	}
 }

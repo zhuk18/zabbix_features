@@ -10,7 +10,7 @@ class CControllerTopologyPortsLink extends CController {
 	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
 	protected function doAction() {
 		try {
-			$edge_id = CTopologyRun::guard(fn () => CTopologyPrototype::linkPorts($this->getInput('id'), $this->getInput('dst_id'),
+			$edge_id = CTopologyRunRow::guard(fn () => CTopologyPrototype::linkPorts($this->getInput('id'), $this->getInput('dst_id'),
 				(string) CWebUser::$data['userid']));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true, 'edge_id' => $edge_id])]));
 		}

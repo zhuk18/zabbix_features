@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS topo_run (
 	error TEXT NULL,
 	summary LONGTEXT NULL,
 	-- 2.133 (task 145; model §6.7.8 "One version for the installation"): the version of the normalization rules of the stored identity keys and decision records. It must equal
-	-- CTopologyDecision::NORM_VERSION (the default here is that constant: test_norm_version.php checks it); a run does not start while it is older (normalization_upgrade.php converts and writes the new one).
+	-- CTopologyDecisionRules::NORM_VERSION (the default here is that constant: test_norm_version.php checks it); a run does not start while it is older (normalization_upgrade.php converts and writes the new one).
 	norm_version INT NOT NULL DEFAULT 1,
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB;

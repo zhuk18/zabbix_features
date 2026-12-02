@@ -20,7 +20,7 @@ class CControllerTopologyPortsUpdate extends CController {
 	protected function doAction() {
 		try {
 			// the run lock (FR-C O-14); the refusals come back as a message for the operator
-			$result = CTopologyRun::guard(fn () => CTopologyPrototype::updatePort($this->getInput('id'), array_diff_key($this->getInputAll(), ['id' => 1]), (string) CWebUser::$data['userid']));
+			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::updatePort($this->getInput('id'), array_diff_key($this->getInputAll(), ['id' => 1]), (string) CWebUser::$data['userid']));
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
 		}

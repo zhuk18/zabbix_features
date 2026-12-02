@@ -2611,7 +2611,7 @@ class CTopologyPrototype {
 			' WHERE id='.zbx_dbstr($deviceid).' AND type='.zbx_dbstr('device'));
 		// §6.7.8: a manual association is a record (the Device by its natural key, the host or the proxy)
 		if ($matched_by === 'manual' && ($natural = self::deviceNaturalKey($deviceid)) !== null) {
-			self::writeDecision(CTopologyDecision::KIND_ASSOCIATE, $natural, null, $target_type === 'host' ? $target_id : null, $target_type === 'proxy' ? $target_id : null);
+			self::writeDecision(CTopologyDecisionRules::KIND_ASSOCIATE, $natural, null, $target_type === 'host' ? $target_id : null, $target_type === 'proxy' ? $target_id : null);
 		}
 	}
 
@@ -2633,7 +2633,7 @@ class CTopologyPrototype {
 	public static function depromote(string $deviceid): void {
 		$device = DBfetch(DBselect('SELECT represented_by_node_id FROM topo_nodes WHERE id='.zbx_dbstr($deviceid)), false);
 		$target_nodeid = $device['represented_by_node_id'] ?? null;
-		self::deleteDecisions(CTopologyDecision::KIND_ASSOCIATE, $deviceid);      // the association of the Device is no decision any more (§6.7.8)
+		self::deleteDecisions(CTopologyDecisionRules::KIND_ASSOCIATE, $deviceid);      // the association of the Device is no decision any more (§6.7.8)
 
 		DBexecute('UPDATE topo_nodes SET represented_by_node_id=NULL,represented_by_matched_by=NULL,'.
 			'represented_by_at=NULL WHERE id='.zbx_dbstr($deviceid));
@@ -2966,7 +2966,7 @@ class CTopologyPrototype {
 	 * Accept discovery for one or several manual links (topology-1-model.md §9.6, 2.145; D42; FR-C O-3): marks each manual link M as accepted (`accepted_at`, `accepted_by` in its attrs; ingest keeps
 	 * them as it keeps `shadow_ack`) and requests a full run (§6.1). Nothing else happens in the request: no link is deleted and no run is executed here. The next full run deletes every accepted
 	 * manual link at its start, before Observe, and applies the rules (ingest.php, IngestMarks). Until then M stays on the graph, drawn as accepted ("Replaced at the next run"), with its hidden
-	 * neighbors and ghost lines. Runs under the run lock of the caller (CTopologyRun::guard). Every manual link is checked before the first is marked: one that is not a manual link, is not
+	 * neighbors and ghost lines. Runs under the run lock of the caller (CTopologyRunRow::guard). Every manual link is checked before the first is marked: one that is not a manual link, is not
 	 * contradicted or is accepted already refuses the whole call. The prototype has no audit store (§18): the marks of M are its record.
 	 *
 	 * @param string[] $edge_ids
@@ -2975,7 +2975,7 @@ class CTopologyPrototype {
 	 */
 	public static function acceptDiscovery(array $edge_ids): array {
 		$edge_ids = array_values(array_unique(array_map('strval', $edge_ids)));
-		if (CTopologyRun::owner() === null) {
+		if (CTopologyRunRow::owner() === null) {
 			throw new Exception('Accept discovery runs under the run lock.');
 		}
 
@@ -3001,7 +3001,7 @@ class CTopologyPrototype {
 			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
 		}
 
-		return ['linkids' => $edge_ids, 'run' => ['status' => 'requested', 'requested_at' => CTopologyRun::request()]];
+		return ['linkids' => $edge_ids, 'run' => ['status' => 'requested', 'requested_at' => CTopologyRunRow::request()]];
 	}
 
 	/**
@@ -3096,7 +3096,7 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * The natural key of a Device (CTopologyDecision::naturalKey): its strongest identity key, else `port:<reporter hostid>:<port name key>:<name key>`; null when it has neither (the
+	 * The natural key of a Device (CTopologyDecisionRules::naturalKey): its strongest identity key, else `port:<reporter hostid>:<port name key>:<name key>`; null when it has neither (the
 	 * action still works, but no record can name the Device).
 	 */
 	private static function deviceNaturalKey(string $device_id): ?string {
@@ -3114,7 +3114,7 @@ class CTopologyPrototype {
 			}
 		}
 
-		return CTopologyDecision::naturalKey($keys, $attrs, $ports);
+		return CTopologyDecisionRules::naturalKey($keys, $attrs, $ports);
 	}
 
 	/** Writes one record of topo_decision (the same record is not written twice). */
@@ -3277,7 +3277,7 @@ class CTopologyPrototype {
 		DBstart();
 		try {
 			// a merge after "Not the same device" of the same pair revokes it (the later decision of the operator wins; a `not_same` record would refuse the merge, §6.7.8)
-			self::deleteDecisions(CTopologyDecision::KIND_NOT_SAME, $keep_id, $remove_id);
+			self::deleteDecisions(CTopologyDecisionRules::KIND_NOT_SAME, $keep_id, $remove_id);
 			// represented_by moves from R when only R has one
 			if ($remove['represented_by_node_id'] !== null) {
 				DBexecute('UPDATE topo_nodes SET represented_by_node_id=NULL,represented_by_matched_by=NULL,represented_by_at=NULL WHERE id='.zbx_dbstr($remove_id));
@@ -3368,7 +3368,7 @@ class CTopologyPrototype {
 
 			// the decision as a record (§6.7.8); a Device that no key can name (no key, no named reporter port) leaves none: the merge itself is as before
 			if ($natural_keep !== null && $natural_remove !== null) {
-				self::writeDecision(CTopologyDecision::KIND_MERGE, $natural_keep, $natural_remove, null, null, $removed_keys);
+				self::writeDecision(CTopologyDecisionRules::KIND_MERGE, $natural_keep, $natural_remove, null, null, $removed_keys);
 			}
 		}
 		catch (Throwable $exception) {
@@ -3635,7 +3635,7 @@ class CTopologyPrototype {
 		}
 		// §6.7.8: the decision as a record: key_a = the Device before (its natural key), key_b = the new chassis key
 		if ($natural_before !== null && $natural_before !== $new_key) {
-			self::writeDecision(CTopologyDecision::KIND_ACCEPT_CHASSIS, $natural_before, $new_key);
+			self::writeDecision(CTopologyDecisionRules::KIND_ACCEPT_CHASSIS, $natural_before, $new_key);
 		}
 	}
 
@@ -3810,7 +3810,7 @@ class CTopologyPrototype {
 		return ['deleted' => (int) $device_id, 'ports' => count($ports), 'links' => count($links)];
 	}
 
-	// ---- Manual Device (topology-1-model.md §9.7, 2.80; FR-C O-15). Every method below runs under the run lock (the controllers wrap it in CTopologyRun::guard). ----
+	// ---- Manual Device (topology-1-model.md §9.7, 2.80; FR-C O-15). Every method below runs under the run lock (the controllers wrap it in CTopologyRunRow::guard). ----
 
 	public const MANUAL_DEVICE_CLASSES = ['router', 'switch', 'access_point', 'phone', 'station', 'other'];
 
@@ -4512,7 +4512,7 @@ class CTopologyPrototype {
 		$natural = [self::deviceNaturalKey($a), self::deviceNaturalKey($b)];
 		if ($natural[0] !== null && $natural[1] !== null) {
 			sort($natural);
-			self::writeDecision(CTopologyDecision::KIND_NOT_SAME, $natural[0], $natural[1]);
+			self::writeDecision(CTopologyDecisionRules::KIND_NOT_SAME, $natural[0], $natural[1]);
 		}
 		foreach ([$a => $b, $b => $a] as $device_id => $other) {
 			$attrs = self::attrs($rows[$device_id]);
@@ -4575,7 +4575,7 @@ class CTopologyPrototype {
 
 	/** Revoke "not the same device": the pair is listed again by the next full ingest if the evidence is still there. */
 	public static function revokeDismissal(string $a, string $b): void {
-		self::deleteDecisions(CTopologyDecision::KIND_NOT_SAME, $a, $b);
+		self::deleteDecisions(CTopologyDecisionRules::KIND_NOT_SAME, $a, $b);
 		foreach ([$a => $b, $b => $a] as $device_id => $other) {
 			$attrs = self::attrs(self::getDeviceRow((string) $device_id));
 			$entries = array_values(array_filter($attrs['duplicate_dismissed'] ?? [],

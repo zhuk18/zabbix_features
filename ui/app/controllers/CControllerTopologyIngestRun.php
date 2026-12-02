@@ -28,7 +28,7 @@ class CControllerTopologyIngestRun extends CController {
 	protected function doAction() {
 		try {
 			// the UI only requests a run (model §6.1, FR-0 decision 7): the process that executes the runs takes it (`ingest.php --if-requested`; which process is open, FR-0 question 13)
-			$requested_at = CTopologyRun::request();
+			$requested_at = CTopologyRunRow::request();
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['status' => 'requested', 'requested_at' => $requested_at])]));
 		}
 		catch (Exception $exception) {

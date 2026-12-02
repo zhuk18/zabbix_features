@@ -444,11 +444,11 @@ foreach ([[CControllerTopologyDevicesCreate::class, ['name' => 'G', 'device_clas
 	check(call($class, $input) === 'denied', 'the guest is denied: '.$class);
 }
 login();
-CTopologyRun::lock();
+CTopologyRunRow::lock();
 $held = 'x';
 // another owner holds the lock: write the owner directly (the test process is the same one, so a second lock() would succeed as another owner after the timeout)
 DBexecute('UPDATE topo_run SET owner='.zbx_dbstr('run:other:1').', heartbeat='.time().' WHERE id=1');
-CTopologyRun::release();
+CTopologyRunRow::release();
 $_t = microtime(true);
 $r = call(CControllerTopologyDevicesCreate::class, ['name' => 'Locked', 'device_class' => 'router']);
 check(failed($r) && devices_count($pdo) === (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type = 'device'") && !scalar($pdo, "SELECT 1 FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.sysname')) = 'Locked'"), 'a create while a run holds the lock is refused with the busy message (nothing written)', $r);

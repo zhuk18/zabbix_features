@@ -7,7 +7,7 @@ declare(strict_types=1);
  * normalization_upgrade.php — the conversion of the stored identity keys and decision records to the normalization rules of the code (topology-1-model.md §6.7.8 "One version for the
  * installation", 2.133; FR-0 decision 13.3; task 145).
  *
- * The version of the rules is one value for the installation (`topo_run.norm_version`) and the code has a constant (`CTopologyDecision::NORM_VERSION`). A run does not start while the stored value
+ * The version of the rules is one value for the installation (`topo_run.norm_version`) and the code has a constant (`CTopologyDecisionRules::NORM_VERSION`). A run does not start while the stored value
  * is older than the constant (ingest.php says so in its status and error). This function converts the stored keys and records from their reported values, all at once, and writes the new value:
  *   - equal values: nothing is read or written (`converted` false);
  *   - a stored value older than the code: every key `chassis:mac:<value>` (the table of identity keys, the keys of the decision records `key_a`, `key_b`, `keys_b`, and the lists `merged_keys`
@@ -23,7 +23,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyAddress.php';
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
+require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecisionRules.php';
 require_once __DIR__.'/../topology_json.inc.php';
 require_once __DIR__.'/../topology_run.inc.php';
 
@@ -44,7 +44,7 @@ function normalization_upgrade_key(string $key) {
  * @return array  ['ok', 'converted', 'from', 'to', 'keys', 'records', 'lists', 'collisions' => [[key, device_id, other_device_id]], 'unconvertible' => [key], 'error']
  */
 function normalization_upgrade(PDO $pdo): array {
-	$out = ['ok' => false, 'converted' => false, 'from' => null, 'to' => CTopologyDecision::NORM_VERSION, 'keys' => 0, 'records' => 0, 'lists' => 0, 'collisions' => [], 'unconvertible' => [], 'error' => null];
+	$out = ['ok' => false, 'converted' => false, 'from' => null, 'to' => CTopologyDecisionRules::NORM_VERSION, 'keys' => 0, 'records' => 0, 'lists' => 0, 'collisions' => [], 'unconvertible' => [], 'error' => null];
 	$owner = 'upgrade:'.(gethostname() ?: 'host').':'.getmypid().':'.bin2hex(random_bytes(4));
 	if (!TopologyRunRow::lock($pdo, $owner, time())) {
 		$out['error'] = 'A run or an action holds the run lock. Try again when it ends.';
@@ -55,13 +55,13 @@ function normalization_upgrade(PDO $pdo): array {
 	try {
 		$q_key = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
 		$out['from'] = TopologyRunRow::normVersion($pdo);
-		if ($out['from'] === CTopologyDecision::NORM_VERSION) {
+		if ($out['from'] === CTopologyDecisionRules::NORM_VERSION) {
 			$out['ok'] = true;
 
 			return $out;
 		}
-		if ($out['from'] > CTopologyDecision::NORM_VERSION) {
-			$out['error'] = 'The stored version '.$out['from'].' is newer than this code ('.CTopologyDecision::NORM_VERSION.').';
+		if ($out['from'] > CTopologyDecisionRules::NORM_VERSION) {
+			$out['error'] = 'The stored version '.$out['from'].' is newer than this code ('.CTopologyDecisionRules::NORM_VERSION.').';
 
 			return $out;
 		}
@@ -151,7 +151,7 @@ function normalization_upgrade(PDO $pdo): array {
 			}
 		}
 
-		if (!TopologyRunRow::setNormVersion($pdo, $owner, CTopologyDecision::NORM_VERSION)) {
+		if (!TopologyRunRow::setNormVersion($pdo, $owner, CTopologyDecisionRules::NORM_VERSION)) {
 			$pdo->rollBack();
 			$out['error'] = 'The run lock was lost during the conversion; nothing was converted.';
 

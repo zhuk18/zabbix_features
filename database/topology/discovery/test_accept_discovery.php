@@ -9,7 +9,7 @@ declare(strict_types=1);
  * run deletes every accepted manual link at its start, before Observe, and then applies its rules: the discovered link is revived (same edge id) or made, or the observation says why there is none.
  * For each case the links after the run equal the links after the old way (delete M, then a full run).
  *
- * The calls go through CTopologyPrototype and CTopologyRun, the code of the UI endpoint, on the database layer against the throwaway database; ingest.php runs against the same database.
+ * The calls go through CTopologyPrototype and CTopologyRunRow, the code of the UI endpoint, on the database layer against the throwaway database; ingest.php runs against the same database.
  *
  * Usage: test_accept_discovery.php <database> <database user> [password]   (MySQL on localhost)
  * Expects a THROWAWAY database (tables are dropped and recreated).
@@ -330,7 +330,7 @@ function link_state(PDO $pdo): array {
 
 /** The answer of the page action for one or several manual links, under the run lock as the controller does. */
 function accept(array $ids): array {
-	return CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery(array_map('strval', $ids)));
+	return CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptDiscovery(array_map('strval', $ids)));
 }
 
 /**

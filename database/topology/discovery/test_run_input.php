@@ -171,7 +171,7 @@ function fingerprint(PDO $pdo): string {
 	return md5(json_encode([$edges, $obs, $nodes]));
 }
 
-/** The count of GET /topo/ingest/status: hosts with a usable snapshot whose rows_hash is not the stored one (the same SQL as CTopologyRun::reportersNewData). */
+/** The count of GET /topo/ingest/status: hosts with a usable snapshot whose rows_hash is not the stored one (the same SQL as CTopologyRunRow::reportersNewData). */
 function new_data(PDO $pdo): int {
 	return (int) scalar($pdo, 'SELECT COUNT(DISTINCT s.hostid) FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid AND i.status = 0 AND i.topology_type = s.topology_type'.
 		' JOIN hosts h ON h.hostid = s.hostid AND h.status = 0 LEFT JOIN topo_run_input r ON r.itemid = s.itemid WHERE r.itemid IS NULL OR r.rows_hash <> s.rows_hash');

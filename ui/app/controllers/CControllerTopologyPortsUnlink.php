@@ -10,7 +10,7 @@ class CControllerTopologyPortsUnlink extends CController {
 	protected function checkPermissions(): bool { return !CWebUser::isGuest(); }
 	protected function doAction() {
 		try {
-			CTopologyRun::guard(fn () => CTopologyPrototype::unlinkPorts($this->getInput('id'), $this->getInput('dst_id')));
+			CTopologyRunRow::guard(fn () => CTopologyPrototype::unlinkPorts($this->getInput('id'), $this->getInput('dst_id')));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}
 		catch (Exception $exception) {

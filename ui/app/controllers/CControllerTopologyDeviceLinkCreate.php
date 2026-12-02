@@ -21,7 +21,7 @@ class CControllerTopologyDeviceLinkCreate extends CController {
 
 	protected function doAction() {
 		try {
-			$edge_id = CTopologyRun::guard(fn () => CTopologyPrototype::linkPortToDevice($this->getInput('port_id'), $this->getInput('device_id'),
+			$edge_id = CTopologyRunRow::guard(fn () => CTopologyPrototype::linkPortToDevice($this->getInput('port_id'), $this->getInput('device_id'),
 				(string) CWebUser::$data['userid']));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true, 'edge_id' => $edge_id])]));
 		}

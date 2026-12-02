@@ -9,7 +9,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyAddress.php';
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
+require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecisionRules.php';
 
 /** The Devices by natural key: their keys, chassis, replaced chassis, representation, candidates and dismissed pairs, and the active links (rebuild property, model §6.7.8). */
 function state_view(PDO $pdo): array {
@@ -38,7 +38,7 @@ function state_view(PDO $pdo): array {
 				}
 			}
 		}
-		$natural[$id] = CTopologyDecision::naturalKey($held, $n['a'], $ports) ?? 'nokey:'.$id;
+		$natural[$id] = CTopologyDecisionRules::naturalKey($held, $n['a'], $ports) ?? 'nokey:'.$id;
 	}
 	$view = ['devices' => [], 'links' => []];
 	foreach ($natural as $id => $nk) {

@@ -37,7 +37,7 @@ class IngestDb {
 	private static bool $loaded = false;
 
 	/**
-	 * Loads the layer of the frontend: the constants, the translation function, the database functions, the classes of the layer and the topology classes that the page and the run share (`include/classes/topology`: CTopologyRunSummary, CTopologyDecision, CTopologyAddress; the run does not name their files, the autoloader of the frontend finds them); turns the warnings of the layer into exceptions.
+	 * Loads the layer of the frontend: the constants, the translation function, the database functions, the classes of the layer and the topology classes that the page and the run share (`include/classes/topology`: CTopologyRunSummary, CTopologyDecisionRules, CTopologyAddress; the run does not name their files, the autoloader of the frontend finds them); turns the warnings of the layer into exceptions.
 	 *
 	 * @param string $ui  the directory `ui` of the frontend
 	 */

@@ -3,7 +3,7 @@
 /**
  * The run summary of the topology ingest (topology-1-model.md §6.11, §12.7): what a run says about itself, read from the status file.
  * One class for the three readers: ingest.php (the CLI text and the exit code, the "Needs attention" list written into the summary),
- * GET topology.ingest.status and the last run view. No framework calls here: ingest.php loads this file without the frontend. The status of the last run is read from the run row (CTopologyRun::status()).
+ * GET topology.ingest.status and the last run view. No framework calls here: ingest.php loads this file without the frontend. The status of the last run is read from the run row (CTopologyRunRow::status()).
  */
 class CTopologyRunSummary {
 

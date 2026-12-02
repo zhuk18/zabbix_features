@@ -28,7 +28,7 @@ class CControllerTopologyManualAccept extends CController {
 		}
 
 		try {
-			$answer = CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery($edge_ids));
+			$answer = CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptDiscovery($edge_ids));
 			$answer['success'] = true;
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode($answer)]));
 		}

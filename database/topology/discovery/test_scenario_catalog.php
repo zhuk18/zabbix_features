@@ -1975,7 +1975,7 @@ c('M-15', 'Правило', function () {
 c('M-16', 'Правило', function () {
 	$m = m_lab_case();
 	$discovered = h_links('R:Gi0/1', 'Printer1');
-	CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery([(string) $m]));      // task 158 (D42): Accept discovery marks M and requests a run; it deletes nothing
+	CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptDiscovery([(string) $m]));      // task 158 (D42): Accept discovery marks M and requests a run; it deletes nothing
 	ex(count(h_links('R:Gi0/1', 'U:eth0')) === 1, 'M is marked accepted and stays until the run');
 	h_tick();
 	h_ingest('the next full ingest');

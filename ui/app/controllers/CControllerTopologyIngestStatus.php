@@ -15,8 +15,8 @@ class CControllerTopologyIngestStatus extends CController {
 
 	protected function doAction() {
 		// the run row (model §6.1): written by the run, whatever its temporary directory
-		$status = CTopologyRun::status();
-		$state = CTopologyRun::state();
+		$status = CTopologyRunRow::status();
+		$state = CTopologyRunRow::state();
 
 		// The run summary (counts and lists of the whole installation) is for Super admin only (topology-5-access-control.md §3.10);
 		// everyone else gets the state of the run and nothing else.
@@ -26,7 +26,7 @@ class CControllerTopologyIngestStatus extends CController {
 		// the request and the lock (FR-C V-21): a request waits, a run works, a requested run does not start within 5 minutes
 		// "<N> reporters have new data since the last run" (FR-C V-21): a count of the whole installation, for Super admin only like the run summary
 		if (CWebUser::getType() == USER_TYPE_SUPER_ADMIN) {
-			$status['reporters_new_data'] = CTopologyRun::reportersNewData();
+			$status['reporters_new_data'] = CTopologyRunRow::reportersNewData();
 		}
 		// the time of the last run in the format of the user, as the header of the page writes it at its load (2.98)
 		$status['finished_at_text'] = ($status['finished_at'] ?? null) ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $status['finished_at']) : '';
@@ -36,7 +36,7 @@ class CControllerTopologyIngestStatus extends CController {
 		$status['requested_by_user'] = $state['requested_by_user'];
 		$status['running'] = $state['locked'] && ($status['status'] ?? '') === 'running';
 		$status['executor_missing'] = $state['executor_missing'];
-		$status['never_ran'] = CTopologyRun::neverRan();
+		$status['never_ran'] = CTopologyRunRow::neverRan();
 
 		// done / done_with_warnings / failed (model §12.7): the list "Needs attention" of a finished run is in its summary
 		$status['result'] = CTopologyRunSummary::result($status['status'] ?? null, is_array($status['summary'] ?? null) ? $status['summary'] : null);

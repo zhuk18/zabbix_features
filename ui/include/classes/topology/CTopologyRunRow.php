@@ -7,13 +7,13 @@ require_once __DIR__.'/../../../../database/topology/topology_run.inc.php';
  * CLI job executes it), reads the state and the last run from the row, and takes the run lock around a write action. The constants are in database/topology/topology_run.inc.php,
  * the same file that ingest.php uses.
  */
-class CTopologyRun {
+class CTopologyRunRow {
 
 	/** the lock this request holds, for the shutdown release */
 	private static ?string $held = null;
 
 	private static function ensure(): void {
-		DBexecute(CTopologyRun::isPostgres()
+		DBexecute(CTopologyRunRow::isPostgres()
 			? 'INSERT INTO topo_run (id) VALUES (1) ON CONFLICT DO NOTHING'
 			: 'INSERT IGNORE INTO topo_run (id) VALUES (1)');
 	}
@@ -135,7 +135,7 @@ class CTopologyRun {
 		return false;
 	}
 
-	/** The owner token of the lock this request holds (null: none): an action that changes the topology runs under it (CTopologyRun::guard). */
+	/** The owner token of the lock this request holds (null: none): an action that changes the topology runs under it (CTopologyRunRow::guard). */
 	public static function owner(): ?string {
 		return self::$held;
 	}

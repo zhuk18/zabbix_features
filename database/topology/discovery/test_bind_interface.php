@@ -465,9 +465,9 @@ foreach ([[CControllerTopologyPortsInterfaces::class, ['id' => (string) $bp['p1'
 	check(call($class, $input) === 'denied', 'the guest is denied: '.$class);
 }
 login();
-CTopologyRun::lock();
+CTopologyRunRow::lock();
 DBexecute('UPDATE topo_run SET owner='.zbx_dbstr('run:other:1').', heartbeat='.time().' WHERE id=1');
-CTopologyRun::release();
+CTopologyRunRow::release();
 $before = attrs_of($pdo, $bp['p2']);
 foreach ([[CControllerTopologyPortsBind::class, ['id' => (string) $bp['p2'], 'if_index' => 2]], [CControllerTopologyPortsUnbind::class, ['id' => (string) $bp['p1']]]] as [$class, $input]) {
 	check(failed(call($class, $input)), 'refused while a run holds the lock: '.$class);

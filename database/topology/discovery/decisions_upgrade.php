@@ -20,7 +20,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyAddress.php';
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
+require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecisionRules.php';
 require_once __DIR__.'/../topology_json.inc.php';
 
 /**
@@ -67,7 +67,7 @@ function decisions_upgrade(PDO $pdo): array {
 				}
 			}
 		}
-		$natural[$id] = CTopologyDecision::naturalKey($held, $attrs, $scope);
+		$natural[$id] = CTopologyDecisionRules::naturalKey($held, $attrs, $scope);
 	}
 	$users = [];
 	try {
@@ -139,7 +139,7 @@ function decisions_upgrade(PDO $pdo): array {
 			}
 		}
 		// the chassis values that attrs lists as replaced and no key row names: the keys of that merge are gone
-		$named = array_filter(array_map(static fn (string $key): ?string => CTopologyDecision::chassisOfKey($key), array_keys($keys[$id] ?? [])), static fn ($v): bool => $v !== null);
+		$named = array_filter(array_map(static fn (string $key): ?string => CTopologyDecisionRules::chassisOfKey($key), array_keys($keys[$id] ?? [])), static fn ($v): bool => $v !== null);
 		$orphans = array_values(array_diff((array) ($attrs['replaced_chassis'] ?? []), $named));
 		if ($orphans) {
 			$out['cannot_separate'][] = ['device_id' => $id, 'natural_key' => $natural[$id], 'replaced_chassis' => $orphans];

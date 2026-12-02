@@ -366,7 +366,7 @@ $r = ingest($dsn, $user, $password, $pdo, 'with the manual link in place');
 check(is_active(link_between($pdo, $b['P'], $b['ups']['port'])) && !is_active(link_between($pdo, $b['P'], $b['printer_port'])),
 	'ingest leaves the manual link active and the discovered one superseded');
 check(observation($pdo, 1002, $PR)['outcome'] === 'shadowed' && contradicted($r) === 1, 'the printer is shadowed, the manual link is contradicted');
-CTopologyRun::guard(fn () => CTopologyPrototype::acceptDiscovery([(string) $m]));      // task 158 (D42): the mark and a request; the next full run deletes M
+CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptDiscovery([(string) $m]));      // task 158 (D42): the mark and a request; the next full run deletes M
 $r = ingest($dsn, $user, $password, $pdo, 'after accepting discovery');
 $now = link_between($pdo, $b['P'], $b['printer_port']);
 check(is_active($now) && $now['id'] === $b['discovered'], 'the SAME edge id is active again (revived)');

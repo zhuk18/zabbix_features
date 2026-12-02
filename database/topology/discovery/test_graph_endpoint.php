@@ -581,9 +581,9 @@ $w = why();
 check($w['code'] === 'never_ran' && $w['url'] === '', '3: a snapshot with rows and no run row: never_ran', $w);
 $pdo->exec('INSERT INTO topo_run (id, status, finished_at) VALUES (1, \'idle\', 0) ON DUPLICATE KEY UPDATE finished_at = 0');
 check(why()['code'] === 'never_ran', '3: a run row with no finished run: never_ran', why());
-check(CTopologyRun::neverRan() === true, 'V-21: no run has ended and a rule has a snapshot: never_ran (the note of the header)');
+check(CTopologyRunRow::neverRan() === true, 'V-21: no run has ended and a rule has a snapshot: never_ran (the note of the header)');
 $pdo->exec('UPDATE topo_run SET finished_at = 1800000000 WHERE id = 1');
-check(CTopologyRun::neverRan() === false, 'V-21: a finished run: not never_ran');
+check(CTopologyRunRow::neverRan() === false, 'V-21: a finished run: not never_ran');
 
 $w = why();
 check($w['code'] === 'no_links' && str_contains($w['url'], 'view=lastrun'), '4: a finished run and no link: no_links, the link is the last run (Needs attention)', $w);

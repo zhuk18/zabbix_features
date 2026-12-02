@@ -94,7 +94,7 @@ foreach ([['SELECT ?, ?', [1]], ['SELECT ?', [1, 2]]] as [$sql, $params]) {
 	check($threw !== null, 'a count of values that does not fit the placeholders is an error: '.$sql.' with '.count($params), $threw);
 }
 echo "\n=== no ctype (task 157 part 2) ===\n";
-$sources = array_merge([__DIR__.'/ingest.php'], glob(__DIR__.'/ingest/*.php'), glob(__DIR__.'/../topology_*.inc.php'), [$ui.'/include/classes/topology/CTopologyRunSummary.php', $ui.'/include/classes/topology/CTopologyDecision.php', $ui.'/include/classes/topology/CTopologyAddress.php']);
+$sources = array_merge([__DIR__.'/ingest.php'], glob(__DIR__.'/ingest/*.php'), glob(__DIR__.'/../topology_*.inc.php'), [$ui.'/include/classes/topology/CTopologyRunSummary.php', $ui.'/include/classes/topology/CTopologyDecisionRules.php', $ui.'/include/classes/topology/CTopologyAddress.php']);
 $uses = [];
 foreach ($sources as $source) {
 	foreach (file($source) as $n => $line) {

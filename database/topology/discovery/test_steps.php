@@ -39,7 +39,7 @@ require_once __DIR__.'/ingest/IngestRun.php';
 require_once __DIR__.'/ingest/IngestData.php';
 require_once __DIR__.'/ingest/IngestKeys.php';
 require_once __DIR__.'/ingest/IngestStore.php';
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
+require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecisionRules.php';
 require_once __DIR__.'/ingest/IngestDecisions.php';
 require_once __DIR__.'/ingest/IngestIdentify.php';
 require_once __DIR__.'/ingest/IngestFarPort.php';

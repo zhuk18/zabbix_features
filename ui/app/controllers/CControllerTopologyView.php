@@ -93,20 +93,20 @@ class CControllerTopologyView extends CController {
 
 	protected function doAction() {
 		$view = $this->getInput('view', self::VIEW_GRAPH);
-		$status = CTopologyRun::status();
-		$state = CTopologyRun::state();
+		$status = CTopologyRunRow::status();
+		$state = CTopologyRunRow::state();
 
 		// the header of both views: the run state and the time of the last run; the warning when the executor does not run (§12.1 "Page header"; the same values as the status
 		// action reads, which the page polls)
 		$data = [
 			'view' => $view,
 			'status' => $status,
-			'reporters_new_data' => CTopologyRun::reportersNewData(),
+			'reporters_new_data' => CTopologyRunRow::reportersNewData(),
 			'running' => $state['locked'] && ($status['status'] ?? '') === 'running',
 			'requested' => (bool) $state['requested'],
 			'requested_by_user' => (bool) $state['requested_by_user'],      // 2.146 (FR-C V-21): "Run requested" only for a user's request
 			'executor_missing' => (bool) ($state['requested'] && $state['executor_missing']),
-			'never_ran' => CTopologyRun::neverRan(),
+			'never_ran' => CTopologyRunRow::neverRan(),
 			'legend_collapsed' => (int) CProfile::get(self::PROFILE_LEGEND_COLLAPSED, 1)
 		];
 

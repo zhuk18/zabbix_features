@@ -19,7 +19,7 @@ class CControllerTopologyPromote extends CController {
 	}
 	protected function doAction() {
 		try {
-			CTopologyRun::guard(fn () => CTopologyPrototype::promote($this->getInput('id'), $this->getInput('target_type'),
+			CTopologyRunRow::guard(fn () => CTopologyPrototype::promote($this->getInput('id'), $this->getInput('target_type'),
 				$this->getInput('target_id')));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}

@@ -84,6 +84,8 @@ class CRoleHelper {
 	public const ACTIONS_MANAGE_API_TOKENS = 'actions.manage_api_tokens';
 	public const ACTIONS_MANAGE_SCHEDULED_REPORTS = 'actions.manage_scheduled_reports';
 	public const ACTIONS_MANAGE_SLA = 'actions.manage_sla';
+	public const ACTIONS_MANAGE_TOPOLOGY = 'actions.manage_topology';
+	public const ACTIONS_RUN_TOPOLOGY_RECONCILIATION = 'actions.run_topology_reconciliation';
 	public const ACTIONS_INVOKE_EXECUTE_NOW = 'actions.invoke_execute_now';
 	public const ACTIONS_CHANGE_PROBLEM_RANKING = 'actions.change_problem_ranking';
 	public const ACTIONS_EDIT_OWN_MEDIA = 'actions.edit_own_media';

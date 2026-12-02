@@ -80,7 +80,7 @@ require_once __DIR__.'/ingest/IngestObserve.php';
 require_once __DIR__.'/ingest/IngestSelf.php';
 require_once __DIR__.'/ingest/IngestMarks.php';
 
-// task 157 part 3: CTopologyRunSummary, CTopologyDecision and CTopologyAddress (the run summary, the natural key of a Device, the decoder of the addresses) are shared with the page: they stay in
+// task 157 part 3: CTopologyRunSummary, CTopologyDecisionRules and CTopologyAddress (the run summary, the natural key of a Device, the decoder of the addresses) are shared with the page: they stay in
 // ui/include/classes/topology/, the one place the frontend's autoloader loads them from (IngestDb::load() registers it, before the connection); the run names no file of ui/ any more
 define('TOPOLOGY_INGEST_RUNTIME_DIR', sys_get_temp_dir());
 const INGEST_STATUS_FILE = TOPOLOGY_INGEST_RUNTIME_DIR.'/topology-ingest-status.json';
@@ -322,10 +322,10 @@ catch (PDOException|IngestDbException $exception) {
 	$stored_norm_version = null;
 	$norm_error = 'The run row has no normalization version (topo_run.norm_version): run database/topology/mysql_migrate_norm_version.sql ('.$exception->getMessage().')';
 }
-if ($stored_norm_version !== null && $stored_norm_version !== CTopologyDecision::NORM_VERSION) {
-	$norm_error = $stored_norm_version < CTopologyDecision::NORM_VERSION
-		? 'The stored identity keys and decision records have the normalization version '.$stored_norm_version.'; this code has '.CTopologyDecision::NORM_VERSION.'. Run database/topology/discovery/normalization_upgrade.php, then the run.'
-		: 'The stored identity keys and decision records have the normalization version '.$stored_norm_version.', newer than this code ('.CTopologyDecision::NORM_VERSION.'): use the code that wrote them.';
+if ($stored_norm_version !== null && $stored_norm_version !== CTopologyDecisionRules::NORM_VERSION) {
+	$norm_error = $stored_norm_version < CTopologyDecisionRules::NORM_VERSION
+		? 'The stored identity keys and decision records have the normalization version '.$stored_norm_version.'; this code has '.CTopologyDecisionRules::NORM_VERSION.'. Run database/topology/discovery/normalization_upgrade.php, then the run.'
+		: 'The stored identity keys and decision records have the normalization version '.$stored_norm_version.', newer than this code ('.CTopologyDecisionRules::NORM_VERSION.'): use the code that wrote them.';
 }
 if (isset($norm_error)) {
 	write_status(['status' => 'error', 'started_at' => $run_started_at, 'finished_at' => time(), 'summary' => null, 'error' => $norm_error]);

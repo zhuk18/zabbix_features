@@ -27,7 +27,7 @@ class CControllerTopologyPortsBind extends CController {
 
 	protected function doAction() {
 		try {
-			$result = CTopologyRun::guard(fn () => CTopologyPrototype::bindPort($this->getInput('id'), $this->hasInput('if_index') ? (int) $this->getInput('if_index') : null,
+			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::bindPort($this->getInput('id'), $this->hasInput('if_index') ? (int) $this->getInput('if_index') : null,
 				(string) CWebUser::$data['userid'], $this->hasInput('name') ? (string) $this->getInput('name') : null));
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));

@@ -178,7 +178,7 @@ function fingerprint(PDO $pdo): string {
 
 
 require_once __DIR__.'/../topology_run.inc.php';
-require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecision.php';
+require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecisionRules.php';
 require_once __DIR__.'/normalization_upgrade.php';
 
 function keys_of(PDO $pdo): array {
@@ -208,14 +208,14 @@ function two_devices(PDO $pdo, string $dsn, string $user, string $password): voi
 
 echo "\n=== 1. the schema default is the constant of the code ===\n";
 $schema = (string) file_get_contents(__DIR__.'/../mysql_schema.sql');
-check(preg_match('/norm_version INT NOT NULL DEFAULT (\d+),/', $schema, $m) === 1 && (int) $m[1] === CTopologyDecision::NORM_VERSION, 'topo_run.norm_version has the default of CTopologyDecision::NORM_VERSION ('.CTopologyDecision::NORM_VERSION.'): the day the constant is raised, the schema file says so too', $m[1] ?? null);
+check(preg_match('/norm_version INT NOT NULL DEFAULT (\d+),/', $schema, $m) === 1 && (int) $m[1] === CTopologyDecisionRules::NORM_VERSION, 'topo_run.norm_version has the default of CTopologyDecisionRules::NORM_VERSION ('.CTopologyDecisionRules::NORM_VERSION.'): the day the constant is raised, the schema file says so too', $m[1] ?? null);
 check((int) scalar($pdo, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'topo_decision' AND column_name = 'norm_version'") === 0, 'a record has no version column');
 
 echo "\n=== 2. equal values: the run goes and the upgrade converts nothing ===\n";
 two_devices($pdo, $dsn, $user, $password);
 $clean_keys = keys_of($pdo);
 $clean_links = active($pdo);
-check((int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === CTopologyDecision::NORM_VERSION && count($clean_keys) >= 2, 'the stored version is the version of the code after a run; the Devices have their keys', $clean_keys);
+check((int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === CTopologyDecisionRules::NORM_VERSION && count($clean_keys) >= 2, 'the stored version is the version of the code after a run; the Devices have their keys', $clean_keys);
 // a key in an older form: with equal values nobody reads it
 $pdo->exec("UPDATE topo_identity_keys SET `key` = UPPER(`key`) WHERE kind = 'chassis' AND `key` LIKE 'chassis:mac:%' LIMIT 1");
 $before = keys_of($pdo);
@@ -236,7 +236,7 @@ set_version($pdo, 0);
 $fp = [keys_of($pdo), records_of($pdo), fingerprint($pdo)];
 $r = run_ingest($dsn, $user, $password);
 $row = $pdo->query('SELECT status, error, owner FROM topo_run WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
-check($r['code'] === 1 && str_contains($r['err'].$r['out'], 'normalization version 0; this code has '.CTopologyDecision::NORM_VERSION), 'a full run refuses with exit 1 and the message', [$r['code'], $r['err']]);
+check($r['code'] === 1 && str_contains($r['err'].$r['out'], 'normalization version 0; this code has '.CTopologyDecisionRules::NORM_VERSION), 'a full run refuses with exit 1 and the message', [$r['code'], $r['err']]);
 check($row['status'] === 'error' && str_contains((string) $row['error'], 'normalization_upgrade.php') && $row['owner'] === '', 'the run row says it: status error, the error names the upgrade, the lock is free', $row);
 check([keys_of($pdo), records_of($pdo), fingerprint($pdo)] === $fp, 'nothing of the data was touched by the refused run');
 $r = run_ingest($dsn, $user, $password, ['SW101']);
@@ -252,11 +252,11 @@ $up = normalization_upgrade($pdo);
 check($up['ok'] === false && str_contains((string) $up['error'], 'lock') && (int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === 0, 'a run holds the lock: the upgrade is refused and writes nothing', $up);
 $pdo->exec("UPDATE topo_run SET owner = '', status = 'idle' WHERE id = 1");
 $up = normalization_upgrade($pdo);
-check($up['ok'] === true && $up['converted'] === true && $up['from'] === 0 && $up['to'] === CTopologyDecision::NORM_VERSION && $up['keys'] === 1 && $up['records'] === 1 && $up['collisions'] === [], 'the upgrade converts one key and one record', $up);
+check($up['ok'] === true && $up['converted'] === true && $up['from'] === 0 && $up['to'] === CTopologyDecisionRules::NORM_VERSION && $up['keys'] === 1 && $up['records'] === 1 && $up['collisions'] === [], 'the upgrade converts one key and one record', $up);
 $names = static fn (array $keys): array => array_map(static fn (string $k): string => substr($k, strpos($k, '|') + 1), $keys);
 check($names(keys_of($pdo)) === $names($clean_keys), 'the keys are the keys of the clean state again (the ids of the Devices are new: the database was emptied between the cases)', [keys_of($pdo), $clean_keys]);
 check(records_of($pdo)[0]['key_a'] === $mac_key, 'the record names the key in the form of the code', records_of($pdo));
-check((int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === CTopologyDecision::NORM_VERSION && (string) scalar($pdo, "SELECT owner FROM topo_run WHERE id = 1") === '', 'the version is written, the lock is free');
+check((int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === CTopologyDecisionRules::NORM_VERSION && (string) scalar($pdo, "SELECT owner FROM topo_run WHERE id = 1") === '', 'the version is written, the lock is free');
 $r = run_ingest($dsn, $user, $password);
 check(in_array($r['code'], [0, 3], true) && active($pdo) === $clean_links && $names(keys_of($pdo)) === $names($clean_keys), 'the run goes; the Devices, links and keys are those of a run without the change', [$r['code'], active($pdo), keys_of($pdo)]);
 $again = normalization_upgrade($pdo);
