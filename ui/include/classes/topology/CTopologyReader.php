@@ -409,12 +409,107 @@ class CTopologyReader {
 				'ports_differ' => $superseded === 0 && is_array($attrs['ports_differ'] ?? null) ? '1' : '0',
 				'created_at' => $manual ? (string) (int) ($attrs['created_at'] ?? $row['created_at']) : '0',
 				'created_by' => $manual ? $this->userOrZero((string) ($attrs['created_by'] ?? '0'), $users) : '0',
+				'contradiction' => '0',
 				'_manual' => $manual,
-				'_visible_devices' => [$d1, $d2]
+				'_visible_devices' => [$d1, $d2],
+				'_hidden_neighbors' => [],
+				'_acknowledgments' => []
 			];
 		}
 
-		return $result;
+		return $this->fillContradictions($result);
+	}
+
+	private ?array $contradictions = null;
+
+	/**
+	 * Access spec §3.8, model §9.4 and §9.5: the `contradiction` of the manual links (0 none, 1 contradicted, 2 acknowledged), their hidden neighbors and acknowledgments, as the user sees them: a shadow
+	 * counts only when every Device that it names (the reporter's Device, the Device it saw, the hidden neighbor) is visible to the user, so a manual link contradicted only by neighbors the user can't
+	 * see is a plain manual link, with no badge and no trace (task 166 part 4). The shadows themselves are the prototype's (getContradictions: observations of the reporters the user reads).
+	 */
+	private function fillContradictions(array $links): array {
+		$manual = array_keys(array_filter($links, static fn (array $link): bool => $link['_manual']));
+
+		if (!$manual) {
+			return $links;
+		}
+
+		$this->contradictions ??= array_column(CTopologyPrototype::getContradictions(), null, 'edge_id');
+		$named = [];
+
+		foreach ($manual as $id) {
+			$entry = $this->contradictions[(string) $id] ?? null;
+
+			foreach ($entry['shadows'] ?? [] as $shadow) {
+				foreach (['local_device_id', 'remote_device_id', 'hidden_device_id'] as $field) {
+					if ($shadow[$field] !== null) {
+						$named[(string) $shadow[$field]] = true;
+					}
+				}
+			}
+
+			foreach ($entry['acks'] ?? [] as $ack) {
+				$named[(string) $ack['device_id']] = true;
+			}
+		}
+
+		$visible = $named ? $this->visibility->devices(array_keys($named)) : [];
+		// the acknowledgments store the user NAME (`by`); the API gives the userid, 0 when the user can't see that user (access spec §3.11)
+		$names = [];
+
+		foreach ($manual as $id) {
+			foreach ($this->contradictions[(string) $id]['acks'] ?? [] as $ack) {
+				if ((string) $ack['by'] !== '') {
+					$names[(string) $ack['by']] = true;
+				}
+			}
+		}
+
+		$ids_of = [];
+
+		if ($names) {
+			$result_set = DBselect('SELECT userid,username FROM users WHERE '.dbConditionString('username', array_keys($names)));
+
+			while ($row = DBfetch($result_set)) {
+				$ids_of[(string) $row['username']] = (string) $row['userid'];
+			}
+		}
+
+		$users = $this->visibleUsers(array_map(static fn (string $userid): array => ['attrs_decoded' => ['created_by' => $userid]], array_values($ids_of)));
+
+		foreach ($manual as $id) {
+			$entry = $this->contradictions[(string) $id] ?? null;
+
+			if ($entry === null) {
+				continue;
+			}
+
+			$counted = [];
+
+			foreach ($entry['shadows'] as $shadow) {
+				$all = array_filter([$shadow['local_device_id'], $shadow['remote_device_id'], $shadow['hidden_device_id']], static fn ($d): bool => $d !== null);
+
+				if (count(array_filter($all, static fn ($d): bool => isset($visible[(string) $d]))) === count($all)) {
+					$counted[] = $shadow;
+				}
+			}
+
+			$links[$id]['contradiction'] = !$counted ? '0' : (array_filter($counted, static fn (array $shadow): bool => !$shadow['acknowledged']) ? '1' : '2');
+			$links[$id]['_hidden_neighbors'] = array_values(array_map(static fn (array $shadow): array => ['deviceid' => (string) $shadow['hidden_device_id'],
+				'observationid' => (string) $shadow['observation_id'], 'acknowledged' => $shadow['acknowledged'] ? '1' : '0'
+			], array_filter($counted, static fn (array $shadow): bool => $shadow['hidden_device_id'] !== null)));
+
+			foreach ($entry['acks'] as $ack) {
+				if (isset($visible[(string) $ack['device_id']])) {
+					$key = (string) $ack['remote_key'];
+					$links[$id]['_acknowledgments'][] = ['deviceid' => (string) $ack['device_id'], 'remote_key' => $this->keyHidden($key) ? '' : $key, 'created_at' => (string) (int) $ack['at'],
+						'created_by' => $this->userOrZero($ids_of[(string) $ack['by']] ?? '', $users)
+					];
+				}
+			}
+		}
+
+		return $links;
 	}
 
 	/**

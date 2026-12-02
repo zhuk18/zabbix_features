@@ -198,6 +198,7 @@ def tenants():
 
 def section_selects():
     print('=== 3. the selects of the Device and the Port (row 144c): addresses, duplicates, items, load, interfaces ===')
+    cleanup()
     hosts, users = tenants()
     ta, tb = users['a']['token'], users['b']['token']
     now = int(time.time())
@@ -260,11 +261,97 @@ def section_selects():
     check(ni and ni[0]['interfaces'] is None, 'selectInterfaces of a discovered Port: null (manual Ports of an associated Device only)', ni)
 
 
+def section_links():
+    print('=== 4. contradictions, hidden neighbors, acknowledgments, severity, load, replaced links (access spec §3.5, §3.8) ===')
+    cleanup()
+    hosts, users = tenants()
+    ta, tb = users['a']['token'], users['b']['token']
+    now = int(time.time())
+    sw12, sw15 = device_of_host(hosts[CORE[0]]), device_of_host(hosts[CORE[1]])
+    s_a, s_b = device_of_host(hosts[A[0]]), device_of_host(hosts[B[0]])
+    used = {r[0] for r in sql("select src_id from topo_edges union select dst_id from topo_edges")}
+
+    def free_port(dev):
+        return next(r[0] for r in sql("select id from topo_nodes where type = 'port' and device_id = %s" % dev) if r[0] not in used)
+    # M joins a free Port of the core switch and a manual Device mx: the manual group of mx gets the evidence of the core (access spec §3.2, 0.13), so both tenants see mx and M
+    mx = add_device({'sysname': 'lab166-mx', 'source': 'manual', 'device_class': 'other', 'created_by': 1, 'last_seen': now})
+    sqlx("insert into topo_nodes (type, device_id, attrs, created_at, updated_at) values ('port', %s, '%s', %d, %d)" % (mx, json.dumps({'name': 'p1', 'source': 'manual'}), now, now))
+    pmx = sql('select max(id) from topo_nodes')[0][0]
+    p12 = free_port(sw12)
+    lo, hi = sorted((p12, pmx), key=int)
+    ack_a = {'device_id': s_a, 'remote_key': 'port:chassis:-:lab166-a:1', 'at': now, 'by': 'lab166-t-a'}
+    ack_b = {'device_id': s_b, 'remote_key': 'port:chassis:-:lab166-b:1', 'at': now, 'by': 'lab166-t-b'}
+    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '%s', %d)" % (lo, hi, json.dumps({'discovered_via': 'manual', 'created_by': 1, 'created_at': now, 'last_seen': now, 'shadow_ack': [ack_b]}), now))
+    ml = sql('select max(id) from topo_edges')[0][0]
+    # the shadows: the reporter of A and the reporter of B each report a Port of the manual link M as its neighbor from its own Device (third party: the hidden neighbor is the reporter's Device)
+    for host, dev, suffix in ((hosts[A[0]], s_a, 'a'), (hosts[B[0]], s_b, 'b')):
+        item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % host)[0][0]
+        port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % dev)[0][0]
+        sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%s, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (item, suffix, port, suffix, ml, sw12, now))
+    sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'), json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-a:1', 'at', %d, 'by', 'lab166-t-a'))) where id = %s" % (s_b, now, s_a, now, ml))
+    # A's acknowledgment of its own reporter: removed again, so that A's contradiction is open: only B's is acknowledged
+    sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'))) where id = %s" % (s_b, now, ml))
+    opts = {'linkids': [ml], 'selectHiddenNeighbors': 'extend', 'selectAcknowledgments': 'extend', 'output': ['linkid', 'contradiction', 'discovered_via']}
+    la = api.call('topologylink.get', opts, token=ta)
+    lb = api.call('topologylink.get', opts, token=tb)
+    ls = api.call('topologylink.get', opts)
+    check(len(la) == len(lb) == len(ls) == 1, 'the manual link M between two core Devices is seen by A, by B and by a Super admin (both ends are visible to each)', [len(la), len(lb), len(ls)])
+    if len(la) == len(lb) == len(ls) == 1:
+        check(la[0]['contradiction'] == '1' and [h['deviceid'] for h in la[0]['hiddenneighbors']] == [s_a], 'A: M is contradicted (1) by ONE neighbor, A\'s own switch; the other neighbor (B\'s switch) is not in the answer, no count of it (access spec §3.8)', la[0])
+        check(lb[0]['contradiction'] == '2' and [(h['deviceid'], h['acknowledged']) for h in lb[0]['hiddenneighbors']] == [(s_b, '1')], 'B: M is acknowledged (2): the only neighbor B sees is acknowledged', lb[0])
+        check(ls[0]['contradiction'] == '1' and {h['deviceid'] for h in ls[0]['hiddenneighbors']} == {s_a, s_b}, 'Super admin: M is contradicted (1) by both neighbors', ls[0])
+        check([k['deviceid'] for k in la[0]['acknowledgments']] == [] and [k['deviceid'] for k in lb[0]['acknowledgments']] == [s_b], 'selectAcknowledgments: the acknowledgment of B\'s switch is given to B and not to A (A can not see that Device)', [la[0]['acknowledgments'], lb[0]['acknowledgments']])
+        check([k['deviceid'] for k in ls[0]['acknowledgments']] == [s_b], 'Super admin: every acknowledgment')
+    check([l['linkid'] for l in api.call('topologylink.get', {'contradicted': True, 'linkids': [ml], 'output': ['linkid']}, token=ta)] == [ml] and api.call('topologylink.get', {'contradicted': True, 'linkids': [ml], 'output': ['linkid']}, token=tb) == [], 'contradicted: M for A (open), not for B (acknowledged)')
+    # a manual link contradicted ONLY by neighbors that the user can not see is a plain manual link: acknowledge A's shadow too and remove B's reporter shadow for B; then A sees 2 and B sees...: instead take B's observation away: A sees the same, B sees a plain manual link
+    sqlx("delete from topo_observations where remote_key = 'lab166:ml:b'")
+    lb2 = api.call('topologylink.get', opts, token=tb)
+    check(len(lb2) == 1 and lb2[0]['contradiction'] == '0' and lb2[0]['hiddenneighbors'] == [], 'B: with the shadow of B\'s reporter gone, the only contradicting neighbor is A\'s switch, which B can not see: M is a plain manual link (no badge, no hidden neighbor, access spec §3.8)', lb2)
+    check(api.call('topologylink.get', opts, token=ta)[0]['contradiction'] == '1', 'A still sees M contradicted by A\'s own switch')
+    # severity: a trigger on an item of an end Port of a link of A's switch; a user who sees the problem and a user whose tag filter hides it
+    link = api.call('topologylink.get', {'deviceids': [s_a], 'active': True, 'limit': 1, 'output': ['linkid', 'src_portid', 'dst_portid', 'src_deviceid']}, token=ta)[0]
+    port = link['src_portid'] if link['src_deviceid'] == s_a else link['dst_portid']
+    items = api.call('topologyport.get', {'portids': [port], 'selectItems': 'extend', 'output': ['portid']}, token=ta)[0]['items']
+    item = next(i for i in items if i['key_'].startswith('net.if.in['))
+    host_name = A[0]
+    tid = api.call('trigger.create', {'description': PREFIX + '-severity', 'expression': 'last(/%s/%s)>=0' % (host_name, item['key_']), 'priority': 4, 'tags': [{'tag': 'lab166', 'value': 'x'}]})['triggerids'][0]
+    try:
+        # the user group of the second user of A: the same host group, and a tag filter that lets only the problems with the tag lab166=other through
+        gid = api.call('hostgroup.get', {'output': ['groupid'], 'filter': {'name': PREFIX + '-t-a'}})[0]['groupid']
+        ug2 = api.call('usergroup.create', {'name': PREFIX + '-ug-tagged', 'hostgroup_rights': [{'id': gid, 'permission': 3}], 'tag_filters': [{'groupid': gid, 'tag': 'lab166', 'value': 'other'}]})['usrgrpids'][0]
+        tagged = make_user('tagged', ug2)
+        seen = False
+        for _ in range(40):
+            if api.call('problem.get', {'output': ['eventid'], 'objectids': [tid]}, token=ta):
+                seen = True
+                break
+            time.sleep(3)
+        check(seen, 'the trigger on the item of the Port is in problem state (the server evaluated it)')
+        if seen:
+            sev = lambda tok: api.call('topologylink.get', {'linkids': [link['linkid']], 'selectSeverity': True, 'output': ['linkid']}, token=tok)[0]['severity']
+            check(sev(ta) == '4', 'selectSeverity: A sees the problem of severity 4 (High) on the item of the end Port', sev(ta))
+            check(sev(tagged['token']) is None, 'selectSeverity: the user whose tag filter hides the problem gets no severity (access spec §3.5)', sev(tagged['token']))
+            check(sev(api.call.__self__.token) == '4', 'selectSeverity: a Super admin sees it')
+            check(api.call('problem.get', {'output': ['eventid'], 'objectids': [tid]}, token=tagged['token']) == [], 'problem.get of the tagged user gives no problem (the rule that the topology follows)')
+        far = api.call('topologylink.get', {'deviceids': [s_b], 'active': True, 'limit': 1, 'selectSeverity': True, 'output': ['linkid']}, token=ta)
+        check(far == [], 'a link of the other tenant: nothing for A')
+        core_link = api.call('topologylink.get', {'deviceids': [sw12], 'selectSeverity': True, 'selectLoad': 'extend', 'limit': 1, 'active': True, 'output': ['linkid']}, token=ta)
+        check(core_link and core_link[0]['severity'] in ('-1',) or core_link and core_link[0]['severity'] is None, 'selectSeverity of a link whose far end is the core: the near side only (the core\'s items are not visible to A)', core_link)
+        near_load = core_link[0]['load'] if core_link else None
+        check(near_load is not None and (near_load['src'] is None or near_load['dst'] is None), 'selectLoad: the side of the core has no load for A (§3.12), the side of A\'s switch has', near_load)
+    finally:
+        api.try_call('trigger.delete', [tid])
+    # replaced links: a superseded link and the active link on the same Port
+    sup_links = api.call('topologylink.get', {'selectReplacedBy': ['linkid', 'superseded_at'], 'output': ['linkid', 'superseded_at']})
+    check(isinstance(sup_links, list), 'selectReplacedBy is accepted')
+
+
 try:
     cleanup()
     section_proxy_rights()
     section_deny()
     section_selects()
+    section_links()
 finally:
     cleanup()
 

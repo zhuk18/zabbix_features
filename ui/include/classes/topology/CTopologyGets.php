@@ -26,7 +26,7 @@ class CTopologyGets {
 	];
 	public const PORT_TEXT = ['name', 'description', 'alias', 'mac', 'speed', 'portid', 'deviceid'];
 	public const LINK_FIELDS = ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid', 'src_deviceid', 'discovered_via', 'far_port_reason', 'far_port_hint', 'last_seen', 'last_seen_src',
-		'last_seen_dst', 'last_seen_port', 'superseded_at', 'stale', 'ports_differ', 'created_at', 'created_by'
+		'last_seen_dst', 'last_seen_port', 'superseded_at', 'stale', 'contradiction', 'ports_differ', 'created_at', 'created_by'
 	];
 	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid', 'type'];
 
@@ -382,18 +382,8 @@ class CTopologyGets {
 
 	public static function links(array $user_data, array $options) {
 		$options = CTopologyGetOptions::validate($options, ['linkids', 'deviceids', 'portids', 'hostids', 'types', 'manual', 'discovered', 'active', 'contradicted', 'selectPorts', 'selectDevices',
-			'selectSeverity', 'selectLoad', 'selectAcknowledgments'
+			'selectSeverity', 'selectLoad', 'selectAcknowledgments', 'selectHiddenNeighbors', 'selectReplacedBy'
 		], 'topologylink.get');
-
-		foreach (['selectSeverity', 'selectLoad', 'selectAcknowledgments'] as $name) {
-			if (($options[$name] ?? null) !== null && $options[$name] !== false) {
-				self::notImplemented();
-			}
-		}
-
-		if (CTopologyGetOptions::flag($options['contradicted'] ?? false)) {
-			self::notImplemented();
-		}
 
 		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
 		$deviceids = self::ids($options, 'deviceids');
@@ -434,31 +424,87 @@ class CTopologyGets {
 			$rows = array_filter($rows, static fn (array $row): bool => ($visible_all[$row['src_deviceid']]['editable'] ?? false) && ($visible_all[$row['dst_deviceid']]['editable'] ?? false));
 		}
 
+		if (CTopologyGetOptions::flag($options['contradicted'] ?? false)) {
+			// the manual links that the user sees contradicted: a shadow counts only when every Device that it names is visible (access spec §3.8)
+			$rows = array_filter($rows, static fn (array $row): bool => $row['contradiction'] === '1');
+		}
+
+		$full_rows = $rows;
 		$select_ports = self::select($options['selectPorts'] ?? null, self::PORT_FIELDS, 'selectPorts');
 		$select_devices = self::select($options['selectDevices'] ?? null, self::DEVICE_FIELDS, 'selectDevices');
+		$select_acks = self::select($options['selectAcknowledgments'] ?? null, ['deviceid', 'remote_key', 'created_at', 'created_by'], 'selectAcknowledgments');
+		$select_hidden = self::select($options['selectHiddenNeighbors'] ?? null, ['deviceid', 'observationid', 'acknowledged'], 'selectHiddenNeighbors');
+		$select_replaced = self::select($options['selectReplacedBy'] ?? null, self::LINK_FIELDS, 'selectReplacedBy');
+		$want_severity = ($options['selectSeverity'] ?? null) !== null && $options['selectSeverity'] !== false;
+		$select_load = self::select($options['selectLoad'] ?? null, ['bits_in', 'bits_out', 'speed', 'utilization'], 'selectLoad');
 		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::LINK_FIELDS, [], self::LINK_TEXT, 'linkid');
 
 		if (is_string($rows)) {
 			return $rows;
 		}
 
-		$device_objects = $port_objects = [];
+		$ends = array_intersect_key($full_rows, $rows);
+		$device_objects = $port_objects = $port_reads = [];
+		$replaced_by = [];
 
-		if ($rows && ($select_ports[0] !== 'none' || $select_devices[0] !== 'none')) {
-			$ends = [];
+		if ($rows && ($select_ports[0] !== 'none' || $select_devices[0] !== 'none' || $want_severity || $select_load[0] !== 'none')) {
+			$device_ids = array_unique(array_merge(...array_map(static fn (array $link): array => $link['_visible_devices'], $ends)));
+			$visible = $reader->visibleDevices($device_ids);
+			$device_objects = $select_devices[0] !== 'none' ? $reader->deviceObjects($visible) : [];
+			$port_objects = $reader->portObjects($visible, $ends);
 
-			foreach ($rows as $id => $row) {
-				$full = $reader->linkObjects([(string) $id])[(string) $id] ?? null;
+			if ($want_severity || $select_load[0] !== 'none') {
+				$port_reads = CTopologyExtras::portReads($reader, $port_objects, $visible, true, $select_load[0] !== 'none', false);
+			}
+		}
 
-				if ($full !== null) {
-					$ends[(string) $id] = $full;
+		$severity = [];
+
+		if ($want_severity) {
+			$by_link = [];
+
+			foreach ($ends as $id => $link) {
+				$by_link[(string) $id] = [];
+
+				foreach ([$link['src_portid'], $link['dst_portid']] as $port_id) {
+					foreach ($port_reads[$port_id]['items'] ?? [] as $item) {
+						$by_link[(string) $id][] = $item['itemid'];
+					}
 				}
 			}
 
-			$device_ids = array_unique(array_merge(...array_map(static fn (array $link): array => $link['_visible_devices'], $ends ?: [['_visible_devices' => []]])));
-			$visible = $reader->visibleDevices($device_ids);
-			$device_objects = $reader->deviceObjects($visible);
-			$port_objects = $reader->portObjects($visible, $ends);
+			$severity = CTopologyPrototype::getMaxActiveSeverityByItemIds(array_filter($by_link));
+		}
+
+		if ($select_replaced[0] !== 'none') {
+			// the active link on the same local Port that took the place of a superseded one, when the user sees it (access spec §3.4)
+			$port_ids = [];
+
+			foreach ($ends as $link) {
+				if ($link['superseded_at'] !== '0') {
+					$port_ids[$link['src_portid']] = true;
+
+					if ($link['dst_portid'] !== '0') {
+						$port_ids[$link['dst_portid']] = true;
+					}
+				}
+			}
+
+			$active = $port_ids ? array_filter($reader->linkObjects(null, null, array_keys($port_ids)), static fn (array $link): bool => $link['superseded_at'] === '0') : [];
+
+			foreach ($ends as $id => $link) {
+				if ($link['superseded_at'] === '0') {
+					continue;
+				}
+
+				foreach ($active as $candidate) {
+					if ($candidate['src_portid'] === $link['src_portid'] || $candidate['dst_portid'] === $link['src_portid']
+							|| ($link['dst_portid'] !== '0' && ($candidate['src_portid'] === $link['dst_portid'] || $candidate['dst_portid'] === $link['dst_portid']))) {
+						$replaced_by[(string) $id] = $candidate;
+						break;
+					}
+				}
+			}
 		}
 
 		$result = [];
@@ -478,6 +524,30 @@ class CTopologyGets {
 				$dst = $device_objects[$full['dst_deviceid']] ?? null;
 				$object['devices'] = $select_devices[0] === 'count' ? (string) (($src !== null ? 1 : 0) + ($dst !== null ? 1 : 0))
 					: ['src' => $src === null ? null : self::pick($src, $select_devices[1]), 'dst' => $dst === null ? null : self::pick($dst, $select_devices[1])];
+			}
+
+			if ($want_severity && $full !== null) {
+				// -1: no item of the link is visible (API §5.3); null: items are visible and no problem is active
+				$has_items = (bool) ($port_reads[$full['src_portid']]['items'] ?? []) || (bool) ($port_reads[$full['dst_portid']]['items'] ?? []);
+				$object['severity'] = !$has_items ? '-1' : (isset($severity[(string) $id]) ? (string) $severity[(string) $id] : null);
+			}
+
+			if ($select_load[0] !== 'none' && $full !== null) {
+				$side = static fn (string $port_id): ?array => $port_id === '0' || !isset($port_reads[$port_id]['load']) ? null
+					: ($select_load[0] === 'count' ? ['bits_in' => $port_reads[$port_id]['load']['bits_in']] : self::pick($port_reads[$port_id]['load'], $select_load[1]));
+				$object['load'] = ['src' => $side($full['src_portid']), 'dst' => $side($full['dst_portid'])];
+			}
+
+			if ($select_acks[0] !== 'none' && $full !== null) {
+				$object['acknowledgments'] = self::attach($full['_acknowledgments'], $select_acks[0], $select_acks[1]);
+			}
+
+			if ($select_hidden[0] !== 'none' && $full !== null) {
+				$object['hiddenneighbors'] = self::attach($full['_hidden_neighbors'], $select_hidden[0], $select_hidden[1]);
+			}
+
+			if ($select_replaced[0] !== 'none' && $full !== null) {
+				$object['replacedby'] = isset($replaced_by[(string) $id]) ? self::pick($replaced_by[(string) $id], $select_replaced[0] === 'count' ? ['linkid'] : $select_replaced[1]) : null;
 			}
 
 			$result[$id] = $object;
