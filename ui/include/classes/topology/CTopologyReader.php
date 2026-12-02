@@ -114,6 +114,7 @@ class CTopologyReader {
 		}
 
 		$users = $this->visibleUsers($nodes);
+		$proxies = $this->visibility->readableProxies(array_filter(array_column($visible, 'represented_proxyid')));
 		$result = [];
 
 		foreach ($visible as $id => $device) {
@@ -192,7 +193,7 @@ class CTopologyReader {
 				'device_class' => self::DEVICE_CLASSES[$class_name] ?? '0',
 				'source' => $manual ? '1' : '0',
 				'hostid' => $host_visible ? (string) $device['represented_hostid'] : '0',
-				'proxyid' => $super && $device['represented_proxyid'] !== null ? (string) $device['represented_proxyid'] : '0',
+				'proxyid' => $device['represented_proxyid'] !== null && isset($proxies[$device['represented_proxyid']]) ? (string) $device['represented_proxyid'] : '0',      // D51 item 4: by the proxy rights of the user
 				'association_type' => $device['represented_hostid'] !== null || $device['represented_proxyid'] !== null
 					? (self::ASSOCIATION_TYPES[(string) $nodes[$id]['represented_by_matched_by']] ?? '0') : '0',
 				'associated_at' => (string) (int) $nodes[$id]['represented_by_at'],
@@ -246,8 +247,15 @@ class CTopologyReader {
 			return false;
 		}
 
-		if (preg_match('/(^|:)(proxy|pg):\d+/', $key) === 1) {
-			return true;
+		// a key that names a proxy or a proxy group (the segment of an identity key, model §6.7.0): given when the user can read it (proxy.get, proxygroup.get; D51 item 4)
+		if (preg_match_all('/(?:^|:)(proxy|pg):(\d+)/', $key, $m, PREG_SET_ORDER)) {
+			foreach ($m as [, $kind, $id]) {
+				$readable = $kind === 'proxy' ? $this->visibility->readableProxies([$id]) : $this->visibility->readableProxyGroups([$id]);
+
+				if (!isset($readable[$id])) {
+					return true;
+				}
+			}
 		}
 
 		if (preg_match('/^port:(\d+):/', $key, $m) === 1) {

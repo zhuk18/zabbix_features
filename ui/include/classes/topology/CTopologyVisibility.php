@@ -95,8 +95,12 @@ class CTopologyVisibility {
 	}
 
 	/**
-	 * The hosts of the list that the user is denied: a host group of the host (or its parent group) has the right "deny" in a user group of the user (access spec §3.2: deny wins over read;
-	 * "not readable" is not "denied": the Device that such a host represents is visible, as a Device without a host, when an evidence host is readable).
+	 * The hosts of the list that the user is denied: a host group of the host has the right "deny" (a row of `rights`) in a user group of the user. Deny wins over read (access spec §3.2).
+	 * The tree does the same when it fills `permission` (CUser::addUgSetPermissions and createPermissions, CUser.php:1892 to 1966: per group the strongest right of the user groups of the
+	 * user, deny first; a host set with a deny right has no row): there is NO inheritance from a parent group at read time. The rights of the subgroups are written when the user group is
+	 * saved or when "Include subgroups" is used (CHostGroup::propagate, CHostGroup.php:1181 and inheritPermissions :1242, called by CControllerHostGroupUpdate.php:88): the topology reads the same rows
+	 * and so follows them; a deny on the parent group alone does not hide a host of a child group (task 166 part 2, D51 item 5).
+	 * "Not readable" is not "denied": the Device that such a host represents is visible, as a Device without a host, when an evidence host is readable.
 	 *
 	 * @return array  hostid => true
 	 */
@@ -112,9 +116,8 @@ class CTopologyVisibility {
 		if ($missing) {
 			$found = [];
 			$result_set = DBselect(
-				'SELECT DISTINCT hg.hostid FROM hosts_groups hg JOIN hstgrp g ON g.groupid=hg.groupid'.
-				' JOIN hstgrp parent ON (parent.groupid=g.groupid OR g.name LIKE CONCAT(parent.name, '.zbx_dbstr('/%').'))'.
-				' JOIN rights r ON r.id=parent.groupid AND r.permission='.PERM_DENY.
+				'SELECT DISTINCT hg.hostid FROM hosts_groups hg'.
+				' JOIN rights r ON r.id=hg.groupid AND r.permission='.PERM_DENY.
 				' JOIN users_groups ug ON ug.usrgrpid=r.groupid AND ug.userid='.zbx_dbstr($this->userid).
 				' WHERE '.dbConditionInt('hg.hostid', $missing)
 			);
@@ -132,6 +135,48 @@ class CTopologyVisibility {
 
 		foreach ($hostids as $id) {
 			if ($this->denied_cache[$id]) {
+				$result[$id] = true;
+			}
+		}
+
+		return $result;
+	}
+
+	/** @return array  proxyid => true for the proxies of the list that the user can read (access spec §1: proxy.get by the proxy rights of the user groups, usrgrp_proxy) */
+	public function readableProxies(array $proxyids): array {
+		return $this->readableObjects($proxyids, 'proxy', static fn (array $ids): array => API::Proxy()->get(['output' => ['proxyid'], 'proxyids' => $ids, 'preservekeys' => true]));
+	}
+
+	/** @return array  proxy_groupid => true for the proxy groups of the list that the user can read (proxygroup.get, usrgrp_proxy_group) */
+	public function readableProxyGroups(array $groupids): array {
+		return $this->readableObjects($groupids, 'proxy_group', static fn (array $ids): array => API::ProxyGroup()->get(['output' => ['proxy_groupid'], 'proxy_groupids' => $ids, 'preservekeys' => true]));
+	}
+
+	private function readableObjects(array $ids, string $kind, callable $get): array {
+		$ids = array_values(array_unique(array_map('strval', $ids)));
+
+		if (!$ids) {
+			return [];
+		}
+
+		if ($this->super) {
+			return array_fill_keys($ids, true);
+		}
+
+		$missing = array_values(array_filter($ids, fn ($id) => !array_key_exists($id, $this->readable_cache[$kind] ?? [])));
+
+		if ($missing) {
+			$found = $get($missing);
+
+			foreach ($missing as $id) {
+				$this->readable_cache[$kind][$id] = array_key_exists($id, $found);
+			}
+		}
+
+		$result = [];
+
+		foreach ($ids as $id) {
+			if ($this->readable_cache[$kind][$id]) {
 				$result[$id] = true;
 			}
 		}
