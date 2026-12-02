@@ -463,7 +463,15 @@ class CTopologyGets {
 			$port_objects = $reader->portObjects($visible, $ends);
 
 			if ($want_severity || $select_load[0] !== 'none') {
-				$port_reads = CTopologyExtras::portReads($reader, $port_objects, $visible, true, $select_load[0] !== 'none', false);
+				// only the end Ports of the links of the answer: not every Port of their Devices (803 Ports took 13 s on R1, the 192 end Ports 0.13 s)
+				$end_ports = [];
+
+				foreach ($ends as $link) {
+					$end_ports[$link['src_portid']] = true;
+					$end_ports[$link['dst_portid']] = true;
+				}
+
+				$port_reads = CTopologyExtras::portReads($reader, array_intersect_key($port_objects, $end_ports), $visible, true, $select_load[0] !== 'none', false);
 			}
 		}
 
