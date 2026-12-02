@@ -32,7 +32,9 @@ labpy=${LABPY:-$HOME/work/labenv/bin/python}
 phpunit=${PHPUNIT:-$HOME/work/tools/phpunit-8.5.phar}
 results=$(mktemp)
 # the legend state of Admin (the page checks toggle it): saved at the start, put back at the end, also after a failure (task 100 §4)
-legend_row="idx = 'web.topology.legend.collapsed' AND userid = (SELECT userid FROM users WHERE username = 'Admin')"
+# task 161 (D46 item 4): the page checks log in as ZBX_UI_USER, a second Super admin, so the rows they write are of that user, not of Admin
+ui_user=${ZBX_UI_USER:-Admin}; ui_user=${ui_user//\'/}
+legend_row="idx = 'web.topology.legend.collapsed' AND userid = (SELECT userid FROM users WHERE username = '$ui_user')"
 legend_saved=$(mysql -N -u"$user" zabbix -e "SELECT value_int FROM profiles WHERE $legend_row" 2>/dev/null)
 restore_legend() {
 	if [ -n "$legend_saved" ]; then
@@ -41,7 +43,11 @@ restore_legend() {
 		mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE $legend_row" 2>/dev/null
 	fi
 }
-trap 'rm -f "$results"; restore_legend' EXIT
+# the page checks end with Reset, but a failed check leaves rows: the UI user keeps no filter (task 161)
+clean_ui_user_rows() {
+	[ -n "${ZBX_UI_USER:-}" ] && [ "$ui_user" != Admin ] || return 0
+	mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '$ui_user') AND (idx LIKE 'web.topology.filter.%' OR idx LIKE 'web.topology.snapshots.%')" 2>/dev/null
+}
 start_all=$(date +%s)
 
 # the areas of a test (task 119 section 0a): a test is in the areas that its name matches; a test with no area of its own is in `other`. `slow` marks a test that took 45 s or more in
@@ -104,7 +110,8 @@ restore_kept_filter() {
 	fi
 	rm -f "$kept_filter_file"; kept_filter_file=""
 }
-trap restore_kept_filter EXIT
+# one trap: a second `trap ... EXIT` replaces the first (the legend and the results file were not cleaned before task 161)
+trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; rm -f "$results"' EXIT
 
 save_kept_filter      # before the first test: a test of any area may change the rows
 
@@ -486,6 +493,8 @@ else
 fi
 
 restore_kept_filter
+clean_ui_user_rows
+echo "kept filter rows of the UI user $ui_user: $(mysql -N -u"$user" zabbix -e "SELECT COUNT(*) FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '$ui_user') AND (idx LIKE 'web.topology.filter.%' OR idx LIKE 'web.topology.snapshots.%')" 2>/dev/null) at the end"
 echo "kept filter rows of Admin: $(kept_rows_count) at the end, $kept_rows_start at the start of the run"
 
 # ---- the table ----

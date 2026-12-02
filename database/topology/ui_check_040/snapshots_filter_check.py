@@ -29,7 +29,7 @@ def sql(statement):
 
 
 def kept():
-    return sql("SELECT COUNT(*) FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = 'Admin')")
+    return sql("SELECT COUNT(*) FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "')")
 
 
 STATE = """(() => ({snapshot: (document.querySelector('input[name=filter_snapshot_state]:checked') || {}).value, state: (document.querySelector('input[name=filter_state]:checked') || {}).value,
@@ -106,7 +106,7 @@ finally:
         except Exception:
             pass
         chrome.close()
-    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = 'Admin')")
+    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "')")
     check(kept() == '0', 'the UI user keeps no filter of the view at the end', kept())
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)

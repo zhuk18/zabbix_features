@@ -27,8 +27,8 @@ def sql(statement):
 
 
 def kept():
-    """The keys of the filter in the profile of the UI user (Admin): idx => values."""
-    rows = sql("SELECT idx, value_id, value_str, value_int FROM profiles WHERE idx LIKE 'web.topology.filter.%' AND userid = (SELECT userid FROM users WHERE username = 'Admin') ORDER BY idx")
+    """The keys of the filter in the profile of the UI user (ZBX_UI_USER, not Admin: D46): idx => values."""
+    rows = sql("SELECT idx, value_id, value_str, value_int FROM profiles WHERE idx LIKE 'web.topology.filter.%' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "') ORDER BY idx")
     return {line.split('\t')[0]: line.split('\t')[1:] for line in rows.split('\n') if line}
 
 
@@ -97,6 +97,6 @@ try:
     check(s['nodes'] == 0 and s['hint_visible'] and s['groups'] == [], 'the page opened again from the menu is the empty start', s)
 finally:
     chrome.kill()
-    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.filter.%' AND userid = (SELECT userid FROM users WHERE username = 'Admin')")      # the UI user keeps no filter
+    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.filter.%' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "')")      # the UI user keeps no filter
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)

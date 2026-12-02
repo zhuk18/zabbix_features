@@ -40,6 +40,6 @@ try:
     check(form, 'the form of the discovery rule (the popup) is on the page', form)
 finally:
     chrome.kill()
-    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = 'Admin')")
+    sql("DELETE FROM profiles WHERE idx LIKE 'web.topology.snapshots.%' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "')")
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)
