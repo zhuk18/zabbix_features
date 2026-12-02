@@ -142,6 +142,7 @@ class CTopologyExtras {
 			}
 		}
 
+		$user_ids = $reader->userIdsByName(array_keys($users));      // the entries store the user NAME; the API gives the userid, 0 for a user the viewer can't see (access spec §3.11, C-270)
 		$result = [];
 
 		foreach ($attrs as $id => $a) {
@@ -163,7 +164,7 @@ class CTopologyExtras {
 				$other = (string) ($entry['device_id'] ?? '');
 
 				if ($other !== '' && isset($visible[$other])) {
-					$dismissed[] = ['deviceid' => $other, 'created_at' => (string) (int) ($entry['at'] ?? 0), 'created_by' => (string) ($entry['by'] ?? '0')];
+					$dismissed[] = ['deviceid' => $other, 'created_at' => (string) (int) ($entry['at'] ?? 0), 'created_by' => $user_ids[(string) ($entry['by'] ?? '')] ?? '0'];
 				}
 			}
 

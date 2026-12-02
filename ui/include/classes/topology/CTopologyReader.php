@@ -265,6 +265,43 @@ class CTopologyReader {
 		return false;
 	}
 
+	/** @return array  userid => true for the users of the list that the viewer may see (user.get rules; a Super admin sees all) */
+	public function seeUsers(array $userids): array {
+		return $this->visibleUsers(array_map(static fn ($id): array => ['attrs_decoded' => ['created_by' => (string) $id]], array_values(array_filter(array_map('strval', $userids), static fn (string $id): bool => $id !== '' && $id !== '0'))));
+	}
+
+	/**
+	 * Access spec §3.11: the stored name of a user ("kept by", "dismissed by": the run and the actions store the user NAME) as the userid that the viewer may see, "0" for a user that the viewer can't see
+	 * (user.get rules) or that does not exist any more.
+	 *
+	 * @param string[] $names
+	 *
+	 * @return array  name => userid or "0"
+	 */
+	public function userIdsByName(array $names): array {
+		$names = array_values(array_filter(array_unique(array_map('strval', $names)), static fn (string $name): bool => $name !== ''));
+		$result = array_fill_keys($names, '0');
+
+		if (!$names) {
+			return $result;
+		}
+
+		$ids = [];
+		$result_set = DBselect('SELECT userid,username FROM users WHERE '.dbConditionString('username', $names));
+
+		while ($row = DBfetch($result_set)) {
+			$ids[(string) $row['username']] = (string) $row['userid'];
+		}
+
+		$seen = $this->visibleUsers(array_map(static fn (string $userid): array => ['attrs_decoded' => ['created_by' => $userid]], array_values($ids)));
+
+		foreach ($ids as $name => $userid) {
+			$result[$name] = isset($seen[$userid]) ? $userid : '0';
+		}
+
+		return $result;
+	}
+
 	/** The user ids that the current user may see (access spec §3.11), by the rules of user.get. */
 	private function visibleUsers(array $nodes): array {
 		$ids = [];

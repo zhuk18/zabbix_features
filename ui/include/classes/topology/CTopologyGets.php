@@ -900,6 +900,7 @@ class CTopologyGets {
 
 		$visible = $visibility->isSuper() || !$device_ids ? [] : $reader->visibleDevices(count($device_ids) > 1000 ? null : array_keys($device_ids));
 		$deviceids = self::ids($options, 'deviceids');
+		$creators = $reader->seeUsers(array_filter(array_column($records, 'created_by'), static fn ($id): bool => $id !== null));
 		$objects = [];
 
 		foreach ($records as $id => $row) {
@@ -921,10 +922,11 @@ class CTopologyGets {
 			}
 
 			$hide = static fn (string $key): string => $reader->keyHidden($key) ? '' : $key;
+			$creator = $row['created_by'] === null ? '0' : (isset($creators[(string) $row['created_by']]) ? (string) $row['created_by'] : '0');      // access spec §3.11
 			$keys_b = array_values(array_filter(array_map($hide, json_decode((string) ($row['keys_b'] ?? ''), true) ?: []), static fn (string $k): bool => $k !== ''));
 			$objects[(string) $id] = ['decisionid' => (string) $id, 'kind' => self::DECISION_KINDS[(string) $row['kind']] ?? '0', 'key_a' => $hide((string) $row['key_a']),
 				'key_b' => $hide((string) ($row['key_b'] ?? '')), 'keys_b' => $keys_b, 'hostid' => $row['hostid'] === null ? '0' : (string) $row['hostid'],
-				'proxyid' => $row['proxyid'] === null ? '0' : (string) $row['proxyid'], 'created_at' => (string) (int) $row['created_at'], 'created_by' => $row['created_by'] === null ? '0' : (string) $row['created_by']
+				'proxyid' => $row['proxyid'] === null ? '0' : (string) $row['proxyid'], 'created_at' => (string) (int) $row['created_at'], 'created_by' => $creator
 			];
 		}
 

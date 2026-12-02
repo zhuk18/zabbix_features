@@ -196,6 +196,7 @@ def section_decision_keys():
         check(nk[xb] in sb and nk[x1] not in sb and nk[x3] not in sb and muuid not in sb, 'B gets only the record of its own Device', sorted(sb))
         check(set(ss) >= set(k[1] for k in records), 'Super admin gets every record, also the one whose key finds no Device', sorted(ss))
         check('port:%s:zzz:never' % hosts[A[0]] not in sa and 'port:%s:zzz:never' % hosts[A[0]] in ss, 'a record whose key finds no Device is for a Super admin only', None)
+        check(all(d['created_by'] == '0' for d in sa.values()) and all(d['created_by'] == '1' for d in ss.values()), 'created_by of a record: the userid (1, Admin) for a Super admin, 0 for A who can not see that user (access spec §3.11)', [d['created_by'] for d in sa.values()][:3])
         # C-275: the record whose `port:` key names a reporter that the user can not read: the record is seen (its Device is visible), the key is not given
         hidden = [d for d in api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]}, token=ta)]
         check(len(hidden) == 1 and hidden[0]['key_a'] == '' and hidden[0]['key_b'] == '', 'C-275: A sees the record of the Device made at a Port of the core, but not its key (it names a host that A can not read)', hidden)
@@ -291,6 +292,41 @@ def section_load():
             sqlx("delete from %s where itemid = %s and clock = %d" % (table, itemid, clock))
         for itemid in disabled:
             api.try_call('item.update', [{'itemid': itemid, 'status': 0}])
+
+
+def section_dismissed_by():
+    print('=== task 167: created_by of a dismissed pair (C-270): the userid for a viewer who can see that user, 0 for one who can not ===')
+    cleanup()
+    hosts, users = tenants()
+    ta, tb = users['a']['token'], users['b']['token']
+    now = int(time.time())
+    y1 = add_device({'sysname': 'lab167-y1', 'last_seen': now})
+    y2 = add_device({'sysname': 'lab167-y2', 'last_seen': now})
+    for dev in (y1, y2):
+        observe(dev, hosts[A[0]], {'rem_sysname': 'lab167', 'source': 'lldp'})
+        observe(dev, hosts[B[0]], {'rem_sysname': 'lab167', 'source': 'lldp'}, suffix=':b')
+    name_a = 'lab166-t-a'
+    a = json.loads(sql("select attrs from topo_nodes where id = %s" % y1)[0][0])
+    a['duplicate_dismissed'] = [{'device_id': int(y2), 'at': now, 'by': name_a}, {'device_id': int(y2) + 0, 'at': now, 'by': 'lab167-nobody'}]
+    sqlx("update topo_nodes set attrs = '%s' where id = %s" % (json.dumps(a), y1))
+    seen_by = lambda tok: {u['userid'] for u in api.call('user.get', {'output': ['userid']}, token=tok)}
+    res = {}
+    for who, tok in (('a', ta), ('b', tb), ('super', None)):
+        d = api.call('topologydevice.get', {'deviceids': [y1], 'selectDismissed': 'extend', 'output': ['deviceid']}, token=tok) if tok else api.call('topologydevice.get', {'deviceids': [y1], 'selectDismissed': 'extend', 'output': ['deviceid']})
+        res[who] = [e['created_by'] for e in d[0]['dismissed']] if d else None
+    uid_a = users['a']['userid']
+    want_b = uid_a if uid_a in seen_by(tb) else '0'
+    check(res['a'] is not None and res['a'][0] == uid_a, 'A (who sees that user, itself) gets the userid of the user who dismissed the pair', res)
+    check(res['b'] is not None and res['b'][0] == want_b, 'B gets the userid if B can see that user by user.get, else 0 (here: %s)' % ('the userid' if want_b != '0' else '0'), [res, sorted(seen_by(tb))])
+    check(res['super'] is not None and res['super'][0] == uid_a, 'a Super admin gets the userid')
+    check(all(r is not None and r[1] == '0' for r in res.values()), 'a name that is no user (any more) gives 0 for everyone', res)
+    # a user that B can see and A can not: the same Device pair dismissed by the user of B
+    a['duplicate_dismissed'] = [{'device_id': int(y2), 'at': now, 'by': 'lab166-t-b'}]
+    sqlx("update topo_nodes set attrs = '%s' where id = %s" % (json.dumps(a), y1))
+    want_a = users['b']['userid'] if users['b']['userid'] in seen_by(ta) else '0'
+    got_a = api.call('topologydevice.get', {'deviceids': [y1], 'selectDismissed': 'extend', 'output': ['deviceid']}, token=ta)[0]['dismissed'][0]['created_by']
+    got_b = api.call('topologydevice.get', {'deviceids': [y1], 'selectDismissed': 'extend', 'output': ['deviceid']}, token=tb)[0]['dismissed'][0]['created_by']
+    check(got_b == users['b']['userid'] and got_a == want_a, 'the other way: B gets its own userid, A gets %s' % ('the userid' if want_a != '0' else '0 (A can not see that user)'), [got_a, got_b])
 
 
 def section_deny():
@@ -578,6 +614,7 @@ try:
     section_port_key()
     section_decision_keys()
     section_load()
+    section_dismissed_by()
     section_selects()
     section_links()
     section_others()
