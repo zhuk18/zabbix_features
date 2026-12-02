@@ -8,6 +8,7 @@ password are read from the environment (ZBX_UI_USER, ZBX_UI_PASSWORD) and never 
     ZBX_UI_USER=... ZBX_UI_PASSWORD=... python3 page_shot.py --host SW13-10-ACC-6000-48G --depth 1 --out shot.png [--group Test] [--width 1400 --height 900]
 """
 import argparse
+import atexit
 import base64
 import http.cookiejar
 import json
@@ -230,6 +231,10 @@ def next_frames(js, count=2):
 
 
 READY_JS = "document.readyState === 'complete' && typeof view !== 'undefined' && view.first_load_done && view.drawn_nodes && view.drawn_nodes.length > 0 && !!document.getElementById('hostid')"
+
+
+def sql_rows(statement):
+    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip().replace('\n', ' | ')
 
 
 def r1_filter(page=True):
@@ -675,6 +680,20 @@ CHECKS = {
 
 
 CHECKS['overlap'] = CHECKS['overlap'].replace('(() => {', '(() => {' + COLLECT_JS, 1)
+LAYOUT_INPUTS = '''(() => {
+    const G = TopologyGraph, d = document.documentElement, el = view.canvas.node(), b = el.getBoundingClientRect();
+    const by_id = new Map(view.drawn_nodes.map(n => [String(n.id), n]));
+    const ordered = [...view.drawn_nodes].sort((x, y) => G.compareNodes(x, y, by_id));
+    const legend = document.querySelector('.topology-legend, #topology-legend');
+    return {window_inner: [innerWidth, innerHeight], document_client: [d.clientWidth, d.clientHeight], dpr: devicePixelRatio,
+        canvas_rect: [b.width, b.height], canvas_rounded: [Math.round(b.width), Math.round(b.height)], view_size: view.view_size || null,
+        body_classes: document.body.className, html_classes: d.className, legend_class: legend ? legend.className : null, legend_h: legend ? Math.round(legend.getBoundingClientRect().height) : null,
+        wrapper: (() => { const w = document.querySelector('.wrapper'); return w ? [w.clientWidth, w.clientHeight] : null; })(),
+        above: Array.from(document.querySelectorAll('body *')).filter(e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.bottom <= b.top + 1 && !e.querySelector('*') && r.height >= 8; }).slice(-12).map(e => [e.tagName, e.id, String(e.className).slice(0, 50), Math.round(e.getBoundingClientRect().height), (e.textContent || '').trim().slice(0, 60)]),
+        messages: Array.from(document.querySelectorAll('.msg-bad, .msg-warning, .msg-good, [class*=msg-]')).map(e => [String(e.className).slice(0, 40), Math.round(e.getBoundingClientRect().height), (e.textContent || '').trim().slice(0, 80)]),
+        nodes: view.drawn_nodes.length, order_first10: ordered.slice(0, 10).map(n => n.label), seed: 20851, zoom: view.zoom_transform ? view.zoom_transform.k : null};
+})()'''
+
 CHECKS['arc'] = CHECKS['arc'].replace('(async () => {', '(async () => {' + COLLECT_JS, 1)
 
 
@@ -696,6 +715,14 @@ def main():
     ap.add_argument('--eval', help='a JavaScript expression evaluated before the screenshot; its value is printed (layout checks)')
     ap.add_argument('--full', action='store_true', help='capture the whole page height (the side panel with its port table)')
     a = ap.parse_args()
+    if a.check:
+        # task 162: the first layout follows the size of the graph area (model §12.1), and the area is 68 px lower when the header shows the warning "The reconciliation does not run" (a request
+        # waits and the executor is not seen: the Zabbix server asks for a run each period and nobody runs the worker on the lab). A check of the layout puts the run row in the state it needs (no
+        # request, the executor seen now) and puts it back as it was (the way header_check does)
+        run_row = sql_rows("SELECT requested_at, requested_by, requested_reason, executor_seen_at FROM topo_run WHERE id = 1").split('\t')
+        subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "UPDATE topo_run SET requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = UNIX_TIMESTAMP() WHERE id = 1"])
+        if len(run_row) == 4:
+            atexit.register(lambda: subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "UPDATE topo_run SET requested_at = %s, requested_by = '%s', requested_reason = '%s', executor_seen_at = %s WHERE id = 1" % tuple(run_row)]))
 
     cookie = login()
     profile = tempfile.mkdtemp(prefix='topo-shot-')
@@ -786,6 +813,11 @@ def main():
         if a.eval:
             print('eval:', json.dumps(js(a.eval)))
         failed = False
+        if a.check == 'arc':
+            # task 162: the inputs of the first layout (model §12.1 "Deterministic layout"), printed before the check so that a run alone and a run of the runner can be compared
+            print('layout inputs:', json.dumps(js(LAYOUT_INPUTS)))
+            print('run row:', sql_rows('SELECT id, requested_at, requested_reason, requested_by, executor_seen_at, status FROM topo_run'))
+            print('profile rows of the UI user:', sql_rows("SELECT idx, idx2, value_id, value_int, LEFT(value_str, 40) FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '%s') AND idx NOT LIKE 'web.dashboard.%%' AND idx NOT LIKE 'web.banner.%%' ORDER BY idx" % os.environ['ZBX_UI_USER'].replace("'", '')))
         if a.check:
             result = js(CHECKS[a.check])
             failed = not result.get('ok')
