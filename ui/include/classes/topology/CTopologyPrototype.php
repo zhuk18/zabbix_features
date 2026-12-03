@@ -845,7 +845,7 @@ class CTopologyPrototype {
 	 * Device is visible to the user, else the hint. The checks are counts on indexed columns, one query each, and run only in the empty start; the checks for another user never count a host that the
 	 * user cannot read (FR-C A-4).
 	 *
-	 * @return array  ['state' => 'hint'] | ['state' => 'no_data'] | ['state' => 'why', 'code' => no_rule|rules_not_supported|no_neighbors|never_ran|no_links, 'count' => int|null, 'url' => the page of the fix]
+	 * @return array  ['state' => 'hint'] | ['state' => 'no_data'] | ['state' => 'why', 'code' => no_rule|rules_not_supported|no_source|no_neighbors|never_ran|no_links, 'count' => int|null, 'url' => the page of the fix]
 	 */
 	public static function emptyStartState(bool $super_admin): array {
 		if (!$super_admin) {
@@ -866,9 +866,18 @@ class CTopologyPrototype {
 			// the state of a discovery rule is in `item_rtdata` (not in `items`): the rules that are not supported (task 151: `items.state` does not exist in Zabbix)
 			$unsupported = (int) DBfetch(DBselect('SELECT COUNT(*) AS c'.$rules.' AND EXISTS (SELECT NULL FROM item_rtdata rt WHERE rt.itemid=i.itemid AND rt.state='.ITEM_STATE_NOTSUPPORTED.')'), false)['c'];
 
-			return $unsupported > 0
-				? $why('rules_not_supported', (clone $snapshots)->setArgument('filter_state', CTopologyPrototype::RULE_STATE_NOT_SUPPORTED)->getUrl(), $unsupported)
-				: $why('no_neighbors', $snapshots->getUrl());
+			if ($unsupported > 0) {
+				return $why('rules_not_supported', (clone $snapshots)->setArgument('filter_state', CTopologyPrototype::RULE_STATE_NOT_SUPPORTED)->getUrl(), $unsupported);
+			}
+			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP table over SNMP: a host whose Neighbors rule has a snapshot without the source table in the walk, and no
+			// Neighbors rule of the host has one with it (a device that gives the CDP table and not the LLDP one gives a table)
+			$neighbors = ' AND i.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
+			$no_source = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
+				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.source_state='.self::SOURCE_STATE_ABSENT.')'.
+				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND i2.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.
+				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.source_state='.self::SOURCE_STATE_PRESENT.')'), false)['c'];
+
+			return $no_source > 0 ? $why('no_source', $snapshots->getUrl(), $no_source) : $why('no_neighbors', $snapshots->getUrl());
 		}
 		// 3. a finished full run (§6.1)
 		$run = DBfetch(DBselect('SELECT finished_at FROM topo_run WHERE id=1'), false);
@@ -4627,10 +4636,15 @@ class CTopologyPrototype {
 	public const RULE_STATE_NORMAL = 'normal';
 	public const RULE_STATE_NOT_SUPPORTED = 'not_supported';
 	public const RULE_STATES = [self::RULE_STATE_NORMAL, self::RULE_STATE_NOT_SUPPORTED];
+	/** topo_lld_snapshot.source_state (model 2.156 §5.4): 0 unknown (no native step), 1 the source table is in the walk, 2 it is not */
+	public const SOURCE_STATE_UNKNOWN = 0;
+	public const SOURCE_STATE_PRESENT = 1;
+	public const SOURCE_STATE_ABSENT = 2;
 
 	/**
 	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, topology type, the
-	 * `clock` of its snapshot, `rows_valid`, the state, the allowed age and the time and the reason of the latest value that the server did not use because of its time (§5.4). The state is
+	 * `clock` of its snapshot, `rows_valid`, the state, the allowed age and the time and the reason of the latest value that the server did not use because of its time (§5.4), and (2.156, FR-B D-58)
+	 * `rows_total`, `source_state` (0 unknown, 1 present, 2 absent), `rows_dropped` and `rows_received`. The state is
 	 * computed when the list is read, with the allowed age of the rule (§6.2, FR-B D-55; the same function as the run's): `not_used` when the rule or its host is disabled (FR-B D-51), `none`
 	 * when the rule has no snapshot, `old` when a snapshot of any topology type is older than its allowed age (2.107: display only), else `fresh`. The names are untrusted text: the caller escapes them. The caller checks that the user is a Super admin.
 	 *
@@ -4652,6 +4666,7 @@ class CTopologyPrototype {
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
 		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
+			's.rows_total,s.source_state,s.rows_dropped,s.rows_received,'.
 			's.itemid AS snapshot'.
 			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
@@ -4678,7 +4693,10 @@ class CTopologyPrototype {
 			$rows[] = ['not_supported' => $not_supported, 'error' => $not_supported ? (string) $row['rule_error'] : '', 'hostid' => (string) $row['hostid'], 'host' => (string) $row['host'], 'itemid' => (string) $row['itemid'], 'rule' => (string) $row['rule'],
 				'topology_type' => (int) $row['topology_type'], 'clock' => $row['snapshot'] !== null ? (int) $row['clock'] : null,
 				'rows_valid' => $row['snapshot'] !== null ? (int) $row['rows_valid'] : null, 'state' => $row_state, 'allowed_age' => $allowed_age,
-				'ignored_clock' => $row['ignored_clock'] !== null ? (int) $row['ignored_clock'] : null, 'ignored_reason' => $row['ignored_reason'] !== null ? (string) $row['ignored_reason'] : null];
+				'ignored_clock' => $row['ignored_clock'] !== null ? (int) $row['ignored_clock'] : null, 'ignored_reason' => $row['ignored_reason'] !== null ? (string) $row['ignored_reason'] : null]
+				// 2.156 (FR-B D-58, FR-C V-26): the result of the collection, the reasons of an empty or partial snapshot (null without a snapshot)
+				+ array_combine(['rows_total', 'source_state', 'rows_dropped', 'rows_received'], array_map(static fn (string $field): ?int => $row['snapshot'] !== null ? (int) $row[$field] : null,
+					['rows_total', 'source_state', 'rows_dropped', 'rows_received']));
 		}
 
 		return ['snapshots' => array_slice($rows, ($page - 1) * $page_size, $page_size), 'total' => count($rows), 'page' => $page, 'page_size' => $page_size];

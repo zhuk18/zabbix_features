@@ -352,6 +352,8 @@ $pdo->exec('ALTER TABLE items ADD COLUMN flags INT NOT NULL DEFAULT 0');
 $pdo->exec('CREATE TABLE IF NOT EXISTS item_rtdata (itemid BIGINT UNSIGNED PRIMARY KEY, lastlogsize BIGINT UNSIGNED NOT NULL DEFAULT 0, state INT NOT NULL DEFAULT 0, mtime INT NOT NULL DEFAULT 0, error VARCHAR(2048) NOT NULL DEFAULT \'\')');      // the state and the error of a rule are here, as in Zabbix (task 151: they are not columns of `items`)
 $pdo->exec("ALTER TABLE items ADD COLUMN delay VARCHAR(1024) NOT NULL DEFAULT '1m', ADD COLUMN master_itemid BIGINT UNSIGNED NULL");
 $pdo->exec('ALTER TABLE topo_lld_snapshot ADD COLUMN ignored_clock INT NULL, ADD COLUMN ignored_reason VARCHAR(16) NULL');
+// model 2.156 §5.4 (D56): the result of the collection
+$pdo->exec('ALTER TABLE topo_lld_snapshot ADD COLUMN source_state INT NOT NULL DEFAULT 0, ADD COLUMN rows_dropped INT NOT NULL DEFAULT 0, ADD COLUMN rows_received INT NOT NULL DEFAULT 0');
 $pdo->exec('CREATE TABLE IF NOT EXISTS item_preproc (item_preprocid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, step INT NOT NULL DEFAULT 1, type INT NOT NULL DEFAULT 0, params TEXT NOT NULL)');
 $pdo->exec('CREATE TABLE IF NOT EXISTS item_discovery (itemdiscoveryid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, parent_itemid BIGINT UNSIGNED NULL, key_ VARCHAR(2048) NOT NULL DEFAULT \'\')');
 
@@ -577,6 +579,28 @@ $only = CTopologyPrototype::getSnapshots(null, null, 1, 50, 'not_supported');
 check(array_column($only['snapshots'], 'itemid') === ['2002', '2001'] && $only['total'] === 2, 'the filter "Not supported" lists the two rules that are not supported', array_column($only['snapshots'], 'itemid'));
 $pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (2003, 102, 2, 1, 'x', '[]', 0, 0)");
 check(why()['code'] === 'rules_not_supported', '2: a snapshot with no valid rows is no snapshot with rows', why());
+// 2.156 (FR-C V-1 item 2, FR-B D-58): after the rules that are not supported, the devices without the source table in the walk
+$pdo->exec('UPDATE topo_lld_snapshot SET source_state = 2 WHERE itemid = 2003');
+check(why()['code'] === 'rules_not_supported', '2: rules that are not supported come first, also when a device has no source table', why());
+$pdo->exec('UPDATE item_rtdata SET state = 0 WHERE itemid IN (2001, 2002)');
+$w = why();
+check($w['code'] === 'no_source' && $w['count'] === 1 && str_contains($w['url'], 'view=snapshots') && !str_contains($w['url'], 'filter_state'),
+	'2: no rule is not supported, the Neighbors rule of Sw2 has no source table in the walk: no_source 1 (devices give no LLDP or CDP table), the link is the Snapshots view', $w);
+$pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid, source_state) VALUES (2001, 101, 2, 1, 'y', '[]', 0, 0, 2)");
+check(why()['code'] === 'no_source' && why()['count'] === 2, '2: a second host whose Neighbors rule has no source table: no_source 2 (hosts are counted)', why());
+$pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid, source_state) VALUES (2002, 102, 2, 1, 'z', '[]', 0, 0, 1)");
+check(why()['code'] === 'no_source' && why()['count'] === 1, '2: Sw2 gives the table of its other Neighbors rule (CDP without LLDP): Sw2 is not counted, no_source 1', why());
+$pdo->exec('UPDATE topo_lld_snapshot SET source_state = 0 WHERE itemid = 2001');
+check(why()['code'] === 'no_neighbors', '2: the source tables are in the walk or unknown (no native step): no_neighbors', why());
+$pdo->exec('UPDATE topo_lld_snapshot SET source_state = 2, rows_dropped = 3, rows_received = 7, rows_total = 5, rows_valid = 4 WHERE itemid = 2003');
+$by_item = array_column(CTopologyPrototype::getSnapshots()['snapshots'], null, 'itemid');
+check([$by_item['2003']['source_state'], $by_item['2003']['rows_dropped'], $by_item['2003']['rows_received'], $by_item['2003']['rows_total'], $by_item['2003']['rows_valid']] === [2, 3, 7, 5, 4]
+	&& $by_item['2001']['source_state'] === 0,
+	'GET /topo/snapshots: source_state, rows_dropped, rows_received and rows_total of each snapshot (2.156 §11)', $by_item['2003'] ?? null);
+$pdo->exec('DELETE FROM topo_lld_snapshot WHERE itemid IN (2001, 2002)');
+$pdo->exec('UPDATE topo_lld_snapshot SET source_state = 0, rows_dropped = 0, rows_received = 0, rows_total = 0, rows_valid = 0 WHERE itemid = 2003');
+$pdo->exec('UPDATE item_rtdata SET state = 1 WHERE itemid IN (2001, 2002)');
+check(why()['code'] === 'rules_not_supported', 'the fixture is back: rules_not_supported', why());
 $pdo->exec("REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid) VALUES (2003, 102, 2, 1, 'x', '[{}]', 1, 1)");
 $w = why();
 check($w['code'] === 'never_ran' && $w['url'] === '', '3: a snapshot with rows and no run row: never_ran', $w);

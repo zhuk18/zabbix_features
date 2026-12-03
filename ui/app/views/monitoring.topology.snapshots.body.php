@@ -61,6 +61,26 @@ $snapshot_url = clone $snapshots_url;      // 2.140: the links of the list lead 
 $html_page->addItem(new CTag('h4', true, _('Snapshots')));
 
 $snapshots = $data['snapshots'];
+// 2.156 (FR-C V-26, FR-B D-58): an empty or partial snapshot says why, one line for each reason that applies. A snapshot written before the upgrade has rows_received 0: no line about the filter.
+$reasons = static function (array $snapshot): array {
+	$lines = [];
+	if ($snapshot['source_state'] === CTopologyPrototype::SOURCE_STATE_ABSENT) {
+		$lines[] = _('The source table is not in the walk');
+	}
+	if ($snapshot['rows_dropped'] > 0) {
+		$lines[] = _n('%1$s row dropped by the step', '%1$s rows dropped by the step', $snapshot['rows_dropped']);
+	}
+	if ($snapshot['rows_received'] > $snapshot['rows_total']) {
+		$filtered = $snapshot['rows_received'] - $snapshot['rows_total'];
+		$lines[] = _n('%1$s row removed by the LLD filter', '%1$s rows removed by the LLD filter', $filtered);
+	}
+	if ($snapshot['rows_total'] > $snapshot['rows_valid']) {
+		$refused = $snapshot['rows_total'] - $snapshot['rows_valid'];
+		$lines[] = _n('%1$s row refused by the row contract', '%1$s rows refused by the row contract', $refused);
+	}
+
+	return array_map(static fn (string $line): CDiv => (new CDiv($line))->addClass(ZBX_STYLE_GREY)->addClass('topology-snapshot-reason'), $lines);
+};
 $snapshot_list = (new CTableInfo())
 	->setId('topology-snapshot-list')
 	->setHeader([_('Host'), _('Rule'), _('Topology type'), _('State'), _('Snapshot time'), _('Valid rows'), _('Allowed age'), _('Value not used')]);
@@ -79,7 +99,7 @@ foreach ($snapshots['snapshots'] as $snapshot) {
 			? [$snapshot_state_names[$snapshot['state']], (new CDiv([_('Not supported'), ': ', $snapshot['error']]))->addClass(ZBX_STYLE_RED)]
 			: $snapshot_state_names[$snapshot['state']],
 		$snapshot['clock'] !== null ? $time($snapshot['clock']) : '–',
-		$snapshot['rows_valid'] !== null ? (string) $snapshot['rows_valid'] : '–',
+		$snapshot['rows_valid'] !== null ? [(string) $snapshot['rows_valid'], $reasons($snapshot)] : '–',
 		$snapshot['allowed_age'] !== null ? convertUnitsS($snapshot['allowed_age']) : '–',
 		$ignored
 	]);
