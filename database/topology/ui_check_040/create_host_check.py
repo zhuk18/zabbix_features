@@ -5,7 +5,7 @@ Fixture (removed at the end): a proxy, a host group the Admin can write and one 
 Device, Devices with the observations that report addresses, a user group, three users (an Admin with Manage topology, one without it, read-write on the group only), a role.
 Needs ZBX_TOKEN (a Super admin). The users' passwords are random and stay in memory. Screenshots: 172-*.png in the folder given as argv[1] (default: the scratch folder of the run).
 Exit code 1 when a check fails."""
-import base64, json, os, secrets, subprocess, sys
+import base64, http.cookiejar, json, os, secrets, subprocess, sys, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -93,7 +93,7 @@ try:
     hid_host = api.call('host.create', {'host': PREFIX + '-hid', 'groups': [{'groupid': group_x}]})['hostids'][0]
     ug = api.call('usergroup.create', {'name': PREFIX + '-ug', 'hostgroup_rights': [{'id': group_w, 'permission': 3}]})['usrgrpids'][0]
     off = api.call('role.create', {'name': PREFIX + '-off', 'type': 2, 'rules': {'actions': [{'name': 'manage_topology', 'status': '0'}]}})['roleids'][0]
-    adm = api.call('role.create', {'name': PREFIX + '-adm', 'type': 2, 'rules': {'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0]      # the stock Admin role has no topology page (UI rule off); this one has it
+    adm = api.call('role.create', {'name': PREFIX + '-adm', 'type': 2, 'rules': {'ui': [{'name': 'monitoring.topology', 'status': '1'}], 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0]      # the stock Admin role has no topology page (UI rule off); this one has it
     passwords = {k: secrets.token_urlsafe(18) + 'aA1!' for k in ('a', 'off')}
     api.call('user.create', {'username': PREFIX + '-a', 'passwd': passwords['a'], 'roleid': adm, 'usrgrps': [{'usrgrpid': ug}]})
     api.call('user.create', {'username': PREFIX + '-off', 'passwd': passwords['off'], 'roleid': off, 'usrgrps': [{'usrgrpid': ug}]})
@@ -203,18 +203,27 @@ try:
     check('CH172 Race' in db("SELECT host FROM hosts WHERE host = 'CH172 Race'") and 'not associated' in note, 'the host stays and the page says that the Device is not associated, with the reason (a run holds the lock)', note)
     db("UPDATE topo_run SET owner = '', heartbeat = 0 WHERE id = 1")
 
-    print('=== a hidden host: the line, no actions (C-291: the flag host_hidden as the controller gives it to a user who can not read the host; set in the page data here, a Super admin reads every host) ===')
-    P.include_nodes(js, [d_race])
+    print('=== a hidden host (C-291; task 175 part 6, model 2.158 §12.5): the Device CH172 Hidden, really associated with the host -hid ===')
+    # the page is for the Super admin in release 1 (CControllerTopologyView; the page for Admin is stage 6), and a Super admin reads every host: the controller never gives host_hidden
+    # on this page today. The check makes the page data what the controller gives a user who can not read -hid (CTopologyPrototype: the Device node with represented, represented_hostid
+    # null and host_hidden; no node of the host) on the Device whose association is real (task 175, D58 item 3; was: the flag on CH172 Race, whose association had failed, 172-hidden.png)
+    real = db("SELECT represented_by_node_id IS NOT NULL FROM topo_nodes WHERE id = %s" % d_hid)
+    check(real == '1', 'CH172 Hidden has a real association (represented_by is set)', real)
+    P.include_nodes(js, [d_hid])
     js("(async () => { document.getElementById('topology-filter-unlinked').checked = true; view.show_unlinked = true; await view.loadDevices({reset_layout: true}); return 1; })()")
     P.idle(js)
-    js("(async () => { const n = view.drawn_nodes.find(n => n.label === 'CH172 Race'); n.host_hidden = true; n.represented = true; await view.selectNode(n); return 1; })()")
+    node = js("""(() => { const d = view.nodes.get(%s); if (!d) return null; const before = {represented: !!d.represented, hostid: d.represented_hostid};
+        for (const [k, n] of [...view.nodes]) { if (n.type !== 'device' && n.device && String(n.device.id) === %s) view.nodes.delete(k); }
+        d.represented_hostid = null; d.host_hidden = true; return before; })()""" % (json.dumps(str(d_hid)), json.dumps(str(d_hid))))
+    check(node is not None and node['represented'] and node['hostid'] == hid_host, 'the Device node of the page is represented by -hid (as the controller gives it to the Super admin)', node)
+    js("(async () => { await view.selectNode(view.nodes.get(%s)); return 1; })()" % json.dumps(str(d_hid)))
     P.idle(js)
     text = js("document.getElementById('topology-details').innerText")
-    shot(ws, '172-hidden.png')
-    check("Associated with a host you can't see" in text and 'CH172-hid' not in text.replace('lab172-hid', ''), 'the panel says "Associated with a host you can\'t see" and does not name the host', text[:300])
-    check(js("document.querySelectorAll('#topology-details .topology-create-host, #topology-details .topology-promote-form').length") == 0, 'no Create host, no Associate in the panel')
-    menu = P.node_menu(js, 'CH172 Race', node_type='device')
-    check('Create host' not in menu and 'Associate' not in menu.replace('Remove association', ''), 'no Create host and no Associate in the menu', menu)
+    shot(ws, '175-hidden.png')
+    check("Associated with a host you can't see" in text and PREFIX + '-hid' not in text, 'the panel says "Associated with a host you can\'t see" and does not name the host', text[:300])
+    check('Zabbix host' in text and 'Not a Zabbix host' not in text, 'the kind mark is "Zabbix host" (model 2.158 §12.5; was "Not a Zabbix host")', text[:300])
+    check(js("document.querySelectorAll('#topology-details .topology-create-host, #topology-details .topology-promote-form, #topology-details .topology-host-name').length") == 0,
+          'no Create host, no Associate, no host menu in the panel')
     chrome.terminate()
 finally:
     cleanup()

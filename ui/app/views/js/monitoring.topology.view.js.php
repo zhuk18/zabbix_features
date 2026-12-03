@@ -2121,8 +2121,10 @@ const view = new class {
 		// the name is plain text (task 117 section 3): the actions are in the menu of the label of the node on the graph
 		// task 117 section 8: the name has the style of the title of a Zabbix dialog (h4); no class icon before it
 		const name = `<h4 class="${node.type === 'host' && node.hostid ? 'topology-host-name ' : ''}topology-node-title">${esc(label)}</h4>`;
+		// model 2.158 §12.5 (D58 item 3): a Device associated with a host that the user can't read is a Zabbix host, without the host name and the host menu
 		const kind = {host: <?= json_encode(_('Zabbix host')) ?>, proxy: <?= json_encode(_('Proxy')) ?>,
-			device: node.manual ? <?= json_encode(_('Not a Zabbix host · manual')) ?> : <?= json_encode(_('Not a Zabbix host')) ?>}[node.type];
+			device: (node.host_hidden || device?.host_hidden) ? <?= json_encode(_('Zabbix host')) ?>
+				: (node.manual ? <?= json_encode(_('Not a Zabbix host · manual')) ?> : <?= json_encode(_('Not a Zabbix host')) ?>)}[node.type];
 		const badges = [];
 		if (node.type === 'host' && node.disabled) {
 			badges.push(<?= json_encode(_('Host is disabled')) ?>);
