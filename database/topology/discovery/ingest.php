@@ -217,7 +217,16 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	// task 169 (D53 item 3, API §9, FR-C V-20 item 1): the audit record of the run, by the run itself after its final status; not for a run scoped with --zabbix-host (the lab and the tests); a failure to
 	// write it is a warning and never fails the run (CTopologyRunAudit)
 	if (!$GLOBALS['zabbix_host_filter']) {
-		$audit_error = CTopologyRunAudit::record($final, INGEST_RUN_ID);
+		// a database that is only a stand-in of the Zabbix tables (a test) has no audit log and no settings: no record, no warning
+		$has_audit = true;
+		try {
+			$GLOBALS['pdo']->query('SELECT auditid FROM auditlog WHERE 1=0');
+			$GLOBALS['pdo']->query('SELECT name FROM settings WHERE 1=0');
+		}
+		catch (Throwable $exception) {
+			$has_audit = false;
+		}
+		$audit_error = $has_audit ? CTopologyRunAudit::record($final, INGEST_RUN_ID) : null;
 		if ($audit_error !== null) {
 			fwrite(STDERR, 'WARNING: the audit record of the run was not written: '.$audit_error."\n");
 		}

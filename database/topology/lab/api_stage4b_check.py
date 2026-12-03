@@ -149,6 +149,7 @@ try:
         d = {k.split('.', 1)[1]: v[1] for k, v in json.loads(new[0]['details']).items()}
         check(d.get('status') == 'failed' and new[0]['resourcename'] != '', 'its status is failed, its resource name is its run_id', d)
     check(sql("select status from topo_run where id = 1")[0][0] == 'error', 'the run row says error')
+    executor_run()      # a normal run puts the run row in a normal state again: the page of R1 shows an alert for a last run with the status error, which blocks the browser checks that run after this one
     check(sorted(r[0] for r in sql("select hostid from hosts where status = 1 and hostid in (%s)" % ','.join(r[0] for r in rows))) == sorted(r[0] for r in rows if r[1] == '1'), 'the hosts are as they were')
 
     print('=== 1e. a scoped run writes none ===')
