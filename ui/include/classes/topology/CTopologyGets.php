@@ -20,7 +20,7 @@ class CTopologyGets {
 	public const DEVICE_FIELDS = ['deviceid', 'natural_key', 'name', 'sysname', 'chassis_id', 'chassis_text', 'mgmt_ip', 'vendor', 'device_class', 'source', 'hostid', 'proxyid', 'association_type',
 		'associated_at', 'last_seen', 'stale', 'created_at', 'created_by', 'updated_by', 'updated_at'
 	];
-	public const DEVICE_TEXT = ['natural_key', 'name', 'sysname', 'chassis_id', 'chassis_text', 'mgmt_ip', 'vendor', 'device_class', 'source', 'hostid', 'proxyid', 'association_type', 'deviceid'];
+	public const DEVICE_TEXT = ['natural_key', 'name', 'sysname', 'chassis_id', 'chassis_text', 'mgmt_ip', 'vendor', 'device_class', 'source', 'hostid', 'proxyid', 'association_type', 'stale', 'deviceid'];
 	public const PORT_FIELDS = ['portid', 'deviceid', 'name', 'description', 'alias', 'if_index', 'if_type', 'lag_portid', 'mac', 'speed', 'admin_status', 'oper_status', 'source', 'learned_mac_count',
 		'binding', 'has_link'
 	];
