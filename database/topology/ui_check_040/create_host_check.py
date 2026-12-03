@@ -38,6 +38,7 @@ def attrs_json(**values):
 
 def cleanup():
     db("DELETE FROM topo_observations WHERE remote_key LIKE 'lab172:%'")
+    # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     ids = [r for r in db("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) LIKE 'CH172%'").split('\n') if r]
     if ids:
         j = ','.join(ids)
