@@ -33,13 +33,17 @@ Build and test from `src/go` (the cgo flags link the static libraries of this tr
 | `self.go` | `IngestSelf.php` | done |
 | `freshness.go` | `topology_freshness.inc.php` | done |
 | `observe.go` | `IngestObserve.php` (452 lines) | to do: `resolveLocalPort`, `remoteKey`, `neighborIdentity`, `limitedPorts` read; `reporterNeighbors` read to line 320 |
-| `farport.go` | `IngestFarPort.php` (560) | to do (stubs in `todo_stubs.go`: IfType, Status, MergePseudoPort, ConvertLeftoverPseudoPorts) |
-| `links.go` | `IngestLinks.php` (1120) | to do (stub: LinkReporterSelf) |
-| `decisions.go` | `IngestDecisions.php` (636), `CTopologyDecisionRules.php` (226) | to do (stubs: AliasKeys, NoteAmbiguous, GiveKeys, HasPortClasses, OwnPortKey, PortClassDevices) |
+| `farport.go` | `IngestFarPort.php` (560) | done but `classifyCandidates` (pass B) |
+| `links.go` | `IngestLinks.php` (1120) | `linkReporterSelf` done (`links_self.go`); the rest to do |
+| `decisions.go`, `decisionrules.go` | `IngestDecisions.php` (636), `CTopologyDecisionRules.php` (226) | done |
 | `marks.go` | `IngestMarks.php` (171) | to do |
 | `contradiction.go` | `topology_contradiction.inc.php` (77) | to do |
-| `run.go` | `ingest.php` main flow (1375): the claims of the reporters, pass A, pass B in parts 0-3, resolve, closing (stale observations, inventory MAC match, last seen, duplicate candidates, `topo_run_input`, the summary) | to do (a placeholder now) |
+| `run.go` | `ingest.php` main flow (1375) | done to the end of pass A (the claims of the reporters, key_shared, accepted manual links, orphaned associations, pass A steps 1 and 2 and the candidates between them); `-pass-a` stops there; pass B, resolve and the closing work to do |
 | `pkg/topology/summary` | `CTopologyRunSummary.php` (184), `CTopologyRunAudit.php` | to do |
+
+### Pass A compared (server/004 addendum, D63)
+
+`s004_passa.py` (in the handoff `server/004-data/`): a PHP full run and the Go run stopped after pass A, each from empty `topo_*` tables, on the Devices of the reporters (by `host_ref`), their keys and their Ports (by `if_index`). R1: 14 reporters, 722 Ports; B1 300: 300 reporters, 14 400 Ports: equal, except `attrs.mac` of every reporter's Device, which PHP fills in pass B (a neighbor row whose chassis is MAC-shaped fills the empty `mac` of the reporter's Device, `IngestObserve.php:360`): an effect of comparing pass A against a full run, not of the port. D1: see the report.
 
 ### Differences found while porting (for the table of part 4)
 

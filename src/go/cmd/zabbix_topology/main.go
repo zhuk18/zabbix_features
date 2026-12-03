@@ -17,7 +17,6 @@ package main
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -39,6 +38,7 @@ type executor struct {
 	lock        *zbxtopodb.Conn
 	poll        int64
 	minInterval int64
+	passA       bool
 	stop        atomic.Bool
 }
 
@@ -140,17 +140,24 @@ func (x *executor) runOnce(row *runrow.Row) error {
 		}
 	}()
 	c := ingest.NewContext(now, lost.Load)
+	c.PassAOnly = x.passA
 	res := ingest.Execute(db, c)
 	close(done)
 
-	res.Summary["stats"] = map[string]any{"seconds": time.Since(c.StartedAt).Seconds(), "stages": c.Stages, "queries": db.Queries}
-	js, _ := json.Marshal(res.Summary)
-	s := string(js)
+	summ := res.Summ
+	if summ == nil {
+		summ = ingest.NewOMap()
+	}
+	summ.Set("stats", map[string]any{"seconds": time.Since(c.StartedAt).Seconds(), "stages": c.Stages, "queries": int64(db.Queries)})
+	s := ingest.Encode(summ)
 	if !lost.Load() {
 		if err := runrow.Write(x.lock, owner, res.Status, time.Now().Unix(), res.Error, &s); err != nil {
 			logf("the run row was not written: %v", err)
 		}
 		_ = runrow.Release(x.lock, owner)
+	}
+	if res.Error != nil {
+		logf("the run ended with an error: %s", *res.Error)
 	}
 	logf("the run ended: %s in %.1f s, %d statements", res.Status, time.Since(c.StartedAt).Seconds(), db.Queries)
 	return nil
@@ -162,6 +169,7 @@ func main() {
 	minInterval := flag.Int64("min-interval", runrow.WorkerMinInterval, "the minimum seconds between the end of a run and a run for a data request")
 	once := flag.Bool("once", false, "poll once and exit")
 	runNow := flag.Bool("run-now", false, "with -once: run a full run now even when no request waits (the lab and the comparison)")
+	passA := flag.Bool("pass-a", false, "server/004: stop the run after pass A (the comparison of pass A)")
 	flag.Parse()
 
 	if err := zbxtopodb.LoadConfig(*conf); err != nil {
@@ -178,7 +186,7 @@ func main() {
 	}
 	zbxtopodb.Close()
 
-	x := &executor{poll: *poll, minInterval: *minInterval}
+	x := &executor{poll: *poll, minInterval: *minInterval, passA: *passA}
 	if *once {
 		d, err := x.pollOnce(*runNow)
 		if err != nil {

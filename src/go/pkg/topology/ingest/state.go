@@ -36,6 +36,8 @@ type Run struct {
 	Data *Data
 
 	allowedAges map[int64]int64
+	pseudoSeen  map[int64]*pseudoSeen
+	dec         *Decisions
 }
 
 // ScopeDevice is one Device of $port_scope: its addresses and its name.
