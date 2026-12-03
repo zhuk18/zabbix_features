@@ -61,6 +61,10 @@ zbx_lld_topo_field_t;
 /* does not block a valid value (topology-1-model.md "Snapshot rules" rule 9). The one place the tolerance is defined.       */
 #define ZBX_LLD_TOPO_FUTURE_TOLERANCE	300
 
+/* topo_lld_snapshot.source_state (model 2.156 section 5.4); 0 is unknown: a rule without the native step */
+#define ZBX_LLD_TOPO_SOURCE_PRESENT	1
+#define ZBX_LLD_TOPO_SOURCE_ABSENT	2
+
 #define ZBX_LLD_TOPO_MAX_FIELDS		20
 #define ZBX_LLD_TOPO_MAX_REASONS	(2 * ZBX_LLD_TOPO_MAX_FIELDS + 2)
 
@@ -484,8 +488,51 @@ out:
 	return ret;
 }
 
+/******************************************************************************
+ *                                                                            *
+ * Purpose: read the result of the native topology step from an LLD value    *
+ *                                                                            *
+ * Parameters: source - [IN] the parsed LLD value                             *
+ *             result - [OUT] source_state and rows_dropped; rows_received is *
+ *                            set to 0 (the caller counts the rows)           *
+ *                                                                            *
+ * Comments: LLD spec 2.25 sections 3.3 and 4.3 (D56): the step gives         *
+ *           {"data":[...],"topology":{"source":"present"|"absent",           *
+ *           "dropped":N}}. A bare array, an object without "topology" (a     *
+ *           rule without the native step) or a value that is not one of      *
+ *           these gives 0 unknown and 0 dropped.                             *
+ *                                                                            *
+ ******************************************************************************/
+void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result)
+{
+	const zbx_jsonobj_t	*topology, *value;
+
+	memset(result, 0, sizeof(*result));
+
+	if (NULL == source || ZBX_JSON_TYPE_OBJECT != source->type ||
+			NULL == (topology = zbx_jsonobj_get_value(source, "topology")) ||
+			ZBX_JSON_TYPE_OBJECT != topology->type)
+	{
+		return;
+	}
+
+	if (NULL != (value = zbx_jsonobj_get_value(topology, "source")) && ZBX_JSON_TYPE_STRING == value->type)
+	{
+		if (0 == strcmp(value->data.string, "present"))
+			result->source_state = ZBX_LLD_TOPO_SOURCE_PRESENT;
+		else if (0 == strcmp(value->data.string, "absent"))
+			result->source_state = ZBX_LLD_TOPO_SOURCE_ABSENT;
+	}
+
+	if (NULL != (value = zbx_jsonobj_get_value(topology, "dropped")) && ZBX_JSON_TYPE_NUMBER == value->type &&
+			0 <= value->data.number && INT_MAX >= value->data.number)
+	{
+		result->rows_dropped = (int)value->data.number;
+	}
+}
+
 static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type, int now, int server_time,
-		const char *rows_json, const char *hash, int rows_total, int rows_valid)
+		const char *rows_json, const char *hash, int rows_total, int rows_valid, const zbx_lld_topo_result_t *topo_result)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	db_row;
@@ -523,9 +570,12 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 	if (1 == same)
 	{
-		/* identical data: only the observation time and counters move */
+		/* identical data: only the observation time, the counters and the result of the collection move (model 2.156 */
+		/* section 5.5 rule 5: [] with the source table and [] without it have the same hash)                        */
 		if (ZBX_DB_OK > zbx_db_execute("update topo_lld_snapshot set clock=%d,rows_total=%d,rows_valid=%d,"
-				"ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64, now, rows_total, rows_valid, itemid))
+				"source_state=%d,rows_dropped=%d,rows_received=%d,"
+				"ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64, now, rows_total, rows_valid,
+				topo_result->source_state, topo_result->rows_dropped, topo_result->rows_received, itemid))
 		{
 			ret = FAIL;
 		}
@@ -542,8 +592,10 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 				"update topo_lld_snapshot set hostid=" ZBX_FS_UI64 ",topology_type=%d,clock=%d,rows_hash='%s',"
-				"rows_total=%d,rows_valid=%d,rows_json='%s',ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64,
-				hostid, topology_type, now, hash, rows_total, rows_valid, rows_esc, itemid);
+				"rows_total=%d,rows_valid=%d,source_state=%d,rows_dropped=%d,rows_received=%d,rows_json='%s',"
+				"ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64,
+				hostid, topology_type, now, hash, rows_total, rows_valid, topo_result->source_state,
+				topo_result->rows_dropped, topo_result->rows_received, rows_esc, itemid);
 
 		if (ZBX_DB_OK > zbx_db_execute("%s", sql))
 			ret = FAIL;
@@ -559,8 +611,9 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	zbx_db_insert_t	db_insert;
 
 	zbx_db_insert_prepare(&db_insert, "topo_lld_snapshot", "itemid", "hostid", "topology_type", "clock", "rows_hash",
-			"rows_json", "rows_total", "rows_valid", (char *)NULL);
-	zbx_db_insert_add_values(&db_insert, itemid, hostid, topology_type, now, hash, rows_json, rows_total, rows_valid);
+			"rows_json", "rows_total", "rows_valid", "source_state", "rows_dropped", "rows_received", (char *)NULL);
+	zbx_db_insert_add_values(&db_insert, itemid, hostid, topology_type, now, hash, rows_json, rows_total, rows_valid,
+			topo_result->source_state, topo_result->rows_dropped, topo_result->rows_received);
 
 	if (ZBX_DB_OK > zbx_db_insert_execute(&db_insert))
 		ret = FAIL;
@@ -580,6 +633,8 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
  *             hostid   - [IN] host of the rule                               *
  *             topology_type - [IN] topology type of the rule                 *
  *             lld_rows - [IN] rows that passed the LLD filter                *
+ *             topo_result - [IN] the result of the collection (source state, *
+ *                           rows dropped by the step, rows before the filter)*
  *             value_clock - [IN] the timestamp of the value (or the server time  *
  *                           when it has none)                                *
  *             server_time - [IN] the server time                             *
@@ -591,7 +646,8 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
  *                                                                            *
  ******************************************************************************/
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type,
-		const zbx_vector_lld_row_ptr_t *lld_rows, int value_clock, int server_time, char **info)
+		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
+		int server_time, char **info)
 {
 	const zbx_lld_topo_field_t	*contract = lld_topology_contract(topology_type);
 	zbx_vector_lld_topo_row_ptr_t	rows;
@@ -652,7 +708,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int 
 	zbx_bin2hex(digest, sizeof(digest), hash, sizeof(hash));
 
 	if (SUCCEED != lld_topology_snapshot_write(itemid, hostid, topology_type, value_clock, server_time, rows_json, hash, rows_total,
-			rows.values_num))
+			rows.values_num, topo_result))
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "cannot store topology snapshot of discovery rule " ZBX_FS_UI64,
 				itemid);

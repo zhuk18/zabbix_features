@@ -90,6 +90,30 @@ static int	DBpatch_8000004(void)
 	return ret;
 }
 
+/* topology model 2.156 section 5.4 (D56, FR-B D-58; LLD spec 2.25): the result of the collection kept with a snapshot: */
+/* the state of the source table (0 unknown, 1 present, 2 absent), the rows the native step dropped, the rows before   */
+/* the LLD filter. 0 for the existing snapshots: unknown until the rule's next value                                 */
+static int	DBpatch_8000005(void)
+{
+	const zbx_db_field_t	field = {"source_state", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	return DBadd_field("topo_lld_snapshot", &field);
+}
+
+static int	DBpatch_8000006(void)
+{
+	const zbx_db_field_t	field = {"rows_dropped", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	return DBadd_field("topo_lld_snapshot", &field);
+}
+
+static int	DBpatch_8000007(void)
+{
+	const zbx_db_field_t	field = {"rows_received", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	return DBadd_field("topo_lld_snapshot", &field);
+}
+
 #endif
 
 DBPATCH_START(8000)
@@ -101,5 +125,8 @@ DBPATCH_ADD(8000001, 0, 1)
 DBPATCH_ADD(8000002, 0, 1)
 DBPATCH_ADD(8000003, 0, 1)
 DBPATCH_ADD(8000004, 0, 1)
+DBPATCH_ADD(8000005, 0, 1)
+DBPATCH_ADD(8000006, 0, 1)
+DBPATCH_ADD(8000007, 0, 1)
 
 DBPATCH_END()

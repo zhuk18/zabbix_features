@@ -289,6 +289,19 @@ static int	lld_compare_value(const zbx_ipc_message_t *message, zbx_lld_value_t *
 	if (SUCCEED == (ret = lld_extract_entries(&entries, NULL, &json, &lld_value->macro_paths, &error)))
 		ret = lld_compare_entries(&lld_value->entries, &entries);
 
+	/* the same rows with another result of the collection (LLD spec 2.25 section 4.3, D56: [] with and without */
+	/* the source table) are not a duplicate: the snapshot keeps the result (model 2.156 section 5.5 rule 5)    */
+	if (SUCCEED == ret)
+	{
+		zbx_lld_topo_result_t	cached, received;
+
+		lld_topology_result_get(&lld_value->source, &cached);
+		lld_topology_result_get(&json, &received);
+
+		if (cached.source_state != received.source_state || cached.rows_dropped != received.rows_dropped)
+			ret = FAIL;
+	}
+
 	zbx_jsonobj_clear(&json);
 out:
 	zbx_free(value);
@@ -309,7 +322,8 @@ static void	lld_process_value(zbx_lld_value_t *lld_value)
 	char		*error = NULL;
 	unsigned char	state;
 
-	if (SUCCEED == lld_process_discovery_rule(&lld_value->item, &lld_value->entries_sorted, &lld_value->ts, &error))
+	if (SUCCEED == lld_process_discovery_rule(&lld_value->item, &lld_value->entries_sorted, &lld_value->source,
+			&lld_value->ts, &error))
 		state = ITEM_STATE_NORMAL;
 	else
 		state = ITEM_STATE_NOTSUPPORTED;

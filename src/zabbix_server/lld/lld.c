@@ -1106,6 +1106,8 @@ static void	lld_lifetime_init(zbx_lld_lifetime_t *lifetime, const char *key, zbx
  *                                                                            *
  * Parameters: item        - [IN] discovery rule                              *
  *             lld_entries - [IN] discovery entries (rows)                    *
+ *             source      - [IN] the parsed LLD value (its "topology" key is  *
+ *                               the result of the native topology step)      *
  *             ts          - [IN] timestamp of the discovery value (the time  *
  *                               it was collected: for a trapper rule the     *
  *                               one sent with zabbix_sender -T)              *
@@ -1114,7 +1116,7 @@ static void	lld_lifetime_init(zbx_lld_lifetime_t *lifetime, const char *key, zbx
  *                               without additional information.              *
  *                                                                            *
  ******************************************************************************/
-int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries,
+int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries, const zbx_jsonobj_t *source,
 		const zbx_timespec_t *ts, char **error)
 {
 	zbx_db_result_t			result;
@@ -1195,11 +1197,16 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	/* rows are stored only after successful processing; problems are reported, the rule stays supported */
 	if (0 != topology_type)
 	{
-		char	*topology_info = NULL;
+		char			*topology_info = NULL;
+		zbx_lld_topo_result_t	topo_result;
+
+		/* LLD spec 2.25 section 3.3 (D56): the result of the step from the "topology" key, the rows before the LLD filter */
+		lld_topology_result_get(source, &topo_result);
+		topo_result.rows_received = lld_entries->values_num;
 
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
-		lld_topology_snapshot_update(item->itemid, hostid, topology_type, &lld_rows,
+		lld_topology_snapshot_update(item->itemid, hostid, topology_type, &lld_rows, &topo_result,
 				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info);
 
 		if (NULL != topology_info)

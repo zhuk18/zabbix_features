@@ -224,9 +224,10 @@ $step = static function (string $walk, string $source) use ($topo_step): ?array 
 	stream_get_contents($pipes[2]);
 	$code = proc_close($process);
 	unlink($file);
-	$rows = json_decode($out, true);
+	$object = json_decode($out, true);
 
-	return $code === 0 && is_array($rows) ? $rows : null;
+	// the rows of the step's LLD object (LLD spec 2.25 §4.3: {"data":[rows],"topology":{…}})
+	return $code === 0 && is_array($object) && isset($object['data']) && is_array($object['data']) ? $object['data'] : null;
 };
 
 $push = static function (array $cases): array {

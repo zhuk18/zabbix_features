@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""test_snapshot_result.py — the snapshot keeps the result of the collection (task 174 part 3; D56; model 2.156 §5.4, §5.5 rules 2 and 5; LLD spec 2.25 §3.3, §3.4,
+§4.3; FR-B D-58; case C-300), against a live server. In the harness (area `native`, next to test_snapshot_clock.py).
+
+Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment, bin/zabbix_sender and the MySQL login of the lab (`mysql -uzabbix zabbix`: the columns are read from
+`topo_lld_snapshot`, the run request from `topo_run`). Makes the host SNAPRESULT-CHECK with one Zabbix trapper discovery rule of the topology type Ports and an LLD filter
+({#IFNAME} matches ^keep) and removes it in a `finally`; the run request (`topo_run.requested_*`) is put back as it was.
+
+  a bare array (a rule without the native step): source_state 0, rows_dropped 0; rows_received the rows before the LLD filter, rows_total after it
+  the same rows as the object of the step, present with 2 dropped rows: the same rows_hash (rule 5), the result is written, no run is requested
+  an object without `topology`: 0 and 0
+  C-300: [] with the source table, then without it, then with it: one rows_hash, the clock and the result change each time, no run is requested by the result alone
+         (a new hash does request one: the control)
+  the LLD worker: two values of one batch with the same rows and another result are not a duplicate: the last one is written
+Usage: ZBX_TOKEN=... test_snapshot_result.py        Exit code 1 when a check fails.
+"""
+import json, os, subprocess, sys, tempfile, time, urllib.request
+
+URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+SENDER = os.path.join(REPO, 'bin', 'zabbix_sender')
+HOST, KEY, GROUP = 'SNAPRESULT-CHECK', 'snapresult.ports', 'SNAPRESULT-CHECK-GROUP'
+if not os.environ.get('ZBX_TOKEN'):
+    print('ZBX_TOKEN is needed')
+    sys.exit(2)
+failures = 0
+
+
+def check(ok, text, detail=''):
+    global failures
+    print(('  ok: ' if ok else '  FAIL: ') + text + ('' if ok or not detail else '\n        ' + str(detail)))
+    failures += 0 if ok else 1
+
+
+def api(method, params):
+    request = urllib.request.Request(URL, json.dumps({'jsonrpc': '2.0', 'method': method, 'params': params, 'id': 1}).encode(),
+                                     {'Content-Type': 'application/json-rpc', 'Authorization': 'Bearer ' + os.environ['ZBX_TOKEN']})
+    answer = json.load(urllib.request.urlopen(request, timeout=60))
+    if 'error' in answer:
+        raise SystemExit('%s: %s' % (method, answer['error']))
+    return answer['result']
+
+
+def sql(query):
+    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', query], capture_output=True, text=True).stdout.rstrip('\n')
+
+
+def port(index, name):
+    return {'{#IFINDEX}': str(index), '{#IFNAME}': name, '{#IFTYPE}': '6', '{#LOC_CHASSIS}': 'aa:bb:cc:00:00:01'}
+
+
+ROWS = [port(1, 'keep1'), port(2, 'keep2'), port(3, 'drop3')]     # the filter keeps two
+
+
+def obj(data, source=None, dropped=0):
+    value = {'data': data}
+    if source is not None:
+        value['topology'] = {'source': source, 'dropped': dropped}
+    return json.dumps(value, separators=(',', ':'))
+
+
+def snapshot():
+    """{clock, rows_hash, rows_total, rows_valid, source_state, rows_dropped, rows_received} of the rule, or None."""
+    names = ['clock', 'rows_hash', 'rows_total', 'rows_valid', 'source_state', 'rows_dropped', 'rows_received']
+    out = sql('select %s from topo_lld_snapshot where itemid=%s' % (','.join(names), itemid))
+    return dict(zip(names, (int(v) if v.isdigit() and n != 'rows_hash' else v for n, v in zip(names, out.split('\t'))))) if out else None
+
+
+def run_request():
+    out = sql('select requested_at, requested_reason, requested_by from topo_run where id=1')
+    return tuple(out.split('\t')) if out else None
+
+
+def send(lines, settle):
+    """Values of one batch [(timestamp, value)], each with its timestamp (-T); a rule the server does not know yet is tried again. `settle`: a function of the snapshot
+    that says the server has processed the batch (polled up to 40 s)."""
+    for _ in range(40):
+        with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:
+            for ts, value in lines:
+                f.write('%s\t%s\t%d\t%s\n' % (HOST, KEY, ts, value))
+            f.flush()
+            out = subprocess.run([SENDER, '-z', '127.0.0.1', '-p', '10051', '-T', '-i', f.name], capture_output=True, text=True).stdout
+        if 'failed: 0' in out:
+            break
+        time.sleep(3)
+    else:
+        return False
+    end = time.time() + 40
+    while time.time() < end:
+        s = snapshot()
+        if s is not None and settle(s):
+            return True
+        time.sleep(1)
+    return False
+
+
+def no_request(action):
+    """Runs `action` with no waiting run request (requested_at 0): True when none is waiting afterwards, or the one waiting is the timer's (not the data's)."""
+    sql('update topo_run set requested_at=0,requested_reason=\'\',requested_by=\'\' where id=1')
+    ok = action()
+    at, reason = run_request()[:2]
+    return ok, at == '0' or reason != 'data', (at, reason)
+
+
+for h in api('host.get', {'filter': {'host': HOST}, 'output': ['hostid']}):
+    api('host.delete', [h['hostid']])
+groups = api('hostgroup.get', {'filter': {'name': [GROUP]}, 'output': ['groupid']})
+groupid = groups[0]['groupid'] if groups else api('hostgroup.create', {'name': GROUP})['groupids'][0]
+hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['hostids'][0]
+itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot result', 'key_': KEY, 'type': 2, 'topology_type': 1,
+                                      'filter': {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^keep', 'operator': 8}]}})['itemids'][0]
+saved_request = run_request()
+try:
+    t = int(time.time()) - 1000
+
+    print('=== a bare array: a rule without the native step (LLD spec 2.25 §3.3) ===')
+    check(send([(t, json.dumps(ROWS))], lambda s: s['clock'] == t), 'the first value makes the snapshot')
+    first = snapshot()
+    check((first['source_state'], first['rows_dropped']) == (0, 0), 'source_state 0 (unknown) and rows_dropped 0', first)
+    check((first['rows_received'], first['rows_total'], first['rows_valid']) == (3, 2, 2), 'rows_received 3 (before the LLD filter), rows_total 2, rows_valid 2', first)
+
+    print('=== the same rows as the object of the step: rule 5 writes the result ===')
+    t += 10
+    ok, quiet, request = no_request(lambda: send([(t, obj(ROWS, 'present', 2))], lambda s: s['clock'] == t))
+    s = snapshot()
+    check(ok and s['rows_hash'] == first['rows_hash'], 'the same rows_hash (the object carries the same rows)', s)
+    check((s['source_state'], s['rows_dropped'], s['rows_received']) == (1, 2, 3), 'source_state 1 (present), rows_dropped 2, rows_received 3', s)
+    check(quiet, 'no run is requested: only the result changed', request)
+
+    print('=== an object without topology ===')
+    t += 10
+    check(send([(t, obj(ROWS))], lambda s: s['clock'] == t) and (snapshot()['source_state'], snapshot()['rows_dropped']) == (0, 0),
+          'source_state 0 and rows_dropped 0 again', snapshot())
+
+    print('=== C-300: the same rows, another result ===')
+    t += 10
+    ok, _, request = no_request(lambda: send([(t, obj([], 'present', 0))], lambda s: s['clock'] == t))
+    empty = snapshot()
+    check(ok and empty['rows_hash'] != first['rows_hash'] and empty['rows_total'] == 0 and empty['source_state'] == 1,
+          'an empty snapshot with the source table: rows_total 0, source_state 1 (present)', empty)
+    check(request[0] != '0', 'control: new rows request a run (%s)' % (request,))
+    for source, state in (('absent', 2), ('present', 1)):
+        t += 10
+        ok, quiet, request = no_request(lambda: send([(t, obj([], source, 0))], lambda s: s['clock'] == t))
+        s = snapshot()
+        check(ok and s['rows_hash'] == empty['rows_hash'] and s['clock'] == t and s['source_state'] == state and s['rows_received'] == 0,
+              'source %s: the same rows_hash, the clock is the new one, source_state %d' % (source, state), s)
+        check(quiet, 'source %s: no run is requested by the change of the result alone' % source, request)
+
+    print('=== the LLD worker: the same rows with another result in one batch are not a duplicate ===')
+    t += 10
+    check(send([(t, obj([], 'present', 0)), (t + 1, obj([], 'absent', 0)), (t + 2, obj([], 'present', 3))], lambda s: s['clock'] == t + 2),
+          'the last value of the batch is written (its clock)', snapshot())
+    s = snapshot()
+    check((s['source_state'], s['rows_dropped']) == (1, 3), 'with its result: present, 3 dropped', s)
+    t += 10
+    check(send([(t, obj([], 'present', 3)), (t + 1, obj([], 'present', 3))], lambda s: s['clock'] >= t), 'two equal values of one batch are processed')
+    time.sleep(3)
+    check(snapshot()['clock'] in (t, t + 1), 'equal values stay one duplicate or two writes; nothing else changes', snapshot())
+
+    rule = api('discoveryrule.get', {'itemids': [itemid], 'output': ['state', 'error']})[0]
+    check(rule['state'] == '0', 'the rule stays supported', rule)
+finally:
+    api('host.delete', [hostid])
+    api('hostgroup.delete', [groupid])
+    if saved_request is not None:
+        sql('update topo_run set requested_at=%s,requested_reason=\'%s\',requested_by=\'%s\' where id=1' % tuple(v.replace("'", "''") for v in (saved_request + ('',) * 3)[:3]))
+print('\n%s' % ('All snapshot result tests passed.' if not failures else '%d FAILED' % failures))
+sys.exit(1 if failures else 0)

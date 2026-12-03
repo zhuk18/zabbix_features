@@ -136,8 +136,19 @@ void	lld_row_free(zbx_lld_row_t *lld_row);
 
 void	zbx_topology_run_request(const char *reason);
 int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error);
+/* the result of the collection kept with a snapshot (topology-1-model.md 2.156 section 5.4; LLD spec 2.25 sections 3.3, 4.3) */
+typedef struct
+{
+	int	source_state;	/* 0 unknown (no native step), 1 present, 2 absent */
+	int	rows_dropped;	/* rows the native step dropped (LLD spec section 4.5) */
+	int	rows_received;	/* rows before the LLD filter */
+}
+zbx_lld_topo_result_t;
+
+void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result);
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type,
-		const zbx_vector_lld_row_ptr_t *lld_rows, int value_clock, int server_time, char **info);
+		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
+		int server_time, char **info);
 
 typedef struct
 {
@@ -497,7 +508,7 @@ typedef void	(*object_audit_entry_update_status_f)(int audit_context_mode, zbx_u
 		int status_old, int status_new);
 typedef unsigned char	(get_object_status_val)(int status);
 
-int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries,
+int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries, const zbx_jsonobj_t *source,
 		const zbx_timespec_t *ts, char **error);
 
 /* discovered resource tracking (*_discovery tables) */
