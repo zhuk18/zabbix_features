@@ -61,7 +61,7 @@ def manual(name):
 
 
 DELETE = sql("select d.id from topo_nodes d where d.type = 'device' and d.represented_by_node_id is null and " +
-             "not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and e.attrs like '%\"manual\"%') order by d.id limit 1")[0][0]
+             "not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and " + W.tj.text('e.attrs', '$.discovered_via') + " = 'manual') order by d.id limit 1")[0][0]
 KEEP, REMOVE, OTHER = '152691', '152692', '152735'
 names = {r[0]: r[1] for r in sql("select id, json_unquote(json_extract(attrs, '$.sysname')) from topo_nodes where id in (%s, %s, %s)" % (KEEP, REMOVE, OTHER))}
 print('Devices of the check: delete %s; merge and dismiss %s (%s)' % (DELETE, ', '.join((KEEP, REMOVE, OTHER)), ', '.join(sorted(set(names.values())))))
