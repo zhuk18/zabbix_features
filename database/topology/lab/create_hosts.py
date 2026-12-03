@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hosts for the Devices without a host: the script of API spec 0.21 §10.1 (FR-0 Later 13, release 1 form; handoff task 171). A lab tool and an example for the documentation.
 Only API calls with the token of the user: no SQL, no frontend code.
-  ZBX_TOKEN=... create_hosts.py --groupid 17 [--templateid 10001] [--dry-run] [--url http://host/zabbix/api_jsonrpc.php]
+  ZBX_TOKEN=... create_hosts.py --groupid 17 [--templateid 10001] [--deviceid ID ...] [--dry-run] [--url http://host/zabbix/api_jsonrpc.php]
 Per Device without a host (`filter: {association_type: 0, stale: 0}`): the management address first, link-local skipped; the poller of the reporter that saw the address (`host.get`:
 monitored_by, proxyid, proxy_groupid); skipped with the reason: a duplicate candidate, an address that a host already has; `host.create` (an SNMP interface, the poller, the host group,
 a host name from sysname made valid, `topo-<deviceid>` when empty, a suffix when taken); `topologydevice.update` with `hostid`. A Device whose host the user can't read has
@@ -12,6 +12,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--groupid', required=True)
 ap.add_argument('--templateid', action='append', default=[])
 ap.add_argument('--dry-run', action='store_true')
+ap.add_argument('--deviceid', action='append', default=[], help='only these Devices (task 175: one Device of R1, not every Device without a host)')
 ap.add_argument('--url', default=os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php'))
 args = ap.parse_args()
 TOKEN = os.environ.get('ZBX_TOKEN')
@@ -37,6 +38,8 @@ def valid_name(sysname, deviceid):
 
 
 devices = call('topologydevice.get', {'output': ['deviceid', 'sysname', 'mgmt_ip'], 'filter': {'association_type': 0, 'stale': 0}, 'selectAddresses': 'extend', 'sortfield': 'deviceid'})
+if args.deviceid:
+    devices = [d for d in devices if d['deviceid'] in args.deviceid]
 duplicates = {d['deviceid'] for d in call('topologydevice.get', {'output': ['deviceid'], 'with_duplicates': True, 'filter': {'association_type': 0, 'stale': 0}})}
 pollers = {}
 taken = {h['host'] for h in call('host.get', {'output': ['host']})}

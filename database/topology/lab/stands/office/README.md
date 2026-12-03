@@ -33,6 +33,14 @@ Effect of the gateways on the result: the 4 core–gateway links go from
 pseudo ports to real ports, both ends confirm them; one more link (HA).
 The gateway side has a LAG (`lag_id`), the core side has none (F-3).
 
+### An access point that answers SNMP, outside R1 (task 175 part 4)
+`tools/gen_ap.py data` writes `data/NA12502000654/zbxlab.snmprec` (`data/` is not in git: the check runs the generator first): the neighbor NA12502000654 of SW15 1/1/2 (no host in R1) as a
+synthetic device. As SW15 reports it: chassis 1e:e3:19:0c:28:d8 (macAddress), port id c4:63:fb:1c:1c:64, port description eth0,
+capability stationOnly, and its own LLDP row for SW15 1/1/2. Invented: sysDescr, sysObjectID, ifIndex 1, the lab address 192.0.2.95
+(its captured address 192.168.131.95 is not remapped, item 4 below). It is **not** in `lab-office.yaml`: R1 and `--reset` are the old
+R1. `lab/one_device_check.py` starts its snmpsim on 192.0.2.95:1611 for the length of the check, makes its host with
+`lab/create_hosts.py --deviceid`, moves the host's SNMP interface to 192.0.2.95 (a lab step), and stops it at the end.
+
 ## Conversion
 
 `walk2snmprec.py` changes only these things (T1–T6 in the script):
