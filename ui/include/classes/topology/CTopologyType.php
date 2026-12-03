@@ -166,6 +166,35 @@ class CTopologyType {
 	}
 
 	/**
+	 * Read a tested LLD value of a rule with a topology type (LLD spec 2.25 sections 2.7 and 4.3, D56): a bare array of rows, or
+	 * an object with the rows in "data"; the native step adds its result in "topology" (source "present" or "absent", "dropped").
+	 *
+	 * @param string $value  The value as the test gives it.
+	 *
+	 * @return array|null  null when the value is not LLD JSON; else ['rows' => [...], 'source' => 'present'|'absent'|null,
+	 *                     'dropped' => int|null] (null: the value has no such result, for example a rule without the native step).
+	 */
+	public static function parseValue(string $value): ?array {
+		$value = json_decode($value, true);
+		$object = is_array($value) && !array_is_list($value);
+		$rows = $object && array_key_exists('data', $value) ? $value['data'] : $value;
+
+		if (!is_array($rows) || !array_is_list($rows)) {
+			return null;
+		}
+
+		$result = $object && array_key_exists('topology', $value) && is_array($value['topology']) ? $value['topology'] : [];
+		$source = $result['source'] ?? null;
+		$dropped = $result['dropped'] ?? null;
+
+		return [
+			'rows' => $rows,
+			'source' => in_array($source, ['present', 'absent'], true) ? $source : null,
+			'dropped' => is_int($dropped) && $dropped >= 0 ? $dropped : null
+		];
+	}
+
+	/**
 	 * Check LLD rows against the contract of a topology type.
 	 *
 	 * @param int   $topology_type

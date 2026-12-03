@@ -582,23 +582,38 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 			return;
 		}
 
-		$rows = json_decode($value, true);
+		// LLD spec 2.25 section 2.7: an array of rows, or an object with the rows in "data" (the native step adds its result in "topology")
+		$parsed = CTopologyType::parseValue($value);
 
-		if (!is_array($rows) || !array_is_list($rows)) {
-			$output['topology_check'] = (new CDiv(_('Result is not an LLD JSON array of rows.')))
+		if ($parsed === null) {
+			$output['topology_check'] = (new CDiv(
+				_('Result is not LLD JSON: an array of rows, or an object with the rows in "data".')
+			))
 				->addClass(ZBX_STYLE_RED)
 				->toString();
 
 			return;
 		}
 
-		$check = CTopologyType::checkRows($topology_type, $rows, $this->getInput('topology_macros', []));
+		$check = CTopologyType::checkRows($topology_type, $parsed['rows'], $this->getInput('topology_macros', []));
 
-		$lines = [
-			new CDiv(_s('Rows: %1$s, passing: %2$s, failing: %3$s.', $check['rows'], $check['passed'],
-				$check['failed']
-			))
-		];
+		$lines = [];
+
+		// the result of the native step (LLD spec 2.25 section 4.3, D56): the state of the source table and the dropped rows
+		if ($parsed['source'] === 'absent') {
+			$lines[] = new CDiv(_('The source table is not in the walk.'));
+		}
+		elseif ($parsed['source'] === 'present') {
+			$lines[] = new CDiv(_('The source table is in the walk.'));
+		}
+
+		if ($parsed['dropped'] !== null && $parsed['dropped'] > 0) {
+			$lines[] = new CDiv(_n('%1$s row dropped by the step.', '%1$s rows dropped by the step.', $parsed['dropped']));
+		}
+
+		$lines[] = new CDiv(_s('Rows: %1$s, passing: %2$s, failing: %3$s.', $check['rows'], $check['passed'],
+			$check['failed']
+		));
 
 		foreach ($check['failures'] as $requirement => $row_indexes) {
 			$shown = implode(', ', array_slice($row_indexes, 0, 5)).(count($row_indexes) > 5 ? ', ...' : '');

@@ -61,7 +61,7 @@ areas_of() {
 		*test_closing_ticks*|*test_clean_fast_path*|*test_ingest_connection*|*test_worker_decision*|*test_topology_type_form*|*test_zabbix_links*|*test_contract_tables*|*test_profile*|*test_reporting_unit*|*test_norm_version*|*test_json_conditions*|*test_scenario_catalog*|*test_snapshot_ingest*|*test_ingest_lock*|*test_stable_ingest*|*test_ingest_identity*|*test_old_snapshot*|*test_run_*|*test_two_ports_rules*|*test_port_*|*test_far_*|*test_claim_key*|*test_linked_port_claims*|*test_steps*|*test_device_row*|*test_allowed_age*|*test_pseudo_port_index*|*test_remote_attrs_cap*|*test_manual_link_busy_port*|*test_accept_discovery*) a="ingest" ;;
 		*test_device_link*|*test_link_replacement*|*test_manual_contradiction*|*test_contradiction_rule*|*test_topology_model*) a="links" ;;
 		*test_identity*|*test_shared_identifier*|*test_cdp_device_key*|*test_chassis_subtypes*|*test_normalization*|*test_duplicate_candidates*|*test_addresses*|*test_device_last_seen*|*test_decision*|*test_device_class*) a="identity" ;;
-		*step_golden*|*test_generated*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*) a="native" ;;
+		*step_golden*|*test_generated*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
 		*test_graph_endpoint*|*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
@@ -278,6 +278,8 @@ if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2
 	else
 		skip discovery/step_golden/check_yaml_cases.py "no python with PyYAML at $labpy (LABPY)"
 	fi
+	# the step's LLD object in the Test dialog: CTopologyType::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
+	exec_test discovery/test_dialog_value.php /tmp/topo_t_dialog_value.log php "$here/discovery/test_dialog_value.php"
 	# generated values through the native step, push.py and ingest (handoff 060)
 	fresh topo_t_generated
 	php_test topo_t_generated discovery/test_generated.php
@@ -286,6 +288,7 @@ else
 	skip discovery/step_golden/compare.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
 	skip discovery/step_golden/edge_cases.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
 	skip discovery/test_generated.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
+	skip discovery/test_dialog_value.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
 fi
 
 # ---- 4. lab unit tests and the converter of the corpus (PyYAML, mysql-connector: the lab venv) ----
