@@ -65,7 +65,7 @@ def cleanup():
         sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (%s)' % (','.join(ids), ','.join(ids)))
         sqlx("delete from topo_nodes where type = 'port' and device_id in (%s)" % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
-    sqlx("delete from topo_decision where key_a like 'manual:%' and created_by in (select userid from users where username like 'lab170%')")
+    sqlx("delete from topo_decision where key_a like 'manual:%' or key_b like 'manual:%'")      # R1 has no manual Device: every such record is the check's
     sqlx("delete from topo_nodes where type = 'host' and host_ref not in (select hostid from hosts)")
 
 
