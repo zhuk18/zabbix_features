@@ -185,7 +185,7 @@ class CAudit {
 		self::RESOURCE_CORRELATION => 'name',
 		self::RESOURCE_DASHBOARD => 'name',
 		self::RESOURCE_DEVICE => 'name',
-		self::RESOURCE_TOPOLOGY_DEVICE => 'sysname',
+		self::RESOURCE_TOPOLOGY_DEVICE => 'name',
 		self::RESOURCE_TOPOLOGY_PORT => 'name',
 		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
 		self::RESOURCE_TOPOLOGY_RUN => 'name',

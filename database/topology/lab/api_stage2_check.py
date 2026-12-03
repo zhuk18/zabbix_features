@@ -143,7 +143,8 @@ try:
             denied = (not ok) and 'No permissions to call' in text
             # tasks 165 and 166: every get answers now; every other method still fails with "Not implemented." after the access check
             answers = method.endswith('.get') or method == 'topologyrun.request'      # task 168: topologyrun.request records a request now
-            passed = ok if answers else ((not ok) and 'Not implemented.' in text)
+            device_write = method.startswith('topologydevice.')      # task 170: the write methods of Devices work; the call with no parameters fails on its frame, after the access check
+            passed = ok if answers else ((not ok) and ('Invalid parameter' in text) if device_write else (not ok) and 'Not implemented.' in text)
             counted += 1
             if want == 'deny':
                 check(denied, '%s: %s is refused with the permission error' % (user['key'], method), text)
@@ -154,9 +155,9 @@ try:
     # the rights that depend on the fields of the call (API §7.2): a proxyid on a Device needs a Super admin
     for key, want in (('admin', 'deny'), ('super', 'pass')):
         ok, text = api.try_call('topologydevice.update', [{'deviceid': '1', 'proxyid': '1'}], token=users[key]['token'])
-        check(((not ok) and ('No permissions' in text)) == (want == 'deny') and (want == 'deny' or 'Not implemented.' in text), '%s: topologydevice.update with proxyid: %s' % (key, 'permission error' if want == 'deny' else '"Not implemented."'), text)
+        check((((not ok) and ('No permissions' in text)) if want == 'deny' else ('No permissions to call' not in text)), '%s: topologydevice.update with proxyid: %s' % (key, 'permission error' if want == 'deny' else '"Not implemented."'), text)
     ok, text = api.try_call('topologydevice.update', [{'deviceid': '1', 'hostid': '1'}], token=users['admin']['token'])
-    check((not ok) and 'Not implemented.' in text, 'admin: topologydevice.update with hostid passes the frame (the rights of the host are stage 4)', text)
+    check('No permissions to call' not in str(text), 'admin: topologydevice.update with hostid passes the frame (task 170: the rights of the host are checked by the method)', text)
 
     # C-274: a role API rule that denies a topology service makes its methods fail (the services are listed one by one: the mask `topology*` is not a role mask, API §3)
     ok, answer = api.try_call('role.create', {'name': 'lab164-admin-deny', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'api': ['topologydevice.*']}})
@@ -166,7 +167,7 @@ try:
         users['admin-deny'] = make_user('admin-deny', deny_roles[0]['roleid'], group)
         for method, want in (('topologydevice.get', 'deny'), ('topologydevice.create', 'deny'), ('topologyport.get', 'pass'), ('topologylink.create', 'pass')):
             ok, text = api.try_call(method, {} if method.endswith('.get') else [], token=users['admin-deny']['token'])
-            check(('No permissions to call' in str(text)) == (want == 'deny') and (want == 'deny' or ok or 'Not implemented.' in str(text)), 'admin-deny: %s %s' % (method, 'is refused by the role API rule' if want == 'deny' else 'passes the frame'), text)
+            check(('No permissions to call' in str(text)) == (want == 'deny') and (want == 'deny' or ok or 'Not implemented.' in str(text) or 'Invalid parameter' in str(text)), 'admin-deny: %s %s' % (method, 'is refused by the role API rule' if want == 'deny' else 'passes the frame'), text)
 
     print('=== 3. the page (the page stays Super admin only, D49) ===')
     expected_open = {'super': True, 'user': False, 'admin': False}

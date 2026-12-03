@@ -43,16 +43,27 @@ abstract class CTopologyApiService extends CApiService {
 	 * @return mixed  what the action returns
 	 */
 	protected static function withRunLock(callable $action) {
+		global $DB;
+
 		$executor = self::executor();
+		// The API client opens a transaction for every call. The lock must be taken outside of it (the lock row is written at once, so that a second writer sees it and waits 5 s for it, not 50 s for a row
+		// lock), and a function of the prototype joins the transaction that is open (CTopologyPrototype::txStart): so the call's transaction is closed here (nothing is written in it yet), the lock is
+		// taken, the action runs in a transaction of its own, the lock is released, and the transaction that the client expects to close is opened again.
+		$client_transaction = ($DB['TRANSACTIONS'] ?? 0) != 0;
+		$owner = null;
+
+		if ($client_transaction) {
+			DBend(true);
+		}
 
 		try {
-			$owner = $executor->lock();
-		}
-		catch (CTopologyBusyException $e) {
-			self::exception(ZBX_API_ERROR_PARAMETERS, $e->getMessage());
-		}
+			try {
+				$owner = $executor->lock();
+			}
+			catch (CTopologyBusyException $e) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, $e->getMessage());
+			}
 
-		try {
 			DBstart();
 
 			try {
@@ -64,12 +75,20 @@ abstract class CTopologyApiService extends CApiService {
 				throw $e;
 			}
 
-			DBend(true);
+			if (!DBend(true)) {
+				throw new DBException(_('Database error occurred.'), DB::DBEXECUTE_ERROR);
+			}
 
 			return $result;
 		}
 		finally {
-			$executor->release($owner);
+			if ($owner !== null) {
+				$executor->release($owner);
+			}
+
+			if ($client_transaction) {
+				DBstart();
+			}
 		}
 	}
 

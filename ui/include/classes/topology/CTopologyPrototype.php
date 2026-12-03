@@ -16,6 +16,29 @@ class CTopologyPrototype {
 	/** A load value older than this many seconds is not shown (topology-1-model.md §4.8). */
 	private const LOAD_RECENT = 900;
 
+	/**
+	 * A transaction of the function: opens one when none is open (the page). Inside an API call (task 170) the client has opened the transaction of the call and the function joins it: Zabbix does not
+	 * nest transactions (DBstart refuses a subtransaction and DBend closes the outer one), so a batch of calls is one transaction and fails as a whole. Returns whether this function owns it.
+	 */
+	private static function txStart(): bool {
+		global $DB;
+
+		if (($DB['TRANSACTIONS'] ?? 0) != 0) {
+			return false;
+		}
+
+		DBstart();
+
+		return true;
+	}
+
+	/** The end of a transaction of the function: committed or rolled back only by the function that opened it; a joined function that fails throws, and the owner rolls back. */
+	private static function txEnd(bool $own, bool $commit): void {
+		if ($own) {
+			DBend($commit);
+		}
+	}
+
 	private static function attrs(array $row): array {
 		return json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR);
 	}
@@ -3124,7 +3147,9 @@ class CTopologyPrototype {
 		if (DBfetch(DBselect('SELECT decisionid FROM topo_decision WHERE '.$where, 1), false)) {
 			return;
 		}
-		$userid = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? (string) CWebUser::$data['userid'] : null;
+		// the page has a web session; an API call (task 170) has the user of the call
+		$userid = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? (string) CWebUser::$data['userid']
+			: (class_exists('CApiService', false) && isset(CApiService::$userData['userid']) ? (string) CApiService::$userData['userid'] : null);
 		DBexecute('INSERT INTO topo_decision (kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by) VALUES ('.
 			zbx_dbstr($kind).','.zbx_dbstr($key_a).','.($key_b === null ? 'NULL' : zbx_dbstr($key_b)).','.($hostid === null ? 'NULL' : zbx_dbstr($hostid)).','.
 			($proxyid === null ? 'NULL' : zbx_dbstr($proxyid)).','.($keys_b === null ? 'NULL' : zbx_dbstr(json_encode(array_values($keys_b)))).','.time().','.
@@ -3274,7 +3299,7 @@ class CTopologyPrototype {
 			unset($k['replaced_chassis']);
 		}
 
-		DBstart();
+		$tx = self::txStart();
 		try {
 			// a merge after "Not the same device" of the same pair revokes it (the later decision of the operator wins; a `not_same` record would refuse the merge, §6.7.8)
 			self::deleteDecisions(CTopologyDecisionRules::KIND_NOT_SAME, $keep_id, $remove_id);
@@ -3372,10 +3397,10 @@ class CTopologyPrototype {
 			}
 		}
 		catch (Throwable $exception) {
-			DBend(false);
+			self::txEnd($tx, false);
 			throw $exception;
 		}
-		DBend(true);
+		self::txEnd($tx, true);
 
 		return ['kept' => (int) $keep_id, 'removed' => (int) $remove_id];
 	}
@@ -3739,7 +3764,7 @@ class CTopologyPrototype {
 		}
 		self::deleteDecisionsOf($device_id);
 
-		DBstart();
+		$tx = self::txStart();
 
 		try {
 			// the entries that name the Device elsewhere
@@ -3800,12 +3825,12 @@ class CTopologyPrototype {
 			DBexecute('DELETE FROM topo_nodes WHERE id='.zbx_dbstr($device_id));
 		}
 		catch (Throwable $exception) {
-			DBend(false);
+			self::txEnd($tx, false);
 
 			throw $exception;
 		}
 
-		DBend(true);
+		self::txEnd($tx, true);
 
 		return ['deleted' => (int) $device_id, 'ports' => count($ports), 'links' => count($links)];
 	}
@@ -3947,7 +3972,7 @@ class CTopologyPrototype {
 			$attrs['mgmt_ip'] = $address;
 		}
 
-		DBstart();
+		$tx = self::txStart();
 		try {
 			DBexecute('INSERT INTO topo_nodes (type,attrs,created_at,updated_at) VALUES ('.zbx_dbstr('device').','.zbx_dbstr(json_encode($attrs)).','.time().','.time().')');
 			$device_id = (string) DBfetch(DBselect('SELECT MAX(id) AS id FROM topo_nodes WHERE type='.zbx_dbstr('device')), false)['id'];
@@ -3964,11 +3989,11 @@ class CTopologyPrototype {
 			}
 		}
 		catch (Throwable $exception) {
-			DBend(false);
+			self::txEnd($tx, false);
 
 			throw $exception;
 		}
-		DBend(true);
+		self::txEnd($tx, true);
 
 		return ['id' => $device_id, 'ports' => $created];
 	}
@@ -4014,7 +4039,7 @@ class CTopologyPrototype {
 		$attrs['updated_by'] = $userid;
 		$attrs['updated_at'] = time();
 
-		DBstart();
+		$tx = self::txStart();
 		try {
 			if ($new_mac !== $old_mac) {
 				if ($old_mac !== '') {
@@ -4028,11 +4053,11 @@ class CTopologyPrototype {
 			DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($device_id));
 		}
 		catch (Throwable $exception) {
-			DBend(false);
+			self::txEnd($tx, false);
 
 			throw $exception;
 		}
-		DBend(true);
+		self::txEnd($tx, true);
 
 		return ['id' => $device_id];
 	}
@@ -4554,7 +4579,7 @@ class CTopologyPrototype {
 			self::getDeviceRow($id);
 		}
 
-		DBstart();
+		$tx = self::txStart();
 
 		try {
 			$pairs = 0;
@@ -4566,12 +4591,12 @@ class CTopologyPrototype {
 			}
 		}
 		catch (Throwable $exception) {
-			DBend(false);
+			self::txEnd($tx, false);
 
 			throw $exception;
 		}
 
-		DBend(true);
+		self::txEnd($tx, true);
 
 		return ['pairs' => $pairs];
 	}

@@ -52,7 +52,7 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function create(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::create($params, self::$userData));
 	}
 
 	/**
@@ -63,14 +63,7 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function update(array $params) {
-		// API spec 0.16 §7.2: a call that sets or removes a `proxyid` needs a Super admin (the rows of the table are by the fields the call changes; the rest of the rights are stage 4)
-		foreach ($params as $device) {
-			if (is_array($device) && array_key_exists('proxyid', $device) && self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
-				self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
-			}
-		}
-
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::update($params, self::$userData));
 	}
 
 	/**
@@ -81,7 +74,7 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function delete(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::delete($params, self::$userData));
 	}
 
 	/**
@@ -92,7 +85,7 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function merge(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::merge($params, self::$userData));
 	}
 
 	/**
@@ -103,7 +96,7 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function dismissduplicate(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::dismissDuplicate($params, self::$userData));
 	}
 
 	/**
@@ -114,7 +107,7 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function revokedismissal(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::revokeDismissal($params, self::$userData));
 	}
 
 	/**
@@ -125,6 +118,6 @@ class CTopologyDevice extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function acceptchassis(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::acceptChassis($params, self::$userData));
 	}
 }
