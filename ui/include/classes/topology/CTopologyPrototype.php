@@ -3748,6 +3748,16 @@ class CTopologyPrototype {
 	 * @return array      ['deleted' => id, 'ports' => n, 'links' => n]
 	 */
 	/**
+	 * The host name of Create host from the system name of a Device (model 2.158 §10.3, D58 item 2): the characters that a host name can't have are removed (not replaced),
+	 * the spaces that are left double become one, the spaces at the ends go; '' when nothing is left. lab/host_name.py has the same rule (test_host_name.php).
+	 */
+	public static function hostNameFromSysname(string $sysname): string {
+		$name = (string) preg_replace('/[^0-9a-zA-Z_. -]/', '', $sysname);
+
+		return trim((string) preg_replace('/ {2,}/', ' ', $name), ' ');
+	}
+
+	/**
 	 * A manual link on the Device or on one of its Ports (model §6.7.5, FR-C O-13): Delete Device is refused for it, for a manual Device too ("delete the link first"). Used by the API
 	 * (CTopologyDeviceWrites::delete, task 175); the page still calls deleteDevice(), which takes the manual links of a manual Device with it (§9.7 as built; the page changes in stage 6).
 	 */

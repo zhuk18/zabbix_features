@@ -27,7 +27,7 @@ class CControllerTopologyHostForm extends CController {
 	protected function doAction(): void {
 		$device = DBfetch(DBselect('SELECT attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND id='.zbx_dbstr($this->getInput('id'))));
 		$sysname = $device ? (string) ((json_decode((string) $device['attrs'], true) ?: [])['sysname'] ?? '') : '';
-		$name = trim((string) preg_replace('/[^0-9a-zA-Z_. -]/', '-', $sysname), ' -.');
+		$name = CTopologyPrototype::hostNameFromSysname($sysname);
 		$existing = [];
 
 		$address = (string) $this->getInput('address', '');

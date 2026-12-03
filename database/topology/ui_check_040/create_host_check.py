@@ -128,7 +128,7 @@ try:
     print('=== the controllers (Super admin session) and the rights of the other users through the API (C-292) ===')
     super_session = Session(os.environ['ZBX_UI_USER'], os.environ['ZBX_UI_PASSWORD'])
     answer = super_session.post('topology.hostform', {'id': d_alpha, 'address': '192.0.2.211'})
-    check(answer.get('name') == 'CH172 Alpha -x' and answer.get('existing') == [], 'topology.hostform: the host name made valid, no host with the address', answer)
+    check(answer.get('name') == 'CH172 Alpha x' and answer.get('existing') == [], 'topology.hostform: the host name made valid, no host with the address', answer)
     answer = super_session.post('topology.hostform', {'id': d_has, 'address': '192.0.2.213'})
     check([h['name'] for h in answer.get('existing', [])] == [PREFIX + '-has'], 'the host that has the address is found', answer)
     uid = {k: api.call('user.get', {'output': ['userid'], 'filter': {'username': PREFIX + '-' + k}})[0]['userid'] for k in ('a', 'off')}
@@ -158,7 +158,7 @@ try:
     form = js("""(() => { const q = n => (document.querySelector('.overlay-dialogue [name="' + n + '"]') || {}).value;
         return {host: q('host'), ip: (document.querySelector('.overlay-dialogue [name="interfaces[1][ip]"]') || {}).value, monitored_by: (document.querySelector('.overlay-dialogue [name=monitored_by]:checked') || {}).value, proxyid: q('proxyid'),
             snmp: !!document.querySelector('.overlay-dialogue #SNMPInterfaces .interface-row'), groups: document.querySelectorAll('.overlay-dialogue #groups_ .selected li').length}; })()""")
-    check(form['host'] == 'CH172 Alpha -x', 'the host name is the system name made valid: CH172 Alpha -x (a space is valid in a host name)', form)
+    check(form['host'] == 'CH172 Alpha x', 'the host name is the system name made valid: CH172 Alpha x (model 2.158: the brackets removed, not replaced)', form)
     check(form['ip'] == '192.0.2.212' and form['snmp'], 'an SNMP interface on the chosen address (the second one)', form)
     check(form['monitored_by'] == '1' and form['proxyid'] == proxy, 'the poller of the reporter of that address: the proxy', form)
     check(form['groups'] == 0, 'the groups are empty', form)
@@ -169,7 +169,7 @@ try:
     js("host_edit_popup.submit()")
     P.until(js, "!document.querySelector('.overlay-dialogue [name=host]')", 'the form is closed', 60)
     P.idle(js)
-    hostid = db("SELECT hostid FROM hosts WHERE host = 'CH172 Alpha -x'")
+    hostid = db("SELECT hostid FROM hosts WHERE host = 'CH172 Alpha x'")
     check(bool(hostid), 'the host is made', hostid)
     check(db("SELECT proxyid FROM hosts WHERE hostid = %s" % hostid or '0') == proxy and db("SELECT ip FROM interface WHERE hostid = %s" % hostid) == '192.0.2.212', 'with the proxy and the address', hostid)
     assoc = db("SELECT represented_by_node_id IS NOT NULL, represented_by_matched_by FROM topo_nodes WHERE id = %s" % d_alpha)

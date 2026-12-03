@@ -7,6 +7,8 @@ monitored_by, proxyid, proxy_groupid); skipped with the reason: a duplicate cand
 a host name from sysname made valid, `topo-<deviceid>` when empty, a suffix when taken); `topologydevice.update` with `hostid`. A Device whose host the user can't read has
 association_type not 0 and is not in the list. Prints one line per Device: deviceid, address, poller, host, result."""
 import argparse, ipaddress, json, os, re, sys, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import host_name   # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--groupid', required=True)
@@ -33,8 +35,8 @@ def call(method, params):
 
 
 def valid_name(sysname, deviceid):
-    name = re.sub(r'[^0-9a-zA-Z_. -]', '-', sysname or '').strip(' -.')
-    return name or 'topo-' + deviceid
+    # model 2.158 §10.3: the system name without the characters that a host name can't have (lab/host_name.py, the rule of the page); topo-<deviceid> when nothing is left
+    return host_name.from_sysname(sysname) or 'topo-' + deviceid
 
 
 devices = call('topologydevice.get', {'output': ['deviceid', 'sysname', 'mgmt_ip'], 'filter': {'association_type': 0, 'stale': 0}, 'selectAddresses': 'extend', 'sortfield': 'deviceid'})
