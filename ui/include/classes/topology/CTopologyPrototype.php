@@ -3747,6 +3747,27 @@ class CTopologyPrototype {
 	 * @throws Exception  with a message for the operator when the Device is refused
 	 * @return array      ['deleted' => id, 'ports' => n, 'links' => n]
 	 */
+	/**
+	 * A manual link on the Device or on one of its Ports (model §6.7.5, FR-C O-13): Delete Device is refused for it, for a manual Device too ("delete the link first"). Used by the API
+	 * (CTopologyDeviceWrites::delete, task 175); the page still calls deleteDevice(), which takes the manual links of a manual Device with it (§9.7 as built; the page changes in stage 6).
+	 */
+	public static function hasManualLink(string $device_id): bool {
+		$ends = [$device_id];
+		$result = DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id));
+		while ($row = DBfetch($result, false)) {
+			$ends[] = (string) $row['id'];
+		}
+		$result = DBselect('SELECT id,type,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND ('.
+			dbConditionInt('src_id', $ends).' OR '.dbConditionInt('dst_id', $ends).')');
+		while ($edge = DBfetch($result, false)) {
+			if (!self::isDiscovered($edge)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public static function deleteDevice(string $device_id, string $username): array {
 		$device = self::getDeviceRow($device_id);
 

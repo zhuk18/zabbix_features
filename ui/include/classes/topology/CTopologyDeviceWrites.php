@@ -298,7 +298,14 @@ class CTopologyDeviceWrites {
 		$before = self::facts($ids);
 
 		foreach ($ids as $id) {
-			self::call($visibility, static fn () => CTopologyPrototype::deleteDevice($id, (string) $user['username']));
+			self::call($visibility, static function () use ($id, $user) {
+				// model §6.7.5, FR-C O-13 (task 175, D57 item 4): refused for any Device with a manual link, a manual Device too (the text of the page for a discovered one)
+				if (CTopologyPrototype::hasManualLink($id)) {
+					throw new Exception('The Device has a manual link: delete the link first.');
+				}
+
+				return CTopologyPrototype::deleteDevice($id, (string) $user['username']);
+			});
 		}
 
 		$old = [];
