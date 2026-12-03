@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Task 174 (D56; FR-B D-58; FR-C V-26; model 2.156 §11, §12; cases C-298, C-299): the Snapshots view says why a snapshot is empty or partial, one line for each reason.
+
+A host SNAPREASON-CHECK (its own host group) with four Zabbix trapper discovery rules; each gets the output of the real native step (step_golden/topo_step) on a golden walk, or rows of its own:
+  nolldp    Neighbors, no LLDP-MIB with Missing MIB = Empty result      -> The source table is not in the walk
+  dropped   Neighbors, an lldpRemTable row with a 1-part index (F14)    -> 1 row dropped by the step
+  filtered  Ports of a lab switch, an LLD filter that keeps one port     -> <N> rows removed by the LLD filter
+  refused   Neighbors, rows without the remote identity                  -> 2 rows refused by the row contract
+and the rules of R1 (C-298 on the real stand): SW12 has no CDP-MIB (its CDP rule: the source table is not in the walk), SW14 has the CDP table without neighbors (no line), both supported and empty;
+the LLDP rule of SW12 has rows refused by the contract. The lines are read in the table #topology-snapshot-list and the fields in GET /topo/snapshots; a screenshot of each part
+(174-snapshots-reasons.png, 174-snapshots-r1.png in --shots, default the scratch folder of the run). Needs ZBX_TOKEN, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome, bin/zabbix_sender,
+step_golden/topo_step and R1. Removes its host and group in a `finally`. Exit code 1 when a check fails."""
+import argparse, base64, json, os, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import page_shot as P
+
+if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD') or not os.environ.get('ZBX_TOKEN'):
+    print('ZBX_UI_USER, ZBX_UI_PASSWORD and ZBX_TOKEN are needed')
+    sys.exit(2)
+ap = argparse.ArgumentParser()
+ap.add_argument('--shots', default=tempfile.gettempdir())
+args = ap.parse_args()
+URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
+SENDER = os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender')
+DISCOVERY = os.path.join(HERE, '..', 'discovery')
+TOPO_STEP = os.path.join(DISCOVERY, 'step_golden', 'topo_step')
+HOST, GROUP = 'SNAPREASON-CHECK', 'SNAPREASON-CHECK-GROUP'
+failed = 0
+
+
+def check(condition, text, detail=None):
+    global failed
+    print(('  ok: ' if condition else '  FAIL: ') + text + ('' if condition else ' ' + json.dumps(detail)))
+    failed += 0 if condition else 1
+
+
+def api(method, params):
+    request = urllib.request.Request(URL, json.dumps({'jsonrpc': '2.0', 'method': method, 'params': params, 'id': 1}).encode(),
+                                     {'Content-Type': 'application/json-rpc', 'Authorization': 'Bearer ' + os.environ['ZBX_TOKEN']})
+    answer = json.load(urllib.request.urlopen(request))
+    if 'error' in answer:
+        raise RuntimeError('%s: %s' % (method, answer['error']))
+    return answer['result']
+
+
+def step(walk, source, missing):
+    out = subprocess.run([TOPO_STEP, walk, source, missing], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError('topo_step %s %s: %s' % (walk, source, out.stdout))
+    return out.stdout.strip()
+
+
+def send(key, value):
+    with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:
+        f.write('%s\t%s\t%d\t%s\n' % (HOST, key, int(time.time()), value))
+        f.flush()
+        for _ in range(40):
+            out = subprocess.run([SENDER, '-z', '127.0.0.1', '-p', '10051', '-T', '-i', f.name], capture_output=True, text=True).stdout
+            if 'processed: 1' in out:
+                return True
+            time.sleep(3)
+    return False
+
+
+def listed(js, hostids):
+    """GET /topo/snapshots of each host (the endpoint takes one hostid)."""
+    rows = []
+    for hostid in hostids:
+        rows += json.loads(js("fetch('zabbix.php?action=topology.snapshots.get&page_size=1000&hostid=%s').then(r => r.text())" % hostid))['snapshots']
+    return rows
+
+
+def table(js):
+    """The rows of #topology-snapshot-list: host, rule and the reason lines of the Valid rows cell."""
+    return js("""(() => { const t = document.getElementById('topology-snapshot-list');
+        const head = Array.from(t.querySelectorAll('thead th')).map(e => e.textContent.trim()); const valid = head.indexOf('Valid rows');
+        return Array.from(t.querySelectorAll('tbody tr')).filter(r => r.children.length > valid).map(r => ({host: r.children[0].textContent.trim(), rule: r.children[1].textContent.trim(),
+            reasons: Array.from(r.children[valid].querySelectorAll('.topology-snapshot-reason')).map(e => e.textContent.trim())})); })()""")
+
+
+def shot(ws, name):
+    path = os.path.join(args.shots, name)
+    with open(path, 'wb') as f:
+        f.write(base64.b64decode(ws.call('Page.captureScreenshot', format='png', captureBeyondViewport=True)['data']))
+    print('  screenshot: %s' % path)
+
+
+cookie = P.login()
+group_id = host_id = None
+try:
+    for h in api('host.get', {'filter': {'host': HOST}, 'output': ['hostid']}):
+        api('host.delete', [h['hostid']])
+    for g in api('hostgroup.get', {'filter': {'name': GROUP}, 'output': ['groupid']}):
+        api('hostgroup.delete', [g['groupid']])
+    group_id = api('hostgroup.create', {'name': GROUP})['groupids'][0]
+    host_id = api('host.create', {'host': HOST, 'groups': [{'groupid': group_id}]})['hostids'][0]
+    fixtures = os.path.join(DISCOVERY, 'step_golden', 'fixtures')
+    ports = step(os.path.join(DISCOVERY, 'lld_js', 'fixtures', 'lab-switch1.walk'), 'ports', 'error')
+    first_port = json.loads(ports)['data'][0]['{#IFNAME}']
+    rules = {
+        'nolldp': (2, step(os.path.join(fixtures, 'synthetic-lldp-nolldp.walk'), 'lldp', 'empty'), None),
+        'dropped': (2, step(os.path.join(fixtures, 'synthetic-lldp-badindex.walk'), 'lldp', 'error'), None),
+        'filtered': (1, ports, {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^%s$' % first_port.replace('/', '\\/'), 'operator': 8}]}),
+        'refused': (2, json.dumps({'data': [{'{#LOC_PORT_NUM}': '1', '{#SOURCE}': 'lldp'}, {'{#LOC_PORT_NUM}': '2', '{#SOURCE}': 'lldp'}],
+                                   'topology': {'source': 'present', 'dropped': 0}}, separators=(',', ':')), None)
+    }
+    for name, (topology_type, value, lld_filter) in rules.items():
+        params = {'hostid': host_id, 'name': 'Reason ' + name, 'key_': 'reason.' + name, 'type': 2, 'topology_type': topology_type}
+        if lld_filter:
+            params['filter'] = lld_filter
+        api('discoveryrule.create', params)
+    for name, (_, value, _) in rules.items():
+        check(send('reason.' + name, value), 'the value of the rule %s is sent' % name)
+
+    r1 = {h['host']: h['hostid'] for h in api('host.get', {'filter': {'host': ['SW12-10-CORE-6000-48G', 'SW14-10-ACC-6000-48G']}, 'output': ['hostid', 'host']})}
+    check(len(r1) == 2, 'R1 has SW12 and SW14', r1)
+    chrome, ws, js = P.open_page(cookie, 'snapreason', 9860, width=1600, height=700,
+                                 action='topology.view&view=snapshots&filter_set=1&filter_hostids[]=' + host_id,
+                                 ready="document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')")
+    end = time.time() + 60
+    mine = {}
+    while time.time() < end:
+        mine = {r['rule']: r for r in listed(js, [host_id])}
+        if len(mine) == 4 and all(r['clock'] is not None for r in mine.values()):
+            break
+        time.sleep(2)
+    check(len(mine) == 4 and all(r['clock'] is not None for r in mine.values()), 'the four rules have a snapshot', mine)
+
+    print('=== GET /topo/snapshots: the fields of 2.156 §11 ===')
+    want = {'Reason nolldp': (2, 0, 0, 0, 0), 'Reason dropped': (1, 1, 2, 2, 2)}
+    for rule, (state, dropped, received, total, valid) in want.items():
+        r = mine.get(rule, {})
+        check((r.get('source_state'), r.get('rows_dropped'), r.get('rows_received'), r.get('rows_total'), r.get('rows_valid')) == (state, dropped, received, total, valid),
+              '%s: source_state %d, rows_dropped %d, rows_received %d, rows_total %d, rows_valid %d' % (rule, state, dropped, received, total, valid), r)
+    f = mine.get('Reason filtered', {})
+    check(f.get('source_state') == 1 and f.get('rows_total') == 1 and f.get('rows_received', 0) > 1, 'Reason filtered: the filter keeps 1 of %s rows' % f.get('rows_received'), f)
+    r = mine.get('Reason refused', {})
+    check((r.get('rows_total'), r.get('rows_valid')) == (2, 0), 'Reason refused: 2 rows, none valid', r)
+
+    print('=== the view: one line for each reason (FR-C V-26) ===')
+    js("location.reload()")
+    P.until(js, "document.readyState === 'complete' && document.querySelectorAll('#topology-snapshot-list tbody tr').length === 4", 'the four rules of the host are listed')
+    rows = {r['rule']: r['reasons'] for r in table(js)}
+    received = f.get('rows_received', 0)
+    expected = {
+        'Reason nolldp': ['The source table is not in the walk'],
+        'Reason dropped': ['1 row dropped by the step'],
+        'Reason filtered': ['%d rows removed by the LLD filter' % (received - 1)],
+        'Reason refused': ['2 rows refused by the row contract']
+    }
+    for rule, lines in expected.items():
+        check(rows.get(rule) == lines, '%s: %s' % (rule, ' | '.join(lines)), rows.get(rule))
+    shot(ws, '174-snapshots-reasons.png')
+
+    print('=== C-298 on R1: SW12 without CDP-MIB, SW14 with the CDP table and no neighbors ===')
+    real = {(r['host'], r['rule']): r for r in listed(js, list(r1.values()))}
+    sw12_cdp = real.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (CDP)'), {})
+    sw14_cdp = real.get(('SW14-10-ACC-6000-48G', 'Topology neighbors (CDP)'), {})
+    check(sw12_cdp.get('source_state') == 2 and sw12_cdp.get('rows_total') == 0 and not sw12_cdp.get('not_supported'),
+          'SW12 CDP: supported, an empty snapshot, the source table is not in the walk', sw12_cdp)
+    check(sw14_cdp.get('source_state') == 1 and sw14_cdp.get('rows_total') == 0 and not sw14_cdp.get('not_supported'),
+          'SW14 CDP: supported, an empty snapshot, the source table is in the walk', sw14_cdp)
+    ws.call('Page.navigate', url=P.BASE + 'zabbix.php?action=topology.view&view=snapshots&filter_set=1&' + '&'.join('filter_hostids[]=%s' % h for h in r1.values()))
+    P.until(js, "document.readyState === 'complete' && location.search.includes('filter_hostids') && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length >= 8",
+            'the rules of SW12 and SW14 are listed')
+    rows = {(r['host'], r['rule']): r['reasons'] for r in table(js)}
+    check(rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (CDP)')) == ['The source table is not in the walk'], 'the view: SW12 CDP says The source table is not in the walk',
+          rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (CDP)')))
+    check(rows.get(('SW14-10-ACC-6000-48G', 'Topology neighbors (CDP)')) == [], 'the view: SW14 CDP has no line (no neighbors is not a reason)', rows.get(('SW14-10-ACC-6000-48G', 'Topology neighbors (CDP)')))
+    sw12_lldp = real.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (LLDP)'), {})
+    refused = (sw12_lldp.get('rows_total') or 0) - (sw12_lldp.get('rows_valid') or 0)
+    check(refused > 0 and rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (LLDP)')) == ['%d rows refused by the row contract' % refused],
+          'the view: SW12 LLDP says %d rows refused by the row contract' % refused, rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (LLDP)')))
+    shot(ws, '174-snapshots-r1.png')
+    chrome.close()
+finally:
+    if host_id:
+        api('host.delete', [host_id])
+    if group_id:
+        api('hostgroup.delete', [group_id])
+print('\n%s' % ('All checks passed.' if not failed else '%d FAILED' % failed))
+sys.exit(1 if failed else 0)

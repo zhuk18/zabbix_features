@@ -77,7 +77,8 @@ def one(path, settings, api, conn, timeout, log):
     rec.update({
         'status': 'ok' if not res['errors'] else 'errors', 'errors': res['errors'],
         'anchors': dev.get('anchors'),
-        'rules': {k: {f: r.get(f) for f in ('state', 'error', 'rows_total', 'rows_valid', 'rows_identity_invalid')} for k, r in sorted(rules.items())},
+        'rules': {k: {f: r.get(f) for f in ('state', 'error', 'rows_total', 'rows_valid', 'rows_identity_invalid', 'source_state', 'rows_dropped', 'rows_received')}
+                  for k, r in sorted(rules.items())},      # task 174: the result of the collection is recorded, not compared with the baseline (it has none)
         'lldp_rows': (lldp or {}).get('rows_total'), 'lldp_valid': (lldp or {}).get('rows_valid'), 'cdp_rows': (cdp or {}).get('rows_total'),
         'own_identity': sorted({key_kind(k) for k in res.get('own_keys') or []}),
         'observations': {k: v for k, v in (rs.get('observations') or {}).items() if v},

@@ -229,7 +229,8 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             status.setdefault(rid, {'settled': False, 'state': 'no result', 'error': 'no snapshot and no error after %ss' % timeout})
         ingest = runner.run_ingest(settings)
         state = db.natural_state(conn)
-        snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT itemid, rows_total, rows_valid FROM topo_lld_snapshot')}
+        # task 174 (D56, model 2.156 §5.4): the result of the collection is recorded too
+        snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT itemid, rows_total, rows_valid, source_state, rows_dropped, rows_received FROM topo_lld_snapshot')}
         bad_ident = (ingest.get('summary') or {}).get('rows_identity_invalid') or {}
         host_of = {}
         for dname, hname in state['represented_by'].items():
@@ -256,6 +257,8 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                     continue
                 snap = snaps.get(int(rid))
                 row['rules'][key] = dict(status[rid], rows_total=snap['rows_total'] if snap else None, rows_valid=snap['rows_valid'] if snap else None,
+                                         source_state=snap['source_state'] if snap else None, rows_dropped=snap['rows_dropped'] if snap else None,
+                                         rows_received=snap['rows_received'] if snap else None,
                                          rows_identity_invalid=bad_ident.get(int(rid), bad_ident.get(str(rid), 0)))
             result['devices'][n] = row
             for source in ('ports', 'lldp'):
