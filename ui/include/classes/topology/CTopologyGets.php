@@ -954,7 +954,7 @@ class CTopologyGets {
 	 *
 	 * @return array  key => [deviceid => true]
 	 */
-	private static function devicesOfKeys(array $records): array {
+	public static function devicesOfKeys(array $records): array {      // public for the test that compares it with the run (test_decision_key_rule.php)
 		$record_keys = [];
 
 		foreach ($records as $row) {
