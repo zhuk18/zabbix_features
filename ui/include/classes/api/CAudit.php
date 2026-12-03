@@ -188,7 +188,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_DEVICE => 'sysname',
 		self::RESOURCE_TOPOLOGY_PORT => 'name',
 		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
-		self::RESOURCE_TOPOLOGY_RUN => 'run_id',
+		self::RESOURCE_TOPOLOGY_RUN => 'name',
 		self::RESOURCE_LLD_RULE => 'name',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'name',
 		self::RESOURCE_HOST => 'host',

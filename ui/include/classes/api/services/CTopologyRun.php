@@ -55,7 +55,7 @@ class CTopologyRun extends CTopologyApiService {
 		if ($request['changed']) {
 			// API §9, FR-C V-20 item 1: the request is a record of "Topology run" (who requested it, when, the reason)
 			self::addAuditLog(CAudit::ACTION_ADD, CAudit::RESOURCE_TOPOLOGY_RUN, [[
-				'id' => '1', 'run_id' => '', 'status' => 'requested', 'requested_at' => (string) $request['requested_at'], 'requested_by' => (string) self::$userData['username'], 'requested_reason' => 'user'
+				'id' => '1', 'name' => 'Run request', 'status' => 'requested', 'requested_at' => (string) $request['requested_at'], 'requested_by' => (string) self::$userData['username'], 'requested_reason' => 'user'
 			]]);
 		}
 
