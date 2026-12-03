@@ -34,7 +34,8 @@ const view = new class {
 		}
 		const response = await fetch(`zabbix.php?action=${action}`, options);
 		const payload = await response.json();
-		if (!response.ok || payload.error) {
+		// an error of Zabbix is an object with messages; the answer of topology.ingest.status has the run's own `error` (a text) when the last run failed: that is data, not a failed request (D57 item 2)
+		if (!response.ok || (payload.error !== null && typeof payload.error === 'object')) {
 			throw new Error(payload.error?.messages?.join('\n') ?? `Topology request failed: ${response.status}`);
 		}
 		return payload;
@@ -354,9 +355,7 @@ const view = new class {
 					`\n${<?= json_encode(_('Links where LLDP and CDP report different remote ports')) ?>}: ${summary.links_ports_differ ?? 0}`);
 				await this.loadDevices();
 			}
-			else if (status.status === 'error') {
-				alert(<?= json_encode(_('Discovery ingest failed:')) ?> + ' ' + (status.error ?? ''));
-			}
+			// a failed run opens no dialog (D57 item 2): the Last run view says failed (FR-C V-18 item 1.1), the header keeps the state of V-21
 		};
 
 		// If we're only checking on load (ignore_idle) and the very first read is already 'running',

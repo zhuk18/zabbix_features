@@ -9,7 +9,8 @@ const topology_header = new class {
 		}
 		const response = await fetch(`zabbix.php?action=${action}`, options);
 		const payload = await response.json();
-		if (!response.ok || payload.error) {
+		// an error of Zabbix is an object with messages; the answer of topology.ingest.status has the run's own `error` (a text) when the last run failed: that is data, not a failed request (D57 item 2)
+		if (!response.ok || (payload.error !== null && typeof payload.error === 'object')) {
 			throw new Error(payload.error?.messages?.join('\n') ?? `Topology request failed: ${response.status}`);
 		}
 		return payload;
