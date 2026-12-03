@@ -1,0 +1,602 @@
+{
+    "lab-accessswitch1 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-accessswitch1 device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-accessswitch1 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-accessswitch1 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-accessswitch1 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-accessswitch1 ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-accessswitch2 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-accessswitch2 device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-accessswitch2 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-accessswitch2 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-accessswitch2 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-accessswitch2 ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-router1 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-router1 device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-router1 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-router1 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-router1 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-router1 ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-switch1 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-switch1 device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-switch1 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-switch1 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-switch1 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-switch1 ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-switch2 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-switch2 device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-switch2 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-switch2 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-switch2 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-switch2 ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-ups1 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-ups1 device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-ups1 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-ups1 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "lab-ups1 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "lab-ups1 ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-bridge cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-bridge device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-bridge fdb": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-bridge lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-bridge lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-bridge ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-cdp cdp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-cdp device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-cdp fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-cdp lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-cdp lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-cdp ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-core cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-core device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-core fdb": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-core lag": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-core lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-core ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device-cdphex cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdphex device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device-cdphex fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdphex lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdphex lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdphex ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly cdp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-fdb-limit cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-limit device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-limit fdb": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-fdb-limit lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-limit lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-limit ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-fdb-unmapped cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-unmapped device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-unmapped fdb": {
+        "source": "present",
+        "dropped": 2
+    },
+    "synthetic-fdb-unmapped lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-unmapped lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-fdb-unmapped ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-ifmib-only cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-ifmib-only device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-ifmib-only fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-ifmib-only lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-ifmib-only lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-ifmib-only ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lag-empty cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lag-empty device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lag-empty fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lag-empty lag": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lag-empty lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lag-empty ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-badindex cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-badindex device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-badindex fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-badindex lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-badindex lldp": {
+        "source": "present",
+        "dropped": 1
+    },
+    "synthetic-lldp-badindex ports": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-fourpart cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-fourpart device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-fourpart fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-fourpart lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-fourpart lldp": {
+        "source": "present",
+        "dropped": 1
+    },
+    "synthetic-lldp-fourpart ports": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp lldp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp ports": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-noloc cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-noloc device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-noloc fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-noloc lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-noloc lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-noloc ports": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 device": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 ports": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-locchassis cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-locchassis device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-locchassis fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-locchassis lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-locchassis lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-locchassis ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-textmac cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-textmac device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-textmac fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-textmac lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-textmac lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-textmac ports": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted cdp": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted device": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted fdb": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted lag": {
+        "source": "absent",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted lldp": {
+        "source": "present",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted ports": {
+        "source": "present",
+        "dropped": 0
+    }
+}

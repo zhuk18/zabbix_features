@@ -19,14 +19,19 @@ declare(strict_types=1);
  *
  * Rows are compared as sets: the JS and the C step order rows differently, and ingest sorts them again before
  * hashing (topology-1-model.md "Snapshot rules"). Every fixture is also compared live against the JS when zabbix_js is available.
+ *
+ * Since LLD spec 2.25 (D56) the step gives the LLD object {"data":[rows],"topology":{"source":…,"dropped":N}}: the rows are compared as above, the
+ * result of every walk and source with expected/results.json ("<walk> <source>" => {"source","dropped"}); --results rewrites that file from the step
+ * (the diff of that rewrite is the review). Every drop path of LLD spec §4.5 has a fixture with its count there.
  */
 
 $root = dirname(__DIR__, 4);
-$options = getopt('', ['generate', 'from-step', 'topo-step::', 'zabbix-js::']);
+$options = getopt('', ['generate', 'from-step', 'results', 'topo-step::', 'zabbix-js::']);
 $topo_step = $options['topo-step'] ?? __DIR__.'/topo_step';
 $zabbix_js = $options['zabbix-js'] ?? $root.'/src/zabbix_js/zabbix_js';
 $generate = array_key_exists('generate', $options);
-$from_step = array_key_exists('from-step', $options);      // rewrite the decided expectations (ports, lldp, cdp) from the step: the diff is the review
+$from_step = array_key_exists('from-step', $options);
+$write_results = array_key_exists('results', $options);    // rewrite expected/results.json from the step      // rewrite the decided expectations (ports, lldp, cdp) from the step: the diff is the review
 $js_dir = dirname(__DIR__).'/lld_js';
 $fixtures = array_merge(glob(dirname(__DIR__).'/lld_js/fixtures/*.walk'), glob(__DIR__.'/fixtures/*.walk'));
 sort($fixtures);
@@ -82,10 +87,21 @@ function run_js(string $zabbix_js, string $js_dir, string $rule, string $walk_fi
 
 function run_c(string $topo_step, string $walk_file, string $source, string $missing = 'empty', string $limit = ''): array {
 	$result = run($limit === '' ? [$topo_step, $walk_file, $source, $missing] : [$topo_step, $walk_file, $source, $missing, $limit]);
-	$rows = json_decode($result['out'], true);
+	$object = json_decode($result['out'], true);
+	$rows = is_array($object) && array_key_exists('data', $object) && is_array($object['data']) ? $object['data'] : null;
+	$topology = is_array($object) && array_key_exists('topology', $object) && is_array($object['topology']) ? $object['topology'] : null;
 
-	return ['ok' => $result['code'] === 0 && is_array($rows), 'rows' => $rows, 'text' => $result['out']];
+	// the LLD object of LLD spec 2.25 §4.3: exactly the two keys, source present or absent, dropped an integer
+	$ok = $result['code'] === 0 && $rows !== null && $topology !== null && count($object) == 2
+		&& in_array($topology['source'] ?? null, ['present', 'absent'], true) && is_int($topology['dropped'] ?? null)
+		&& count($topology) == 2;
+
+	return ['ok' => $ok, 'rows' => $rows, 'topology' => $topology, 'text' => $result['out']];
 }
+
+$results_file = __DIR__.'/expected/results.json';
+$results = file_exists($results_file) ? json_decode((string) file_get_contents($results_file), true) : [];
+$results_new = [];
 
 if (!is_executable($topo_step)) {
 	fwrite(STDERR, "topo_step not found at {$topo_step} — run build.sh (needs the built server tree).\n");
@@ -161,6 +177,15 @@ foreach ($fixtures as $walk_file) {
 
 		$c = run_c($topo_step, $walk_file, $source);
 
+		if ($c['ok']) {
+			$results_new[$name.' '.$source] = $c['topology'];
+
+			if (!$write_results) {
+				check(($results[$name.' '.$source] ?? null) === $c['topology'], "{$name} {$source}: the result of the step is "
+					.json_encode($results[$name.' '.$source] ?? null), json_encode($c['topology']));
+			}
+		}
+
 		// an expected error (LLD spec 2.12 §6.2: garbage text, a non-numeric index part): the step fails and its message holds the text of the file
 		$error_file = __DIR__.'/expected/'.$name.'.'.$source.'.error';
 
@@ -203,7 +228,12 @@ foreach ($fixtures as $walk_file) {
 	}
 }
 
-if (!$generate) {
+if ($write_results) {
+	ksort($results_new);
+	file_put_contents($results_file, json_encode($results_new, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
+	echo "wrote expected/results.json (".count($results_new)." results)\n";
+}
+elseif (!$generate) {
 	echo "\n".($failures === 0 ? "OK: {$checks} checks\n" : "FAILED: {$failures} of {$checks} checks\n");
 }
 

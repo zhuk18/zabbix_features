@@ -5074,7 +5074,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#IFINDEX}":"1","{#IFNAME}":"Gi0/1","{#IFTYPE}":"6","{#IFMAC}":"02:00:00:00:00:01"}]'
+  value: '{"data":[{"{#IFINDEX}":"1","{#IFNAME}":"Gi0/1","{#IFTYPE}":"6","{#IFMAC}":"02:00:00:00:00:01"}],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - LLDP with no neighbors is an empty result
 in:
@@ -5093,7 +5093,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[]'
+  value: '{"data":[],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - MIB absent, missing MIB is an empty result
 in:
@@ -5110,7 +5110,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[]'
+  value: '{"data":[],"topology":{"source":"absent","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - MIB absent, missing MIB is an error
 in:
@@ -5179,7 +5179,7 @@ in:
       2
 out:
   return: SUCCEED
-  value: '[{"{#IFINDEX}":"1","{#MAC}":"00:11:22:33:44:aa"},{"{#IFINDEX}":"1","{#MAC}":"00:11:22:33:44:bb"}]'
+  value: '{"data":[{"{#IFINDEX}":"1","{#MAC}":"00:11:22:33:44:aa"},{"{#IFINDEX}":"1","{#MAC}":"00:11:22:33:44:bb"}],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - over the limit is one count-only row
 in:
@@ -5200,7 +5200,7 @@ in:
       1
 out:
   return: SUCCEED
-  value: '[{"{#IFINDEX}":"1","{#PORT_MAC_COUNT}":"2"}]'
+  value: '{"data":[{"{#IFINDEX}":"1","{#PORT_MAC_COUNT}":"2"}],"topology":{"source":"present","dropped":0}}'
 ...
 ---
 test case: SNMP walk to topology rows - lldpRemTable without lldpLocPortTable gives rows with the local port number only (missing MIB error)
@@ -5231,7 +5231,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#LOC_PORT_NUM}":"1","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:01","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.9","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"ether1","{#REM_PORT_TYPE}":"interfaceName","{#REM_PORT_DESC}":"uplink one"},{"{#LOC_PORT_NUM}":"2","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:02","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.10","{#REM_SYSNAME}":"peer-b","{#REM_PORT}":"ether2","{#REM_PORT_TYPE}":"interfaceName"}]'
+  value: '{"data":[{"{#LOC_PORT_NUM}":"1","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:01","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.9","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"ether1","{#REM_PORT_TYPE}":"interfaceName","{#REM_PORT_DESC}":"uplink one"},{"{#LOC_PORT_NUM}":"2","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:02","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.10","{#REM_SYSNAME}":"peer-b","{#REM_PORT}":"ether2","{#REM_PORT_TYPE}":"interfaceName"}],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - lldpRemTable without lldpLocPortTable gives the same rows with missing MIB empty
 in:
@@ -5261,7 +5261,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#LOC_PORT_NUM}":"1","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:01","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.9","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"ether1","{#REM_PORT_TYPE}":"interfaceName","{#REM_PORT_DESC}":"uplink one"},{"{#LOC_PORT_NUM}":"2","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:02","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.10","{#REM_SYSNAME}":"peer-b","{#REM_PORT}":"ether2","{#REM_PORT_TYPE}":"interfaceName"}]'
+  value: '{"data":[{"{#LOC_PORT_NUM}":"1","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:01","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.9","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"ether1","{#REM_PORT_TYPE}":"interfaceName","{#REM_PORT_DESC}":"uplink one"},{"{#LOC_PORT_NUM}":"2","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:02","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.10","{#REM_SYSNAME}":"peer-b","{#REM_PORT}":"ether2","{#REM_PORT_TYPE}":"interfaceName"}],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - no lldpLocPortTable and no lldpRemTable is a missing MIB (error)
 in:
@@ -5296,7 +5296,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[]'
+  value: '{"data":[],"topology":{"source":"absent","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - lldpRemTable row with a 1-part index is dropped, the others stay
 in:
@@ -5331,7 +5331,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#LOC_PORT_NUM}":"7","{#LOC_PORT_ID}":"Gi0/7","{#LOC_PORT_ID_TYPE}":"interfaceName","{#LOC_PORT_DESC}":"port seven","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:07","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-seven","{#REM_PORT}":"Te1/0/1","{#REM_PORT_TYPE}":"interfaceName","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"},{"{#LOC_PORT_NUM}":"8","{#LOC_PORT_ID}":"Gi0/8","{#LOC_PORT_ID_TYPE}":"interfaceName","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:08","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-eight","{#REM_PORT}":"Te1/0/2","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"}]'
+  value: '{"data":[{"{#LOC_PORT_NUM}":"7","{#LOC_PORT_ID}":"Gi0/7","{#LOC_PORT_ID_TYPE}":"interfaceName","{#LOC_PORT_DESC}":"port seven","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:07","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-seven","{#REM_PORT}":"Te1/0/1","{#REM_PORT_TYPE}":"interfaceName","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"},{"{#LOC_PORT_NUM}":"8","{#LOC_PORT_ID}":"Gi0/8","{#LOC_PORT_ID_TYPE}":"interfaceName","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:08","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-eight","{#REM_PORT}":"Te1/0/2","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"}],"topology":{"source":"present","dropped":1}}'
 ---
 test case: SNMP walk to topology rows - lldpRemTable rows with a 2-part index (the TimeMark left out) are read as TimeMark 0, also beside a 3-part row of the same LocalPortNum.RemIndex
 in:
@@ -5361,7 +5361,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#LOC_PORT_NUM}":"25","{#LOC_PORT_ID}":"Gi1/0/25","{#LOC_PORT_ID_TYPE}":"interfaceName","{#LOC_PORT_DESC}":"uplink","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:99","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.9","{#REM_SYSNAME}":"peer-b","{#REM_PORT}":"Te1/0/9","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"},{"{#LOC_PORT_NUM}":"25","{#LOC_PORT_ID}":"Gi1/0/25","{#LOC_PORT_ID_TYPE}":"interfaceName","{#LOC_PORT_DESC}":"uplink","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:25","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"Te1/0/1","{#REM_PORT_TYPE}":"interfaceName","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"}]'
+  value: '{"data":[{"{#LOC_PORT_NUM}":"25","{#LOC_PORT_ID}":"Gi1/0/25","{#LOC_PORT_ID_TYPE}":"interfaceName","{#LOC_PORT_DESC}":"uplink","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:99","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.9","{#REM_SYSNAME}":"peer-b","{#REM_PORT}":"Te1/0/9","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"},{"{#LOC_PORT_NUM}":"25","{#LOC_PORT_ID}":"Gi1/0/25","{#LOC_PORT_ID_TYPE}":"interfaceName","{#LOC_PORT_DESC}":"uplink","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:25","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"Te1/0/1","{#REM_PORT_TYPE}":"interfaceName","{#LOC_CHASSIS}":"00:11:22:33:44:55","{#LOC_CHASSIS_TYPE}":"macAddress"}],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - lldpRemTable row with a 4-part index is dropped, the other stays
 in:
@@ -5385,7 +5385,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#LOC_PORT_NUM}":"7","{#LOC_PORT_ID}":"Gi0/7","{#LOC_PORT_ID_TYPE}":"interfaceName","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:07","{#REM_SYSNAME}":"peer-seven","{#REM_PORT}":"Te1/0/1"}]'
+  value: '{"data":[{"{#LOC_PORT_NUM}":"7","{#LOC_PORT_ID}":"Gi0/7","{#LOC_PORT_ID_TYPE}":"interfaceName","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:07","{#REM_SYSNAME}":"peer-seven","{#REM_PORT}":"Te1/0/1"}],"topology":{"source":"present","dropped":1}}'
 ---
 test case: SNMP walk to topology rows - LocalPortNum 0 is emitted as it is
 in:
@@ -5410,7 +5410,7 @@ in:
       20
 out:
   return: SUCCEED
-  value: '[{"{#LOC_PORT_NUM}":"0","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:00","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.20","{#REM_SYSNAME}":"peer-zero","{#REM_PORT}":"ether0"},{"{#LOC_PORT_NUM}":"1","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:01","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"ether1"}]'
+  value: '{"data":[{"{#LOC_PORT_NUM}":"0","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:00","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_MAN_ADDRS}":"lldp:1.4.10.0.0.20","{#REM_SYSNAME}":"peer-zero","{#REM_PORT}":"ether0"},{"{#LOC_PORT_NUM}":"1","{#SOURCE}":"lldp","{#REM_CHASSIS}":"aa:bb:cc:00:00:01","{#REM_CHASSIS_TYPE}":"macAddress","{#REM_SYSNAME}":"peer-a","{#REM_PORT}":"ether1"}],"topology":{"source":"present","dropped":0}}'
 ---
 test case: SNMP walk to topology rows - a non-numeric part in an lldpRemTable index is garbage text, an error
 in:

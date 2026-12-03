@@ -439,9 +439,10 @@ def _caps_lldp(row: tuple[str, str]) -> str:
     return " ".join(name for bit, name in enumerate(LLDP_SYSTEM_CAPABILITIES) if octets[0] & (0x80 >> bit))
 
 
-def rows_lldp(rows: dict) -> list[dict]:
+def rows_lldp(rows: dict, result: dict | None = None) -> list[dict]:
     """NEIGHBORS from LLDP: one row per lldpRemTable entry; [] when the table is empty or absent. The local port is NOT resolved here (model §6.7.6): the row
-    carries the LocalPortNum and the local port id, subtype and description; every lldpRemManAddrTable entry of the neighbor is emitted raw. Nothing is dropped."""
+    carries the LocalPortNum and the local port id, subtype and description; every lldpRemManAddrTable entry of the neighbor is emitted raw. The one drop
+    (LLD spec §4.5): an index of 1 part, or of 4 and more parts; counted in `result["dropped"]` when `result` is given (LLD spec 2.25 §4.3, D56)."""
     chassis = _local_chassis(rows)
     rem, loc = "1.0.8802.1.1.2.1.4.1.1", "1.0.8802.1.1.2.1.3.7.1"
     rem_chassis_type, rem_chassis = _table(rows, rem + ".4"), _table(rows, rem + ".5")
@@ -469,6 +470,8 @@ def rows_lldp(rows: dict) -> list[dict]:
     for sfx in sorted(suffixes, key=lambda x: (_suffix_key(x if x.count('.') != 1 else '0.' + x)[1:2], _suffix_key(x))):
         parts = sfx.split(".")
         if len(parts) not in (2, 3):
+            if result is not None:
+                result["dropped"] = result.get("dropped", 0) + 1
             continue                                               # not TimeMark.LocalPortNum.RemIndex or LocalPortNum.RemIndex: dropped, not guessed (LLD spec 2.11, 2.17 §4.5, F14)
         two_part = len(parts) == 2
         if two_part:
@@ -499,6 +502,10 @@ def rows_lldp(rows: dict) -> list[dict]:
     return out
 
 
+# the anchors of the LLDP source (LLD spec 2.11 §4.4): lldpLocPortTable or lldpRemTable
+LLDP_LOC_PORT_TABLE, LLDP_REM_TABLE = "1.0.8802.1.1.2.1.3.7.1", "1.0.8802.1.1.2.1.4.1.1"
+
+
 # What each rule needs from the walk. A rule is sent only when every OID it reads was walked completely.
 RULE_OIDS = {
     RULE_PORTS_KEY: ["1.3.6.1.2.1.2.2.1", "1.3.6.1.2.1.31.1.1.1.1", "1.3.6.1.2.1.31.1.1.1.15", "1.0.8802.1.1.2.1.3.2"],
@@ -507,9 +514,21 @@ RULE_OIDS = {
 }
 
 
+def _has_table(rows: dict, base: str) -> bool:
+    """The walk holds a variable under `base` (the anchor test of the native step, topo_walk_has)."""
+    return any(oid == base or oid.startswith(base + ".") for oid in rows)
+
+
+def rule_value(data: list[dict], source: str, dropped: int) -> str:
+    """The LLD object of the native step (LLD spec 2.25 §4.3, D56): the rows in `data`, the result of the collection in `topology`; byte for byte the
+    form of preproc_topology.c."""
+    return json.dumps({"data": data, "topology": {"source": source, "dropped": dropped}}, separators=(",", ":"), ensure_ascii=False)
+
+
 def build_rule_values(walk_text: str, failed_oids: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
-    """{trapper key: JSON array} for every rule that was collected, and the problems of the rules that were not.
-    A rule that failed is absent (failed != empty, FR 5.d); an empty table gives "[]". `failed_oids` are the walks that
+    """{trapper key: LLD object} for every rule that was collected, and the problems of the rules that were not.
+    A rule that failed is absent (failed != empty, FR 5.d); an empty table gives `{"data":[],…}`. The `topology` key says `absent` when the source table is
+    not in the walk (the template's Missing MIB = Empty result; ports have the `error` anchor: no ifType fails the rule) and counts the dropped rows. `failed_oids` are the walks that
     did not complete (timeout, truncated, non-increasing OID, early endOfMibView): a rule that reads one of them is not
     sent, the other rules are."""
     failed_oids = failed_oids or {}
@@ -523,7 +542,13 @@ def build_rule_values(walk_text: str, failed_oids: dict[str, str] | None = None)
             problems.append(f"{key}: " + "; ".join(broken))
             continue
         try:
-            values[key] = json.dumps(builder(rows), separators=(",", ":"), ensure_ascii=False)
+            if key == RULE_LLDP_KEY:
+                result = {}
+                data = builder(rows, result)
+                present = _has_table(rows, LLDP_LOC_PORT_TABLE) or _has_table(rows, LLDP_REM_TABLE)
+                values[key] = rule_value(data, "present" if present else "absent", result.get("dropped", 0))
+            else:
+                values[key] = rule_value(builder(rows), "present", 0)
         except WalkUnusable as exc:
             problems.append(f"{key}: {exc}")
     return values, problems

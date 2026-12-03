@@ -32,7 +32,7 @@ for d in docs:
     os.unlink(tmp.name)
     out = d['out']
     want_ok = out['return'] == 'SUCCEED'
-    got_ok = r.returncode == 0 and r.stdout.strip().startswith('[')
+    got_ok = r.returncode == 0 and r.stdout.strip().startswith('{"data":[')     # the LLD object of LLD spec 2.25 §4.3
     ok = want_ok == got_ok and (not want_ok or r.stdout.strip() == str(out['value']).strip())
     checks += 1
     failures += 0 if ok else 1

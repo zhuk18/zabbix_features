@@ -170,6 +170,17 @@ $files = [
 	'synthetic-bridge.walk' => interfaces().line('1.3.6.1.2.1.17.1.4.1.2.1', 'INTEGER', '1').
 		line('1.3.6.1.2.1.17.4.3.1.2.0.17.34.51.68.170', 'INTEGER', '1').
 		line('1.3.6.1.2.1.17.4.3.1.3.0.17.34.51.68.170', 'INTEGER', 'learned(3)'),
+	// the FDB drop of LLD spec §4.5 (2.25, D56): bridge port 7 has no dot1dBasePortIfIndex, its two learned entries are dropped and counted
+	// (topology.dropped 2); bridge port 0 is not a bridge port (FDB spec §3 item 5): not emitted and not counted
+	'synthetic-fdb-unmapped.walk' => interfaces().line('1.3.6.1.2.1.17.1.4.1.2.1', 'INTEGER', '1').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.2.10.0.17.34.51.68.170', 'INTEGER', '1').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.2.10.0.17.34.51.68.187', 'INTEGER', '7').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.2.20.0.17.34.51.68.204', 'INTEGER', '7').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.2.20.0.17.34.51.68.221', 'INTEGER', '0').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.3.10.0.17.34.51.68.170', 'INTEGER', 'learned(3)').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.3.10.0.17.34.51.68.187', 'INTEGER', 'learned(3)').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.3.20.0.17.34.51.68.204', 'INTEGER', 'learned(3)').
+		line('1.3.6.1.2.1.17.7.1.2.2.1.3.20.0.17.34.51.68.221', 'INTEGER', 'learned(3)'),
 	// IF-MIB only: a device without LLDP-MIB, LAG and bridge tables
 	'synthetic-ifmib-only.walk' => interfaces(),
 	// LLDP-MIB present, no neighbors

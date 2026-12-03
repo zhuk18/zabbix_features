@@ -10,10 +10,12 @@ The reference is the temporary JavaScript (`../lld_js`): on the same walk the st
 | `edge_cases.php` | topology-2-lld-delivery.md "Edge cases (synthetic walks)": anchors and `missing_mib`, garbage, MAC limit, escaping, parameters |
 | `make_synthetic.php` | writes `fixtures/synthetic-*.walk` (what the lab walks lack: subtypes, FDB, LAG, CDP, Hex-STRING ids) |
 | `expected/*.json` | the JS output for each walk and source; `*.cdp.json` are written by hand (the JS has no CDP) |
+| `expected/results.json` | LLD spec 2.25 §4.3 (D56): the `topology` of the step's LLD object (`source`, `dropped`) for each walk and source; `compare.php --results` rewrites it (the diff is the review). Every drop path of §4.5 has its count here: `synthetic-lldp-badindex`, `synthetic-lldp-fourpart` (lldp), `synthetic-fdb-unmapped` (fdb) |
 
     ./build.sh                      # builds ./topo_step
     php compare.php                 # step vs expected (and expected vs the live JS when zabbix_js is built)
     php compare.php --generate      # rewrite expected/ from the JS; the diff is the review
+    php compare.php --results       # rewrite expected/results.json from the step; the diff is the review
     php edge_cases.php
 
 Rows are compared as sets. The step orders rows by ifIndex, the JS by ifIndex or by the index string; ingest sorts

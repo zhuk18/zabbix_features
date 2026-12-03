@@ -793,14 +793,17 @@ static int	topo_row_compare(const void *d1, const void *d2)
 	return 0;
 }
 
-static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows)
+/* the LLD object of LLD spec 2.25 §4.3 (D56): the rows in "data", the result of the step in "topology" (source "present" or
+ * "absent", "dropped" the rows of §4.5); Zabbix LLD takes the rows from "data" and ignores the other key */
+static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows, const char *source, int dropped)
 {
 	struct zbx_json	json;
 	char		*out;
 
 	zbx_vector_topo_row_ptr_sort(rows, topo_row_compare);
 
-	zbx_json_initarray(&json, ZBX_JSON_STAT_BUF_LEN);
+	zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);
+	zbx_json_addarray(&json, ZBX_PROTO_TAG_DATA);
 
 	for (int i = 0; i < rows->values_num; i++)
 	{
@@ -815,6 +818,12 @@ static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows)
 	}
 
 	zbx_json_close(&json);
+
+	zbx_json_addobject(&json, "topology");
+	zbx_json_addstring(&json, "source", source, ZBX_JSON_TYPE_STRING);
+	zbx_json_addint64(&json, "dropped", dropped);
+	zbx_json_close(&json);
+
 	out = zbx_strdup(NULL, json.buffer);
 	zbx_json_free(&json);
 
@@ -955,9 +964,9 @@ static char	*lldp_man_addrs(const topo_table_t *man_addr, const char *suffix)
 /* One row per lldpRemTable entry (index TimeMark.LocalPortNum.RemIndex). The local port is NOT resolved here (model §6.7.6): the row carries the
  * LocalPortNum and, when the walk holds lldpLocPortTable, the local port id, its subtype and description (without the table: LocalPortNum only; LLD spec
  * 2.11, corpus F13). LocalPortNum 0 is emitted as it is. The one drop (LLD spec §4.5, corpus F14): an index that is not exactly the three parts
- * TimeMark.LocalPortNum.RemIndex has no LocalPortNum to trust and is not guessed. */
+ * TimeMark.LocalPortNum.RemIndex has no LocalPortNum to trust and is not guessed; it is counted in dropped (2.25 §4.5, D56). */
 static void	topo_source_lldp(const zbx_snmp_value_cache_t *cache, const char *chassis, const char *chassis_type,
-		zbx_vector_topo_row_ptr_t *rows)
+		zbx_vector_topo_row_ptr_t *rows, int *dropped)
 {
 	topo_table_t		rem_chassis_type, rem_chassis, rem_port_type, rem_port, rem_port_desc, rem_sysname,
 				loc_type, loc_id, loc_desc, man_addr, sys_cap;
@@ -1011,7 +1020,10 @@ static void	topo_source_lldp(const zbx_snmp_value_cache_t *cache, const char *ch
 		/* TimeMark.LocalPortNum.RemIndex (3 parts), or LocalPortNum.RemIndex (2 parts: a device that leaves the TimeMark out, read as TimeMark 0; LLD spec 2.17, F14). Any other
 		 * number of parts is dropped, the missing or extra parts are not guessed (2.11 §4.5) */
 		if (2 != parts && 3 != parts)
+		{
+			(*dropped)++;
 			continue;
+		}
 
 		second = 3 == parts ? strchr(suffix, '.') + 1 : suffix;
 		port_num = zbx_strdup(NULL, second);
@@ -1261,9 +1273,10 @@ static int	topo_fdb_mac(const char *octets, char *mac)
 
 /* Q-BRIDGE (dot1qTpFdbTable) when the device has it, else BRIDGE (dot1dTpFdbTable). Only "learned" entries on a
  * port that maps to an ifIndex through dot1dBasePortIfIndex. A port with more than mac_limit MACs (a trunk) gets
- * one count-only row. */
+ * one count-only row. An entry on a bridge port without an ifIndex mapping is the drop of LLD spec §4.5: counted in
+ * dropped (2.25, D56); port 0 is not a bridge port (FDB spec §3 item 5) and is not counted. */
 static void	topo_source_fdb(const zbx_snmp_value_cache_t *cache, zbx_uint64_t mac_limit,
-		zbx_vector_topo_row_ptr_t *rows)
+		zbx_vector_topo_row_ptr_t *rows, int *dropped)
 {
 	topo_table_t			base_ports, q_ports, ports, status;
 	int				use_q;
@@ -1330,6 +1343,9 @@ static void	topo_source_fdb(const zbx_snmp_value_cache_t *cache, zbx_uint64_t ma
 		/* not learned on a port we can name */
 		if (0 == strcmp(port, "0") || '\0' == *if_text || SUCCEED != topo_index_parse(if_text, &ifindex))
 		{
+			if (0 != strcmp(port, "0"))
+				(*dropped)++;
+
 			zbx_free(port);
 			zbx_free(if_text);
 			zbx_free(vlan);
@@ -1650,6 +1666,7 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 	char				*parse_error = NULL, *copy, *result = NULL, *chassis;
 	const char			*chassis_type;
 	const char			*missing, *text;
+	int				dropped = 0;
 
 	if (FAIL == item_preproc_convert_value(value, ZBX_VARIANT_STR, errmsg))
 		return FAIL;
@@ -1683,8 +1700,13 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 			return FAIL;
 		}
 
+		/* the source table is not in the walk: no rows, and the snapshot says why (LLD spec 2.25 §4.3, D56) */
+		zbx_vector_topo_row_ptr_create(&rows);
+		result = topo_rows_serialize(&rows, "absent", 0);
+		zbx_vector_topo_row_ptr_destroy(&rows);
+
 		zbx_variant_clear(value);
-		zbx_variant_set_str(value, zbx_strdup(NULL, "[]"));
+		zbx_variant_set_str(value, result);
 
 		return SUCCEED;
 	}
@@ -1698,13 +1720,13 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 			topo_source_ports(&cache, chassis, chassis_type, &rows);
 			break;
 		case TOPO_SOURCE_LLDP:
-			topo_source_lldp(&cache, chassis, chassis_type, &rows);
+			topo_source_lldp(&cache, chassis, chassis_type, &rows, &dropped);
 			break;
 		case TOPO_SOURCE_CDP:
 			topo_source_cdp(&cache, chassis, chassis_type, &rows);
 			break;
 		case TOPO_SOURCE_FDB:
-			topo_source_fdb(&cache, p.mac_limit, &rows);
+			topo_source_fdb(&cache, p.mac_limit, &rows, &dropped);
 			break;
 		case TOPO_SOURCE_LAG:
 			topo_source_lag(&cache, &rows);
@@ -1714,7 +1736,7 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 			break;
 	}
 
-	result = topo_rows_serialize(&rows);
+	result = topo_rows_serialize(&rows, "present", dropped);
 
 	zbx_free(chassis);
 	zbx_vector_topo_row_ptr_clear_ext(&rows, topo_row_free);
