@@ -161,3 +161,89 @@ void	topo_free(void *p)
 {
 	zbx_free(p);
 }
+
+/* ---- the narrow interface of the topology process over the server's database layer: one connection object per caller ---- */
+
+void	*topo_conn_open(int reconnect, char **error)
+{
+	zbx_dbconn_t	*c;
+
+	if (NULL == (c = zbx_dbconn_create_custom(dbc)))
+	{
+		*error = zbx_strdup(NULL, "cannot create the database connection");
+		return NULL;
+	}
+
+	/* NORMAL: the layer reconnects and repeats a statement while the database is down (as the server's processes); ONCE: it gives the error back */
+	zbx_dbconn_set_connect_options(c, 0 != reconnect ? ZBX_DB_CONNECT_NORMAL : ZBX_DB_CONNECT_ONCE);
+
+	if (ZBX_DB_OK != zbx_dbconn_open(c))
+	{
+		zbx_dbconn_free(c);
+		*error = zbx_strdup(NULL, "cannot connect to the database");
+		return NULL;
+	}
+
+	return c;
+}
+
+void	topo_conn_close(void *c)
+{
+	zbx_dbconn_close((zbx_dbconn_t *)c);
+	zbx_dbconn_free((zbx_dbconn_t *)c);
+}
+
+/* the number of rows changed, or ZBX_DB_FAIL / ZBX_DB_DOWN (negative) */
+int	topo_conn_exec(void *c, const char *sql)
+{
+	return zbx_dbconn_execute((zbx_dbconn_t *)c, "%s", sql);
+}
+
+void	*topo_conn_select(void *c, const char *sql)
+{
+	return zbx_dbconn_select((zbx_dbconn_t *)c, "%s", sql);
+}
+
+char	**topo_result_fetch(void *r)
+{
+	return zbx_db_fetch((zbx_db_result_t)r);
+}
+
+void	topo_result_free(void *r)
+{
+	zbx_db_free_result((zbx_db_result_t)r);
+}
+
+char	*topo_row_field(char **row, int i)
+{
+	return row[i];
+}
+
+int	topo_conn_begin(void *c)
+{
+	return zbx_dbconn_begin((zbx_dbconn_t *)c);
+}
+
+int	topo_conn_commit(void *c)
+{
+	return zbx_dbconn_commit((zbx_dbconn_t *)c);
+}
+
+int	topo_conn_rollback(void *c)
+{
+	return zbx_dbconn_rollback((zbx_dbconn_t *)c);
+}
+
+char	*topo_conn_escape(void *c, const char *s)
+{
+	return zbx_dbconn_dyn_escape_string((zbx_dbconn_t *)c, s);
+}
+
+int	topo_db_type(void)
+{
+#if defined(HAVE_POSTGRESQL)
+	return 2;
+#else
+	return 1;
+#endif
+}

@@ -1,0 +1,19 @@
+# server/004 part 2: the topology process next to Zabbix server (the tree has no unit of the server; the packages ship one, zabbix-server.service).
+# It reads the database settings of the server from the same file, so the server and this process share one holder of the credentials.
+[Unit]
+Description=Zabbix topology process
+After=network.target mysql.service postgresql.service zabbix-server.service
+
+[Service]
+Type=simple
+User=zabbix
+Group=zabbix
+ExecStart=/usr/sbin/zabbix_topology -c /etc/zabbix/zabbix_server.conf
+KillSignal=SIGTERM
+# a run that works is finished first; the lock of a killed run is freed by its timeout (120 s) and the next run does it again
+TimeoutStopSec=600
+Restart=on-failure
+RestartSec=10s
+
+[Install]
+WantedBy=multi-user.target
