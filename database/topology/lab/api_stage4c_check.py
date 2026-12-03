@@ -191,7 +191,7 @@ try:
     new = audit(59, before_audit, '1')
     check(new and json.loads(new[0]['details']).get('topologydevice.hostid') == ['update', host_rw, '0'], 'the audit record: hostid 0 to the host', new[:1])
     r = call(U['a'], 'topologydevice.update', [{'deviceid': m1, 'hostid': host_rw2}])
-    check((not r[0]) and 'already represented' in r[1], 'a Device that has an association: refused with the text of the page (depromote it first)', r)
+    check((not r[0]) and 'already represented' in r[1], 'a Device that has an association: refused with the text of the page (remove the association first)', r)
     r = call(U['a'], 'topologydevice.update', [{'deviceid': m1, 'hostid': 0}])
     check(r[0] and api.call('topologydevice.get', {'deviceids': [m1], 'output': ['hostid']}, token=U['a']['token'])[0]['hostid'] == '0', 'hostid 0 removes the association', r)
     r = call(S, 'topologydevice.update', [{'deviceid': m1, 'proxyid': proxy}])
