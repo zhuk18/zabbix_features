@@ -258,7 +258,7 @@ try:
     print('=== Promote to %s ===' % hostname)
     click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'BIND-TEST'); return g.querySelector('rect.topology-shape'); })()")
     wait("(%s) === 'BIND-TEST'" % TITLE)
-    P.node_menu(js, 'BIND-TEST', choose='Promote to host', node_type='device')
+    P.node_menu(js, 'BIND-TEST', choose='Associate', node_type='device')
     type_into('.topology-promote-search', hostname)
     wait("document.querySelector('.topology-promote-result-host')")
     click("Array.from(document.querySelectorAll('.topology-promote-result-host')).find(e => e.textContent.trim() === %s)" % json.dumps(hostname))
@@ -347,7 +347,7 @@ try:
         check(not any(word in menu for word in ('Rename', 'Delete', 'Bind to interface', 'Unbind')), 'its line menu has no Rename, Delete, Bind or Unbind', menu)
 
     print('=== Depromote, delete the Device ===')
-    P.node_menu(js, hostname, choose='Depromote', node_type='host')
+    P.node_menu(js, hostname, choose='Remove association', node_type='host')
     wait("view.drawn_nodes.some(n => n.label === 'BIND-TEST')", 20)
     js("(async () => { const n = view.drawn_nodes.find(n => n.label === 'BIND-TEST'); await view.selectNode(n); return 1; })()")
     P.after_input(js)

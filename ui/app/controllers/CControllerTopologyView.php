@@ -100,6 +100,8 @@ class CControllerTopologyView extends CController {
 		// action reads, which the page polls)
 		$data = [
 			'view' => $view,
+			// task 172: Create host needs Manage topology and the host form (Data collection > Hosts)
+			'can_create_host' => CWebUser::getType() == USER_TYPE_SUPER_ADMIN || ($this->checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY) && $this->checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)),
 			'status' => $status,
 			'reporters_new_data' => CTopologyRunRow::reportersNewData(),
 			'running' => $state['locked'] && ($status['status'] ?? '') === 'running',

@@ -81,13 +81,13 @@ js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textCo
 P.until(js, "view.unfolded.has(String(Array.from(view.nodes.values()).find(n => n.label === 'SW15-10-POE-6000-24G' && n.type === 'host').id)) && view.idle", 'the group of SW15 is unfolded by the menu')
 text = P.node_menu(js, 'NA12501003431', node_type='device')
 check('Topology' in text and 'Neighbor reports' in text and 'Latest data' not in text and 'Inventory' not in text, 'a Device without a host: the section Topology, no host items', text)
-check('Promote to host' in text and 'Delete Device' in text, 'it has "Promote to host" and "Delete Device"', text)
+check('Associate' in text and 'Delete Device' in text, 'it has "Associate" and "Delete Device"', text)
 close_menu(js)
 
 print('=== the label of a Proxy: the section Topology only (a node made for the check) ===')
 proxy = js("""(() => { const items = view.nodeMenuItems({type: 'proxy', id: 'proxy:1', name: 'P', label: 'P', device: {id: '99', represented: true, duplicates: [], dismissed: []}});
     return items.map(i => i.label); })()""")
-check(proxy == ['Neighbor reports', 'Depromote'], 'a Proxy: only topology actions that apply (no Focus: it is not a host)', proxy)
+check(proxy == ['Neighbor reports', 'Remove association'], 'a Proxy: only topology actions that apply (no Focus: it is not a host)', proxy)
 
 print('=== the problem counters of the summary line ===')
 counters = js("""(() => { const node = {type: 'host', hostid: '10084'}; const problems = [{severity: 4, severity_name: 'High'}, {severity: 4, severity_name: 'High'}, {severity: 2, severity_name: 'Warning'}];

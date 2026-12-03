@@ -1663,12 +1663,111 @@ const view = new class {
 		$anchor.menuPopup(sections, jQuery.Event(native_event), {position: {of: where, my: 'left top', at: 'left bottom', collision: 'fit flip'}});
 	}
 
+	// Create host (task 172; model §10.3, FR-C O-17): the standard host form of Data collection > Hosts, opened filled from the Device: the host name from the system name, an SNMP interface on the
+	// chosen address, the proxy or proxy group of the reporter of that address; groups and templates stay empty. After the save the page associates the Device with the new host (the path of
+	// Associate). When a host that the user can read already has the address, the menu offers "Associate with <host>" instead. A Device with a host, also one the user can't read, has neither.
+	canCreateHost(device) {
+		return Boolean(device) && !device.represented && !device.host_hidden && <?= json_encode($data['can_create_host'] ?? false) ?>;
+	}
+
+	// the lines of the Addresses that a host can be made for: management first (the order of the answer), link-local skipped
+	createHostLines(addresses) {
+		return (addresses?.addresses ?? []).filter(line => !line.link_local);
+	}
+
+	async withHostActions(node, items) {
+		items = await items;
+		const device = node.type === 'device' ? node : (node.device ?? null);
+		if (!this.canCreateHost(device)) {
+			return items;
+		}
+		const addresses = await this.request(`topology.addresses.get&id=${encodeURIComponent(device.id)}`);
+		const line = this.createHostLines(addresses)[0];
+		if (!line) {
+			return items;
+		}
+		const form = await this.hostForm(device, line.address);
+		const at = items.findIndex(item => item.label === <?= json_encode(_('Delete Device')) ?>);
+		const extra = form.existing.length
+			? {label: <?= json_encode(_('Associate with %1$s')) ?>.replace('%1$s', form.existing[0].name), clickCallback: () => this.guard(() => this.associateHost(device, form.existing[0].hostid))}
+			: {label: <?= json_encode(_('Create host')) ?>, clickCallback: () => this.guard(() => this.createHost(device, line, addresses))};
+		items.splice(at < 0 ? items.length : at, 0, extra);
+		return items;
+	}
+
+	hostForm(device, address) {
+		return this.request('topology.hostform', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id, address})});
+	}
+
+	async associateHost(device, hostid) {
+		await this.request('topology.promote', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id, target_type: 'host', target_id: String(hostid)})});
+		await this.loadDevices();
+	}
+
+	async createHost(device, line, addresses) {
+		const form = await this.hostForm(device, line.address);
+		const monitoring = line.sources[0]?.monitoring ?? {mode: 'server'};
+		const parameters = {
+			prefill: 1,      // the host form takes these values for a new host (CControllerHostEdit, `prefill`); opened from anywhere else it behaves as before
+			host: form.name,
+			monitored_by: monitoring.mode === 'proxy_group' ? '2' : (monitoring.mode === 'proxy' ? '1' : '0'),
+			interfaces: {1: {type: '2', main: '1', useip: '1', ip: line.address, dns: '', port: '161', details: {version: '2', bulk: '1', community: '{$SNMP_COMMUNITY}', max_repetitions: '10', retries: '5'}}}
+		};
+		if (monitoring.mode === 'proxy' && monitoring.proxy) {
+			parameters.proxyid = String(monitoring.proxy.id);
+		}
+		if (monitoring.mode === 'proxy_group' && monitoring.proxy_group) {
+			parameters.proxy_groupid = String(monitoring.proxy_group.id);
+		}
+		this.pending_create_host = device;
+		if (!this.host_form_subscribed) {
+			this.host_form_subscribed = true;
+			// the saved form: the page stays (no reload of the page, as after the form on the list of hosts), the Device is associated with the new host
+			ZABBIX.EventHub.subscribe({
+				require: {context: CPopupManager.EVENT_CONTEXT, event: CPopupManagerEvent.EVENT_SUBMIT, action: 'host.edit'},
+				callback: ({data, event}) => {
+					const pending = this.pending_create_host;
+					const hostid = data.submit?.success?.hostid;
+					if (!pending || !hostid) {
+						return;
+					}
+					this.pending_create_host = null;
+					event.preventDefault();
+					this.guard(async () => {
+						try {
+							await this.associateHost(pending, hostid);
+						}
+						catch (error) {
+							// the host stays (it is a normal host now); the Device is not associated
+							this.host_note = {device: String(pending.id), text: <?= json_encode(_('The host was created (host ID %1$s), but the Device is not associated with it: %2$s')) ?>.replace('%1$s', String(hostid)).replace('%2$s', error.message ?? String(error))};
+							await this.loadDevices();
+							this.showHostNote();
+						}
+					});
+				}
+			});
+		}
+		ZABBIX.PopupManager.open('host.edit', parameters);
+	}
+
+	// the note of a failed association: above the details (outside them, the panel is drawn again after the reload and the Device may be gone from the view), until another Device is selected
+	showHostNote() {
+		document.querySelector('.topology-host-note')?.remove();
+		if (!this.host_note) {
+			return;
+		}
+		const note = document.createElement('div');
+		note.className = 'msg-bad topology-host-note';
+		note.textContent = this.host_note.text;
+		this.details.parentNode.insertBefore(note, this.details);
+	}
+
 	// The actions of a node that apply to it, for the menu of its label. An action that does not apply is not in the list.
 	nodeMenuItems(node) {
 		const device = node.type === 'device' ? node : (node.device ?? null);
 		const items = [];
 		const item = (label, callback) => items.push({label, clickCallback: callback});
-		// those that are forms of the panel (Promote to host, the duplicates): the panel of the node opens, then the form
+		// those that are forms of the panel (Associate, the duplicates): the panel of the node opens, then the form
 		const in_panel = action => () => this.guard(async () => {
 			if (this.selected_node !== node) {
 				this.panel_from = null;
@@ -1700,14 +1799,14 @@ const view = new class {
 			}));
 		}
 		if (device && !device.represented) {
-			item(<?= json_encode(_('Promote to host')) ?>, in_panel(() => {
+			item(<?= json_encode(_('Associate')) ?>, in_panel(() => {
 				const form = this.details.querySelector('.topology-promote-form');
 				form.hidden = false;
 				form.querySelector('.topology-promote-search')?.focus();
 			}));
 		}
 		if (device && device.represented) {
-			item(<?= json_encode(_('Depromote')) ?>, () => this.guard(async () => {
+			item(<?= json_encode(_('Remove association')) ?>, () => this.guard(async () => {
 				await this.request('topology.depromote', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
 				await this.loadDevices();
 			}));
@@ -2009,7 +2108,7 @@ const view = new class {
 		const rows = [[<?= json_encode(_('System name')) ?>, addresses?.sysname, true], [<?= json_encode(_('Hardware ID')) ?>, addresses?.chassis_id, true], [<?= json_encode(_('Device class')) ?>, class_text, false, class_html]]
 			.filter(([, value]) => value).map(([label, value, can_copy, html]) => `<label>${esc(label)}</label><div class="form-field topology-address-value${html ? ' topology-class-value' : ''}" title="${esc(value)}">${html ?? esc(value)}${can_copy ? ' ' + copy(value, label) : ''}</div>`).join('');
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
-		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device') : '';
+		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';
 		return `<details class="topology-section topology-identity" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Identity')) ?>)}</summary>` +
 			`<div class="form-grid topology-address-identity">${rows}</div>${addresses_html}</details>`;
 	}
@@ -2075,6 +2174,7 @@ const view = new class {
 	showNodePanel(node, {device, problems, groups, addresses, replaced = []}) {
 		const G = TopologyGraph;
 		this.hideDetailsTitle();
+		this.panel_addresses = addresses;
 		this.panel_device = device;      // the menus of a manual port (Bind to interface) need to know whether the Device is associated with a host
 		const entries = device && groups ? this.linkEntries(device, groups) : [];
 		const rows = G.linkRows(entries);
@@ -2087,19 +2187,30 @@ const view = new class {
 			}
 			return this.buildIdentitySection(node, device, addresses, section.open);
 		}).join('');
-		// the blocks that a menu item shows: Promote to host (the picker), the duplicates (§6.7.5); a contradicted link's note stays in the panel
+		// the blocks that a menu item shows: Associate (the picker), the duplicates (§6.7.5); a contradicted link's note stays in the panel
 		const promote = device && !device.represented ? `<div class="topology-promote topology-promote-form" hidden><input type="text" class="topology-promote-search" placeholder="${this.escape(<?= json_encode(_('Search host or proxy by name/IP…')) ?>)}">` +
 			`<div class="topology-promote-results"></div><div class="topology-promote-selected"></div>` +
-			`<button type="button" class="btn-alt topology-promote-button" disabled>${this.escape(<?= json_encode(_('Promote to host')) ?>)}</button></div>` : '';
+			`<button type="button" class="btn-alt topology-promote-button" disabled>${this.escape(<?= json_encode(_('Associate')) ?>)}</button></div>` : '';
+		const hidden_host = device?.host_hidden ? `<div class="topology-host-hidden">${this.escape(<?= json_encode(_('Associated with a host you can\'t see')) ?>)}</div>` : '';
 		const duplicates = device ? `<div class="topology-duplicates-block" hidden>${this.duplicatesFragment(device)}</div>` : '';
 		const hidden_by = device ? this.hiddenByFragment(device.id) : '';
-		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + promote + duplicates + hidden_by + sections;
+		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + promote + duplicates + hidden_by + sections;
 		this.wireNodePanel(node, device);
+		if (this.host_note && device && String(device.id) !== this.host_note.device) {
+			this.host_note = null;
+		}
+		this.showHostNote();
 	}
 
 	wireNodePanel(node, device) {
 		this.wireMenus();
 		this.wireCopyButtons();
+		this.details.querySelectorAll('.topology-create-host').forEach(button => button.addEventListener('click', () => this.guard(async () => {
+			const line = this.createHostLines(this.panel_addresses).find(candidate => candidate.address === button.dataset.address);
+			if (line && device) {
+				await this.createHost(device, line, this.panel_addresses);
+			}
+		})));
 		const on = (selector, handler) => this.details.querySelectorAll(selector).forEach(element => element.addEventListener('click', handler));
 		// a neighbor of a row: select it on the graph and open its panel
 		// a neighbor of a row: select it on the graph and open its panel (navigation, not an action)
@@ -2294,7 +2405,7 @@ const view = new class {
 		return sections === '' ? '' : `<details class="topology-section topology-ports" ${open ? 'open' : ''}><summary>${this.escape(<?= json_encode(_('Ports')) ?>)}</summary>${sections}</details>`;
 	}
 
-	// Search-as-you-type picker for the "Promote to host" panel (topology-1-model.md "API", "Side panels"): debounced, queries
+	// Search-as-you-type picker for the "Associate" panel (topology-1-model.md "API", "Side panels"): debounced, queries
 	// /topo/hosts/search and /topo/proxies/search in parallel (both are thin Zabbix API wrappers,
 	// the Zabbix pull — neither reads nor writes topo_nodes), renders the merged results, and tracks the current
 	// selection on `this.promote_selection` so wirePortsFragment()'s Promote button can read it
@@ -2413,7 +2524,7 @@ const view = new class {
 	// sysname and the chassis id (the name for a new host), the addresses (management first, then IPv4, then IPv6) each with a Copy control, and per address who reported it
 	// (reporter, local port, LLDP / CDP / push) and how that reporter is monitored (the proxy for the new host). Read only. Every value comes from the network and is
 	// escaped (§13): nothing here is markup.
-	buildAddressesFragment(data, open = true) {
+	buildAddressesFragment(data, open = true, can_create = false) {
 		const escape = value => this.escape(value);
 		const copy = (text, label) => `<button type="button" class="btn-icon zi-copy topology-copy-button" data-copy="${escape(text)}" title="${escape(label)}" aria-label="${escape(<?= json_encode(_('Copy')) ?>)}"></button>`;
 		const monitoring = (m) => {
@@ -2439,7 +2550,7 @@ const view = new class {
 				: '';
 			return `<li class="topology-address">
 			<div class="topology-address-head"><span class="topology-address-value" title="${escape(line.address)}">${escape(line.address)}</span>
-				${line.management ? `<span class="topology-source-badge">${escape(<?= json_encode(_('management')) ?>)}</span>` : ''}${line.link_local ? `<span class="topology-source-badge">${escape(<?= json_encode(_('link-local')) ?>)}</span>` : ''}${copy(line.address, line.address)}</div>
+				${line.management ? `<span class="topology-source-badge">${escape(<?= json_encode(_('management')) ?>)}</span>` : ''}${line.link_local ? `<span class="topology-source-badge">${escape(<?= json_encode(_('link-local')) ?>)}</span>` : ''}${copy(line.address, line.address)}${can_create && !line.link_local ? `<button type="button" class="btn-alt topology-create-host" data-address="${escape(line.address)}">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : ''}</div>
 			${line.not_reported_now ? `<div class="topology-address-source">${escape(<?= json_encode(_('not reported now')) ?>)}</div>` : ''}
 			${count ? `<details class="topology-address-sources"><summary class="topology-address-count">${escape(count)}</summary>` +
 				line.sources.map(source => `<div class="topology-address-source" title="${escape(`${source.reporter.name}, ${source.local_port ?? ''}, ${source.source}`)}">` +
@@ -2447,7 +2558,8 @@ const view = new class {
 				`</details>` : ''}
 		</li>`;
 		}).join('');
-		return `<details class="topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)}</summary>` +
+		const note = can_create && this.panel_device?.duplicates?.length ? `<div class="topology-create-host-note">${escape(<?= json_encode(_('This Device is a possible duplicate. Merge it first, then create the host.')) ?>)}</div>` : '';
+		return note + `<details class="topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)}</summary>` +
 			(data.addresses.length ? `<ul class="topology-address-list">${lines}</ul>`
 				: `<div class="topology-empty">${escape(<?= json_encode(_('No address reported')) ?>)}</div>`) + `</details>`;
 	}
@@ -3862,7 +3974,7 @@ const view = new class {
 					return;
 				}
 				event.stopPropagation();
-				this.guard(() => this.openMenu(event, event.currentTarget, node.type === 'host' ? node.hostid : null, this.nodeMenuItems(node)));
+				this.guard(() => this.openMenu(event, event.currentTarget, node.type === 'host' ? node.hostid : null, this.withHostActions(node, this.nodeMenuItems(node))));
 			})
 			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
 			.text(node => node.label_text);

@@ -292,6 +292,8 @@ class CTopologyPrototype {
 				// null when unrepresented, represented by a proxy (proxies have no items), or
 				// the representing host isn't visible to this caller.
 				$node['represented_hostid'] = $representing_hostids[$node['id']] ?? null;
+				// access spec §3.12 item 6: associated with a host that the caller can't read: the panel says so and offers neither Create host nor Associate
+				$node['host_hidden'] = $node['represented'] && $node['represented_hostid'] === null && !self::isRepresentedByProxy((string) $node['id']);
 			}
 			elseif ($node['type'] === 'host') {
 				$hostid = $host_rows[$node['id']];
@@ -2620,12 +2622,12 @@ class CTopologyPrototype {
 			throw new Exception('The selected host or proxy does not exist or is not accessible.');
 		}
 		if (self::isRepresented($deviceid)) {
-			throw new Exception('This device is already represented by a host or proxy — depromote it first.');
+			throw new Exception('This device is already represented by a host or proxy — remove the association first.');
 		}
 		$target_node = DBfetch(DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr($target_type).
 			' AND '.$ref_column.'='.zbx_dbstr($target_id)), false);
 		if ($target_node && self::isRepresentedTarget($target_node['id'])) {
-			throw new Exception('This host/proxy is already represented by a device — depromote it first.');
+			throw new Exception('This host/proxy is already represented by a device — remove the association first.');
 		}
 		$target_nodeid = $target_node['id'] ?? self::upsertPointerNode($target_type, $ref_column, $target_id);
 
@@ -3740,7 +3742,7 @@ class CTopologyPrototype {
 		$device = self::getDeviceRow($device_id);
 
 		if ($device['represented_by_node_id'] !== null) {
-			throw new Exception('The Device is associated with a host or proxy: remove the association first (Depromote).');
+			throw new Exception('The Device is associated with a host or proxy: remove the association first.');
 		}
 
 		$manual = (self::attrs($device)['source'] ?? null) === 'manual';
@@ -4145,7 +4147,7 @@ class CTopologyPrototype {
 		}
 		$device = self::manualDeviceRow((string) $row['device_id']);
 		if ($device['represented_by_node_id'] === null) {
-			throw new Exception('The Device is not associated with a host (Promote it first): there is no interface to bind to.');
+			throw new Exception('The Device is not associated with a host (associate it first): there is no interface to bind to.');
 		}
 		$host = DBfetch(DBselect('SELECT host_ref FROM topo_nodes WHERE id='.zbx_dbstr($device['represented_by_node_id']).' AND type='.zbx_dbstr('host')), false);
 		if (!$host || $host['host_ref'] === null) {

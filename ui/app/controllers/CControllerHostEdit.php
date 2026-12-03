@@ -37,6 +37,7 @@ class CControllerHostEdit extends CController {
 			'hostid'				=> 'db hosts.hostid',
 			'groupids'				=> 'array_db hosts_groups.groupid',
 			'clone'					=> 'in 1',
+			'prefill'				=> 'in 1',
 			'host'					=> 'db hosts.host',
 			'visiblename'			=> 'db hosts.name',
 			'description'			=> 'db hosts.description',
@@ -489,6 +490,24 @@ class CControllerHostEdit extends CController {
 	 */
 	protected function getInputValues(): array {
 		$inputs = [];
+
+		// The topology page (Create host) opens the form of a new host with a few values filled: the name, the monitoring and one interface. Only these, and only with `prefill`.
+		if ($this->hasInput('prefill') && !$this->hasInput('clone')) {
+			foreach (['host', 'monitored_by', 'proxyid', 'proxy_groupid'] as $field) {
+				if ($this->hasInput($field)) {
+					$inputs[$field] = $this->getInput($field);
+				}
+			}
+
+			$inputs['interfaces'] = $this->getInput('interfaces', []);
+
+			foreach ($inputs['interfaces'] as &$interface) {
+				unset($interface['interfaceid'], $interface['items']);
+			}
+			unset($interface);
+
+			return $inputs;
+		}
 
 		if ($this->hasInput('clone')) {
 			$inputs['groups'] = [];

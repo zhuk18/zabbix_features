@@ -11,7 +11,7 @@
 $this->addJsFile('d3.js');
 $this->addJsFile('topology.graph.js');
 $this->addJsFile('multiselect.js');
-$this->includeJsFile('monitoring.topology.view.js.php', ['legend_collapsed' => (int) ($data['legend_collapsed'] ?? 0)]);
+$this->includeJsFile('monitoring.topology.view.js.php', ['legend_collapsed' => (int) ($data['legend_collapsed'] ?? 0), 'can_create_host' => (bool) ($data['can_create_host'] ?? false)]);
 
 // NOTE: CTag/CDiv::addStyle() writes into the element's style="" HTML attribute, which can only hold
 // property:value declarations — it cannot hold selector rules. Every class-based rule below was silently

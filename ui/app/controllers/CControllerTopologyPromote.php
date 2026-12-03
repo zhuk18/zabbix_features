@@ -19,6 +19,14 @@ class CControllerTopologyPromote extends CController {
 	}
 	protected function doAction() {
 		try {
+			// task 172 (access spec §4 "Associate with a host"): Manage topology and read-write on the host, for a user who is not a Super admin
+			if ($this->getInput('target_type') === 'host' && CWebUser::getType() != USER_TYPE_SUPER_ADMIN) {
+				if (!$this->checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY)
+						|| !API::Host()->get(['output' => [], 'hostids' => [$this->getInput('target_id')], 'editable' => true])) {
+					throw new Exception(_('No permissions to referred object or it does not exist!'));
+				}
+			}
+
 			CTopologyRunRow::guard(fn () => CTopologyPrototype::promote($this->getInput('id'), $this->getInput('target_type'),
 				$this->getInput('target_id')));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
