@@ -345,6 +345,7 @@ typedef struct
 	unsigned char		status;
 	unsigned char		queue_priority;
 	unsigned char		update_triggers;
+	unsigned char		topology_type;	/* items.topology_type: not 0 for a topology rule (task 173) */
 }
 ZBX_DC_ITEM;
 

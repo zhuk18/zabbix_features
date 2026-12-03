@@ -776,7 +776,11 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 			if (0 < args_in->topology_run_period && args_in->topology_run_period <= sec - (double)topology_request_time)
 			{
 				topology_request_time = (time_t)sec;
-				zbx_topology_run_request("timer");
+
+				/* D55: no request while no enabled host has an enabled topology rule (the answer is */
+				/* the configuration cache: one pass over its items once a period, no database query) */
+				if (SUCCEED == zbx_dc_topology_rules_enabled())
+					zbx_topology_run_request("timer");
 			}
 
 			if (ZBX_MAINTENANCE_TIMER_DELAY <= sec - (double)schedule_time)

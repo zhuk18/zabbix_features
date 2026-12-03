@@ -16,6 +16,7 @@
 
 #include "../ha/ha.h"
 #include "../lld/lld_protocol.h"
+#include "../lld/lld.h"
 
 #include "zbxcachevalue.h"
 #include "zbxcacheconfig.h"
@@ -163,6 +164,31 @@ int	zbx_get_value_internal_ext_server(const zbx_dc_item_t *item, const char *par
 		}
 
 		SET_UI64_RESULT(result, zbx_dc_get_trigger_count());
+	}
+	else if (0 == strcmp(param1, "topology"))		/* zabbix["topology",<mode>] (model 6.1, D55) */
+	{
+		zbx_uint64_t	value;
+		char		*error = NULL;
+
+		if (HOST_MONITORED_BY_SERVER != item->host.monitored_by)
+		{
+			SET_MSG_RESULT(result, zbx_strdup(NULL, "Can be monitored only by server."));
+			goto out;
+		}
+
+		if (2 < nparams)
+		{
+			SET_MSG_RESULT(result, zbx_strdup(NULL, "Invalid number of parameters."));
+			goto out;
+		}
+
+		if (SUCCEED != zbx_topology_run_get(2 == nparams ? get_rparam(request, 1) : "", &value, &error))
+		{
+			SET_MSG_RESULT(result, error);
+			goto out;
+		}
+
+		SET_UI64_RESULT(result, value);
 	}
 	else if (0 == strcmp(param1, "cep"))			/* zabbix["triggers"] */
 	{

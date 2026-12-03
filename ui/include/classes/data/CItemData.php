@@ -396,6 +396,7 @@ final class CItemData {
 			'zabbix[stats,<ip>,<port>,queue,<from>,<to>]',
 			'zabbix[stats,<ip>,<port>]',
 			'zabbix[tcache, cache, <parameter>]',
+			'zabbix[topology,<mode>]',
 			'zabbix[triggers]',
 			'zabbix[uptime]',
 			'zabbix[vcache,buffer,<mode>]',
@@ -3056,6 +3057,13 @@ final class CItemData {
 				'value_type' => null,
 				'documentation_link' => [
 					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#tcache'
+				]
+			],
+			'zabbix[topology,<mode>]' => [
+				'description' => _('State of the topology runs. Valid modes are: request_wait (default; seconds that the waiting run request has waited, 0 without a request), status (0 idle, 1 running, 2 done, 3 error), lastrun (time when the last run ended) and executor_lastaccess (time when the process that executes the runs last looked at the request). Supported by Zabbix server only.'),
+				'value_type' => ITEM_VALUE_TYPE_UINT64,
+				'documentation_link' => [
+					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#topology'
 				]
 			],
 			'zabbix[triggers]' => [

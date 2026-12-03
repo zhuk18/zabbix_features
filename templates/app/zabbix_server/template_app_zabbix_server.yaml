@@ -5242,6 +5242,70 @@ zabbix_export:
               tags:
                 - tag: scope
                   value: notice
+        - uuid: 5db967b2155649d38832ad5c00dfe426
+          name: 'Topology: run request wait'
+          type: INTERNAL
+          key: 'zabbix[topology,request_wait]'
+          delay: 1m
+          units: s
+          description: 'How long the waiting topology run request has waited, in seconds. 0 when no request waits.'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 0d0be990ee3a448096e9304fe977b8e7
+              expression: 'last(/Zabbix server health/zabbix[topology,request_wait])>10m'
+              name: 'Zabbix server: Topology runs do not start'
+              event_name: 'Zabbix server: A topology run request has waited for more than 10 minutes'
+              priority: AVERAGE
+              description: 'The process that executes the topology runs (the worker or the job of the frontend) does not run or does not start the runs.'
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 8cea7ca1aa2a458f8f87318065a9af14
+          name: 'Topology: last run status'
+          type: INTERNAL
+          key: 'zabbix[topology,status]'
+          delay: 1m
+          description: 'The state of the topology run: 0 idle, 1 running, 2 done, 3 error. A run that died is an error.'
+          valuemap:
+            name: 'Topology run status'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 63fd9f7131c042aabcd3040ab9b5ed96
+              expression: 'last(/Zabbix server health/zabbix[topology,status])=3'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/Zabbix server health/zabbix[topology,status])=2'
+              name: 'Zabbix server: Last topology run failed'
+              priority: WARNING
+              description: 'The last topology run ended with an error or died. A run that ends done resolves the problem.'
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 2f06642a64154eb4b6142e2278971e4f
+          name: 'Topology: last run finished'
+          type: INTERNAL
+          key: 'zabbix[topology,lastrun]'
+          delay: 1m
+          units: unixtime
+          description: 'The time when the last topology run ended. 0 when no run has ended.'
+          tags:
+            - tag: component
+              value: system
+        - uuid: d077b825e4f9487e8462e9c7fd19e22a
+          name: 'Topology: executor last access'
+          type: INTERNAL
+          key: 'zabbix[topology,executor_lastaccess]'
+          delay: 1m
+          units: unixtime
+          description: 'The time when the process that executes the topology runs last looked at the run request. 0 when it never did.'
+          tags:
+            - tag: component
+              value: system
         - uuid: 559ca5966e404c948f99cabf7a9077e8
           name: 'Value cache, % used'
           type: INTERNAL
@@ -22497,6 +22561,17 @@ zabbix_export:
               newvalue: Normal
             - value: '1'
               newvalue: 'Low memory'
+        - uuid: ac9b3c8be8404291a0411b2e0c416836
+          name: 'Topology run status'
+          mappings:
+            - value: '0'
+              newvalue: Idle
+            - value: '1'
+              newvalue: Running
+            - value: '2'
+              newvalue: Done
+            - value: '3'
+              newvalue: Error
         - uuid: c2fbdc79f9614caf99aa266087a7317d
           name: 'Zabbix server check'
           mappings:

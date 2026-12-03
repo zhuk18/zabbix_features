@@ -1202,6 +1202,7 @@ void	zbx_proxy_discovery_get(char **data);
 void	zbx_proxy_group_discovery_get(char **data);
 int	zbx_proxy_proxy_list_discovery_get(const zbx_vector_uint64_t *proxyids, char **data, char **error);
 
+int		zbx_dc_topology_rules_enabled(void);
 unsigned int	zbx_dc_get_internal_action_count(void);
 unsigned int	zbx_dc_get_auto_registration_action_count(void);
 

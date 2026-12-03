@@ -3433,6 +3433,7 @@ static void	DCsync_items(zbx_dbsync_t *sync, zbx_uint64_t revision, zbx_synced_n
 
 		/* template item */
 		ZBX_DBROW2UINT64(item->templateid, row[48]);
+		ZBX_STR2UCHAR(item->topology_type, row[54]);
 
 		if (0 != found && ITEM_TYPE_SNMPTRAP == item->type)
 			dc_interface_snmpitems_remove(item);
@@ -14196,6 +14197,50 @@ unlock:
  * Return value: number of enabled internal actions                           *
  *                                                                            *
  ******************************************************************************/
+/******************************************************************************
+ *                                                                            *
+ * Purpose: tells whether an enabled host has an enabled topology rule        *
+ *                                                                            *
+ * Return value: SUCCEED - there is one; FAIL - there is none                 *
+ *                                                                            *
+ * Comments: used by timer #1 once a topology run period (not each second):   *
+ *           one pass over the items of the cache under the read lock         *
+ *           (task 173, model 6.1, D55). The cache has the items of            *
+ *           monitored hosts only.                                            *
+ *                                                                            *
+ ******************************************************************************/
+int	zbx_dc_topology_rules_enabled(void)
+{
+	zbx_hashset_iter_t	iter;
+	const ZBX_DC_ITEM	*item;
+	const ZBX_DC_HOST	*host;
+	int			ret = FAIL;
+
+	RDLOCK_CACHE;
+
+	zbx_hashset_iter_reset(&config->items, &iter);
+
+	while (NULL != (item = (const ZBX_DC_ITEM *)zbx_hashset_iter_next(&iter)))
+	{
+		if (0 == item->topology_type || ITEM_STATUS_ACTIVE != item->status ||
+				0 == (ZBX_FLAG_DISCOVERY_RULE & item->flags))
+		{
+			continue;
+		}
+
+		if (NULL != (host = (const ZBX_DC_HOST *)zbx_hashset_search(&config->hosts, &item->hostid)) &&
+				HOST_STATUS_MONITORED == host->status)
+		{
+			ret = SUCCEED;
+			break;
+		}
+	}
+
+	UNLOCK_CACHE;
+
+	return ret;
+}
+
 unsigned int	zbx_dc_get_internal_action_count(void)
 {
 	unsigned int count;
