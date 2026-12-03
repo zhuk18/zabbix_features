@@ -52,7 +52,7 @@ class IngestDb {
 		}
 		$loader = new CAutoloader();
 		$loader->addNamespace('', array_map(static fn (string $path): string => $ui.'/include/classes/'.$path,
-			['api', 'api/services', 'api/helpers', 'core', 'db', 'debug', 'helpers', 'vaults', 'user', 'setup', 'parsers', 'parsers/results', 'topology']));
+			['api', 'api/services', 'api/helpers', 'core', 'data', 'db', 'debug', 'helpers', 'vaults', 'user', 'setup', 'parsers', 'parsers/results', 'topology']));
 		$loader->register();
 		// the layer reports an error in a statement with a warning of its own and returns false: it is an exception here
 		set_error_handler(static function (int $level, string $message): bool {

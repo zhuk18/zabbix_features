@@ -214,6 +214,14 @@ function finish_run(string $status, array $summary, ?string $error): void {
 	IngestProfile::finish($summary['stats']);
 	$final['started_by'] = $GLOBALS['run_started_by'] ?? INGEST_STARTED_BY;
 	$final['started_reason'] = $GLOBALS['run_started_reason'] !== '' ? $GLOBALS['run_started_reason'] : null;
+	// task 169 (D53 item 3, API §9, FR-C V-20 item 1): the audit record of the run, by the run itself after its final status; not for a run scoped with --zabbix-host (the lab and the tests); a failure to
+	// write it is a warning and never fails the run (CTopologyRunAudit)
+	if (!$GLOBALS['zabbix_host_filter']) {
+		$audit_error = CTopologyRunAudit::record($final, INGEST_RUN_ID);
+		if ($audit_error !== null) {
+			fwrite(STDERR, 'WARNING: the audit record of the run was not written: '.$audit_error."\n");
+		}
+	}
 	echo "\n".CTopologyRunSummary::text($final);
 	exit(CTopologyRunSummary::exitCode(CTopologyRunSummary::result($status, $summary)));
 }
