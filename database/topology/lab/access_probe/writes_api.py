@@ -44,7 +44,11 @@ try:
     cls = W.classify(ev, None, hostids['A'], hostids['B'], hostids['core'])
     pick = {c: [d for d in ev if cls[d] == c and d not in rh][:3] for c in ('A', 'B', 'core', 'nobody')}
     pick_any = {c: [d for d in ev if cls[d] == c and len(W.free_ports(d)) >= 1][:3] for c in ('A', 'B', 'core', 'nobody')}
-    repd = {c: [d for d in ev if cls[d] == c and d in rh][:1] for c in ('A', 'B', 'core', 'nobody')}
+    # a Device of the class whose associated host is itself a host of that class (task 176: a Device "of A" by its evidence can be associated with a host of no lab group, e.g. SW19 seen by
+    # SW18; lab-a has no rights on that host, so the refusal was right and the expectation wrong; which Device came first depended on the ids of the --reset)
+    class_hosts = {'A': set(hostids['A']), 'B': set(hostids['B']), 'core': set(hostids['core'])}
+    class_hosts['nobody'] = {h for d in ev for h in ev[d]} - class_hosts['A'] - class_hosts['B'] - class_hosts['core']
+    repd = {c: [d for d in ev if cls[d] == c and d in rh and rh[d] in class_hosts[c]][:1] for c in ('A', 'B', 'core', 'nobody')}
     dump = W.snapshot()
     a = users['a']
     writable = {'A': True, 'B': False, 'core': False, 'nobody': False}      # lab-a: read-write on tenant-a, read on core
