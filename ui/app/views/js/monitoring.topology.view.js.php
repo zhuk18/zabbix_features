@@ -590,6 +590,8 @@ const view = new class {
 			// colour of the line (§12.3): severity of the problems on the items of the end ports
 			severity: relation.severity ?? null, severity_name: relation.severity_name ?? null, color: relation.color ?? null,
 			replaced_by_device: relation.replaced_by_device ?? null, edge_id: relation.edge_id ?? null,
+			// 2.159: who replaced a superseded link (the host name of the reporter, or the user of a manual link)
+			replaced_reporter: relation.replaced_reporter ?? null, replaced_user: relation.replaced_user ?? null,
 			// physical_link only (topology-1-model.md "Lost precision"): sides that see only the far Device.
 			lost_precision: relation.lost_precision ?? null, last_seen_port: relation.last_seen_port ?? null,
 			// device_link only (topology-1-model.md "Link channels"): the bundled links between the two Devices.
@@ -1446,7 +1448,8 @@ const view = new class {
 			`${this.nodeName(side.remote_device)} ` + <?= json_encode(_('is still seen on this port.')) ?>);
 	}
 
-	// "Replaced at <time>" (the tooltip of a superseded line in the context of a selected node, 2.138), and the neighbor that took the port when the payload says which one it is.
+	// "Replaced at <time>" (the tooltip of a superseded line in the context of a selected node, 2.138), the neighbor that took the port when the payload says which one it is, and who replaced
+	// it (2.159, FR-C V-5): "reported by <host>", or the user of the manual link that took the port; a part that the user can't see is not in the payload and is left out.
 	replacedNote(link) {
 		const date = new Date(link.superseded_at * 1000).toLocaleString();
 		const node = link.replaced_by_device !== null && link.replaced_by_device !== undefined
@@ -1455,7 +1458,18 @@ const view = new class {
 
 		return <?= json_encode(_('Replaced at')) ?> + ' ' + date + (node
 			? ' ' + <?= json_encode(_('by a link to')) ?> + ' ' + (node.name ?? node.sysname ?? '')
-			: '') + '.';
+			: '') + this.replacedWho(link.replaced_reporter, link.replaced_user) + '.';
+	}
+
+	// 2.159 (§12.5, FR-C V-5): ", reported by <host>" or ", by <user>" ("another user" when the user can't see that user, access spec §3.11); empty when neither is known or visible
+	replacedWho(reporter, user) {
+		if (reporter !== null && reporter !== undefined) {
+			return ', ' + <?= json_encode(_('reported by')) ?> + ' ' + reporter;
+		}
+		if (user !== null && user !== undefined) {
+			return ', ' + <?= json_encode(_('by')) ?> + ' ' + (user.name ?? <?= json_encode(_('another user')) ?>);
+		}
+		return '';
 	}
 
 	// Same colored-dot convention showPorts() already uses for a port's own oper_status.
@@ -2084,8 +2098,10 @@ const view = new class {
 			const node = this.nodeOfDevice(row.neighbor_id);
 			const ports = `${esc(row.port ?? '?')} ↔ ${esc(row.remote_port ?? '?')}`;
 			const when = `${<?= json_encode(_('replaced at')) ?>} ${new Date(Number(row.superseded_at) * 1000).toLocaleString()}`;
+			const who = this.replacedWho(row.reporter, row.user).replace(/^, /, '');
 			const by = row.replaced_by
-				? `${<?= json_encode(_('by a link to')) ?>} ${row.replaced_by.neighbor ?? '?'}${row.replaced_by.port ? ' (' + row.replaced_by.port + ')' : ''}` : null;
+				? `${<?= json_encode(_('by a link to')) ?>} ${row.replaced_by.neighbor ?? '?'}${row.replaced_by.port ? ' (' + row.replaced_by.port + ')' : ''}${who !== '' ? ', ' + who : ''}`
+				: (who !== '' ? who : null);
 			return this.linkRowHtml({edges: String(row.edge_id), cls: 'topology-replaced-row', neighbor_text: row.neighbor, neighbor_node_id: node?.id ?? null,
 				line2: [`<span class="topology-link-ports">${ports}</span>`, `<span class="topology-link-mark">${esc(when)}</span>`, by !== null ? `<span class="topology-link-source">${esc(by)}</span>` : null]});
 		}).join('');

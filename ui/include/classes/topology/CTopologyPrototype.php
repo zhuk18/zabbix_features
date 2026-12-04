@@ -541,13 +541,28 @@ class CTopologyPrototype {
 		$own_line = array_column($contradictions, 'edge_id', 'edge_id');
 		// Superseded edges that sit under a ghost line are not drawn while it is unacknowledged.
 		$hidden_edges = self::getEdgesHiddenByGhosts($contradictions);
-		// Active discovered links by port, to say which link replaced a superseded one ("Replaced on ...").
+		// Active discovered links by port, to say which link replaced a superseded one ("Replaced on ...") when the link has no cause (superseded before 2.159).
 		$active_by_port = [];
+		$superseded_attrs = [];
 		foreach ($rows as $row) {
 			$row_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
 			if (self::supersededAt($row_attrs) === null) {
 				$active_by_port[$row['port_a']][] = $row;
 				$active_by_port[$row['port_b']][] = $row;
+			}
+			else {
+				$superseded_attrs[$row['link_id']] = $row_attrs;
+			}
+		}
+		// 2.159 (§12.5, FR-C V-5): the cause of the replacement; the link of superseded_by by its ends (any state: it can be superseded since)
+		$causes = $superseded_attrs ? self::replacementCauses($superseded_attrs) : [];
+		$by_ids = array_values(array_unique(array_filter(array_column($causes, 'by'))));
+		$by_links = [];
+		if ($by_ids) {
+			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,src_port.device_id AS device_a,CASE WHEN link.type='.zbx_dbstr('device_link').' THEN link.dst_id ELSE dst_port.device_id END AS device_b'.
+				' FROM topo_edges link JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id WHERE '.dbConditionId('link.id', $by_ids));
+			while ($by = DBfetch($cursor, false)) {
+				$by_links[(string) $by['id']] = $by;
 			}
 		}
 		foreach ($rows as $row) {
@@ -573,7 +588,15 @@ class CTopologyPrototype {
 					&& $discovered_via === 'lldp');
 			if ($replace) {
 				$replaced_by = null;
-				if ($superseded_at !== null) {
+				$cause = $causes[$row['link_id']] ?? null;
+				if ($superseded_at !== null && $cause !== null && $cause['known']) {
+					// the far Device of the link that took the port, seen from the port that the two links share
+					$by = $cause['by'] !== null ? ($by_links[$cause['by']] ?? null) : null;
+					if ($by !== null) {
+						$replaced_by = in_array((string) $by['src_id'], [(string) $row['port_a'], (string) $row['port_b']], true) ? $by['device_b'] : $by['device_a'];
+					}
+				}
+				elseif ($superseded_at !== null) {
 					foreach ([$row['port_a'], $row['port_b']] as $port_id) {
 						foreach ($active_by_port[$port_id] ?? [] as $active) {
 							$replaced_by = $active['port_a'] === $port_id ? $active['device_b'] : $active['device_a'];
@@ -604,6 +627,9 @@ class CTopologyPrototype {
 					// collapse above, same precedent — not a separate merge policy of its own.
 					'stale' => self::isLinkStale($last_seen, $superseded_at),
 					'superseded_at' => $superseded_at, 'replaced_by_device' => $replaced_by,
+					// 2.159: who replaced it (the host name of the reporter or the name of the user; left out when the user can't see it)
+					'replaced_reporter' => $superseded_at !== null ? ($cause['reporter'] ?? null) : null,
+					'replaced_user' => $superseded_at !== null && ($cause['user'] ?? false) ? ['name' => $cause['user_name']] : null,
 					// topology-1-model.md "Lost precision" flag: one entry per side that sees only the far Device ("The remote port <Q> hasn't been
 					// confirmed since <last_seen_port>; <D> is still seen on this port."). last_seen_port is for display
 					// only; a row without it counts as last_seen.
@@ -1987,9 +2013,42 @@ class CTopologyPrototype {
 					'far_device' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['device_b'] : $link['device_a']) : (string) $link['dst_id']];
 			}
 		}
-		$port_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'near_port'), array_column($ends, 'far_port'), array_column($active, 'far_port')))));
+		// 2.159: the cause of each replacement; the link of superseded_by from the shared port: its far port and far Device (any state: it can be superseded since)
+		$causes = self::replacementCauses(array_combine(array_map('strval', array_column($rows, 'id')), array_map(static fn (array $row): array => self::attrs($row), $rows)));
+		$by_links = [];      // the edge id of the link that took the port => [superseded edge id => ['edge_id', 'far_port', 'far_device']]
+		$by_ids = array_values(array_unique(array_filter(array_column($causes, 'by'))));
+		if ($by_ids) {
+			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
+				' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
+				' WHERE '.dbConditionId('link.id', $by_ids));
+			$by_rows = [];
+			while ($link = DBfetch($cursor, false)) {
+				$by_rows[(string) $link['id']] = $link;
+			}
+			foreach ($rows as $row) {
+				$link = $by_rows[$causes[(string) $row['id']]['by'] ?? ''] ?? null;
+				if ($link === null) {
+					continue;
+				}
+				// the port that the two links share: the near port of the panel's link when the new link has it, else the far port (a replacement from the far end)
+				$shared = null;
+				foreach ([$ends[$row['id']]['near_port'], $ends[$row['id']]['far_port']] as $port) {
+					if ($port !== null && ((string) $link['src_id'] === $port || ($link['type'] === 'physical_link' && (string) $link['dst_id'] === $port))) {
+						$shared = $port;
+						break;
+					}
+				}
+				$far_is_dst = $shared === null || $shared === (string) $link['src_id'];
+				$by_links[(string) $link['id']][(string) $row['id']] = ['edge_id' => (string) $link['id'],
+					'far_port' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['dst_id'] : $link['src_id']) : null,
+					'far_device' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['device_b'] : $link['device_a']) : (string) $link['dst_id']];
+			}
+		}
+		$by_ends = array_merge([], ...array_values(array_map('array_values', $by_links)));
+		$port_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'near_port'), array_column($ends, 'far_port'), array_column($active, 'far_port'),
+			array_column($by_ends, 'far_port')))));
 		$ports = $port_ids ? self::getPortDetails($port_ids) : [];
-		$device_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'far_device'), array_column($active, 'far_device')))));
+		$device_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'far_device'), array_column($active, 'far_device'), array_column($by_ends, 'far_device')))));
 		$labels = [];
 		if ($device_ids) {
 			$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.dbConditionId('id', $device_ids));
@@ -2002,13 +2061,18 @@ class CTopologyPrototype {
 		foreach ($rows as $row) {
 			$end = $ends[$row['id']];
 			$link_attrs = self::attrs($row);
-			$replacement = $end['near_port'] !== null ? ($active[$end['near_port']] ?? null) : null;
+			$cause = $causes[(string) $row['id']];
+			// 2.159: the link of superseded_by when the cause is known (null when no link took the port); else the active link of the same local port, as before
+			$replacement = $cause['known'] ? ($cause['by'] !== null ? ($by_links[$cause['by']][(string) $row['id']] ?? null) : null)
+				: ($end['near_port'] !== null ? ($active[$end['near_port']] ?? null) : null);
 			$out[] = ['edge_id' => (string) $row['id'], 'neighbor_id' => $end['far_device'], 'neighbor' => $labels[$end['far_device']] ?? '?',
 				'port' => $end['near_port'] !== null ? ($ports[$end['near_port']]['name'] ?? null) : null,
 				'remote_port' => $end['far_port'] !== null ? ($ports[$end['far_port']]['name'] ?? null) : null,
 				'superseded_at' => (int) self::supersededAt($link_attrs), 'discovered_via' => ($link_attrs['discovered_via'] ?? 'lldp') === 'manual' ? 'manual' : 'lldp',
 				'replaced_by' => $replacement === null ? null : ['edge_id' => $replacement['edge_id'], 'neighbor_id' => $replacement['far_device'], 'neighbor' => $labels[$replacement['far_device']] ?? '?',
-					'port' => $replacement['far_port'] !== null ? ($ports[$replacement['far_port']]['name'] ?? null) : null]];
+					'port' => $replacement['far_port'] !== null ? ($ports[$replacement['far_port']]['name'] ?? null) : null],
+				// 2.159 (§12.5, FR-C V-5): reported by <host>, or the user of the manual link that took the port; left out when the user can't see it (access spec §3.4, §3.11)
+				'reporter' => $cause['reporter'], 'user' => $cause['user'] ? ['name' => $cause['user_name']] : null];
 		}
 		usort($out, static fn (array $a, array $b): int => $b['superseded_at'] <=> $a['superseded_at'] ?: (int) $b['edge_id'] <=> (int) $a['edge_id']);
 
@@ -2385,6 +2449,43 @@ class CTopologyPrototype {
 		self::setReplacedBy($superseded, $id);
 
 		return $id;
+	}
+
+	/**
+	 * The cause of the last replacement of superseded links, as the page shows it (model §12.5 "Replaced links", FR-C V-5; 2.159): "replaced at <time> by <link>, reported by <host>", or by the user
+	 * of a manual link that took the port. A part the user can't see is left out (access spec §3.4): the host only when the user can read it (host.get with the user's rights), the user by §3.11
+	 * (userName(): null is "another user"). `known` is false for a link superseded before the cause was written: then the caller falls back to the active link of the port, as before.
+	 *
+	 * @param array $attrs_by_edge  edge id => the attrs of a superseded link
+	 *
+	 * @return array  edge id => ['known' => bool, 'by' => the edge id of the link that took the port|null, 'reporter' => host name|null, 'user' => true|false (a user took it), 'user_name' => name|null]
+	 */
+	public static function replacementCauses(array $attrs_by_edge): array {
+		$hostids = [];
+		foreach ($attrs_by_edge as $attrs) {
+			if (isset($attrs['superseded_reporter'])) {
+				$hostids[(string) $attrs['superseded_reporter']] = true;
+			}
+		}
+		$host_names = [];
+		if ($hostids) {
+			foreach (API::Host()->get(['output' => ['hostid', 'name'], 'hostids' => array_keys($hostids)]) as $host) {
+				$host_names[(string) $host['hostid']] = (string) $host['name'];
+			}
+		}
+		$out = [];
+		foreach ($attrs_by_edge as $id => $attrs) {
+			$user = isset($attrs['superseded_user']) && (string) $attrs['superseded_user'] !== '';
+			$out[(string) $id] = [
+				'known' => array_intersect_key($attrs, array_flip(CTopologyReplacement::FIELDS)) !== [],
+				'by' => isset($attrs['superseded_by']) ? (string) $attrs['superseded_by'] : null,
+				'reporter' => isset($attrs['superseded_reporter']) ? ($host_names[(string) $attrs['superseded_reporter']] ?? null) : null,
+				'user' => $user,
+				'user_name' => $user ? self::userName($attrs['superseded_user']) : null
+			];
+		}
+
+		return $out;
 	}
 
 	/**

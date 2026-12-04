@@ -26,7 +26,8 @@ class CTopologyGets {
 	];
 	public const PORT_TEXT = ['name', 'description', 'alias', 'mac', 'speed', 'portid', 'deviceid'];
 	public const LINK_FIELDS = ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid', 'src_deviceid', 'discovered_via', 'far_port_reason', 'far_port_hint', 'last_seen', 'last_seen_src',
-		'last_seen_dst', 'last_seen_port', 'superseded_at', 'stale', 'contradiction', 'ports_differ', 'created_at', 'created_by'
+		'last_seen_dst', 'last_seen_port', 'superseded_at', 'superseded_by', 'superseded_reporter', 'superseded_run', 'superseded_userid', 'stale', 'contradiction', 'ports_differ', 'created_at',
+		'created_by'
 	];
 	public const OBSERVATION_FIELDS = ['observationid', 'hostid', 'unit', 'itemid', 'local_port_ref', 'local_portid', 'remote_key', 'remote', 'source', 'outcome', 'deviceid', 'linkid', 'link_precision',
 		'far_port_reason', 'precision_lower', 'first_seen', 'last_seen'
@@ -495,11 +496,21 @@ class CTopologyGets {
 		}
 
 		if ($select_replaced[0] !== 'none') {
-			// the active link on the same local Port that took the place of a superseded one, when the user sees it (access spec §3.4)
+			// API §4.3 0.24: the link of `superseded_by` (already 0 when the user can't see it, access spec §3.4); a link superseded before the cause was written (model 2.159) has none: then the
+			// active link on the same local Port that took the place of the superseded one, when the user sees it, as before
+			$by_ids = array_filter(array_column($ends, 'superseded_by'), static fn (string $id): bool => $id !== '0');
+			$by_links = $by_ids ? $reader->linkObjects(array_values(array_unique($by_ids))) : [];
+
+			foreach ($ends as $id => $link) {
+				if ($link['_cause'] && isset($by_links[$link['superseded_by']])) {
+					$replaced_by[(string) $id] = $by_links[$link['superseded_by']];
+				}
+			}
+
 			$port_ids = [];
 
 			foreach ($ends as $link) {
-				if ($link['superseded_at'] !== '0') {
+				if ($link['superseded_at'] !== '0' && !$link['_cause']) {
 					$port_ids[$link['src_portid']] = true;
 
 					if ($link['dst_portid'] !== '0') {
@@ -511,7 +522,7 @@ class CTopologyGets {
 			$active = $port_ids ? array_filter($reader->linkObjects(null, null, array_keys($port_ids)), static fn (array $link): bool => $link['superseded_at'] === '0') : [];
 
 			foreach ($ends as $id => $link) {
-				if ($link['superseded_at'] === '0') {
+				if ($link['superseded_at'] === '0' || $link['_cause']) {
 					continue;
 				}
 

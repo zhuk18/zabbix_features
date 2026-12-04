@@ -307,7 +307,7 @@ class CTopologyReader {
 		$ids = [];
 
 		foreach ($nodes as $node) {
-			foreach (['created_by', 'updated_by'] as $field) {
+			foreach (['created_by', 'updated_by', 'superseded_user'] as $field) {
 				if (($node['attrs_decoded'][$field] ?? '') !== '') {
 					$ids[(string) $node['attrs_decoded'][$field]] = true;
 				}
@@ -337,10 +337,11 @@ class CTopologyReader {
 	 * @param array|null $link_ids    only these links
 	 * @param array|null $device_ids  only the links with an end on these Devices (the other end must be visible too)
 	 * @param array|null $port_ids    only the links with an end on these Ports
+	 * @param bool       $cause       the cause of the replacement of a superseded link (API §4.3 0.24; access §3.4): false for the inner read of the links that replaced them
 	 *
 	 * @return array  linkid => object (the keys `_src_port`, `_dst_port` are Port ids; `_src_device`, `_dst_device` the Device ids)
 	 */
-	public function linkObjects(?array $link_ids = null, ?array $device_ids = null, ?array $port_ids = null, ?array $visible_devices = null): array {
+	public function linkObjects(?array $link_ids = null, ?array $device_ids = null, ?array $port_ids = null, ?array $visible_devices = null, bool $cause = true): array {
 		$where = [];
 
 		if ($link_ids !== null) {
@@ -446,7 +447,13 @@ class CTopologyReader {
 				'ports_differ' => $superseded === 0 && is_array($attrs['ports_differ'] ?? null) ? '1' : '0',
 				'created_at' => $manual ? (string) (int) ($attrs['created_at'] ?? $row['created_at']) : '0',
 				'created_by' => $manual ? $this->userOrZero((string) ($attrs['created_by'] ?? '0'), $users) : '0',
+				// API §4.3 0.24 (model §4.2 2.159): the cause of the last replacement; the link and the host by access §3.4 below (fillCause), the user by §3.11
+				'superseded_by' => $superseded > 0 ? (string) (int) ($attrs['superseded_by'] ?? 0) : '0',
+				'superseded_reporter' => $superseded > 0 ? (string) (int) ($attrs['superseded_reporter'] ?? 0) : '0',
+				'superseded_run' => $superseded > 0 ? (string) ($attrs['superseded_run'] ?? '') : '',
+				'superseded_userid' => $superseded > 0 ? $this->userOrZero((string) ($attrs['superseded_user'] ?? ''), $users) : '0',
 				'contradiction' => '0',
+				'_cause' => $superseded > 0 && array_intersect_key($attrs, array_flip(CTopologyReplacement::FIELDS)) !== [],
 				'_manual' => $manual,
 				'_visible_devices' => [$d1, $d2],
 				'_hidden_neighbors' => [],
@@ -454,7 +461,53 @@ class CTopologyReader {
 			];
 		}
 
+		$result = $cause ? $this->fillCause($result) : $result;
+
 		return $this->fillContradictions($result);
+	}
+
+	/**
+	 * Access spec §3.4 (0.24, D59): of the cause of a replacement the user gets the link that replaced it only when that link is visible by the rules of a link (both ends visible; a discovered
+	 * one confirmed by a readable reporter), and the reporter only when the user can read that host (and it still exists); else 0, with no placeholder (§2.4).
+	 */
+	private function fillCause(array $links): array {
+		$by = [];
+		$hosts = [];
+
+		foreach ($links as $link) {
+			if ($link['superseded_by'] !== '0') {
+				$by[$link['superseded_by']] = true;
+			}
+
+			if ($link['superseded_reporter'] !== '0') {
+				$hosts[$link['superseded_reporter']] = true;
+			}
+		}
+
+		$visible_by = $by ? $this->linkObjects(array_keys($by), null, null, null, false) : [];
+		$readable = [];
+
+		if ($hosts) {
+			$result_set = DBselect('SELECT hostid FROM hosts WHERE '.dbConditionInt('hostid', array_keys($hosts)));
+
+			while ($row = DBfetch($result_set)) {
+				$readable[(string) $row['hostid']] = true;
+			}
+
+			$readable = array_intersect_key($readable, $this->visibility->readableHosts(array_keys($readable)));
+		}
+
+		foreach ($links as $id => $link) {
+			if (!isset($visible_by[$link['superseded_by']])) {
+				$links[$id]['superseded_by'] = '0';
+			}
+
+			if (!isset($readable[$link['superseded_reporter']])) {
+				$links[$id]['superseded_reporter'] = '0';
+			}
+		}
+
+		return $links;
 	}
 
 	private ?array $contradictions = null;
