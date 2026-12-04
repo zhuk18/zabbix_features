@@ -399,12 +399,41 @@ void	zbx_topology_run_request(const char *reason)
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: one number of the top level of the run summary                    *
+ *                                                                            *
+ * Parameters: jp   - [IN] the summary (JSON object)                          *
+ *             name - [IN] the key: devices_created, links_superseded         *
+ *                                                                            *
+ * Return value: the number; 0 when the key is not there or not a number     *
+ *                                                                            *
+ ******************************************************************************/
+static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, const char *name)
+{
+	char		buf[MAX_ID_LEN + 1];
+	zbx_uint64_t	value;
+
+	if (SUCCEED != zbx_json_value_by_name(jp, name, buf, sizeof(buf), NULL) ||
+			SUCCEED != zbx_is_uint64(buf, &value))
+	{
+		return 0;
+	}
+
+	return value;
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: reads the run row into the copy of the configuration cache        *
  *                                                                            *
  * Comments: Model 2.160 section 6.1 "Internal item" (D60 item 2): timer #1   *
  *           calls it every 5 seconds over its own database connection; the   *
  *           item zabbix[topology,<mode>] reads the copy and opens no         *
- *           connection. One row by primary key.                              *
+ *           connection. One row by primary key, without the summary; the     *
+ *           summary is read only when a run has ended since the last read    *
+ *           (status done or error with another run_id): devices_created and  *
+ *           links_superseded of the last run that ended (2.159), 0 before    *
+ *           the first. While a run works the row has no summary: the copy    *
+ *           keeps the counters of the run before.                            *
  *                                                                            *
  ******************************************************************************/
 void	zbx_topology_run_read(void)
@@ -416,7 +445,7 @@ void	zbx_topology_run_read(void)
 	zbx_dc_topology_run_get(&run);
 	run.clock = (int)time(NULL);
 
-	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,executor_seen_at"
+	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,executor_seen_at,run_id"
 			" from topo_run where id=1")))
 	{
 		run.state = ZBX_DC_TOPO_RUN_NO_ROW;
@@ -444,6 +473,33 @@ void	zbx_topology_run_read(void)
 	run.finished_at = atoi(row[3]);
 	run.executor_seen_at = atoi(row[4]);
 
+	if ((ZBX_DC_TOPO_STATUS_DONE == run.status || ZBX_DC_TOPO_STATUS_ERROR == run.status) &&
+			(ZBX_DC_TOPO_RUN_READ != run.state || 0 != strcmp(run.run_id, row[5])))
+	{
+		zbx_db_result_t	summary_result;
+		zbx_db_row_t	summary_row;
+
+		zbx_strlcpy(run.run_id, row[5], sizeof(run.run_id));
+		run.devices_created = 0;
+		run.links_superseded = 0;
+
+		/* the run that ended: its summary, read once */
+		if (NULL != (summary_result = zbx_db_select("select summary from topo_run where id=1")))
+		{
+			struct zbx_json_parse	jp;
+
+			if (NULL != (summary_row = zbx_db_fetch(summary_result)) &&
+					SUCCEED != zbx_db_is_null(summary_row[0]) &&
+					SUCCEED == zbx_json_open(summary_row[0], &jp))
+			{
+				run.devices_created = topology_summary_number(&jp, "devices_created");
+				run.links_superseded = topology_summary_number(&jp, "links_superseded");
+			}
+
+			zbx_db_free_result(summary_result);
+		}
+	}
+
 	zbx_db_free_result(result);
 	run.state = ZBX_DC_TOPO_RUN_READ;
 out:
@@ -455,11 +511,12 @@ out:
  * Purpose: the value of the internal item zabbix[topology,<mode>]            *
  *                                                                            *
  * Parameters: mode  - [IN] request_wait (default, empty), status, lastrun,   *
- *                          executor_lastaccess                               *
+ *                          executor_lastaccess, devices_created,             *
+ *                          links_superseded                                  *
  *             value - [OUT] the value                                        *
  *             error - [OUT] the message when the item is not supported       *
  *                                                                            *
- * Comments: Model 2.160 section 6.1 "Internal item" (D55, D60): read         *
+ * Comments: Model 2.160 section 6.1 "Internal item" (D55, D59, D60): read    *
  *           from the copy of the run row that timer #1 keeps in the          *
  *           configuration cache (zbx_topology_run_read()); no database       *
  *           connection. request_wait is computed now from the copied         *
@@ -475,7 +532,8 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 	int			now = (int)time(NULL);
 
 	if ('\0' != *mode && 0 != strcmp(mode, "request_wait") && 0 != strcmp(mode, "status") &&
-			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess"))
+			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
+			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded"))
 	{
 		*error = zbx_strdup(NULL, "Invalid second parameter.");
 		return FAIL;
@@ -508,8 +566,12 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 	}
 	else if (0 == strcmp(mode, "lastrun"))
 		*value = (zbx_uint64_t)run.finished_at;
-	else
+	else if (0 == strcmp(mode, "executor_lastaccess"))
 		*value = (zbx_uint64_t)run.executor_seen_at;
+	else if (0 == strcmp(mode, "devices_created"))
+		*value = run.devices_created;
+	else
+		*value = run.links_superseded;
 #undef ZBX_TOPO_RUN_LOCK_TIMEOUT
 
 	return SUCCEED;

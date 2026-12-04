@@ -3060,7 +3060,7 @@ final class CItemData {
 				]
 			],
 			'zabbix[topology,<mode>]' => [
-				'description' => _('State of the topology runs. Valid modes are: request_wait (default; seconds that the waiting run request has waited, 0 without a request), status (0 idle, 1 running, 2 done, 3 error), lastrun (time when the last run ended) and executor_lastaccess (time when the process that executes the runs last looked at the request). Supported by Zabbix server only.'),
+				'description' => _('State of the topology runs. Valid modes are: request_wait (default; seconds that the waiting run request has waited, 0 without a request), status (0 idle, 1 running, 2 done, 3 error), lastrun (time when the last run ended) and executor_lastaccess (time when the process that executes the runs last looked at the request), devices_created and links_superseded (the numbers of the last run that ended, 0 before the first run). Supported by Zabbix server only.'),
 				'value_type' => ITEM_VALUE_TYPE_UINT64,
 				'documentation_link' => [
 					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#topology'

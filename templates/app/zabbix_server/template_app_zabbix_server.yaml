@@ -5306,6 +5306,24 @@ zabbix_export:
           tags:
             - tag: component
               value: system
+        - uuid: d058ec3474264d2e8c48969e991c2200
+          name: 'Topology: Devices created by the last run'
+          type: INTERNAL
+          key: 'zabbix[topology,devices_created]'
+          delay: 1m
+          description: 'The number of Devices that the last topology run that ended created (its run summary). 0 before the first run. Put a trigger on it to be told of a large change.'
+          tags:
+            - tag: component
+              value: system
+        - uuid: 5cc8f6211cac43bbaa21d96ea541df62
+          name: 'Topology: links replaced by the last run'
+          type: INTERNAL
+          key: 'zabbix[topology,links_superseded]'
+          delay: 1m
+          description: 'The number of links that the last topology run that ended superseded (another link took the port, or nothing reports the link any more). 0 before the first run. Put a trigger on it to be told of a large change.'
+          tags:
+            - tag: component
+              value: system
         - uuid: 559ca5966e404c948f99cabf7a9077e8
           name: 'Value cache, % used'
           type: INTERNAL

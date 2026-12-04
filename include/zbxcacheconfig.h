@@ -1223,6 +1223,9 @@ typedef struct
 	int		requested_at;
 	int		finished_at;
 	int		executor_seen_at;
+	char		run_id[33];		/* topo_run.run_id of the run whose summary gave the counters */
+	zbx_uint64_t	devices_created;	/* the summary of the last run that ended, 0 before the first (2.159) */
+	zbx_uint64_t	links_superseded;
 }
 zbx_dc_topology_run_t;
 
