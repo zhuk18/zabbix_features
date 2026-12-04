@@ -116,7 +116,7 @@ def main(argv=None):
                         with open(os.path.join(a.out, 'rows-step%d.json' % step), 'w') as f:
                             json.dump(net['rows_at'](step), f, separators=(',', ':'))
             elif a.action == 'shares':
-                print(json.dumps(bench.shares(db.connect(settings)), indent=1))
+                print(json.dumps(bench.shares(zbx.Api(settings['zabbix']['url'])), indent=1))
             elif a.action == 'remove':
                 bench.remove(zbx.Api(settings['zabbix']['url']))
             elif a.action == 'provision':

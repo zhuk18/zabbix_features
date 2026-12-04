@@ -340,14 +340,16 @@ def run(settings, api, conn, cfg, steps=(0, 1, 2), log=print, remove_after=False
     return report
 
 
-def shares(conn):
-    """The shares of the shape on the stand that is in the topo_* tables: read from the snapshots that are there (the NEIGHBORS and PORTS snapshots of the reporters)."""
-    cur = conn.cursor(dictionary=True)
-    cur.execute('SELECT s.itemid, s.hostid, s.topology_type, s.rows_json FROM topo_lld_snapshot s')
+def shares(api):
+    """The shares of the shape on the stand that is in the topo_* tables: read from the snapshots that are there (the NEIGHBORS and PORTS snapshots of the reporters), through the API
+    (task 177: topologysnapshot.get with selectRows, API §10; was an SQL read of topo_lld_snapshot)."""
     reporters = {}
     chassis_of = {}
-    for row in cur.fetchall():
-        rows = json.loads(row['rows_json'])
+    for row in api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'topology_type', 'state'], 'selectRows': 'extend'}):
+        if row['state'] == '3':      # no snapshot
+            continue
+        rows = row['rows']
+        row['topology_type'] = int(row['topology_type'])
         r = reporters.setdefault(row['hostid'], {'ports': 0, 'lldp': [], 'cdp': [], 'chassis': None})
         if row['topology_type'] == 1:
             r['ports'] += len(rows)

@@ -963,7 +963,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
             sr['natural_state'] = db.comparable(state)
             sr['neighbor_outcomes'] = sorted(([o['reporter'], o['port'], o['device'], o['outcome']] for o in state['observations']),
                                              key=lambda row: [str(v) for v in row])
-            sr['snapshot_rows'] = db.snapshot_rows(conn)
+            sr['snapshot_rows'] = zbx.snapshot_rows(api)          # task 177: through the API (API §10), was SQL
             sr['id_names'] = db.id_names(conn)          # for compare-reports: ids by natural keys (lab spec 8.4)
             derived_cache = {}
 

@@ -411,3 +411,22 @@ def reseed_interface_rule(api, template_name, log=print):
     api.call('discoveryrule.update', {'itemid': rules[0]['itemid'], 'preprocessing': original})
     log('  reseeded the interface discovery rule of template %r (the heartbeat parameter was changed and restored)' % template_name)
     return True
+
+
+def snapshot_rows(api):
+    """'<host>/<rule>' -> the rows of the topology snapshot (normalized fields, as the server stored them): what ingest reads. Through the API (task 177; API spec 0.25 §5.5, §10, the row
+    `snapshot_rows`): topologysnapshot.get with selectRows; was an SQL read of topo_lld_snapshot. Only the rules that have a snapshot (state not "none"), as the table had them.
+    <rule> is the discovery rule's key without its prefix (topology.lldp and topology.push.lldp are both 'lldp')."""
+    snaps = [s for s in api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'state'], 'selectRows': 'extend'}) if s['state'] != SNAPSHOT_NONE]
+    if not snaps:
+        return {}
+    keys = {i['itemid']: i['key_'] for i in api.call('discoveryrule.get', {'output': ['itemid', 'key_'], 'itemids': [s['itemid'] for s in snaps]})}
+    hosts = {h['hostid']: h['host'] for h in api.call('host.get', {'output': ['hostid', 'host'], 'hostids': sorted({s['hostid'] for s in snaps})})}
+    out = {}
+    for s in sorted(snaps, key=lambda s: (hosts.get(s['hostid'], ''), keys.get(s['itemid'], ''))):
+        rule = keys.get(s['itemid'], 'item%s' % s['itemid']).replace('topology.push.', '').replace('topology.', '')
+        out['%s/%s' % (hosts.get(s['hostid'], 'host%s' % s['hostid']), rule)] = s['rows']
+    return out
+
+
+SNAPSHOT_NONE = '3'      # topologysnapshot.get `state`: 0 fresh, 1 old, 2 not used, 3 none (API §4.5): a rule without a snapshot
