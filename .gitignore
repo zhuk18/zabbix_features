@@ -424,6 +424,12 @@ ups1.log
 ui/include/defines.inc.php
 database/topology/discovery/reporters.json
 .cache
+tests/libs/zbxproxybuffer/zbx_pb_parse_mode
+tests/libs/zbxsysinfo/common/cpus_test
+tests/libs/zbxproxybuffer/zbx_pb_autoreg_write_host
+tests/libs/zbxproxybuffer/zbx_pb_create_error
+tests/libs/zbxproxybuffer/zbx_pb_discovery_close
+tests/libs/zbxproxybuffer/zbx_pb_discovery_write_host
 
 # topology tests and tools: generated output
 __pycache__/
