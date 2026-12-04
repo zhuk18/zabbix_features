@@ -371,6 +371,7 @@ ASSERTION_FORMS = {
     'device_keys': (set(), {'device', 'equals'}),         # 2.34: the identity keys of a Device (S13), as stored: chassis:mac:..., cdp:<segment>:<name key>
     'device_class': (set(), {'device', 'equals', 'bits'}),   # 2.36: the class (and the bits) that the view shows for a Device (model 12.2: own capabilities of a reporter, else the neighbors')
     'candidate': (set(), {'key', 'reason', 'pairs'}),
+    'replaced': (set(), {'link', 'type', 'by', 'reporter', 'run', 'cleared'}),   # task 176: the cause of the last replacement of a link (model §4.2 2.159)
     'matches_reference': (set(), None),
     'pending': (set(), None),
 }
