@@ -18,6 +18,7 @@
 #include "zbxalgo.h"
 #include "lld_manager.h"
 #include "zbxtime.h"
+#include "zbxthreads.h"
 
 #define ZBX_IPC_SERVICE_LLD	"lld"
 
@@ -79,5 +80,6 @@ int	zbx_lld_get_queue_size(zbx_uint64_t *size, char **error);
 int	zbx_lld_get_diag_stats(zbx_uint64_t *items_num, zbx_uint64_t *values_num, char **error);
 
 int	zbx_lld_get_top_items(int limit, zbx_vector_uint64_pair_t *items, char **error);
+ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args);
 
 #endif

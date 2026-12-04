@@ -131,6 +131,9 @@ CREATE TABLE IF NOT EXISTS topo_run (
 	finished_at INT UNSIGNED NOT NULL DEFAULT 0,
 	started_by VARCHAR(100) NOT NULL DEFAULT '',
 	started_reason VARCHAR(16) NOT NULL DEFAULT '',
+	-- topology-12 §7.1: automatic-run crash guard; the mark is JSON retained after crash detection until a new run starts.
+	automatic_runs_stopped TINYINT UNSIGNED NOT NULL DEFAULT 0,
+	crash_mark LONGTEXT NULL,
 	run_id VARCHAR(32) NOT NULL DEFAULT '',
 	error TEXT NULL,
 	summary LONGTEXT NULL,

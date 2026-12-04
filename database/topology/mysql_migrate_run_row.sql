@@ -1,19 +1,48 @@
--- topology-1-model.md §6.1 (2.65, task 087): the run row (the run lock, the request, the last run). Idempotent: running it again changes nothing.
-CREATE TABLE IF NOT EXISTS topo_run (
-	id TINYINT UNSIGNED NOT NULL,
-	status VARCHAR(16) NOT NULL DEFAULT 'idle',
-	owner VARCHAR(190) NOT NULL DEFAULT '',
-	heartbeat INT UNSIGNED NOT NULL DEFAULT 0,
-	requested_at INT UNSIGNED NOT NULL DEFAULT 0,
-	requested_by VARCHAR(100) NOT NULL DEFAULT '',
-	started_at INT UNSIGNED NOT NULL DEFAULT 0,
-	finished_at INT UNSIGNED NOT NULL DEFAULT 0,
-	started_by VARCHAR(100) NOT NULL DEFAULT '',
-	run_id VARCHAR(32) NOT NULL DEFAULT '',
-	error TEXT NULL,
-	summary LONGTEXT NULL,
-	PRIMARY KEY (id)
-) ENGINE=InnoDB;
-INSERT IGNORE INTO topo_run (id) VALUES (1);
--- a table made by an earlier version of this file has no `requested_by` (who pressed the button: the run that takes the request records it as `started_by`)
-ALTER TABLE topo_run ADD COLUMN IF NOT EXISTS requested_by VARCHAR(100) NOT NULL DEFAULT '' AFTER requested_at;
+-- topology-1-model.md §6.1 and topology-12 §7.1: one row holds executor
+-- requests, the run lock and crash diagnostics. MySQL 8.4 does not support
+-- ALTER TABLE ADD COLUMN IF NOT EXISTS, so each addition is guarded with
+-- information_schema and prepared SQL. Safe to run again.
+
+SET @topology_run_schema = DATABASE();
+
+SET @topology_run_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@topology_run_schema
+	AND table_name='topo_run' AND column_name='requested_by') = 0,
+	'ALTER TABLE topo_run ADD COLUMN requested_by VARCHAR(100) NOT NULL DEFAULT '''' AFTER requested_at', 'SELECT 1');
+PREPARE topology_run_stmt FROM @topology_run_sql;
+EXECUTE topology_run_stmt;
+DEALLOCATE PREPARE topology_run_stmt;
+
+SET @topology_run_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@topology_run_schema
+	AND table_name='topo_run' AND column_name='requested_reason') = 0,
+	'ALTER TABLE topo_run ADD COLUMN requested_reason VARCHAR(16) NOT NULL DEFAULT '''' AFTER requested_by', 'SELECT 1');
+PREPARE topology_run_stmt FROM @topology_run_sql;
+EXECUTE topology_run_stmt;
+DEALLOCATE PREPARE topology_run_stmt;
+
+SET @topology_run_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@topology_run_schema
+	AND table_name='topo_run' AND column_name='executor_seen_at') = 0,
+	'ALTER TABLE topo_run ADD COLUMN executor_seen_at INT UNSIGNED NOT NULL DEFAULT 0 AFTER requested_reason', 'SELECT 1');
+PREPARE topology_run_stmt FROM @topology_run_sql;
+EXECUTE topology_run_stmt;
+DEALLOCATE PREPARE topology_run_stmt;
+
+SET @topology_run_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@topology_run_schema
+	AND table_name='topo_run' AND column_name='started_reason') = 0,
+	'ALTER TABLE topo_run ADD COLUMN started_reason VARCHAR(16) NOT NULL DEFAULT '''' AFTER started_by', 'SELECT 1');
+PREPARE topology_run_stmt FROM @topology_run_sql;
+EXECUTE topology_run_stmt;
+DEALLOCATE PREPARE topology_run_stmt;
+
+SET @topology_run_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@topology_run_schema
+	AND table_name='topo_run' AND column_name='automatic_runs_stopped') = 0,
+	'ALTER TABLE topo_run ADD COLUMN automatic_runs_stopped TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER started_reason', 'SELECT 1');
+PREPARE topology_run_stmt FROM @topology_run_sql;
+EXECUTE topology_run_stmt;
+DEALLOCATE PREPARE topology_run_stmt;
+
+SET @topology_run_sql = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=@topology_run_schema
+	AND table_name='topo_run' AND column_name='crash_mark') = 0,
+	'ALTER TABLE topo_run ADD COLUMN crash_mark LONGTEXT NULL AFTER automatic_runs_stopped', 'SELECT 1');
+PREPARE topology_run_stmt FROM @topology_run_sql;
+EXECUTE topology_run_stmt;
+DEALLOCATE PREPARE topology_run_stmt;

@@ -64,7 +64,8 @@ class CTopologyRunRow {
 	public static function status(): array {
 		$row = self::row();
 		if ($row === null || $row['status'] === 'idle') {
-			return ['status' => 'idle', 'started_at' => null, 'finished_at' => null, 'summary' => null];
+			return ['status' => 'idle', 'started_at' => null, 'finished_at' => null, 'summary' => null,
+				'automatic_runs_stopped' => 0, 'crash' => null];
 		}
 		$state = topology_run_state($row, time());
 		$summary = $row['summary'] !== null && $row['summary'] !== '' ? json_decode((string) $row['summary'], true) : null;
@@ -77,7 +78,9 @@ class CTopologyRunRow {
 			'started_reason' => ($row['started_reason'] ?? '') !== '' ? (string) $row['started_reason'] : null,      // 2.146: the reason of the request that this run took
 			'run_id' => $row['run_id'],
 			'error' => $state['status'] === 'error' && $row['status'] === 'running' ? 'The run stopped without a final status' : $row['error'],
-			'summary' => is_array($summary) ? $summary : null
+			'summary' => is_array($summary) ? $summary : null,
+			'automatic_runs_stopped' => (int) ($row['automatic_runs_stopped'] ?? 0),
+			'crash' => $state['crash']
 		];
 	}
 

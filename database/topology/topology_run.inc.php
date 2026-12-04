@@ -64,6 +64,9 @@ function topology_worker_decision(?array $row, int $now, int $min_interval = TOP
 	if ($row['owner'] !== '' && (int) $row['heartbeat'] >= $now - TOPOLOGY_RUN_LOCK_TIMEOUT) {
 		return 'locked';
 	}
+	if ((int) ($row['automatic_runs_stopped'] ?? 0) !== 0 && (string) ($row['requested_reason'] ?? '') !== 'user') {
+		return 'wait';
+	}
 	if ((string) $row['requested_reason'] === 'data' && (int) $row['finished_at'] > 0 && $now - (int) $row['finished_at'] < $min_interval) {
 		return 'wait';
 	}
@@ -98,7 +101,9 @@ function topology_run_state(?array $row, int $now): array {
 		'requested_reason' => $requested_at > 0 && $reason !== '' ? $reason : null, 'requested_by_user' => $requested_at > 0 && $reason === 'user',
 		'started_reason' => ($row['started_reason'] ?? '') !== '' ? (string) $row['started_reason'] : null,
 		// 2.146 (D44), 2.147 (D45): a request waits and the executor (the worker or the CLI job each minute) was last seen more than 2 minutes ago; was 3 poll intervals (30 s), before:  a request older than 5 minutes (a `data` request waits on purpose)
-		'executor_missing' => $requested_at > 0 && (int) ($row['executor_seen_at'] ?? 0) < $now - TOPOLOGY_EXECUTOR_MISSING_AFTER];
+		'executor_missing' => $requested_at > 0 && (int) ($row['executor_seen_at'] ?? 0) < $now - TOPOLOGY_EXECUTOR_MISSING_AFTER,
+		'automatic_runs_stopped' => (int) ($row['automatic_runs_stopped'] ?? 0),
+		'crash' => !empty($row['crash_mark']) ? json_decode((string) $row['crash_mark'], true) : null];
 }
 
 /** The run row through IngestDb (or a PDO in a test) (ingest.php, the tests, the lab). */
@@ -159,8 +164,8 @@ class TopologyRunRow {
 
 	/** The status of the run that holds the lock (only the owner writes it): status, finished_at, error, summary (JSON). */
 	public static function write($pdo, string $owner, string $status, int $finished_at, ?string $error, ?string $summary): void {
-		$pdo->prepare('UPDATE topo_run SET status = ?, finished_at = ?, error = ?, summary = ? WHERE id = 1 AND owner = ?')
-			->execute([$status, $finished_at, $error, $summary, $owner]);
+		$pdo->prepare("UPDATE topo_run SET status = ?, finished_at = ?, error = ?, summary = ?, automatic_runs_stopped = IF(started_reason = 'user' AND ? IN ('done','error'), 0, automatic_runs_stopped) WHERE id = 1 AND owner = ?")
+			->execute([$status, $finished_at, $error, $summary, $status, $owner]);
 	}
 
 	/** The UI side of the request, for the tests: record a request. */
