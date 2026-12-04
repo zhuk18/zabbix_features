@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
+
 /**
  * test_scenario_catalog.php — the reconciliation scenario catalog (handoff task 009): 135 real-network scenarios with the
  * result the reviewer expects, run through the REAL ingest.php (snapshots written straight into topo_lld_snapshot with fixed
@@ -124,12 +126,12 @@ function scalar(PDO $pdo, string $sql, array $params = []) {
 }
 
 function device_id(PDO $pdo, string $chassis): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
 	return $id === false ? null : (int) $id;
 }
 
 function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?", [$device_id, $if_index]);
 	return $id === false ? null : (int) $id;
 }
 
@@ -1700,7 +1702,7 @@ c('L-24', 'Правило', function () {
 	h_tick();
 	// old data: a second active discovered link on the same port, to another port of X, with an older last_seen
 	$p1 = h_node_id_of_port('R', 'Gi0/1');
-	$other = $pdo->query("SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.sysname'))='X'")->fetchColumn();
+	$other = $pdo->query("SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')."='X'")->fetchColumn();
 	$pdo->prepare("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES ('port', ?, ?, 1, 1)")
 		->execute([$other, json_encode(['if_index' => 99, 'name' => 'Gi0/99', 'pseudo' => true])]);
 	$q = (int) $pdo->lastInsertId();

@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
+
 /**
  * test_shared_identifier.php — topology-1-model.md "Far Device" (§6.7.1), "Shared identifier (FR 4.h)" (§6.7.4) and
  * "Automatic MAC match" (§10.2): look a neighbor or a reporter up by the strongest key it has; a weaker key matches only a
@@ -104,12 +106,12 @@ function scalar(PDO $pdo, string $sql, array $params = []) {
 }
 
 function device_id(PDO $pdo, string $chassis): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
 	return $id === false ? null : (int) $id;
 }
 
 function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?", [$device_id, $if_index]);
 	return $id === false ? null : (int) $id;
 }
 
@@ -177,7 +179,7 @@ function reporter_rows(PDO $pdo, string $R, array $rows, string $role_source = '
 
 function observation_of(PDO $pdo, int $if_index): ?array {
 	$stmt = $pdo->prepare("SELECT o.outcome, o.device_id, o.edge_id FROM topo_observations o JOIN topo_nodes p ON p.id=o.local_port_id".
-		" WHERE o.itemid=1002 AND JSON_EXTRACT(p.attrs,'\$.if_index')=?");
+		" WHERE o.itemid=1002 AND ".TopologyJson::number('p.attrs', '$.if_index')."=?");
 	$stmt->execute([$if_index]);
 	return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 }
@@ -260,8 +262,8 @@ two_rules($pdo, $R, [['if_index' => 1, 'rem_chassis' => $C, 'rem_chassis_type' =
 	[['if_index' => 1, 'rem_mgmt_ip' => '10.0.0.5', 'rem_sysname' => 'PHONE-Y']]);
 run_ingest($dsn, $user, $password);
 $r = run_ingest($dsn, $user, $password);
-$phone = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.sysname')) = 'PHONE-Y'");
-$port1 = port_id($pdo, (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.chassis_id')) = ?", [$R]), 1);
+$phone = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')." = 'PHONE-Y'");
+$port1 = port_id($pdo, (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$R]), 1);
 check(dev_count($pdo) === 3 && $phone > 0 && !isset(attrs($pdo, $phone)['scope_ports'])
 	&& (int) scalar($pdo, "SELECT COUNT(*) FROM topo_identity_keys WHERE device_id = ? AND kind = 'cdp'", [$phone]) === 1, 'LLDP chassis C name SW-X, CDP no chassis name PHONE-Y, the same address -> no join: a Device with the device id key (2.55) for the CDP claim');
 check(array_unique($pdo->query('SELECT outcome FROM topo_observations')->fetchAll(PDO::FETCH_COLUMN)) === ['ambiguous'] && count(edges($pdo)) === 0, '§8.5: two neighbors on one port, no link -> both claims ambiguous');
@@ -300,7 +302,7 @@ reset_all($pdo);
 add_host($pdo, 101, 'SwR', 'SwR', '10.0.0.1');
 two_rules($pdo, $R, [], [['if_index' => 1, 'rem_mgmt_ip' => '10.0.0.20', 'rem_sysname' => 'AP-7']]);
 run_ingest($dsn, $user, $password);
-$ap = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.sysname')) = 'AP-7'");
+$ap = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')." = 'AP-7'");
 two_rules($pdo, $R, [], [['if_index' => 1, 'rem_mgmt_ip' => '10.0.0.21', 'rem_sysname' => 'AP-7']], CLOCK + 100);
 run_ingest($dsn, $user, $password);
 check($ap > 0 && dev_count($pdo) === 2 && (int) scalar($pdo, 'SELECT device_id FROM topo_observations') === $ap && dev_attr($pdo, $ap, 'mgmt_ip') === '10.0.0.21', 'D (name AP-7, 10.0.0.20); the next snapshot AP-7, 10.0.0.21 -> D, no new Device');
@@ -315,7 +317,7 @@ $cdp_row = ['rem_mgmt_ip' => '10.0.0.30', 'rem_sysname' => 'Switch', 'rem_port' 
 snapshot($pdo, 1003, 101, 2, CLOCK + 10, [['if_index' => 1, 'loc_chassis' => $R] + $cdp_row]);
 snapshot($pdo, 2003, 102, 2, CLOCK + 10, [['if_index' => 1, 'loc_chassis' => 'b0:00:00:00:00:02'] + $cdp_row]);
 run_ingest($dsn, $user, $password);
-$printers = array_map('intval', $pdo->query("SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.sysname')) = 'Switch' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
+$printers = array_map('intval', $pdo->query("SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')." = 'Switch' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
 check(count($printers) === 2, 'two Devices for the same printer with the default name (one per reporter and port)');
 $reasons = static fn (int $id): array => array_values(array_unique(array_column(attrs($pdo, $id)['duplicate_candidates'] ?? [], 'reason')));
 check($reasons($printers[0]) === ['same_address', 'same_name'] && $reasons($printers[1]) === ['same_address', 'same_name'], 'same_address and same_name on both');

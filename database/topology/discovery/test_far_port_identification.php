@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
+
 /**
  * test_far_port_identification.php — topology-1-model.md §6.7.2 "Far port": the far port of a neighbor row is decided by the port id
  * subtype (interfaceName / CDP: normalized name; macAddress: Port mac; local numeric: ifIndex, else name); the LLDP port
@@ -101,12 +103,12 @@ function scalar(PDO $pdo, string $sql, array $params = []) {
 }
 
 function device_id(PDO $pdo, string $chassis): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
 	return $id === false ? null : (int) $id;
 }
 
 function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?", [$device_id, $if_index]);
 	return $id === false ? null : (int) $id;
 }
 
@@ -171,8 +173,8 @@ function nrow(string $D, int $if, array $extra): array {
 /** What R's local port $if got: [type, far port name or null, reason, outcome, observation precision]. */
 function result_of(PDO $pdo, int $if): array {
 	$stmt = $pdo->prepare("SELECT e.type, e.attrs, e.src_id, e.dst_id FROM topo_edges e JOIN topo_nodes p ON p.id IN (e.src_id, e.dst_id) AND p.type='port'".
-		" AND JSON_EXTRACT(p.attrs,'\$.if_index') = ? JOIN topo_nodes d ON d.id = p.device_id AND JSON_UNQUOTE(JSON_EXTRACT(d.attrs,'\$.chassis_id')) = 'a0:00:00:00:00:01'".
-		" WHERE JSON_EXTRACT(e.attrs,'\$.superseded_at') IS NULL");
+		" AND ".TopologyJson::number('p.attrs', '$.if_index')." = ? JOIN topo_nodes d ON d.id = p.device_id AND ".TopologyJson::text('d.attrs', '$.chassis_id')." = 'a0:00:00:00:00:01'".
+		" WHERE ".TopologyJson::missing('e.attrs', '$.superseded_at')."");
 	$stmt->execute([$if]);
 	$e = $stmt->fetch(PDO::FETCH_ASSOC);
 	if (!$e) {
@@ -194,7 +196,7 @@ function result_of(PDO $pdo, int $if): array {
 
 function pseudo_ports(PDO $pdo, string $chassis): array {
 	$out = [];
-	foreach ($pdo->query("SELECT p.attrs FROM topo_nodes p JOIN topo_nodes d ON d.id=p.device_id WHERE p.type='port' AND JSON_UNQUOTE(JSON_EXTRACT(d.attrs,'\$.chassis_id'))='{$chassis}' ORDER BY p.id")->fetchAll(PDO::FETCH_COLUMN) as $a) {
+	foreach ($pdo->query("SELECT p.attrs FROM topo_nodes p JOIN topo_nodes d ON d.id=p.device_id WHERE p.type='port' AND ".TopologyJson::text('d.attrs', '$.chassis_id')."='{$chassis}' ORDER BY p.id")->fetchAll(PDO::FETCH_COLUMN) as $a) {
 		$a = json_decode($a, true);
 		$out[] = [$a['name'], $a['if_index'], $a['pseudo'] ?? null];
 	}

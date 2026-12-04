@@ -32,6 +32,8 @@ function check(bool $condition, string $description, $detail = null): void {
 }
 
 echo "== (1) the source ==\n";
+const TESTS_BY_THE_RULE = ['test_shared_identifier.php', 'test_far_port_identification.php', 'test_ports_differ.php', 'test_port_alias.php', 'test_duplicate_candidates.php',
+	'test_scenario_catalog.php', 'test_stable_ingest.php', 'test_snapshot_ingest.php'];
 $root = realpath(__DIR__.'/../../..');
 $raw = '/JSON_EXTRACT\s*\(|JSON_UNQUOTE\s*\(|JSON_CONTAINS\s*\(|JSON_VALUE\s*\(|->>/';
 $skip_dir = ['/ui/vendor/', '/.git/', '/__pycache__/', '/database/topology/corpus/out/', '/database/topology/lab/run/', '/database/topology/lab/data/', '/database/topology/lab/reports/', '/lab/stands/'];
@@ -65,8 +67,10 @@ foreach ($files as $path) {
 	foreach ($skip_dir as $part) {
 		$skipped = $skipped || str_contains($path, $part);
 	}
-	if ($skipped || !preg_match('/\.(php|py|js|c|h|sh)$/', $name) || str_starts_with($name, 'test_') || $name === 'topology_json.inc.php' || $name === 'topology_json.py'
-			|| str_contains($path, '/lab/tests/') || str_contains($path, '/step_golden/')) {
+	// task 178 (D64 item 3): the tests whose own helper queries read the JSON of the tables follow the rule too (they were false on MySQL 8.4, report server/004), and so does lab/tests
+	$checked_test = in_array($name, TESTS_BY_THE_RULE, true) || str_contains($path, '/lab/tests/');
+	if ($skipped || !preg_match('/\.(php|py|js|c|h|sh)$/', $name) || (str_starts_with($name, 'test_') && !$checked_test) || $name === 'topology_json.inc.php' || $name === 'topology_json.py'
+			|| str_contains($path, '/step_golden/')) {
 		continue;
 	}
 	$lines = file($path, FILE_IGNORE_NEW_LINES);
@@ -81,6 +85,9 @@ foreach ($files as $path) {
 	}
 }
 check($read > 40, "{$read} source files of the topology code read");
+$read_tests = array_filter($files, static fn (string $path): bool => in_array(basename($path), TESTS_BY_THE_RULE, true) || (str_contains($path, '/lab/tests/') && str_ends_with($path, '.py')));
+check(count(array_filter($read_tests, static fn (string $path): bool => in_array(basename($path), TESTS_BY_THE_RULE, true))) === count(TESTS_BY_THE_RULE),
+	'the eight tests whose helpers read the JSON of the tables are read (task 178)', array_map('basename', $read_tests));
 check($found === [], 'no raw JSON comparison outside the helper (a place that keeps one says "json-ok: <reason>")', $found);
 check($found_like === [], 'no LIKE on the text of a JSON column (attrs, summary, remote_attrs, rows_json) outside a place that says "json-ok: <reason>"', $found_like);
 // the pattern itself: it finds the forms that the code has had (a fixture of the test, not of the sources)

@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
+
 
 /**
  * test_stable_ingest.php — task 038, topology-1-model.md 2.29: §6.7.1 "A key never makes a second Device", "Source priority of attributes",
@@ -96,12 +98,12 @@ function scalar(PDO $pdo, string $sql, array $params = []) {
 }
 
 function device_id(PDO $pdo, string $chassis): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
 	return $id === false ? null : (int) $id;
 }
 
 function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?", [$device_id, $if_index]);
 	return $id === false ? null : (int) $id;
 }
 
@@ -301,7 +303,7 @@ check(fingerprint($pdo) === $fp, 'a rerun changes nothing');
 echo "\n=== 3: same-port join (model §6.7.1, §6.5) ===\n";
 $obs_outcomes = static fn (): array => $pdo->query('SELECT outcome FROM topo_observations ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
 $phys = static fn (): int => (int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type IN ('physical_link','device_link')");
-$non_reporter_devices = static fn (): int => (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND represented_by_node_id IS NULL AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.chassis_id')) <> 'a0:00:00:00:00:01'");
+$non_reporter_devices = static fn (): int => (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND represented_by_node_id IS NULL AND ".TopologyJson::text('attrs', '$.chassis_id')." <> 'a0:00:00:00:00:01'");
 $lldp_local = nrow(1, 'lldp', ['rem_chassis' => 'PC-7', 'rem_chassis_type' => 'local', 'rem_sysname' => '']);
 $cdp_name = nrow(1, 'cdp', ['rem_sysname' => 'PC-7']);
 
@@ -324,7 +326,7 @@ reporter($pdo, [$lldp_local, nrow(1, 'lldp', ['rem_chassis' => 'c0:00:00:00:00:0
 $r = run_ingest($dsn, $user, $password);
 $cdp_outcome = scalar($pdo, "SELECT outcome FROM topo_observations WHERE remote_key = 'sysname:PC-7'");
 check($cdp_outcome === 'ambiguous' && $non_reporter_devices() === 3, 'two claims with a chassis on the port (chassis id PC-7, MAC with sysname PC-7) -> the CDP claim has a Device of its own, all three claims are ambiguous');
-check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND JSON_EXTRACT(attrs,'\$.scope_ports') IS NOT NULL") === 0
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device' AND ".TopologyJson::exists('attrs', '$.scope_ports')."") === 0
 	&& (int) scalar($pdo, "SELECT COUNT(*) FROM topo_identity_keys WHERE kind = 'cdp'") === 1, 'the Device of the CDP claim has the device id key (2.55) and no scope_ports');
 $r = run_ingest($dsn, $user, $password);
 check($non_reporter_devices() === 3 && $r['summary']['devices_created'] === 0, 'and a rerun creates nothing');
@@ -386,9 +388,9 @@ reporter($pdo, [nrow(1, 'lldp', ['rem_chassis' => $X, 'rem_chassis_type' => 'mac
 run_ingest($dsn, $user, $password);
 snapshot($pdo, 1003, 101, 2, CLOCK + 20, [nrow(1, 'cdp', ['rem_sysname' => 'Switch'])]);
 run_ingest($dsn, $user, $password);
-$rdev = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.chassis_id')) = 'a0:00:00:00:00:01'");
+$rdev = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = 'a0:00:00:00:00:01'");
 $port1 = port_id($pdo, $rdev, 1);
-$ydev = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.sysname')) = 'Switch'");
+$ydev = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')." = 'Switch'");
 check(attrs($pdo, $ydev)['scope_ports'] === [$port1] && (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_identity_keys WHERE device_id = ?', [$ydev]) === 0,
 	"a Device made for a claim without a chassis has scope_ports = [the reporter's port ({$port1})] and no key row");
 $before = counts($pdo);
@@ -423,7 +425,7 @@ $put = static function (string $sysname, ?string $ip, array $keys) use ($pdo): i
 	return $id;
 };
 run_ingest($dsn, $user, $password);
-$rdev = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.chassis_id')) = 'a0:00:00:00:00:01'");
+$rdev = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = 'a0:00:00:00:00:01'");
 $port3 = port_id($pdo, $rdev, 3);
 $port4 = port_id($pdo, $rdev, 4);
 $d_sys = $put('OldSys', '10.3.3.3', ['sysname:'.$port3.':OldSys' => 'sysname', 'ip:server:10.3.3.3' => 'ip']);          // scope_port from the sysname key

@@ -112,12 +112,12 @@ function scalar(PDO $pdo, string $sql, array $params = []) {
 }
 
 function device_id(PDO $pdo, string $chassis): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
 	return $id === false ? null : (int) $id;
 }
 
 function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?", [$device_id, $if_index]);
 	return $id === false ? null : (int) $id;
 }
 
@@ -358,7 +358,7 @@ function add_port(PDO $pdo, int $device, int $if, string $name, bool $pseudo): i
 reset_all($pdo);
 setup_r($pdo, $R);
 run_ingest($dsn, $user, $password);
-$rp = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='port' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.name'))='Gi0/1'");
+$rp = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='port' AND ".TopologyJson::text('attrs', '$.name')."='Gi0/1'");
 $A = device($pdo, $X, null, 'N');
 $B = device($pdo, null, $IP, 'N');
 $Z = device($pdo, 'c0:00:00:00:00:0c', null, 'Z');
@@ -461,11 +461,11 @@ check(keys_of($pdo, $S)['chassis:mac:'.$X] === 1 && keys_of($pdo, $S)['chassis:m
 	'keys: the chassis key of X is replaced, the one of Y is not');
 run_ingest($dsn, $user, $password);
 check(dev_count($pdo) === 2 && count(array_filter(candidates($pdo, $S))) === 0, 'after the next ingest: C\'s link is on S, no candidate');
-$s_link = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND JSON_EXTRACT(attrs,'\$.superseded_at') IS NULL");
+$s_link = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND ".TopologyJson::missing('attrs', '$.superseded_at')."");
 check($s_link === 1, 'one active link between R and S');
 snapshot($pdo, 1002, 101, 2, CLOCK + 200, [nbr_row($R, 'S', $X, null)]);               // a stale neighbor row with the old chassis
 run_ingest($dsn, $user, $password);
-check(dev_count($pdo) === 2 && (int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND JSON_EXTRACT(attrs,'\$.superseded_at') IS NULL") === 1,
+check(dev_count($pdo) === 2 && (int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND ".TopologyJson::missing('attrs', '$.superseded_at')."") === 1,
 	'a stale row with chassis X finds S (replaced_chassis): no new Device');
 $fp = fingerprint($pdo);
 for ($i = 0; $i < 5; $i++) {
@@ -543,7 +543,7 @@ function group_setup(PDO $pdo, string $X, string $IP): array {
 	return [$A, $B, $C];
 }
 function group_state(PDO $pdo, int $kept): array {
-	$names = $pdo->query("SELECT JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.name')) FROM topo_nodes WHERE type = 'port' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
+	$names = $pdo->query("SELECT ".TopologyJson::text('attrs', '$.name')." FROM topo_nodes WHERE type = 'port' ORDER BY 1")->fetchAll(PDO::FETCH_COLUMN);
 	$attrs = dev_attrs($pdo, $kept);
 	unset($attrs['last_seen']);
 	return ['devices' => dev_count($pdo), 'attrs' => $attrs, 'keys' => keys_of($pdo, $kept), 'ports' => $names];
@@ -739,7 +739,7 @@ check($dx !== null && $dy !== null && !empty(candidates($pdo, $dy)), 'setup: two
 CTopologyPrototype::dismissDuplicate((string) $dx, (string) $dy, 'Admin');          // an entry in duplicate_dismissed of the other Device
 $ports_of_dx = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type = 'port' AND device_id = ?", [$dx]);
 $mlink_port = add_port($pdo, $dy, 7, 'eth7', false);
-$rport7 = add_port($pdo, (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.chassis_id')) = ?", [$R]), 9, 'Gi0/9', false);
+$rport7 = add_port($pdo, (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$R]), 9, 'Gi0/9', false);
 $pdo->prepare("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES ('physical_link', ?, ?, ?, 1)")->execute([$mlink_port, $rport7,
 	json_encode(['discovered_via' => 'manual', 'shadow_ack' => [['device_id' => $dx, 'remote_key' => 'k', 'at' => 1, 'by' => 'Admin'], ['device_id' => 999, 'remote_key' => 'k2', 'at' => 1, 'by' => 'Admin']]])]);
 $manual_edge = (int) $pdo->lastInsertId();
@@ -843,7 +843,7 @@ snapshot($pdo, 1003, 101, 2, CLOCK + 50, [['if_index' => 1, 'rem_sysname' => $MK
 run_ingest($dsn, $user, $password);
 $dm = device_id($pdo, $MK);
 $dl = device_id($pdo, 'MikroTik');
-$dt = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND id NOT IN (".(int) $dm.','.(int) $dl.") AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.sysname')) = 'MikroTik'");
+$dt = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND id NOT IN (".(int) $dm.','.(int) $dl.") AND ".TopologyJson::text('attrs', '$.sysname')." = 'MikroTik'");
 check($dm !== null && $dl !== null && $dt > 0 && dev_count($pdo) === 4, 'LLDP local, LLDP MAC M, CDP id M, CDP text id MikroTik -> three Devices (the local one, M, and the Device of the text claim) and the reporter');
 check(dev_attrs($pdo, $dt)['chassis_id'] === null && isset(dev_attrs($pdo, $dt)['scope_ports']), 'the text CDP claim (MikroTik is a default name, 0.16: no key) matches two LLDP claims that are two Devices: no guess, a Device of the port');
 $group = static fn (int $id): array => array_values(array_map(static fn (array $c): int => (int) $c['device_id'], array_filter(candidates($pdo, $id), static fn (array $c): bool => $c['reason'] === 'same_address')));
@@ -901,7 +901,7 @@ snapshot($pdo, 1001, 101, 1, CLOCK, [['if_index' => 1, 'name' => 'Gi0/1', 'loc_c
 $ap = static fn (int $if): array => ['if_index' => $if, 'rem_sysname' => 'Switch', 'rem_mgmt_ip' => '10.0.0.20', 'rem_port' => 'eth'.($if - 1), 'rem_port_type' => 'interfaceName', 'loc_chassis' => $R, 'source' => 'cdp'];
 snapshot($pdo, 1003, 101, 2, CLOCK + 50, [$ap(1), $ap(2)]);
 run_ingest($dsn, $user, $password);
-$aps = array_map('intval', $pdo->query("SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.sysname')) = 'Switch' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
+$aps = array_map('intval', $pdo->query("SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')." = 'Switch' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
 check(count($aps) === 2 && dev_count($pdo) === 3, 'a neighbor without a chassis on two reporter ports: two Devices (a Device is searched only on the port of its claim)');
 $ports_of = static function (int $id) use ($pdo): array {
 	$a = dev_attrs($pdo, $id);

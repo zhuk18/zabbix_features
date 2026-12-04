@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
+
 /**
  * test_snapshot_ingest.php — acceptance tests for ingest.php's LLD snapshot path
  * (topology-1-model.md "Ingest", "Observations", topology-1-model.md "Acceptance criteria").
@@ -99,12 +101,12 @@ function scalar(PDO $pdo, string $sql, array $params = []) {
 }
 
 function device_id(PDO $pdo, string $chassis): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.chassis_id')) = ?", [$chassis]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = ?", [$chassis]);
 	return $id === false ? null : (int) $id;
 }
 
 function port_id(PDO $pdo, int $device_id, int $if_index): ?int {
-	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs, '\$.if_index') = ?", [$device_id, $if_index]);
+	$id = scalar($pdo, "SELECT id FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::number('attrs', '$.if_index')." = ?", [$device_id, $if_index]);
 	return $id === false ? null : (int) $id;
 }
 
@@ -153,7 +155,7 @@ check($dev_a !== null, 'reporter Device created from loc_chassis');
 $port_a1 = port_id($pdo, $dev_a, 1);
 check($port_a1 !== null && attrs($pdo, $port_a1)['pseudo'] === false,
 	'reporter-side Port exists and is confirmed although no PORTS rule ran');
-check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs,'\$.pseudo')=true", [$dev_a]) === 0,
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::isTrue('attrs', '$.pseudo')."", [$dev_a]) === 0,
 	'no unconfirmed port on the reporter\'s own side, ever');
 check(scalar($pdo, 'SELECT represented_by_matched_by FROM topo_nodes WHERE id=?', [$dev_a]) === 'reporter_self',
 	'reporter Device is represented_by its own host (reporter_self)');
@@ -199,7 +201,7 @@ check(in_array($r['code'], [0, 3], true), 'ingest with B as a reporter: '.trim($
 check(device_id($pdo, $B) === $dev_b, 'the neighbor-created Device is reused, not duplicated');
 check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE type='device'") === 2, 'still exactly two Devices');
 check(count(edges($pdo)) === 1, 'still exactly one physical_link (both sides converge on it)');
-check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE device_id=? AND type='port' AND JSON_EXTRACT(attrs,'\$.pseudo')=true", [$dev_b]) === 0,
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_nodes WHERE device_id=? AND type='port' AND ".TopologyJson::isTrue('attrs', '$.pseudo')."", [$dev_b]) === 0,
 	'the unconfirmed port was merged into the real one');
 $edge_attrs = json_decode(edges($pdo)[0]['attrs'], true);
 check(isset($edge_attrs['last_seen_src'], $edge_attrs['last_seen_dst'])
@@ -264,7 +266,7 @@ check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE itemid=10
 $link_count = count(edges($pdo));
 
 // cable moved: port 1 now sees C instead of B
-$b_edge = (int) scalar($pdo, "SELECT id FROM topo_edges WHERE (src_id=? OR dst_id=?) AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.discovered_via')) <> 'manual' ORDER BY id LIMIT 1", [$port_a1, $port_a1]);
+$b_edge = (int) scalar($pdo, "SELECT id FROM topo_edges WHERE (src_id=? OR dst_id=?) AND ".TopologyJson::text('attrs', '$.discovered_via')." <> 'manual' ORDER BY id LIMIT 1", [$port_a1, $port_a1]);
 snapshot($pdo, 1001, 101, 2, CLOCK + 400, [['if_index' => 1, 'rem_chassis' => $C, 'rem_sysname' => 'Printer1', 'rem_port' => 'eth0',
 	'rem_port_type' => 'interfaceName', 'source' => 'lldp', 'loc_chassis' => $A]]);
 run_ingest($dsn, $user, $password);
@@ -285,7 +287,7 @@ $old = json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_edges WHERE id=
 check(($old['superseded_at'] ?? null) === CLOCK + 400 && count(edges($pdo)) === $link_count + 1,
 	'B stopped reporting it: the old link is superseded (kept, at the contradiction clock) and the new one added');
 check(count($obs) === 1 && $obs[0]['outcome'] === 'applied', 'and the new neighbor is applied');
-check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND (src_id=? OR dst_id=?) AND JSON_EXTRACT(attrs,'\$.superseded_at') IS NULL", [$port_a1, $port_a1]) === 1,
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND (src_id=? OR dst_id=?) AND ".TopologyJson::missing('attrs', '$.superseded_at')."", [$port_a1, $port_a1]) === 1,
 	'port 1 has exactly one active link');
 check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE itemid=1001 AND remote_key LIKE '%b0:00:00:00:00:02'") === 0,
 	'the neighbor that disappeared from the snapshot has no observation left');
@@ -448,7 +450,7 @@ snapshot($pdo, 1003, 101, 2, CLOCK + 10, [$row(1, ['rem_port' => 'gi0/24', 'sour
 $r = run_ingest($dsn, $user, $password);
 $names = array_column($x_ports(), 'name');
 check(count($names) === 1, 'LLDP "GigabitEthernet0/24" and CDP "gi0/24": one pseudo port ('.implode(',', $names).')');
-check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND JSON_EXTRACT(attrs,'\$.superseded_at') IS NULL") === 1
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link' AND ".TopologyJson::missing('attrs', '$.superseded_at')."") === 1
 	&& (int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE outcome='applied'") === 2, 'one link, both observations applied');
 $before = fingerprint($pdo);
 run_ingest($dsn, $user, $password);
@@ -493,8 +495,8 @@ add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
 snapshot($pdo, 1001, 101, 1, CLOCK, [['if_index' => 1, 'name' => 'Gi0/1', 'loc_chassis' => 'a0:00:00:00:00:99']]);
 snapshot($pdo, 1002, 101, 2, CLOCK + 10, [['if_index' => 1, 'rem_sysname' => 'only-a-name', 'rem_port' => 'eth0', 'source' => 'lldp', 'loc_chassis' => 'a0:00:00:00:00:99']]);
 run_ingest($dsn, $user, $password);
-$d = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.sysname'))='only-a-name'");
-$local_port = port_id($pdo, (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs,'\$.chassis_id')) = 'a0:00:00:00:00:99'"), 1);
+$d = (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')."='only-a-name'");
+$local_port = port_id($pdo, (int) scalar($pdo, "SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.chassis_id')." = 'a0:00:00:00:00:99'"), 1);
 check($d > 0 && (attrs($pdo, $d)['scope_ports'] ?? null) === [$local_port] && !isset(attrs($pdo, $d)['matched_by']), 'created for a name only: scope_port is the reporter\'s port, there is no matched_by (removed in 2.47)');
 $before = fingerprint($pdo);
 run_ingest($dsn, $user, $password);

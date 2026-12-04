@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
+
 /**
  * test_port_alias.php — task 119 section 1, topology-1-model.md 2.100 §3.2 / §6.6: the port alias (ifAlias) of a PORTS row is stored on the Port as the row gives it, an empty or missing
  * value clears it, it is never the port name and never used to find a local or a far port. The real ingest.php runs as a process.
@@ -135,7 +137,7 @@ function ports_snapshot(PDO $pdo, int $hostid, string $chassis, array $aliases, 
 }
 
 function port_attrs(PDO $pdo, string $device_sysname, int $if_index): ?array {
-	$stmt = $pdo->prepare("SELECT p.id, p.attrs FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id WHERE p.type = 'port' AND JSON_UNQUOTE(JSON_EXTRACT(d.attrs, '$.sysname')) = ? AND JSON_EXTRACT(p.attrs, '$.if_index') = ?");
+	$stmt = $pdo->prepare("SELECT p.id, p.attrs FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id WHERE p.type = 'port' AND ".TopologyJson::text('d.attrs', '$.sysname')." = ? AND ".TopologyJson::number('p.attrs', '$.if_index')." = ?");
 	$stmt->execute([$device_sysname, $if_index]);
 	$row = $stmt->fetch(PDO::FETCH_ASSOC);
 	return $row ? ['id' => (int) $row['id']] + json_decode($row['attrs'], true) : null;
