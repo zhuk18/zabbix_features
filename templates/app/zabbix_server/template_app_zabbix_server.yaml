@@ -14607,6 +14607,17 @@ zabbix_export:
               newvalue: 'Off'
             - value: '1'
               newvalue: 'On'
+        - uuid: ac9b3c8be8404291a0411b2e0c416836
+          name: 'Topology run status'
+          mappings:
+            - value: '0'
+              newvalue: Idle
+            - value: '1'
+              newvalue: Running
+            - value: '2'
+              newvalue: Done
+            - value: '3'
+              newvalue: Error
         - uuid: 97bbea700550483bbd8405b4dd9d8005
           name: 'Value cache operating mode'
           mappings:
@@ -22579,17 +22590,6 @@ zabbix_export:
               newvalue: Normal
             - value: '1'
               newvalue: 'Low memory'
-        - uuid: ac9b3c8be8404291a0411b2e0c416836
-          name: 'Topology run status'
-          mappings:
-            - value: '0'
-              newvalue: Idle
-            - value: '1'
-              newvalue: Running
-            - value: '2'
-              newvalue: Done
-            - value: '3'
-              newvalue: Error
         - uuid: c2fbdc79f9614caf99aa266087a7317d
           name: 'Zabbix server check'
           mappings:
