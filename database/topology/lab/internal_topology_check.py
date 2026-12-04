@@ -173,7 +173,8 @@ try:
                 break
             time.sleep(10)
         check(not waited, 'all topology rules disabled: no timer request for two periods (%d s watched)' % (time.time() - start), waited)
-        one = sorted(saved_rows)[0]
+        # a rule of a monitored host (task 176: the smallest itemid is a rule of the template Topology by SNMP, whose host is a template: enabling it makes no topology rule on a monitored host)
+        one = sql("select min(i.itemid) from items i join hosts h on h.hostid = i.hostid where i.topology_type <> 0 and i.flags = 1 and h.status = 0")[0][0]
         sqlx("update items set status = 0 where itemid = %s" % one)
         time.sleep(70)
         got = None
