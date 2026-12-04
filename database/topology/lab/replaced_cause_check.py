@@ -47,8 +47,10 @@ def host_of(name):
     return sql("select hostid from hosts where host = '%s'" % name)[0][0]
 
 
-old = sql("select d.id from topo_nodes d where d.type = 'device' and " + W.tj.text('d.attrs', '$.sysname') + " = 'NA12501003431'")
-check(len(old) == 1, 'R1 has the old NA12501003431 (R1 step 3)', old)
+# R1 has two Devices named NA12501003431 (step 3: the access point was replaced by another one with the same name): the old one is the one without an active link
+old = sql("select d.id from topo_nodes d where d.type = 'device' and " + W.tj.text('d.attrs', '$.sysname') + " = 'NA12501003431' and not exists (select 1 from topo_edges e join topo_nodes p "
+          "on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and e.type = 'physical_link' and " + W.tj.missing('e.attrs', '$.superseded_at') + ")")
+check(len(old) == 1, 'R1 has the old NA12501003431 (R1 step 3: the one without an active link)', old)
 superseded = sql("select e.id from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = %s and e.type = 'physical_link' and " % old[0][0] +
                  W.tj.exists('e.attrs', '$.superseded_at'))[0][0]
 sw15, sw20 = host_of('SW15-10-POE-6000-24G'), host_of('SW20-07-ACC-2530-48G')
