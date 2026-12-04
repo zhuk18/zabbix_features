@@ -96,14 +96,19 @@ try:
     clear()
     check(send(now + 20, row_json('runreq-a')), 'the same rows, a later clock, are sent')
     time.sleep(12)
-    check(request_row()['at'] == 0, 'no request: the same rows_hash only moves the clock', request_row())
+    # task 176: with TopologyRunPeriod=300 a tick of the timer can fall in this section and make a `timer` request: only a `data` request would come from the rows
+    check(request_row()['reason'] != 'data', 'no `data` request: the same rows_hash only moves the clock', request_row())
 
     print('=== 3. other rows: `data` again ===')
-    check(send(now + 40, row_json('runreq-b')), 'other rows are sent')
-    row = wait_request('data')
+    for attempt, (clock, name) in enumerate(((now + 40, 'runreq-b'), (now + 50, 'runreq-b2'))):
+        clear()
+        check(send(clock, row_json(name)), 'other rows are sent' + (' (again: a tick of the timer masked the first)' if attempt else ''))
+        row = wait_request('data')
+        if row['reason'] != 'timer':      # a `timer` request is stronger than `data` and hides it: try once more
+            break
     check(row['at'] > 0 and row['reason'] == 'data', 'the request is set with the reason `data`', row)
     first_at = row['at']
-    check(send(now + 60, row_json('runreq-c')), 'more other rows are sent while the request waits')
+    check(send(now + 70, row_json('runreq-c')), 'more other rows are sent while the request waits')
     time.sleep(8)
     check(request_row()['at'] == first_at, 'one request at a time: its time stays (many changed snapshots give one request)', request_row())
 

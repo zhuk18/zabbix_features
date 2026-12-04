@@ -35,9 +35,11 @@ def sql(statement):
 
 
 def normal(fingerprint):
-    """What a run can't make equal on two sides: the random key of a manual Device (`manual:<32 hex>`, model §9.7) and the time of a dismissal (`at` in duplicate_dismissed)."""
+    """What a run can't make equal on two sides: the random key of a manual Device (`manual:<32 hex>`, model §9.7), the time of a dismissal (`at` in duplicate_dismissed) and the user."""
     for section in ('devices', 'ports', 'edges', 'observations'):
-        fingerprint[section] = sorted(re.sub(r'"at": \d+', '"at": true', re.sub(r'manual:[0-9a-f]{32}', 'manual:*', str(x))) for x in fingerprint[section])
+        # task 176: the user too (created_by, updated_by, the `by` of a dismissal): the page runs as ZBX_UI_USER and the API as the user of ZBX_TOKEN, which can be two users
+        fingerprint[section] = sorted(re.sub(r'"(created_by|updated_by|by)": "[^"]*"', r'"\1": "*"', re.sub(r'"at": \d+', '"at": true', re.sub(r'manual:[0-9a-f]{32}', 'manual:*', str(x))))
+                                      for x in fingerprint[section])
     return fingerprint
 
 
@@ -62,7 +64,17 @@ def manual(name):
 
 DELETE = sql("select d.id from topo_nodes d where d.type = 'device' and d.represented_by_node_id is null and " +
              "not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and " + W.tj.text('e.attrs', '$.discovered_via') + " = 'manual') order by d.id limit 1")[0][0]
-KEEP, REMOVE, OTHER = '152691', '152692', '152735'
+# the MikroTik Devices of R1 (task 176: the ids changed with every `--reset`; the check had them fixed): two with the same address (merge), and a third one (not the same device)
+mikrotik = sql("select id, coalesce(" + W.tj.text('attrs', '$.mgmt_ip') + ", '') from topo_nodes where type = 'device' and " + W.tj.text('attrs', '$.sysname') + " = 'MikroTik' order by id")
+by_ip = {}
+for device_id, ip in mikrotik:
+    by_ip.setdefault(ip, []).append(device_id)
+pair = next((ids for ip, ids in by_ip.items() if ip != '' and len(ids) >= 2), None)
+if pair is None or len(mikrotik) < 3:
+    print('R1 has no two MikroTik Devices with the same address and a third one: %s' % mikrotik)
+    sys.exit(2)
+KEEP, REMOVE = pair[0], pair[1]
+OTHER = next(device_id for device_id, _ in mikrotik if device_id not in (KEEP, REMOVE))
 names = {r[0]: r[1] for r in sql("select id, json_unquote(json_extract(attrs, '$.sysname')) from topo_nodes where id in (%s, %s, %s)" % (KEEP, REMOVE, OTHER))}
 print('Devices of the check: delete %s; merge and dismiss %s (%s)' % (DELETE, ', '.join((KEEP, REMOVE, OTHER)), ', '.join(sorted(set(names.values())))))
 
