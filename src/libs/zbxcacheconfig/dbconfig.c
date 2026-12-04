@@ -8888,6 +8888,7 @@ int	zbx_init_configuration_cache(zbx_get_program_type_f get_program_type, zbx_ge
 	config->proxy_failover_delay = ZBX_PG_DEFAULT_FAILOVER_DELAY;
 	config->proxy_lastonline = 0;
 	config->sync_status = 0;
+	memset(&config->topology_run, 0, sizeof(config->topology_run));
 
 	zbx_dbsync_env_init(config);
 
@@ -14192,13 +14193,6 @@ unlock:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: get number of enabled internal actions                            *
- *                                                                            *
- * Return value: number of enabled internal actions                           *
- *                                                                            *
- ******************************************************************************/
-/******************************************************************************
- *                                                                            *
  * Purpose: tells whether an enabled host has an enabled topology rule        *
  *                                                                            *
  * Return value: SUCCEED - there is one; FAIL - there is none                 *
@@ -14241,6 +14235,49 @@ int	zbx_dc_topology_rules_enabled(void)
 	return ret;
 }
 
+/******************************************************************************
+ *                                                                            *
+ * Purpose: keeps the copy of the topology run row                            *
+ *                                                                            *
+ * Parameters: run - [IN] the row as timer #1 read it                         *
+ *                                                                            *
+ * Comments: model 2.160 section 6.1 (D60 item 2): timer #1 reads the row     *
+ *           every 5 seconds over its own database connection and keeps the   *
+ *           copy in the configuration cache, under the write lock of the     *
+ *           cache for the time of a copy of a small structure (no            *
+ *           allocation, no database). The item zabbix[topology,<mode>]       *
+ *           reads the copy.                                                  *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_dc_topology_run_set(const zbx_dc_topology_run_t *run)
+{
+	WRLOCK_CACHE;
+	config->topology_run = *run;
+	UNLOCK_CACHE;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: reads the copy of the topology run row                            *
+ *                                                                            *
+ * Parameters: run - [OUT] the copy (state ZBX_DC_TOPO_RUN_UNKNOWN before     *
+ *                         timer #1 read the row for the first time)          *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_dc_topology_run_get(zbx_dc_topology_run_t *run)
+{
+	RDLOCK_CACHE;
+	*run = config->topology_run;
+	UNLOCK_CACHE;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: get number of enabled internal actions                            *
+ *                                                                            *
+ * Return value: number of enabled internal actions                           *
+ *                                                                            *
+ ******************************************************************************/
 unsigned int	zbx_dc_get_internal_action_count(void)
 {
 	unsigned int count;

@@ -736,7 +736,8 @@ static int	update_host_maintenances(void)
 ZBX_THREAD_ENTRY(timer_thread, args)
 {
 #define ZBX_MAINTENANCE_TIMER_DELAY	SEC_PER_MIN
-	time_t			schedule_time = 0, update_time = 0, topology_request_time;
+#define ZBX_TOPOLOGY_RUN_READ_DELAY	5
+	time_t			schedule_time = 0, update_time = 0, topology_request_time, topology_read_time = 0;
 	char			*info = NULL;
 	size_t			info_alloc = 0, info_offset = 0;
 	const zbx_thread_info_t	*thread_info = &((zbx_thread_args_t *)args)->info;
@@ -781,6 +782,14 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 				/* the configuration cache: one pass over its items once a period, no database query) */
 				if (SUCCEED == zbx_dc_topology_rules_enabled())
 					zbx_topology_run_request("timer");
+			}
+
+			/* model 2.160 section 6.1 (D60 item 2): the copy of the run row in the configuration cache, */
+			/* for the internal item zabbix[topology,<mode>], every 5 seconds over this connection        */
+			if (ZBX_TOPOLOGY_RUN_READ_DELAY <= sec - (double)topology_read_time)
+			{
+				topology_read_time = (time_t)sec;
+				zbx_topology_run_read();
 			}
 
 			if (ZBX_MAINTENANCE_TIMER_DELAY <= sec - (double)schedule_time)
@@ -872,4 +881,5 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 	while (1)
 		zbx_sleep(SEC_PER_MIN);
 #undef ZBX_MAINTENANCE_TIMER_DELAY
+#undef ZBX_TOPOLOGY_RUN_READ_DELAY
 }

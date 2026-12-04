@@ -1203,6 +1203,31 @@ void	zbx_proxy_group_discovery_get(char **data);
 int	zbx_proxy_proxy_list_discovery_get(const zbx_vector_uint64_t *proxyids, char **data, char **error);
 
 int		zbx_dc_topology_rules_enabled(void);
+
+/* the copy of the topology run row that timer #1 keeps every 5 seconds (model 2.160 section 6.1, D60 item 2) */
+#define ZBX_DC_TOPO_RUN_UNKNOWN		0	/* not read yet */
+#define ZBX_DC_TOPO_RUN_READ		1	/* the row as read at clock */
+#define ZBX_DC_TOPO_RUN_NO_ROW		2	/* the table or its row is not there */
+
+#define ZBX_DC_TOPO_STATUS_IDLE		0
+#define ZBX_DC_TOPO_STATUS_RUNNING	1
+#define ZBX_DC_TOPO_STATUS_DONE		2
+#define ZBX_DC_TOPO_STATUS_ERROR	3
+
+typedef struct
+{
+	unsigned char	state;			/* ZBX_DC_TOPO_RUN_* */
+	unsigned char	status;			/* ZBX_DC_TOPO_STATUS_*, as stored (the heartbeat rule is applied at the check) */
+	int		clock;			/* when timer #1 read the row */
+	int		heartbeat;
+	int		requested_at;
+	int		finished_at;
+	int		executor_seen_at;
+}
+zbx_dc_topology_run_t;
+
+void	zbx_dc_topology_run_set(const zbx_dc_topology_run_t *run);
+void	zbx_dc_topology_run_get(zbx_dc_topology_run_t *run);
 unsigned int	zbx_dc_get_internal_action_count(void);
 unsigned int	zbx_dc_get_auto_registration_action_count(void);
 

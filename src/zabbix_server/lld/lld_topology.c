@@ -15,6 +15,7 @@
 #include "lld.h"
 
 #include "zbxcommon.h"
+#include "zbxcacheconfig.h"
 #include "zbxcrypto.h"
 #include "zbxdb.h"
 #include "zbxdbhigh.h"
@@ -398,30 +399,80 @@ void	zbx_topology_run_request(const char *reason)
 
 /******************************************************************************
  *                                                                            *
- * Purpose: reads the run row for the internal item zabbix[topology,<mode>]   *
+ * Purpose: reads the run row into the copy of the configuration cache        *
+ *                                                                            *
+ * Comments: Model 2.160 section 6.1 "Internal item" (D60 item 2): timer #1   *
+ *           calls it every 5 seconds over its own database connection; the   *
+ *           item zabbix[topology,<mode>] reads the copy and opens no         *
+ *           connection. One row by primary key.                              *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_topology_run_read(void)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_dc_topology_run_t	run;
+
+	zbx_dc_topology_run_get(&run);
+	run.clock = (int)time(NULL);
+
+	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,executor_seen_at"
+			" from topo_run where id=1")))
+	{
+		run.state = ZBX_DC_TOPO_RUN_NO_ROW;
+		goto out;
+	}
+
+	if (NULL == (row = zbx_db_fetch(result)))
+	{
+		zbx_db_free_result(result);
+		run.state = ZBX_DC_TOPO_RUN_NO_ROW;
+		goto out;
+	}
+
+	if (0 == strcmp(row[0], "running"))
+		run.status = ZBX_DC_TOPO_STATUS_RUNNING;
+	else if (0 == strcmp(row[0], "done"))
+		run.status = ZBX_DC_TOPO_STATUS_DONE;
+	else if (0 == strcmp(row[0], "error"))
+		run.status = ZBX_DC_TOPO_STATUS_ERROR;
+	else
+		run.status = ZBX_DC_TOPO_STATUS_IDLE;
+
+	run.heartbeat = atoi(row[1]);
+	run.requested_at = atoi(row[2]);
+	run.finished_at = atoi(row[3]);
+	run.executor_seen_at = atoi(row[4]);
+
+	zbx_db_free_result(result);
+	run.state = ZBX_DC_TOPO_RUN_READ;
+out:
+	zbx_dc_topology_run_set(&run);
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: the value of the internal item zabbix[topology,<mode>]            *
  *                                                                            *
  * Parameters: mode  - [IN] request_wait (default, empty), status, lastrun,   *
  *                          executor_lastaccess                               *
  *             value - [OUT] the value                                        *
  *             error - [OUT] the message when the item is not supported       *
  *                                                                            *
- * Comments: Model 2.155 section 6.1 "Internal item" (D55, FR-C O-18). The    *
- *           row is read at each check of the item (one row by primary key,   *
- *           once a minute for each of the four items): nothing is kept by    *
- *           timer #1, so the value is the state of the row at the time of    *
- *           the check, whichever process wrote it. status: 0 idle, 1         *
- *           running, 2 done, 3 error; a running row whose heartbeat is older *
- *           than the lock timeout (120 s) is an error, as the run summary of *
- *           the frontend says.                                               *
+ * Comments: Model 2.160 section 6.1 "Internal item" (D55, D60): read         *
+ *           from the copy of the run row that timer #1 keeps in the          *
+ *           configuration cache (zbx_topology_run_read()); no database       *
+ *           connection. request_wait is computed now from the copied         *
+ *           requested_at. status: 0 idle, 1 running, 2 done, 3 error; a      *
+ *           running row whose heartbeat is older than the lock timeout (120  *
+ *           s) is an error, as the run summary of the frontend says.         *
  *                                                                            *
  ******************************************************************************/
 int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 {
 #define ZBX_TOPO_RUN_LOCK_TIMEOUT	120
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-	zbx_dbconn_t	*db;
-	int		ret = FAIL, now = (int)time(NULL);
+	zbx_dc_topology_run_t	run;
+	int			now = (int)time(NULL);
 
 	if ('\0' != *mode && 0 != strcmp(mode, "request_wait") && 0 != strcmp(mode, "status") &&
 			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess"))
@@ -430,62 +481,38 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 		return FAIL;
 	}
 
-	/* the internal poller has no database connection of its own: one short connection for each check */
-	db = zbx_dbconn_create();
+	zbx_dc_topology_run_get(&run);
 
-	if (ZBX_DB_OK != zbx_dbconn_open(db))
+	if (ZBX_DC_TOPO_RUN_UNKNOWN == run.state)
 	{
-		zbx_dbconn_free(db);
-		*error = zbx_strdup(NULL, "Cannot connect to the database to read the topology run state.");
+		*error = zbx_strdup(NULL, "The topology run state is not read yet.");
 		return FAIL;
 	}
 
-	result = zbx_dbconn_select(db, "select status,heartbeat,requested_at,finished_at,executor_seen_at from topo_run where id=1");
-
-	if (NULL == result)
+	if (ZBX_DC_TOPO_RUN_NO_ROW == run.state)
 	{
-		zbx_dbconn_close(db);
-		zbx_dbconn_free(db);
-		*error = zbx_strdup(NULL, "Cannot read the topology run state: is the table topo_run there?");
+		*error = zbx_strdup(NULL, "Cannot read the topology run state: is the table topo_run there, with its row?");
 		return FAIL;
-	}
-
-	if (NULL == (row = zbx_db_fetch(result)))
-	{
-		*error = zbx_strdup(NULL, "The topology run state is not there (the table topo_run has no row).");
-		goto out;
 	}
 
 	if ('\0' == *mode || 0 == strcmp(mode, "request_wait"))
 	{
-		int	requested_at = atoi(row[2]);
-
-		*value = 0 == requested_at || requested_at > now ? 0 : (zbx_uint64_t)(now - requested_at);
+		*value = 0 == run.requested_at || run.requested_at > now ? 0 : (zbx_uint64_t)(now - run.requested_at);
 	}
 	else if (0 == strcmp(mode, "status"))
 	{
-		if (0 == strcmp(row[0], "running"))
-			*value = ZBX_TOPO_RUN_LOCK_TIMEOUT < now - atoi(row[1]) ? 3 : 1;
-		else if (0 == strcmp(row[0], "done"))
-			*value = 2;
-		else if (0 == strcmp(row[0], "error"))
-			*value = 3;
+		if (ZBX_DC_TOPO_STATUS_RUNNING == run.status && ZBX_TOPO_RUN_LOCK_TIMEOUT < now - run.heartbeat)
+			*value = ZBX_DC_TOPO_STATUS_ERROR;
 		else
-			*value = 0;
+			*value = run.status;
 	}
 	else if (0 == strcmp(mode, "lastrun"))
-		*value = (zbx_uint64_t)atoi(row[3]);
+		*value = (zbx_uint64_t)run.finished_at;
 	else
-		*value = (zbx_uint64_t)atoi(row[4]);
-
-	ret = SUCCEED;
-out:
-	zbx_db_free_result(result);
-	zbx_dbconn_close(db);
-	zbx_dbconn_free(db);
+		*value = (zbx_uint64_t)run.executor_seen_at;
 #undef ZBX_TOPO_RUN_LOCK_TIMEOUT
 
-	return ret;
+	return SUCCEED;
 }
 
 /******************************************************************************

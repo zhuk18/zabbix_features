@@ -3,6 +3,8 @@
 not supported; the two triggers fire and resolve (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
 monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, needs the server started with TopologyRunPeriod=300 and the worker stopped): with all topology rules disabled the
 timer makes no `timer` request for two periods; with one rule enabled again the next period makes a request.
+Task 176 (D59, D60; model 2.159, 2.160 §6.1): the item reads the copy of the run row that timer #1 keeps in the configuration cache every 5 seconds, and opens no database connection (part A
+counts the connections of the database while the items are checked every 5 s and the check makes no call); the copy follows the row within the 5 s of timer #1.
 Needs ZBX_TOKEN. Makes a host, items, a proxy and triggers and removes them; puts the rules and the run row back. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,7 +56,9 @@ def wait_problem(trigid, want, wait=60):
 
 
 saved_rows = {r[0]: r[1] for r in sql("select itemid, status from items where topology_type <> 0 and flags = 1")}
-saved_run = sql("select requested_at, requested_by, requested_reason, status, finished_at, executor_seen_at, owner, heartbeat from topo_run where id = 1")[0]
+saved_run = sql("select requested_at, requested_by, requested_reason, status, finished_at, executor_seen_at, owner, heartbeat, run_id from topo_run where id = 1")[0]
+# --raw: the summary as stored (the batch output of mysql escapes a backslash), restored as an SQL literal at the end
+saved_summary = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', "select coalesce(summary, 'NULL') from topo_run where id = 1"], capture_output=True, text=True, check=True).stdout.rstrip('\n')
 hostid = proxy = pxhost = None
 try:
     for h in api.call('host.get', {'output': ['hostid'], 'search': {'host': 'lab173'}, 'startSearch': True}):
@@ -96,6 +100,23 @@ try:
         sqlx("update topo_run set status = 'running', heartbeat = unix_timestamp() - 200 where id = 1")
         r = last(items['status'], want='3')
         check(r['lastvalue'] == '3', 'status running with a heartbeat older than 120 s is an error (3)', r)
+
+        print('=== the copy follows the row (D60 item 2) ===')
+        sqlx("update topo_run set status = 'done', finished_at = 1700000999 where id = 1")
+        changed = time.time()
+        r = last(items['lastrun'], want='1700000999', wait=30)
+        check(r['lastvalue'] == '1700000999' and int(r['lastclock']) - changed <= 5 + 5 + 3, 'the copy follows the row within the 5 s of timer #1 and the 5 s of the item (%.0f s)' % (int(r['lastclock']) - changed), r)
+
+        print('=== no database connection at the check (D60 item 2) ===')
+        def connections():
+            return int(sql("show global status like 'Connections'")[0][1])
+        time.sleep(5)
+        c0, t0 = connections(), time.time()
+        time.sleep(60)
+        c1 = connections()
+        checks = 5 * int((time.time() - t0) / 5)
+        # each check of task 173 opened one connection: about 60 in a minute for these five items; the frontend, the API and this check also connect (one connection each mysql command)
+        check(c1 - c0 < checks / 2, '%d connections of the database in %.0f s while the five items were checked about %d times (task 173: one connection for each check)' % (c1 - c0, time.time() - t0, checks), [c0, c1])
 
         print('=== the triggers ===')
         sqlx("update topo_run set status = 'done', heartbeat = 0, requested_at = unix_timestamp() - 700 where id = 1")
@@ -149,7 +170,8 @@ try:
         check(got is not None and got[1] == 'timer', 'one rule enabled again: the next period makes a timer request', got)
 finally:
     sqlx("update items set status = 0 where itemid in (%s)" % ','.join(k for k, v in saved_rows.items() if v == '0')) if saved_rows else None
-    sqlx("update topo_run set requested_at = %s, requested_by = '%s', requested_reason = '%s', status = '%s', finished_at = %s, executor_seen_at = %s, owner = '%s', heartbeat = %s where id = 1" % tuple(('' if v == 'NULL' else v) for v in saved_run))
+    sqlx("update topo_run set requested_at = %s, requested_by = '%s', requested_reason = '%s', status = '%s', finished_at = %s, executor_seen_at = %s, owner = '%s', heartbeat = %s, run_id = '%s' where id = 1" % tuple(('' if v == 'NULL' else v) for v in saved_run))
+    sqlx("update topo_run set summary = %s where id = 1" % ('NULL' if saved_summary == 'NULL' else "'" + saved_summary.replace('\\', '\\\\').replace("'", "\\'") + "'"))
     for h in (pxhost, hostid):
         if h:
             api.try_call('host.delete', [h])
