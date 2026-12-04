@@ -28,10 +28,53 @@ static int	DBpatch_8000000(void)
 	return SUCCEED;
 }
 
+/* task 176 part 5 (D60 item 4): a database at 8000000 (8.0, made by its schema or upgraded to it) never ran the topology patches 7050210 to */
+/* 7050216, which are below 8000000: it has neither items.topology_type nor topo_lld_snapshot, so this patch failed on the table and the  */
+/* configuration sync of the server and of the proxy (dbsync.c reads items.topology_type) had no column. They are made here, as those      */
+/* patches make them, when they are not there; a database that ran them is unchanged.                                                      */
+static int	DBpatch_topology_base(void)
+{
+	const zbx_db_field_t	topology_type = {"topology_type", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+	const zbx_db_table_t	table =
+			{"topo_lld_snapshot", "itemid", 0,
+				{
+					{"itemid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"hostid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"topology_type", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"clock", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"rows_hash", "", NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"rows_json", "", NULL, NULL, 0, ZBX_TYPE_LONGTEXT, ZBX_NOTNULL, 0},
+					{"rows_total", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"rows_valid", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{0}
+				},
+				NULL
+			};
+	const zbx_db_field_t	fk_item = {"itemid", NULL, "items", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+	const zbx_db_field_t	fk_host = {"hostid", NULL, "hosts", "hostid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	if (SUCCEED != zbx_db_field_exists("items", "topology_type") && SUCCEED != DBadd_field("items", &topology_type))
+		return FAIL;
+
+	if (SUCCEED == zbx_db_table_exists("topo_lld_snapshot"))
+		return SUCCEED;
+
+	if (SUCCEED != DBcreate_table(&table) || SUCCEED != DBadd_foreign_key("topo_lld_snapshot", 1, &fk_item) ||
+			SUCCEED != DBadd_foreign_key("topo_lld_snapshot", 2, &fk_host))
+	{
+		return FAIL;
+	}
+
+	return DBcreate_index("topo_lld_snapshot", "topo_lld_snapshot_1", "hostid", 0);
+}
+
 /* topology model 2.104 (FR-B D-19, D-20; FR-C V-18 part 3): the time and the reason of the latest value that a rule's snapshot did not use because of its time */
 static int	DBpatch_8000001(void)
 {
 	const zbx_db_field_t	field = {"ignored_clock", NULL, NULL, NULL, 0, ZBX_TYPE_INT, 0, 0};
+
+	if (SUCCEED != DBpatch_topology_base())
+		return FAIL;
 
 	return DBadd_field("topo_lld_snapshot", &field);
 }
