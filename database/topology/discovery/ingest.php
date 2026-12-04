@@ -302,8 +302,11 @@ $owner_token = (gethostname() ?: 'host').':'.getmypid().':'.INGEST_RUN_ID;
 $run_started_by = (!$zabbix_host_filter && ($requester = TopologyRunRow::requestedBy($lock_pdo)) !== '') ? $requester : INGEST_STARTED_BY;
 // A run scoped with --zabbix-host (an ad-hoc scoping for the lab and the tests; release 1 has no partial run, task 158) only holds the lock: it is not the last run of the page, so it does not touch the status, the start, `started_by` or the summary of the run row.
 $lock_at = microtime(true);
+// one start time for the run row (the lock writes started_at), the status file and the audit record of the run (task 176: two calls of time() could fall in two seconds, and
+// api_stage4b_check saw the start of the audit record one second after the start of topologyrun.get)
+$run_started_at = time();
 $run_started_reason = '';      // set below, from the run row, when this run took a request
-$lock_taken = TopologyRunRow::lock($lock_pdo, $owner_token, time(), $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
+$lock_taken = TopologyRunRow::lock($lock_pdo, $owner_token, $run_started_at, $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
 if ($lock_taken && !$zabbix_host_filter) {
 	$run_started_reason = (string) (TopologyRunRow::fetch($lock_pdo)['started_reason'] ?? '');      // the lock copied the reason of the request that it took (2.146)
 }
@@ -327,7 +330,6 @@ $run_owner = $owner_token;
 $last_heartbeat = time();
 // The lock is the row: it is freed by the final status of the run (write_status), or by the timeout when the process dies.
 
-$run_started_at = time();
 write_status(['status' => 'running', 'started_at' => $run_started_at, 'finished_at' => null, 'summary' => null]);
 
 // One normalization version for the installation (model §6.7.8, 2.133): a run does not start while the stored version of the keys and records is not the version of the code. A full run says so in its
