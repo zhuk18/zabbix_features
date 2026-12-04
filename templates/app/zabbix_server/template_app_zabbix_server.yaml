@@ -5311,7 +5311,7 @@ zabbix_export:
           type: INTERNAL
           key: 'zabbix[topology,devices_created]'
           delay: 1m
-          description: 'The number of Devices that the last topology run that ended created (its run summary). 0 before the first run. Put a trigger on it to be told of a large change.'
+          description: 'The number of Devices that the last topology run that ended done created (its run summary; a run that failed does not change it). 0 before the first run. Put a trigger on it to be told of a large change.'
           tags:
             - tag: component
               value: system
@@ -5320,7 +5320,7 @@ zabbix_export:
           type: INTERNAL
           key: 'zabbix[topology,links_superseded]'
           delay: 1m
-          description: 'The number of links that the last topology run that ended superseded (another link took the port, or nothing reports the link any more). 0 before the first run. Put a trigger on it to be told of a large change.'
+          description: 'The number of links that the last topology run that ended done superseded (another link took the port, or nothing reports the link any more; a run that failed does not change it). 0 before the first run. Put a trigger on it to be told of a large change.'
           tags:
             - tag: component
               value: system

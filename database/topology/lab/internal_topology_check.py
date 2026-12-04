@@ -5,7 +5,7 @@ monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, n
 timer makes no `timer` request for two periods; with one rule enabled again the next period makes a request.
 Task 176 (D59, D60; model 2.159, 2.160 §6.1): the item reads the copy of the run row that timer #1 keeps in the configuration cache every 5 seconds, and opens no database connection (part A
 counts the connections of the database while the items are checked every 5 s and the check makes no call); the modes devices_created and links_superseded give the numbers of the summary of the last
-run that ended (0 before the first, kept while a run works, the next run that ends replaces them).
+run that ended done (0 before the first; kept while a run works and after a run that failed; the next run done replaces them).
 Needs ZBX_TOKEN. Makes a host, items, a proxy and triggers and removes them; puts the rules and the run row back. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,8 +114,10 @@ try:
         r1, r2 = last(items['devices_created']), last(items['links_superseded'])
         check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'while the next run works (no summary in the row): the numbers of the run before stay', [r1, r2])
         run_row('error', 'lab176b', {'devices_created': 1, 'links_superseded': 0})
-        r1, r2 = last(items['devices_created'], want='1'), last(items['links_superseded'], want='0')
-        check(r1['lastvalue'] == '1' and r2['lastvalue'] == '0', 'a run that ended with an error: the numbers of its summary', [r1, r2])
+        r = last(items['status'], want='3')
+        time.sleep(12)
+        r1, r2 = last(items['devices_created']), last(items['links_superseded'])
+        check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'a run that ended with an error does not change them: the numbers of the last run done stay (Dima, answer 2 of report 176)', [r1, r2])
         run_row('done', 'lab176c', {'links_created': 2})
         r1, r2 = last(items['devices_created'], want='0'), last(items['links_superseded'], want='0')
         check(r1['lastvalue'] == '0' and r2['lastvalue'] == '0', 'a summary without the keys: 0', [r1, r2])

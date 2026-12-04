@@ -429,11 +429,13 @@ static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, con
  *           calls it every 5 seconds over its own database connection; the   *
  *           item zabbix[topology,<mode>] reads the copy and opens no         *
  *           connection. One row by primary key, without the summary; the     *
- *           summary is read only when a run has ended since the last read    *
- *           (status done or error with another run_id): devices_created and  *
- *           links_superseded of the last run that ended (2.159), 0 before    *
- *           the first. While a run works the row has no summary: the copy    *
- *           keeps the counters of the run before.                            *
+ *           summary is read only when a run has ended done since the last    *
+ *           read (status done with another run_id): devices_created and      *
+ *           links_superseded of the last run that ended done (2.159; Dima,   *
+ *           answer 2 of report 176), 0 before the first. A run that failed   *
+ *           does not change them (a failed stage is rolled back), nor does a *
+ *           run that works (its row has no summary); lastrun is still the    *
+ *           end of any run.                                                  *
  *                                                                            *
  ******************************************************************************/
 void	zbx_topology_run_read(void)
@@ -473,7 +475,7 @@ void	zbx_topology_run_read(void)
 	run.finished_at = atoi(row[3]);
 	run.executor_seen_at = atoi(row[4]);
 
-	if ((ZBX_DC_TOPO_STATUS_DONE == run.status || ZBX_DC_TOPO_STATUS_ERROR == run.status) &&
+	if (ZBX_DC_TOPO_STATUS_DONE == run.status &&
 			(ZBX_DC_TOPO_RUN_READ != run.state || 0 != strcmp(run.run_id, row[5])))
 	{
 		zbx_db_result_t	summary_result;
