@@ -1443,7 +1443,5 @@ out:
 	zbx_dbconn_free(coord_db);
 	zbx_free(node_id);
 
-	/* Child process entry points remain alive until the main process finishes its shutdown. */
-	while (1)
-		zbx_sleep(SEC_PER_MIN);
+	zbx_exit(EXIT_SUCCESS);
 }
