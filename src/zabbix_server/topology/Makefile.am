@@ -1,0 +1,10 @@
+## Process this file with automake to produce Makefile.in
+
+noinst_LIBRARIES = libzbx_topology.a
+
+libzbx_topology_a_SOURCES = \
+	topology_manager.c \
+	topology_manager.h
+
+libzbx_topology_a_CFLAGS = \
+	$(TLS_CFLAGS)

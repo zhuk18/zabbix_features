@@ -43,6 +43,7 @@
 #include "discovery/discovery_server.h"
 #include "autoreg/autoreg_server.h"
 #include "dbconfigworker/dbconfigworker.h"
+#include "topology/topology_manager.h"
 
 #include "zbxdiscovery.h"
 #include "zbxdiscoverer.h"
