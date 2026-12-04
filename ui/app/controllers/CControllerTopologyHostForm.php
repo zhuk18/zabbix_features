@@ -4,8 +4,8 @@
 **/
 
 /**
- * What the page needs to open the host form for a Device: the host name made valid from the system name (empty without one) and the hosts that the user can read and that already have the
- * address (the menu then offers "Associate with <host>"). The form itself is the standard host form of Data collection > Hosts; this controller only gives the values.
+ * What the page needs to open the host form for a Device: the host name made valid from the system name (empty without one) and, when an address is given, the hosts that the user can read
+ * and that already have it (the menu then offers "Associate with <host>"). The address is optional; the form itself is the standard host form of Data collection > Hosts.
  */
 class CControllerTopologyHostForm extends CController {
 	use CTopologyJsonInput;
@@ -15,7 +15,7 @@ class CControllerTopologyHostForm extends CController {
 	}
 
 	protected function checkInput(): bool {
-		return $this->validateJsonInput(['id' => 'required|id', 'address' => 'required|string']);
+		return $this->validateJsonInput(['id' => 'required|id', 'address' => 'string']);
 	}
 
 	/** Create host needs Manage topology and the rights of host.create (the form checks the groups); not for a Guest. */
@@ -30,9 +30,12 @@ class CControllerTopologyHostForm extends CController {
 		$name = trim((string) preg_replace('/[^0-9a-zA-Z_. -]/', '-', $sysname), ' -.');
 		$existing = [];
 
-		foreach (API::HostInterface()->get(['output' => ['hostid'], 'filter' => ['ip' => $this->getInput('address')], 'selectHosts' => ['hostid', 'name']]) as $interface) {
-			foreach ($interface['hosts'] as $host) {
-				$existing[$host['hostid']] = ['hostid' => (string) $host['hostid'], 'name' => (string) $host['name']];
+		$address = (string) $this->getInput('address', '');
+		if ($address !== '') {
+			foreach (API::HostInterface()->get(['output' => ['hostid'], 'filter' => ['ip' => $address], 'selectHosts' => ['hostid', 'name']]) as $interface) {
+				foreach ($interface['hosts'] as $host) {
+					$existing[$host['hostid']] = ['hostid' => (string) $host['hostid'], 'name' => (string) $host['name']];
+				}
 			}
 		}
 

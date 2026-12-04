@@ -1665,8 +1665,8 @@ const view = new class {
 		$anchor.menuPopup(sections, jQuery.Event(native_event), {position: {of: where, my: 'left top', at: 'left bottom', collision: 'fit flip'}});
 	}
 
-	// Create host (task 172; model §10.3, FR-C O-17): the standard host form of Data collection > Hosts, opened filled from the Device: the host name from the system name, an SNMP interface on the
-	// chosen address, the proxy or proxy group of the reporter of that address; groups and templates stay empty. After the save the page associates the Device with the new host (the path of
+	// Create host (task 172; model §10.3, FR-C O-17): the standard host form of Data collection > Hosts, opened filled from the Device: the host name from the system name, an SNMP interface on a
+	// chosen address when one is available, the proxy or proxy group of the reporter of that address; groups and templates stay empty. After the save the page associates the Device with the new host (the path of
 	// Associate). When a host that the user can read already has the address, the menu offers "Associate with <host>" instead. A Device with a host, also one the user can't read, has neither.
 	canCreateHost(device) {
 		return Boolean(device) && !device.represented && !device.host_hidden && <?= json_encode($data['can_create_host'] ?? false) ?>;
@@ -1685,10 +1685,7 @@ const view = new class {
 		}
 		const addresses = await this.request(`topology.addresses.get&id=${encodeURIComponent(device.id)}`);
 		const line = this.createHostLines(addresses)[0];
-		if (!line) {
-			return items;
-		}
-		const form = await this.hostForm(device, line.address);
+		const form = await this.hostForm(device, line?.address ?? '');
 		const at = items.findIndex(item => item.label === <?= json_encode(_('Delete Device')) ?>);
 		const extra = form.existing.length
 			? {label: <?= json_encode(_('Associate with %1$s')) ?>.replace('%1$s', form.existing[0].name), clickCallback: () => this.guard(() => this.associateHost(device, form.existing[0].hostid))}
@@ -1707,14 +1704,16 @@ const view = new class {
 	}
 
 	async createHost(device, line, addresses) {
-		const form = await this.hostForm(device, line.address);
-		const monitoring = line.sources[0]?.monitoring ?? {mode: 'server'};
+		const form = await this.hostForm(device, line?.address ?? '');
+		const monitoring = line?.sources[0]?.monitoring ?? {mode: 'server'};
 		const parameters = {
 			prefill: 1,      // the host form takes these values for a new host (CControllerHostEdit, `prefill`); opened from anywhere else it behaves as before
 			host: form.name,
-			monitored_by: monitoring.mode === 'proxy_group' ? '2' : (monitoring.mode === 'proxy' ? '1' : '0'),
-			interfaces: {1: {type: '2', main: '1', useip: '1', ip: line.address, dns: '', port: '161', details: {version: '2', bulk: '1', community: '{$SNMP_COMMUNITY}', max_repetitions: '10', retries: '5'}}}
+			monitored_by: monitoring.mode === 'proxy_group' ? '2' : (monitoring.mode === 'proxy' ? '1' : '0')
 		};
+		if (line) {
+			parameters.interfaces = {1: {type: '2', main: '1', useip: '1', ip: line.address, dns: '', port: '161', details: {version: '2', bulk: '1', community: '{$SNMP_COMMUNITY}', max_repetitions: '10', retries: '5'}}};
+		}
 		if (monitoring.mode === 'proxy' && monitoring.proxy) {
 			parameters.proxyid = String(monitoring.proxy.id);
 		}
@@ -2208,8 +2207,10 @@ const view = new class {
 		this.wireMenus();
 		this.wireCopyButtons();
 		this.details.querySelectorAll('.topology-create-host').forEach(button => button.addEventListener('click', () => this.guard(async () => {
-			const line = this.createHostLines(this.panel_addresses).find(candidate => candidate.address === button.dataset.address);
-			if (line && device) {
+			const line = button.dataset.address
+				? this.createHostLines(this.panel_addresses).find(candidate => candidate.address === button.dataset.address) ?? null
+				: null;
+			if (device) {
 				await this.createHost(device, line, this.panel_addresses);
 			}
 		})));
@@ -2561,9 +2562,13 @@ const view = new class {
 		</li>`;
 		}).join('');
 		const note = can_create && this.panel_device?.duplicates?.length ? `<div class="topology-create-host-note">${escape(<?= json_encode(_('This Device is a possible duplicate. Merge it first, then create the host.')) ?>)}</div>` : '';
+		const has_usable_address = this.createHostLines(data).length > 0;
+		const no_address_action = can_create && !has_usable_address
+			? `<button type="button" class="btn-alt topology-create-host">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : '';
 		return note + `<details class="topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)}</summary>` +
 			(data.addresses.length ? `<ul class="topology-address-list">${lines}</ul>`
-				: `<div class="topology-empty">${escape(<?= json_encode(_('No address reported')) ?>)}</div>`) + `</details>`;
+				: `<div class="topology-empty">${escape(<?= json_encode(_('No address reported')) ?>)} ${no_address_action}</div>`) +
+			(data.addresses.length && no_address_action ? `<div class="topology-empty">${no_address_action}</div>` : '') + `</details>`;
 	}
 
 	// The Copy controls of the Addresses section: the text goes to the clipboard (the Clipboard API where the page is a secure context, else a hidden textarea).
