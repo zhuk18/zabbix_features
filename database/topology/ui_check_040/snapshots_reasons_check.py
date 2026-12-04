@@ -111,6 +111,11 @@ try:
         if lld_filter:
             params['filter'] = lld_filter
         api('discoveryrule.create', params)
+    # task 176: the configuration cache must have the new rules before the values are sent; a run right after another one made the host of the same name again, and before the next sync
+    # zabbix_sender answered "processed: 1" for the items of the deleted host, so the new rules got no value
+    root = os.path.join(HERE, '..', '..', '..')
+    subprocess.run([os.path.join(root, 'sbin', 'zabbix_server'), '-c', os.path.join(root, 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'], capture_output=True)
+    time.sleep(5)
     for name, (_, value, _) in rules.items():
         check(send('reason.' + name, value), 'the value of the rule %s is sent' % name)
 
@@ -140,8 +145,9 @@ try:
     check((r.get('rows_total'), r.get('rows_valid')) == (2, 0), 'Reason refused: 2 rows, none valid', r)
 
     print('=== the view: one line for each reason (FR-C V-26) ===')
-    js("location.reload()")
-    P.until(js, "document.readyState === 'complete' && document.querySelectorAll('#topology-snapshot-list tbody tr').length === 4", 'the four rules of the host are listed')
+    # a mark on the old page: the wait below must see the new page, not the old one that also has the four rows (task 176: the table was read while the new page was loading)
+    js("window.__before_reload = true; location.reload()")
+    P.until(js, "!window.__before_reload && document.readyState === 'complete' && document.querySelectorAll('#topology-snapshot-list tbody tr').length === 4", 'the four rules of the host are listed')
     rows = {r['rule']: r['reasons'] for r in table(js)}
     received = f.get('rows_received', 0)
     expected = {
