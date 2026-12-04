@@ -39,6 +39,10 @@ def run_reconciliation():
 
 
 def cleanup():
+    # every host the script made is deleted first: its hosts have the sysname-made names; the ids are tracked in `made` (task 176: they were deleted after the host groups, so a group that
+    # still had one of them was not deleted and stayed)
+    for hid in made:
+        api.try_call('host.delete', [hid])
     for h in api.call('host.get', {'output': ['hostid'], 'search': {'host': PREFIX}, 'startSearch': True}):
         api.try_call('host.delete', [h['hostid']])
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
@@ -49,9 +53,6 @@ def cleanup():
         api.try_call('usergroup.delete', [g['usrgrpid']])
     for g in api.call('hostgroup.get', {'output': ['groupid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('hostgroup.delete', [g['groupid']])
-    # every host the script made is deleted: its hosts have the sysname-made names; the ids are tracked in `made`
-    for hid in made:
-        api.try_call('host.delete', [hid])
 
 
 made = []
