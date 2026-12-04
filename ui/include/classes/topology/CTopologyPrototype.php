@@ -2030,15 +2030,13 @@ class CTopologyPrototype {
 				if ($link === null) {
 					continue;
 				}
-				// the port that the two links share: the near port of the panel's link when the new link has it, else the far port (a replacement from the far end)
-				$shared = null;
-				foreach ([$ends[$row['id']]['near_port'], $ends[$row['id']]['far_port']] as $port) {
-					if ($port !== null && ((string) $link['src_id'] === $port || ($link['type'] === 'physical_link' && (string) $link['dst_id'] === $port))) {
-						$shared = $port;
-						break;
-					}
+				// a row is the link that replaced the old one on the port of the panel (§12.5): only a link that took the near port of this Device; a link that took the port at the
+				// other end (seen from the old neighbor) replaced nothing on this port, as before (the reporter is still said)
+				$shared = $ends[$row['id']]['near_port'];
+				if ($shared === null || ((string) $link['src_id'] !== $shared && !($link['type'] === 'physical_link' && (string) $link['dst_id'] === $shared))) {
+					continue;
 				}
-				$far_is_dst = $shared === null || $shared === (string) $link['src_id'];
+				$far_is_dst = $shared === (string) $link['src_id'];
 				$by_links[(string) $link['id']][(string) $row['id']] = ['edge_id' => (string) $link['id'],
 					'far_port' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['dst_id'] : $link['src_id']) : null,
 					'far_device' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['device_b'] : $link['device_a']) : (string) $link['dst_id']];
