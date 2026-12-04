@@ -2375,13 +2375,16 @@ class CTopologyPrototype {
 			}
 		}
 
-		self::claimPortsForManualLink([$src_port_id, $dst_port_id]);
+		$superseded = self::claimPortsForManualLink([$src_port_id, $dst_port_id], $userid);
 		self::upsertPhysicalLink($src_port_id, $dst_port_id, 'manual', $userid);
 
 		[$low, $high] = (int) $src_port_id < (int) $dst_port_id ? [$src_port_id, $dst_port_id] : [$dst_port_id, $src_port_id];
 
-		return (string) DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
+		$id = (string) DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
 			' AND src_id='.zbx_dbstr($low).' AND dst_id='.zbx_dbstr($high), 1))['id'];
+		self::setReplacedBy($superseded, $id);
+
+		return $id;
 	}
 
 	/**
@@ -2449,9 +2452,15 @@ class CTopologyPrototype {
 	 * once (superseded_at = now; "Accept discovery" or a later ingest can revive them with the same edge id). Nothing is
 	 * written when it rejects.
 	 *
-	 * @param string[] $port_ids
+	 * 2.159 (§9.1, D59 item 2): the cause is written with superseded_at: superseded_user = $userid (when known) here, superseded_by = the manual link by setReplacedBy()
+	 * once its id is known; no run, no reporter (an operator action).
+	 *
+	 * @param string[]    $port_ids
+	 * @param string|null $userid    the operator
+	 *
+	 * @return array  the superseded links (the rows), for setReplacedBy()
 	 */
-	private static function claimPortsForManualLink(array $port_ids): void {
+	private static function claimPortsForManualLink(array $port_ids, ?string $userid = null): array {
 		$discovered = [];
 		foreach ($port_ids as $port_id) {
 			foreach (self::getActiveLinksOnPort($port_id) as $link) {
@@ -2464,8 +2473,24 @@ class CTopologyPrototype {
 
 		$now = time();
 		foreach ($discovered as $id => $link) {
+			$attrs = CTopologyReplacement::supersede(self::attrs($link), $now, null, null, null, $userid);
+			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($id));
+			$discovered[$id]['attrs'] = json_encode($attrs);
+		}
+
+		return $discovered;
+	}
+
+	/**
+	 * superseded_by = the manual link on the links that claimPortsForManualLink() superseded for it (model §9.1, 2.159).
+	 *
+	 * @param array  $superseded  the rows that claimPortsForManualLink() gave
+	 * @param string $edge_id     the manual link
+	 */
+	private static function setReplacedBy(array $superseded, string $edge_id): void {
+		foreach ($superseded as $id => $link) {
 			$attrs = self::attrs($link);
-			$attrs['superseded_at'] = $now;
+			$attrs = CTopologyReplacement::supersede($attrs, (int) $attrs['superseded_at'], (int) $edge_id, null, null, $attrs['superseded_user'] ?? null);
 			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($id));
 		}
 	}
@@ -2508,7 +2533,7 @@ class CTopologyPrototype {
 
 		// At most one active link per port (topology-1-model.md "Port uniqueness"), both types counted: an active manual
 		// link rejects, an active discovered one is superseded.
-		self::claimPortsForManualLink([$port_id]);
+		$superseded = self::claimPortsForManualLink([$port_id], $userid);
 
 		$existing = DBfetch(DBselect('SELECT id,attrs FROM topo_edges WHERE type='.zbx_dbstr('device_link').
 			' AND src_id='.zbx_dbstr($port_id).' AND dst_id='.zbx_dbstr($device_id), 1));
@@ -2519,6 +2544,7 @@ class CTopologyPrototype {
 					'created_by' => $userid, 'created_at' => time()];
 				DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($existing['id']));
 			}
+			self::setReplacedBy($superseded, (string) $existing['id']);
 
 			return (string) $existing['id'];
 		}
@@ -2528,8 +2554,11 @@ class CTopologyPrototype {
 			zbx_dbstr(json_encode(['discovered_via' => 'manual', 'far_port_reason' => 'manual', 'last_seen' => time(),
 				'created_by' => $userid, 'created_at' => time()])).','.time().')');
 
-		return (string) DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('device_link').
+		$id = (string) DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('device_link').
 			' AND src_id='.zbx_dbstr($port_id).' AND dst_id='.zbx_dbstr($device_id), 1))['id'];
+		self::setReplacedBy($superseded, $id);
+
+		return $id;
 	}
 
 	/**
@@ -2724,7 +2753,7 @@ class CTopologyPrototype {
 					$attrs['created_by'] = $userid;
 					$attrs['created_at'] = time();
 				}
-				unset($attrs['superseded_at']);
+				$attrs = CTopologyReplacement::clear($attrs);      // 2.159: the cause goes with superseded_at
 				DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($existing['id']));
 				return;
 			}

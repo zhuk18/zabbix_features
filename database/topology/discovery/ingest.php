@@ -377,6 +377,7 @@ $now = time();
 $q_key = $pdo->getAttribute(IngestDb::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
 // the state of the run and the step modules (ingest/): what the closures shared is a property of $run
 $run = new IngestRun($pdo, $now, $q_key);
+$run->run_id = INGEST_RUN_ID;
 // The freshness threshold (§8.8), read once per run from the global macro through the one definition; a rejected value gives the default and a warning (escaped by the definition).
 try {
 	$fresh_stmt = $pdo->prepare('SELECT value FROM globalmacro WHERE macro = ?');

@@ -32,6 +32,8 @@ steps:
       - observation: {reporter: Switch1, port: Gi0/5, remote: Printer1}
         outcome: applied
       - status: {field: links_superseded, equals: 1}
+      # model §4.2, §8.4 2.159 (task 176, C-301): the cause of the replacement: the new link, the reporter Switch1 whose data replaced it, this run
+      - replaced: {link: [Switch1:Gi0/4, Printer1], by: [Switch1:Gi0/5, Printer1], reporter: Switch1, run: true}
   - id: 2
     note: Printer1 absent from LLDP for one poll
     cables:
@@ -69,3 +71,6 @@ steps:
       - link: [Switch1:Gi0/5, Printer1]
         state: superseded
       - status: {field: links_revived, equals: 1}
+      # 2.159: the revival clears the cause of the old link; the link that held the port says it was replaced by the revived one, from the data of Switch1
+      - replaced: {link: [Switch1:Gi0/4, Printer1], cleared: true}
+      - replaced: {link: [Switch1:Gi0/5, Printer1], by: [Switch1:Gi0/4, Printer1], reporter: Switch1, run: true}

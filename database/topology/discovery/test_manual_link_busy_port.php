@@ -333,10 +333,13 @@ echo "\n=== 3: a port with an active DISCOVERED link — it is superseded at onc
 $b = busy_discovered($pdo, $dsn, $user, $password, $R, $U, $PR);
 check(is_active(link_between($pdo, $b['P'], $b['printer_port'])), 'before: the discovered link is active');
 $t0 = time();
-CTopologyPrototype::linkPorts((string) $b['P'], (string) $b['ups']['port']);
+CTopologyPrototype::linkPorts((string) $b['P'], (string) $b['ups']['port'], '7');
 $old = link_between($pdo, $b['P'], $b['printer_port']);
 $new = link_between($pdo, $b['P'], $b['ups']['port']);
 check(!is_active($old) && $old['superseded_at'] >= $t0 && $old['superseded_at'] <= time(), 'the discovered link has superseded_at = now');
+$cause = array_intersect_key($old, array_flip(CTopologyReplacement::FIELDS));
+check($cause === ['superseded_by' => $new['id'], 'superseded_user' => '7'],
+	'its cause (§9.1, 2.159): superseded_by the manual link, superseded_user the operator (7); no run, no reporter ('.json_encode($cause).')');
 check($old['id'] === $b['discovered'] && $old['discovered_via'] === 'lldp', 'it is the same edge, still discovered, not deleted');
 check($new !== null && is_active($new) && $new['discovered_via'] === 'manual', 'the manual link is active');
 assert_port_uniqueness($pdo, 'after the manual link');
@@ -353,6 +356,8 @@ echo "  -- a device_link --\n";
 $b = busy_discovered($pdo, $dsn, $user, $password, $R, $U, $PR);
 $id = CTopologyPrototype::linkPortToDevice((string) $b['P'], (string) $b['ups']['device'], 'Admin');
 check(!is_active(link_between($pdo, $b['P'], $b['printer_port'])), 'linkPortToDevice supersedes the discovered link on the port');
+check((link_between($pdo, $b['P'], $b['printer_port'])['superseded_by'] ?? null) === (int) $id
+	&& (link_between($pdo, $b['P'], $b['printer_port'])['superseded_user'] ?? null) === 'Admin', 'its cause: superseded_by the manual device_link, the user of the call');
 $attrs = json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_edges WHERE id=?', [$id]), true);
 check(!isset($attrs['superseded_at']) && $attrs['discovered_via'] === 'manual', 'the device_link is manual and active');
 assert_port_uniqueness($pdo, 'after the manual device_link');
@@ -370,6 +375,7 @@ CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptDiscovery([(string) $m
 $r = ingest($dsn, $user, $password, $pdo, 'after accepting discovery');
 $now = link_between($pdo, $b['P'], $b['printer_port']);
 check(is_active($now) && $now['id'] === $b['discovered'], 'the SAME edge id is active again (revived)');
+check(array_intersect_key($now, array_flip(CTopologyReplacement::FIELDS)) === [], 'the revival clears the cause of the manual link (2.159)');
 check(link_between($pdo, $b['P'], $b['ups']['port']) === null && contradicted($r) === 0, 'the manual link is gone, nothing is contradicted');
 check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE type='physical_link'") === 1, 'exactly one link');
 

@@ -331,9 +331,7 @@ class IngestFarPort {
 					$new['last_seen_dst'] = $pseudo_side;
 				}
 				$new['last_seen'] = max($other_side, $pseudo_side, (int) ($attrs['last_seen'] ?? 0));
-				if (isset($attrs['superseded_at'])) {
-					$new['superseded_at'] = $attrs['superseded_at'];
-				}
+				$new = CTopologyReplacement::carry($attrs, $new);      // superseded_at and its cause (2.159)
 				$validate_edge('device_link', $other, $device_id, $new);
 				$pdo->prepare("UPDATE topo_edges SET type = 'device_link', src_id = ?, dst_id = ?, attrs = ? WHERE id = ?")
 					->execute([$other, $device_id, json_encode($new, JSON_THROW_ON_ERROR), $edge['id']]);

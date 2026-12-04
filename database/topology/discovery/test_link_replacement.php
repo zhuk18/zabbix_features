@@ -92,7 +92,21 @@ function run_ingest(string $dsn, string $user, string $password, array $extra = 
 	fclose($pipes[2]);
 	$code = proc_close($process);
 	$status = json_decode((string) @file_get_contents($tmp.'/topology-ingest-status.json'), true);
-	return ['code' => $code, 'out' => $stdout, 'err' => $stderr, 'summary' => $status['summary'] ?? []];
+	return ['code' => $code, 'out' => $stdout, 'err' => $stderr, 'summary' => $status['summary'] ?? [], 'run_id' => (string) ($status['run_id'] ?? '')];
+}
+
+/**
+ * The cause of the last replacement on a superseded link (topology-1-model.md §4.2, §8.4 "Superseded state", §8.6; 2.159, D59 item 2): the keys of CTopologyReplacement::FIELDS
+ * that the link has, with their values. A key that is absent is not in the result.
+ */
+function cause(?array $link): array {
+	$out = [];
+	foreach (['superseded_by', 'superseded_run', 'superseded_reporter', 'superseded_user'] as $key) {
+		if ($link !== null && array_key_exists($key, $link)) {
+			$out[$key] = $link[$key];
+		}
+	}
+	return $out;
 }
 
 function scalar(PDO $pdo, string $sql, array $params = []) {
@@ -263,6 +277,8 @@ check($obs['outcome'] === 'applied' && (int) $obs['edge_id'] === $new['id'], 'th
 check((int) $r['summary']['links_superseded'] === 1 && (int) $r['summary']['links_revived'] === 0, 'the status summary counts one superseded link');
 check(link_between($pdo, $P, $Q) !== null, 'the superseded link is kept, not deleted');
 check(max($old['last_seen_src'] ?? 0, $old['last_seen_dst'] ?? 0) === CLOCK + 50, 'its last_seen_* stay frozen');
+check(cause($old) === ['superseded_by' => $new['id'], 'superseded_run' => $r['run_id'], 'superseded_reporter' => 101] && $r['run_id'] !== '',
+	'the cause (2.159): replaced by P<->C, in this run, by the data of R (host 101); no user');
 
 // ============================================================================================================
 foreach (['older than' => 90, 'equal to' => 100, 'newer than' => 110] as $label => $b_clock) {
@@ -427,6 +443,7 @@ snapshot($pdo, 2002, 102, 2, CLOCK + 60, [nbr($B, 23, $D, 'eth1')]);
 ingest($dsn, $user, $password, $pdo, 'after the replacement');
 $PC = ports_of($pdo, $C)['eth0'];
 check(isset(link_between($pdo, $P, $Q)['superseded_at']) && is_active(link_between($pdo, $P, $PC)), 'L replaced by P<->C');
+check((cause(link_between($pdo, $P, $Q))['superseded_by'] ?? null) === link_between($pdo, $P, $PC)['id'], 'L says it was replaced by P<->C');
 snapshot($pdo, 2002, 102, 2, CLOCK + 300, [nbr($B, 24, $R, 'Gi0/1')]);              // B reports R:P again, R still says C
 $before = fingerprint($pdo);
 $r = ingest($dsn, $user, $password, $pdo, 'B reports R:P again while R still reports C');
@@ -436,7 +453,10 @@ check((int) $r['summary']['links_revived'] === 0 && (int) $r['summary']['links_s
 snapshot($pdo, 1002, 101, 2, CLOCK + 400, []);                                       // R stops reporting C
 $r = ingest($dsn, $user, $password, $pdo, 'after R stops reporting C');
 check(is_active(link_between($pdo, $P, $Q)), 'L is revived (superseded_at cleared)');
+check(cause(link_between($pdo, $P, $Q)) === [], 'the revival clears the cause too (2.159: superseded_by, superseded_run, superseded_reporter)');
 check((link_between($pdo, $P, $PC)['superseded_at'] ?? null) === CLOCK + 300, 'the link that held the port is superseded');
+check(cause(link_between($pdo, $P, $PC)) === ['superseded_by' => link_between($pdo, $P, $Q)['id'], 'superseded_run' => $r['run_id'], 'superseded_reporter' => 102],
+	'its cause: replaced by the revived L, by the data of B (host 102), whose claim took the port');
 check((int) $r['summary']['links_revived'] === 1 && (int) $r['summary']['links_superseded'] === 1, 'revived and superseded are counted');
 
 // ============================================================================================================
@@ -481,6 +501,8 @@ ingest($dsn, $user, $password, $pdo, 'two neighbors, none of them the existing l
 // snapshot on the port, and no link replaces it
 $superseded = link_between($pdo, $P, $Q);
 check(!is_active($superseded) && ($superseded['superseded_at'] ?? null) === CLOCK + 200, 'no support: the existing link is superseded at the clock of the snapshot (2.41)');
+check(array_keys(cause($superseded)) === ['superseded_run', 'superseded_reporter'] && $superseded['superseded_reporter'] === 101,
+	'its cause: no superseded_by (no link took the port, FR-A R-15 row 9), the run, the reporter R (host 101) that showed the other neighbors');
 check(isset(ports_of($pdo, $C)['eth0']) && link_between($pdo, $P, ports_of($pdo, $C)['eth0']) === null
 	&& isset(ports_of($pdo, $D)['eth1']) && link_between($pdo, $P, ports_of($pdo, $D)['eth1']) === null, 'and no link replaces it');
 check(observation($pdo, 1002, $C)['outcome'] === 'ambiguous' && observation($pdo, 1002, $D)['outcome'] === 'ambiguous'
@@ -584,6 +606,10 @@ check(active_link_count($pdo, $P) === 2, 'a partial run leaves legacy data alone
 $r = ingest($dsn, $user, $password, $pdo, 'in the first full run over legacy data');
 check(active_link_count($pdo, $P) === 1 && is_active(link_between($pdo, $P, $Q)), 'P keeps the link that a snapshot still reports');
 check(isset(link_between($pdo, $P, $stale_peer)['superseded_at']), 'and the unreported one is superseded');
+check(cause(link_between($pdo, $P, $stale_peer)) === ['superseded_by' => link_between($pdo, $P, $Q)['id'], 'superseded_run' => $r['run_id']],
+	'its cause (§8.6, 2.159): superseded_by the kept link, this run, no reporter');
+check(cause(link_between($pdo, $Z, $W1)) === ['superseded_by' => link_between($pdo, $Z, $W2)['id'], 'superseded_run' => $r['run_id']],
+	'the same on the port without a candidate');
 check(active_link_count($pdo, $Z) === 1 && is_active(link_between($pdo, $Z, $W2)) && isset(link_between($pdo, $Z, $W1)['superseded_at']),
 	'a port with no candidate at all keeps its most recently confirmed link');
 check((int) $r['summary']['links_superseded'] === 2, 'both cleanups are counted');
@@ -673,6 +699,8 @@ $r = ingest($dsn, $user, $password, $pdo, 'in a scoped run', ['SwR'], null, fals
 check(active_link_count($pdo, $P) === 2, 'a partial run leaves it alone');
 $r = ingest($dsn, $user, $password, $pdo, 'in the first full run');
 check(active_link_count($pdo, $P) === 1 && isset(link_between($pdo, $P, $Q)['superseded_at']), 'the discovered link on P is superseded');
+check(cause(link_between($pdo, $P, $Q)) === ['superseded_by' => $manual_id, 'superseded_run' => $r['run_id']],
+	'its cause (§8.6): superseded_by the manual link, this run, no reporter, no user (the run, not an operator, superseded it)');
 check(($m = link_between($pdo, $P, $M)) && $m['discovered_via'] === 'manual' && is_active($m), 'the manual link is untouched');
 check(active_link_count($pdo, $Z) === 1 && isset(link_between($pdo, $Z, $W4)['superseded_at'])
 	&& is_active(link_between($pdo, $Z, $W3)), 'and so is the one on Z, which no candidate touches');

@@ -18,6 +18,8 @@ class IngestRun {
 	public string $q_key;
 	/** the run summary (the status file: model "Run summary") */
 	public array $summary = [];
+	/** the run_id of this run (the run row, the status file): the cause of a link that this run supersedes (model §4.2 `superseded_run`, 2.159); empty in a test without a run */
+	public string $run_id = '';
 	/** the duplicate candidates and the chassis changes of the run (IngestIdentify; the marks, model §6.7.5, are made from them at the end) */
 	public array $duplicate_candidates = [];
 	public array $chassis_changes = [];

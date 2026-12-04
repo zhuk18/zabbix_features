@@ -401,12 +401,13 @@ class IngestLinks {
 				}
 				return $out;
 			};
-			$supersede_legacy = static function (int $lid, int $at) use ($pdo, $data, &$links, &$summary, &$frozen_keys): void {
+			// 2.159 (§8.6): the cause is the link that keeps the port (the kept discovered link, or the manual link) and this run; no reporter, no user
+			$run_id = $this->run->run_id;
+			$supersede_legacy = static function (int $lid, int $at, int $by) use ($pdo, $data, &$links, &$summary, &$frozen_keys, $run_id): void {
 				if (isset($frozen_keys[$links[$lid]['key']])) {
 					return;
 				}
-				$attrs = $data->edgeAttrsById($lid) ?? [];      // task 154: from the structure
-				$attrs['superseded_at'] = $at;
+				$attrs = CTopologyReplacement::supersede($data->edgeAttrsById($lid) ?? [], $at, $by, $run_id);      // task 154: from the structure
 				$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 					->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $lid]);
 				$data->noteEdgeAttrs($lid, json_encode($attrs, JSON_THROW_ON_ERROR));
@@ -418,15 +419,17 @@ class IngestLinks {
 			// topology-1-model.md "Legacy cleanup": an active discovered link that shares a port with a manual link: manual wins.
 			foreach ($ports as $port) {
 				ingest_tick('resolve: legacy');
-				$has_manual = false;
+				$manual = null;
 				foreach ($by_port[$port] as $lid) {
-					$has_manual = $has_manual || $links[$lid]['manual'];
+					if ($links[$lid]['manual'] && $manual === null) {
+						$manual = $lid;
+					}
 				}
-				if (!$has_manual) {
+				if ($manual === null) {
 					continue;
 				}
 				foreach ($active_on($port) as $lid) {
-					$supersede_legacy($lid, max($links[$lid]['seen'] ?? 0, $support_clock[$links[$lid]['key']] ?? 0));
+					$supersede_legacy($lid, max($links[$lid]['seen'] ?? 0, $support_clock[$links[$lid]['key']] ?? 0), $manual);
 				}
 			}
 			foreach ($ports as $port) {
@@ -441,9 +444,9 @@ class IngestLinks {
 					$sy = isset($rules_of[$links[$y]['key']]) ? 1 : 0;
 					return [$sy, $links[$y]['seen'] ?? 0, $x] <=> [$sx, $links[$x]['seen'] ?? 0, $y];
 				});
-				array_shift($active);
+				$kept = array_shift($active);
 				foreach ($active as $lid) {
-					$supersede_legacy($lid, max($links[$lid]['seen'] ?? 0, $support_clock[$links[$lid]['key']] ?? 0));
+					$supersede_legacy($lid, max($links[$lid]['seen'] ?? 0, $support_clock[$links[$lid]['key']] ?? 0), $kept);
 				}
 			}
 		}
@@ -623,6 +626,7 @@ class IngestLinks {
 		//     held link of a failed reporter); with no support it is superseded at T = the newest clock of the snapshots on P that contradict it, and nothing replaces it. The next
 		//     run sees P without an active link: 4b gives the same result. Not changed: a rule on P still shows L's other end, or the claims resolve to one Device (§8.4 per candidate).
 		$linked_ambiguous_supersede = []; // link key => T
+		$linked_ambiguous_reporter = [];  // link key => the host id of the reporter of the newest snapshot on P (2.159: superseded_reporter; the newest clock, then the smallest host id)
 		$port_candidates = [];            // local port => candidate indexes that are claims on it (not fixed by a pre-outcome, not shadowed)
 		foreach ($candidates as $i => $candidate) {
 			ingest_tick('resolve: claims');
@@ -669,12 +673,19 @@ class IngestLinks {
 				$summary['ports_ambiguous']++;
 			}
 			$newest = 0;
+			$newest_host = null;
+			$note_newest = static function (array $c) use (&$newest, &$newest_host): void {
+				if ($c['clock'] > $newest || ($c['clock'] === $newest && ($newest_host === null || (int) $c['hostid'] < $newest_host))) {
+					$newest_host = (int) $c['hostid'];
+				}
+				$newest = max($newest, $c['clock']);
+			};
 			foreach ($limit_rows as $i) {
-				$newest = max($newest, $candidates[$i]['clock']);      // the rows `port_limit` contradict the link like any other claim on the port
+				$note_newest($candidates[$i]);      // the rows `port_limit` contradict the link like any other claim on the port
 			}
 			foreach ($indexes as $i) {
 				$result[$i] = ['outcome' => 'ambiguous', 'edge_id' => null, 'key' => null];
-				$newest = max($newest, $candidates[$i]['clock']);
+				$note_newest($candidates[$i]);
 				// a claim entity that these candidates feed is no claim any more: the far end's candidate of the same entity must not make the link either
 				[$entity_key] = $candidate_entity($candidates[$i]);
 				if (isset($claims[$entity_key])) {
@@ -685,8 +696,9 @@ class IngestLinks {
 				}
 			}
 			$supported = isset($frozen_keys[$link['key']]) || !empty($rules_of[$link['key']]);
-			if (!$supported && $full_run) {
-				$linked_ambiguous_supersede[$link['key']] = min($linked_ambiguous_supersede[$link['key']] ?? PHP_INT_MAX, $newest);
+			if (!$supported && $full_run && $newest < ($linked_ambiguous_supersede[$link['key']] ?? PHP_INT_MAX)) {
+				$linked_ambiguous_supersede[$link['key']] = $newest;
+				$linked_ambiguous_reporter[$link['key']] = $newest_host;
 			}
 		}
 
@@ -736,6 +748,12 @@ class IngestLinks {
 
 		$superseded = $linked_ambiguous_supersede; // link key => T (the earliest winning contradiction; 4c: the newest clock of the claims on its port, nothing replaces it)
 		$superseded_by = [];
+		// 2.159 (D59 item 2): the cause written with superseded_at. The claim that gives T (the first in key order at an equal T) took the port: its link and the reporter of its
+		// newest row; 4c: no link, the reporter of the newest snapshot on P. It never decides anything.
+		$cause = [];        // link key => ['claim' => claim key | null, 'reporter' => host id | null]
+		foreach ($linked_ambiguous_reporter as $entity_key => $hostid) {
+			$cause[$entity_key] = ['claim' => null, 'reporter' => $hostid];
+		}
 		foreach ($claims as $key => $claim) {
 			ingest_tick('resolve: claims');
 			if (!$wins[$key]) {
@@ -743,6 +761,15 @@ class IngestLinks {
 			}
 			foreach ($blockers[$key] as $entity_key => $kind) {
 				if ($kind === 'link' && isset($link_by_key[$entity_key])) {
+					if ($claim['T'] < ($superseded[$entity_key] ?? PHP_INT_MAX)) {
+						$reporter = null;
+						foreach ($claim['indexes'] as $i) {
+							if ($candidates[$i]['clock'] === $claim['T'] && ($reporter === null || (int) $candidates[$i]['hostid'] < $reporter)) {
+								$reporter = (int) $candidates[$i]['hostid'];
+							}
+						}
+						$cause[$entity_key] = ['claim' => $key, 'reporter' => $reporter];
+					}
 					$superseded[$entity_key] = min($superseded[$entity_key] ?? PHP_INT_MAX, $claim['T']);
 					$superseded_by[$entity_key][] = $key;
 				}
@@ -807,11 +834,7 @@ class IngestLinks {
 				$new['last_seen_dst'] = $sides[$new_dst];
 			}
 			$new['last_seen'] = max($sides[$new_src], $sides[$new_dst], (int) ($attrs['last_seen'] ?? 0));
-			foreach (['superseded_at'] as $keep) {
-				if (array_key_exists($keep, $attrs)) {
-					$new[$keep] = $attrs[$keep];
-				}
-			}
+			$new = CTopologyReplacement::carry($attrs, $new);      // superseded_at and its cause (2.159)
 			if ($existing_id !== null) {
 				// The pair already has an edge: fold the device_link into it instead of creating a duplicate.
 				$into = $load_attrs($existing_id);
@@ -887,8 +910,7 @@ class IngestLinks {
 				}
 				$id = $write_link($key, $claim['indexes']);
 				if ($existing !== null && $existing['superseded_at'] !== null && $wins[$key]) {
-					$attrs = $data->edgeAttrsById($id) ?? [];      // task 154: from the structure
-					unset($attrs['superseded_at']);
+					$attrs = CTopologyReplacement::clear($data->edgeAttrsById($id) ?? []);      // task 154: from the structure; 2.159: the cause goes with superseded_at
 					$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 						->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
 					$data->noteEdgeAttrs($id, json_encode($attrs, JSON_THROW_ON_ERROR));
@@ -902,8 +924,9 @@ class IngestLinks {
 		}
 		foreach ($superseded as $key => $at) {
 			$id = $link_by_key[$key];
-			$attrs = $data->edgeAttrsById($id) ?? [];      // task 154: from the structure
-			$attrs['superseded_at'] = $at;
+			$by_claim = $cause[$key]['claim'] ?? null;
+			$attrs = CTopologyReplacement::supersede($data->edgeAttrsById($id) ?? [], $at,      // task 154: from the structure
+				$by_claim !== null && isset($after[$by_claim]) ? (int) $after[$by_claim] : null, $this->run->run_id, $cause[$key]['reporter'] ?? null);
 			$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')
 				->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $id]);
 			$data->noteEdgeAttrs($id, json_encode($attrs, JSON_THROW_ON_ERROR));

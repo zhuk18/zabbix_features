@@ -52,6 +52,7 @@ def main():
     ap.add_argument('--new-php', default='php', help='the php command for the NEW code (task 157: a CLI with only the extensions of the web image)')
     ap.add_argument('--reporters', type=int, default=300)
     ap.add_argument('--keep', action='store_true')
+    ap.add_argument('--apart-from-cause', action='store_true', help='task 176: the links are compared without the cause of their replacement (topo_equal.CAUSE), which the base code does not write')
     ap.add_argument('--reuse', action='store_true', help='b1: the bench hosts and their snapshots are there already (made by an earlier --keep run): do not make them again')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -86,7 +87,7 @@ def main():
         result['counts'] = fps['base_cold']['counts']
         result['observations_by_outcome'] = fps['base_cold']['observations_by_outcome']
         for left, right in (('base_cold', 'new_cold'), ('base_warm', 'new_warm'), ('base_cold', 'base_warm'), ('new_cold', 'new_warm')):
-            result['diffs']['%s=%s' % (left, right)] = E.compare(fps[left], fps[right])
+            result['diffs']['%s=%s' % (left, right)] = E.compare(fps[left], fps[right], a.apart_from_cause)
             print('%-22s %s' % ('%s = %s' % (left, right), 'EQUAL' if not result['diffs']['%s=%s' % (left, right)] else 'DIFFERENT ' + json.dumps(result['diffs']['%s=%s' % (left, right)])[:600]), flush=True)
         print('counts', result['counts'], result['observations_by_outcome'], flush=True)
     finally:
