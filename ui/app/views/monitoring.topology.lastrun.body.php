@@ -117,7 +117,8 @@ $outcome_checkboxes = (new CCheckBoxList('filter_outcomes'))
 	->setOptions(array_map(static fn (string $outcome): array => [
 		'label' => $outcome === 'old_snapshot' ? _('Old data') : ($outcome === 'port_limit' ? _('Too many neighbors') : ($outcome === 'local_port_unresolved' ? _('Local port unresolved') : $outcome)), 'value' => $outcome, 'checked' => in_array($outcome, $filter['outcomes'], true)
 	], CTopologyPrototype::OBSERVATION_OUTCOMES))
-	->setVertical(false);
+	->setVertical(false)
+	->setColumns(2);
 
 $chips = [];
 foreach (['device_id' => 'device', 'port_id' => 'port'] as $name => $kind) {
