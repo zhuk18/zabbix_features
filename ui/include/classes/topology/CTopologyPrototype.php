@@ -3747,6 +3747,24 @@ class CTopologyPrototype {
 	 * Accept new chassis: on a reporter's Device S with a `reporter_chassis_change` candidate and no Device C. S takes the host's loc_chassis Y,
 	 * X goes to replaced_chassis.
 	 */
+	/**
+	 * Whether the Device has a chassis change to accept (model §6.7.5): the candidate `reporter_chassis_change` in its duplicate candidates. The rule of acceptChassis() below, also for the API,
+	 * which answers "This Device has no chassis change to accept." before the check of the rights on the reporter host (API 0.26 §6.1, D65, task 178).
+	 */
+	public static function hasChassisChange(string $device_id): bool {
+		$row = DBfetch(DBselect('SELECT attrs FROM topo_nodes WHERE id='.zbx_dbstr($device_id).' AND type='.zbx_dbstr('device'), 1));
+		if (!$row) {
+			return false;
+		}
+		foreach (self::attrs($row)['duplicate_candidates'] ?? [] as $candidate) {
+			if (($candidate['reason'] ?? null) === 'reporter_chassis_change') {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
 	public static function acceptChassis(string $device_id, string $username): void {
 		$row = self::getDeviceRow($device_id);
 		$attrs = self::attrs($row);

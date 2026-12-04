@@ -259,13 +259,28 @@ try:
     r = call(U['a'], 'topologydevice.merge', {'deviceid': sw_a, 'removeids': [sw_b]})
     check(denied(r), 'A merges B\'s switch into its own: B\'s switch is not visible: the "no permissions or does not exist" error', r)
 
-    print('=== topologydevice.acceptchassis (O-11) ===')
-    for who, user, dev in (('A, the Device of its own switch', U['a'], sw_a), ('A, a manual Device (no host)', U['a'], d1), ('B, the switch of A', U['b'], sw_a), ('A, the core', U['a'], core), ('AD, the switch of A (read-only host)', U['ad'], sw_a)):
+    print('=== topologydevice.acceptchassis (O-11; API 0.26 §6.1, task 178) ===')
+    NO_CHANGE = 'This Device has no chassis change to accept.'
+    # a Device that the user sees and that has no chassis change: the page's text, before the check of the rights on the reporter host
+    for who, user, dev in (('A, the Device of its own switch', U['a'], sw_a), ('A, a manual Device (no host)', U['a'], d1), ('A, the core (read-only)', U['a'], core),
+                           ('AD, the switch of A (read-only host)', U['ad'], sw_a)):
         r = call(user, 'topologydevice.acceptchassis', {'deviceid': dev})
-        if who.startswith('A, the Device of its own switch'):
-            check((not r[0]) and 'No permissions' not in r[1], '%s: the rights pass (read-write on the reporter host), the refusal is the page\'s ("no new chassis")' % who, r)
-        else:
-            check(denied(r), '%s: refused (read-write on the REPORTER host is needed)' % who, r)
+        check((not r[0]) and NO_CHANGE in r[1], '%s, no chassis change: "%s"' % (who, NO_CHANGE), r)
+    # a Device that the user can't see, and an id that does not exist: the permission error, the same for both (access spec §2.4)
+    r_hidden, r_none = call(U['b'], 'topologydevice.acceptchassis', {'deviceid': sw_a}), call(U['a'], 'topologydevice.acceptchassis', {'deviceid': '999999999'})
+    check(denied(r_hidden) and denied(r_none) and r_hidden[1] == r_none[1], 'B, the switch of A (not visible) and A, an id that does not exist: the same permission error', [r_hidden, r_none])
+    # a Device with a chassis change (lab step: the candidate `reporter_chassis_change` written into the attrs of A's switch, put back after): as before, the rights on the reporter host decide first
+    saved_attrs = sql("select attrs from topo_nodes where id = %s" % sw_a)[0][0]
+    attrs = json.loads(saved_attrs)
+    attrs['duplicate_candidates'] = (attrs.get('duplicate_candidates') or []) + [{'device_id': None, 'key': 'chassis', 'reason': 'reporter_chassis_change', 'value': '02:17:80:00:00:01'}]
+    sqlx("update topo_nodes set attrs = '%s' where id = %s" % (json.dumps(attrs).replace("'", "''"), sw_a))
+    try:
+        r_a, r_ad, r_b = (call(user, 'topologydevice.acceptchassis', {'deviceid': sw_a}) for user in (U['a'], U['ad'], U['b']))
+        check((not r_a[0]) and 'No permissions' not in r_a[1] and NO_CHANGE not in r_a[1], 'A, its switch with a chassis change: the rights pass, the refusal is the page\'s (the host does not report that chassis now)', r_a)
+        check(denied(r_ad), 'AD, the same switch (read-only host): the permission error, as before', r_ad)
+        check(denied(r_b), 'B (not visible): the permission error', r_b)
+    finally:
+        sqlx("update topo_nodes set attrs = '%s' where id = %s" % (saved_attrs.replace("'", "''"), sw_a))
     check(denied(call(U['u'], 'topologydevice.acceptchassis', {'deviceid': sw_a})) and denied(call(U['ao'], 'topologydevice.acceptchassis', {'deviceid': sw_a})), 'a User and an Admin without the rule: refused')
 
     print('=== the run lock for a real method (C-241) ===')

@@ -458,6 +458,12 @@ class CTopologyDeviceWrites {
 			self::noRights();
 		}
 
+		// API 0.26 §6.1 (D65, task 178): a Device that the user sees and that has no chassis change: the page's answer, before the check of the rights on the reporter host (a Device that the
+		// user can't see got the permission error above, the same as an id that does not exist, access spec §2.4)
+		if (!CTopologyPrototype::hasChassisChange($id)) {
+			self::fail(_('This Device has no chassis change to accept.'));
+		}
+
 		// access spec §4: Manage topology + read-write on the REPORTER host (the host that the Device represents)
 		$host = $flags[$id]['represented_hostid'];
 
