@@ -775,7 +775,9 @@ class CTopologyGets {
 	// --- topologysnapshot.get (Super admin: ACCESS_RULES) ---------------------------------------------------------------------------------------------------------------------------
 
 	public static function snapshots(array $user_data, array $options) {
-		$options = CTopologyGetOptions::validate($options, ['itemids', 'hostids', 'states', 'topology_types'], 'topologysnapshot.get');
+		$options = CTopologyGetOptions::validate($options, ['itemids', 'hostids', 'states', 'topology_types', 'selectRows', 'limitSelects'], 'topologysnapshot.get');
+		$select_rows = self::selectRows($options['selectRows'] ?? null);
+		$limit_selects = self::limitSelects($options['limitSelects'] ?? null);
 		$hostids = self::ids($options, 'hostids');
 		$rows = [];
 		$page = 1;
@@ -812,7 +814,63 @@ class CTopologyGets {
 
 		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::SNAPSHOT_FIELDS, [], ['itemid', 'hostid', 'state', 'topology_type'], 'itemid');
 
-		return is_string($rows) ? $rows : (CTopologyGetOptions::flag($options['preservekeys']) ? $rows : array_values($rows));
+		if (is_string($rows)) {
+			return $rows;
+		}
+
+		if ($select_rows !== 'none' && $rows) {
+			// API 0.25 §5.5 (D62): the rows as stored (model §5.4: rows_json, the field names of §5.3, the stored order), read only for the snapshots of the answer; a rule without a
+			// snapshot, or a snapshot with no rows, gives []. The values are text from the network: the client escapes them (FR-C V-8)
+			$stored = [];
+
+			foreach (array_chunk(array_keys($rows), 1000) as $chunk) {
+				$result_set = DBselect('SELECT itemid,rows_json FROM topo_lld_snapshot WHERE '.dbConditionId('itemid', array_map('strval', $chunk)));
+
+				while ($row = DBfetch($result_set, false)) {
+					$decoded = json_decode((string) $row['rows_json'], true);
+					$stored[(string) $row['itemid']] = is_array($decoded) ? array_values($decoded) : [];
+				}
+			}
+
+			foreach ($rows as $itemid => $object) {
+				$snapshot_rows = $stored[(string) $itemid] ?? [];
+				$rows[$itemid]['rows'] = $select_rows === 'count'
+					? (string) count($snapshot_rows)
+					: ($limit_selects === null ? $snapshot_rows : array_slice($snapshot_rows, 0, $limit_selects));
+			}
+		}
+
+		return CTopologyGetOptions::flag($options['preservekeys']) ? $rows : array_values($rows);
+	}
+
+	/** `selectRows` of topologysnapshot.get (API §5.5): the rows have no fixed fields, so "extend" (or true) and "count" only. */
+	private static function selectRows($value): string {
+		if ($value === null || $value === false) {
+			return 'none';
+		}
+
+		if ($value === 'extend' || $value === true) {
+			return 'extend';
+		}
+
+		if ($value === 'count') {
+			return 'count';
+		}
+
+		self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/selectRows', _('value must be one of "extend", "count"')));
+	}
+
+	/** `limitSelects` (API §5.5, as the other subselects of the Zabbix API): the number of rows of each snapshot, a positive integer. */
+	private static function limitSelects($value): ?int {
+		if ($value === null) {
+			return null;
+		}
+
+		if ((is_int($value) || (is_string($value) && ctype_digit($value))) && (int) $value > 0) {
+			return (int) $value;
+		}
+
+		self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/limitSelects', _('an integer greater than 0 is expected')));
 	}
 
 	// --- topologyrun.get ------------------------------------------------------------------------------------------------------------------------------------------------------------
