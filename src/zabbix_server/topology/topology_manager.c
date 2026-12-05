@@ -24,6 +24,7 @@
 #include "zbxthreads.h"
 #include "zbxnix.h"
 #include "zbxtimekeeper.h"
+#include "topology_model.h"
 
 #include <stdlib.h>
 #include <signal.h>
@@ -94,11 +95,23 @@ static int	topology_manager_tick(zbx_dbconn_t *db, const char *owner, int *last_
 	return 1;
 }
 
-static char	*topology_manager_reporter_mark(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
-		zbx_uint64_t hostid, const char *host, const char *stage)
+typedef struct
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
+	zbx_dbconn_t	*db;
+	const char	*owner;
+	int		*last_heartbeat;
+}	topology_manager_model_tick_t;
+
+static int topology_manager_model_tick(void *data)
+{
+	topology_manager_model_tick_t	*tick = (topology_manager_model_tick_t *)data;
+
+	return topology_manager_tick(tick->db, tick->owner, tick->last_heartbeat);
+}
+
+static char	*topology_manager_reporter_mark(zbx_dbconn_t *coord_db, const char *owner,
+		const zbx_topology_model_t *model, zbx_uint64_t hostid, const char *host, const char *stage)
+{
 	zbx_json_t	json;
 	char		*sql_esc, *mark;
 
@@ -108,31 +121,29 @@ static char	*topology_manager_reporter_mark(zbx_dbconn_t *work_db, zbx_dbconn_t 
 	zbx_json_addstring(&json, "host", host, ZBX_JSON_TYPE_STRING);
 	zbx_json_addarray(&json, "snapshots");
 
-	result = zbx_dbconn_select(work_db,
-			"select s.itemid,i.name,s.rows_hash from topo_lld_snapshot s"
-			" join items i on i.itemid=s.itemid and i.status=0 and i.topology_type=s.topology_type"
-			" join hosts h on h.hostid=s.hostid and h.status=0"
-			" where s.hostid=" ZBX_FS_UI64 " order by s.unit,s.topology_type,s.itemid", hostid);
-
-	if (NULL == result)
+	for (int i = 0; i < model->reporters.values_num; i++)
 	{
-		zbx_json_free(&json);
-		return NULL;
-	}
+		const zbx_topology_model_reporter_t	*reporter =
+				(const zbx_topology_model_reporter_t *)model->reporters.values[i];
 
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		zbx_uint64_t itemid;
-		ZBX_STR2UINT64(itemid, row[0]);
-		zbx_json_addobject(&json, NULL);
-		zbx_json_adduint64(&json, "itemid", itemid);
-		zbx_json_addstring(&json, "name", row[1], ZBX_JSON_TYPE_STRING);
-		zbx_json_addstring(&json, "snapshot_key", row[0], ZBX_JSON_TYPE_STRING);
-		zbx_json_addstring(&json, "rows_hash", row[2], ZBX_JSON_TYPE_STRING);
-		zbx_json_close(&json);
-	}
+		if (hostid != reporter->hostid)
+			continue;
 
-	zbx_db_free_result(result);
+		for (int j = 0; j < reporter->snapshots.values_num; j++)
+		{
+			const zbx_topology_model_snapshot_t	*snapshot =
+					(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[j];
+			char						itemid[ZBX_MAX_UINT64_LEN];
+
+			zbx_snprintf(itemid, sizeof(itemid), ZBX_FS_UI64, snapshot->itemid);
+			zbx_json_addobject(&json, NULL);
+			zbx_json_adduint64(&json, "itemid", snapshot->itemid);
+			zbx_json_addstring(&json, "name", snapshot->item_name, ZBX_JSON_TYPE_STRING);
+			zbx_json_addstring(&json, "snapshot_key", itemid, ZBX_JSON_TYPE_STRING);
+			zbx_json_addstring(&json, "rows_hash", snapshot->rows_hash, ZBX_JSON_TYPE_STRING);
+			zbx_json_close(&json);
+		}
+	}
 	zbx_json_close(&json);
 	zbx_json_close(&json);
 	mark = zbx_strdup(NULL, json.buffer);
@@ -458,11 +469,9 @@ static int	topology_manager_debug_crash(const char *point)
 	return SUCCEED;
 }
 
-static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
+static int	topology_manager_step(zbx_dbconn_t *coord_db, const char *owner, const zbx_topology_model_t *model,
 		zbx_uint64_t hostid, const char *host, const char *stage, int *last_heartbeat)
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
 	char		*mark, failpoint[128];
 	int		tick;
 
@@ -471,7 +480,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 		return 0;
 	if (FAIL == tick)
 		return FAIL;
-	mark = topology_manager_reporter_mark(work_db, coord_db, owner, hostid, host, stage);
+	mark = topology_manager_reporter_mark(coord_db, owner, model, hostid, host, stage);
 	if (NULL == mark)
 		return FAIL;
 
@@ -505,25 +514,24 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 		return 0;
 	}
 
-	result = zbx_dbconn_select(work_db,
-			"select s.rows_json from topo_lld_snapshot s join items i on i.itemid=s.itemid"
-			" and i.status=0 and i.topology_type=s.topology_type"
-			" join hosts h on h.hostid=s.hostid and h.status=0"
-			" where s.hostid=" ZBX_FS_UI64 " order by s.unit,s.topology_type,s.itemid", hostid);
 	zbx_free(mark);
-	if (NULL == result)
-		return FAIL;
-	while (NULL != (row = zbx_db_fetch(result)))
+	for (int i = 0; i < model->reporters.values_num; i++)
 	{
-		ZBX_UNUSED(row);
-		tick = topology_manager_tick(coord_db, owner, last_heartbeat);
-		if (0 == tick || FAIL == tick)
+		const zbx_topology_model_reporter_t	*reporter =
+				(const zbx_topology_model_reporter_t *)model->reporters.values[i];
+
+		if (reporter->hostid != hostid)
+			continue;
+		for (int j = 0; j < reporter->snapshots.values_num; j++)
 		{
-			zbx_db_free_result(result);
-			return tick;
+			if (0 == ZBX_IS_RUNNING())
+				return 0;
+			tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+			if (0 == tick || FAIL == tick)
+				return tick;
+			/* Pass A consumes snapshots from this model. Pass B remains a read-only stub. */
 		}
 	}
-	zbx_db_free_result(result);
 	if (0 == ZBX_IS_RUNNING())
 		return 0;
 	(void)topology_manager_debug_crash("between_reporter_steps");
@@ -535,32 +543,46 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		int request_at, const char *reason, const char *requested_by)
 {
 	zbx_db_result_t	result;
-	zbx_db_row_t	row;
 	zbx_vector_uint64_t	hostids;
 	zbx_vector_str_t	hosts;
+	zbx_topology_model_t	model;
+	topology_manager_model_tick_t	model_tick;
 	int		last_heartbeat = (int)time(NULL), status = SUCCEED;
+	int		model_loaded = 0;
 
 	ZBX_UNUSED(request_at);
 	ZBX_UNUSED(requested_by);
 	zbx_vector_uint64_create(&hostids);
 	zbx_vector_str_create(&hosts);
-
-	result = zbx_dbconn_select(work_db,
-		"select distinct h.hostid,h.name from hosts h join topo_lld_snapshot s on s.hostid=h.hostid"
-			" join items i on i.itemid=s.itemid and i.status=0 and i.topology_type=s.topology_type"
-			" where h.status=0 order by h.hostid");
-	if (NULL == result)
-		status = FAIL;
-	else
+	model_tick.db = coord_db;
+	model_tick.owner = owner;
+	model_tick.last_heartbeat = &last_heartbeat;
+	if (SUCCEED == status)
 	{
-		while (NULL != (row = zbx_db_fetch(result)))
+		int	load_status = zbx_topology_model_load(work_db, topology_manager_model_tick, &model_tick, &model);
+		if (SUCCEED != load_status)
+			status = FAIL;
+		else
+			model_loaded = 1;
+	}
+
+	if (SUCCEED == status)
+	{
+		zbx_uint64_t	last_hostid = 0;
+		int		first = 1;
+
+		for (int i = 0; i < model.reporters.values_num; i++)
 		{
-			zbx_uint64_t hostid;
-			ZBX_STR2UINT64(hostid, row[0]);
-			zbx_vector_uint64_append(&hostids, hostid);
-			zbx_vector_str_append(&hosts, zbx_strdup(NULL, row[1]));
+			const zbx_topology_model_reporter_t	*reporter =
+					(const zbx_topology_model_reporter_t *)model.reporters.values[i];
+
+			if (0 == first && reporter->hostid == last_hostid)
+				continue;
+			zbx_vector_uint64_append(&hostids, reporter->hostid);
+			zbx_vector_str_append(&hosts, zbx_strdup(NULL, reporter->name));
+			last_hostid = reporter->hostid;
+			first = 0;
 		}
-		zbx_db_free_result(result);
 	}
 
 	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
@@ -568,7 +590,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		for (int phase = 0; phase < 2 && SUCCEED == status; phase++)
 		{
 			const char *stage = 0 == phase ? "passA" : "passB";
-			status = topology_manager_step(work_db, coord_db, owner, hostids.values[i], hosts.values[i],
+			status = topology_manager_step(coord_db, owner, &model, hostids.values[i], hosts.values[i],
 					stage, &last_heartbeat);
 		}
 	}
@@ -599,6 +621,8 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	zbx_vector_uint64_destroy(&hostids);
 	zbx_vector_str_clear_ext(&hosts, zbx_str_free);
 	zbx_vector_str_destroy(&hosts);
+	if (0 != model_loaded)
+		zbx_topology_model_clear(&model);
 
 	if (0 == ZBX_IS_RUNNING())
 	{

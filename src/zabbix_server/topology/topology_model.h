@@ -1,0 +1,99 @@
+/*
+** Copyright (C) 2001-2026 Zabbix SIA
+**
+** This program is free software; you can redistribute it and/or modify it under the terms of
+** the GNU Affero General Public License as published by the Free Software Foundation, version 3.
+**/
+
+#ifndef ZABBIX_TOPOLOGY_MODEL_H
+#define ZABBIX_TOPOLOGY_MODEL_H
+
+#include "zbxcommon.h"
+#include "zbxalgo.h"
+#include "zbxdbhigh.h"
+
+typedef struct
+{
+	zbx_uint64_t	id;
+	char		*type;
+	char		*attrs;
+	zbx_uint64_t	device_id;
+	int		has_device_id;
+	zbx_uint64_t	lag_id;
+	int		has_lag_id;
+	zbx_uint64_t	represented_by_node_id;
+	int		has_represented_by;
+	char		*represented_by_matched_by;
+}	zbx_topology_model_node_t;
+
+typedef struct
+{
+	zbx_uint64_t	device_id;
+	char		*kind;
+	int		replaced;
+}	zbx_topology_model_key_record_t;
+
+typedef struct
+{
+	char		*key;
+	zbx_vector_uint64_t	devices;
+	zbx_vector_ptr_t	records;
+}	zbx_topology_model_key_t;
+
+typedef struct
+{
+	zbx_uint64_t	id;
+	char		*kind;
+	char		*key_a;
+	char		*key_b;
+	char		*keys_b;
+	zbx_uint64_t	hostid;
+	int		has_hostid;
+	zbx_uint64_t	proxyid;
+	int		has_proxyid;
+}	zbx_topology_model_decision_t;
+
+typedef struct
+{
+	zbx_uint64_t	itemid;
+	int		topology_type;
+	int		clock;
+	char		*rows_hash;
+	char		*rows_json;
+	char		*item_name;
+	int		rule_type;
+}	zbx_topology_model_snapshot_t;
+
+typedef struct
+{
+	zbx_uint64_t	hostid;
+	char		*unit;
+	char		*host;
+	char		*name;
+	zbx_vector_ptr_t	snapshots;
+}	zbx_topology_model_reporter_t;
+
+typedef struct
+{
+	zbx_hashset_t	nodes_by_id;
+	zbx_hashset_t	keys_by_natural_key;
+	zbx_vector_ptr_t	decisions;
+	zbx_vector_ptr_t	reporters;
+	zbx_uint64_t	snapshots_count;
+	zbx_uint64_t	nodes_count;
+	zbx_uint64_t	keys_count;
+	zbx_uint64_t	decisions_count;
+	int		initialized;
+}	zbx_topology_model_t;
+
+/* tick returns 1 while the run may continue, 0 when it was stopped, and -1 on lock loss. */
+typedef int	(*zbx_topology_model_tick_f)(void *data);
+
+int	zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, void *tick_data,
+		zbx_topology_model_t *model);
+void	zbx_topology_model_clear(zbx_topology_model_t *model);
+const zbx_topology_model_node_t	*zbx_topology_model_node(const zbx_topology_model_t *model,
+		zbx_uint64_t id);
+const zbx_topology_model_key_t	*zbx_topology_model_key(const zbx_topology_model_t *model, const char *key);
+
+#endif
