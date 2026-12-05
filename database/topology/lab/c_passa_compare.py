@@ -23,13 +23,11 @@ STAND, OUT = sys.argv[1:]
 os.makedirs(OUT, exist_ok=True)
 if not os.environ.get('ZBX_TOKEN'):
     raise SystemExit('ZBX_TOKEN is required in the environment')
-lab_file = os.path.join(HERE, 'stands', 'bench', 'bench.yaml') if STAND.upper().startswith('B1') else \
-		os.path.join(HERE, 'stands', 'office', 'lab-office.yaml')
-settings = model.load_lab(lab_file).settings
+settings = model.load_lab(None).settings
 conn = db.connect(settings)
 os.environ.setdefault('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 api = Api(os.environ['ZBX_TOKEN'])
-VOL_DEVICE = {'last_seen', 'duplicate_candidates', 'duplicate_dismissed', 'scope_ports', 'scope_port'}
+VOL_DEVICE = {'mac', 'last_seen', 'duplicate_candidates', 'duplicate_dismissed', 'scope_ports', 'scope_port'}
 VOL_PORT = {'last_seen'}
 
 
@@ -45,7 +43,7 @@ def wipe():
     cur = conn.cursor()
     cur.execute("SELECT status,owner,requested_at FROM topo_run WHERE id=1")
     state = cur.fetchone()
-    if state is None or state[1] or int(state[2]):
+    if state is None or state[1] or state[0] in ('requested', 'running'):
         raise RuntimeError(f'topo_run is not idle: {state!r}')
     cur.execute('SET FOREIGN_KEY_CHECKS=0')
     for table in ('topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes'):
