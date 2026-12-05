@@ -2,4 +2,5 @@ SUBDIRS = \
 	pinger \
 	service \
 	trapper \
-	lld
+	lld \
+	topology

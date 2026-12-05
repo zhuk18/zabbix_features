@@ -4,7 +4,12 @@ noinst_LIBRARIES = libzbx_topology.a
 
 libzbx_topology_a_SOURCES = \
 	topology_manager.c \
-	topology_manager.h
+	topology_manager.h \
+	topology_observe.c \
+	topology_observe.h \
+	topology_normalize.c \
+	topology_normalize.h \
+	topology_normalize_tables.h
 
 libzbx_topology_a_CFLAGS = \
 	$(TLS_CFLAGS)
