@@ -1,0 +1,981 @@
+/*
+** Copyright (C) 2001-2026 Zabbix SIA
+**
+** This program is free software; you can redistribute it and/or modify it under the terms of
+** the GNU Affero General Public License as published by the Free Software Foundation, version 3.
+**/
+
+#include "topology_run.h"
+
+#include "zbxstr.h"
+#include "topology_normalize.h"
+
+#include <ctype.h>
+#include <string.h>
+
+/*
+ * server/011: IngestStore.php and IngestKeys.php. Every read is a SELECT on run->db (the data layer of the run is the
+ * database, there is no port of IngestData). The SQL and the ORDER BY are those of PHP before task 154.
+ */
+
+#define TOPOLOGY_KEY_MAX	300
+
+static int	topology_blank(const zbx_jv_t *value)
+{
+	return zbx_jv_is_null(value) || (ZBX_JV_STR == zbx_jv_type(value) && '\0' == *zbx_jv_as_str(value, ""));
+}
+
+/* PHP `$left + $right` of arrays with string keys: the keys of left, then the keys of right that left has not */
+static zbx_jv_t	*topology_plus(const zbx_jv_t *left, const zbx_jv_t *right)
+{
+	zbx_jv_t	*result = NULL != left && ZBX_JV_OBJ == zbx_jv_type(left) ? zbx_jv_clone(left) : zbx_jv_obj();
+
+	if (NULL != right && ZBX_JV_OBJ == zbx_jv_type(right))
+	{
+		for (int i = 0; i < zbx_jv_len(right); i++)
+		{
+			const char	*key = zbx_jv_key_at(right, i);
+
+			if (0 == zbx_jv_has(result, key))
+				zbx_jv_set(result, key, zbx_jv_clone(zbx_jv_val_at(right, i)));
+		}
+	}
+
+	return result;
+}
+
+/* a decoded JSON column as an object: PHP `json_decode($raw, true) ?: []` for a column that holds an object */
+static zbx_jv_t	*topology_decode_object(const char *raw)
+{
+	zbx_jv_t	*value;
+
+	if (NULL == raw || '\0' == *raw || NULL == (value = zbx_jv_parse(raw)))
+		return zbx_jv_obj();
+
+	if (ZBX_JV_OBJ != zbx_jv_type(value))
+	{
+		zbx_jv_free(value);
+		return zbx_jv_obj();
+	}
+
+	return value;
+}
+
+/* a statement result as "found a row" */
+static int	topology_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, ...)
+	__zbx_attr_format_printf(3, 4);
+
+static int	topology_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, ...)
+{
+	va_list		args;
+	zbx_db_result_t	result;
+
+	va_start(args, sql_fmt);
+	result = zbx_dbconn_vselect(run->db, sql_fmt, args);
+	va_end(args);
+
+	if (NULL == result)
+		return FAIL;
+
+	*found = NULL != zbx_db_fetch(result);
+	zbx_db_free_result(result);
+
+	return SUCCEED;
+}
+
+char	*zbx_topology_esc(zbx_dbconn_t *db, const char *value)
+{
+	return zbx_dbconn_dyn_escape_string(db, NULL != value ? value : "");
+}
+
+/* "NULL" or the number, into a caller buffer */
+static const char	*topology_sql_id(char *buf, size_t size, zbx_uint64_t id)
+{
+	if (0 == id)
+		return "NULL";
+
+	zbx_snprintf(buf, size, ZBX_FS_UI64, id);
+
+	return buf;
+}
+
+/* "NULL" or the quoted escaped text; allocated */
+static char	*topology_sql_text(zbx_dbconn_t *db, const char *value)
+{
+	char	*escaped, *out;
+
+	if (NULL == value)
+		return zbx_strdup(NULL, "NULL");
+
+	escaped = zbx_topology_esc(db, value);
+	out = zbx_dsprintf(NULL, "'%s'", escaped);
+	zbx_free(escaped);
+
+	return out;
+}
+
+/* ===================== IngestStore ===================== */
+
+/* IngestStore::findPort: SELECT id FROM topo_nodes WHERE device_id = ? AND type = 'port' AND number(attrs.if_index) = ? */
+zbx_uint64_t	zbx_topology_store_find_port(zbx_topology_run_t *run, zbx_uint64_t device_id, int if_index)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_uint64_t	id = 0;
+
+	result = zbx_dbconn_select(run->db, "select id from topo_nodes where device_id=" ZBX_FS_UI64
+			" and type='port' and cast(json_unquote(json_extract(attrs,'$.if_index')) as signed)=%d"
+			" order by id limit 1", device_id, if_index);
+	if (NULL == result)
+		return 0;
+
+	if (NULL != (row = zbx_db_fetch(result)))
+		ZBX_STR2UINT64(id, row[0]);
+	zbx_db_free_result(result);
+
+	return id;
+}
+
+/* IngestStore::nodeAttrs: SELECT attrs FROM topo_nodes WHERE id = ? */
+zbx_jv_t	*zbx_topology_store_node_attrs(zbx_topology_run_t *run, zbx_uint64_t node_id)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_jv_t	*attrs;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select attrs from topo_nodes where id=" ZBX_FS_UI64,
+			node_id)))
+	{
+		return zbx_jv_obj();
+	}
+
+	attrs = topology_decode_object(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
+	zbx_db_free_result(result);
+
+	return attrs;
+}
+
+/* IngestStore::writeAttrs: UPDATE topo_nodes SET attrs = ?, updated_at = ? WHERE id = ?, only when attrs differ */
+int	zbx_topology_store_write_attrs(zbx_topology_run_t *run, zbx_uint64_t node_id, const zbx_jv_t *attrs,
+		const zbx_jv_t *before, int *written)
+{
+	char	*json, *escaped;
+	int	ret;
+
+	if (NULL != written)
+		*written = 0;
+
+	if (NULL != before && 0 != zbx_jv_equal(attrs, before))
+		return SUCCEED;
+
+	json = zbx_jv_dump(attrs);
+	escaped = zbx_topology_esc(run->db, json);
+	ret = zbx_dbconn_execute(run->db, "update topo_nodes set attrs='%s',updated_at=%d where id=" ZBX_FS_UI64,
+			escaped, run->now, node_id);
+	zbx_free(escaped);
+	zbx_free(json);
+
+	if (ZBX_DB_OK > ret)
+		return FAIL;
+
+	if (NULL != written)
+		*written = 1;
+
+	return SUCCEED;
+}
+
+/* a topo_nodes row with an explicit id (as topology_ports.c does it) */
+zbx_uint64_t	zbx_topology_store_insert_node(zbx_topology_run_t *run, const char *type, zbx_uint64_t device_id,
+		zbx_uint64_t host_ref, const zbx_jv_t *attrs)
+{
+	zbx_uint64_t	id;
+	char		*json, *escaped, *esc_type, dev_buf[32], host_buf[32];
+	int		ret;
+
+	if (0 == (id = zbx_dbconn_get_maxid_num(run->db, "topo_nodes", 1)))
+		return 0;
+
+	json = NULL != attrs ? zbx_jv_dump(attrs) : zbx_strdup(NULL, "{}");
+	escaped = zbx_topology_esc(run->db, json);
+	esc_type = zbx_topology_esc(run->db, type);
+	ret = zbx_dbconn_execute(run->db, "insert into topo_nodes (id,type,device_id,host_ref,attrs,created_at,updated_at)"
+			" values (" ZBX_FS_UI64 ",'%s',%s,%s,'%s',%d,%d)", id, esc_type,
+			topology_sql_id(dev_buf, sizeof(dev_buf), device_id),
+			topology_sql_id(host_buf, sizeof(host_buf), host_ref), escaped, run->now, run->now);
+	zbx_free(esc_type);
+	zbx_free(escaped);
+	zbx_free(json);
+
+	return ZBX_DB_OK > ret ? 0 : id;
+}
+
+/* IngestStore::port: merge-upsert of a Port by (device_id, if_index) */
+zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t device_id, int if_index,
+		const zbx_jv_t *overlay, const zbx_jv_t *soft)
+{
+	zbx_uint64_t	existing_id, new_id;
+	zbx_jv_t	*attrs, *defaults;
+
+	if (0 != (existing_id = zbx_topology_store_find_port(run, device_id, if_index)))
+	{
+		zbx_jv_t	*before = zbx_topology_store_node_attrs(run, existing_id);
+		int		ret;
+
+		attrs = topology_plus(overlay, before);
+		for (int i = 0; NULL != soft && i < zbx_jv_len(soft); i++)
+		{
+			const char	*key = zbx_jv_key_at(soft, i);
+			const zbx_jv_t	*value = zbx_jv_val_at(soft, i);
+
+			if (0 == topology_blank(value) && 0 != topology_blank(zbx_jv_get(before, key)))
+				zbx_jv_set(attrs, key, zbx_jv_clone(value));
+		}
+		ret = zbx_topology_store_write_attrs(run, existing_id, attrs, before, NULL);
+		zbx_jv_free(attrs);
+		zbx_jv_free(before);
+
+		return SUCCEED == ret ? existing_id : 0;
+	}
+
+	defaults = zbx_jv_obj();
+	zbx_jv_set(defaults, "if_index", zbx_jv_int(if_index));
+	zbx_jv_set(defaults, "name", zbx_jv_str(""));
+	zbx_jv_set(defaults, "if_type", zbx_jv_str("physical"));
+	zbx_jv_set(defaults, "mac", zbx_jv_null());
+	zbx_jv_set(defaults, "speed", zbx_jv_null());
+	zbx_jv_set(defaults, "admin_status", zbx_jv_str("up"));
+	zbx_jv_set(defaults, "oper_status", zbx_jv_str("up"));
+	zbx_jv_set(defaults, "learned_macs", zbx_jv_arr());
+	zbx_jv_set(defaults, "pseudo", zbx_jv_bool(0));
+
+	attrs = topology_plus(overlay, defaults);
+	zbx_jv_free(defaults);
+
+	for (int i = 0; NULL != soft && i < zbx_jv_len(soft); i++)
+	{
+		const char	*key = zbx_jv_key_at(soft, i);
+		const zbx_jv_t	*value = zbx_jv_val_at(soft, i);
+
+		if (0 == topology_blank(value) && 0 != topology_blank(zbx_jv_get(attrs, key)))
+			zbx_jv_set(attrs, key, zbx_jv_clone(value));
+	}
+
+	new_id = zbx_topology_store_insert_node(run, "port", device_id, 0, attrs);
+	zbx_jv_free(attrs);
+
+	if (0 != new_id)
+		zbx_jv_inc(run->summary, "ports_created", 1);
+
+	return new_id;
+}
+
+static int	topology_id_equal(const char *column, zbx_uint64_t id)
+{
+	zbx_uint64_t	value = 0;
+
+	if (NULL != column)
+		ZBX_STR2UINT64(value, column);
+
+	return value == id;
+}
+
+static int	topology_text_equal(const char *column, const char *value)
+{
+	if (NULL == column || NULL == value)
+		return column == value;
+
+	return 0 == strcmp(column, value);
+}
+
+/* JSON equality of the stored remote_attrs: PHP `[] === []` holds for any empty array, an empty object is one too */
+static int	topology_attrs_equal(const zbx_jv_t *a, const zbx_jv_t *b)
+{
+	if (0 == zbx_jv_len(a) && 0 == zbx_jv_len(b))
+		return 1;
+
+	return 0 != zbx_jv_equal(a, b);
+}
+
+/* IngestStore::observation */
+zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
+		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
+		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
+		const char *far_port_reason, int precision_lower)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_uint64_t	id = 0;
+	char		*attrs_json, *esc_ref, *esc_key, *esc_attrs, *esc_outcome, *sql_prec, *sql_reason;
+	char		b_port[32], b_edge[32], b_dev[32];
+	int		lower = 0 != precision_lower ? 1 : 0, ret;
+	zbx_jv_t	*empty = NULL;
+
+	if (NULL == remote_attrs)
+		remote_attrs = empty = zbx_jv_obj();
+
+	attrs_json = zbx_jv_dump(remote_attrs);
+	esc_ref = zbx_topology_esc(run->db, local_port_ref);
+	esc_key = zbx_topology_esc(run->db, remote_key);
+	esc_attrs = zbx_topology_esc(run->db, attrs_json);
+	esc_outcome = zbx_topology_esc(run->db, outcome);
+	sql_prec = topology_sql_text(run->db, precision);
+	sql_reason = topology_sql_text(run->db, far_port_reason);
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select id,local_port_id,remote_attrs,outcome,edge_id,device_id,"
+			"link_precision,far_port_reason,precision_lower,last_seen from topo_observations"
+			" where itemid=" ZBX_FS_UI64 " and local_port_ref='%s' and remote_key='%s'", itemid, esc_ref,
+			esc_key)))
+	{
+		goto out;
+	}
+
+	if (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_jv_t	*stored;
+		int		same;
+
+		ZBX_STR2UINT64(id, row[0]);
+
+		if (0 == strcmp(outcome, "old_snapshot"))
+		{
+			/* 2.128 (7.2): keeps the Device of its last verdict (NULL when it never had one) */
+			device_id = 0;
+			if (NULL != row[5])
+				ZBX_STR2UINT64(device_id, row[5]);
+		}
+
+		stored = topology_decode_object(row[2]);
+		same = topology_attrs_equal(stored, remote_attrs) && 0 == strcmp(row[3], outcome) &&
+				topology_id_equal(row[1], local_port_id) && topology_id_equal(row[4], edge_id) &&
+				topology_id_equal(row[5], device_id) && topology_text_equal(row[6], precision) &&
+				topology_text_equal(row[7], far_port_reason) && lower == atoi(row[8]) &&
+				seen_at == atoi(row[9]);
+		zbx_jv_free(stored);
+		zbx_db_free_result(result);
+
+		if (0 == same)
+		{
+			ret = zbx_dbconn_execute(run->db, "update topo_observations set local_port_id=%s,remote_attrs='%s',"
+					"outcome='%s',edge_id=%s,device_id=%s,link_precision=%s,far_port_reason=%s,"
+					"precision_lower=%d,last_seen=%d where id=" ZBX_FS_UI64,
+					topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_attrs, esc_outcome,
+					topology_sql_id(b_edge, sizeof(b_edge), edge_id),
+					topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower,
+					seen_at, id);
+			if (ZBX_DB_OK > ret)
+				id = 0;
+		}
+		goto out;
+	}
+	zbx_db_free_result(result);
+
+	/* the table has an AUTO_INCREMENT key and is not in the server's schema (no ids row): insert, read the row back
+	 * by its unique key (itemid, local_port_ref, remote_key) */
+	ret = zbx_dbconn_execute(run->db, "insert into topo_observations (itemid,local_port_ref,local_port_id,remote_key,"
+			"remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,"
+			"last_seen) values (" ZBX_FS_UI64 ",'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d,%d)", itemid, esc_ref,
+			topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key, esc_attrs, esc_outcome,
+			topology_sql_id(b_edge, sizeof(b_edge), edge_id), topology_sql_id(b_dev, sizeof(b_dev), device_id),
+			sql_prec, sql_reason, lower, seen_at, seen_at);
+	if (ZBX_DB_OK > ret)
+		goto out;
+
+	if (NULL != (result = zbx_dbconn_select(run->db, "select id from topo_observations where itemid=" ZBX_FS_UI64
+			" and local_port_ref='%s' and remote_key='%s'", itemid, esc_ref, esc_key)))
+	{
+		if (NULL != (row = zbx_db_fetch(result)))
+			ZBX_STR2UINT64(id, row[0]);
+		zbx_db_free_result(result);
+	}
+out:
+	zbx_free(sql_reason);
+	zbx_free(sql_prec);
+	zbx_free(esc_outcome);
+	zbx_free(esc_attrs);
+	zbx_free(esc_key);
+	zbx_free(esc_ref);
+	zbx_free(attrs_json);
+	zbx_jv_free(empty);
+
+	return id;
+}
+
+/* IngestStore::promote: 1 = promoted, 0 = not (the Device is already represented, or the target is taken), -1 = SQL failed */
+int	zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid,
+		const char *matched_by)
+{
+	int	found = 0, ret;
+	char	*escaped;
+
+	if (SUCCEED != topology_exists(run, &found, "select 1 from topo_nodes where id=" ZBX_FS_UI64
+			" and represented_by_node_id is not null", device_id))
+		return -1;
+	if (0 != found)
+		return 0;
+
+	if (SUCCEED != topology_exists(run, &found, "select 1 from topo_nodes where type='device'"
+			" and represented_by_node_id=" ZBX_FS_UI64, target_nodeid))
+		return -1;
+	if (0 != found)
+		return 0;
+
+	escaped = zbx_topology_esc(run->db, matched_by);
+	ret = zbx_dbconn_execute(run->db, "update topo_nodes set represented_by_node_id=" ZBX_FS_UI64
+			",represented_by_matched_by='%s',represented_by_at=%d where id=" ZBX_FS_UI64
+			" and type='device'", target_nodeid, escaped, run->now, device_id);
+	zbx_free(escaped);
+
+	return ZBX_DB_OK > ret ? -1 : 1;
+}
+
+/* IngestStore::findOrCreateHostNode */
+zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run, zbx_uint64_t hostid)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_uint64_t	id = 0;
+	zbx_jv_t	*attrs;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select id from topo_nodes where type='host' and host_ref="
+			ZBX_FS_UI64, hostid)))
+		return 0;
+
+	if (NULL != (row = zbx_db_fetch(result)))
+		ZBX_STR2UINT64(id, row[0]);
+	zbx_db_free_result(result);
+
+	if (0 != id)
+		return id;
+
+	attrs = zbx_jv_obj();
+	id = zbx_topology_store_insert_node(run, "host", 0, hostid, attrs);
+	zbx_jv_free(attrs);
+
+	return id;
+}
+
+/* IngestStore::otherLinks */
+int	zbx_topology_store_other_links(zbx_topology_run_t *run, zbx_uint64_t port_a, zbx_uint64_t port_b,
+		zbx_vector_uint64_t *manual, zbx_vector_uint64_t *discovered)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select id,src_id,dst_id,attrs from topo_edges"
+			" where type='physical_link' and (src_id in (" ZBX_FS_UI64 "," ZBX_FS_UI64 ") or dst_id in ("
+			ZBX_FS_UI64 "," ZBX_FS_UI64 ")) order by id", port_a, port_b, port_a, port_b)))
+		return FAIL;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	id, src, dst, lo, hi, wlo, whi;
+		zbx_jv_t	*attrs, *via;
+		int		is_manual;
+
+		ZBX_STR2UINT64(id, row[0]);
+		ZBX_STR2UINT64(src, row[1]);
+		ZBX_STR2UINT64(dst, row[2]);
+		lo = src < dst ? src : dst;
+		hi = src < dst ? dst : src;
+		wlo = port_a < port_b ? port_a : port_b;
+		whi = port_a < port_b ? port_b : port_a;
+
+		if (lo == wlo && hi == whi)
+			continue;
+
+		attrs = topology_decode_object(row[3]);
+		via = zbx_jv_get(attrs, "discovered_via");
+		is_manual = zbx_jv_is_null(via) || (ZBX_JV_STR == zbx_jv_type(via) &&
+				0 == strcmp(zbx_jv_as_str(via, ""), "manual"));
+		zbx_jv_free(attrs);
+
+		if (0 != is_manual)
+			zbx_vector_uint64_append(manual, id);
+		else if (port_a == src || port_a == dst)
+			zbx_vector_uint64_append(discovered, id);
+	}
+	zbx_db_free_result(result);
+
+	return SUCCEED;
+}
+
+/* IngestStore::confirmLower */
+int	zbx_topology_store_confirm_lower(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t reporter_port_id,
+		int seen_at)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_jv_t	*before, *attrs;
+	zbx_uint64_t	src;
+	const char	*side;
+	zbx_int64_t	cur, seen_src, seen_dst;
+	int		ret = SUCCEED;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select src_id,dst_id,attrs from topo_edges where id="
+			ZBX_FS_UI64, edge_id)))
+		return FAIL;
+
+	if (NULL == (row = zbx_db_fetch(result)))
+	{
+		zbx_db_free_result(result);
+		return SUCCEED;
+	}
+
+	ZBX_STR2UINT64(src, row[0]);
+	before = topology_decode_object(row[2]);
+	zbx_db_free_result(result);
+
+	attrs = zbx_jv_clone(before);
+	if (0 == zbx_jv_has(attrs, "last_seen_port"))
+		zbx_jv_set(attrs, "last_seen_port", zbx_jv_int(zbx_jv_get_int(attrs, "last_seen", 0)));
+
+	side = reporter_port_id == src ? "last_seen_src" : "last_seen_dst";
+	cur = zbx_jv_get_int(attrs, side, 0);
+	zbx_jv_set(attrs, side, zbx_jv_int(cur > seen_at ? cur : seen_at));
+
+	seen_src = zbx_jv_get_int(attrs, "last_seen_src", 0);
+	seen_dst = zbx_jv_get_int(attrs, "last_seen_dst", 0);
+	zbx_jv_set(attrs, "last_seen", zbx_jv_int(seen_src > seen_dst ? seen_src : seen_dst));
+
+	if (0 == zbx_jv_equal(attrs, before))
+	{
+		char	*json = zbx_jv_dump(attrs), *escaped = zbx_topology_esc(run->db, json);
+
+		if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "update topo_edges set attrs='%s' where id=" ZBX_FS_UI64,
+				escaped, edge_id))
+			ret = FAIL;
+		zbx_free(escaped);
+		zbx_free(json);
+	}
+
+	zbx_jv_free(attrs);
+	zbx_jv_free(before);
+
+	return ret;
+}
+
+/* IngestStore::validateEdge; the texts of the errors are those of the PHP exceptions */
+int	zbx_topology_store_validate_edge(zbx_topology_run_t *run, const char *type, zbx_uint64_t src_id,
+		zbx_uint64_t dst_id, const zbx_jv_t *attrs, char **error)
+{
+	static const char *const	reasons[] = {"port_unmatched", "port_shared_id", "lag_ambiguous", "manual",
+			"fdb_mac_only", "lldp_cdp_ports_differ", NULL};
+	zbx_db_result_t			result;
+	zbx_db_row_t			row;
+	char				src_type[32] = "", dst_type[32] = "";
+	const char			*want_src, *want_dst;
+
+	if (0 == strcmp(type, "physical_link"))
+	{
+		want_src = "port";
+		want_dst = "port";
+	}
+	else if (0 == strcmp(type, "device_link"))
+	{
+		want_src = "port";
+		want_dst = "device";
+	}
+	else
+	{
+		*error = zbx_dsprintf(NULL, "unknown edge type '%s'", type);
+		return FAIL;
+	}
+
+	/* SELECT id, type FROM topo_nodes WHERE id IN (?, ?) */
+	if (NULL == (result = zbx_dbconn_select(run->db, "select id,type from topo_nodes where id in (" ZBX_FS_UI64
+			"," ZBX_FS_UI64 ")", src_id, dst_id)))
+	{
+		*error = zbx_strdup(NULL, "database error");
+		return FAIL;
+	}
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	id;
+
+		ZBX_STR2UINT64(id, row[0]);
+		if (id == src_id)
+			zbx_strlcpy(src_type, row[1], sizeof(src_type));
+		if (id == dst_id)
+			zbx_strlcpy(dst_type, row[1], sizeof(dst_type));
+	}
+	zbx_db_free_result(result);
+
+	if (0 != strcmp(src_type, want_src) || 0 != strcmp(dst_type, want_dst))
+	{
+		*error = zbx_dsprintf(NULL, "a %s joins a %s to a %s, got %s #" ZBX_FS_UI64 " -> %s #" ZBX_FS_UI64, type,
+				want_src, want_dst, '\0' != *src_type ? src_type : "?", src_id,
+				'\0' != *dst_type ? dst_type : "?", dst_id);
+		return FAIL;
+	}
+
+	if (0 == strcmp(type, "device_link") && NULL != attrs)
+	{
+		const char	*reason = zbx_jv_get_str(attrs, "far_port_reason", NULL);
+		int		known = 0;
+
+		for (int i = 0; NULL != reason && NULL != reasons[i]; i++)
+		{
+			if (0 == strcmp(reason, reasons[i]))
+				known = 1;
+		}
+
+		if (0 == known)
+		{
+			char	*dump = zbx_jv_dump(zbx_jv_get(attrs, "far_port_reason"));
+
+			*error = zbx_dsprintf(NULL, "a device_link needs a known far_port_reason, got %s",
+					NULL != dump ? dump : "null");
+			zbx_free(dump);
+			return FAIL;
+		}
+	}
+
+	return SUCCEED;
+}
+
+/* ===================== IngestKeys ===================== */
+
+/* IngestKeys::segmentOf */
+const char	*zbx_topology_keys_segment_of(zbx_topology_run_t *run, zbx_uint64_t hostid)
+{
+	char		hostid_text[32], *segment = NULL;
+	zbx_jv_t	*cached;
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+
+	zbx_snprintf(hostid_text, sizeof(hostid_text), ZBX_FS_UI64, hostid);
+
+	if (NULL != (cached = zbx_jv_get(run->run_segments, hostid_text)))
+		return zbx_jv_as_str(cached, "server");
+
+	/* a failed SELECT: everything is in the segment `server` (PHP catches the exception the same way) */
+	if (NULL != (result = zbx_dbconn_select(run->db, "select monitored_by,proxyid,proxy_groupid from hosts"
+			" where hostid=" ZBX_FS_UI64, hostid)))
+	{
+		if (NULL != (row = zbx_db_fetch(result)))
+		{
+			int	monitored_by = atoi(row[0]);
+
+			if (2 == monitored_by && NULL != row[2])
+				segment = zbx_dsprintf(NULL, "pg:%s", row[2]);
+			else if (1 == monitored_by && NULL != row[1])
+				segment = zbx_dsprintf(NULL, "proxy:%s", row[1]);
+		}
+		zbx_db_free_result(result);
+	}
+
+	cached = zbx_jv_set(run->run_segments, hostid_text, zbx_jv_str(NULL != segment ? segment : "server"));
+	zbx_free(segment);
+
+	return zbx_jv_as_str(cached, "server");
+}
+
+/* TopologyNormalize::macLike: aa:bb:cc:dd:ee:ff in any case (the PHP pattern has no /D: a final newline is allowed) */
+static int	topology_mac_like(const char *value)
+{
+	size_t	len = strlen(value);
+
+	if (0 < len && '\n' == value[len - 1])
+		len--;
+	if (17 != len)
+		return 0;
+
+	for (size_t i = 0; i < len; i++)
+	{
+		if (2 == i % 3)
+		{
+			if (':' != value[i])
+				return 0;
+		}
+		else if (0 == isxdigit((unsigned char)value[i]))
+			return 0;
+	}
+
+	return 1;
+}
+
+/* IngestKeys::chassisKey */
+char	*zbx_topology_keys_chassis_key(const char *value, const char *type, const char *segment)
+{
+	static const char *const	types[] = {"macAddress", "networkAddress", "local", "chassisComponent", NULL};
+	char				*key;
+	int				known = 0;
+
+	if (NULL == value || '\0' == *value)
+		return NULL;
+
+	if ((NULL == type || '\0' == *type || 0 == strcmp(type, "macAddress")) && 0 != topology_mac_like(value))
+	{
+		if (0 != zbx_topology_normalize_is_placeholder_mac(value))
+			return NULL;	/* a placeholder MAC gives no chassis key (normalization 4.2) */
+
+		key = zbx_dsprintf(NULL, "chassis:mac:%s", value);
+		for (char *c = key; '\0' != *c; c++)
+		{
+			if ('A' <= *c && 'Z' >= *c)
+				*c = (char)(*c - 'A' + 'a');
+		}
+		return key;
+	}
+
+	for (int i = 0; NULL != type && NULL != types[i]; i++)
+	{
+		if (0 == strcmp(type, types[i]))
+			known = 1;
+	}
+	if (0 == known)
+		return NULL;
+
+	if (0 == strcmp(type, "macAddress"))
+	{
+		int	octets = zbx_topology_addr_mac_octets(value);
+
+		if (0 != octets && 6 != octets)
+			return NULL;	/* 2.112: shaped like a MAC with the wrong number of octets */
+	}
+
+	key = zbx_dsprintf(NULL, "chassis:%s:%s:%s", type, NULL != segment ? segment : "", value);
+	if (TOPOLOGY_KEY_MAX < strlen(key))
+		key[TOPOLOGY_KEY_MAX] = '\0';
+
+	return key;
+}
+
+/* IngestKeys::ipKey */
+char	*zbx_topology_keys_ip_key(const char *addr, const char *segment)
+{
+	char	*key;
+
+	if (NULL == addr || '\0' == *addr)
+		return NULL;
+
+	key = zbx_dsprintf(NULL, "ip:%s:%s", NULL != segment ? segment : "", addr);
+	if (TOPOLOGY_KEY_MAX < strlen(key))
+		key[TOPOLOGY_KEY_MAX] = '\0';
+
+	return key;
+}
+
+/* IngestKeys::keyHolders: only keys of Devices that exist, ordered by device id */
+int	zbx_topology_keys_holders(zbx_topology_run_t *run, const char *key, int replaced, zbx_vector_uint64_t *ids)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	char		*escaped = zbx_topology_esc(run->db, key);
+
+	result = zbx_dbconn_select(run->db, "select k.device_id from topo_identity_keys k"
+			" join topo_nodes d on d.id=k.device_id where k.`key`='%s' and k.replaced=%d"
+			" order by k.device_id", escaped, 0 != replaced ? 1 : 0);
+	zbx_free(escaped);
+
+	if (NULL == result)
+		return FAIL;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	id;
+
+		ZBX_STR2UINT64(id, row[0]);
+		zbx_vector_uint64_append(ids, id);
+	}
+	zbx_db_free_result(result);
+
+	return SUCCEED;
+}
+
+/* IngestKeys::classHolders: the merge records of 6.7.8 */
+int	zbx_topology_keys_class_holders(zbx_topology_run_t *run, const char *key, int replaced,
+		zbx_vector_uint64_t *ids)
+{
+	zbx_vector_uint64_t	own, all;
+	zbx_vector_str_t	aliases;
+	int			ret = FAIL;
+
+	zbx_vector_uint64_create(&own);
+	zbx_vector_uint64_create(&all);
+	zbx_vector_str_create(&aliases);
+
+	if (SUCCEED != zbx_topology_keys_holders(run, key, replaced, &own))
+		goto out;
+
+	if (0 == replaced)
+		zbx_topology_decisions_alias_keys(run, key, &aliases);
+
+	if (0 == aliases.values_num)
+	{
+		zbx_vector_uint64_append_array(ids, own.values, own.values_num);
+		ret = SUCCEED;
+		goto out;
+	}
+
+	zbx_vector_uint64_append_array(&all, own.values, own.values_num);
+	for (int i = 0; i < aliases.values_num; i++)
+	{
+		zbx_vector_uint64_t	other;
+
+		zbx_vector_uint64_create(&other);
+		if (SUCCEED != zbx_topology_keys_holders(run, aliases.values[i], 0, &other))
+		{
+			zbx_vector_uint64_destroy(&other);
+			goto out;
+		}
+		zbx_vector_uint64_append_array(&all, other.values, other.values_num);
+		zbx_vector_uint64_destroy(&other);
+	}
+
+	/* array_unique: the first occurrence stays, the order is that of the first occurrences */
+	for (int i = 0; i < all.values_num; i++)
+	{
+		for (int j = 0; j < i; j++)
+		{
+			if (all.values[j] == all.values[i])
+			{
+				zbx_vector_uint64_remove(&all, i--);
+				break;
+			}
+		}
+	}
+
+	if (1 >= all.values_num || 1 < own.values_num)
+	{
+		if (1 < own.values_num)
+			zbx_vector_uint64_append_array(ids, own.values, own.values_num);
+		else
+			zbx_vector_uint64_append_array(ids, all.values, all.values_num);
+		ret = SUCCEED;
+		goto out;
+	}
+
+	zbx_topology_decisions_note_ambiguous(run, key, &all);
+	zbx_vector_uint64_append_array(ids, own.values, own.values_num);
+	ret = SUCCEED;
+out:
+	zbx_vector_str_clear_ext(&aliases, zbx_str_free);
+	zbx_vector_str_destroy(&aliases);
+	zbx_vector_uint64_destroy(&all);
+	zbx_vector_uint64_destroy(&own);
+
+	return ret;
+}
+
+/* IngestKeys::deviceHasKind: 1 / 0, -1 when the statement failed */
+int	zbx_topology_keys_device_has_kind(zbx_topology_run_t *run, zbx_uint64_t device_id, const char *kind)
+{
+	char	*escaped = zbx_topology_esc(run->db, kind);
+	int	found = 0, ret;
+
+	ret = topology_exists(run, &found, "select 1 from topo_identity_keys where device_id=" ZBX_FS_UI64
+			" and kind='%s' limit 1", device_id, escaped);
+	zbx_free(escaped);
+
+	return SUCCEED == ret ? found : -1;
+}
+
+/* IngestKeys::deviceHoldsKey: 1 / 0, -1 when the statement failed */
+int	zbx_topology_keys_device_holds_key(zbx_topology_run_t *run, zbx_uint64_t device_id, const char *key)
+{
+	char	*escaped = zbx_topology_esc(run->db, key);
+	int	found = 0, ret;
+
+	ret = topology_exists(run, &found, "select 1 from topo_identity_keys where device_id=" ZBX_FS_UI64
+			" and `key`='%s'", device_id, escaped);
+	zbx_free(escaped);
+
+	return SUCCEED == ret ? found : -1;
+}
+
+/* IngestKeys::insertKey */
+int	zbx_topology_keys_insert(zbx_topology_run_t *run, zbx_uint64_t device_id, const char *key, const char *kind,
+		int seen_at, int replaced)
+{
+	char	*esc_key = zbx_topology_esc(run->db, key), *esc_kind = zbx_topology_esc(run->db, kind);
+	int	ret;
+
+	ret = zbx_dbconn_execute(run->db, "insert into topo_identity_keys (device_id,`key`,kind,first_seen,replaced)"
+			" values (" ZBX_FS_UI64 ",'%s','%s',%d,%d)", device_id, esc_key, esc_kind, seen_at,
+			0 != replaced ? 1 : 0);
+	zbx_free(esc_kind);
+	zbx_free(esc_key);
+
+	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
+}
+
+/* IngestKeys::registerKeys */
+int	zbx_topology_keys_register(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_jv_t *incoming,
+		int seen_at, int by_reporter)
+{
+	const char		*cdp_key, *key;
+	zbx_vector_uint64_t	holders;
+	int			ret = FAIL, found = 0, has;
+
+	if (0 == by_reporter)
+	{
+		/* 6.4 step 6, 6.7.1: a neighbor row never adds a key to a reporter's Device */
+		if (SUCCEED != topology_exists(run, &found, "select 1 from topo_nodes where id=" ZBX_FS_UI64
+				" and represented_by_matched_by='reporter_self' and represented_by_node_id is not null",
+				device_id))
+			return FAIL;
+		if (0 != found)
+			return SUCCEED;
+	}
+
+	zbx_vector_uint64_create(&holders);
+
+	/* 2.55 (6.7.1 row 5): the device id key of the claim, when no other Device has it */
+	if (0 == zbx_jv_is_null(zbx_jv_get(incoming, "cdp_key")))
+	{
+		cdp_key = zbx_jv_get_str(incoming, "cdp_key", "");
+
+		if (SUCCEED != zbx_topology_keys_holders(run, cdp_key, 0, &holders))
+			goto out;
+		if (0 == holders.values_num &&
+				SUCCEED != zbx_topology_keys_insert(run, device_id, cdp_key, "cdp", seen_at, 0))
+			goto out;
+		zbx_vector_uint64_clear(&holders);
+	}
+
+	/* 2.47 (6.7.0): the chassis is the identity key of a claim with one */
+	if (0 != zbx_jv_is_null(zbx_jv_get(incoming, "chassis_key")))
+	{
+		ret = SUCCEED;
+		goto out;
+	}
+	key = zbx_jv_get_str(incoming, "chassis_key", "");
+
+	if (0 > (has = zbx_topology_keys_device_holds_key(run, device_id, key)))
+		goto out;
+	if (0 != has)
+	{
+		ret = SUCCEED;
+		goto out;
+	}
+	if (0 > (has = zbx_topology_keys_device_has_kind(run, device_id, "chassis")))
+		goto out;
+	if (0 != has)
+	{
+		ret = SUCCEED;
+		goto out;
+	}
+
+	/* the reporter's own key is always on its Device, even when another Device holds it */
+	if (0 == by_reporter)
+	{
+		if (SUCCEED != zbx_topology_keys_holders(run, key, 0, &holders))
+			goto out;
+		for (int i = 0; i < holders.values_num; i++)
+		{
+			if (holders.values[i] != device_id)
+			{
+				ret = SUCCEED;
+				goto out;
+			}
+		}
+	}
+
+	ret = zbx_topology_keys_insert(run, device_id, key, "chassis", seen_at, 0);
+out:
+	zbx_vector_uint64_destroy(&holders);
+
+	return ret;
+}

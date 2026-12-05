@@ -325,7 +325,7 @@ int	zbx_topology_normalize_is_placeholder_mac(const char *value)
 
 char	*zbx_topology_normalize_ip(const char *value)
 {
-	unsigned char	addr4[4], addr6[16];
+	unsigned char	addr4[16], addr6[16];
 	char		text[INET6_ADDRSTRLEN], *result;
 
 	if (NULL == value || '\0' == *value)
@@ -577,7 +577,7 @@ char	*zbx_topology_normalize_cdp_device_id(const char *value, char **kind)
 
 static int	topology_address_flags(const char *address, int *family, int *hidden, int *link_local)
 {
-	unsigned char	addr4[4], addr6[16];
+	unsigned char	addr4[16], addr6[16];
 	int		ret;
 
 	if (SUCCEED == zbx_inet_pton(AF_INET, address, addr4))
