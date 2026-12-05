@@ -14,7 +14,19 @@ libzbx_topology_a_SOURCES = \
 	topology_normalize_tables.h \
 	topology_ports.c \
 	topology_self.c \
-	topology_self.h
+	topology_self.h \
+	topology_jv.c \
+	topology_jv.h \
+	topology_run.c \
+	topology_run.h \
+	topology_store.c \
+	topology_address.c \
+	topology_decisions.c \
+	topology_identify.c \
+	topology_neighbors.c \
+	topology_farport.c \
+	topology_links.c \
+	topology_close.c
 
 libzbx_topology_a_CFLAGS = \
 	$(TLS_CFLAGS)

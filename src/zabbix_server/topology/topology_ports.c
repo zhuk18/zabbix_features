@@ -5,544 +5,1096 @@
 ** the GNU Affero General Public License as published by the Free Software Foundation, version 3.
 **/
 
+/*
+ * server/011: pass A, step 2: PORTS, LAG and LEARNED_MACS of one reporter.
+ * PHP: database/topology/discovery/ingest/IngestSelf.php reporterTables, followNames, portSnapshots.
+ * SQL on run->db through the helpers of topology_store.c and topology_farport.c.
+ */
+
 #include "zbxcommon.h"
 #include "zbxdb.h"
-#include "zbxjson.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
+#include "zbxalgo.h"
 
-#include "topology_normalize.h"
 #include "topology_self.h"
 
 #include <string.h>
+#include <ctype.h>
 
-static char *topology_self_row_string(const char *row, const char *name)
+#define TOPOLOGY_TYPE_PORTS		1
+#define TOPOLOGY_TYPE_LEARNED_MACS	3
+#define TOPOLOGY_TYPE_LAG		4
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* a map with text keys: key => text value (sval) and a list of numbers (vals)                                  */
+
+typedef struct
 {
-	struct zbx_json_parse	jp;
-	char			*value = NULL;
-	size_t			value_alloc = 0;
+	char			*key;
+	char			*sval;
+	zbx_vector_uint64_t	vals;
+}
+smap_t;
 
-	if (SUCCEED == zbx_json_open(row, &jp) && SUCCEED == zbx_json_value_by_name_dyn(&jp, name, &value,
-			&value_alloc, NULL))
-		return value;
-
-	zbx_free(value);
-	return NULL;
+static zbx_hash_t	smap_hash(const void *data)
+{
+	return ZBX_DEFAULT_STRING_HASH_FUNC(((const smap_t *)data)->key);
 }
 
-static int topology_self_row_int(const char *row, const char *name, int *value)
+static int	smap_compare(const void *d1, const void *d2)
 {
-	char	*text = topology_self_row_string(row, name);
+	return strcmp(((const smap_t *)d1)->key, ((const smap_t *)d2)->key);
+}
 
-	if (NULL == text || '\0' == *text)
+static void	smap_create(zbx_hashset_t *map)
+{
+	zbx_hashset_create(map, 0, smap_hash, smap_compare);
+}
+
+static void	smap_destroy(zbx_hashset_t *map)
+{
+	zbx_hashset_iter_t	iter;
+	smap_t			*entry;
+
+	zbx_hashset_iter_reset(map, &iter);
+	while (NULL != (entry = (smap_t *)zbx_hashset_iter_next(&iter)))
 	{
-		zbx_free(text);
-		return FAIL;
+		zbx_free(entry->key);
+		zbx_free(entry->sval);
+		zbx_vector_uint64_destroy(&entry->vals);
 	}
-	*value = atoi(text);
-	zbx_free(text);
-	return SUCCEED;
+	zbx_hashset_destroy(map);
 }
 
-static int topology_ports_has_string(const zbx_vector_str_t *values, const char *value)
+static smap_t	*smap_get(zbx_hashset_t *map, const char *key)
 {
-	for (int i = 0; i < values->values_num; i++)
+	smap_t	search;
+
+	search.key = (char *)key;
+	return (smap_t *)zbx_hashset_search(map, &search);
+}
+
+static smap_t	*smap_entry(zbx_hashset_t *map, const char *key)
+{
+	smap_t	*entry, search;
+
+	if (NULL != (entry = smap_get(map, key)))
+		return entry;
+
+	memset(&search, 0, sizeof(search));
+	search.key = zbx_strdup(NULL, key);
+	entry = (smap_t *)zbx_hashset_insert(map, &search, sizeof(search));
+	zbx_vector_uint64_create(&entry->vals);
+
+	return entry;
+}
+
+static void	smap_set_text(smap_t *entry, const char *value)
+{
+	zbx_free(entry->sval);
+	entry->sval = zbx_strdup(NULL, value);
+}
+
+static void	idx_text(char *buffer, size_t size, int index)
+{
+	zbx_snprintf(buffer, size, "%d", index);
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* row fields as PHP reads them                                                                                  */
+
+/* (int) $row[$key] */
+static int	row_int(const zbx_jv_t *row, const char *key)
+{
+	const zbx_jv_t	*value = zbx_jv_get(row, key);
+
+	if (NULL == value)
+		return 0;
+
+	switch (zbx_jv_type(value))
 	{
-		if (0 == strcmp(values->values[i], value))
-			return SUCCEED;
+		case ZBX_JV_INT:
+		case ZBX_JV_BOOL:
+		case ZBX_JV_DBL:
+			return (int)zbx_jv_as_int(value, 0);
+		case ZBX_JV_STR:
+			return atoi(zbx_jv_as_str(value, "0"));
+		default:
+			return 0;
 	}
-	return FAIL;
 }
 
-static int topology_ports_has_uint64(const zbx_vector_uint64_t *values, zbx_uint64_t value)
+/* isset($row[$key]): present and not null */
+static int	row_isset(const zbx_jv_t *row, const char *key)
 {
-	for (int i = 0; i < values->values_num; i++)
+	const zbx_jv_t	*value = zbx_jv_get(row, key);
+
+	return NULL != value && ZBX_JV_NULL != zbx_jv_type(value);
+}
+
+/* ($row[$key] ?? '') !== '' */
+static int	row_nonempty(const zbx_jv_t *row, const char *key)
+{
+	const zbx_jv_t	*value = zbx_jv_get(row, key);
+
+	if (NULL == value || ZBX_JV_NULL == zbx_jv_type(value))
+		return 0;
+
+	return ZBX_JV_STR != zbx_jv_type(value) || '\0' != *zbx_jv_as_str(value, "");
+}
+
+/* (string) $row[$key], '' when absent or null; allocated */
+static char	*row_text(const zbx_jv_t *row, const char *key)
+{
+	const zbx_jv_t	*value = zbx_jv_get(row, key);
+	char		buffer[64];
+
+	if (NULL == value)
+		return zbx_strdup(NULL, "");
+
+	switch (zbx_jv_type(value))
 	{
-		if (values->values[i] == value)
-			return SUCCEED;
+		case ZBX_JV_STR:
+			return zbx_strdup(NULL, zbx_jv_as_str(value, ""));
+		case ZBX_JV_INT:
+			zbx_snprintf(buffer, sizeof(buffer), ZBX_FS_I64, zbx_jv_as_int(value, 0));
+			return zbx_strdup(NULL, buffer);
+		case ZBX_JV_BOOL:
+			return zbx_strdup(NULL, 0 != zbx_jv_as_bool(value, 0) ? "1" : "");
+		case ZBX_JV_DBL:
+		{
+			char	*text = zbx_jv_dump(value);
+
+			return text;
+		}
+		default:
+			return zbx_strdup(NULL, "");
 	}
-	return FAIL;
 }
 
-static int topology_ports_tick(zbx_topology_self_tick_f tick, void *data)
+/* the port's display name: ifName, else ifDescr (allocated) */
+static char	*row_port_name(const zbx_jv_t *row)
 {
-	int state = NULL == tick ? 1 : tick(data);
+	if (row_nonempty(row, "name"))
+		return row_text(row, "name");
+
+	return row_text(row, "descr");
+}
+
+/* PHP !empty($attrs['pseudo']) */
+static int	attrs_pseudo(const zbx_jv_t *attrs)
+{
+	const zbx_jv_t	*value = zbx_jv_get(attrs, "pseudo");
+
+	if (NULL == value)
+		return 0;
+
+	switch (zbx_jv_type(value))
+	{
+		case ZBX_JV_BOOL:
+			return zbx_jv_as_bool(value, 0);
+		case ZBX_JV_INT:
+			return 0 != zbx_jv_as_int(value, 0);
+		case ZBX_JV_STR:
+			return '\0' != *zbx_jv_as_str(value, "") && 0 != strcmp(zbx_jv_as_str(value, ""), "0");
+		case ZBX_JV_ARR:
+		case ZBX_JV_OBJ:
+			return 0 != zbx_jv_len(value);
+		default:
+			return 0;
+	}
+}
+
+static int	port_tick(zbx_topology_run_t *run, zbx_topology_self_tick_f tick, void *data)
+{
+	int	state = NULL == tick ? 1 : tick(data);
+
+	ZBX_UNUSED(run);
+
 	return 1 == state ? SUCCEED : (0 == state ? 1 : FAIL);
 }
 
-static const char *topology_self_if_type(const char *value, const char *name)
-{
-	int	if_type;
-	char	*key;
-	static const char *const virtual_types[] = {"24", "53", "131", "135", "136", "150", "166", NULL};
+/* ---------------------------------------------------------------------------------------------------------- */
+/* the PORTS snapshots of a reporter, rows parsed                                                                */
 
-	if (NULL != value && (0 == strcmp(value, "physical") || 0 == strcmp(value, "lag") ||
-			0 == strcmp(value, "mgmt") || 0 == strcmp(value, "virtual")))
-		return value;
-	if (NULL != value && SUCCEED == zbx_is_uint32(value, &if_type))
-	{
-		if (161 == if_type)
-			return "lag";
-		for (int i = 0; NULL != virtual_types[i]; i++)
-		{
-			if (0 == strcmp(value, virtual_types[i]))
-				return "virtual";
-		}
-	}
-	if (NULL != (key = zbx_topology_normalize_name_key(name)))
-	{
-		const char *const prefixes[] = {"mgmt", "management", "fxp0", "me0", "oob", NULL};
-		for (int i = 0; NULL != prefixes[i]; i++)
-		{
-			if (0 == strncmp(key, prefixes[i], strlen(prefixes[i])))
-			{
-				zbx_free(key);
-				return "mgmt";
-			}
-		}
-		zbx_free(key);
-	}
-	return "physical";
+typedef struct
+{
+	zbx_vector_ptr_t	rows;	/* zbx_jv_t * */
+}
+port_snapshot_t;
+
+static void	port_snapshot_free(void *data)
+{
+	port_snapshot_t	*snapshot = (port_snapshot_t *)data;
+
+	zbx_vector_ptr_clear_ext(&snapshot->rows, (zbx_clean_func_t)zbx_jv_free);
+	zbx_vector_ptr_destroy(&snapshot->rows);
+	zbx_free(snapshot);
 }
 
-static zbx_uint64_t topology_self_find_port(zbx_topology_model_t *model, zbx_uint64_t device_id, int if_index)
+static void	rows_parse(const zbx_topology_model_snapshot_t *source, zbx_vector_ptr_t *rows)
 {
-	const zbx_vector_uint64_t	*ports = zbx_topology_model_device_ports(model, device_id);
+	for (int i = 0; i < source->rows.values_num; i++)
+	{
+		zbx_jv_t	*row = zbx_jv_parse(source->rows.values[i]);
 
-	if (NULL == ports)
+		if (NULL == row || ZBX_JV_OBJ != zbx_jv_type(row))
+		{
+			zbx_jv_free(row);
+			continue;
+		}
+		zbx_vector_ptr_append(rows, row);
+	}
+}
+
+/* IngestSelf::portSnapshots: 1 when the PORTS snapshots of the host disagree (the Ports do not change), else 0 */
+static int	port_snapshots_disagree(const zbx_vector_ptr_t *snapshots)
+{
+	zbx_hashset_t	*by_name, *by_index;
+	int		disagree = 0, n = snapshots->values_num;
+
+	if (n < 2)
 		return 0;
-	for (int i = 0; i < ports->values_num; i++)
-	{
-		const zbx_topology_model_node_t	*node = zbx_topology_model_node(model, ports->values[i]);
-		struct zbx_json_parse		jp;
-		char				value[32];
-		int				stored_index;
 
-		if (NULL == node || SUCCEED != zbx_json_open(node->attrs, &jp) || SUCCEED != zbx_json_value_by_name(&jp,
-				"if_index", value, sizeof(value), NULL))
-			continue;
-		if (SUCCEED == zbx_is_uint32(value, &stored_index) && stored_index == if_index)
-			return node->id;
-	}
-	return 0;
-}
+	by_name = (zbx_hashset_t *)zbx_calloc(NULL, (size_t)n, sizeof(zbx_hashset_t));
+	by_index = (zbx_hashset_t *)zbx_calloc(NULL, (size_t)n, sizeof(zbx_hashset_t));
 
-static int topology_self_port_snapshots_agree(zbx_topology_model_reporter_t *reporter)
-{
-	for (int a = 0; a < reporter->snapshots.values_num; a++)
+	for (int k = 0; k < n; k++)
 	{
-		zbx_topology_model_snapshot_t *one = (zbx_topology_model_snapshot_t *)reporter->snapshots.values[a];
-		if (1 != one->topology_type)
-			continue;
-		for (int b = a + 1; b < reporter->snapshots.values_num; b++)
+		const port_snapshot_t	*snapshot = (const port_snapshot_t *)snapshots->values[k];
+
+		smap_create(&by_name[k]);
+		smap_create(&by_index[k]);
+
+		for (int r = 0; r < snapshot->rows.values_num; r++)
 		{
-			zbx_topology_model_snapshot_t *two = (zbx_topology_model_snapshot_t *)reporter->snapshots.values[b];
-			if (1 != two->topology_type)
-				continue;
-			for (int i = 0; i < one->rows.values_num; i++)
+			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
+			char		*name = row_port_name(row), key[32];
+			int		index = row_int(row, "if_index");
+			smap_t		*entry;
+
+			if ('\0' != *name)
 			{
-				int index_a;
-				char *name_a = topology_self_row_string(one->rows.values[i], "name");
-				char *descr_a = NULL;
-				if (NULL == name_a || '\0' == *name_a)
-				{
-					zbx_free(name_a);
-					descr_a = topology_self_row_string(one->rows.values[i], "descr");
-					name_a = descr_a;
-				}
-				if (SUCCEED != topology_self_row_int(one->rows.values[i], "if_index", &index_a))
-				{
-					zbx_free(name_a);
-					continue;
-				}
-				for (int j = 0; j < two->rows.values_num; j++)
-				{
-					int index_b;
-					char *name_b = topology_self_row_string(two->rows.values[j], "name");
-					if (NULL == name_b || '\0' == *name_b)
-					{
-						zbx_free(name_b);
-						name_b = topology_self_row_string(two->rows.values[j], "descr");
-					}
-					if (SUCCEED == topology_self_row_int(two->rows.values[j], "if_index", &index_b) &&
-							NULL != name_a && '\0' != *name_a && NULL != name_b && '\0' != *name_b &&
-							((index_a == index_b && 0 != strcmp(name_a, name_b)) ||
-								(index_a != index_b && 0 == strcmp(name_a, name_b))))
-					{
-						zbx_free(name_a);
-						zbx_free(name_b);
-						return FAIL;
-					}
-					zbx_free(name_b);
-				}
-				zbx_free(name_a);
+				entry = smap_entry(&by_name[k], name);
+				zbx_vector_uint64_clear(&entry->vals);
+				zbx_vector_uint64_append(&entry->vals, (zbx_uint64_t)(zbx_int64_t)index);
+			}
+			idx_text(key, sizeof(key), index);
+			entry = smap_entry(&by_index[k], key);
+			smap_set_text(entry, name);
+			zbx_free(name);
+		}
+	}
+
+	for (int a = 0; a < n && 0 == disagree; a++)
+	{
+		for (int b = a + 1; b < n && 0 == disagree; b++)
+		{
+			zbx_hashset_iter_t	iter;
+			smap_t			*entry, *other;
+
+			zbx_hashset_iter_reset(&by_name[a], &iter);
+			while (NULL != (entry = (smap_t *)zbx_hashset_iter_next(&iter)))
+			{
+				if (NULL != (other = smap_get(&by_name[b], entry->key)) &&
+						other->vals.values[0] != entry->vals.values[0])
+					disagree = 1;
+			}
+
+			zbx_hashset_iter_reset(&by_index[a], &iter);
+			while (NULL != (entry = (smap_t *)zbx_hashset_iter_next(&iter)))
+			{
+				if (NULL != (other = smap_get(&by_index[b], entry->key)) && '\0' != *entry->sval &&
+						'\0' != *other->sval && 0 != strcmp(other->sval, entry->sval))
+					disagree = 1;
 			}
 		}
 	}
+
+	for (int k = 0; k < n; k++)
+	{
+		smap_destroy(&by_name[k]);
+		smap_destroy(&by_index[k]);
+	}
+	zbx_free(by_name);
+	zbx_free(by_index);
+
+	return disagree;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* IngestSelf::followNames                                                                                      */
+
+typedef struct
+{
+	zbx_uint64_t	id;
+	zbx_jv_t	*attrs;
+}
+port_attrs_t;
+
+static void	port_attrs_free(void *data)
+{
+	port_attrs_t	*port = (port_attrs_t *)data;
+
+	zbx_jv_free(port->attrs);
+	zbx_free(port);
+}
+
+/* the real and pseudo Ports of a Device with their attrs, by id */
+static int	device_ports_load(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_vector_ptr_t *ports)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select id,attrs from topo_nodes where device_id=" ZBX_FS_UI64
+			" and type='port' order by id", device_id)))
+		return FAIL;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		port_attrs_t	*port = (port_attrs_t *)zbx_malloc(NULL, sizeof(*port));
+
+		ZBX_STR2UINT64(port->id, row[0]);
+		port->attrs = zbx_jv_parse(row[1]);
+		if (NULL == port->attrs || ZBX_JV_OBJ != zbx_jv_type(port->attrs))
+		{
+			zbx_jv_free(port->attrs);
+			port->attrs = zbx_jv_obj();
+		}
+		zbx_vector_ptr_append(ports, port);
+	}
+	zbx_db_free_result(result);
+
 	return SUCCEED;
 }
 
-static int topology_self_port_write(zbx_dbconn_t *db, zbx_topology_model_t *model, zbx_uint64_t device_id,
-		int if_index, const char *row, int apply_port_fields)
+static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_vector_ptr_t *snapshots)
 {
-	zbx_uint64_t		port_id;
-	zbx_topology_model_node_t	*node;
-	char				*name = topology_self_row_string(row, "name");
-	char				*descr = topology_self_row_string(row, "descr");
-	char				*mac = topology_self_row_string(row, "mac");
-	char				*speed = topology_self_row_string(row, "speed");
-	char				*alias = topology_self_row_string(row, "alias");
-	char				*type_value = topology_self_row_string(row, "if_type");
-	char				*admin = topology_self_row_string(row, "admin_status");
-	char				*oper = topology_self_row_string(row, "oper_status");
-	char				*json, *sql = NULL, *expr, *escaped;
-	size_t				sql_alloc = 0, sql_offset = 0;
-	const char			*port_name;
-	const char			*if_type;
-	int				ret = FAIL, now = (int)time(NULL);
-	zbx_json_t			attrs;
+	zbx_hashset_t		row_name, rows_with_name, real_by_name, index_holder, taken;
+	zbx_vector_ptr_t	ports, names;
+	zbx_vector_uint64_t	order_index, move_ids, move_indexes;
+	int			ret = FAIL;
 
-	port_name = NULL != name && '\0' != *name ? name : ZBX_NULL2EMPTY_STR(descr);
-	if_type = topology_self_if_type(type_value, port_name);
-	port_id = topology_self_find_port(model, device_id, if_index);
-	if (0 == port_id)
+	smap_create(&row_name);
+	smap_create(&rows_with_name);
+	smap_create(&real_by_name);
+	smap_create(&index_holder);
+	smap_create(&taken);
+	zbx_vector_ptr_create(&ports);
+	zbx_vector_ptr_create(&names);
+	zbx_vector_uint64_create(&order_index);
+	zbx_vector_uint64_create(&move_ids);
+	zbx_vector_uint64_create(&move_indexes);
+
+	/* if_index => the port name of the row (ifName, else ifDescr); rows of several rules join by if_index, the
+	   first value wins */
+	for (int s = 0; s < snapshots->values_num; s++)
 	{
-		port_id = zbx_dbconn_get_maxid_num(db, "topo_nodes", 1);
-		zbx_json_init(&attrs, ZBX_JSON_STAT_BUF_LEN);
-		zbx_json_adduint64(&attrs, "if_index", (zbx_uint64_t)if_index);
-		zbx_json_addstring(&attrs, "name", port_name, ZBX_JSON_TYPE_STRING);
-		zbx_json_addstring(&attrs, "if_type", if_type, ZBX_JSON_TYPE_STRING);
-		if (NULL != mac && '\0' != *mac)
-			zbx_json_addstring(&attrs, "mac", mac, ZBX_JSON_TYPE_STRING);
-		else
-			zbx_json_addraw(&attrs, "mac", "null");
-		if (NULL != speed && '\0' != *speed)
-			zbx_json_addstring(&attrs, "speed", speed, ZBX_JSON_TYPE_STRING);
-		else
-			zbx_json_addraw(&attrs, "speed", "null");
-		zbx_json_addstring(&attrs, "admin_status", NULL == admin || 0 == strcmp(admin, "1") || 0 == strcmp(admin, "up") ? "up" : "down", ZBX_JSON_TYPE_STRING);
-		zbx_json_addstring(&attrs, "oper_status", NULL == oper || 0 == strcmp(oper, "1") || 0 == strcmp(oper, "up") ? "up" : "down", ZBX_JSON_TYPE_STRING);
-		if (0 != apply_port_fields && NULL != alias && '\0' != *alias)
-			zbx_json_addstring(&attrs, "alias", alias, ZBX_JSON_TYPE_STRING);
-		zbx_json_addarray(&attrs, "learned_macs");
-		zbx_json_close(&attrs);
-		zbx_json_addraw(&attrs, "pseudo", "false");
-		zbx_json_close(&attrs);
-		json = zbx_strdup(NULL, attrs.buffer);
-		zbx_json_free(&attrs);
-		escaped = zbx_dbconn_dyn_escape_string(db, json);
-		ret = zbx_dbconn_execute(db, "insert into topo_nodes (id,type,device_id,attrs,created_at,updated_at) values ("
-				ZBX_FS_UI64 ",'port'," ZBX_FS_UI64 ",'%s',%d,%d)", port_id, device_id, escaped, now, now);
-		zbx_free(escaped);
-		if (ZBX_DB_OK > ret)
+		const port_snapshot_t	*snapshot = (const port_snapshot_t *)snapshots->values[s];
+
+		for (int r = 0; r < snapshot->rows.values_num; r++)
 		{
-			zbx_free(json);
-			goto out;
+			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
+			char		*name = row_port_name(row), key[32];
+			int		index = row_int(row, "if_index");
+			smap_t		*entry;
+
+			idx_text(key, sizeof(key), index);
+			if (NULL == (entry = smap_get(&row_name, key)))
+			{
+				entry = smap_entry(&row_name, key);
+				smap_set_text(entry, name);
+				zbx_vector_uint64_append(&order_index, (zbx_uint64_t)(zbx_int64_t)index);
+			}
+			else if ('\0' == *entry->sval)
+				smap_set_text(entry, name);
+			zbx_free(name);
 		}
-		(void)zbx_topology_model_add_node(model, port_id, "port", json, 0, device_id, 0, NULL);
-		zbx_free(json);
+	}
+	if (0 == order_index.values_num)
+	{
 		ret = SUCCEED;
 		goto out;
 	}
 
-	/* Overlay only values present in this PORTS row; learned-MAC and other attributes survive. */
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "JSON_SET(attrs");
-#define TOPOLOGY_PORT_SET(path, value) \
-	do { \
-		if (NULL != (value) && '\0' != *(value)) \
-		{ \
-			escaped = zbx_dbconn_dyn_escape_string(db, (value)); \
-			expr = zbx_dsprintf(NULL, ", '$.%s', '%s'", (path), escaped); \
-			zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, expr); \
-			zbx_free(expr); \
-			zbx_free(escaped); \
-		} \
-	} while (0)
-	TOPOLOGY_PORT_SET("name", port_name);
-	TOPOLOGY_PORT_SET("if_type", if_type);
-	TOPOLOGY_PORT_SET("mac", mac);
-	TOPOLOGY_PORT_SET("speed", speed);
-	if (0 != apply_port_fields)
-		TOPOLOGY_PORT_SET("alias", alias);
-#undef TOPOLOGY_PORT_SET
-	if (NULL != admin)
+	for (int i = 0; i < order_index.values_num; i++)
 	{
-		const char *status = 0 == strcmp(admin, "1") || 0 == strcmp(admin, "up") ? "up" : "down";
-		escaped = zbx_dbconn_dyn_escape_string(db, status);
-		expr = zbx_dsprintf(NULL, ", '$.admin_status', '%s'", escaped);
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, expr);
-		zbx_free(expr); zbx_free(escaped);
+		char		key[32];
+		const smap_t	*entry;
+
+		idx_text(key, sizeof(key), (int)(zbx_int64_t)order_index.values[i]);
+		entry = smap_get(&row_name, key);
+		if ('\0' != *entry->sval)
+		{
+			smap_t	*with = smap_get(&rows_with_name, entry->sval);
+
+			if (NULL == with)
+			{
+				with = smap_entry(&rows_with_name, entry->sval);
+				zbx_vector_ptr_append(&names, with->key);
+			}
+			zbx_vector_uint64_append(&with->vals, order_index.values[i]);
+		}
 	}
-	if (NULL != oper)
+
+	if (SUCCEED != device_ports_load(run, device_id, &ports))
+		goto out;
+
+	for (int i = 0; i < ports.values_num; i++)
 	{
-		const char *status = 0 == strcmp(oper, "1") || 0 == strcmp(oper, "up") ? "up" : "down";
-		escaped = zbx_dbconn_dyn_escape_string(db, status);
-		expr = zbx_dsprintf(NULL, ", '$.oper_status', '%s'", escaped);
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, expr);
-		zbx_free(expr); zbx_free(escaped);
+		const port_attrs_t	*port = (const port_attrs_t *)ports.values[i];
+		const char		*name = zbx_jv_get_str(port->attrs, "name", "");
+
+		if (row_isset(port->attrs, "if_index"))
+		{
+			char	key[32];
+
+			idx_text(key, sizeof(key), row_int(port->attrs, "if_index"));
+			zbx_vector_uint64_append(&smap_entry(&index_holder, key)->vals, port->id);
+		}
+		if (0 == attrs_pseudo(port->attrs) && '\0' != *name)
+			zbx_vector_uint64_append(&smap_entry(&real_by_name, name)->vals, port->id);
 	}
-	expr = zbx_dsprintf(NULL, ", '$.if_index', %d, '$.pseudo', false)", if_index);
-	zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, expr);
-	zbx_free(expr);
-	/* updated_at moves only when attrs change (assignments run left to right, so it sees the old attrs) */
-	ret = zbx_dbconn_execute(db, "update topo_nodes set updated_at=IF(%s=attrs,updated_at,%d),attrs=%s where id="
-			ZBX_FS_UI64, sql, now, sql, port_id);
-	zbx_free(sql);
-	if (ZBX_DB_OK > ret)
+
+	/* the moves: port id => the new if_index */
+	for (int i = 0; i < names.values_num; i++)
 	{
-		ret = FAIL;
+		const char		*name = (const char *)names.values[i];
+		const smap_t		*indexes = smap_get(&rows_with_name, name), *real = smap_get(&real_by_name, name);
+		const port_attrs_t	*port = NULL;
+		zbx_uint64_t		id;
+		int			index, skip = 0;
+		char			key[32];
+		const smap_t		*holders;
+
+		if (1 != indexes->vals.values_num || NULL == real || 1 != real->vals.values_num)
+			continue;	/* the name is on several rows or on several stored Ports (or on none) */
+
+		id = real->vals.values[0];
+		index = (int)(zbx_int64_t)indexes->vals.values[0];
+
+		for (int p = 0; p < ports.values_num; p++)
+		{
+			if (((const port_attrs_t *)ports.values[p])->id == id)
+			{
+				port = (const port_attrs_t *)ports.values[p];
+				break;
+			}
+		}
+		if (NULL != port && row_isset(port->attrs, "if_index") && row_int(port->attrs, "if_index") == index)
+			continue;
+
+		idx_text(key, sizeof(key), index);
+		if (NULL != (holders = smap_get(&index_holder, key)))
+		{
+			for (int h = 0; h < holders->vals.values_num && 0 == skip; h++)
+			{
+				for (int p = 0; p < ports.values_num; p++)
+				{
+					const port_attrs_t	*holder = (const port_attrs_t *)ports.values[p];
+
+					if (holder->id == holders->vals.values[h] && 0 != attrs_pseudo(holder->attrs))
+					{
+						skip = 1;	/* a pseudo port holds the index: the row goes by if_index */
+						break;
+					}
+				}
+			}
+		}
+		if (0 != skip)
+			continue;
+
+		zbx_vector_uint64_append(&move_ids, id);
+		zbx_vector_uint64_append(&move_indexes, (zbx_uint64_t)(zbx_int64_t)index);
+	}
+
+	if (0 == move_ids.values_num)
+	{
+		ret = SUCCEED;
 		goto out;
 	}
-	if (0 != apply_port_fields && (NULL == alias || '\0' == *alias))
+
+	for (int i = 0; i < move_ids.values_num; i++)	/* array_flip: the new index => the port id, the last wins */
 	{
-		if (ZBX_DB_OK > zbx_dbconn_execute(db, "update topo_nodes set attrs=JSON_REMOVE(attrs,'$.alias') where id=" ZBX_FS_UI64,
-				port_id))
-		{
-			ret = FAIL;
-			goto out;
-		}
+		char	key[32];
+		smap_t	*entry;
+
+		idx_text(key, sizeof(key), (int)(zbx_int64_t)move_indexes.values[i]);
+		entry = smap_entry(&taken, key);
+		zbx_vector_uint64_clear(&entry->vals);
+		zbx_vector_uint64_append(&entry->vals, move_ids.values[i]);
 	}
-	if (NULL != (node = (zbx_topology_model_node_t *)zbx_topology_model_node(model, port_id)))
+
+	for (int i = 0; i < move_ids.values_num; i++)
 	{
-		zbx_db_result_t	result = zbx_dbconn_select(db, "select attrs from topo_nodes where id=" ZBX_FS_UI64, port_id);
-		zbx_db_row_t	row;
-		if (NULL == result || NULL == (row = zbx_db_fetch(result)))
+		const port_attrs_t	*port = NULL;
+		zbx_jv_t		*attrs;
+
+		for (int p = 0; p < ports.values_num; p++)
 		{
-			if (NULL != result)
-				zbx_db_free_result(result);
-			ret = FAIL;
+			if (((const port_attrs_t *)ports.values[p])->id == move_ids.values[i])
+			{
+				port = (const port_attrs_t *)ports.values[p];
+				break;
+			}
+		}
+		attrs = zbx_jv_clone(port->attrs);
+		zbx_jv_set(attrs, "if_index", zbx_jv_int((zbx_int64_t)(int)(zbx_int64_t)move_indexes.values[i]));
+		if (SUCCEED != zbx_topology_store_write_attrs(run, port->id, attrs, port->attrs, NULL))
+		{
+			zbx_jv_free(attrs);
 			goto out;
 		}
-		zbx_free(node->attrs);
-		node->attrs = zbx_strdup(NULL, row[0]);
-		zbx_db_free_result(result);
+		zbx_jv_free(attrs);
+		zbx_jv_inc(run->summary, "ports_index_followed", 1);
+	}
+
+	for (int p = 0; p < ports.values_num; p++)
+	{
+		const port_attrs_t	*port = (const port_attrs_t *)ports.values[p];
+		char			key[32];
+		zbx_jv_t		*attrs;
+		int			moved = 0;
+
+		for (int i = 0; i < move_ids.values_num; i++)
+		{
+			if (move_ids.values[i] == port->id)
+				moved = 1;
+		}
+		if (0 != moved || 0 == row_isset(port->attrs, "if_index") || 0 != attrs_pseudo(port->attrs))
+			continue;
+
+		idx_text(key, sizeof(key), row_int(port->attrs, "if_index"));
+		if (NULL == smap_get(&taken, key))
+			continue;
+
+		/* the Port is gone (its name is not in the snapshot, or the name is not unique): it stays, without an
+		   index */
+		attrs = zbx_jv_clone(port->attrs);
+		zbx_jv_del(attrs, "if_index");
+		if (SUCCEED != zbx_topology_store_write_attrs(run, port->id, attrs, port->attrs, NULL))
+		{
+			zbx_jv_free(attrs);
+			goto out;
+		}
+		zbx_jv_free(attrs);
+		zbx_jv_inc(run->summary, "ports_index_dropped", 1);
 	}
 	ret = SUCCEED;
 out:
-	zbx_free(name);
-	zbx_free(descr);
-	zbx_free(mac);
-	zbx_free(speed);
-	zbx_free(alias);
-	zbx_free(type_value);
-	zbx_free(admin);
-	zbx_free(oper);
+	zbx_vector_ptr_clear_ext(&ports, port_attrs_free);
+	zbx_vector_ptr_destroy(&ports);
+	zbx_vector_ptr_destroy(&names);
+	zbx_vector_uint64_destroy(&order_index);
+	zbx_vector_uint64_destroy(&move_ids);
+	zbx_vector_uint64_destroy(&move_indexes);
+	smap_destroy(&row_name);
+	smap_destroy(&rows_with_name);
+	smap_destroy(&real_by_name);
+	smap_destroy(&index_holder);
+	smap_destroy(&taken);
+
 	return ret;
 }
 
-int zbx_topology_self_ports(zbx_dbconn_t *db, zbx_topology_model_t *model,
-		zbx_topology_model_reporter_t *reporter, zbx_topology_self_tick_f tick, void *tick_data)
+/* ---------------------------------------------------------------------------------------------------------- */
+/* PORTS                                                                                                        */
+
+/* the number of Ports whose lag_id is this Port (IngestData::lagMembers) */
+static int	lag_members(zbx_topology_run_t *run, zbx_uint64_t port_id, zbx_uint64_t *count)
 {
-	if (0 == reporter->has_device_id)
-		return SUCCEED;
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
 
-	if (SUCCEED == topology_self_port_snapshots_agree(reporter))
-	for (int i = 0; i < reporter->snapshots.values_num; i++)
-	{
-		zbx_topology_model_snapshot_t	*snapshot =
-				(zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
+	if (NULL == (result = zbx_dbconn_select(run->db, "select count(*) from topo_nodes where lag_id=" ZBX_FS_UI64,
+			port_id)))
+		return FAIL;
 
-		if (1 != snapshot->topology_type)
-			continue;
-		for (int j = 0; j < snapshot->rows.values_num; j++)
-		{
-			int	if_index;
-			int tick_state = topology_ports_tick(tick, tick_data);
-			if (SUCCEED != tick_state)
-				return tick_state;
+	*count = 0;
+	if (NULL != (row = zbx_db_fetch(result)))
+		ZBX_STR2UINT64(*count, row[0]);
+	zbx_db_free_result(result);
 
-			if (SUCCEED != topology_self_row_int(snapshot->rows.values[j], "if_index", &if_index) || 0 >= if_index)
-				continue;
-			if (SUCCEED != topology_self_port_write(db, model, reporter->device_id, if_index,
-					snapshot->rows.values[j], 1))
-				return FAIL;
-		}
-	}
-	/* LAG first creates the aggregate Port, then assigns each member by if_index. */
-	{
-		zbx_vector_uint64_t members;
-	int have_lag = 0;
-	zbx_vector_uint64_create(&members);
-	for (int i = 0; i < reporter->snapshots.values_num; i++)
-	{
-		zbx_topology_model_snapshot_t *snapshot = (zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
-		if (4 != snapshot->topology_type)
-			continue;
-		have_lag = 1;
-		for (int j = 0; j < snapshot->rows.values_num; j++)
-		{
-			int tick_state = topology_ports_tick(tick, tick_data);
-			int member_index, lag_index;
-			char *fake;
-			zbx_uint64_t member_id, lag_id;
-			zbx_topology_model_node_t *node;
-			if (SUCCEED != tick_state)
-			{
-				zbx_vector_uint64_destroy(&members);
-				return tick_state;
-			}
-			if (SUCCEED != topology_self_row_int(snapshot->rows.values[j], "if_index", &member_index) ||
-					SUCCEED != topology_self_row_int(snapshot->rows.values[j], "lag_if_index", &lag_index) ||
-					member_index <= 0 || lag_index <= 0 || member_index == lag_index)
-				continue;
-			fake = zbx_dsprintf(NULL, "{\"if_index\":%d,\"name\":\"\",\"if_type\":\"lag\"}", lag_index);
-			if (SUCCEED != topology_self_port_write(db, model, reporter->device_id, lag_index, fake, 0))
-			{
-				zbx_free(fake);
-				zbx_vector_uint64_destroy(&members);
-				return FAIL;
-			}
-			zbx_free(fake);
-			fake = zbx_dsprintf(NULL, "{\"if_index\":%d,\"name\":\"\"}", member_index);
-			if (SUCCEED != topology_self_port_write(db, model, reporter->device_id, member_index, fake, 0))
-			{
-				zbx_free(fake);
-				zbx_vector_uint64_destroy(&members);
-				return FAIL;
-			}
-			zbx_free(fake);
-			member_id = topology_self_find_port(model, reporter->device_id, member_index);
-			lag_id = topology_self_find_port(model, reporter->device_id, lag_index);
-			if (ZBX_DB_OK > zbx_dbconn_execute(db, "update topo_nodes set lag_id=" ZBX_FS_UI64
-					" where id=" ZBX_FS_UI64, lag_id, member_id))
-			{
-				zbx_vector_uint64_destroy(&members);
-				return FAIL;
-			}
-			zbx_vector_uint64_append(&members, member_id);
-			if (NULL != (node = (zbx_topology_model_node_t *)zbx_topology_model_node(model, member_id)))
-			{
-				node->lag_id = lag_id;
-				node->has_lag_id = 1;
-			}
-		}
-	}
-	if (have_lag)
-	{
-		const zbx_vector_uint64_t *device_ports = zbx_topology_model_device_ports(model, reporter->device_id);
-		for (int pi = 0; NULL != device_ports && pi < device_ports->values_num; pi++)
-		{
-			zbx_topology_model_node_t *node =
-					(zbx_topology_model_node_t *)zbx_topology_model_node(model, device_ports->values[pi]);
-			int tick_state = topology_ports_tick(tick, tick_data);
-			if (SUCCEED != tick_state)
-			{
-				zbx_vector_uint64_destroy(&members);
-				return tick_state;
-			}
-			if (NULL == node || 0 == node->has_lag_id || SUCCEED == topology_ports_has_uint64(&members, node->id))
-				continue;
-			if (ZBX_DB_OK > zbx_dbconn_execute(db, "update topo_nodes set lag_id=null where id=" ZBX_FS_UI64, node->id))
-			{
-				zbx_vector_uint64_destroy(&members);
-				return FAIL;
-			}
-			node->lag_id = 0;
-			node->has_lag_id = 0;
-		}
-	}
-	zbx_vector_uint64_destroy(&members);
-	}
-	/* LEARNED_MACS replaces each reporter port's list when present; absent rows clear it. */
-	{
-		int have_macs = 0;
-		for (int i = 0; i < reporter->snapshots.values_num; i++)
-		{
-			zbx_topology_model_snapshot_t *snapshot = (zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
-			if (3 == snapshot->topology_type)
-				have_macs = 1;
-		}
-		if (have_macs)
-		{
-			const zbx_vector_uint64_t *device_ports = zbx_topology_model_device_ports(model, reporter->device_id);
-			for (int pi = 0; NULL != device_ports && pi < device_ports->values_num; pi++)
-			{
-				zbx_topology_model_node_t *node =
-						(zbx_topology_model_node_t *)zbx_topology_model_node(model, device_ports->values[pi]);
-				int tick_state = topology_ports_tick(tick, tick_data);
-				struct zbx_json_parse jp;
-				char index_buf[32];
-				int if_index, count = -1;
-				zbx_vector_str_t macs;
-				zbx_json_t json;
-				char *escaped, *sql;
-				if (SUCCEED != tick_state)
-					return tick_state;
-				if (NULL == node || SUCCEED != zbx_json_open(node->attrs, &jp) || SUCCEED != zbx_json_value_by_name(&jp, "if_index", index_buf,
-								 sizeof(index_buf), NULL) || SUCCEED != zbx_is_uint32(index_buf, &if_index))
-					continue;
-				zbx_vector_str_create(&macs);
-				for (int i = 0; i < reporter->snapshots.values_num; i++)
-				{
-					int tick_state = topology_ports_tick(tick, tick_data);
-					zbx_topology_model_snapshot_t *snapshot = (zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
-					if (SUCCEED != tick_state)
-					{
-						zbx_vector_str_clear_ext(&macs, zbx_str_free);
-						zbx_vector_str_destroy(&macs);
-						return tick_state;
-					}
-					if (3 != snapshot->topology_type)
-						continue;
-					for (int j = 0; j < snapshot->rows.values_num; j++)
-					{
-						int tick_state = topology_ports_tick(tick, tick_data);
-						int row_index;
-						char *mac;
-						if (SUCCEED != tick_state)
-						{
-							zbx_vector_str_clear_ext(&macs, zbx_str_free);
-							zbx_vector_str_destroy(&macs);
-							return tick_state;
-						}
-						if (SUCCEED != topology_self_row_int(snapshot->rows.values[j], "if_index", &row_index) || row_index != if_index)
-							continue;
-						mac = topology_self_row_string(snapshot->rows.values[j], "mac");
-						if (NULL != mac && '\0' != *mac)
-						{
-							char *normalized = zbx_topology_normalize_mac(mac, 0);
-						if (NULL != normalized && FAIL == topology_ports_has_string(&macs, normalized))
-							zbx_vector_str_append(&macs, normalized);
-						else
-							zbx_free(normalized);
-						}
-					else
-					{
-						int row_count;
-						if (SUCCEED == topology_self_row_int(snapshot->rows.values[j], "port_mac_count", &row_count) && row_count > count)
-							count = row_count;
-					}
-					zbx_free(mac);
-					}
-				}
-			zbx_vector_str_sort(&macs, ZBX_DEFAULT_STR_COMPARE_FUNC);
-			zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);
-			zbx_json_addarray(&json, "learned_macs");
-			for (int i = 0; i < macs.values_num; i++)
-				zbx_json_addstring(&json, NULL, macs.values[i], ZBX_JSON_TYPE_STRING);
-			zbx_json_close(&json);
-			zbx_json_close(&json);
-			escaped = zbx_dbconn_dyn_escape_string(db, json.buffer);
-			if (0 <= count && 0 == macs.values_num)
-				sql = zbx_dsprintf(NULL, "update topo_nodes set attrs=JSON_SET(JSON_REMOVE(attrs,'$.learned_mac_count'), '$.learned_macs', JSON_EXTRACT('%s','$.learned_macs'), '$.learned_mac_count', %d) where id=" ZBX_FS_UI64, escaped, count, node->id);
-			else
-				sql = zbx_dsprintf(NULL, "update topo_nodes set attrs=JSON_SET(JSON_REMOVE(attrs,'$.learned_mac_count'), '$.learned_macs', JSON_EXTRACT('%s','$.learned_macs')) where id=" ZBX_FS_UI64, escaped, node->id);
-			if (ZBX_DB_OK > zbx_dbconn_execute(db, "%s", sql))
-			{
-				zbx_free(sql); zbx_free(escaped); zbx_json_free(&json); zbx_vector_str_clear_ext(&macs, zbx_str_free); zbx_vector_str_destroy(&macs);
-				return FAIL;
-			}
-			zbx_free(sql); zbx_free(escaped); zbx_json_free(&json); zbx_vector_str_clear_ext(&macs, zbx_str_free); zbx_vector_str_destroy(&macs);
-			{
-				zbx_db_result_t result = zbx_dbconn_select(db, "select attrs from topo_nodes where id=" ZBX_FS_UI64, node->id);
-				zbx_db_row_t row;
-				if (NULL == result || NULL == (row = zbx_db_fetch(result))) { if (NULL != result) zbx_db_free_result(result); return FAIL; }
-				zbx_free(node->attrs); node->attrs = zbx_strdup(NULL, row[0]); zbx_db_free_result(result);
-			}
-			ZBX_UNUSED(count);
-			}
-		}
-	}
 	return SUCCEED;
 }
 
+static int	ports_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_vector_ptr_t *snapshots,
+		zbx_topology_self_tick_f tick, void *tick_data)
+{
+	for (int s = 0; s < snapshots->values_num; s++)
+	{
+		const port_snapshot_t	*snapshot = (const port_snapshot_t *)snapshots->values[s];
+
+		for (int r = 0; r < snapshot->rows.values_num; r++)
+		{
+			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
+			zbx_jv_t	*overlay, *taken, *became;
+			zbx_uint64_t	port_id, existing, members = 0;
+			char		*name, *type_text;
+			const char	*port_name;
+			int		if_index = row_int(row, "if_index"), ret;
+
+			if (SUCCEED != (ret = port_tick(run, tick, tick_data)))
+				return ret;
+
+			overlay = zbx_jv_obj();
+			zbx_jv_set(overlay, "if_index", zbx_jv_int(if_index));
+			zbx_jv_set(overlay, "pseudo", zbx_jv_bool(0));
+
+			/* the port's display name: ifName, else ifDescr */
+			name = row_port_name(row);
+			if ('\0' != *name)
+				zbx_jv_set(overlay, "name", zbx_jv_str(name));
+			if (row_nonempty(row, "mac"))
+				zbx_jv_set(overlay, "mac", zbx_jv_clone(zbx_jv_get(row, "mac")));
+			if (row_nonempty(row, "speed"))
+				zbx_jv_set(overlay, "speed", zbx_jv_clone(zbx_jv_get(row, "speed")));
+
+			if (zbx_jv_has(row, "if_type") || '\0' != *name)
+			{
+				type_text = row_text(row, "if_type");
+				zbx_jv_set(overlay, "if_type", zbx_jv_str(zbx_topology_farport_if_type(type_text, name)));
+				zbx_free(type_text);
+			}
+			for (int k = 0; k < 2; k++)
+			{
+				const char	*key = 0 == k ? "admin_status" : "oper_status";
+
+				if (zbx_jv_has(row, key))
+				{
+					type_text = row_text(row, key);
+					zbx_jv_set(overlay, key, zbx_jv_str(zbx_topology_farport_status(type_text)));
+					zbx_free(type_text);
+				}
+			}
+			zbx_free(name);
+
+			/* a port that is the target of a LAG membership stays typed "lag" */
+			if (0 != (existing = zbx_topology_store_find_port(run, device_id, if_index)))
+			{
+				if (SUCCEED != lag_members(run, existing, &members))
+				{
+					zbx_jv_free(overlay);
+					return FAIL;
+				}
+				if (0 < members)
+					zbx_jv_del(overlay, "if_type");
+			}
+
+			port_id = zbx_topology_store_port(run, device_id, if_index, overlay, NULL);
+			zbx_jv_free(overlay);
+			if (0 == port_id)
+				return FAIL;
+
+			/* model 9.7 (2.92): a manual Port that a row takes is a reported port from now on; 6.6 (2.100): the
+			   alias is stored as the row gives it, an empty or missing value clears it */
+			taken = zbx_topology_store_node_attrs(run, port_id);
+			became = zbx_jv_clone(taken);
+			if (0 == strcmp(zbx_jv_get_str(taken, "source", ""), "manual") && zbx_jv_has(taken, "source"))
+			{
+				zbx_jv_set(became, "source", zbx_jv_str("reported"));
+				zbx_jv_del(became, "interface_name");
+			}
+			if (row_nonempty(row, "alias"))
+			{
+				char	*alias = row_text(row, "alias");
+
+				zbx_jv_set(became, "alias", zbx_jv_str(alias));
+				zbx_free(alias);
+			}
+			else
+				zbx_jv_del(became, "alias");
+
+			if (0 == zbx_jv_equal(became, taken) &&
+					SUCCEED != zbx_topology_store_write_attrs(run, port_id, became, taken, NULL))
+			{
+				zbx_jv_free(became);
+				zbx_jv_free(taken);
+				return FAIL;
+			}
+			zbx_jv_free(became);
+			zbx_jv_free(taken);
+
+			/* the name of the Port as stored now */
+			taken = zbx_topology_store_node_attrs(run, port_id);
+			port_name = zbx_jv_get_str(taken, "name", "");
+			if ('\0' != *port_name &&
+					SUCCEED != zbx_topology_farport_merge_pseudo_port(run, device_id, port_id, port_name))
+			{
+				zbx_jv_free(taken);
+				return FAIL;
+			}
+			zbx_jv_free(taken);
+		}
+	}
+
+	return SUCCEED;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* LAG                                                                                                          */
+
+static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_topology_model_reporter_t *reporter,
+		zbx_topology_self_tick_f tick, void *tick_data)
+{
+	zbx_vector_uint64_t	member_ids;
+	char			*sql = NULL;
+	size_t			sql_alloc = 0, sql_offset = 0;
+	int			ret = FAIL;
+
+	zbx_vector_uint64_create(&member_ids);
+
+	for (int i = 0; i < reporter->snapshots.values_num; i++)
+	{
+		const zbx_topology_model_snapshot_t	*source =
+				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
+		zbx_vector_ptr_t			rows;
+
+		if (TOPOLOGY_TYPE_LAG != source->topology_type)
+			continue;
+
+		zbx_vector_ptr_create(&rows);
+		rows_parse(source, &rows);
+
+		for (int r = 0; r < rows.values_num; r++)
+		{
+			const zbx_jv_t	*row = (const zbx_jv_t *)rows.values[r];
+			int		member_index = row_int(row, "if_index"), lag_index = row_int(row, "lag_if_index");
+			zbx_uint64_t	lag_port_id, member_id;
+			zbx_jv_t	*overlay;
+			int		state;
+
+			if (SUCCEED != (state = port_tick(run, tick, tick_data)))
+			{
+				ret = state;
+				zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
+				zbx_vector_ptr_destroy(&rows);
+				goto out;
+			}
+			if (member_index == lag_index)
+				continue;	/* attached to itself = not aggregated */
+
+			/* the aggregate exists (typed "lag") before any member points at it */
+			overlay = zbx_jv_obj();
+			zbx_jv_set(overlay, "if_index", zbx_jv_int(lag_index));
+			zbx_jv_set(overlay, "if_type", zbx_jv_str("lag"));
+			zbx_jv_set(overlay, "pseudo", zbx_jv_bool(0));
+			lag_port_id = zbx_topology_store_port(run, device_id, lag_index, overlay, NULL);
+			zbx_jv_free(overlay);
+
+			overlay = zbx_jv_obj();
+			zbx_jv_set(overlay, "if_index", zbx_jv_int(member_index));
+			zbx_jv_set(overlay, "pseudo", zbx_jv_bool(0));
+			member_id = zbx_topology_store_port(run, device_id, member_index, overlay, NULL);
+			zbx_jv_free(overlay);
+
+			if (0 == lag_port_id || 0 == member_id || ZBX_DB_OK > zbx_dbconn_execute(run->db,
+					"update topo_nodes set lag_id=" ZBX_FS_UI64 " where id=" ZBX_FS_UI64
+					" and (lag_id is null or lag_id<>" ZBX_FS_UI64 ")", lag_port_id, member_id,
+					lag_port_id))
+			{
+				zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
+				zbx_vector_ptr_destroy(&rows);
+				goto out;
+			}
+			zbx_vector_uint64_append(&member_ids, member_id);
+		}
+		zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
+		zbx_vector_ptr_destroy(&rows);
+	}
+
+	/* silence overwrites: members of this Device that no longer appear in the snapshot leave the LAG */
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update topo_nodes set lag_id=null where device_id="
+			ZBX_FS_UI64 " and type='port' and lag_id is not null", device_id);
+	if (0 != member_ids.values_num)
+	{
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and id not in (");
+		for (int i = 0; i < member_ids.values_num; i++)
+			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%s" ZBX_FS_UI64, 0 == i ? "" : ",",
+					member_ids.values[i]);
+		zbx_chrcpy_alloc(&sql, &sql_alloc, &sql_offset, ')');
+	}
+	if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "%s", sql))
+		goto out;
+
+	ret = SUCCEED;
+out:
+	zbx_free(sql);
+	zbx_vector_uint64_destroy(&member_ids);
+
+	return ret;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* LEARNED_MACS                                                                                                 */
+
+typedef struct
+{
+	int			if_index;
+	zbx_vector_str_t	macs;
+	int			count;	/* -1 = PHP null */
+}
+learned_t;
+
+static void	learned_free(void *data)
+{
+	learned_t	*entry = (learned_t *)data;
+
+	zbx_vector_str_clear_ext(&entry->macs, zbx_str_free);
+	zbx_vector_str_destroy(&entry->macs);
+	zbx_free(entry);
+}
+
+static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
+		const zbx_topology_model_reporter_t *reporter, zbx_topology_self_tick_f tick, void *tick_data)
+{
+	zbx_vector_ptr_t	per_port, ports, order;
+	zbx_hashset_t		by_index, seen_mac;
+	int			ret = FAIL;
+
+	zbx_vector_ptr_create(&per_port);
+	zbx_vector_ptr_create(&ports);
+	zbx_vector_ptr_create(&order);
+	smap_create(&by_index);
+	smap_create(&seen_mac);
+
+	for (int i = 0; i < reporter->snapshots.values_num; i++)
+	{
+		const zbx_topology_model_snapshot_t	*source =
+				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
+		zbx_vector_ptr_t			rows;
+
+		if (TOPOLOGY_TYPE_LEARNED_MACS != source->topology_type)
+			continue;
+
+		zbx_vector_ptr_create(&rows);
+		rows_parse(source, &rows);
+
+		for (int r = 0; r < rows.values_num; r++)
+		{
+			const zbx_jv_t	*row = (const zbx_jv_t *)rows.values[r];
+			int		index = row_int(row, "if_index"), state;
+			char		key[32];
+			smap_t		*entry;
+			learned_t	*learned;
+
+			if (SUCCEED != (state = port_tick(run, tick, tick_data)))
+			{
+				ret = state;
+				zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
+				zbx_vector_ptr_destroy(&rows);
+				goto out;
+			}
+
+			idx_text(key, sizeof(key), index);
+			if (NULL == (entry = smap_get(&by_index, key)))
+			{
+				entry = smap_entry(&by_index, key);
+				learned = (learned_t *)zbx_malloc(NULL, sizeof(*learned));
+				learned->if_index = index;
+				learned->count = -1;
+				zbx_vector_str_create(&learned->macs);
+				zbx_vector_ptr_append(&per_port, learned);
+				zbx_vector_uint64_append(&entry->vals, (zbx_uint64_t)(per_port.values_num - 1));
+			}
+			learned = (learned_t *)per_port.values[entry->vals.values[0]];
+
+			if (row_nonempty(row, "mac"))
+			{
+				char	*mac = row_text(row, "mac"), *seen_key;
+
+				for (char *p = mac; '\0' != *p; p++)
+					*p = (char)tolower((unsigned char)*p);
+
+				seen_key = zbx_dsprintf(NULL, "%d|%s", index, mac);
+				if (NULL == smap_get(&seen_mac, seen_key))
+				{
+					(void)smap_entry(&seen_mac, seen_key);
+					zbx_vector_str_append(&learned->macs, mac);
+				}
+				else
+					zbx_free(mac);
+				zbx_free(seen_key);
+			}
+			else if (row_isset(row, "port_mac_count"))
+			{
+				int	count = row_int(row, "port_mac_count");
+
+				if (count < 0)
+					count = 0;
+				if (count > learned->count)
+					learned->count = count;
+			}
+		}
+		zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
+		zbx_vector_ptr_destroy(&rows);
+	}
+
+	for (int i = 0; i < per_port.values_num; i++)
+	{
+		zbx_jv_t	*overlay = zbx_jv_obj();
+		zbx_uint64_t	id;
+
+		zbx_jv_set(overlay, "if_index", zbx_jv_int(((const learned_t *)per_port.values[i])->if_index));
+		zbx_jv_set(overlay, "pseudo", zbx_jv_bool(0));
+		id = zbx_topology_store_port(run, device_id, ((const learned_t *)per_port.values[i])->if_index, overlay,
+				NULL);
+		zbx_jv_free(overlay);
+		if (0 == id)
+			goto out;
+	}
+
+	if (SUCCEED != device_ports_load(run, device_id, &ports))
+		goto out;
+
+	for (int p = 0; p < ports.values_num; p++)
+	{
+		const port_attrs_t	*port = (const port_attrs_t *)ports.values[p];
+		zbx_jv_t		*attrs = zbx_jv_clone(port->attrs), *list;
+		const smap_t		*entry;
+		const learned_t		*learned = NULL;
+		char			key[32];
+		int			index = row_isset(port->attrs, "if_index") ? row_int(port->attrs, "if_index") : -1,
+					state;
+
+		if (SUCCEED != (state = port_tick(run, tick, tick_data)))
+		{
+			zbx_jv_free(attrs);
+			ret = state;
+			goto out;
+		}
+
+		idx_text(key, sizeof(key), index);
+		if (NULL != (entry = smap_get(&by_index, key)))
+			learned = (const learned_t *)per_port.values[entry->vals.values[0]];
+
+		zbx_jv_del(attrs, "learned_mac_count");
+		list = zbx_jv_arr();
+		if (NULL == learned)
+		{
+			zbx_jv_set(attrs, "learned_macs", list);
+		}
+		else if (0 != learned->macs.values_num)
+		{
+			zbx_vector_str_t	sorted;
+
+			zbx_vector_str_create(&sorted);
+			zbx_vector_str_append_array(&sorted, learned->macs.values, learned->macs.values_num);
+			zbx_vector_str_sort(&sorted, ZBX_DEFAULT_STR_COMPARE_FUNC);
+			for (int m = 0; m < sorted.values_num; m++)
+				zbx_jv_push(list, zbx_jv_str(sorted.values[m]));
+			zbx_vector_str_destroy(&sorted);
+			zbx_jv_set(attrs, "learned_macs", list);
+		}
+		else
+		{
+			zbx_jv_set(attrs, "learned_macs", list);
+			zbx_jv_set(attrs, "learned_mac_count", 0 <= learned->count ? zbx_jv_int(learned->count) :
+					zbx_jv_null());
+		}
+
+		if (SUCCEED != zbx_topology_store_write_attrs(run, port->id, attrs, port->attrs, NULL))
+		{
+			zbx_jv_free(attrs);
+			goto out;
+		}
+		zbx_jv_free(attrs);
+	}
+	ret = SUCCEED;
+out:
+	zbx_vector_ptr_clear_ext(&per_port, learned_free);
+	zbx_vector_ptr_destroy(&per_port);
+	zbx_vector_ptr_clear_ext(&ports, port_attrs_free);
+	zbx_vector_ptr_destroy(&ports);
+	zbx_vector_ptr_destroy(&order);
+	smap_destroy(&by_index);
+	smap_destroy(&seen_mac);
+
+	return ret;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* IngestSelf::reporterTables                                                                                   */
+
+int	zbx_topology_self_ports(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topology_model_t *model,
+		zbx_topology_model_reporter_t *reporter, zbx_topology_self_tick_f tick, void *tick_data)
+{
+	zbx_vector_ptr_t	port_snapshots;
+	zbx_uint64_t		device_id;
+	int			ret = FAIL, unchanged, have_lag = 0, have_macs = 0;
+
+	ZBX_UNUSED(db);
+	ZBX_UNUSED(model);
+
+	/* the Device is kept by the identity step by hostid: the reporter of a reloaded model has none */
+	if (SUCCEED != zbx_topology_self_device_of(reporter, &device_id))
+		return SUCCEED;
+
+	zbx_vector_ptr_create(&port_snapshots);
+
+	for (int i = 0; i < reporter->snapshots.values_num; i++)
+	{
+		const zbx_topology_model_snapshot_t	*source =
+				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
+
+		if (TOPOLOGY_TYPE_PORTS == source->topology_type)
+		{
+			port_snapshot_t	*snapshot = (port_snapshot_t *)zbx_malloc(NULL, sizeof(*snapshot));
+
+			zbx_vector_ptr_create(&snapshot->rows);
+			rows_parse(source, &snapshot->rows);
+			zbx_vector_ptr_append(&port_snapshots, snapshot);
+		}
+		else if (TOPOLOGY_TYPE_LAG == source->topology_type)
+			have_lag = 1;
+		else if (TOPOLOGY_TYPE_LEARNED_MACS == source->topology_type)
+			have_macs = 1;
+	}
+
+	/* ---- PORTS (model 6.6 "Two PORTS rules of one host", 2.93: when they disagree the Ports do not change) ---- */
+	if (0 != (unchanged = port_snapshots_disagree(&port_snapshots)))
+	{
+		zbx_jv_t	*disagree = zbx_jv_obj_at(run->summary, "hosts_ports_disagree"), *list;
+
+		zbx_jv_inc(disagree, "count", 1);
+		list = zbx_jv_arr_at(disagree, "list");
+		if (200 > zbx_jv_len(list))
+		{
+			zbx_jv_t	*entry = zbx_jv_push(list, zbx_jv_obj());
+
+			zbx_jv_set(entry, "hostid", zbx_jv_int((zbx_int64_t)reporter->hostid));
+			zbx_jv_set(entry, "host", zbx_jv_str(reporter->host));
+		}
+	}
+	else
+	{
+		if (SUCCEED != (ret = follow_names(run, device_id, &port_snapshots)))
+			goto out;
+		if (SUCCEED != (ret = ports_rows(run, device_id, &port_snapshots, tick, tick_data)))
+			goto out;
+
+		/* a Device with real ports keeps no pseudo-Port made from an advertisement */
+		if (0 != port_snapshots.values_num &&
+				SUCCEED != zbx_topology_farport_convert_leftover_pseudo_ports(run, device_id))
+		{
+			ret = FAIL;
+			goto out;
+		}
+	}
+
+	/* ---- LAG: only when the reporter has a LAG snapshot, otherwise no lag_id is ever touched ---- */
+	if (0 != have_lag && SUCCEED != (ret = lag_rows(run, device_id, reporter, tick, tick_data)))
+		goto out;
+
+	/* ---- LEARNED_MACS: only when the reporter has such a snapshot ---- */
+	if (0 != have_macs && SUCCEED != (ret = learned_rows(run, device_id, reporter, tick, tick_data)))
+		goto out;
+
+	ret = SUCCEED;
+out:
+	zbx_vector_ptr_clear_ext(&port_snapshots, port_snapshot_free);
+	zbx_vector_ptr_destroy(&port_snapshots);
+
+	return ret;
+}

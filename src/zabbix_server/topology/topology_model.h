@@ -65,6 +65,10 @@ typedef struct
 	zbx_vector_str_t	rows;
 	char		*item_name;
 	int		rule_type;
+	/* the load of the rows (PHP IngestSelf::loadReporters), counted for the run summary by zbx_topology_self_prepare */
+	zbx_uint64_t	rows_total;		/* the elements of the JSON array before normalization */
+	zbx_uint64_t	rows_identity_invalid;	/* rows skipped: not an object, or an identity that cannot be normalized */
+	zbx_uint64_t	rows_chassis_invalid;	/* rows that kept the flag chassis_invalid (the flag is removed from the row) */
 }	zbx_topology_model_snapshot_t;
 
 typedef struct
@@ -94,6 +98,11 @@ typedef struct
 	zbx_vector_ptr_t	decisions;
 	zbx_vector_ptr_t	reporters;
 	zbx_uint64_t	snapshots_count;
+	/* what the run read from topo_lld_snapshot: snapshots of enabled rules and hosts whose type matches the rule */
+	zbx_uint64_t	load_snapshots;
+	zbx_uint64_t	load_snapshot_rows;
+	zbx_uint64_t	load_snapshot_bytes;
+	zbx_uint64_t	load_type_mismatch;	/* snapshots written for a topology type the rule no longer has */
 	zbx_uint64_t	nodes_count;
 	zbx_uint64_t	keys_count;
 	zbx_uint64_t	decisions_count;
