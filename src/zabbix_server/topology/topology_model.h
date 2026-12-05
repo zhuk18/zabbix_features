@@ -15,6 +15,8 @@
 typedef struct
 {
 	zbx_uint64_t	id;
+	zbx_uint64_t	host_ref;
+	int		has_host_ref;
 	char		*type;
 	char		*attrs;
 	zbx_uint64_t	device_id;
@@ -60,6 +62,7 @@ typedef struct
 	int		clock;
 	char		*rows_hash;
 	char		*rows_json;
+	zbx_vector_str_t	rows;
 	char		*item_name;
 	int		rule_type;
 }	zbx_topology_model_snapshot_t;
@@ -67,6 +70,10 @@ typedef struct
 typedef struct
 {
 	zbx_uint64_t	hostid;
+	zbx_uint64_t	device_id;
+	int		has_device_id;
+	int		failed;
+	char		*failed_step;
 	char		*unit;
 	char		*host;
 	char		*name;
@@ -95,5 +102,12 @@ void	zbx_topology_model_clear(zbx_topology_model_t *model);
 const zbx_topology_model_node_t	*zbx_topology_model_node(const zbx_topology_model_t *model,
 		zbx_uint64_t id);
 const zbx_topology_model_key_t	*zbx_topology_model_key(const zbx_topology_model_t *model, const char *key);
+zbx_topology_model_node_t	*zbx_topology_model_host_node(const zbx_topology_model_t *model,
+		zbx_uint64_t hostid);
+zbx_topology_model_node_t	*zbx_topology_model_add_node(zbx_topology_model_t *model, zbx_uint64_t id,
+		const char *type, const char *attrs, zbx_uint64_t host_ref, zbx_uint64_t device_id,
+		zbx_uint64_t represented_by_node_id, const char *matched_by);
+void	zbx_topology_model_add_key(zbx_topology_model_t *model, zbx_uint64_t device_id,
+		const char *key, const char *kind, int replaced);
 
 #endif

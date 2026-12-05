@@ -25,6 +25,7 @@
 #include "zbxnix.h"
 #include "zbxtimekeeper.h"
 #include "topology_model.h"
+#include "topology_self.h"
 
 #include <stdlib.h>
 #include <signal.h>
@@ -427,16 +428,44 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 	return SUCCEED;
 }
 
-static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const char *reason, const char *status)
+static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const char *reason, const char *status,
+		const zbx_topology_model_t *model)
 {
 	char	*owner_esc, *status_esc, *error_esc = NULL, *summary_esc;
 	int	ret;
+	zbx_json_t summary;
 	const char	*error = 0 == strcmp(status, "error") ? "The topology manager stub could not read a reporter snapshot" : "";
 
 	owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
 	status_esc = zbx_dbconn_dyn_escape_string(db, status);
 	error_esc = zbx_dbconn_dyn_escape_string(db, error);
-	summary_esc = zbx_dbconn_dyn_escape_string(db, "{\"executor\":\"c-skeleton\"}");
+	zbx_json_init(&summary, ZBX_JSON_STAT_BUF_LEN);
+	zbx_json_addstring(&summary, "executor", "c-pass-a", ZBX_JSON_TYPE_STRING);
+	zbx_json_addobject(&summary, "reporters_failed");
+	zbx_json_addarray(&summary, "list");
+	int failed_count = 0;
+	if (NULL != model)
+	{
+		for (int i = 0; i < model->reporters.values_num; i++)
+		{
+			const zbx_topology_model_reporter_t *reporter =
+					(const zbx_topology_model_reporter_t *)model->reporters.values[i];
+			if (0 == reporter->failed)
+				continue;
+			failed_count++;
+			zbx_json_addobject(&summary, NULL);
+			zbx_json_adduint64(&summary, "hostid", reporter->hostid);
+			zbx_json_addstring(&summary, "host", reporter->name, ZBX_JSON_TYPE_STRING);
+			zbx_json_addstring(&summary, "step", ZBX_NULL2EMPTY_STR(reporter->failed_step), ZBX_JSON_TYPE_STRING);
+			zbx_json_close(&summary);
+		}
+	}
+	zbx_json_close(&summary);
+	zbx_json_adduint64(&summary, "count", (zbx_uint64_t)failed_count);
+	zbx_json_close(&summary);
+	zbx_json_close(&summary);
+	summary_esc = zbx_dbconn_dyn_escape_string(db, summary.buffer);
+	zbx_json_free(&summary);
 	ret = zbx_dbconn_execute(db, "update topo_run set status='%s',finished_at=%d,error='%s',summary='%s',"
 			"crash_mark=null,heartbeat=0,owner='',automatic_runs_stopped=if('%s'='user',0,automatic_runs_stopped)"
 			" where id=1 and owner='%s'", status_esc, (int)time(NULL), error_esc, summary_esc, reason, owner_esc);
@@ -469,11 +498,25 @@ static int	topology_manager_debug_crash(const char *point)
 	return SUCCEED;
 }
 
-static int	topology_manager_step(zbx_dbconn_t *coord_db, const char *owner, const zbx_topology_model_t *model,
-		zbx_uint64_t hostid, const char *host, const char *stage, int *last_heartbeat)
+static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
+		zbx_topology_model_t *model, zbx_uint64_t hostid, const char *host, const char *stage,
+		const char *operation, int *last_heartbeat)
 {
 	char		*mark, failpoint[128];
 	int		tick;
+	zbx_topology_model_reporter_t *host_reporter = NULL;
+	for (int i = 0; i < model->reporters.values_num; i++)
+	{
+		zbx_topology_model_reporter_t *reporter =
+				(zbx_topology_model_reporter_t *)model->reporters.values[i];
+		if (hostid == reporter->hostid)
+		{
+			host_reporter = reporter;
+			break;
+		}
+	}
+	if (NULL == host_reporter || 0 != host_reporter->failed)
+		return SUCCEED;
 
 	tick = topology_manager_tick(coord_db, owner, last_heartbeat);
 	if (0 == tick)
@@ -483,9 +526,6 @@ static int	topology_manager_step(zbx_dbconn_t *coord_db, const char *owner, cons
 	mark = topology_manager_reporter_mark(coord_db, owner, model, hostid, host, stage);
 	if (NULL == mark)
 		return FAIL;
-
-	zbx_snprintf(failpoint, sizeof(failpoint), "reporter:" ZBX_FS_UI64 ":%s", hostid, stage);
-	(void)topology_manager_debug_crash(failpoint);
 
 #if defined(ZBX_TOPOLOGY_MANAGER_DEBUG)
 	{
@@ -513,8 +553,94 @@ static int	topology_manager_step(zbx_dbconn_t *coord_db, const char *owner, cons
 		zbx_free(mark);
 		return 0;
 	}
-
 	zbx_free(mark);
+
+	if (0 == strcmp(operation, "self") || 0 == strcmp(operation, "ports"))
+	{
+		int		ret = FAIL;
+
+		if (ZBX_DB_OK != zbx_dbconn_begin(work_db))
+			return FAIL;
+		for (int i = 0; i < model->reporters.values_num; i++)
+		{
+			zbx_topology_model_reporter_t	*reporter =
+					(zbx_topology_model_reporter_t *)model->reporters.values[i];
+			topology_manager_model_tick_t self_tick;
+
+			if (hostid != reporter->hostid)
+				continue;
+			if (0 == ZBX_IS_RUNNING())
+			{
+				zbx_dbconn_rollback(work_db);
+				return 0;
+			}
+			tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+			if (1 != tick)
+			{
+				zbx_dbconn_rollback(work_db);
+				return tick;
+			}
+			self_tick.db = coord_db;
+			self_tick.owner = owner;
+			self_tick.last_heartbeat = last_heartbeat;
+			ret = 0 == strcmp(operation, "self") ? zbx_topology_self_identity(work_db, model, reporter,
+					topology_manager_model_tick, &self_tick) : zbx_topology_self_ports(work_db, model, reporter,
+					topology_manager_model_tick, &self_tick);
+			if (SUCCEED != ret)
+			{
+				topology_manager_model_tick_t reload_tick;
+				zbx_dbconn_rollback(work_db);
+				if (1 == ret || 0 == ZBX_IS_RUNNING())
+					return 0;
+				if (SUCCEED != topology_manager_row_owned(coord_db, owner))
+					return FAIL;
+				zabbix_log(LOG_LEVEL_WARNING, "topology manager reporter step failed: hostid:" ZBX_FS_UI64 " step:%s",
+						hostid, operation);
+				/* The DB transaction rolled back; reload so no uncommitted nodes or keys remain in the cache. */
+				reload_tick.db = coord_db;
+				reload_tick.owner = owner;
+				reload_tick.last_heartbeat = last_heartbeat;
+				zbx_topology_model_clear(model);
+				if (SUCCEED != zbx_topology_model_load(work_db, topology_manager_model_tick, &reload_tick, model))
+					return FAIL;
+				for (int j = 0; j < model->reporters.values_num; j++)
+				{
+					zbx_topology_model_reporter_t *failed =
+							(zbx_topology_model_reporter_t *)model->reporters.values[j];
+					if (hostid == failed->hostid)
+					{
+						failed->failed = 1;
+						failed->failed_step = zbx_strdup(NULL, operation);
+					}
+				}
+				return SUCCEED;
+			}
+		}
+		if (0 == ZBX_IS_RUNNING())
+		{
+			zbx_dbconn_rollback(work_db);
+			return 0;
+		}
+		tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+		if (1 != tick)
+		{
+			zbx_dbconn_rollback(work_db);
+			return tick;
+		}
+		if (0 == strcmp(operation, "ports"))
+		{
+			zbx_snprintf(failpoint, sizeof(failpoint), "reporter:" ZBX_FS_UI64 ":passA", hostid);
+			(void)topology_manager_debug_crash(failpoint);
+		}
+		while (ZBX_DB_DOWN == (ret = zbx_dbconn_commit(work_db)))
+			;
+		if (ZBX_DB_OK != ret)
+		{
+			zbx_dbconn_rollback(work_db);
+			return FAIL;
+		}
+	}
+
 	for (int i = 0; i < model->reporters.values_num; i++)
 	{
 		const zbx_topology_model_reporter_t	*reporter =
@@ -587,12 +713,18 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 
 	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
 	{
-		for (int phase = 0; phase < 2 && SUCCEED == status; phase++)
-		{
-			const char *stage = 0 == phase ? "passA" : "passB";
-			status = topology_manager_step(coord_db, owner, &model, hostids.values[i], hosts.values[i],
-					stage, &last_heartbeat);
-		}
+		status = topology_manager_step(work_db, coord_db, owner, &model, hostids.values[i], hosts.values[i],
+				"passA", "self", &last_heartbeat);
+	}
+	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
+	{
+		status = topology_manager_step(work_db, coord_db, owner, &model, hostids.values[i], hosts.values[i],
+				"passA", "ports", &last_heartbeat);
+	}
+	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
+	{
+		status = topology_manager_step(work_db, coord_db, owner, &model, hostids.values[i], hosts.values[i],
+				"passB", "read", &last_heartbeat);
 	}
 
 	if (SUCCEED == status && 1 != topology_manager_tick(coord_db, owner, &last_heartbeat))
@@ -621,12 +753,13 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	zbx_vector_uint64_destroy(&hostids);
 	zbx_vector_str_clear_ext(&hosts, zbx_str_free);
 	zbx_vector_str_destroy(&hosts);
-	if (0 != model_loaded)
-		zbx_topology_model_clear(&model);
 
 	if (0 == ZBX_IS_RUNNING())
 	{
-		if (SUCCEED != topology_manager_restore_request(coord_db, owner, request_at, reason, requested_by))
+		int restore_status = topology_manager_restore_request(coord_db, owner, request_at, reason, requested_by);
+		if (0 != model_loaded)
+			zbx_topology_model_clear(&model);
+		if (SUCCEED != restore_status)
 			return FAIL;
 		return 0;
 	}
@@ -634,11 +767,15 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	if (FAIL == status)
 	{
 		if (SUCCEED == topology_manager_row_owned(coord_db, owner))
-			(void)topology_manager_finish(coord_db, owner, reason, "error");
+			(void)topology_manager_finish(coord_db, owner, reason, "error", model_loaded ? &model : NULL);
+		if (0 != model_loaded)
+			zbx_topology_model_clear(&model);
 		return FAIL;
 	}
-
-	return topology_manager_finish(coord_db, owner, reason, "done");
+	status = topology_manager_finish(coord_db, owner, reason, "done", model_loaded ? &model : NULL);
+	if (0 != model_loaded)
+		zbx_topology_model_clear(&model);
+	return status;
 }
 
 ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)

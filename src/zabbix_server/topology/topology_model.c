@@ -11,8 +11,11 @@
 #include "zbxstr.h"
 
 #include "topology_model.h"
+#include "topology_normalize.h"
 
 #include <string.h>
+
+static int topology_model_tick(zbx_topology_model_tick_f tick, void *tick_data);
 
 static zbx_hash_t topology_model_node_hash(const void *data)
 {
@@ -41,7 +44,7 @@ static int topology_model_key_compare(const void *d1, const void *d2)
 	const zbx_topology_model_key_t	*a = (const zbx_topology_model_key_t *)d1;
 	const zbx_topology_model_key_t	*b = (const zbx_topology_model_key_t *)d2;
 
-	return ZBX_DEFAULT_STR_COMPARE_FUNC(a->key, b->key);
+	return strcmp(a->key, b->key);
 }
 
 static void topology_model_node_free(void *data)
@@ -88,8 +91,44 @@ static void topology_model_snapshot_free(void *data)
 
 	zbx_free(snapshot->rows_hash);
 	zbx_free(snapshot->rows_json);
+	zbx_vector_str_clear_ext(&snapshot->rows, zbx_str_free);
+	zbx_vector_str_destroy(&snapshot->rows);
 	zbx_free(snapshot->item_name);
 	zbx_free(snapshot);
+}
+
+static int topology_model_snapshot_parse_rows(zbx_topology_model_snapshot_t *snapshot,
+		zbx_topology_model_tick_f tick, void *tick_data)
+{
+	struct zbx_json_parse	rows_jp;
+	const char		*p = NULL;
+
+	zbx_vector_str_create(&snapshot->rows);
+	if (SUCCEED != zbx_json_open(snapshot->rows_json, &rows_jp) ||
+			ZBX_JSON_TYPE_ARRAY != zbx_json_valuetype(rows_jp.start))
+		return SUCCEED;
+
+	while (NULL != (p = zbx_json_next(&rows_jp, p)))
+	{
+		struct zbx_json_parse	row_jp;
+		char			*raw, *normalized, *problem = NULL;
+		size_t			len;
+
+		if (1 != topology_model_tick(tick, tick_data))
+			return FAIL;
+		if (ZBX_JSON_TYPE_OBJECT != zbx_json_valuetype(p) || SUCCEED != zbx_json_brackets_open(p, &row_jp))
+			continue;
+		len = (size_t)(row_jp.end - row_jp.start + 1);
+		raw = (char *)zbx_malloc(NULL, len + 1);
+		memcpy(raw, row_jp.start, len);
+		raw[len] = '\0';
+		normalized = zbx_topology_normalize_row_json(raw, &problem);
+		zbx_free(raw);
+		zbx_free(problem);
+		if (NULL != normalized)
+			zbx_vector_str_append(&snapshot->rows, normalized);
+	}
+	return SUCCEED;
 }
 
 static void topology_model_reporter_free(void *data)
@@ -99,6 +138,7 @@ static void topology_model_reporter_free(void *data)
 	zbx_free(reporter->unit);
 	zbx_free(reporter->host);
 	zbx_free(reporter->name);
+	zbx_free(reporter->failed_step);
 	zbx_vector_ptr_clear_ext(&reporter->snapshots, topology_model_snapshot_free);
 	zbx_vector_ptr_destroy(&reporter->snapshots);
 	zbx_free(reporter);
@@ -143,6 +183,88 @@ const zbx_topology_model_key_t *zbx_topology_model_key(const zbx_topology_model_
 
 	search.key = (char *)key;
 	return (const zbx_topology_model_key_t *)zbx_hashset_search(&model->keys_by_natural_key, &search);
+}
+
+zbx_topology_model_node_t *zbx_topology_model_host_node(const zbx_topology_model_t *model, zbx_uint64_t hostid)
+{
+	zbx_hashset_iter_t		iter;
+	zbx_topology_model_node_t	*node;
+
+	zbx_hashset_iter_reset((zbx_hashset_t *)&model->nodes_by_id, &iter);
+	while (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_iter_next(&iter)))
+	{
+		if (0 != node->has_host_ref && hostid == node->host_ref && 0 == strcmp(node->type, "host"))
+			return node;
+	}
+	return NULL;
+}
+
+zbx_topology_model_node_t *zbx_topology_model_add_node(zbx_topology_model_t *model, zbx_uint64_t id,
+		const char *type, const char *attrs, zbx_uint64_t host_ref, zbx_uint64_t device_id,
+		zbx_uint64_t represented_by_node_id, const char *matched_by)
+{
+	zbx_topology_model_node_t	input, *node;
+
+	memset(&input, 0, sizeof(input));
+	input.id = id;
+	input.type = zbx_strdup(NULL, type);
+	input.attrs = zbx_strdup(NULL, attrs);
+	if (0 != host_ref)
+	{
+		input.host_ref = host_ref;
+		input.has_host_ref = 1;
+	}
+	if (0 != device_id)
+	{
+		input.device_id = device_id;
+		input.has_device_id = 1;
+	}
+	if (0 != represented_by_node_id)
+	{
+		input.represented_by_node_id = represented_by_node_id;
+		input.has_represented_by = 1;
+	}
+	input.represented_by_matched_by = NULL != matched_by ? zbx_strdup(NULL, matched_by) : NULL;
+	if (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_search(&model->nodes_by_id, &input)))
+	{
+		zbx_free(input.type);
+		zbx_free(input.attrs);
+		zbx_free(input.represented_by_matched_by);
+		return node;
+	}
+	node = (zbx_topology_model_node_t *)zbx_hashset_insert(&model->nodes_by_id, &input, sizeof(input));
+	return node;
+}
+
+void zbx_topology_model_add_key(zbx_topology_model_t *model, zbx_uint64_t device_id,
+		const char *key_value, const char *kind, int replaced)
+{
+	zbx_topology_model_key_t	search, *key;
+	zbx_topology_model_key_record_t	*record;
+
+	memset(&search, 0, sizeof(search));
+	search.key = (char *)key_value;
+	if (NULL == (key = (zbx_topology_model_key_t *)zbx_hashset_search(&model->keys_by_natural_key, &search)))
+	{
+		key = (zbx_topology_model_key_t *)zbx_hashset_insert(&model->keys_by_natural_key, &search, sizeof(*key));
+		key->key = zbx_strdup(NULL, key_value);
+		zbx_vector_uint64_create(&key->devices);
+		zbx_vector_ptr_create(&key->records);
+	}
+	for (int i = 0; i < key->records.values_num; i++)
+	{
+		const zbx_topology_model_key_record_t	*existing =
+				(const zbx_topology_model_key_record_t *)key->records.values[i];
+
+		if (device_id == existing->device_id && replaced == existing->replaced)
+			return;
+	}
+	zbx_vector_uint64_append(&key->devices, device_id);
+	record = (zbx_topology_model_key_record_t *)zbx_malloc(NULL, sizeof(*record));
+	record->device_id = device_id;
+	record->kind = zbx_strdup(NULL, kind);
+	record->replaced = replaced;
+	zbx_vector_ptr_append(&key->records, record);
 }
 
 static int topology_model_tick(zbx_topology_model_tick_f tick, void *tick_data)
@@ -251,6 +373,12 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			snapshot->rows_json = zbx_strdup(NULL, row[6]);
 			snapshot->item_name = zbx_strdup(NULL, row[7]);
 			snapshot->rule_type = atoi(row[8]);
+			if (SUCCEED != topology_model_snapshot_parse_rows(snapshot, tick, tick_data))
+			{
+				topology_model_snapshot_free(snapshot);
+				zbx_db_free_result(result);
+				goto out;
+			}
 			zbx_vector_ptr_append(&reporter->snapshots, snapshot);
 		}
 	}
@@ -258,7 +386,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 
 	if (1 != topology_model_tick(tick, tick_data))
 		goto out;
-	result = zbx_dbconn_select(db, "select id,type,device_id,lag_id,represented_by_node_id,represented_by_matched_by,attrs"
+	result = zbx_dbconn_select(db, "select id,type,device_id,lag_id,represented_by_node_id,represented_by_matched_by,attrs,host_ref"
 			" from topo_nodes order by id");
 	if (NULL == result)
 		goto out;
@@ -294,6 +422,11 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 		}
 		if (NULL != row[5])
 			input.represented_by_matched_by = zbx_strdup(NULL, row[5]);
+		if (NULL != row[7])
+		{
+			ZBX_STR2UINT64(input.host_ref, row[7]);
+			input.has_host_ref = 1;
+		}
 		if (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_search(&model->nodes_by_id, &input)))
 		{
 			zbx_free(input.type);
