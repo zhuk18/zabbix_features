@@ -62,8 +62,13 @@ def wipe():
     if db_name() != 'zabbix':
         raise RuntimeError(f"safety guard: expected database 'zabbix', got {db_name()!r}")
     cur = conn.cursor()
-    cur.execute("SELECT status,owner FROM topo_run WHERE id=1")
-    state = cur.fetchone()
+    for _ in range(600):      # a scheduled run of the server itself is over first
+        cur.execute("SELECT status,owner FROM topo_run WHERE id=1")
+        state = cur.fetchone()
+        conn.commit()
+        if state is None or not (state[1] or state[0] in ('requested', 'running')):
+            break
+        time.sleep(2)
     if state is None or state[1] or state[0] in ('requested', 'running'):
         raise RuntimeError(f'topo_run is not idle: {state!r}')
     cur.execute('SET FOREIGN_KEY_CHECKS=0')
@@ -191,6 +196,36 @@ def fingerprint():
     return result
 
 
+def server_stop():
+    """CF_STOP_SERVER=1: the server (its collectors) is stopped for the PHP run, the database is then quiet (a big bench makes the PHP heartbeat late otherwise)."""
+    if not os.environ.get('CF_STOP_SERVER'):
+        return
+    subprocess.run(['pkill', '-TERM', '-x', 'zabbix_server'])
+    for _ in range(120):
+        if subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode != 0:
+            return
+        time.sleep(2)
+    raise RuntimeError('the server does not stop')
+
+
+def server_start():
+    if not os.environ.get('CF_STOP_SERVER'):
+        return
+    root = os.environ['CF_SERVER_ROOT']
+    log = open('/tmp/zabbix_server.log', 'a')
+    env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0:log_path=/tmp/asan')
+    subprocess.Popen([os.path.join(root, 'src/zabbix_server/zabbix_server'), '-f', '-c', '/tmp/zabbix_task009.conf'],
+                     cwd=root, stdout=log, stderr=log, env=env, start_new_session=True)
+    for _ in range(120):
+        time.sleep(2)
+        try:
+            api.call('topologyrun.get', {'output': 'extend'})
+            return
+        except Exception:
+            pass
+    raise RuntimeError('the server does not start')
+
+
 def run_php():
     dsn = f"mysql:unix_socket={settings['db_socket']};dbname=zabbix"
     status_path = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'topology-ingest-status.json')
@@ -203,9 +238,13 @@ def run_php():
 
 
 def run_c():
-    before = api.call('topologyrun.get', {'output': 'extend'})
-    if before['status'] in ('1', '2'):
-        raise RuntimeError('a topology request or run is already active')
+    for _ in range(600):
+        before = api.call('topologyrun.get', {'output': 'extend'})
+        if before['status'] not in ('1', '2'):
+            break
+        time.sleep(2)      # a run of the server itself (its own schedule) is over first
+    else:
+        raise RuntimeError('a topology request or run stays active')
     start = int(time.time())
     api.call('topologyrun.request', {})
     deadline = time.time() + 3600
@@ -257,12 +296,14 @@ def run_pair():
             wipe()
         seed()
         before = snap_sig()
+        server_stop()
         php_summary = run_php()
         php = fingerprint()
         print(f"PHP full run: {int(php_summary['finished_at']) - int(php_summary['started_at'])}s", flush=True)
         if not NO_WIPE:
             wipe()
             seed()
+        server_start()
         state = run_c()
         if snap_sig() == before or NO_WIPE:
             return php_summary, php, state
