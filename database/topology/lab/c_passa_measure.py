@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""server/009 parts 5B and 6 on bench B1: time, statements, RSS and heartbeat gap of pass A (C run next to the PHP run), then SIGTERM during pass A.
+"""server/009 parts 5B and 6, server/011 part 6 (the full run) on bench B1: time, statements, RSS and heartbeat gap of pass A (C run next to the PHP run), then SIGTERM during pass A.
 
 Usage: ZBX_TOKEN=... python3 c_passa_measure.py N OUTDIR [--sigterm]   (N=0: the data loaded now, e.g. R1)   (a running server with StartTopologyManagers=1, started as
 `zabbix_server -f -c /tmp/zabbix_task009.conf`; the script restarts it after the SIGTERM test with the same command, from the repo root.)
@@ -31,7 +31,7 @@ def questions():
 
 def wipe():
     cur = conn.cursor(); cur.execute('SET FOREIGN_KEY_CHECKS=0')
-    for t in ('topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes'): cur.execute(f'DELETE FROM {t}')
+    for t in ('topo_run_input', 'topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes'): cur.execute(f'DELETE FROM {t}')
     for t in ('topo_observations', 'topo_edges', 'topo_nodes'): cur.execute(f'ALTER TABLE {t} AUTO_INCREMENT=1')
     cur.execute('SET FOREIGN_KEY_CHECKS=1'); cur.close()
 
@@ -75,6 +75,7 @@ quiet = lambda *x: None
 try:
     if n:
         db.reset_topo(conn); bench.provision(api, cfg, net, log=quiet); time.sleep(40)
+        conn.cursor().execute('UPDATE items SET status=1 WHERE type<>2 AND flags<>2 AND status=0')
         clock = int(time.time()); sent = bench.send(net['rows_at'](0), clock, log=quiet); bench.wait_snapshots(conn, sent, clock, log=quiet)
     # PHP reference
     wipe(); q0 = questions(); t0 = time.monotonic()
