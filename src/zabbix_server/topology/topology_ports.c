@@ -107,18 +107,18 @@ static const char *topology_self_if_type(const char *value, const char *name)
 
 static zbx_uint64_t topology_self_find_port(zbx_topology_model_t *model, zbx_uint64_t device_id, int if_index)
 {
-	zbx_hashset_iter_t		iter;
-	zbx_topology_model_node_t	*node;
+	const zbx_vector_uint64_t	*ports = zbx_topology_model_device_ports(model, device_id);
 
-	zbx_hashset_iter_reset(&model->nodes_by_id, &iter);
-	while (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_iter_next(&iter)))
+	if (NULL == ports)
+		return 0;
+	for (int i = 0; i < ports->values_num; i++)
 	{
-		struct zbx_json_parse	jp;
-		char			value[32];
-		int			stored_index;
+		const zbx_topology_model_node_t	*node = zbx_topology_model_node(model, ports->values[i]);
+		struct zbx_json_parse		jp;
+		char				value[32];
+		int				stored_index;
 
-		if (0 != strcmp(node->type, "port") || 0 == node->has_device_id || device_id != node->device_id ||
-				SUCCEED != zbx_json_open(node->attrs, &jp) || SUCCEED != zbx_json_value_by_name(&jp,
+		if (NULL == node || SUCCEED != zbx_json_open(node->attrs, &jp) || SUCCEED != zbx_json_value_by_name(&jp,
 				"if_index", value, sizeof(value), NULL))
 			continue;
 		if (SUCCEED == zbx_is_uint32(value, &stored_index) && stored_index == if_index)
@@ -419,19 +419,18 @@ int zbx_topology_self_ports(zbx_dbconn_t *db, zbx_topology_model_t *model,
 	}
 	if (have_lag)
 	{
-		zbx_hashset_iter_t iter;
-		zbx_topology_model_node_t *node;
-		zbx_hashset_iter_reset(&model->nodes_by_id, &iter);
-		while (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_iter_next(&iter)))
+		const zbx_vector_uint64_t *device_ports = zbx_topology_model_device_ports(model, reporter->device_id);
+		for (int pi = 0; NULL != device_ports && pi < device_ports->values_num; pi++)
 		{
+			zbx_topology_model_node_t *node =
+					(zbx_topology_model_node_t *)zbx_topology_model_node(model, device_ports->values[pi]);
 			int tick_state = topology_ports_tick(tick, tick_data);
 			if (SUCCEED != tick_state)
 			{
 				zbx_vector_uint64_destroy(&members);
 				return tick_state;
 			}
-			if (0 != strcmp(node->type, "port") || 0 == node->has_device_id || reporter->device_id != node->device_id ||
-					0 == node->has_lag_id || SUCCEED == topology_ports_has_uint64(&members, node->id))
+			if (NULL == node || 0 == node->has_lag_id || SUCCEED == topology_ports_has_uint64(&members, node->id))
 				continue;
 			if (ZBX_DB_OK > zbx_dbconn_execute(db, "update topo_nodes set lag_id=null where id=" ZBX_FS_UI64, node->id))
 			{
@@ -455,11 +454,11 @@ int zbx_topology_self_ports(zbx_dbconn_t *db, zbx_topology_model_t *model,
 		}
 		if (have_macs)
 		{
-			zbx_hashset_iter_t iter;
-			zbx_topology_model_node_t *node;
-			zbx_hashset_iter_reset(&model->nodes_by_id, &iter);
-			while (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_iter_next(&iter)))
+			const zbx_vector_uint64_t *device_ports = zbx_topology_model_device_ports(model, reporter->device_id);
+			for (int pi = 0; NULL != device_ports && pi < device_ports->values_num; pi++)
 			{
+				zbx_topology_model_node_t *node =
+						(zbx_topology_model_node_t *)zbx_topology_model_node(model, device_ports->values[pi]);
 				int tick_state = topology_ports_tick(tick, tick_data);
 				struct zbx_json_parse jp;
 				char index_buf[32];
@@ -469,8 +468,7 @@ int zbx_topology_self_ports(zbx_dbconn_t *db, zbx_topology_model_t *model,
 				char *escaped, *sql;
 				if (SUCCEED != tick_state)
 					return tick_state;
-				if (0 != strcmp(node->type, "port") || 0 == node->has_device_id || reporter->device_id != node->device_id ||
-						SUCCEED != zbx_json_open(node->attrs, &jp) || SUCCEED != zbx_json_value_by_name(&jp, "if_index", index_buf,
+				if (NULL == node || SUCCEED != zbx_json_open(node->attrs, &jp) || SUCCEED != zbx_json_value_by_name(&jp, "if_index", index_buf,
 								 sizeof(index_buf), NULL) || SUCCEED != zbx_is_uint32(index_buf, &if_index))
 					continue;
 				zbx_vector_str_create(&macs);

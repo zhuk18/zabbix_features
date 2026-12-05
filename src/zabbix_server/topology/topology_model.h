@@ -82,7 +82,14 @@ typedef struct
 
 typedef struct
 {
+	zbx_uint64_t		device_id;
+	zbx_vector_uint64_t	ports;
+}	zbx_topology_model_device_ports_t;
+
+typedef struct
+{
 	zbx_hashset_t	nodes_by_id;
+	zbx_hashset_t	ports_by_device;	/* device id => ids of its port nodes (kept at load and at each add) */
 	zbx_hashset_t	keys_by_natural_key;
 	zbx_vector_ptr_t	decisions;
 	zbx_vector_ptr_t	reporters;
@@ -104,6 +111,7 @@ const zbx_topology_model_node_t	*zbx_topology_model_node(const zbx_topology_mode
 const zbx_topology_model_key_t	*zbx_topology_model_key(const zbx_topology_model_t *model, const char *key);
 zbx_topology_model_node_t	*zbx_topology_model_host_node(const zbx_topology_model_t *model,
 		zbx_uint64_t hostid);
+const zbx_vector_uint64_t	*zbx_topology_model_device_ports(const zbx_topology_model_t *model, zbx_uint64_t device_id);
 zbx_topology_model_node_t	*zbx_topology_model_add_node(zbx_topology_model_t *model, zbx_uint64_t id,
 		const char *type, const char *attrs, zbx_uint64_t host_ref, zbx_uint64_t device_id,
 		zbx_uint64_t represented_by_node_id, const char *matched_by);

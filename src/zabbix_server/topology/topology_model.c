@@ -157,6 +157,14 @@ void zbx_topology_model_clear(zbx_topology_model_t *model)
 	while (NULL != (node = (zbx_topology_model_node_t *)zbx_hashset_iter_next(&iter)))
 		topology_model_node_free(node);
 	zbx_hashset_destroy(&model->nodes_by_id);
+	{
+		zbx_topology_model_device_ports_t	*entry;
+
+		zbx_hashset_iter_reset(&model->ports_by_device, &iter);
+		while (NULL != (entry = (zbx_topology_model_device_ports_t *)zbx_hashset_iter_next(&iter)))
+			zbx_vector_uint64_destroy(&entry->ports);
+		zbx_hashset_destroy(&model->ports_by_device);
+	}
 	zbx_hashset_iter_reset(&model->keys_by_natural_key, &iter);
 	while (NULL != (key = (zbx_topology_model_key_t *)zbx_hashset_iter_next(&iter)))
 		topology_model_key_free(key);
@@ -199,6 +207,43 @@ zbx_topology_model_node_t *zbx_topology_model_host_node(const zbx_topology_model
 	return NULL;
 }
 
+static zbx_hash_t	topology_model_device_ports_hash(const void *data)
+{
+	return ZBX_DEFAULT_UINT64_HASH_FUNC(&((const zbx_topology_model_device_ports_t *)data)->device_id);
+}
+
+static int	topology_model_device_ports_compare(const void *d1, const void *d2)
+{
+	ZBX_RETURN_IF_NOT_EQUAL(((const zbx_topology_model_device_ports_t *)d1)->device_id,
+			((const zbx_topology_model_device_ports_t *)d2)->device_id);
+	return 0;
+}
+
+static void	topology_model_index_port(zbx_topology_model_t *model, const zbx_topology_model_node_t *node)
+{
+	zbx_topology_model_device_ports_t	search, *entry;
+
+	if (0 != strcmp(node->type, "port") || 0 == node->has_device_id)
+		return;
+	search.device_id = node->device_id;
+	if (NULL == (entry = (zbx_topology_model_device_ports_t *)zbx_hashset_search(&model->ports_by_device, &search)))
+	{
+		entry = (zbx_topology_model_device_ports_t *)zbx_hashset_insert(&model->ports_by_device, &search,
+				sizeof(search));
+		zbx_vector_uint64_create(&entry->ports);
+	}
+	zbx_vector_uint64_append(&entry->ports, node->id);
+}
+
+const zbx_vector_uint64_t	*zbx_topology_model_device_ports(const zbx_topology_model_t *model, zbx_uint64_t device_id)
+{
+	zbx_topology_model_device_ports_t	search, *entry;
+
+	search.device_id = device_id;
+	entry = (zbx_topology_model_device_ports_t *)zbx_hashset_search((zbx_hashset_t *)&model->ports_by_device, &search);
+	return NULL != entry ? &entry->ports : NULL;
+}
+
 zbx_topology_model_node_t *zbx_topology_model_add_node(zbx_topology_model_t *model, zbx_uint64_t id,
 		const char *type, const char *attrs, zbx_uint64_t host_ref, zbx_uint64_t device_id,
 		zbx_uint64_t represented_by_node_id, const char *matched_by)
@@ -233,6 +278,7 @@ zbx_topology_model_node_t *zbx_topology_model_add_node(zbx_topology_model_t *mod
 		return node;
 	}
 	node = (zbx_topology_model_node_t *)zbx_hashset_insert(&model->nodes_by_id, &input, sizeof(input));
+	topology_model_index_port(model, node);
 	return node;
 }
 
@@ -312,6 +358,8 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 
 	memset(model, 0, sizeof(*model));
 	zbx_hashset_create(&model->nodes_by_id, 0, topology_model_node_hash, topology_model_node_compare);
+	zbx_hashset_create(&model->ports_by_device, 0, topology_model_device_ports_hash,
+			topology_model_device_ports_compare);
 	zbx_hashset_create(&model->keys_by_natural_key, 0, topology_model_key_hash, topology_model_key_compare);
 	zbx_vector_ptr_create(&model->decisions);
 	zbx_vector_ptr_create(&model->reporters);
@@ -434,7 +482,8 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			zbx_free(input.represented_by_matched_by);
 			continue;
 		}
-		(void)zbx_hashset_insert(&model->nodes_by_id, &input, sizeof(input));
+		node = (zbx_topology_model_node_t *)zbx_hashset_insert(&model->nodes_by_id, &input, sizeof(input));
+		topology_model_index_port(model, node);
 	}
 	zbx_db_free_result(result);
 
