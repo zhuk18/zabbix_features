@@ -9,6 +9,7 @@ n, out = int(sys.argv[1]), sys.argv[2]
 sys.argv = [sys.argv[0], 'sigterm', out]
 sys.path.insert(0, HERE)
 import c_full_compare as cf
+import c_items
 from labsim import bench, db, model, zbx
 cf.parse_args()
 settings = cf.settings
@@ -20,7 +21,7 @@ os.environ['CF_STOP_SERVER'] = '1'
 try:
     db.reset_topo(cf.conn); bench.provision(zapi, cfg, net, log=quiet); time.sleep(40)
     clock = int(time.time()); sent = bench.send(net['rows_at'](0), clock, log=quiet); bench.wait_snapshots(cf.conn, sent, clock, log=quiet)
-    cur.execute('UPDATE items SET status=1 WHERE type<>2 AND flags<>2 AND status=0'); cf.conn.commit()
+    c_items.freeze_items(cf.conn)
     cf.wipe()
     start = int(time.time())
     cf.api.call('topologyrun.request', {})
@@ -52,3 +53,4 @@ try:
     json.dump(d, open(out + '/sigterm-diff.json', 'w'), indent=1, default=str)
 finally:
     bench.remove(zapi, log=quiet); print('bench hosts removed', flush=True)
+    print('items enabled again:', c_items.restore_items(cf.conn), flush=True)

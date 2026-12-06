@@ -8,6 +8,7 @@ n, out = int(sys.argv[1]), sys.argv[2]
 sys.argv = [sys.argv[0], 'profile', out]
 sys.path.insert(0, HERE)
 import c_full_compare as cf
+import c_items
 from labsim import bench, db, zbx
 cf.parse_args()
 zapi = zbx.Api(cf.settings['zabbix']['url'])
@@ -17,7 +18,7 @@ root = os.environ['CF_SERVER_ROOT']
 try:
     db.reset_topo(cf.conn); bench.provision(zapi, cfg, net, log=quiet); time.sleep(40)
     clock = int(time.time()); sent = bench.send(net['rows_at'](0), clock, log=quiet); bench.wait_snapshots(cf.conn, sent, clock, log=quiet)
-    cf.conn.cursor().execute('UPDATE items SET status=1 WHERE type<>2 AND flags<>2 AND status=0'); cf.conn.commit()
+    c_items.freeze_items(cf.conn)
     subprocess.run(['pkill', '-TERM', '-x', 'zabbix_server'])
     while subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode == 0: time.sleep(2)
     cf.wipe()
@@ -52,5 +53,6 @@ try:
     for q, c in top[:15]: print(c, q, flush=True)
 finally:
     bench.remove(zapi, log=quiet); print('bench hosts removed', flush=True)
+    print('items enabled again:', c_items.restore_items(cf.conn), flush=True)
     subprocess.run(['pkill', '-TERM', '-x', 'zabbix_server'])
     while subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode == 0: time.sleep(2)

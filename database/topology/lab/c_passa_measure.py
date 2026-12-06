@@ -8,6 +8,7 @@ Statements = the delta of the global MySQL `Questions` counter over the run (oth
 import json, os, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, 'access_probe'))
+import c_items
 from labsim import bench, db, model, zbx
 from zapi import Api
 n, out = int(sys.argv[1]), sys.argv[2]
@@ -75,7 +76,7 @@ quiet = lambda *x: None
 try:
     if n:
         db.reset_topo(conn); bench.provision(api, cfg, net, log=quiet); time.sleep(40)
-        conn.cursor().execute('UPDATE items SET status=1 WHERE type<>2 AND flags<>2 AND status=0')
+        c_items.freeze_items(conn)
         clock = int(time.time()); sent = bench.send(net['rows_at'](0), clock, log=quiet); bench.wait_snapshots(conn, sent, clock, log=quiet)
     # PHP reference
     wipe(); q0 = questions(); t0 = time.monotonic()
@@ -133,4 +134,5 @@ finally:
     json.dump(result, open(os.path.join(out, 'measure.json'), 'w'), indent=2, default=str)
     if n:
         bench.remove(api, log=quiet); print('bench hosts removed', flush=True)
+    print('items enabled again:', c_items.restore_items(conn), flush=True)
     if server_pid() is None: start_server()
