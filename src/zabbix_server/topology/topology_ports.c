@@ -96,16 +96,16 @@ static void	smap_set_text(smap_t *entry, const char *value)
 	entry->sval = zbx_strdup(NULL, value);
 }
 
-static void	idx_text(char *buffer, size_t size, int index)
+static void	idx_text(char *buffer, size_t size, zbx_int64_t index)
 {
-	zbx_snprintf(buffer, size, "%d", index);
+	zbx_snprintf(buffer, size, ZBX_FS_I64, index);
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
 /* row fields as PHP reads them                                                                                  */
 
-/* (int) $row[$key] */
-static int	row_int(const zbx_jv_t *row, const char *key)
+/* (int) $row[$key]: PHP int is 64 bit (an ifIndex above 2^31 stays as it is) */
+static zbx_int64_t	row_int(const zbx_jv_t *row, const char *key)
 {
 	const zbx_jv_t	*value = zbx_jv_get(row, key);
 
@@ -117,9 +117,9 @@ static int	row_int(const zbx_jv_t *row, const char *key)
 		case ZBX_JV_INT:
 		case ZBX_JV_BOOL:
 		case ZBX_JV_DBL:
-			return (int)zbx_jv_as_int(value, 0);
+			return zbx_jv_as_int(value, 0);
 		case ZBX_JV_STR:
-			return atoi(zbx_jv_as_str(value, "0"));
+			return (zbx_int64_t)strtoll(zbx_jv_as_str(value, "0"), NULL, 10);
 		default:
 			return 0;
 	}
@@ -271,7 +271,7 @@ static int	port_snapshots_disagree(const zbx_vector_ptr_t *snapshots)
 		{
 			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
 			char		*name = row_port_name(row), key[32];
-			int		index = row_int(row, "if_index");
+			zbx_int64_t	index = row_int(row, "if_index");
 			smap_t		*entry;
 
 			if ('\0' != *name)
@@ -397,7 +397,7 @@ static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const z
 		{
 			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
 			char		*name = row_port_name(row), key[32];
-			int		index = row_int(row, "if_index");
+			zbx_int64_t	index = row_int(row, "if_index");
 			smap_t		*entry;
 
 			idx_text(key, sizeof(key), index);
@@ -423,7 +423,7 @@ static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const z
 		char		key[32];
 		const smap_t	*entry;
 
-		idx_text(key, sizeof(key), (int)(zbx_int64_t)order_index.values[i]);
+		idx_text(key, sizeof(key), (zbx_int64_t)order_index.values[i]);
 		entry = smap_get(&row_name, key);
 		if ('\0' != *entry->sval)
 		{
@@ -464,7 +464,8 @@ static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const z
 		const smap_t		*indexes = smap_get(&rows_with_name, name), *real = smap_get(&real_by_name, name);
 		const port_attrs_t	*port = NULL;
 		zbx_uint64_t		id;
-		int			index, skip = 0;
+		zbx_int64_t		index;
+		int			skip = 0;
 		char			key[32];
 		const smap_t		*holders;
 
@@ -472,7 +473,7 @@ static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const z
 			continue;	/* the name is on several rows or on several stored Ports (or on none) */
 
 		id = real->vals.values[0];
-		index = (int)(zbx_int64_t)indexes->vals.values[0];
+		index = (zbx_int64_t)indexes->vals.values[0];
 
 		for (int p = 0; p < ports.values_num; p++)
 		{
@@ -520,7 +521,7 @@ static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const z
 		char	key[32];
 		smap_t	*entry;
 
-		idx_text(key, sizeof(key), (int)(zbx_int64_t)move_indexes.values[i]);
+		idx_text(key, sizeof(key), (zbx_int64_t)move_indexes.values[i]);
 		entry = smap_entry(&taken, key);
 		zbx_vector_uint64_clear(&entry->vals);
 		zbx_vector_uint64_append(&entry->vals, move_ids.values[i]);
@@ -540,7 +541,7 @@ static int	follow_names(zbx_topology_run_t *run, zbx_uint64_t device_id, const z
 			}
 		}
 		attrs = zbx_jv_clone(port->attrs);
-		zbx_jv_set(attrs, "if_index", zbx_jv_int((zbx_int64_t)(int)(zbx_int64_t)move_indexes.values[i]));
+		zbx_jv_set(attrs, "if_index", zbx_jv_int((zbx_int64_t)move_indexes.values[i]));
 		if (SUCCEED != zbx_topology_store_write_attrs(run, port->id, attrs, port->attrs, NULL))
 		{
 			zbx_jv_free(attrs);
@@ -633,7 +634,8 @@ static int	ports_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx
 			zbx_uint64_t	port_id, existing, members = 0;
 			char		*name, *type_text;
 			const char	*port_name;
-			int		if_index = row_int(row, "if_index"), ret;
+			zbx_int64_t	if_index = row_int(row, "if_index");
+			int		ret;
 
 			if (SUCCEED != (ret = port_tick(run, tick, tick_data)))
 				return ret;
@@ -760,7 +762,7 @@ static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_t
 		for (int r = 0; r < rows.values_num; r++)
 		{
 			const zbx_jv_t	*row = (const zbx_jv_t *)rows.values[r];
-			int		member_index = row_int(row, "if_index"), lag_index = row_int(row, "lag_if_index");
+			zbx_int64_t	member_index = row_int(row, "if_index"), lag_index = row_int(row, "lag_if_index");
 			zbx_uint64_t	lag_port_id, member_id;
 			zbx_jv_t	*overlay;
 			int		state;
@@ -831,7 +833,7 @@ out:
 
 typedef struct
 {
-	int			if_index;
+	zbx_int64_t		if_index;
 	zbx_vector_str_t	macs;
 	int			count;	/* -1 = PHP null */
 }
@@ -874,7 +876,8 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 		for (int r = 0; r < rows.values_num; r++)
 		{
 			const zbx_jv_t	*row = (const zbx_jv_t *)rows.values[r];
-			int		index = row_int(row, "if_index"), state;
+			zbx_int64_t	index = row_int(row, "if_index");
+			int		state;
 			char		key[32];
 			smap_t		*entry;
 			learned_t	*learned;
@@ -907,7 +910,7 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 				for (char *p = mac; '\0' != *p; p++)
 					*p = (char)tolower((unsigned char)*p);
 
-				seen_key = zbx_dsprintf(NULL, "%d|%s", index, mac);
+				seen_key = zbx_dsprintf(NULL, ZBX_FS_I64 "|%s", index, mac);
 				if (NULL == smap_get(&seen_mac, seen_key))
 				{
 					(void)smap_entry(&seen_mac, seen_key);
@@ -955,8 +958,8 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 		const smap_t		*entry;
 		const learned_t		*learned = NULL;
 		char			key[32];
-		int			index = row_isset(port->attrs, "if_index") ? row_int(port->attrs, "if_index") : -1,
-					state;
+		zbx_int64_t		index = row_isset(port->attrs, "if_index") ? row_int(port->attrs, "if_index") : -1;
+		int			state;
 
 		if (SUCCEED != (state = port_tick(run, tick, tick_data)))
 		{

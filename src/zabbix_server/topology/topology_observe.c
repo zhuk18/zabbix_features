@@ -17,7 +17,7 @@
 
 typedef struct
 {
-	int	if_index;
+	zbx_int64_t	if_index;
 	char	*name;
 	char	*descr;
 	char	*mac;
@@ -78,7 +78,7 @@ static char *topology_observe_case(const zbx_jsonobj_t *row, const topology_obse
 	return normal;
 }
 
-static char *topology_observe_result(int if_index, const char *reason)
+static char *topology_observe_result(zbx_int64_t if_index, const char *reason)
 {
 	zbx_json_t json;
 	char	*result;
@@ -103,7 +103,8 @@ char *zbx_topology_resolve_local_port_json(const char *input_json)
 	zbx_jsonobj_t	*row, *ports_obj;
 	topology_observe_port_t	*ports = NULL;
 	char	*result = NULL, *value;
-	int	if_index, several = 0, ports_num;
+	zbx_int64_t	if_index;
+	int	several = 0, ports_num, number;
 
 	if (SUCCEED != zbx_jsonobj_open(input_json, &input))
 		return NULL;
@@ -118,7 +119,7 @@ char *zbx_topology_resolve_local_port_json(const char *input_json)
 	{
 		zbx_jsonobj_t	*item = ports_obj->data.array.values[i];
 		char	*index = topology_observe_value(item, "if_index");
-		ports[i].if_index = NULL != index ? atoi(index) : 0;
+		ports[i].if_index = NULL != index ? (zbx_int64_t)strtoll(index, NULL, 10) : 0;
 		zbx_free(index);
 		ports[i].name = topology_observe_value(item, "name");
 		ports[i].descr = topology_observe_value(item, "descr");
@@ -127,7 +128,7 @@ char *zbx_topology_resolve_local_port_json(const char *input_json)
 	value = topology_observe_value(row, "if_index");
 	if (NULL != value && '\0' != *value)
 	{
-		if_index = atoi(value);
+		if_index = (zbx_int64_t)strtoll(value, NULL, 10);
 		zbx_free(value);
 		result = topology_observe_result(if_index, NULL);
 		goto out;
@@ -185,7 +186,7 @@ char *zbx_topology_resolve_local_port_json(const char *input_json)
 		if (NULL != type && 0 == strcmp(type, "interfaceName"))
 		{
 			char *needle = zbx_topology_normalize_clean(value);
-			int hits = 0, chosen = -1;
+			int hits = 0; zbx_int64_t chosen = -1;
 			for (int i = 0; i < ports_num; i++)
 			{
 				char *candidate = NULL == ports[i].name ? NULL : zbx_topology_normalize_clean(ports[i].name);
@@ -221,8 +222,9 @@ char *zbx_topology_resolve_local_port_json(const char *input_json)
 			for (int i = 0; i < ports_num; i++) zbx_free(lower[i]);
 			zbx_free(lower); zbx_free(macs);
 		}
-		else if (NULL != type && 0 == strcmp(type, "local") && SUCCEED == zbx_topology_normalize_numeric_id(value, &if_index))
+		else if (NULL != type && 0 == strcmp(type, "local") && SUCCEED == zbx_topology_normalize_numeric_id(value, &number))
 		{
+			if_index = number;
 			for (int i = 0; i < ports_num; i++)
 				if (if_index == ports[i].if_index) result = topology_observe_result(if_index, NULL);
 		}
@@ -262,8 +264,9 @@ char *zbx_topology_resolve_local_port_json(const char *input_json)
 	if (NULL != result) { zbx_free(value); goto out; }
 	if (0 != several)
 		result = topology_observe_result(-1, "name_on_several_ports");
-	else if (SUCCEED == topology_observe_int(row, "loc_port_num", &if_index))
+	else if (SUCCEED == topology_observe_int(row, "loc_port_num", &number))
 	{
+		if_index = number;
 		int found = 0;
 		for (int i = 0; i < ports_num; i++) if (if_index == ports[i].if_index) found = 1;
 		result = topology_observe_result(0 != found ? if_index : -1, 0 != found ? NULL : "if_index_missing");

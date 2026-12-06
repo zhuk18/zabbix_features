@@ -117,14 +117,14 @@ static char	*topology_sql_text(zbx_dbconn_t *db, const char *value)
 /* ===================== IngestStore ===================== */
 
 /* IngestStore::findPort: SELECT id FROM topo_nodes WHERE device_id = ? AND type = 'port' AND number(attrs.if_index) = ? */
-zbx_uint64_t	zbx_topology_store_find_port(zbx_topology_run_t *run, zbx_uint64_t device_id, int if_index)
+zbx_uint64_t	zbx_topology_store_find_port(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_int64_t if_index)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 	zbx_uint64_t	id = 0;
 
 	result = zbx_dbconn_select(run->db, "select id from topo_nodes where device_id=" ZBX_FS_UI64
-			" and type='port' and cast(json_unquote(json_extract(attrs,'$.if_index')) as signed)=%d"
+			" and type='port' and cast(json_unquote(json_extract(attrs,'$.if_index')) as signed)=" ZBX_FS_I64
 			" order by id limit 1", device_id, if_index);
 	if (NULL == result)
 		return 0;
@@ -210,7 +210,7 @@ zbx_uint64_t	zbx_topology_store_insert_node(zbx_topology_run_t *run, const char 
 }
 
 /* IngestStore::port: merge-upsert of a Port by (device_id, if_index) */
-zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t device_id, int if_index,
+zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_int64_t if_index,
 		const zbx_jv_t *overlay, const zbx_jv_t *soft)
 {
 	zbx_uint64_t	existing_id, new_id;

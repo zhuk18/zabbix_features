@@ -90,7 +90,7 @@ zbx_jv_t	*zbx_topology_summary_new(void);
 char		*zbx_topology_esc(zbx_dbconn_t *db, const char *value);
 
 /* IngestStore::findPort: the Port of a Device by if_index (lowest id), 0 if none */
-zbx_uint64_t	zbx_topology_store_find_port(zbx_topology_run_t *run, zbx_uint64_t device_id, int if_index);
+zbx_uint64_t	zbx_topology_store_find_port(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_int64_t if_index);
 /* IngestStore::nodeAttrs: attrs of a node as an object (empty object when none); caller frees */
 zbx_jv_t	*zbx_topology_store_node_attrs(zbx_topology_run_t *run, zbx_uint64_t node_id);
 /* IngestStore::writeAttrs: writes attrs only when they differ from `before` (updated_at moves only then).
@@ -98,7 +98,7 @@ zbx_jv_t	*zbx_topology_store_node_attrs(zbx_topology_run_t *run, zbx_uint64_t no
 int		zbx_topology_store_write_attrs(zbx_topology_run_t *run, zbx_uint64_t node_id, const zbx_jv_t *attrs,
 		const zbx_jv_t *before, int *written);
 /* IngestStore::port: merge-upsert of a Port; overlay/soft may be NULL. Returns the id, 0 on failure. */
-zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t device_id, int if_index,
+zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_int64_t if_index,
 		const zbx_jv_t *overlay, const zbx_jv_t *soft);
 /* IngestStore::observation. A NULL pointer / 0 id means PHP null. Returns the observation id, 0 on failure. */
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,

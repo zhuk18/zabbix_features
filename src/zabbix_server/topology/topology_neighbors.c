@@ -519,7 +519,7 @@ static void	nb_snapshots_of(zbx_topology_run_t *run, const zbx_topology_model_re
 /* a port of the reporter as pass B sees it: if_index and the first non-empty name, descr, mac (NULL = not set) */
 typedef struct
 {
-	int	if_index;
+	zbx_int64_t	if_index;
 	char	*name;
 	char	*descr;
 	char	*mac;
@@ -569,7 +569,7 @@ static int	nb_hits(const zbx_vector_ptr_t *ports, int form, const char *field, c
 	return hits;
 }
 
-static int	nb_by_index(const zbx_vector_ptr_t *ports, int if_index)
+static int	nb_by_index(const zbx_vector_ptr_t *ports, zbx_int64_t if_index)
 {
 	for (int i = 0; i < ports->values_num; i++)
 	{
@@ -583,7 +583,7 @@ static int	nb_by_index(const zbx_vector_ptr_t *ports, int if_index)
  * IngestObserve::resolveLocalPort (model 6.7.6): returns NULL and *if_index when the local port is resolved, else the
  * reason text.
  */
-static const char	*nb_resolve_local_port(const zbx_jv_t *row, const zbx_vector_ptr_t *ports, int *if_index)
+static const char	*nb_resolve_local_port(const zbx_jv_t *row, const zbx_vector_ptr_t *ports, zbx_int64_t *if_index)
 {
 	static const char *const	pairs[][2] = {{"loc_port_id", "name"}, {"loc_port_id", "descr"},
 			{"loc_port_desc", "name"}, {"loc_port_desc", "descr"}};
@@ -592,7 +592,7 @@ static const char	*nb_resolve_local_port(const zbx_jv_t *row, const zbx_vector_p
 
 	if (NULL != nb_sn(row, "if_index") && !nb_empty(row, "if_index"))
 	{
-		*if_index = (int)atoi(nb_s(row, "if_index"));
+		*if_index = (zbx_int64_t)strtoll(nb_s(row, "if_index"), NULL, 10);
 		return NULL;
 	}
 	if (0 == ports->values_num)
@@ -839,7 +839,7 @@ static char	*nb_neighbor_identity(const zbx_jv_t *row, const char *segment)
 
 typedef struct
 {
-	int		if_index;
+	zbx_int64_t	if_index;
 	zbx_jv_t	*identities;	/* set: identity => true */
 	char		*ref;
 }
@@ -876,7 +876,7 @@ static const zbx_jv_t	*nb_limited_ports(zbx_topology_run_t *run, const zbx_topol
 		for (int r = 0; r < snapshot->rows.values_num; r++)
 		{
 			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
-			int		if_index;
+			zbx_int64_t	if_index;
 			char		*identity;
 
 			if (NULL != nb_resolve_local_port(row, ports, &if_index))
@@ -887,7 +887,7 @@ static const zbx_jv_t	*nb_limited_ports(zbx_topology_run_t *run, const zbx_topol
 				char		pk[32];
 				nb_limit_t	*entry;
 
-				zbx_snprintf(pk, sizeof(pk), "%d", if_index);
+				zbx_snprintf(pk, sizeof(pk), ZBX_FS_I64, if_index);
 				if (!zbx_jv_has(index_of, pk))
 				{
 					entry = (nb_limit_t *)zbx_calloc(NULL, 1, sizeof(*entry));
@@ -917,7 +917,7 @@ static const zbx_jv_t	*nb_limited_ports(zbx_topology_run_t *run, const zbx_topol
 			char		pk[32];
 			zbx_jv_t	*item;
 
-			zbx_snprintf(pk, sizeof(pk), "%d", entry->if_index);
+			zbx_snprintf(pk, sizeof(pk), ZBX_FS_I64, entry->if_index);
 			zbx_jv_set(limited, pk, zbx_jv_int(count));
 			item = zbx_jv_push(zbx_jv_arr_at(run->summary, "ports_neighbor_limit"), zbx_jv_obj());
 			zbx_jv_set(item, "hostid", zbx_jv_int((zbx_int64_t)reporter->hostid));
@@ -940,7 +940,7 @@ static const zbx_jv_t	*nb_limited_ports(zbx_topology_run_t *run, const zbx_topol
 
 typedef struct
 {
-	int		if_index;
+	zbx_int64_t	if_index;
 	char		*remote_key;
 	zbx_uint64_t	itemid;
 	int		clock;
@@ -1092,7 +1092,8 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		for (int r = 0; r < snapshot->rows.values_num; r++)
 		{
 			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
-			int		if_index = nb_empty(row, "if_index") ? 0 : atoi(nb_s(row, "if_index")), p;
+			zbx_int64_t	if_index = nb_empty(row, "if_index") ? 0 : (zbx_int64_t)strtoll(nb_s(row, "if_index"), NULL, 10);
+			int		p;
 			nb_port_t	*port;
 
 			if (-1 == (p = nb_by_index(&ports, if_index)))
@@ -1135,7 +1136,8 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			zbx_jv_t	*row = (zbx_jv_t *)snapshot->rows.values[r];
 			char		*port_ref = nb_local_port_ref(row);
 			const char	*reason;
-			int		resolved = 0, is_old, is_limited;
+			zbx_int64_t	resolved = 0;
+			int		is_old, is_limited;
 			char		pk[32];
 			nb_sorted_t	*item;
 
@@ -1221,7 +1223,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			/* 2.56: part 0 = the claims with a chassis; parts 1 and 2 = the others. 2.60: the rows of an old
 			 * snapshot are all in part 0 */
 			is_old = snapshot->old;
-			zbx_snprintf(pk, sizeof(pk), "%d", resolved);
+			zbx_snprintf(pk, sizeof(pk), ZBX_FS_I64, resolved);
 			/* 2.65 (6.7.7): a row of a limited port creates no Device; it looks for one in part 3 */
 			is_limited = 0 == is_old && zbx_jv_has(limited, pk);
 
@@ -1286,7 +1288,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			if (!zbx_jv_is_null(zbx_jv_get(row, "if_index")))
 			{
 				local_port_id = zbx_topology_store_find_port(run, device_id,
-						(int)zbx_jv_get_int(row, "if_index", 0));
+						zbx_jv_get_int(row, "if_index", 0));
 			}
 		}
 		else
