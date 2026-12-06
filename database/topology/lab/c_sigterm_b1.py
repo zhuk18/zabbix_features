@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """server/011 part 5: SIGTERM to the server while the manager is in Resolve, on B1 N.
-Usage: ZBX_TOKEN=... CF_SERVER_ROOT=... python3 c_sigterm_b1.py N OUTDIR
+Usage: ZBX_TOKEN=... CF_SERVER_ROOT=... [CF_SIG=TERM|KILL] [CF_STAGE='"resolve"'|'"stage":"passB"'] python3 c_sigterm_b1.py N OUTDIR
+(server/012: the crash mark is row 2 of topo_run; with CF_SIG=KILL the server is killed at that stage and the crash is detected by the next start)
 After the stop: topo_run state, the log, the time from SIGTERM to exit; then the server is started again, a C run is made over what the stop
 left, and it is compared with a C run from empty tables (as c_crash_after.py)."""
 import json, os, subprocess, sys, time
@@ -26,15 +27,17 @@ try:
     start = int(time.time())
     cf.api.call('topologyrun.request', {})
     while True:
-        cur.execute("SELECT status, crash_mark FROM topo_run WHERE id=1"); row = cur.fetchone(); cf.conn.commit()
-        if row[0] == 'running' and row[1] and '"resolve"' in row[1]:
+        cur.execute("SELECT r.status, m.crash_mark FROM topo_run r LEFT JOIN topo_run m ON m.id=2 WHERE r.id=1"); row = cur.fetchone(); cf.conn.commit()
+        if row[0] == 'running' and row[1] and os.environ.get('CF_STAGE', '"resolve"') in row[1]:
             break
-        if row[0] not in ('requested', 'running', 'idle') and int(time.time()) - start > 5:
+        if row[0] not in ('requested', 'running', 'idle') and int(time.time()) - start > 60:
             break
         time.sleep(0.2)
     t0 = time.time()
     print('in Resolve, mark:', row[1][:100], flush=True)
-    subprocess.run(['pkill', '-TERM', '-x', 'zabbix_server'])
+    subprocess.run(['pkill', '-' + os.environ.get('CF_SIG', 'TERM'), '-x', 'zabbix_server'])
+    if os.environ.get('CF_SIG') == 'KILL':
+        subprocess.run(['pkill', '-KILL', '-f', 'zabbix_server: '])
     while subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode == 0:
         time.sleep(0.5)
     print('server stopped %.1f s after SIGTERM' % (time.time() - t0), flush=True)
@@ -42,6 +45,8 @@ try:
     cur.execute('SELECT COUNT(*) FROM topo_nodes'); print('nodes', cur.fetchone(), flush=True); cf.conn.commit()
     os.system("grep -i 'topology' /tmp/zabbix_server.log | grep -v 'slow query' | tail -n 5 | cut -c1-300")
     cf.server_start()
+    time.sleep(8)
+    cur.execute('SELECT status,error,left(crash_mark,160) FROM topo_run WHERE id=1'); print('topo_run after the next start:', cur.fetchone(), flush=True); cf.conn.commit()
     cf.run_c()
     after = cf.fingerprint()
     cf.wipe(); cf.run_c(); clean = cf.fingerprint()

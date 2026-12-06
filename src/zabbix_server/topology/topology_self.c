@@ -14,6 +14,7 @@
  */
 
 #include "zbxcommon.h"
+#include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
@@ -819,6 +820,7 @@ static int	self_delete_keys(zbx_topology_run_t *run, zbx_uint64_t device_id, con
 	else
 		ret = zbx_dbconn_execute(run->db, "delete from topo_identity_keys where device_id=" ZBX_FS_UI64
 				" and kind='%s' and replaced=0", device_id, kind);
+	zbx_topology_store_forget_keys(run);
 	zbx_free(escaped);
 
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;

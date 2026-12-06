@@ -17,6 +17,7 @@
 #include "topology_run.h"
 
 #include "zbxdb.h"
+#include "topology_dbq.h"
 #include "zbxlog.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
@@ -377,6 +378,7 @@ typedef struct
 	int				full_run;
 
 	pmap_t				device_cache;	/* port => i = device */
+	int				devices_loaded;	/* the Devices of all Ports are in device_cache (one read) */
 
 	zbx_vector_ptr_t		links;		/* tl_link_t *, PHP $links order */
 	pmap_t				link_of;	/* id => p = link */
@@ -402,6 +404,7 @@ typedef struct
 	smap_t				after;		/* key => i = id */
 	smap_t				confirming;	/* key => p = vector of candidate indexes */
 	pmap_t				shadowing_manual;
+	pmap_t				edge_attrs;	/* edge id => p = zbx_jv_t *, the attrs of edges this resolve wrote */
 
 	zbx_vector_uint64_t		ports_differ_ids;
 	zbx_vector_ptr_t		ports_differ_hints;	/* borrowed from rl->hints */
@@ -447,6 +450,11 @@ static void	tl_pinfo_free(void *p)
 	zbx_free(pi);
 }
 
+static void	tl_jv_free(void *p)
+{
+	zbx_jv_free((zbx_jv_t *)p);
+}
+
 static void	tl_init(tl_t *t, zbx_topology_run_t *run, int full_run)
 {
 	memset(t, 0, sizeof(*t));
@@ -473,6 +481,7 @@ static void	tl_init(tl_t *t, zbx_topology_run_t *run, int full_run)
 	smap_create(&t->after, NULL);
 	smap_create(&t->confirming, tl_vec_free);
 	pmap_create(&t->shadowing_manual, NULL);
+	pmap_create(&t->edge_attrs, tl_jv_free);
 	zbx_vector_uint64_create(&t->ports_differ_ids);
 	zbx_vector_ptr_create(&t->ports_differ_hints);
 }
@@ -494,6 +503,7 @@ static void	tl_clear(tl_t *t)
 	pmap_clear(&t->pinfos);
 	pmap_clear(&t->device_cands);
 	pmap_clear(&t->limit_on);
+	pmap_clear(&t->edge_attrs);
 	for (int i = 0; i < t->cands_num; i++)
 		zbx_free(t->cands[i].ekey);
 	zbx_free(t->cands);
@@ -554,6 +564,10 @@ static zbx_jv_t	*tl_edge_attrs(tl_t *t, zbx_uint64_t id)
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 	zbx_jv_t	*attrs;
+	pent_t		*cached = pmap_get(&t->edge_attrs, id);
+
+	if (NULL != cached)
+		return zbx_jv_clone((zbx_jv_t *)cached->p);
 
 	if (NULL == (result = zbx_dbconn_select(t->db, "select attrs from topo_edges where id=" ZBX_FS_UI64, id)))
 	{
@@ -565,6 +579,17 @@ static zbx_jv_t	*tl_edge_attrs(tl_t *t, zbx_uint64_t id)
 	return attrs;
 }
 
+static void	tl_edge_attrs_forget(tl_t *t, zbx_uint64_t id)
+{
+	pent_t	*e = pmap_get(&t->edge_attrs, id);
+
+	if (NULL != e)
+	{
+		zbx_jv_free((zbx_jv_t *)e->p);
+		zbx_hashset_remove(&t->edge_attrs.set, e);
+	}
+}
+
 static int	tl_set_attrs(tl_t *t, zbx_uint64_t id, const zbx_jv_t *attrs)
 {
 	char	*json = zbx_jv_dump(attrs), *esc;
@@ -574,6 +599,7 @@ static int	tl_set_attrs(tl_t *t, zbx_uint64_t id, const zbx_jv_t *attrs)
 	ret = zbx_dbconn_execute(t->db, "update topo_edges set attrs='%s' where id=" ZBX_FS_UI64, esc, id);
 	zbx_free(esc);
 	zbx_free(json);
+	tl_edge_attrs_forget(t, id);
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
 }
 
@@ -581,20 +607,24 @@ static zbx_uint64_t	tl_insert_edge(tl_t *t, const char *type, zbx_uint64_t src, 
 		const zbx_jv_t *attrs)
 {
 	char		*json = zbx_jv_dump(attrs), *esc;
-	zbx_uint64_t	id = zbx_dbconn_get_maxid_num(t->db, "topo_edges", 1);
+	zbx_uint64_t	id = zbx_topology_next_id(t->run, ZBX_TOPOLOGY_IDS_EDGES);
 	int		ret;
 
 	esc = zbx_dbconn_dyn_escape_string(t->db, json);
-	ret = zbx_dbconn_execute(t->db, "insert into topo_edges (id,type,src_id,dst_id,attrs,created_at) values ("
-			ZBX_FS_UI64 ",'%s'," ZBX_FS_UI64 "," ZBX_FS_UI64 ",'%s',%d)", id, type, src, dst, esc,
-			t->run->now);
+	ret = SUCCEED == zbx_topology_db_row(t->db, ZBX_TOPOLOGY_ROWS_EDGES, "(" ZBX_FS_UI64 ",'%s'," ZBX_FS_UI64 ","
+			ZBX_FS_UI64 ",'%s',%d)", id, type, src, dst, esc, t->run->now) ? ZBX_DB_OK : ZBX_DB_FAIL;
 	zbx_free(esc);
 	zbx_free(json);
+	if (ZBX_DB_OK <= ret)
+		pmap_put(&t->edge_attrs, id, NULL)->p = zbx_jv_clone(attrs);
 	return ZBX_DB_OK > ret ? 0 : id;
 }
 
 static int	tl_delete_edge(tl_t *t, zbx_uint64_t id)
 {
+	zbx_topology_store_forget_observations(t->run, 0);	/* the edge of an observation goes away (ON DELETE SET NULL) */
+	tl_edge_attrs_forget(t, id);
+
 	return ZBX_DB_OK > zbx_dbconn_execute(t->db, "delete from topo_edges where id=" ZBX_FS_UI64, id) ? FAIL :
 			SUCCEED;
 }
@@ -607,6 +637,22 @@ static zbx_uint64_t	tl_device_of(tl_t *t, zbx_uint64_t port)
 	zbx_db_row_t	row;
 	zbx_uint64_t	device = 0;
 
+	if (0 == t->devices_loaded)
+	{
+		t->devices_loaded = 1;
+		if (NULL != (result = zbx_dbconn_select(t->db, "select id,device_id from topo_nodes where type='port'")))
+		{
+			while (NULL != (row = zbx_db_fetch(result)))
+			{
+				zbx_uint64_t	id;
+
+				ZBX_STR2UINT64(id, row[0]);
+				e = pmap_put(&t->device_cache, id, NULL);
+				e->i = SUCCEED != zbx_db_is_null(row[1]) ? (zbx_int64_t)strtoull(row[1], NULL, 10) : 0;
+			}
+			zbx_db_free_result(result);
+		}
+	}
 	if (NULL != (e = pmap_get(&t->device_cache, port)))
 		return (zbx_uint64_t)e->i;
 	if (0 == port)
@@ -1025,17 +1071,10 @@ static void	tl_add_token(tl_t *t, zbx_uint64_t port, zbx_uint64_t itemid, const 
 
 static int	tl_port_name(tl_t *t, zbx_uint64_t id, char **name)
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-	zbx_jv_t	*attrs;
+	zbx_jv_t	*attrs = zbx_topology_store_node_attrs(t->run, id);
 
-	*name = NULL;
-	if (NULL == (result = zbx_dbconn_select(t->db, "select attrs from topo_nodes where id=" ZBX_FS_UI64, id)))
-		return FAIL;
-	attrs = tl_parse_attrs(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
 	*name = zbx_strdup(NULL, zbx_jv_get_str(attrs, "name", ""));
 	zbx_jv_free(attrs);
-	zbx_db_free_result(result);
 	return SUCCEED;
 }
 
@@ -2340,6 +2379,7 @@ int	zbx_topology_links_resolve(zbx_topology_run_t *run, int full_run, const zbx_
 		}
 		tl_res_set(&t, i, "applied", (zbx_uint64_t)le->i);
 		t.res[i].lower = 1;
+		tl_edge_attrs_forget(&t, (zbx_uint64_t)le->i);
 		if (SUCCEED != zbx_topology_store_confirm_lower(run, (zbx_uint64_t)le->i, c->local_port_id, (int)c->clock))
 			goto out;
 	}
@@ -2519,6 +2559,7 @@ int	zbx_topology_links_resolve(zbx_topology_run_t *run, int full_run, const zbx_
 				zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from topo_observations where");
 				zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "id", stale.values + s, cnt);
 				r = zbx_dbconn_execute(t.db, "%s", sql);
+				zbx_topology_store_forget_observations(run, 0);
 				zbx_free(sql);
 				if (ZBX_DB_OK > r)
 				{

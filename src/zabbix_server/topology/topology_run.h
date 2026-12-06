@@ -69,6 +69,21 @@ typedef struct
 
 	int		full_run;		/* !zabbix_host_filter */
 
+	/* ids of topo_nodes and topo_edges are taken from the `ids` table in blocks (zbx_topology_next_id) */
+	zbx_uint64_t	id_next[2], id_left[2];
+	int		id_block[2];
+
+	/* what the run read of topo_nodes (topology_store.c): attrs by id, and the lowest Port id of (Device, if_index) for the Devices
+	 * whose Ports were read. Kept equal to the table by every write of attrs and of a Port (zbx_topology_store_forget_*). */
+	int		nodes_cached;
+	int		lag_cached;
+	int		obs_cached;
+	void		*keys_cache;	/* topo_identity_keys of the run (topology_store.c), NULL = not read */
+	zbx_uint64_t	obs_next_id;	/* the id of the next topo_observations row, 0 = not read yet */
+	zbx_hashset_t	obs, obs_items;	/* topo_observations of the items the run read: by (itemid, local_port_ref, remote_key); the items read */
+	zbx_hashset_t	lag_counts, lag_read;	/* topology_ports.c: LAG aggregate Port id => its members, Devices read */
+	zbx_hashset_t	node_attrs, port_by_index, ports_read;	/* ports_read: device_id => the ids of its Ports, by id */
+
 	/* closing work (topology_close.c). Must be zero after zbx_topology_run_init. */
 	int		phase_2_failed;		/* PHP !$phase_2_done: set by the caller of Resolve when Resolve failed */
 	int		close_ok;		/* set by zbx_topology_close_run: PHP $ok, 1 = status 'done', 0 = 'error' */
@@ -85,6 +100,24 @@ int	zbx_topology_run_tick(zbx_topology_run_t *run);
 zbx_jv_t	*zbx_topology_summary_new(void);
 
 /* ===================== topology_store.c : IngestStore + IngestKeys (SQL) ===================== */
+
+/* the next id of topo_nodes (ZBX_TOPOLOGY_IDS_NODES) or topo_edges (ZBX_TOPOLOGY_IDS_EDGES): one reservation in `ids` for a block, 0 on a database error */
+#define ZBX_TOPOLOGY_IDS_NODES	0
+#define ZBX_TOPOLOGY_IDS_EDGES	1
+zbx_uint64_t	zbx_topology_next_id(zbx_topology_run_t *run, int which);
+
+/* a node row was changed or deleted by SQL outside topology_store.c: its attrs are read again; the Port index is read again as well */
+/* the Port ids of a Device in id order (`order by id`); the attrs of each come from zbx_topology_store_node_attrs */
+int		zbx_topology_store_ports_of(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_vector_uint64_t *ids);
+const char	*zbx_topology_store_node_type(zbx_topology_run_t *run, zbx_uint64_t node_id);
+void		zbx_topology_store_forget_node(zbx_topology_run_t *run, zbx_uint64_t node_id);
+/* several rows were changed by one statement */
+void		zbx_topology_store_forget_all(zbx_topology_run_t *run);
+void		zbx_topology_store_forget_keys(zbx_topology_run_t *run);
+/* observations or edges were deleted by SQL (or by a cascade): the observations read are read again; destroy = free them (end of the run) */
+void		zbx_topology_store_forget_observations(zbx_topology_run_t *run, int destroy);
+/* topology_ports.c: drop the LAG member counts (frees them when the run ends) */
+void		zbx_topology_ports_cache_clear(zbx_topology_run_t *run, int destroy);
 
 /* SQL text helpers: escape a value for a string literal ('...'), the result is allocated */
 char		*zbx_topology_esc(zbx_dbconn_t *db, const char *value);

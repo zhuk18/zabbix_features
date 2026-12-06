@@ -12,6 +12,7 @@
  */
 
 #include "zbxcommon.h"
+#include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
@@ -344,27 +345,24 @@ static void	port_attrs_free(void *data)
 /* the real and pseudo Ports of a Device with their attrs, by id */
 static int	device_ports_load(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_vector_ptr_t *ports)
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
+	zbx_vector_uint64_t	ids;
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,attrs from topo_nodes where device_id=" ZBX_FS_UI64
-			" and type='port' order by id", device_id)))
+	zbx_vector_uint64_create(&ids);
+	if (SUCCEED != zbx_topology_store_ports_of(run, device_id, &ids))
+	{
+		zbx_vector_uint64_destroy(&ids);
 		return FAIL;
+	}
 
-	while (NULL != (row = zbx_db_fetch(result)))
+	for (int i = 0; i < ids.values_num; i++)
 	{
 		port_attrs_t	*port = (port_attrs_t *)zbx_malloc(NULL, sizeof(*port));
 
-		ZBX_STR2UINT64(port->id, row[0]);
-		port->attrs = zbx_jv_parse(row[1]);
-		if (NULL == port->attrs || ZBX_JV_OBJ != zbx_jv_type(port->attrs))
-		{
-			zbx_jv_free(port->attrs);
-			port->attrs = zbx_jv_obj();
-		}
+		port->id = ids.values[i];
+		port->attrs = zbx_topology_store_node_attrs(run, port->id);
 		zbx_vector_ptr_append(ports, port);
 	}
-	zbx_db_free_result(result);
+	zbx_vector_uint64_destroy(&ids);
 
 	return SUCCEED;
 }
@@ -602,20 +600,66 @@ out:
 /* ---------------------------------------------------------------------------------------------------------- */
 /* PORTS                                                                                                        */
 
-/* the number of Ports whose lag_id is this Port (IngestData::lagMembers) */
-static int	lag_members(zbx_topology_run_t *run, zbx_uint64_t port_id, zbx_uint64_t *count)
+typedef struct
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
+	zbx_uint64_t	lag_id;
+	zbx_uint64_t	count;
+}
+lag_count_t;
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select count(*) from topo_nodes where lag_id=" ZBX_FS_UI64,
-			port_id)))
-		return FAIL;
+void	zbx_topology_ports_cache_clear(zbx_topology_run_t *run, int destroy)
+{
+	if (0 == run->lag_cached)
+		return;
 
-	*count = 0;
-	if (NULL != (row = zbx_db_fetch(result)))
-		ZBX_STR2UINT64(*count, row[0]);
-	zbx_db_free_result(result);
+	zbx_hashset_clear(&run->lag_counts);
+	zbx_hashset_clear(&run->lag_read);
+
+	if (0 != destroy)
+	{
+		zbx_hashset_destroy(&run->lag_counts);
+		zbx_hashset_destroy(&run->lag_read);
+		run->lag_cached = 0;
+	}
+}
+
+/* the number of Ports whose lag_id is this Port (IngestData::lagMembers): the members of an aggregate are Ports of its own Device, so the counts of a
+ * Device are read by one statement; the LAG pass of the Device drops them, as it is the only writer of lag_id */
+static int	lag_members(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t port_id, zbx_uint64_t *count)
+{
+	const lag_count_t	*entry;
+
+	if (0 == run->lag_cached)
+	{
+		zbx_hashset_create(&run->lag_counts, 256, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		zbx_hashset_create(&run->lag_read, 256, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		run->lag_cached = 1;
+	}
+
+	if (NULL == zbx_hashset_search(&run->lag_read, &device_id))
+	{
+		zbx_db_result_t	result;
+		zbx_db_row_t	row;
+
+		if (NULL == (result = zbx_dbconn_select(run->db, "select lag_id,count(*) from topo_nodes where device_id="
+				ZBX_FS_UI64 " and lag_id is not null group by lag_id", device_id)))
+		{
+			return FAIL;
+		}
+
+		while (NULL != (row = zbx_db_fetch(result)))
+		{
+			lag_count_t	local;
+
+			ZBX_STR2UINT64(local.lag_id, row[0]);
+			ZBX_STR2UINT64(local.count, row[1]);
+			zbx_hashset_insert(&run->lag_counts, &local, sizeof(local));
+		}
+		zbx_db_free_result(result);
+		zbx_hashset_insert(&run->lag_read, &device_id, sizeof(device_id));
+	}
+
+	*count = NULL != (entry = (const lag_count_t *)zbx_hashset_search(&run->lag_counts, &port_id)) ? entry->count : 0;
 
 	return SUCCEED;
 }
@@ -675,7 +719,7 @@ static int	ports_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx
 			/* a port that is the target of a LAG membership stays typed "lag" */
 			if (0 != (existing = zbx_topology_store_find_port(run, device_id, if_index)))
 			{
-				if (SUCCEED != lag_members(run, existing, &members))
+				if (SUCCEED != lag_members(run, device_id, existing, &members))
 				{
 					zbx_jv_free(overlay);
 					return FAIL;
@@ -822,6 +866,7 @@ static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_t
 
 	ret = SUCCEED;
 out:
+	zbx_topology_ports_cache_clear(run, 0);
 	zbx_free(sql);
 	zbx_vector_uint64_destroy(&member_ids);
 

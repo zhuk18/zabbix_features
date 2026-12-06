@@ -23,6 +23,7 @@
  */
 
 #include "zbxcommon.h"
+#include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
@@ -860,6 +861,7 @@ static int	set_key_replaced(zbx_topology_run_t *run, zbx_uint64_t device_id, con
 
 	ret = zbx_dbconn_execute(run->db, "update topo_identity_keys set replaced=%d where device_id=" ZBX_FS_UI64
 			" and `key`='%s'", replaced, device_id, esc);
+	zbx_topology_store_forget_keys(run);
 	zbx_free(esc);
 
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
@@ -872,6 +874,7 @@ static int	delete_key(zbx_topology_run_t *run, zbx_uint64_t device_id, const cha
 
 	ret = zbx_dbconn_execute(run->db, "delete from topo_identity_keys where device_id=" ZBX_FS_UI64
 			" and `key`='%s'", device_id, esc);
+	zbx_topology_store_forget_keys(run);
 	zbx_free(esc);
 
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;

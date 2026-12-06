@@ -6,6 +6,7 @@
 **/
 
 #include "zbxcommon.h"
+#include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxhash.h"
 #include "zbxstr.h"

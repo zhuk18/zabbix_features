@@ -19,6 +19,7 @@ libzbx_topology_a_SOURCES = \
 	topology_jv.h \
 	topology_run.c \
 	topology_run.h \
+	topology_dbq.h \
 	topology_store.c \
 	topology_address.c \
 	topology_decisions.c \

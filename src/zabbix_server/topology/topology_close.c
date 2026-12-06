@@ -18,6 +18,7 @@
 #include "topology_run.h"
 
 #include "zbxalgo.h"
+#include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
@@ -190,6 +191,7 @@ int	zbx_topology_close_delete_accepted_manual_links(zbx_topology_run_t *run)
 	{
 		CLOSE_TICK(run);
 
+		zbx_topology_store_forget_observations(run, 0);
 		if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "delete from topo_edges where id=" ZBX_FS_UI64, ids.values[i]))
 			goto out;
 	}
@@ -584,6 +586,7 @@ int	zbx_topology_close_clean_stale_observations(zbx_topology_run_t *run, const z
 					stale.values[i]);
 		zbx_chrcpy_alloc(&sql, &sql_alloc, &sql_offset, ')');
 		rc = zbx_dbconn_execute(run->db, "%s", sql);
+		zbx_topology_store_forget_observations(run, 0);
 		zbx_free(sql);
 		if (ZBX_DB_OK > rc)
 			goto out;
@@ -817,6 +820,7 @@ static int	close_write_lists(zbx_topology_run_t *run, const zbx_vector_ptr_t *id
 	}
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, " end where id in (%s)", in);
 	rc = zbx_dbconn_execute(run->db, "%s", sql);
+	zbx_topology_store_forget_all(run);
 	zbx_free(sql);
 	zbx_free(in);
 
@@ -1620,6 +1624,7 @@ static int	close_devices_last_seen(zbx_topology_run_t *run, const zbx_hashset_t 
 				" and COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(attrs,'$.last_seen')) AS SIGNED),0)<%s",
 				cases, run->now, in, cases);
 		rc = zbx_dbconn_execute(run->db, "%s", sql);
+		zbx_topology_store_forget_all(run);
 		zbx_free(sql);
 		zbx_free(cases);
 		zbx_free(in);

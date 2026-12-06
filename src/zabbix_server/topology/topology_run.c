@@ -155,6 +155,17 @@ void	zbx_topology_run_init(zbx_topology_run_t *run, zbx_dbconn_t *db, int now, z
 
 void	zbx_topology_run_clear(zbx_topology_run_t *run)
 {
+	zbx_topology_store_forget_all(run);
+	zbx_topology_store_forget_keys(run);
+	zbx_topology_ports_cache_clear(run, 1);
+	zbx_topology_store_forget_observations(run, 1);
+	if (0 != run->nodes_cached)
+	{
+		zbx_hashset_destroy(&run->node_attrs);
+		zbx_hashset_destroy(&run->port_by_index);
+		zbx_hashset_destroy(&run->ports_read);
+		run->nodes_cached = 0;
+	}
 	zbx_jv_free(run->summary);
 	zbx_jv_free(run->duplicate_candidates);
 	zbx_jv_free(run->chassis_changes);

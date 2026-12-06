@@ -12,6 +12,7 @@
  */
 
 #include "zbxcommon.h"
+#include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxlog.h"
 #include "zbxnum.h"
@@ -127,25 +128,25 @@ static zbx_jv_t	*fp_parse_obj(const char *text)
 	return value;
 }
 
-/* a Device's ports, `select id, attrs ... order by id` (IngestData::portsOf) */
+/* a Device's ports in id order (IngestData::portsOf), from the run's read of topo_nodes */
 static int	fp_ports_load(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_vector_ptr_t *ports)
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
+	zbx_vector_uint64_t	ids;
 
 	zbx_vector_ptr_create(ports);
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,attrs from topo_nodes where device_id="
-			ZBX_FS_UI64 " and type='port' order by id", device_id)))
+	zbx_vector_uint64_create(&ids);
+	if (SUCCEED != zbx_topology_store_ports_of(run, device_id, &ids))
 	{
+		zbx_vector_uint64_destroy(&ids);
 		return FAIL;
 	}
-	while (NULL != (row = zbx_db_fetch(result)))
+	for (int i = 0; i < ids.values_num; i++)
 	{
 		fp_port_t	*port = (fp_port_t *)zbx_calloc(NULL, 1, sizeof(*port));
 		zbx_jv_t	*value;
 
-		ZBX_STR2UINT64(port->id, row[0]);
-		port->attrs = fp_parse_obj(row[1]);
+		port->id = ids.values[i];
+		port->attrs = zbx_topology_store_node_attrs(run, port->id);
 		if (zbx_jv_has(port->attrs, "if_index"))
 		{
 			port->has_if = 1;
@@ -158,7 +159,7 @@ static int	fp_ports_load(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_ve
 			port->name = fp_scalar_text(zbx_jv_get(port->attrs, "name"));
 		zbx_vector_ptr_append(ports, port);
 	}
-	zbx_db_free_result(result);
+	zbx_vector_uint64_destroy(&ids);
 	return SUCCEED;
 }
 
@@ -505,6 +506,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		if (other_id == real_port_id)
 		{
 			/* already directly linked: drop the redundant edge */
+			zbx_topology_store_forget_observations(run, 0);	/* the edge of an observation goes away (ON DELETE SET NULL) */
 			if (SUCCEED != fp_exec(run, NULL, "delete from topo_edges where id=" ZBX_FS_UI64, edge->id))
 				goto out_edges;
 			continue;
@@ -548,6 +550,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		if (0 != exists)
 		{
 			zbx_jv_free(attrs);
+			zbx_topology_store_forget_observations(run, 0);	/* the edge of an observation goes away (ON DELETE SET NULL) */
 			if (SUCCEED != fp_exec(run, NULL, "delete from topo_edges where id=" ZBX_FS_UI64, edge->id))
 				goto out_edges;
 			continue;
@@ -605,6 +608,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 	ret = SUCCEED;
 	if (0 != all_repointed)
 	{
+		zbx_topology_store_forget_node(run, pseudo_port_id);	/* the Port goes away below; its cached attrs and the Port index are read again */
 		if (SUCCEED != fp_exec(run, NULL, "delete from topo_nodes where id=" ZBX_FS_UI64 " and type='port'",
 				pseudo_port_id))
 		{
@@ -988,6 +992,7 @@ out_edges_fail:
 			zbx_free(name);
 			goto out;
 		}
+		zbx_topology_store_forget_node(run, port_id);
 		{
 			zbx_jv_t	*extra = zbx_jv_obj();
 
@@ -1143,7 +1148,7 @@ static zbx_uint64_t	fp_pseudo_port(zbx_topology_run_t *run, const zbx_jv_t *cand
 	zbx_jv_t		*overlay, *label, *mac;
 
 	if (0 != local && 0 != (found = zbx_topology_store_find_port(run, device_id,
-			(int)zbx_jv_as_int(pseudo_index, 0))))
+			zbx_jv_as_int(pseudo_index, 0))))
 	{
 		return found;
 	}
@@ -1185,7 +1190,7 @@ static zbx_uint64_t	fp_pseudo_port(zbx_topology_run_t *run, const zbx_jv_t *cand
 	if (0 != local)
 		zbx_jv_set(overlay, "local_ifindex", zbx_jv_bool(1));
 
-	id = zbx_topology_store_port(run, device_id, (int)index, overlay, NULL);
+	id = zbx_topology_store_port(run, device_id, index, overlay, NULL);
 	zbx_jv_free(overlay);
 	return id;
 }
@@ -1263,6 +1268,7 @@ int	zbx_topology_farport_reindex_pseudo_ports(zbx_topology_run_t *run)
 		escaped = zbx_dbconn_dyn_escape_string(run->db, json);
 		update_ret = fp_exec(run, NULL, "update topo_nodes set attrs='%s',updated_at=%d where id=" ZBX_FS_UI64,
 				escaped, run->now, id);
+		zbx_topology_store_forget_node(run, id);
 		zbx_free(json);
 		zbx_free(escaped);
 		zbx_jv_free(attrs);
