@@ -18,11 +18,10 @@
 
 #include "zbxdb.h"
 
-/* New rows of topo_nodes, topo_identity_keys, topo_edges and topo_observations wait in one multi-row INSERT each
+/* New rows of topo_nodes, topo_identity_keys and topo_edges wait in one multi-row INSERT each
  * (topology_store.c), written in that order (foreign keys). Every other statement of the
  * topology code writes it out first, so no statement ever sees the table without them; a rollback drops them. */
-enum { ZBX_TOPOLOGY_ROWS_NODES, ZBX_TOPOLOGY_ROWS_KEYS, ZBX_TOPOLOGY_ROWS_EDGES, ZBX_TOPOLOGY_ROWS_OBSERVATIONS,
-	ZBX_TOPOLOGY_ROWS_NUM };
+enum { ZBX_TOPOLOGY_ROWS_NODES, ZBX_TOPOLOGY_ROWS_KEYS, ZBX_TOPOLOGY_ROWS_EDGES, ZBX_TOPOLOGY_ROWS_NUM };
 
 int	zbx_topology_db_row(zbx_dbconn_t *db, int which, const char *fmt, ...) __zbx_attr_format_printf(3, 4);
 int	zbx_topology_db_flush(void);

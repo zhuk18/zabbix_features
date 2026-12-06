@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """server/011 part 5: SIGTERM to the server while the manager is in Resolve, on B1 N.
 Usage: ZBX_TOKEN=... CF_SERVER_ROOT=... [CF_SIG=TERM|KILL] [CF_STAGE='"resolve"'|'"stage":"passB"'] python3 c_sigterm_b1.py N OUTDIR
-(server/012: the crash mark is row 2 of topo_run; with CF_SIG=KILL the server is killed at that stage and the crash is detected by the next start)
+(server/012: the crash mark is the row of topo_run_mark; with CF_SIG=KILL the server is killed at that stage and the crash is detected by the next start)
 After the stop: topo_run state, the log, the time from SIGTERM to exit; then the server is started again, a C run is made over what the stop
 left, and it is compared with a C run from empty tables (as c_crash_after.py)."""
 import json, os, subprocess, sys, time
@@ -27,7 +27,7 @@ try:
     start = int(time.time())
     cf.api.call('topologyrun.request', {})
     while True:
-        cur.execute("SELECT r.status, m.crash_mark FROM topo_run r LEFT JOIN topo_run m ON m.id=2 WHERE r.id=1"); row = cur.fetchone(); cf.conn.commit()
+        cur.execute("SELECT r.status, m.crash_mark FROM topo_run r LEFT JOIN topo_run_mark m ON m.id=1 WHERE r.id=1"); row = cur.fetchone(); cf.conn.commit()
         if row[0] == 'running' and row[1] and os.environ.get('CF_STAGE', '"resolve"') in row[1]:
             break
         if row[0] not in ('requested', 'running', 'idle') and int(time.time()) - start > 60:

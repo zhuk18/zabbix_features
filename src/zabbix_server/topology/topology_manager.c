@@ -112,12 +112,12 @@ static int topology_manager_model_tick(void *data)
 	return topology_manager_tick(tick->db, tick->owner, tick->last_heartbeat);
 }
 
-/* The crash mark lives in its own row of topo_run (id 2) so that the work transaction, which writes the mark of
-   the next step as its last statement, never locks the run row (id 1) the heartbeat is written to. */
+/* The crash mark lives in its own table, topo_run_mark (database/topology/mysql_schema.sql), so that the work transaction, which writes the mark of
+   the next step as its last statement, never locks the run row of topo_run the heartbeat is written to. */
 static int	topology_manager_mark_put(zbx_dbconn_t *db, const char *mark)
 {
 	char	*escaped = zbx_dbconn_dyn_escape_string(db, mark);
-	int	ret = zbx_dbconn_execute(db, "insert into topo_run (id,crash_mark) values (2,'%s')"
+	int	ret = zbx_dbconn_execute(db, "insert into topo_run_mark (id,crash_mark) values (1,'%s')"
 			" on duplicate key update crash_mark=values(crash_mark)", escaped);
 
 	zbx_free(escaped);
@@ -241,7 +241,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	int		old = 0, remote_old = 0, heartbeat = 0, now = (int)time(NULL), ret;
 
 	result = zbx_dbconn_select(db, "select r.status,r.owner,r.heartbeat,m.crash_mark from topo_run r"
-			" left join topo_run m on m.id=2 where r.id=1");
+			" left join topo_run_mark m on m.id=1 where r.id=1");
 	if (NULL == result)
 		return FAIL;
 	if (NULL == (row = zbx_db_fetch(result)))
@@ -429,7 +429,7 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 
 	if (SUCCEED != topology_manager_row_owned(db, owner))
 		return 1;
-	(void)zbx_dbconn_execute(db, "insert into topo_run (id) values (2) on duplicate key update crash_mark=null");
+	(void)zbx_dbconn_execute(db, "insert into topo_run_mark (id) values (1) on duplicate key update crash_mark=null");
 
 	return 2;
 }
@@ -456,7 +456,7 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 			"owner='',heartbeat=0,crash_mark=null where id=1 and owner='%s'",
 			reason_esc, request_at, request_at, reason_esc, by_esc, reason_esc, reason_esc,
 			(int)time(NULL), owner_esc);
-	(void)zbx_dbconn_execute(db, "update topo_run set crash_mark=null where id=2");
+	(void)zbx_dbconn_execute(db, "update topo_run_mark set crash_mark=null where id=1");
 	zbx_free(reason_esc);
 	zbx_free(by_esc);
 	zbx_free(owner_esc);
@@ -488,7 +488,7 @@ static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const ch
 	ret = zbx_dbconn_execute(db, "update topo_run set status='%s',finished_at=%d,error='%s',summary='%s',"
 			"crash_mark=null,heartbeat=0,owner='',automatic_runs_stopped=if('%s'='user',0,automatic_runs_stopped)"
 			" where id=1 and owner='%s'", status_esc, (int)time(NULL), error_esc, summary_esc, reason, owner_esc);
-	(void)zbx_dbconn_execute(db, "update topo_run set crash_mark=null where id=2");
+	(void)zbx_dbconn_execute(db, "update topo_run_mark set crash_mark=null where id=1");
 	zbx_free(owner_esc);
 	zbx_free(status_esc);
 	zbx_free(error_esc);

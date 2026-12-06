@@ -505,8 +505,9 @@ zbx_uint64_t	zbx_topology_next_id(zbx_topology_run_t *run, int which)
 	return run->id_next[which]++;
 }
 
-/* the topo_nodes and topo_observations rows not yet written: one multi-row INSERT each, written before any other
- * statement (topology_dbq.h); nodes first, an observation points to nodes and edges */
+/* the topo_nodes, topo_identity_keys and topo_edges rows not yet written: one multi-row INSERT each, written before any
+ * other statement (topology_dbq.h), in the order of the foreign keys. topo_observations is written row by row: its
+ * far_port_reason can be too long for the column, and that must fail the step at the row. */
 #define STORE_ROWS_MAX	200
 
 typedef struct
@@ -522,9 +523,7 @@ static store_pending_t	store_pending[ZBX_TOPOLOGY_ROWS_NUM];
 static const char	*const store_pending_head[ZBX_TOPOLOGY_ROWS_NUM] = {
 	"insert into topo_nodes (id,type,device_id,host_ref,attrs,created_at,updated_at) values ",
 	"insert into topo_identity_keys (device_id,`key`,kind,first_seen,replaced) values ",
-	"insert into topo_edges (id,type,src_id,dst_id,attrs,created_at) values ",
-	"insert into topo_observations (id,itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,"
-	"device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen) values "};
+	"insert into topo_edges (id,type,src_id,dst_id,attrs,created_at) values "};
 
 int	zbx_topology_db_flush(void)
 {
@@ -950,11 +949,13 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		run->obs_next_id++;
 	}
 
-	ret = SUCCEED == zbx_topology_db_row(run->db, ZBX_TOPOLOGY_ROWS_OBSERVATIONS, "(" ZBX_FS_UI64 "," ZBX_FS_UI64 ",'%s',%s,'%s','%s','%s',%s,%s,%s,%s,"
-			"%d,%d,%d)", run->obs_next_id, itemid, esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id),
-			esc_key, esc_attrs, esc_outcome, topology_sql_id(b_edge, sizeof(b_edge), edge_id),
-			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower, seen_at, seen_at) ?
-			ZBX_DB_OK : ZBX_DB_FAIL;
+	/* one statement per row: a value that does not fit the table (far_port_reason) fails the step at this row, as in PHP */
+	ret = zbx_dbconn_execute(run->db, "insert into topo_observations (id,itemid,local_port_ref,local_port_id,remote_key,"
+			"remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,"
+			"last_seen) values (" ZBX_FS_UI64 "," ZBX_FS_UI64 ",'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d,%d)",
+			run->obs_next_id, itemid, esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key,
+			esc_attrs, esc_outcome, topology_sql_id(b_edge, sizeof(b_edge), edge_id),
+			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower, seen_at, seen_at);
 	if (ZBX_DB_OK > ret)
 		goto out;
 
