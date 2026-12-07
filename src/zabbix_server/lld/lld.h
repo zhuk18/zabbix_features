@@ -140,7 +140,7 @@ void	zbx_topology_run_read(void);
 /* the result of the collection kept with a snapshot (topology-1-model.md 2.156 section 5.4; LLD spec 2.25 sections 3.3, 4.3) */
 typedef struct
 {
-	int	source_state;	/* 0 unknown (no native step), 1 present, 2 absent */
+	int	mib_state;	/* 0 not checked (no native step), 1 found, 2 not found (LLD spec 2.27, D81) */
 	int	rows_dropped;	/* rows the native step dropped (LLD spec section 4.5) */
 	int	rows_received;	/* rows before the LLD filter */
 }

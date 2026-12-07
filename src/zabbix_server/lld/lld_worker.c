@@ -298,7 +298,7 @@ static int	lld_compare_value(const zbx_ipc_message_t *message, zbx_lld_value_t *
 		lld_topology_result_get(&lld_value->source, &cached);
 		lld_topology_result_get(&json, &received);
 
-		if (cached.source_state != received.source_state || cached.rows_dropped != received.rows_dropped)
+		if (cached.mib_state != received.mib_state || cached.rows_dropped != received.rows_dropped)
 			ret = FAIL;
 	}
 

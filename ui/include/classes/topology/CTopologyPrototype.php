@@ -899,9 +899,9 @@ class CTopologyPrototype {
 			// Neighbors rule of the host has one with it (a device that gives the CDP table and not the LLDP one gives a table)
 			$neighbors = ' AND i.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
 			$no_source = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
-				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.source_state='.self::SOURCE_STATE_ABSENT.')'.
+				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.mib_state='.self::SOURCE_STATE_ABSENT.')'.
 				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND i2.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.
-				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.source_state='.self::SOURCE_STATE_PRESENT.')'), false)['c'];
+				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.mib_state='.self::SOURCE_STATE_PRESENT.')'), false)['c'];
 
 			return $no_source > 0 ? $why('no_source', $snapshots->getUrl(), $no_source) : $why('no_neighbors', $snapshots->getUrl());
 		}
@@ -4843,7 +4843,7 @@ class CTopologyPrototype {
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
 		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
-			's.rows_total,s.source_state,s.rows_dropped,s.rows_received,'.
+			's.rows_total,s.mib_state AS source_state,s.rows_dropped,s.rows_received,'.
 			's.itemid AS snapshot'.
 			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');

@@ -2,7 +2,7 @@
 """Task 174 part 1 (D56 item 2; LLD spec 2.25 §4.3): Zabbix LLD takes the rows of `{"data":[…],"topology":{…}}` and ignores the second key.
 
 One trapper host with two LLD rules (no topology type), each with the same LLD macro path, LLD filter and item prototype. Rule `arr` gets the legacy
-bare array, rule `obj` the same rows as `{"data":[…],"topology":{"source":"present","dropped":2}}`. Both must discover the same items (the filter
+bare array, rule `obj` the same rows as `{"data":[…],"topology":{"mib":"found","dropped":2}}`. Both must discover the same items (the filter
 drops one row, the macro path fills a key part). A third value to `obj` with the same rows and another `topology` must not fail the rule.
 Needs ZBX_TOKEN and a running server (trapper on 127.0.0.1:10051). Makes a host group and a host and removes them in a `finally`.
 Exit code 1 when a check fails."""
@@ -60,7 +60,7 @@ try:
 
     ok, line = send('rule.arr', ROWS)
     check('legacy array accepted by the trapper', ok, line)
-    ok, line = send('rule.obj', {'data': ROWS, 'topology': {'source': 'present', 'dropped': 2}})
+    ok, line = send('rule.obj', {'data': ROWS, 'topology': {'mib': 'found', 'dropped': 2}})
     check('object with data and topology accepted by the trapper', ok, line)
 
     want = {'arr': {'arr.item[keep1,x1]', 'arr.item[keep2,x2]'}, 'obj': {'obj.item[keep1,x1]', 'obj.item[keep2,x2]'}}
@@ -78,7 +78,7 @@ try:
         r = api.call('discoveryrule.get', {'output': ['state', 'error'], 'itemids': [rules[name]]})[0]
         check('rule %s supported, no error' % name, r['state'] == '0' and r['error'] == '', json.dumps(r))
 
-    ok, line = send('rule.obj', {'data': ROWS, 'topology': {'source': 'absent', 'dropped': 0}})
+    ok, line = send('rule.obj', {'data': ROWS, 'topology': {'mib': 'not_found', 'dropped': 0}})
     check('object form, same rows, other topology accepted', ok, line)
     time.sleep(10)
     r = api.call('discoveryrule.get', {'output': ['state', 'error'], 'itemids': [rules['obj']]})[0]

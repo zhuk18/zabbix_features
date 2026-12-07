@@ -89,7 +89,7 @@ try:
     # the row as the native step gives it: LLD macros, which the contract of the server stores as the fields of model §5.3 (rem_sysname, ...)
     row = {'{#LOC_PORT_NUM}': '1', '{#LOC_PORT_ID}': 'eth<1>', '{#LOC_PORT_ID_TYPE}': 'interfaceName', '{#REM_CHASSIS}': 'aa:bb:cc:00:17:77', '{#REM_CHASSIS_TYPE}': 'macAddress',
            '{#REM_SYSNAME}': weird, '{#REM_PORT}': 'port "1"', '{#REM_PORT_TYPE}': 'interfaceName', '{#REM_PORT_DESC}': '<script>alert(1)</script>'}
-    check(send('rows.text', json.dumps({'data': [row], 'topology': {'source': 'present', 'dropped': 0}}, ensure_ascii=False)), 'the value is sent (a trapper Neighbors rule)')
+    check(send('rows.text', json.dumps({'data': [row], 'topology': {'mib': 'found', 'dropped': 0}}, ensure_ascii=False)), 'the value is sent (a trapper Neighbors rule)')
     got = []
     end = time.time() + 90
     while time.time() < end:

@@ -2,7 +2,7 @@
 """Task 176 part 5 (D60 item 4; LLD spec §3.7; FR-0 "a proxy needs no change"): the proxy of this tree on a proxy database made by the upgrade path.
 
 dbsync.c, common to the server and the proxy, reads items.topology_type since task 173. The column comes from the topology patches 7050210 to 7050216, which are below 8000000: a database of 8.0
-(the schema of the merge base of this branch with master, version 8000000) never ran them, and the next patch, 8000001, failed on the missing table topo_lld_snapshot (found in task 176).
+(the schema of the merge base of this branch with master, version 8000000; 8010001 of task 179 renames source_state to mib_state) never ran them, and the next patch, 8000001, failed on the missing table topo_lld_snapshot (found in task 176).
 The check:
   1. the lab proxy database `zabbix_proxy` (setup/lab-proxy.sh) is made again from the MySQL schema of the merge base (create/bin/gen_schema.pl of that commit): version 8000000, no items.topology_type;
   2. the proxy of this tree (src/zabbix_proxy/zabbix_proxy) starts on it: the log says the upgrade completed, the version is that of this tree, items.topology_type and topo_lld_snapshot are there;
@@ -36,7 +36,7 @@ def git(*args):
 
 
 base = git('merge-base', 'HEAD', 'master')
-tree_version = re.search(r'DBPATCH_ADD\((\d+), 0, 1\)\s*\n\s*DBPATCH_END', open(os.path.join(REPO, 'src', 'libs', 'zbxdbupgrade', 'dbupgrade_8000.c')).read()).group(1)
+tree_version = re.search(r'DBPATCH_ADD\((\d+), 0, 1\)\s*\n\s*DBPATCH_END', open(os.path.join(REPO, 'src', 'libs', 'zbxdbupgrade', 'dbupgrade_8010.c')).read()).group(1)
 print('=== 1. the proxy database from the schema of %s (the merge base with master) ===' % base[:11])
 subprocess.run(['bash', PROXY, 'stop'], capture_output=True)
 with tempfile.TemporaryDirectory() as tmp:
@@ -64,6 +64,8 @@ version = sql('zabbix_proxy', 'select mandatory from dbversion')
 column = sql('zabbix_proxy', "show columns from items like 'topology_type'")
 table = sql('zabbix_proxy', "show tables like 'topo_lld_snapshot'")
 check(version == tree_version and column.startswith('topology_type') and table == 'topo_lld_snapshot', 'version %s of this tree, items.topology_type and topo_lld_snapshot are there' % tree_version, [version, column, table])
+mib = sql('zabbix_proxy', "show columns from topo_lld_snapshot like '%_state'")
+check(mib.startswith('mib_state') and 'source_state' not in mib, 'topo_lld_snapshot has mib_state, not source_state (patch 8010001 of task 179 renamed the column that patch 8000005 added)', mib)
 
 print('=== 3. the proxy loads its configuration ===')
 proxyid = api.call('proxy.get', {'output': ['proxyid'], 'filter': {'name': 'lab-proxy'}})[0]['proxyid']

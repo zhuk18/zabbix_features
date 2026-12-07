@@ -6,10 +6,10 @@ Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment
 `topo_lld_snapshot`, the run request from `topo_run`). Makes the host SNAPRESULT-CHECK with one Zabbix trapper discovery rule of the topology type Ports and an LLD filter
 ({#IFNAME} matches ^keep) and removes it in a `finally`; the run request (`topo_run.requested_*`) is put back as it was.
 
-  a bare array (a rule without the native step): source_state 0, rows_dropped 0; rows_received the rows before the LLD filter, rows_total after it
-  the same rows as the object of the step, present with 2 dropped rows: the same rows_hash (rule 5), the result is written, no run is requested
-  an object without `topology`: 0 and 0
-  C-300: [] with the source table, then without it, then with it: one rows_hash, the clock and the result change each time, no run is requested by the result alone
+  a bare array (a rule without the native step): mib_state 0, rows_dropped 0; rows_received the rows before the LLD filter, rows_total after it
+  the same rows as the object of the step, found with 2 dropped rows: the same rows_hash (rule 5), the result is written, no run is requested
+  an object without `topology`: 0 and 0; with the old key `source` or a value that is not found or not_found: 0 and 0
+  C-300: [] with the MIB, then as not_found, then found again: one rows_hash, the clock and the result change each time, no run is requested by the result alone
          (a new hash does request one: the control)
   the LLD worker: two values of one batch with the same rows and another result are not a duplicate: the last one is written
 Usage: ZBX_TOKEN=... test_snapshot_result.py        Exit code 1 when a check fails.
@@ -55,13 +55,13 @@ ROWS = [port(1, 'keep1'), port(2, 'keep2'), port(3, 'drop3')]     # the filter k
 def obj(data, source=None, dropped=0):
     value = {'data': data}
     if source is not None:
-        value['topology'] = {'source': source, 'dropped': dropped}
+        value['topology'] = {'mib': source, 'dropped': dropped}
     return json.dumps(value, separators=(',', ':'))
 
 
 def snapshot():
-    """{clock, rows_hash, rows_total, rows_valid, source_state, rows_dropped, rows_received} of the rule, or None."""
-    names = ['clock', 'rows_hash', 'rows_total', 'rows_valid', 'source_state', 'rows_dropped', 'rows_received']
+    """{clock, rows_hash, rows_total, rows_valid, mib_state, rows_dropped, rows_received} of the rule, or None."""
+    names = ['clock', 'rows_hash', 'rows_total', 'rows_valid', 'mib_state', 'rows_dropped', 'rows_received']
     out = sql('select %s from topo_lld_snapshot where itemid=%s' % (','.join(names), itemid))
     return dict(zip(names, (int(v) if v.isdigit() and n != 'rows_hash' else v for n, v in zip(names, out.split('\t'))))) if out else None
 
@@ -116,45 +116,55 @@ try:
     print('=== a bare array: a rule without the native step (LLD spec 2.25 §3.3) ===')
     check(send([(t, json.dumps(ROWS))], lambda s: s['clock'] == t), 'the first value makes the snapshot')
     first = snapshot()
-    check((first['source_state'], first['rows_dropped']) == (0, 0), 'source_state 0 (unknown) and rows_dropped 0', first)
+    check((first['mib_state'], first['rows_dropped']) == (0, 0), 'mib_state 0 (not checked) and rows_dropped 0', first)
     check((first['rows_received'], first['rows_total'], first['rows_valid']) == (3, 2, 2), 'rows_received 3 (before the LLD filter), rows_total 2, rows_valid 2', first)
 
     print('=== the same rows as the object of the step: rule 5 writes the result ===')
     t += 10
-    ok, quiet, request = no_request(lambda: send([(t, obj(ROWS, 'present', 2))], lambda s: s['clock'] == t))
+    ok, quiet, request = no_request(lambda: send([(t, obj(ROWS, 'found', 2))], lambda s: s['clock'] == t))
     s = snapshot()
     check(ok and s['rows_hash'] == first['rows_hash'], 'the same rows_hash (the object carries the same rows)', s)
-    check((s['source_state'], s['rows_dropped'], s['rows_received']) == (1, 2, 3), 'source_state 1 (present), rows_dropped 2, rows_received 3', s)
+    check((s['mib_state'], s['rows_dropped'], s['rows_received']) == (1, 2, 3), 'mib_state 1 (found), rows_dropped 2, rows_received 3', s)
     check(quiet, 'no run is requested: only the result changed', request)
 
     print('=== an object without topology ===')
     t += 10
-    check(send([(t, obj(ROWS))], lambda s: s['clock'] == t) and (snapshot()['source_state'], snapshot()['rows_dropped']) == (0, 0),
-          'source_state 0 and rows_dropped 0 again', snapshot())
+    check(send([(t, obj(ROWS))], lambda s: s['clock'] == t) and (snapshot()['mib_state'], snapshot()['rows_dropped']) == (0, 0),
+          'mib_state 0 and rows_dropped 0 again', snapshot())
+
+    print('=== the old key is not accepted (LLD spec 2.27 §3.3, D81: no release has it) ===')
+    t += 10
+    old_form = json.dumps({'data': ROWS, 'topology': {'source': 'present', 'dropped': 5}}, separators=(',', ':'))
+    ok = send([(t, old_form)], lambda s: s['clock'] == t)
+    check(ok and (snapshot()['mib_state'], snapshot()['rows_dropped']) == (0, 0), '"source":"present" gives mib_state 0 and rows_dropped 0 (the result is not read)', snapshot())
+    t += 10
+    bad_value = json.dumps({'data': ROWS, 'topology': {'mib': 'present', 'dropped': 5}}, separators=(',', ':'))
+    ok = send([(t, bad_value)], lambda s: s['clock'] == t)
+    check(ok and (snapshot()['mib_state'], snapshot()['rows_dropped']) == (0, 0), '"mib":"present" (not found or not_found) gives 0 and 0', snapshot())
 
     print('=== C-300: the same rows, another result ===')
     t += 10
-    ok, _, request = no_request(lambda: send([(t, obj([], 'present', 0))], lambda s: s['clock'] == t))
+    ok, _, request = no_request(lambda: send([(t, obj([], 'found', 0))], lambda s: s['clock'] == t))
     empty = snapshot()
-    check(ok and empty['rows_hash'] != first['rows_hash'] and empty['rows_total'] == 0 and empty['source_state'] == 1,
-          'an empty snapshot with the source table: rows_total 0, source_state 1 (present)', empty)
+    check(ok and empty['rows_hash'] != first['rows_hash'] and empty['rows_total'] == 0 and empty['mib_state'] == 1,
+          'an empty snapshot with the MIB: rows_total 0, mib_state 1 (found)', empty)
     check(request[0] != '0', 'control: new rows request a run (%s)' % (request,))
-    for source, state in (('absent', 2), ('present', 1)):
+    for source, state in (('not_found', 2), ('found', 1)):
         t += 10
         ok, quiet, request = no_request(lambda: send([(t, obj([], source, 0))], lambda s: s['clock'] == t))
         s = snapshot()
-        check(ok and s['rows_hash'] == empty['rows_hash'] and s['clock'] == t and s['source_state'] == state and s['rows_received'] == 0,
-              'source %s: the same rows_hash, the clock is the new one, source_state %d' % (source, state), s)
-        check(quiet, 'source %s: no run is requested by the change of the result alone' % source, request)
+        check(ok and s['rows_hash'] == empty['rows_hash'] and s['clock'] == t and s['mib_state'] == state and s['rows_received'] == 0,
+              'mib %s: the same rows_hash, the clock is the new one, mib_state %d' % (source, state), s)
+        check(quiet, 'mib %s: no run is requested by the change of the result alone' % source, request)
 
     print('=== the LLD worker: the same rows with another result in one batch are not a duplicate ===')
     t += 10
-    check(send([(t, obj([], 'present', 0)), (t + 1, obj([], 'absent', 0)), (t + 2, obj([], 'present', 3))], lambda s: s['clock'] == t + 2),
+    check(send([(t, obj([], 'found', 0)), (t + 1, obj([], 'not_found', 0)), (t + 2, obj([], 'found', 3))], lambda s: s['clock'] == t + 2),
           'the last value of the batch is written (its clock)', snapshot())
     s = snapshot()
-    check((s['source_state'], s['rows_dropped']) == (1, 3), 'with its result: present, 3 dropped', s)
+    check((s['mib_state'], s['rows_dropped']) == (1, 3), 'with its result: found, 3 dropped', s)
     t += 10
-    check(send([(t, obj([], 'present', 3)), (t + 1, obj([], 'present', 3))], lambda s: s['clock'] >= t), 'two equal values of one batch are processed')
+    check(send([(t, obj([], 'found', 3)), (t + 1, obj([], 'found', 3))], lambda s: s['clock'] >= t), 'two equal values of one batch are processed')
     time.sleep(3)
     check(snapshot()['clock'] in (t, t + 1), 'equal values stay one duplicate or two writes; nothing else changes', snapshot())
 

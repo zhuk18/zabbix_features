@@ -33,6 +33,22 @@ static int	DBpatch_8010000(void)
 	return SUCCEED;
 }
 
+/* topology model 2.167 (D81, task 179): the column topo_lld_snapshot.source_state is mib_state (0 not checked, 1 found, 2 not found; the values and the data stay). */
+/* A database made from the schema of this tree has the new name already; one that ran the patch 8000005 (also a proxy: its table is made by 8000001) has the old. */
+/* The number is the next free one of the prototype after 8010000 of master: a database that is already at 8010000 does not run a patch of the 8000 series. */
+static int	DBpatch_8010001(void)
+{
+	const zbx_db_field_t	field = {"mib_state", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	if (SUCCEED != zbx_db_table_exists("topo_lld_snapshot") || SUCCEED == zbx_db_field_exists("topo_lld_snapshot", "mib_state") ||
+			SUCCEED != zbx_db_field_exists("topo_lld_snapshot", "source_state"))
+	{
+		return SUCCEED;
+	}
+
+	return DBrename_field("topo_lld_snapshot", "source_state", &field);
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -40,6 +56,7 @@ DBPATCH_START(8010)
 /* version, duplicates flag, mandatory flag */
 
 DBPATCH_ADD(8010000, 0, 1)
+DBPATCH_ADD(8010001, 0, 1)
 
 DBPATCH_END()
 
