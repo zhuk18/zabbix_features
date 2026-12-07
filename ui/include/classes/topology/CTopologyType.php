@@ -166,12 +166,35 @@ class CTopologyType {
 	}
 
 	/**
-	 * Read a tested LLD value of a rule with a topology type (LLD spec 2.25 sections 2.7 and 4.3, D56): a bare array of rows, or
-	 * an object with the rows in "data"; the native step adds its result in "topology" (source "present" or "absent", "dropped").
+	 * The source of the step "SNMP walk to topology rows" among the preprocessing steps of a rule (its first parameter, lower case), for "The walk has no <source> MIB".
+	 *
+	 * @param array $steps  the steps as the form gives them: ['type' => .., 'params' => "source\nmissing MIB\nlimit" or ['source', ...]]
+	 *
+	 * @return string|null  null when there is no such step or it has no source
+	 */
+	public static function stepSource(array $steps): ?string {
+		foreach ($steps as $step) {
+			if ((int) ($step['type'] ?? 0) !== ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY) {
+				continue;
+			}
+
+			$params = $step['params'] ?? '';
+			$first = is_array($params) ? (string) ($params[0] ?? '') : (string) strtok((string) $params, "\n");
+			$first = strtolower(trim($first));
+
+			return $first === '' ? null : $first;
+		}
+
+		return null;
+	}
+
+	/**
+	 * Read a tested LLD value of a rule with a topology type (LLD spec 2.27 sections 2.7 and 4.3, D56, D81): a bare array of rows, or
+	 * an object with the rows in "data"; the native step adds its result in "topology" (mib "found" or "not_found", "dropped").
 	 *
 	 * @param string $value  The value as the test gives it.
 	 *
-	 * @return array|null  null when the value is not LLD JSON; else ['rows' => [...], 'source' => 'present'|'absent'|null,
+	 * @return array|null  null when the value is not LLD JSON; else ['rows' => [...], 'mib' => 'found'|'not_found'|null,
 	 *                     'dropped' => int|null] (null: the value has no such result, for example a rule without the native step).
 	 */
 	public static function parseValue(string $value): ?array {
@@ -184,12 +207,12 @@ class CTopologyType {
 		}
 
 		$result = $object && array_key_exists('topology', $value) && is_array($value['topology']) ? $value['topology'] : [];
-		$source = $result['source'] ?? null;
+		$mib = $result['mib'] ?? null;
 		$dropped = $result['dropped'] ?? null;
 
 		return [
 			'rows' => $rows,
-			'source' => in_array($source, ['present', 'absent'], true) ? $source : null,
+			'mib' => in_array($mib, ['found', 'not_found'], true) ? $mib : null,
 			'dropped' => is_int($dropped) && $dropped >= 0 ? $dropped : null
 		];
 	}

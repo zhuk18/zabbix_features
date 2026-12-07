@@ -599,12 +599,16 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 
 		$lines = [];
 
-		// the result of the native step (LLD spec 2.25 section 4.3, D56): the state of the source table and the dropped rows
-		if ($parsed['source'] === 'absent') {
-			$lines[] = new CDiv(_('The source table is not in the walk.'));
+		// the result of the native step (LLD spec 2.27 sections 2.7 and 4.3, D56, D81): the MIB found or not, and the dropped rows
+		if ($parsed['mib'] === 'not_found') {
+			$source = CTopologyType::stepSource($this->getInput('steps', []));
+			$lines[] = new CDiv($source === null
+				? _('The walk has no MIB of the step.')
+				: _s('The walk has no %1$s MIB.', in_array($source, ['lldp', 'cdp'], true) ? strtoupper($source) : $source)
+			);
 		}
-		elseif ($parsed['source'] === 'present') {
-			$lines[] = new CDiv(_('The source table is in the walk.'));
+		elseif ($parsed['mib'] === 'found') {
+			$lines[] = new CDiv(_('The MIB of the step is in the walk.'));
 		}
 
 		if ($parsed['dropped'] !== null && $parsed['dropped'] > 0) {
