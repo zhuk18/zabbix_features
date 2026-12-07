@@ -1,0 +1,208 @@
+id: UX1
+title: UX gallery - variations of links and devices for the screenshots of the UX team
+base: lab.yaml
+# A small campus on top of the base lab (the base devices stay). Run it with: labsim show UX1 --step <n> --reset
+# The ports of the parallel links and of the LAG members are 100 Mbit/s: the 32-bit counters of the template wrap in less than the 3-minute poll at a high load on a faster port (as in S6).
+# Step 0 is the whole gallery of states that need no waiting. Steps 1 to 3 add what needs time or an operator.
+# Addresses 192.0.2.180-187 are the monitored devices of this scenario (no other scenario uses them).
+#
+# What is where (the "Focus host" and the port to open):
+#   parallel links, 3 cables, no LAG    UX-Core1 Gi1/1-3  <->  UX-Dist1 Gi1/1-3
+#   LAG (2 members, Po1 on both ends)   UX-Core1 Te1/1-2  <->  UX-Core2 Te1/1-2
+#   speed mismatch (1 Gbit/s / 100)     UX-Core2 Gi1/1    <->  UX-Dist1 Gi1/4
+#   port alias (desc) "ISP uplink"      UX-Core1 Gi1/10   <->  UX-GW lan1
+#   link with ports down                UX-Dist1 Gi1/11   <->  UX-Acc2 Gi0/48
+#   ordinary link                       UX-Dist1 Gi1/10   <->  UX-Acc1 Gi0/48
+#   unmanaged switch (3 neighbors)      UX-Acc1 Gi0/5     (UX-PC2, UX-PC3, UX-Printer on one port)
+#   neighbor with an unknown far port   UX-Acc1 Gi0/7 and Gi0/8  ->  UX-AP2 (the same id on both ports)
+#   one device seen twice (duplicates)  UX-Acc3 Gi0/10 and UX-Acc4 Gi0/10  ->  two Devices "Switch" (the same address, the same name)
+patch:
+  settings: {emit_subtypes: true, emit_mgmt_addr: true}
+  devices:
+    UX-Core1:
+      ip: 192.0.2.180
+      chassis: {subtype: mac, value: "00:11:22:33:55:01"}
+      port_mac_prefix: "02:00:00:10"
+      lldp_local_port_subtype: interfaceName    # lldpLocPortTable: the LLDP rows name the local port, as on real switches
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 1, name: Te1/1, speed: 100000000}
+        - {ifindex: 2, name: Te1/2, speed: 100000000}
+        - {ifindex: 3, name: Po1, type: lag, members: [Te1/1, Te1/2], speed: 200000000}
+        - {ifindex: 11, name: Gi1/1, speed: 100000000}
+        - {ifindex: 12, name: Gi1/2, speed: 100000000}
+        - {ifindex: 13, name: Gi1/3, speed: 100000000}
+        - {ifindex: 20, name: Gi1/10, speed: 1000000000, desc: "ISP uplink"}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Core2:
+      ip: 192.0.2.181
+      chassis: {subtype: mac, value: "00:11:22:33:55:02"}
+      port_mac_prefix: "02:00:00:11"
+      lldp_local_port_subtype: interfaceName    # lldpLocPortTable: the LLDP rows name the local port, as on real switches
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 1, name: Te1/1, speed: 100000000}
+        - {ifindex: 2, name: Te1/2, speed: 100000000}
+        - {ifindex: 3, name: Po1, type: lag, members: [Te1/1, Te1/2], speed: 200000000}
+        - {ifindex: 11, name: Gi1/1, speed: 1000000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Dist1:
+      ip: 192.0.2.182
+      chassis: {subtype: mac, value: "00:11:22:33:55:03"}
+      port_mac_prefix: "02:00:00:12"
+      lldp_local_port_subtype: interfaceName    # lldpLocPortTable: the LLDP rows name the local port, as on real switches
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 11, name: Gi1/1, speed: 100000000}
+        - {ifindex: 12, name: Gi1/2, speed: 100000000}
+        - {ifindex: 13, name: Gi1/3, speed: 100000000}
+        - {ifindex: 14, name: Gi1/4, speed: 100000000}
+        - {ifindex: 20, name: Gi1/10, speed: 1000000000}
+        - {ifindex: 21, name: Gi1/11, speed: 1000000000, admin: down, oper: down}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Acc1:
+      ip: 192.0.2.183
+      chassis: {subtype: mac, value: "00:11:22:33:55:04"}
+      port_mac_prefix: "02:00:00:13"
+      lldp_local_port_subtype: interfaceName    # lldpLocPortTable: the LLDP rows name the local port, as on real switches
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 5, name: Gi0/5}
+        - {ifindex: 7, name: Gi0/7}
+        - {ifindex: 8, name: Gi0/8}
+        - {ifindex: 48, name: Gi0/48, speed: 1000000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Acc2:
+      ip: 192.0.2.184
+      chassis: {subtype: mac, value: "00:11:22:33:55:05"}
+      port_mac_prefix: "02:00:00:14"
+      lldp_local_port_subtype: interfaceName    # lldpLocPortTable: the LLDP rows name the local port, as on real switches
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 20, name: Gi0/20}
+        - {ifindex: 48, name: Gi0/48, speed: 1000000000, admin: down, oper: down}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Acc3:                                 # CDP-only reporters: they see UX-Server by CDP only (an island of the graph, kept apart so CDP does not touch the main network)
+      ip: 192.0.2.186
+      chassis: {subtype: mac, value: "00:11:22:33:55:07"}
+      port_mac_prefix: "02:00:00:16"
+      lldp: false
+      cdp: true
+      cdp_address: true
+      ports:
+        - {ifindex: 10, name: Gi0/10}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Acc4:
+      ip: 192.0.2.187
+      chassis: {subtype: mac, value: "00:11:22:33:55:08"}
+      port_mac_prefix: "02:00:00:17"
+      lldp: false
+      cdp: true
+      cdp_address: true
+      ports:
+        - {ifindex: 10, name: Gi0/10}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-GW:
+      ip: 192.0.2.185
+      chassis: {subtype: mac, value: "00:11:22:33:55:06"}
+      port_mac_prefix: "02:00:00:15"
+      lldp_local_port_subtype: interfaceName    # lldpLocPortTable: the LLDP rows name the local port, as on real switches
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 1, name: lan1, speed: 1000000000}
+        - {ifindex: 2, name: wan1, speed: 1000000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    # neighbors seen only by LLDP / CDP: no process, no Zabbix host
+    UX-PC1:
+      chassis: {subtype: mac, value: "00:11:22:33:55:11"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-PC2:
+      chassis: {subtype: mac, value: "00:11:22:33:55:12"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-PC3:
+      chassis: {subtype: mac, value: "00:11:22:33:55:13"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-Printer:
+      chassis: {subtype: mac, value: "00:11:22:33:55:14"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-AP1:
+      chassis: {subtype: mac, value: "00:11:22:33:55:15"}
+      ports: [{ifindex: 1, name: wlan0}]
+      zabbix: {monitored: false}
+    UX-AP2:                                  # advertises its chassis MAC as the port id on both ports: the far port is not known
+      chassis: {subtype: mac, value: "00:11:22:33:55:16"}
+      lldp_local_port_subtype: macAddress
+      ports:
+        - {ifindex: 1, name: eth0, mac: "00:11:22:33:55:16"}
+        - {ifindex: 2, name: eth1, mac: "00:11:22:33:55:16"}
+      zabbix: {monitored: false}
+    UX-Server:                               # CDP only, a factory name: no identity key, so every NIC is a Device of its own (the possible duplicates)
+      sysname: UX-SRV
+      chassis: {subtype: mac, value: "00:11:22:33:55:17"}
+      lldp: false
+      cdp: true
+      cdp_device_id: Switch
+      cdp_address: 192.0.2.150
+      ports:
+        - {ifindex: 1, name: eth0}
+        - {ifindex: 2, name: eth1}
+      zabbix: {monitored: false}
+  cables:
+    add:
+      - [UX-Core1:Te1/1, UX-Core2:Te1/1]
+      - [UX-Core1:Te1/2, UX-Core2:Te1/2]
+      - [UX-Core1:Gi1/1, UX-Dist1:Gi1/1]
+      - [UX-Core1:Gi1/2, UX-Dist1:Gi1/2]
+      - [UX-Core1:Gi1/3, UX-Dist1:Gi1/3]
+      - [UX-Core2:Gi1/1, UX-Dist1:Gi1/4]
+      - [UX-Core1:Gi1/10, UX-GW:lan1]
+      - [UX-Dist1:Gi1/10, UX-Acc1:Gi0/48]
+      - [UX-Dist1:Gi1/11, UX-Acc2:Gi0/48]
+      - [UX-Acc1:Gi0/1, UX-PC1:eth0]
+      - [UX-Acc1:Gi0/2, UX-AP1:wlan0]
+      - [UX-Acc1:Gi0/7, UX-AP2:eth0]
+      - [UX-Acc1:Gi0/8, UX-AP2:eth1]
+      - [UX-Acc3:Gi0/10, UX-Server:eth0]
+      - [UX-Acc4:Gi0/10, UX-Server:eth1]
+  deviations:
+    - id: ux-unmanaged-switch
+      reason: "model 8.5: several neighbors on one port: a Junction with three Devices behind it"
+      type: extra_lldp_neighbor
+      port: UX-Acc1:Gi0/5
+      neighbors: [UX-PC2:eth0, UX-PC3:eth0, UX-Printer:eth0]
+steps:
+  - id: 0
+    note: the gallery - parallel links, LAG, speed mismatch, alias, ports down, an unmanaged switch, an unknown far port, possible duplicates
+    deviations: {enable: [ux-unmanaged-switch]}
+  - id: 1
+    note: load on the links - three parallel cables with 20 / 60 / 98 percent, the LAG members 45 percent (waits for the 3-minute counters)
+    load:
+      UX-Core1:Gi1/1: {in: 20, out: 20}
+      UX-Dist1:Gi1/1: {in: 20, out: 20}
+      UX-Core1:Gi1/2: {in: 60, out: 60}
+      UX-Dist1:Gi1/2: {in: 60, out: 60}
+      UX-Core1:Gi1/3: {in: 98, out: 98}
+      UX-Dist1:Gi1/3: {in: 98, out: 98}
+      UX-Core1:Te1/1: {in: 45, out: 45}
+      UX-Core2:Te1/1: {in: 45, out: 45}
+      UX-Core1:Te1/2: {in: 45, out: 45}
+      UX-Core2:Te1/2: {in: 45, out: 45}
+    wait: {seconds: 600}
+  - id: 2
+    note: a switch stops answering - the links of UX-Acc2 are old (the others are polled again)
+    faults: {UX-Acc2: unreachable}
+    freshness_seconds: 60
+    poll_all: true
+    wait: {seconds: 120}
+  - id: 3
+    note: an operator merges the two "Switch" Devices and draws a manual link to a router that does not announce itself
+    operator:
+      - {merge_group: Switch, keep: "UX-Acc3:Gi0/10"}
+      - {create_device: {name: UX-Patch-Router, class: Router, ports: [wan0, lan0]}}
+      - {link: ["UX-Acc2:Gi0/20", "UX-Patch-Router:lan0"]}

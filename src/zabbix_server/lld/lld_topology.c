@@ -23,6 +23,13 @@
 #include "zbxjson.h"
 #include "zbxnum.h"
 #include "zbxstr.h"
+#include "zbxself.h"
+#include "zbxthreads.h"
+#include "zbxnix.h"
+#include "zbxtimekeeper.h"
+
+#include <stdlib.h>
+#include <signal.h>
 
 /*
  * Topology type snapshots.
@@ -447,8 +454,8 @@ void	zbx_topology_run_read(void)
 	zbx_dc_topology_run_get(&run);
 	run.clock = (int)time(NULL);
 
-	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,executor_seen_at,run_id"
-			" from topo_run where id=1")))
+	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,executor_seen_at,run_id,"
+			"automatic_runs_stopped from topo_run where id=1")))
 	{
 		run.state = ZBX_DC_TOPO_RUN_NO_ROW;
 		goto out;
@@ -467,6 +474,8 @@ void	zbx_topology_run_read(void)
 		run.status = ZBX_DC_TOPO_STATUS_DONE;
 	else if (0 == strcmp(row[0], "error"))
 		run.status = ZBX_DC_TOPO_STATUS_ERROR;
+	else if (0 == strcmp(row[0], "interrupted"))
+		run.status = ZBX_DC_TOPO_STATUS_INTERRUPTED;
 	else
 		run.status = ZBX_DC_TOPO_STATUS_IDLE;
 
@@ -474,6 +483,7 @@ void	zbx_topology_run_read(void)
 	run.requested_at = atoi(row[2]);
 	run.finished_at = atoi(row[3]);
 	run.executor_seen_at = atoi(row[4]);
+	run.automatic_runs_stopped = 0 == atoi(row[6]) ? 0 : 1;
 
 	if (ZBX_DC_TOPO_STATUS_DONE == run.status &&
 			(ZBX_DC_TOPO_RUN_READ != run.state || 0 != strcmp(run.run_id, row[5])))
@@ -535,7 +545,8 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 
 	if ('\0' != *mode && 0 != strcmp(mode, "request_wait") && 0 != strcmp(mode, "status") &&
 			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
-			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded"))
+			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded") &&
+			0 != strcmp(mode, "stopped"))
 	{
 		*error = zbx_strdup(NULL, "Invalid second parameter.");
 		return FAIL;
@@ -572,6 +583,8 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 		*value = (zbx_uint64_t)run.executor_seen_at;
 	else if (0 == strcmp(mode, "devices_created"))
 		*value = run.devices_created;
+	else if (0 == strcmp(mode, "stopped"))
+		*value = 0 == run.automatic_runs_stopped ? 0 : 1;
 	else
 		*value = run.links_superseded;
 #undef ZBX_TOPO_RUN_LOCK_TIMEOUT
@@ -829,3 +842,9 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int 
 	zbx_vector_lld_topo_row_ptr_clear_ext(&rows, lld_topology_row_free);
 	zbx_vector_lld_topo_row_ptr_destroy(&rows);
 }
+
+/*
+ * topology-12 server executor prototype. This process deliberately only reads
+ * snapshots and writes coordination state in topo_run; pass A and pass B are
+ * marked, but topology reconciliation remains a stub in this task.
+ */

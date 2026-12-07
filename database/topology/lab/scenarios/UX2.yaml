@@ -1,0 +1,243 @@
+id: UX2
+title: UX gallery 2 - devices of every class, node states, menus and dialogs
+base: lab.yaml
+# Devices of every class as Hosts (monitored) and as Devices (neighbors without a host), a hub, an unmanaged switch, possible duplicates, and the manual link / contradiction case of the base lab.
+# The states that the lab does not make (problems of each severity, a disabled Host, maintenance, a Proxy that is not reachable) are put on by labsim-ux2-states.py after `labsim show UX2 --step 1 --reset`.
+# Addresses 192.0.2.190-201 belong to this scenario. Run: labsim show UX2 --step 1 --reset
+patch:
+  settings: {emit_subtypes: true, emit_mgmt_addr: true}
+  devices:
+    UX-Hub:
+      ip: 192.0.2.190
+      chassis: {subtype: mac, value: "00:11:22:33:66:01"}
+      port_mac_prefix: "02:00:00:20"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+        - {ifindex: 9, name: Gi0/9, speed: 100000000}
+        - {ifindex: 10, name: Gi0/10, speed: 100000000}
+        - {ifindex: 11, name: Gi0/11, speed: 100000000}
+        - {ifindex: 12, name: Gi0/12, speed: 100000000}
+        - {ifindex: 13, name: Gi0/13, speed: 100000000}
+        - {ifindex: 14, name: Gi0/14, speed: 100000000}
+        - {ifindex: 15, name: Gi0/15, speed: 100000000}
+        - {ifindex: 16, name: Gi0/16, speed: 100000000}
+        - {ifindex: 17, name: Gi0/17, speed: 100000000}
+        - {ifindex: 18, name: Gi0/18, speed: 100000000}
+        - {ifindex: 19, name: Gi0/19, speed: 100000000}
+        - {ifindex: 20, name: Gi0/20, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Router:
+      ip: 192.0.2.191
+      chassis: {subtype: mac, value: "00:11:22:33:67:01"}
+      port_mac_prefix: "02:00:00:21"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [router]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Switch:
+      ip: 192.0.2.192
+      chassis: {subtype: mac, value: "00:11:22:33:67:02"}
+      port_mac_prefix: "02:00:00:22"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-AP:
+      ip: 192.0.2.193
+      chassis: {subtype: mac, value: "00:11:22:33:67:03"}
+      port_mac_prefix: "02:00:00:23"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [wlanAccessPoint]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Phone:
+      ip: 192.0.2.194
+      chassis: {subtype: mac, value: "00:11:22:33:67:04"}
+      port_mac_prefix: "02:00:00:24"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [telephone]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Station:
+      ip: 192.0.2.195
+      chassis: {subtype: mac, value: "00:11:22:33:67:05"}
+      port_mac_prefix: "02:00:00:25"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [stationOnly]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Generic:
+      ip: 192.0.2.196
+      chassis: {subtype: mac, value: "00:11:22:33:67:06"}
+      port_mac_prefix: "02:00:00:26"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Disabled:
+      ip: 192.0.2.197
+      chassis: {subtype: mac, value: "00:11:22:33:67:07"}
+      port_mac_prefix: "02:00:00:27"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Maint:
+      ip: 192.0.2.198
+      chassis: {subtype: mac, value: "00:11:22:33:67:08"}
+      port_mac_prefix: "02:00:00:28"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-H-Blind:
+      ip: 192.0.2.199
+      chassis: {subtype: mac, value: "00:11:22:33:67:09"}
+      port_mac_prefix: "02:00:00:29"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [stationOnly]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-D-Router:
+      chassis: {subtype: mac, value: "00:11:22:33:68:01"}
+      lldp_capabilities: [router]
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+    UX-D-Switch:
+      chassis: {subtype: mac, value: "00:11:22:33:68:02"}
+      lldp_capabilities: [bridge]
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+    UX-D-AP:
+      chassis: {subtype: mac, value: "00:11:22:33:68:03"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+    UX-D-Phone:
+      chassis: {subtype: mac, value: "00:11:22:33:68:04"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+    UX-D-Station:
+      chassis: {subtype: mac, value: "00:11:22:33:68:05"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+    UX-D-Generic:
+      chassis: {subtype: mac, value: "00:11:22:33:68:06"}
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+    UX-PC-A:
+      chassis: {subtype: mac, value: "00:11:22:33:69:21"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-PC-B:
+      chassis: {subtype: mac, value: "00:11:22:33:69:22"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-PC-C:
+      chassis: {subtype: mac, value: "00:11:22:33:69:23"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX-Isle1:
+      ip: 192.0.2.200
+      chassis: {subtype: mac, value: "00:11:22:33:6a:01"}
+      port_mac_prefix: "02:00:00:40"
+      lldp: false
+      cdp: true
+      cdp_address: true
+      ports: [{ifindex: 10, name: Gi0/10}]
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Isle2:
+      ip: 192.0.2.201
+      chassis: {subtype: mac, value: "00:11:22:33:6a:02"}
+      port_mac_prefix: "02:00:00:41"
+      lldp: false
+      cdp: true
+      cdp_address: true
+      ports: [{ifindex: 10, name: Gi0/10}]
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX-Srv:
+      sysname: UX-SRV
+      chassis: {subtype: mac, value: "00:11:22:33:6a:11"}
+      lldp: false
+      cdp: true
+      cdp_device_id: Switch
+      cdp_address: 192.0.2.150
+      ports: [{ifindex: 1, name: eth0}, {ifindex: 2, name: eth1}]
+      zabbix: {monitored: false}
+  cables:
+    add:
+      - [UX-Hub:Gi0/1, UX-H-Router:Gi0/1]
+      - [UX-Hub:Gi0/2, UX-H-Switch:Gi0/1]
+      - [UX-Hub:Gi0/3, UX-H-AP:Gi0/1]
+      - [UX-Hub:Gi0/4, UX-H-Phone:Gi0/1]
+      - [UX-Hub:Gi0/5, UX-H-Station:Gi0/1]
+      - [UX-Hub:Gi0/6, UX-H-Generic:Gi0/1]
+      - [UX-Hub:Gi0/7, UX-H-Disabled:Gi0/1]
+      - [UX-Hub:Gi0/8, UX-H-Maint:Gi0/1]
+      - [UX-Hub:Gi0/9, UX-H-Blind:Gi0/1]
+      - [UX-Hub:Gi0/10, UX-D-Router:eth0]
+      - [UX-Hub:Gi0/11, UX-D-Switch:eth0]
+      - [UX-Hub:Gi0/12, UX-D-AP:eth0]
+      - [UX-Hub:Gi0/13, UX-D-Phone:eth0]
+      - [UX-Hub:Gi0/14, UX-D-Station:eth0]
+      - [UX-Hub:Gi0/15, UX-D-Generic:eth0]
+      - [UX-H-Router:Gi0/2, UX-D-Switch:eth1]     # a second link: the Device D-Switch is large (two links)
+      - [UX-Isle1:Gi0/10, UX-Srv:eth0]
+      - [UX-Isle2:Gi0/10, UX-Srv:eth1]
+  deviations:
+    - id: ux-hub-unmanaged
+      reason: "several neighbors on one port: a Junction"
+      type: extra_lldp_neighbor
+      port: UX-Hub:Gi0/20
+      neighbors: [UX-PC-A:eth0, UX-PC-B:eth0, UX-PC-C:eth0]
+steps:
+  - id: 0
+    note: devices of every class as Hosts and as Devices, hub, Junction, possible duplicates
+    deviations: {enable: [ux-hub-unmanaged]}
+  - id: 1
+    note: the manual link of the base lab against what LLDP shows (the contradiction badge, the dashed line)
+    deviations: {enable: [ux-hub-unmanaged, router1-gi01-manual-vs-lldp, ups1-no-lldp]}
+  - id: 2
+    note: a manual Device (made by hand) with a manual link to the hub - the menu of a manual Device (Edit device, Add port, Link)
+    deviations: {enable: [ux-hub-unmanaged, router1-gi01-manual-vs-lldp, ups1-no-lldp]}
+    operator:
+      - {create_device: {name: UX-Patch, class: Switch, ports: [wan0, lan0, lan1]}}
+      - {link: ["UX-Hub:Gi0/19", "UX-Patch:lan0"]}

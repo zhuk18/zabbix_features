@@ -1,0 +1,1071 @@
+id: UX3
+title: UX gallery 3 - a dense graph (more than 100 nodes)
+base: lab.yaml
+# One core, three distribution switches, 24 access switches (all Hosts) and about 90 end devices (Devices without a Host); four access switches have five end devices (a group node).
+# Addresses 192.0.2.210-241. Run: labsim show UX3 --step 0 --reset ; view: Focus host UX3-Core, depth 4.
+patch:
+  settings: {emit_subtypes: true, emit_mgmt_addr: true}
+  devices:
+    UX3-Core:
+      ip: 192.0.2.210
+      chassis: {subtype: mac, value: "00:11:22:33:7a:01"}
+      port_mac_prefix: "02:00:50:01"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+        - {ifindex: 9, name: Gi0/9, speed: 100000000}
+        - {ifindex: 10, name: Gi0/10, speed: 100000000}
+        - {ifindex: 11, name: Gi0/11, speed: 100000000}
+        - {ifindex: 12, name: Gi0/12, speed: 100000000}
+        - {ifindex: 13, name: Gi0/13, speed: 100000000}
+        - {ifindex: 14, name: Gi0/14, speed: 100000000}
+        - {ifindex: 15, name: Gi0/15, speed: 100000000}
+        - {ifindex: 16, name: Gi0/16, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-Dist1:
+      ip: 192.0.2.211
+      chassis: {subtype: mac, value: "00:11:22:33:7a:02"}
+      port_mac_prefix: "02:00:50:02"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+        - {ifindex: 9, name: Gi0/9, speed: 100000000}
+        - {ifindex: 10, name: Gi0/10, speed: 100000000}
+        - {ifindex: 11, name: Gi0/11, speed: 100000000}
+        - {ifindex: 12, name: Gi0/12, speed: 100000000}
+        - {ifindex: 13, name: Gi0/13, speed: 100000000}
+        - {ifindex: 14, name: Gi0/14, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-Dist2:
+      ip: 192.0.2.212
+      chassis: {subtype: mac, value: "00:11:22:33:7a:03"}
+      port_mac_prefix: "02:00:50:03"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+        - {ifindex: 9, name: Gi0/9, speed: 100000000}
+        - {ifindex: 10, name: Gi0/10, speed: 100000000}
+        - {ifindex: 11, name: Gi0/11, speed: 100000000}
+        - {ifindex: 12, name: Gi0/12, speed: 100000000}
+        - {ifindex: 13, name: Gi0/13, speed: 100000000}
+        - {ifindex: 14, name: Gi0/14, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-Dist3:
+      ip: 192.0.2.213
+      chassis: {subtype: mac, value: "00:11:22:33:7a:04"}
+      port_mac_prefix: "02:00:50:04"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+        - {ifindex: 9, name: Gi0/9, speed: 100000000}
+        - {ifindex: 10, name: Gi0/10, speed: 100000000}
+        - {ifindex: 11, name: Gi0/11, speed: 100000000}
+        - {ifindex: 12, name: Gi0/12, speed: 100000000}
+        - {ifindex: 13, name: Gi0/13, speed: 100000000}
+        - {ifindex: 14, name: Gi0/14, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-Acc01:
+      ip: 192.0.2.214
+      chassis: {subtype: mac, value: "00:11:22:33:7a:05"}
+      port_mac_prefix: "02:00:50:05"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E001:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:01"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E002:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:02"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E003:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:03"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc02:
+      ip: 192.0.2.215
+      chassis: {subtype: mac, value: "00:11:22:33:7a:06"}
+      port_mac_prefix: "02:00:50:06"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E004:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:04"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E005:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:05"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E006:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:06"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc03:
+      ip: 192.0.2.216
+      chassis: {subtype: mac, value: "00:11:22:33:7a:07"}
+      port_mac_prefix: "02:00:50:07"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E007:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:07"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E008:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:08"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E009:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:09"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E010:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:0a"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E011:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:0b"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc04:
+      ip: 192.0.2.217
+      chassis: {subtype: mac, value: "00:11:22:33:7a:08"}
+      port_mac_prefix: "02:00:50:08"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E012:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:0c"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E013:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:0d"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E014:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:0e"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc05:
+      ip: 192.0.2.218
+      chassis: {subtype: mac, value: "00:11:22:33:7a:09"}
+      port_mac_prefix: "02:00:50:09"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E015:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:0f"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E016:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:10"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E017:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:11"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc06:
+      ip: 192.0.2.219
+      chassis: {subtype: mac, value: "00:11:22:33:7a:0a"}
+      port_mac_prefix: "02:00:50:0a"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E018:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:12"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E019:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:13"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E020:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:14"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc07:
+      ip: 192.0.2.220
+      chassis: {subtype: mac, value: "00:11:22:33:7a:0b"}
+      port_mac_prefix: "02:00:50:0b"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E021:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:15"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E022:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:16"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E023:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:17"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc08:
+      ip: 192.0.2.221
+      chassis: {subtype: mac, value: "00:11:22:33:7a:0c"}
+      port_mac_prefix: "02:00:50:0c"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E024:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:18"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E025:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:19"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E026:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:1a"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc09:
+      ip: 192.0.2.222
+      chassis: {subtype: mac, value: "00:11:22:33:7a:0d"}
+      port_mac_prefix: "02:00:50:0d"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E027:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:1b"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E028:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:1c"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E029:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:1d"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E030:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:1e"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E031:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:1f"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc10:
+      ip: 192.0.2.223
+      chassis: {subtype: mac, value: "00:11:22:33:7a:0e"}
+      port_mac_prefix: "02:00:50:0e"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E032:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:20"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E033:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:21"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E034:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:22"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc11:
+      ip: 192.0.2.224
+      chassis: {subtype: mac, value: "00:11:22:33:7a:0f"}
+      port_mac_prefix: "02:00:50:0f"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E035:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:23"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E036:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:24"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E037:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:25"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc12:
+      ip: 192.0.2.225
+      chassis: {subtype: mac, value: "00:11:22:33:7a:10"}
+      port_mac_prefix: "02:00:50:10"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E038:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:26"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E039:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:27"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E040:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:28"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc13:
+      ip: 192.0.2.226
+      chassis: {subtype: mac, value: "00:11:22:33:7a:11"}
+      port_mac_prefix: "02:00:50:11"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E041:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:29"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E042:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:2a"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E043:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:2b"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc14:
+      ip: 192.0.2.227
+      chassis: {subtype: mac, value: "00:11:22:33:7a:12"}
+      port_mac_prefix: "02:00:50:12"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E044:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:2c"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E045:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:2d"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E046:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:2e"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc15:
+      ip: 192.0.2.228
+      chassis: {subtype: mac, value: "00:11:22:33:7a:13"}
+      port_mac_prefix: "02:00:50:13"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E047:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:2f"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E048:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:30"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E049:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:31"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E050:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:32"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E051:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:33"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc16:
+      ip: 192.0.2.229
+      chassis: {subtype: mac, value: "00:11:22:33:7a:14"}
+      port_mac_prefix: "02:00:50:14"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E052:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:34"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E053:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:35"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E054:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:36"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc17:
+      ip: 192.0.2.230
+      chassis: {subtype: mac, value: "00:11:22:33:7a:15"}
+      port_mac_prefix: "02:00:50:15"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E055:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:37"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E056:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:38"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E057:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:39"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc18:
+      ip: 192.0.2.231
+      chassis: {subtype: mac, value: "00:11:22:33:7a:16"}
+      port_mac_prefix: "02:00:50:16"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E058:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:3a"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E059:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:3b"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E060:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:3c"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc19:
+      ip: 192.0.2.232
+      chassis: {subtype: mac, value: "00:11:22:33:7a:17"}
+      port_mac_prefix: "02:00:50:17"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E061:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:3d"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E062:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:3e"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E063:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:3f"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc20:
+      ip: 192.0.2.233
+      chassis: {subtype: mac, value: "00:11:22:33:7a:18"}
+      port_mac_prefix: "02:00:50:18"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E064:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:40"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E065:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:41"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E066:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:42"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc21:
+      ip: 192.0.2.234
+      chassis: {subtype: mac, value: "00:11:22:33:7a:19"}
+      port_mac_prefix: "02:00:50:19"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E067:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:43"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E068:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:44"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E069:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:45"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E070:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:46"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E071:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:47"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc22:
+      ip: 192.0.2.235
+      chassis: {subtype: mac, value: "00:11:22:33:7a:1a"}
+      port_mac_prefix: "02:00:50:1a"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E072:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:48"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E073:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:49"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E074:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:4a"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc23:
+      ip: 192.0.2.236
+      chassis: {subtype: mac, value: "00:11:22:33:7a:1b"}
+      port_mac_prefix: "02:00:50:1b"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E075:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:4b"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E076:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:4c"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E077:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:4d"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-Acc24:
+      ip: 192.0.2.237
+      chassis: {subtype: mac, value: "00:11:22:33:7a:1c"}
+      port_mac_prefix: "02:00:50:1c"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1, speed: 100000000}
+        - {ifindex: 2, name: Gi0/2, speed: 100000000}
+        - {ifindex: 3, name: Gi0/3, speed: 100000000}
+        - {ifindex: 4, name: Gi0/4, speed: 100000000}
+        - {ifindex: 5, name: Gi0/5, speed: 100000000}
+        - {ifindex: 6, name: Gi0/6, speed: 100000000}
+        - {ifindex: 7, name: Gi0/7, speed: 100000000}
+        - {ifindex: 8, name: Gi0/8, speed: 100000000}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX3-E078:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:4e"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E079:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:4f"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E080:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:50"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E081:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:51"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E082:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:52"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E083:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:53"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E084:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:54"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E085:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:55"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E086:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:56"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E087:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:57"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E088:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:58"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E089:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:59"}
+      lldp_capabilities: [telephone]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E090:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:5a"}
+      lldp_capabilities: [wlanAccessPoint]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E091:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:5b"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX3-E092:
+      chassis: {subtype: mac, value: "00:11:22:33:7b:5c"}
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+  cables:
+    add:
+      - [UX3-Core:Gi0/1, UX3-Dist1:Gi0/1]
+      - [UX3-Core:Gi0/2, UX3-Dist2:Gi0/1]
+      - [UX3-Core:Gi0/3, UX3-Dist3:Gi0/1]
+      - [UX3-Dist1:Gi0/2, UX3-Acc01:Gi0/1]
+      - [UX3-Acc01:Gi0/2, UX3-E001:eth0]
+      - [UX3-Acc01:Gi0/3, UX3-E002:eth0]
+      - [UX3-Acc01:Gi0/4, UX3-E003:eth0]
+      - [UX3-Dist1:Gi0/3, UX3-Acc02:Gi0/1]
+      - [UX3-Acc02:Gi0/2, UX3-E004:eth0]
+      - [UX3-Acc02:Gi0/3, UX3-E005:eth0]
+      - [UX3-Acc02:Gi0/4, UX3-E006:eth0]
+      - [UX3-Dist1:Gi0/4, UX3-Acc03:Gi0/1]
+      - [UX3-Acc03:Gi0/2, UX3-E007:eth0]
+      - [UX3-Acc03:Gi0/3, UX3-E008:eth0]
+      - [UX3-Acc03:Gi0/4, UX3-E009:eth0]
+      - [UX3-Acc03:Gi0/5, UX3-E010:eth0]
+      - [UX3-Acc03:Gi0/6, UX3-E011:eth0]
+      - [UX3-Dist1:Gi0/5, UX3-Acc04:Gi0/1]
+      - [UX3-Acc04:Gi0/2, UX3-E012:eth0]
+      - [UX3-Acc04:Gi0/3, UX3-E013:eth0]
+      - [UX3-Acc04:Gi0/4, UX3-E014:eth0]
+      - [UX3-Dist1:Gi0/6, UX3-Acc05:Gi0/1]
+      - [UX3-Acc05:Gi0/2, UX3-E015:eth0]
+      - [UX3-Acc05:Gi0/3, UX3-E016:eth0]
+      - [UX3-Acc05:Gi0/4, UX3-E017:eth0]
+      - [UX3-Dist1:Gi0/7, UX3-Acc06:Gi0/1]
+      - [UX3-Acc06:Gi0/2, UX3-E018:eth0]
+      - [UX3-Acc06:Gi0/3, UX3-E019:eth0]
+      - [UX3-Acc06:Gi0/4, UX3-E020:eth0]
+      - [UX3-Dist1:Gi0/8, UX3-Acc07:Gi0/1]
+      - [UX3-Acc07:Gi0/2, UX3-E021:eth0]
+      - [UX3-Acc07:Gi0/3, UX3-E022:eth0]
+      - [UX3-Acc07:Gi0/4, UX3-E023:eth0]
+      - [UX3-Dist1:Gi0/9, UX3-Acc08:Gi0/1]
+      - [UX3-Acc08:Gi0/2, UX3-E024:eth0]
+      - [UX3-Acc08:Gi0/3, UX3-E025:eth0]
+      - [UX3-Acc08:Gi0/4, UX3-E026:eth0]
+      - [UX3-Dist2:Gi0/2, UX3-Acc09:Gi0/1]
+      - [UX3-Acc09:Gi0/2, UX3-E027:eth0]
+      - [UX3-Acc09:Gi0/3, UX3-E028:eth0]
+      - [UX3-Acc09:Gi0/4, UX3-E029:eth0]
+      - [UX3-Acc09:Gi0/5, UX3-E030:eth0]
+      - [UX3-Acc09:Gi0/6, UX3-E031:eth0]
+      - [UX3-Dist2:Gi0/3, UX3-Acc10:Gi0/1]
+      - [UX3-Acc10:Gi0/2, UX3-E032:eth0]
+      - [UX3-Acc10:Gi0/3, UX3-E033:eth0]
+      - [UX3-Acc10:Gi0/4, UX3-E034:eth0]
+      - [UX3-Dist2:Gi0/4, UX3-Acc11:Gi0/1]
+      - [UX3-Acc11:Gi0/2, UX3-E035:eth0]
+      - [UX3-Acc11:Gi0/3, UX3-E036:eth0]
+      - [UX3-Acc11:Gi0/4, UX3-E037:eth0]
+      - [UX3-Dist2:Gi0/5, UX3-Acc12:Gi0/1]
+      - [UX3-Acc12:Gi0/2, UX3-E038:eth0]
+      - [UX3-Acc12:Gi0/3, UX3-E039:eth0]
+      - [UX3-Acc12:Gi0/4, UX3-E040:eth0]
+      - [UX3-Dist2:Gi0/6, UX3-Acc13:Gi0/1]
+      - [UX3-Acc13:Gi0/2, UX3-E041:eth0]
+      - [UX3-Acc13:Gi0/3, UX3-E042:eth0]
+      - [UX3-Acc13:Gi0/4, UX3-E043:eth0]
+      - [UX3-Dist2:Gi0/7, UX3-Acc14:Gi0/1]
+      - [UX3-Acc14:Gi0/2, UX3-E044:eth0]
+      - [UX3-Acc14:Gi0/3, UX3-E045:eth0]
+      - [UX3-Acc14:Gi0/4, UX3-E046:eth0]
+      - [UX3-Dist2:Gi0/8, UX3-Acc15:Gi0/1]
+      - [UX3-Acc15:Gi0/2, UX3-E047:eth0]
+      - [UX3-Acc15:Gi0/3, UX3-E048:eth0]
+      - [UX3-Acc15:Gi0/4, UX3-E049:eth0]
+      - [UX3-Acc15:Gi0/5, UX3-E050:eth0]
+      - [UX3-Acc15:Gi0/6, UX3-E051:eth0]
+      - [UX3-Dist2:Gi0/9, UX3-Acc16:Gi0/1]
+      - [UX3-Acc16:Gi0/2, UX3-E052:eth0]
+      - [UX3-Acc16:Gi0/3, UX3-E053:eth0]
+      - [UX3-Acc16:Gi0/4, UX3-E054:eth0]
+      - [UX3-Dist3:Gi0/2, UX3-Acc17:Gi0/1]
+      - [UX3-Acc17:Gi0/2, UX3-E055:eth0]
+      - [UX3-Acc17:Gi0/3, UX3-E056:eth0]
+      - [UX3-Acc17:Gi0/4, UX3-E057:eth0]
+      - [UX3-Dist3:Gi0/3, UX3-Acc18:Gi0/1]
+      - [UX3-Acc18:Gi0/2, UX3-E058:eth0]
+      - [UX3-Acc18:Gi0/3, UX3-E059:eth0]
+      - [UX3-Acc18:Gi0/4, UX3-E060:eth0]
+      - [UX3-Dist3:Gi0/4, UX3-Acc19:Gi0/1]
+      - [UX3-Acc19:Gi0/2, UX3-E061:eth0]
+      - [UX3-Acc19:Gi0/3, UX3-E062:eth0]
+      - [UX3-Acc19:Gi0/4, UX3-E063:eth0]
+      - [UX3-Dist3:Gi0/5, UX3-Acc20:Gi0/1]
+      - [UX3-Acc20:Gi0/2, UX3-E064:eth0]
+      - [UX3-Acc20:Gi0/3, UX3-E065:eth0]
+      - [UX3-Acc20:Gi0/4, UX3-E066:eth0]
+      - [UX3-Dist3:Gi0/6, UX3-Acc21:Gi0/1]
+      - [UX3-Acc21:Gi0/2, UX3-E067:eth0]
+      - [UX3-Acc21:Gi0/3, UX3-E068:eth0]
+      - [UX3-Acc21:Gi0/4, UX3-E069:eth0]
+      - [UX3-Acc21:Gi0/5, UX3-E070:eth0]
+      - [UX3-Acc21:Gi0/6, UX3-E071:eth0]
+      - [UX3-Dist3:Gi0/7, UX3-Acc22:Gi0/1]
+      - [UX3-Acc22:Gi0/2, UX3-E072:eth0]
+      - [UX3-Acc22:Gi0/3, UX3-E073:eth0]
+      - [UX3-Acc22:Gi0/4, UX3-E074:eth0]
+      - [UX3-Dist3:Gi0/8, UX3-Acc23:Gi0/1]
+      - [UX3-Acc23:Gi0/2, UX3-E075:eth0]
+      - [UX3-Acc23:Gi0/3, UX3-E076:eth0]
+      - [UX3-Acc23:Gi0/4, UX3-E077:eth0]
+      - [UX3-Dist3:Gi0/9, UX3-Acc24:Gi0/1]
+      - [UX3-Acc24:Gi0/2, UX3-E078:eth0]
+      - [UX3-Acc24:Gi0/3, UX3-E079:eth0]
+      - [UX3-Acc24:Gi0/4, UX3-E080:eth0]
+      - [UX3-Dist1:Gi0/10, UX3-E081:eth0]
+      - [UX3-Dist1:Gi0/11, UX3-E082:eth0]
+      - [UX3-Dist1:Gi0/12, UX3-E083:eth0]
+      - [UX3-Dist1:Gi0/13, UX3-E084:eth0]
+      - [UX3-Dist2:Gi0/10, UX3-E085:eth0]
+      - [UX3-Dist2:Gi0/11, UX3-E086:eth0]
+      - [UX3-Dist2:Gi0/12, UX3-E087:eth0]
+      - [UX3-Dist2:Gi0/13, UX3-E088:eth0]
+      - [UX3-Dist3:Gi0/10, UX3-E089:eth0]
+      - [UX3-Dist3:Gi0/11, UX3-E090:eth0]
+      - [UX3-Dist3:Gi0/12, UX3-E091:eth0]
+      - [UX3-Dist3:Gi0/13, UX3-E092:eth0]
+steps:
+  - id: 0
+    note: a dense network - core, distribution, access switches and their end devices

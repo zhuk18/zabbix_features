@@ -294,6 +294,9 @@ static void	zbx_supervisor_get_process_info(int process_type, zbx_proc_owner_t *
 		case ZBX_PROCESS_TYPE_DBCONFIGWORKER:
 			break;
 
+		case ZBX_PROCESS_TYPE_TOPOLOGYMANAGER:
+			break;
+
 		case ZBX_PROCESS_TYPE_PG_MANAGER:
 			break;
 

@@ -1213,6 +1213,7 @@ int		zbx_dc_topology_rules_enabled(void);
 #define ZBX_DC_TOPO_STATUS_RUNNING	1
 #define ZBX_DC_TOPO_STATUS_DONE		2
 #define ZBX_DC_TOPO_STATUS_ERROR	3
+#define ZBX_DC_TOPO_STATUS_INTERRUPTED	4	/* the run was stopped by a stop of the server (topology-12 7.1) */
 
 typedef struct
 {
@@ -1223,6 +1224,7 @@ typedef struct
 	int		requested_at;
 	int		finished_at;
 	int		executor_seen_at;
+	unsigned char	automatic_runs_stopped;	/* 1: the automatic runs are stopped (an error ended a run) */
 	char		run_id[33];		/* topo_run.run_id of the run whose summary gave the counters */
 	zbx_uint64_t	devices_created;	/* the summary of the last run that ended done, 0 before the first (2.159) */
 	zbx_uint64_t	links_superseded;

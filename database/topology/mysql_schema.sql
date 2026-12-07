@@ -131,6 +131,9 @@ CREATE TABLE IF NOT EXISTS topo_run (
 	finished_at INT UNSIGNED NOT NULL DEFAULT 0,
 	started_by VARCHAR(100) NOT NULL DEFAULT '',
 	started_reason VARCHAR(16) NOT NULL DEFAULT '',
+	-- topology-12 §7.1: automatic-run crash guard; the mark is JSON retained after crash detection until a new run starts.
+	automatic_runs_stopped TINYINT UNSIGNED NOT NULL DEFAULT 0,
+	crash_mark LONGTEXT NULL,
 	run_id VARCHAR(32) NOT NULL DEFAULT '',
 	error TEXT NULL,
 	summary LONGTEXT NULL,
@@ -140,6 +143,15 @@ CREATE TABLE IF NOT EXISTS topo_run (
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO topo_run (id) VALUES (1);
+
+-- topo_run_mark: the crash mark of the run that the C topology manager (server/012) keeps while it works (topology-12 §7.1). One row (id 1). The manager writes the mark of the next step in the transaction
+-- that commits a step, so the mark is not in `topo_run`: a work transaction must not lock the run row, which the heartbeat is written to. After a crash is detected the mark goes into `topo_run.crash_mark`.
+CREATE TABLE IF NOT EXISTS topo_run_mark (
+	id TINYINT UNSIGNED NOT NULL,
+	crash_mark LONGTEXT NULL,
+	PRIMARY KEY (id)
+) ENGINE=InnoDB;
+INSERT IGNORE INTO topo_run_mark (id) VALUES (1);
 
 -- topo_run_input: the rows_hash of each snapshot that the last runs read (topology-1-model.md §12.7 "Behind the data", 2.67, task 088). A full run replaces all rows, a partial run the rows of
 -- its reporters, a failed run writes nothing, a reporter with a failed step gets no rows. GET /topo/ingest/status counts the hosts whose usable snapshot has another hash or no row.

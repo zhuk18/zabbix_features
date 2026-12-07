@@ -46,7 +46,8 @@ class CTopologyCliExecutor implements ITopologyExecutor {
 			'requested_at' => (int) $state['requested_at'], 'started_at' => (int) ($status['started_at'] ?? 0), 'finished_at' => (int) ($status['finished_at'] ?? 0),
 			'requested_by' => (string) $row['requested_by'], 'started_by' => (string) ($status['started_by'] ?? ''),
 			'requested_reason' => (string) ($state['requested_reason'] ?? ''), 'started_reason' => (string) ($status['started_reason'] ?? ''),
-			'error' => (string) ($status['error'] ?? ''), 'executor_missing' => (bool) $state['executor_missing'], 'summary' => $status['summary'] ?? null
+			'error' => (string) ($status['error'] ?? ''), 'executor_missing' => (bool) $state['executor_missing'], 'summary' => $status['summary'] ?? null,
+			'automatic_runs_stopped' => (int) $state['automatic_runs_stopped'], 'crash' => $state['crash']
 		];
 	}
 

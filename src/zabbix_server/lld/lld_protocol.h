@@ -18,6 +18,7 @@
 #include "zbxalgo.h"
 #include "lld_manager.h"
 #include "zbxtime.h"
+#include "zbxthreads.h"
 
 #define ZBX_IPC_SERVICE_LLD	"lld"
 
