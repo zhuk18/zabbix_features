@@ -793,9 +793,9 @@ static int	topo_row_compare(const void *d1, const void *d2)
 	return 0;
 }
 
-/* the LLD object of LLD spec 2.25 §4.3 (D56): the rows in "data", the result of the step in "topology" (source "present" or
- * "absent", "dropped" the rows of §4.5); Zabbix LLD takes the rows from "data" and ignores the other key */
-static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows, const char *source, int dropped)
+/* the LLD object of LLD spec 2.27 §4.3 (D56, D81): the rows in "data", the result of the step in "topology" (mib "found" or
+ * "not_found", "dropped" the rows of §4.5); Zabbix LLD takes the rows from "data" and ignores the other key */
+static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows, const char *mib, int dropped)
 {
 	struct zbx_json	json;
 	char		*out;
@@ -820,7 +820,7 @@ static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows, const char *so
 	zbx_json_close(&json);
 
 	zbx_json_addobject(&json, "topology");
-	zbx_json_addstring(&json, "source", source, ZBX_JSON_TYPE_STRING);
+	zbx_json_addstring(&json, "mib", mib, ZBX_JSON_TYPE_STRING);
 	zbx_json_addint64(&json, "dropped", dropped);
 	zbx_json_close(&json);
 
@@ -1702,7 +1702,7 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 
 		/* the source table is not in the walk: no rows, and the snapshot says why (LLD spec 2.25 §4.3, D56) */
 		zbx_vector_topo_row_ptr_create(&rows);
-		result = topo_rows_serialize(&rows, "absent", 0);
+		result = topo_rows_serialize(&rows, "not_found", 0);
 		zbx_vector_topo_row_ptr_destroy(&rows);
 
 		zbx_variant_clear(value);
@@ -1736,7 +1736,7 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 			break;
 	}
 
-	result = topo_rows_serialize(&rows, "present", dropped);
+	result = topo_rows_serialize(&rows, "found", dropped);
 
 	zbx_free(chassis);
 	zbx_vector_topo_row_ptr_clear_ext(&rows, topo_row_free);

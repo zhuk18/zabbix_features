@@ -10,7 +10,7 @@ The reference is the temporary JavaScript (`../lld_js`): on the same walk the st
 | `edge_cases.php` | topology-2-lld-delivery.md "Edge cases (synthetic walks)": anchors and `missing_mib`, garbage, MAC limit, escaping, parameters |
 | `make_synthetic.php` | writes `fixtures/synthetic-*.walk` (what the lab walks lack: subtypes, FDB, LAG, CDP, Hex-STRING ids) |
 | `expected/*.json` | the JS output for each walk and source; `*.cdp.json` are written by hand (the JS has no CDP) |
-| `expected/results.json` | LLD spec 2.25 §4.3 (D56): the `topology` of the step's LLD object (`source`, `dropped`) for each walk and source; `compare.php --results` rewrites it (the diff is the review). Every drop path of §4.5 has its count here: `synthetic-lldp-badindex`, `synthetic-lldp-fourpart` (lldp), `synthetic-fdb-unmapped` (fdb) |
+| `expected/results.json` | LLD spec 2.27 §4.3 (D56, D81): the `topology` of the step's LLD object (`mib`: found or not_found, `dropped`) for each walk and source; `compare.php --results` rewrites it (the diff is the review). Every drop path of §4.5 has its count here: `synthetic-lldp-badindex`, `synthetic-lldp-fourpart` (lldp), `synthetic-fdb-unmapped` (fdb) |
 
     ./build.sh                      # builds ./topo_step
     php compare.php                 # step vs expected (and expected vs the live JS when zabbix_js is built)

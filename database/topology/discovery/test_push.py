@@ -144,9 +144,9 @@ check(push.RULE_PORTS_KEY not in values and len(problems) == 1 and push.RULE_LLD
       "no IF-MIB: the ports rule is left out, LLDP is still sent")
 no_neighbors = "\n".join(l for l in lab.splitlines() if "1.0.8802.1.1.2.1.4." not in l)
 values, problems = push.build_rule_values(no_neighbors)
-check(values.get(push.RULE_LLDP_KEY) == '{"data":[],"topology":{"source":"absent","dropped":0}}' and not problems,
-      "LLDP read and without its tables: no rows, source absent (empty is empty; LLD spec 2.25 §4.3)")
-check(json.loads(values[push.RULE_PORTS_KEY])["topology"] == {"source": "present", "dropped": 0}, "ports: source present")
+check(values.get(push.RULE_LLDP_KEY) == '{"data":[],"topology":{"mib":"not_found","dropped":0}}' and not problems,
+      "LLDP read and without its tables: no rows, mib not_found (empty is empty; LLD spec 2.25 §4.3)")
+check(json.loads(values[push.RULE_PORTS_KEY])["topology"] == {"mib": "found", "dropped": 0}, "ports: mib found")
 
 print("\n=== the result of the collection equals the step's (LLD spec 2.25 §4.3, §4.5; step_golden/expected/results.json) ===")
 results = json.load(open(os.path.join(HERE, "step_golden", "expected", "results.json"), encoding="utf-8"))
@@ -263,7 +263,7 @@ check(rem in failed and "endOfMibView" in failed[rem] and push.RULE_LLDP_KEY not
 empty_end = ["." + rem + " = No more variables left in this MIB View (It is past the end of the MIB tree)"]
 text, failed = run_with({rem: empty_end})
 values, problems = push.build_rule_values(text, failed)
-check(not failed and json.loads(values.get(push.RULE_LLDP_KEY, "null") or "null") == {"data": [], "topology": {"source": "absent", "dropped": 0}},
+check(not failed and json.loads(values.get(push.RULE_LLDP_KEY, "null") or "null") == {"data": [], "topology": {"mib": "not_found", "dropped": 0}},
       "an empty subtree at the end of the MIB view (endOfMibView for the root itself) is an empty table: \"[]\"")
 
 ports_oid = push.CONTRACT_WALK_OIDS[1]                              # ifTable

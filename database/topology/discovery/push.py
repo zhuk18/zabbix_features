@@ -519,15 +519,15 @@ def _has_table(rows: dict, base: str) -> bool:
     return any(oid == base or oid.startswith(base + ".") for oid in rows)
 
 
-def rule_value(data: list[dict], source: str, dropped: int) -> str:
-    """The LLD object of the native step (LLD spec 2.25 §4.3, D56): the rows in `data`, the result of the collection in `topology`; byte for byte the
+def rule_value(data: list[dict], mib: str, dropped: int) -> str:
+    """The LLD object of the native step (LLD spec 2.27 §4.3, D56, D81): the rows in `data`, the result of the collection in `topology` (`mib`: found or not_found); byte for byte the
     form of preproc_topology.c."""
-    return json.dumps({"data": data, "topology": {"source": source, "dropped": dropped}}, separators=(",", ":"), ensure_ascii=False)
+    return json.dumps({"data": data, "topology": {"mib": mib, "dropped": dropped}}, separators=(",", ":"), ensure_ascii=False)
 
 
 def build_rule_values(walk_text: str, failed_oids: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
     """{trapper key: LLD object} for every rule that was collected, and the problems of the rules that were not.
-    A rule that failed is absent (failed != empty, FR 5.d); an empty table gives `{"data":[],…}`. The `topology` key says `absent` when the source table is
+    A rule that failed is absent (failed != empty, FR 5.d); an empty table gives `{"data":[],…}`. The `topology` key says `mib: not_found` when the MIB of the source is
     not in the walk (the template's Missing MIB = Empty result; ports have the `error` anchor: no ifType fails the rule) and counts the dropped rows. `failed_oids` are the walks that
     did not complete (timeout, truncated, non-increasing OID, early endOfMibView): a rule that reads one of them is not
     sent, the other rules are."""
@@ -546,9 +546,9 @@ def build_rule_values(walk_text: str, failed_oids: dict[str, str] | None = None)
                 result = {}
                 data = builder(rows, result)
                 present = _has_table(rows, LLDP_LOC_PORT_TABLE) or _has_table(rows, LLDP_REM_TABLE)
-                values[key] = rule_value(data, "present" if present else "absent", result.get("dropped", 0))
+                values[key] = rule_value(data, "found" if present else "not_found", result.get("dropped", 0))
             else:
-                values[key] = rule_value(builder(rows), "present", 0)
+                values[key] = rule_value(builder(rows), "found", 0)
         except WalkUnusable as exc:
             problems.append(f"{key}: {exc}")
     return values, problems

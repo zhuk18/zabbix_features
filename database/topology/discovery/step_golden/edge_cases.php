@@ -72,7 +72,7 @@ foreach ($sources as $source) {
 	check(!$r['ok'] && str_contains($r['text'], 'holds no'), "{$source}: the MIB is absent, missing_mib=error -> step error", $r['text']);
 	$r = step($other_mib, $source, 'empty');
 	check($r['ok'] && $r['rows'] === [], "{$source}: the MIB is absent, missing_mib=empty -> []", $r['text']);
-	check($r['ok'] && $r['topology'] === ['source' => 'absent', 'dropped' => 0], "{$source}: the MIB is absent, missing_mib=empty -> source absent (LLD 2.25 §4.3)", $r['text']);
+	check($r['ok'] && $r['topology'] === ['mib' => 'not_found', 'dropped' => 0], "{$source}: the MIB is absent, missing_mib=empty -> source absent (LLD 2.25 §4.3)", $r['text']);
 }
 
 $r = step($if_mib, 'ports');
@@ -80,7 +80,7 @@ check($r['ok'] && count($r['rows']) === 1, 'ports: the anchor (ifType) is presen
 
 $r = step($if_mib.line('1.0.8802.1.1.2.1.3.7.1.2.1', 'INTEGER', '5'), 'lldp', 'error');
 check($r['ok'] && $r['rows'] === [], 'lldp: the anchor is present and no neighbors -> [], not an error, even with missing_mib=error', $r['text']);
-check($r['ok'] && $r['topology'] === ['source' => 'present', 'dropped' => 0], 'lldp: the anchor is present and no neighbors -> source present, nothing dropped (LLD 2.25 §4.3)', $r['text']);
+check($r['ok'] && $r['topology'] === ['mib' => 'found', 'dropped' => 0], 'lldp: the anchor is present and no neighbors -> source present, nothing dropped (LLD 2.25 §4.3)', $r['text']);
 
 $r = step($if_mib.line('1.0.8802.1.1.2.1.4.1.1.9.0.1.1', 'STRING', '"peer"'), 'lldp', 'error');
 check($r['ok'] && count($r['rows']) === 1, 'lldp: a device that has lldpRemTable but no lldpLocPortTable is still LLDP (LocalPortNum = ifIndex)', $r['text']);
@@ -104,7 +104,7 @@ echo "\n=== empty and comment-only walks ===\n";
 foreach (['', "\n", "# device has no bridge tables\n"] as $walk) {
 	$label = json_encode($walk);
 	$r = step($walk, 'fdb', 'empty');
-	check($r['ok'] && $r['rows'] === [] && $r['topology'] === ['source' => 'absent', 'dropped' => 0], "fdb: walk {$label} -> [] with missing_mib=empty, source absent", $r['text']);
+	check($r['ok'] && $r['rows'] === [] && $r['topology'] === ['mib' => 'not_found', 'dropped' => 0], "fdb: walk {$label} -> [] with missing_mib=empty, source absent", $r['text']);
 	$r = step($walk, 'ports', 'error');
 	check(!$r['ok'], "ports: walk {$label} -> step error", $r['text']);
 }
@@ -179,26 +179,26 @@ foreach (['badindex' => '1-part index', 'fourpart' => '4-part index'] as $name =
 	check($r['ok'] && array_column($r['rows'], '{#LOC_PORT_NUM}') === (['badindex' => ['7', '8'], 'fourpart' => ['7']][$name])
 		&& !str_contains($r['text'], 'one-part') && !str_contains($r['text'], 'two-part') && !str_contains($r['text'], 'four-part'),
 		"lldp: a row with a {$what} is dropped, the other rows are emitted (F14)", $r['text']);
-	check($r['ok'] && $r['topology'] === ['source' => 'present', 'dropped' => 1], "lldp: the row with a {$what} is counted in topology.dropped (LLD 2.25 §4.5)", $r['text']);
+	check($r['ok'] && $r['topology'] === ['mib' => 'found', 'dropped' => 1], "lldp: the row with a {$what} is counted in topology.dropped (LLD 2.25 §4.5)", $r['text']);
 }
 $r = step($if_mib.line('1.0.8802.1.1.2.1.4.1.1.9.7.1', 'STRING', '"two-part"').line('1.0.8802.1.1.2.1.4.1.1.9.0.8.1', 'STRING', '"three-part"').
 	line('1.0.8802.1.1.2.1.4.1.1.9.5', 'STRING', '"one-part"').line('1.0.8802.1.1.2.1.4.1.1.9.0.8.1.4', 'STRING', '"four-part"').
 	line('1.0.8802.1.1.2.1.4.1.1.7.5', 'STRING', '"one-part port"'), 'lldp', 'error');
-check($r['ok'] && array_column($r['rows'], '{#REM_SYSNAME}') === ['two-part', 'three-part'] && $r['topology'] === ['source' => 'present', 'dropped' => 2],
+check($r['ok'] && array_column($r['rows'], '{#REM_SYSNAME}') === ['two-part', 'three-part'] && $r['topology'] === ['mib' => 'found', 'dropped' => 2],
 	'lldp: a 2-part row is emitted and not counted; one 1-part row (two columns) and one 4-part row -> dropped 2 (LLD 2.17, 2.25 §4.5)', $r['text']);
 
 echo "\n=== the drop of fdb (LLD spec 2.25 §4.5, D56) ===\n";
 $r = step((string) file_get_contents(__DIR__.'/fixtures/synthetic-fdb-unmapped.walk'), 'fdb', 'error');
 check($r['ok'] && $r['rows'] === [['{#IFINDEX}' => '1', '{#MAC}' => '00:11:22:33:44:aa', '{#VLAN}' => '10']]
-	&& $r['topology'] === ['source' => 'present', 'dropped' => 2],
+	&& $r['topology'] === ['mib' => 'found', 'dropped' => 2],
 	'fdb: two learned entries on bridge port 7 without dot1dBasePortIfIndex are dropped and counted; port 0 is neither emitted nor counted', $r['text']);
 $r = step($if_mib.line('1.3.6.1.2.1.17.1.4.1.2.1', 'INTEGER', '1').line('1.3.6.1.2.1.17.4.3.1.2.0.17.34.51.68.170', 'INTEGER', '3').
 	line('1.3.6.1.2.1.17.4.3.1.3.0.17.34.51.68.170', 'INTEGER', 'learned(3)').line('1.3.6.1.2.1.17.4.3.1.2.0.17.34.51.68.187', 'INTEGER', '3').
 	line('1.3.6.1.2.1.17.4.3.1.3.0.17.34.51.68.187', 'INTEGER', 'other(1)'), 'fdb', 'error');
-check($r['ok'] && $r['rows'] === [] && $r['topology'] === ['source' => 'present', 'dropped' => 1],
+check($r['ok'] && $r['rows'] === [] && $r['topology'] === ['mib' => 'found', 'dropped' => 1],
 	'fdb: BRIDGE-MIB, a learned entry on an unmapped port is counted, an entry that is not learned is not', $r['text']);
 $r = step($if_mib.$macs(21), 'fdb', 'empty');
-check($r['ok'] && $r['topology'] === ['source' => 'present', 'dropped' => 0], 'fdb: a count-only row (MAC limit) is not a drop', $r['text']);
+check($r['ok'] && $r['topology'] === ['mib' => 'found', 'dropped' => 0], 'fdb: a count-only row (MAC limit) is not a drop', $r['text']);
 $r = step($lldp_walk('port0'), 'lldp', 'error');
 check($r['ok'] && array_column($r['rows'], '{#LOC_PORT_NUM}') === ['0', '1'] && $r['rows'][0]['{#REM_SYSNAME}'] === 'peer-zero',
 	'lldp: LocalPortNum 0 is emitted as it is', $r['text']);

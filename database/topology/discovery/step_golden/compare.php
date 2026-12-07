@@ -91,9 +91,9 @@ function run_c(string $topo_step, string $walk_file, string $source, string $mis
 	$rows = is_array($object) && array_key_exists('data', $object) && is_array($object['data']) ? $object['data'] : null;
 	$topology = is_array($object) && array_key_exists('topology', $object) && is_array($object['topology']) ? $object['topology'] : null;
 
-	// the LLD object of LLD spec 2.25 §4.3: exactly the two keys, source present or absent, dropped an integer
+	// the LLD object of LLD spec 2.27 §4.3 (D81): exactly the two keys, mib found or not_found, dropped an integer
 	$ok = $result['code'] === 0 && $rows !== null && $topology !== null && count($object) == 2
-		&& in_array($topology['source'] ?? null, ['present', 'absent'], true) && is_int($topology['dropped'] ?? null)
+		&& in_array($topology['mib'] ?? null, ['found', 'not_found'], true) && is_int($topology['dropped'] ?? null)
 		&& count($topology) == 2;
 
 	return ['ok' => $ok, 'rows' => $rows, 'topology' => $topology, 'text' => $result['out']];
