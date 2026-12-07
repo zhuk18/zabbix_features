@@ -9,6 +9,7 @@
 
 #include "zbxstr.h"
 #include <errno.h>
+#include <math.h>
 
 struct zbx_jv
 {
@@ -167,6 +168,9 @@ zbx_int64_t	zbx_jv_as_int(const zbx_jv_t *value, zbx_int64_t def)
 		case ZBX_JV_INT:
 			return value->u.i;
 		case ZBX_JV_DBL:
+			/* a cast of inf, nan or a number beyond int64 is undefined in C: the default stands */
+			if (!(value->u.d > -9.2e18 && value->u.d < 9.2e18))
+				return def;
 			return (zbx_int64_t)value->u.d;
 		case ZBX_JV_BOOL:
 			return value->u.b;
@@ -422,7 +426,11 @@ static void	jv_dump(const zbx_jv_t *v, char **out, size_t *alloc, size_t *offset
 			zbx_snprintf_alloc(out, alloc, offset, ZBX_FS_I64, v->u.i);
 			break;
 		case ZBX_JV_DBL:
-			zbx_snprintf_alloc(out, alloc, offset, "%.15g", v->u.d);
+			/* inf and nan (a number such as 1e999 parses to inf) are not JSON: null, so the dump parses back */
+			if (!isfinite(v->u.d))
+				zbx_strcpy_alloc(out, alloc, offset, "null");
+			else
+				zbx_snprintf_alloc(out, alloc, offset, "%.15g", v->u.d);
 			break;
 		case ZBX_JV_STR:
 			jv_dump_str(out, alloc, offset, v->u.s);
