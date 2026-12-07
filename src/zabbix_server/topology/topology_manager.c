@@ -29,6 +29,8 @@
 #include "topology_self.h"
 #include "topology_run.h"
 
+#include "zbxtime.h"
+#include <math.h>
 #include <stdlib.h>
 #include <signal.h>
 
@@ -77,6 +79,66 @@ static int	topology_manager_write_owned(zbx_dbconn_t *db, const char *owner, con
 	return SUCCEED;
 }
 
+/* `stats.stages` and the longest heartbeat gap of the run (model 6.0, 6.11, 6.1 "Heartbeat gap"), as ingest.php keeps them:
+ * the clock is always in one stage, and a heartbeat update closes the gap since the one before it */
+enum {TM_NORMALIZE, TM_SELF, TM_OBSERVE, TM_RECONCILE, TM_CLOSING, TM_STAGES};
+
+static const char *const	tm_stage_names[TM_STAGES] = {"normalize", "self", "observe", "reconcile", "closing"};
+
+static struct
+{
+	double	at, seconds[TM_STAGES];
+	int	stage, gap_max;
+	char	where[64], gap_step[64];
+}
+tm_clock;
+
+static void	topology_manager_clock_start(void)
+{
+	memset(&tm_clock, 0, sizeof(tm_clock));
+	tm_clock.at = zbx_time();
+}
+
+/* the clock moves to the stage `to`; the time since the last move goes to the stage it was in */
+static void	topology_manager_stage(int to)
+{
+	double	now = zbx_time();
+
+	tm_clock.seconds[tm_clock.stage] += now - tm_clock.at;
+	tm_clock.stage = to;
+	tm_clock.at = now;
+}
+
+static void	topology_manager_where(const char *step)
+{
+	zbx_strlcpy(tm_clock.where, step, sizeof(tm_clock.where));
+}
+
+static void	topology_manager_gap(int now, int last_heartbeat, const char *step)
+{
+	if (now - last_heartbeat > tm_clock.gap_max)
+	{
+		tm_clock.gap_max = now - last_heartbeat;
+		zbx_strlcpy(tm_clock.gap_step, step, sizeof(tm_clock.gap_step));
+	}
+}
+
+static void	topology_manager_stats(zbx_topology_run_t *run, int last_heartbeat)
+{
+	zbx_jv_t	*stats = zbx_jv_obj_at(run->summary, "stats"), *stages = zbx_jv_obj();
+
+	/* the final status is the last heartbeat update */
+	topology_manager_gap((int)time(NULL), last_heartbeat, "final");
+	topology_manager_stage(TM_CLOSING);
+
+	for (int i = 0; i < TM_STAGES; i++)
+		zbx_jv_set(stages, tm_stage_names[i], zbx_jv_dbl(floor(tm_clock.seconds[i] * 100 + 0.5) / 100));
+
+	zbx_jv_set(stats, "stages", stages);
+	zbx_jv_set(stats, "heartbeat_gap_max_seconds", zbx_jv_int(tm_clock.gap_max));
+	zbx_jv_set(stats, "heartbeat_gap_step", zbx_jv_str(tm_clock.gap_step));
+}
+
 static int	topology_manager_tick(zbx_dbconn_t *db, const char *owner, int *last_heartbeat)
 {
 	char	assignments[128];
@@ -92,6 +154,7 @@ static int	topology_manager_tick(zbx_dbconn_t *db, const char *owner, int *last_
 		if (SUCCEED != topology_manager_write_owned(db, owner, assignments))
 			return -1;
 
+		topology_manager_gap(now, *last_heartbeat, tm_clock.where);
 		*last_heartbeat = now;
 	}
 
@@ -541,6 +604,8 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 	zbx_uint64_t	hostid = step->hostid;
 	const char	*host = step->host, *stage = step->stage, *operation = step->operation;
 	char		*mark, failpoint[128];
+
+	topology_manager_where(operation);
 	int		tick;
 	zbx_topology_model_reporter_t *host_reporter = NULL;
 	for (int i = 0; i < model->reporters.values_num; i++)
@@ -971,6 +1036,8 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 
 	ZBX_UNUSED(request_at);
 	ZBX_UNUSED(requested_by);
+	topology_manager_clock_start();
+	topology_manager_where("normalize");
 	zbx_vector_uint64_create(&hostids);
 	zbx_vector_str_create(&hosts);
 	model_tick.db = coord_db;
@@ -1041,6 +1108,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		marks.plan = plan;
 		marks.plan_num = 6 * n;
 	}
+	topology_manager_stage(TM_SELF);
 	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
 		status = topology_manager_step(work_db, coord_db, owner, &model, &run, &marks, i, &last_heartbeat);
 	if (SUCCEED == status)
@@ -1052,6 +1120,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
 		status = topology_manager_step(work_db, coord_db, owner, &model, &run, &marks,
 				hostids.values_num + i, &last_heartbeat);
+	topology_manager_stage(TM_OBSERVE);
 	/* pass B: the four groups of PHP (model 6.5, 2.56), each reporter in hostid order, each part its own transaction */
 	for (int group = 0; group < 4; group++)
 	{
@@ -1064,6 +1133,8 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		status = FAIL;
 	if (SUCCEED == status && SUCCEED != topology_manager_global_mark(coord_db, owner, &marks, "resolve"))
 		status = FAIL;
+	topology_manager_stage(TM_RECONCILE);
+	topology_manager_where("resolve");
 	if (SUCCEED == status)
 	{
 		(void)topology_manager_debug_crash("global:resolve");
@@ -1076,6 +1147,8 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	if (SUCCEED == status)
 	{
 		run.full_run = 1;
+		topology_manager_stage(TM_CLOSING);
+		topology_manager_where("closing");
 		if (SUCCEED != zbx_topology_close_run(&run, &model))
 			status = FAIL;
 		else if (0 != run.stopped)
@@ -1117,6 +1190,8 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	}
 	{
 		char	error[160] = "";
+
+		topology_manager_stats(&run, last_heartbeat);
 
 		if (0 == run.close_ok)
 			zbx_snprintf(error, sizeof(error), "%d reporter(s) failed and none succeeded \xe2\x80\x94 see stderr/run log"

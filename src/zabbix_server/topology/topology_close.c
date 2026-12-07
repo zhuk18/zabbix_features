@@ -1221,61 +1221,40 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	}
 
 	{
-		zbx_vector_str_t	records;
+		zbx_vector_ptr_t	pairs;
 
-		zbx_vector_str_create(&records);
-		zbx_topology_decisions_dismissed_pairs(run, &records);
+		zbx_vector_ptr_create(&pairs);
+		zbx_topology_decisions_dismissed_pairs(run, &pairs);
 
-		for (int i = 0; i < records.values_num; i++)
+		for (int i = 0; i < pairs.values_num; i++)
 		{
-			/* "x|y" or "x|y|created_at|created_by" */
-			zbx_uint64_t	x = 0, y = 0, created_by = 0;
-			zbx_int64_t	created_at = 0;
-			char		*text = zbx_strdup(NULL, records.values[i]), *p[4] = {text, NULL, NULL, NULL};
-			const char	*by = "";
-			char		key[64];
-			close_user_t	*user, usearch;
+			const zbx_topology_dismissed_t	*pair = (const zbx_topology_dismissed_t *)pairs.values[i];
+			const char			*by = "";
+			char				key[64];
+			close_user_t			*user, usearch;
 
 			if (0 != close_stopped(run))
 			{
-				zbx_free(text);
-				zbx_vector_str_clear_ext(&records, zbx_str_free);
-				zbx_vector_str_destroy(&records);
+				zbx_vector_ptr_clear_ext(&pairs, zbx_ptr_free);
+				zbx_vector_ptr_destroy(&pairs);
 				ret = SUCCEED;
 				goto out;
 			}
 
-			for (int k = 1; k < 4; k++)
-			{
-				char	*bar = strchr(p[k - 1], '|');
-
-				if (NULL == bar)
-					break;
-				*bar = '\0';
-				p[k] = bar + 1;
-			}
-			x = (zbx_uint64_t)strtoull(p[0], NULL, 10);
-			y = NULL != p[1] ? (zbx_uint64_t)strtoull(p[1], NULL, 10) : 0;
-			if (NULL != p[2])
-				created_at = (zbx_int64_t)strtoll(p[2], NULL, 10);
-			if (NULL != p[3])
-				created_by = (zbx_uint64_t)strtoull(p[3], NULL, 10);
-
-			zbx_snprintf(key, sizeof(key), ZBX_FS_UI64 "|" ZBX_FS_UI64, x, y);
+			zbx_snprintf(key, sizeof(key), ZBX_FS_UI64 "|" ZBX_FS_UI64, pair->a, pair->b);
 			close_groups_get(&dismissed, key);
-			zbx_snprintf(key, sizeof(key), ZBX_FS_UI64 "|" ZBX_FS_UI64, y, x);
+			zbx_snprintf(key, sizeof(key), ZBX_FS_UI64 "|" ZBX_FS_UI64, pair->b, pair->a);
 			close_groups_get(&dismissed, key);
 
-			usearch.id = created_by;
+			usearch.id = pair->created_by;
 			if (NULL != (user = (close_user_t *)zbx_hashset_search(&users, &usearch)))
 				by = user->name;
 
-			close_dentries_set(&dentries, x, y, created_at, by);
-			close_dentries_set(&dentries, y, x, created_at, by);
-			zbx_free(text);
+			close_dentries_set(&dentries, pair->a, pair->b, pair->created_at, by);
+			close_dentries_set(&dentries, pair->b, pair->a, pair->created_at, by);
 		}
-		zbx_vector_str_clear_ext(&records, zbx_str_free);
-		zbx_vector_str_destroy(&records);
+		zbx_vector_ptr_clear_ext(&pairs, zbx_ptr_free);
+		zbx_vector_ptr_destroy(&pairs);
 	}
 
 	/* the entries of an earlier build that no record names */

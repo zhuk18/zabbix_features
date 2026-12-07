@@ -216,8 +216,17 @@ int		zbx_topology_decisions_give_keys(zbx_topology_run_t *run, zbx_uint64_t devi
 int		zbx_topology_decisions_mark_port_keys(zbx_topology_run_t *run);
 int		zbx_topology_decisions_release_keys(zbx_topology_run_t *run);
 int		zbx_topology_decisions_apply_operator_records(zbx_topology_run_t *run);
-/* dismissedPairs: "a|b" pairs, as the PHP array of pairs; vector of text "a|b" with a < b */
-void		zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_str_t *out);
+/* dismissedPairs: the pair (a < b) with the record that names it; the last record of a pair wins, the pair keeps the
+ * place of its first one, as in the PHP array */
+typedef struct
+{
+	zbx_uint64_t	a, b;
+	zbx_int64_t	created_at;
+	zbx_uint64_t	created_by;
+}
+zbx_topology_dismissed_t;
+
+void		zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_ptr_t *out);
 
 /* ===================== topology_identify.c : IngestIdentify ===================== */
 /* resolveDevice/device/noteShared/noteDuplicate/noteKeyShared/noteChassisChange/loadPortScope/registerPortDevice/findChassisless.

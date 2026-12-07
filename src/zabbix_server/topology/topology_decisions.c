@@ -451,8 +451,8 @@ int	zbx_topology_decisions_load(zbx_topology_run_t *run)
 	zbx_jv_set(state, "kept_names", zbx_jv_obj());
 
 	/* a database without the table has no records (PHP catches the exception) */
-	if (NULL != (result = zbx_dbconn_select(run->db, "select decisionid,kind,key_a,key_b,hostid,proxyid,keys_b"
-			" from topo_decision order by decisionid")))
+	if (NULL != (result = zbx_dbconn_select(run->db, "select decisionid,kind,key_a,key_b,hostid,proxyid,keys_b,"
+			"created_at,created_by from topo_decision order by decisionid")))
 	{
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -469,6 +469,10 @@ int	zbx_topology_decisions_load(zbx_topology_run_t *run)
 			zbx_jv_set(rec, "proxyid", SUCCEED == zbx_db_is_null(row[5]) ? zbx_jv_null() :
 					zbx_jv_int((zbx_int64_t)strtoull(row[5], NULL, 10)));
 			zbx_jv_set(rec, "keys_b", SUCCEED == zbx_db_is_null(row[6]) ? zbx_jv_null() : zbx_jv_str(row[6]));
+			zbx_jv_set(rec, "created_at", zbx_jv_int(SUCCEED == zbx_db_is_null(row[7]) ? 0 :
+					(zbx_int64_t)strtoll(row[7], NULL, 10)));
+			zbx_jv_set(rec, "created_by", zbx_jv_int(SUCCEED == zbx_db_is_null(row[8]) ? 0 :
+					(zbx_int64_t)strtoull(row[8], NULL, 10)));
 
 			zbx_jv_inc(dcount, row[1], 1);
 		}
@@ -1877,8 +1881,8 @@ int	zbx_topology_decisions_apply_operator_records(zbx_topology_run_t *run)
 	return SUCCEED;
 }
 
-/* IngestDecisions::dismissedPairs: the pairs "a|b" (a < b), first occurrence order */
-void	zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_str_t *out)
+/* IngestDecisions::dismissedPairs */
+void	zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_ptr_t *out)
 {
 	zbx_jv_t	*state = dec_state(run);
 	const zbx_jv_t	*records = zbx_jv_get(state, "records"), *class_of = zbx_jv_get(state, "class_of"),
@@ -1928,17 +1932,37 @@ void	zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_
 				for (int j = 0; j < ids[1].values_num; j++)
 				{
 					zbx_uint64_t	a = ids[0].values[i], b = ids[1].values[j];
-					char		*pair;
+					zbx_topology_dismissed_t	*pair = NULL;
 
 					if (a == b)
 						continue;
 
-					pair = zbx_dsprintf(NULL, ZBX_FS_UI64 "|" ZBX_FS_UI64, a < b ? a : b, a < b ? b : a);
+					if (a > b)
+					{
+						zbx_uint64_t	t = a;
 
-					if (0 == vec_has(out, pair))
-						zbx_vector_str_append(out, pair);
-					else
-						zbx_free(pair);
+						a = b;
+						b = t;
+					}
+
+					for (int p = 0; p < out->values_num && NULL == pair; p++)
+					{
+						zbx_topology_dismissed_t	*one = (zbx_topology_dismissed_t *)out->values[p];
+
+						if (one->a == a && one->b == b)
+							pair = one;
+					}
+
+					if (NULL == pair)
+					{
+						pair = (zbx_topology_dismissed_t *)zbx_malloc(NULL, sizeof(*pair));
+						pair->a = a;
+						pair->b = b;
+						zbx_vector_ptr_append(out, pair);
+					}
+
+					pair->created_at = zbx_jv_get_int(record, "created_at", 0);
+					pair->created_by = (zbx_uint64_t)zbx_jv_get_int(record, "created_by", 0);
 				}
 			}
 		}
