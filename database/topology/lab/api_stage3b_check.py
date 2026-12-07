@@ -587,8 +587,8 @@ def section_others():
     snaps = api.call('topologysnapshot.get', {})
     expected = int(sql("select count(*) from items i join hosts h on h.hostid = i.hostid where i.topology_type <> 0 and i.flags in (1, 4) and h.status in (0, 1)")[0][0])
     check(len(snaps) == expected and all(set(x) == {'itemid', 'hostid', 'unit', 'topology_type', 'clock', 'rows_valid', 'state', 'allowed_age', 'ignored_clock', 'ignored_reason',
-                                                    'rows_total', 'rows_received', 'rows_dropped', 'source_state'} for x in snaps),
-          'topologysnapshot.get gives every topology rule with the fields of API §4.5 (0.22: rows_total, rows_received, rows_dropped, source_state) (%d)' % len(snaps))
+                                                    'rows_total', 'rows_received', 'rows_dropped', 'mib_state'} for x in snaps),
+          'topologysnapshot.get gives every topology rule with the fields of API §4.5 (0.22, 0.29: rows_total, rows_received, rows_dropped, mib_state) (%d)' % len(snaps))
     check({x['state'] for x in api.call('topologysnapshot.get', {'states': [0]})} <= {'0'} and api.call('topologysnapshot.get', {'countOutput': True}) == str(len(snaps)), 'states filter and countOutput')
     ok, text = api.try_call('topologysnapshot.get', {}, token=ta)
     check(not ok and 'No permissions' in text, 'topologysnapshot.get: an Admin is refused', text)

@@ -188,6 +188,11 @@ class CTopologyType {
 		return null;
 	}
 
+	/** The name of a source of the step in the text "The walk has no <source> MIB" (FR-C V-26, 2.167): LLDP and CDP as they are written, the others as the step names them. */
+	public static function sourceLabel(string $source): string {
+		return in_array($source, ['lldp', 'cdp', 'fdb', 'lag'], true) ? strtoupper($source) : $source;
+	}
+
 	/**
 	 * Read a tested LLD value of a rule with a topology type (LLD spec 2.27 sections 2.7 and 4.3, D56, D81): a bare array of rows, or
 	 * an object with the rows in "data"; the native step adds its result in "topology" (mib "found" or "not_found", "dropped").

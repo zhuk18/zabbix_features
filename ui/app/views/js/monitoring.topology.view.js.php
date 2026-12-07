@@ -443,8 +443,8 @@ const view = new class {
 		const why = {
 			no_rule: [<?= json_encode(_('No host has a topology discovery rule. Link a template with LLDP or CDP discovery to your network devices.')) ?>, <?= json_encode(_('Templates')) ?>],
 			rules_not_supported: [<?= json_encode(_s('%1$s topology rules are not supported.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
-			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices whose Neighbors rules found no source table in the walk
-			no_source: [<?= json_encode(_s('%1$s devices give no LLDP or CDP table over SNMP.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
+			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices whose Neighbors rules found no MIB in the walk (2.167)
+			no_mib: [<?= json_encode(_s('%1$s devices give no LLDP or CDP MIB over SNMP.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
 			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Snapshots')) ?>],
 			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the process that executes the runs, or click Run reconciliation.')) ?>, null],
 			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]

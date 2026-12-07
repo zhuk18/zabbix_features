@@ -667,7 +667,7 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	if (1 == same)
 	{
 		/* identical data: only the observation time, the counters and the result of the collection move (model 2.156 */
-		/* section 5.5 rule 5: [] with the source table and [] without it have the same hash)                        */
+		/* section 5.5 rule 5: [] with the MIB and [] without it have the same hash)                        */
 		if (ZBX_DB_OK > zbx_db_execute("update topo_lld_snapshot set clock=%d,rows_total=%d,rows_valid=%d,"
 				"mib_state=%d,rows_dropped=%d,rows_received=%d,"
 				"ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64, now, rows_total, rows_valid,

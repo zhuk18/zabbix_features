@@ -35,7 +35,7 @@ class CTopologyGets {
 	public const OBSERVATION_TEXT = ['observationid', 'hostid', 'itemid', 'local_port_ref', 'local_portid', 'remote_key', 'source', 'outcome', 'deviceid', 'linkid'];
 	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7'];
 	public const SNAPSHOT_FIELDS = ['itemid', 'hostid', 'unit', 'topology_type', 'clock', 'rows_valid', 'state', 'allowed_age', 'ignored_clock', 'ignored_reason', 'rows_total',
-		'rows_received', 'rows_dropped', 'source_state'];
+		'rows_received', 'rows_dropped', 'mib_state'];
 	public const SNAPSHOT_STATES = ['fresh' => '0', 'old' => '1', 'not_used' => '2', 'none' => '3'];
 	public const DECISION_FIELDS = ['decisionid', 'kind', 'key_a', 'key_b', 'keys_b', 'hostid', 'proxyid', 'created_at', 'created_by'];
 	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3'];
@@ -793,7 +793,7 @@ class CTopologyGets {
 					'ignored_clock' => $snapshot['ignored_clock'] === null ? '0' : (string) $snapshot['ignored_clock'], 'ignored_reason' => (string) ($snapshot['ignored_reason'] ?? ''),
 					// API 0.22 §4.5 (D56): the result of the collection, as model §5.4 (0 without a snapshot)
 					'rows_total' => (string) (int) $snapshot['rows_total'], 'rows_received' => (string) (int) $snapshot['rows_received'],
-					'rows_dropped' => (string) (int) $snapshot['rows_dropped'], 'source_state' => (string) (int) $snapshot['source_state']
+					'rows_dropped' => (string) (int) $snapshot['rows_dropped'], 'mib_state' => (string) (int) $snapshot['mib_state']
 				];
 			}
 

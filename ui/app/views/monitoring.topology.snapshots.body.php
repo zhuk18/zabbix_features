@@ -62,12 +62,15 @@ $html_page->addItem(new CTag('h4', true, _('Snapshots')));
 
 $snapshots = $data['snapshots'];
 // 2.156 (FR-C V-26, FR-B D-58): an empty or partial snapshot says why, one line for each reason that applies. A snapshot written before the upgrade has rows_received 0: no line about the filter.
+// 2.167 (D81): the lines of the MIB and of the dropped rows come only from a rule with the native step (mib_state not 0); the line of the MIB names the source of the step.
 $reasons = static function (array $snapshot): array {
 	$lines = [];
-	if ($snapshot['source_state'] === CTopologyPrototype::SOURCE_STATE_ABSENT) {
-		$lines[] = _('The source table is not in the walk');
+	if ($snapshot['mib_state'] === CTopologyPrototype::MIB_STATE_NOT_FOUND) {
+		$lines[] = $snapshot['step_source'] !== null
+			? _s('The walk has no %1$s MIB', CTopologyType::sourceLabel($snapshot['step_source']))
+			: _('The walk has no MIB of the step');
 	}
-	if ($snapshot['rows_dropped'] > 0) {
+	if ($snapshot['mib_state'] !== CTopologyPrototype::MIB_STATE_NOT_CHECKED && $snapshot['rows_dropped'] > 0) {
 		$lines[] = _n('%1$s row dropped by the step', '%1$s rows dropped by the step', $snapshot['rows_dropped']);
 	}
 	if ($snapshot['rows_received'] > $snapshot['rows_total']) {

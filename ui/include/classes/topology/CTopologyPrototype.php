@@ -871,7 +871,7 @@ class CTopologyPrototype {
 	 * Device is visible to the user, else the hint. The checks are counts on indexed columns, one query each, and run only in the empty start; the checks for another user never count a host that the
 	 * user cannot read (FR-C A-4).
 	 *
-	 * @return array  ['state' => 'hint'] | ['state' => 'no_data'] | ['state' => 'why', 'code' => no_rule|rules_not_supported|no_source|no_neighbors|never_ran|no_links, 'count' => int|null, 'url' => the page of the fix]
+	 * @return array  ['state' => 'hint'] | ['state' => 'no_data'] | ['state' => 'why', 'code' => no_rule|rules_not_supported|no_mib|no_neighbors|never_ran|no_links, 'count' => int|null, 'url' => the page of the fix]
 	 */
 	public static function emptyStartState(bool $super_admin): array {
 		if (!$super_admin) {
@@ -895,15 +895,15 @@ class CTopologyPrototype {
 			if ($unsupported > 0) {
 				return $why('rules_not_supported', (clone $snapshots)->setArgument('filter_state', CTopologyPrototype::RULE_STATE_NOT_SUPPORTED)->getUrl(), $unsupported);
 			}
-			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP table over SNMP: a host whose Neighbors rule has a snapshot without the source table in the walk, and no
-			// Neighbors rule of the host has one with it (a device that gives the CDP table and not the LLDP one gives a table)
+			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP MIB over SNMP (2.167): a host whose Neighbors rule has a snapshot whose walk has no MIB of the rule, and no
+			// Neighbors rule of the host has one with it (a device that gives the CDP MIB and not the LLDP one gives a MIB)
 			$neighbors = ' AND i.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
-			$no_source = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
-				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.mib_state='.self::SOURCE_STATE_ABSENT.')'.
+			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
+				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.mib_state='.self::MIB_STATE_NOT_FOUND.')'.
 				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND i2.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.
-				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.mib_state='.self::SOURCE_STATE_PRESENT.')'), false)['c'];
+				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.mib_state='.self::MIB_STATE_FOUND.')'), false)['c'];
 
-			return $no_source > 0 ? $why('no_source', $snapshots->getUrl(), $no_source) : $why('no_neighbors', $snapshots->getUrl());
+			return $no_mib > 0 ? $why('no_mib', $snapshots->getUrl(), $no_mib) : $why('no_neighbors', $snapshots->getUrl());
 		}
 		// 3. a finished full run (§6.1)
 		$run = DBfetch(DBselect('SELECT finished_at FROM topo_run WHERE id=1'), false);
@@ -4813,15 +4813,15 @@ class CTopologyPrototype {
 	public const RULE_STATE_NORMAL = 'normal';
 	public const RULE_STATE_NOT_SUPPORTED = 'not_supported';
 	public const RULE_STATES = [self::RULE_STATE_NORMAL, self::RULE_STATE_NOT_SUPPORTED];
-	/** topo_lld_snapshot.source_state (model 2.156 §5.4): 0 unknown (no native step), 1 the source table is in the walk, 2 it is not */
-	public const SOURCE_STATE_UNKNOWN = 0;
-	public const SOURCE_STATE_PRESENT = 1;
-	public const SOURCE_STATE_ABSENT = 2;
+	/** topo_lld_snapshot.mib_state (model 2.167 §5.4, D81): 0 not checked (no native step), 1 the MIB of the step is in the walk, 2 it is not */
+	public const MIB_STATE_NOT_CHECKED = 0;
+	public const MIB_STATE_FOUND = 1;
+	public const MIB_STATE_NOT_FOUND = 2;
 
 	/**
 	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, topology type, the
 	 * `clock` of its snapshot, `rows_valid`, the state, the allowed age and the time and the reason of the latest value that the server did not use because of its time (§5.4), and (2.156, FR-B D-58)
-	 * `rows_total`, `source_state` (0 unknown, 1 present, 2 absent), `rows_dropped` and `rows_received`. The state is
+	 * `rows_total`, `mib_state` (0 not checked, 1 found, 2 not found; 2.167), `rows_dropped` and `rows_received`, and for the page `step_source` (the source of the native step of the rule, which names the MIB). The state is
 	 * computed when the list is read, with the allowed age of the rule (§6.2, FR-B D-55; the same function as the run's): `not_used` when the rule or its host is disabled (FR-B D-51), `none`
 	 * when the rule has no snapshot, `old` when a snapshot of any topology type is older than its allowed age (2.107: display only), else `fresh`. The names are untrusted text: the caller escapes them. The caller checks that the user is a Super admin.
 	 *
@@ -4843,7 +4843,7 @@ class CTopologyPrototype {
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
 		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
-			's.rows_total,s.mib_state AS source_state,s.rows_dropped,s.rows_received,'.
+			's.rows_total,s.mib_state,s.rows_dropped,s.rows_received,'.
 			's.itemid AS snapshot'.
 			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
@@ -4872,11 +4872,27 @@ class CTopologyPrototype {
 				'rows_valid' => $row['snapshot'] !== null ? (int) $row['rows_valid'] : null, 'state' => $row_state, 'allowed_age' => $allowed_age,
 				'ignored_clock' => $row['ignored_clock'] !== null ? (int) $row['ignored_clock'] : null, 'ignored_reason' => $row['ignored_reason'] !== null ? (string) $row['ignored_reason'] : null]
 				// 2.156 (FR-B D-58, FR-C V-26): the result of the collection, the reasons of an empty or partial snapshot (null without a snapshot)
-				+ array_combine(['rows_total', 'source_state', 'rows_dropped', 'rows_received'], array_map(static fn (string $field): ?int => $row['snapshot'] !== null ? (int) $row[$field] : null,
-					['rows_total', 'source_state', 'rows_dropped', 'rows_received']));
+				+ array_combine(['rows_total', 'mib_state', 'rows_dropped', 'rows_received'], array_map(static fn (string $field): ?int => $row['snapshot'] !== null ? (int) $row[$field] : null,
+					['rows_total', 'mib_state', 'rows_dropped', 'rows_received']));
 		}
 
-		return ['snapshots' => array_slice($rows, ($page - 1) * $page_size, $page_size), 'total' => count($rows), 'page' => $page, 'page_size' => $page_size];
+		$total = count($rows);
+		$rows = array_slice($rows, ($page - 1) * $page_size, $page_size);
+
+		// 2.167 (FR-C V-26): the line of the MIB names the source of the native step of the rule ("The walk has no LLDP MIB"); read for the rules of this page only. Not a field of the API
+		$steps = [];
+		if ($rows) {
+			$result = DBselect('SELECT itemid,params FROM item_preproc WHERE type='.ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY.' AND '.dbConditionId('itemid', array_column($rows, 'itemid')));
+			while ($step = DBfetch($result, false)) {
+				$steps[(string) $step['itemid']] ??= CTopologyType::stepSource([['type' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY, 'params' => (string) $step['params']]]);
+			}
+		}
+		foreach ($rows as &$row) {
+			$row['step_source'] = $steps[$row['itemid']] ?? null;
+		}
+		unset($row);
+
+		return ['snapshots' => $rows, 'total' => $total, 'page' => $page, 'page_size' => $page_size];
 	}
 
 	/**

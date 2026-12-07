@@ -604,7 +604,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 			$source = CTopologyType::stepSource($this->getInput('steps', []));
 			$lines[] = new CDiv($source === null
 				? _('The walk has no MIB of the step.')
-				: _s('The walk has no %1$s MIB.', in_array($source, ['lldp', 'cdp'], true) ? strtoupper($source) : $source)
+				: _s('The walk has no %1$s MIB.', CTopologyType::sourceLabel($source))
 			);
 		}
 		elseif ($parsed['mib'] === 'found') {
