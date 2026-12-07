@@ -616,19 +616,6 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 /* ---------------------------------------------------------------------------------------------------------- */
 /* prepare: the claims loop and the key_shared_hosts loop of ingest.php                                         */
 
-static int	self_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, zbx_uint64_t id)
-{
-	zbx_db_result_t	result;
-
-	if (NULL == (result = zbx_dbconn_select(run->db, sql_fmt, id)))
-		return FAIL;
-
-	*found = NULL != zbx_db_fetch(result);
-	zbx_db_free_result(result);
-
-	return SUCCEED;
-}
-
 int	zbx_topology_self_prepare(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topology_model_t *model,
 		zbx_topology_self_tick_f tick, void *tick_data)
 {
@@ -721,7 +708,7 @@ int	zbx_topology_self_prepare(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_top
 				NULL != self_claim_find(own->lookup_key) || 0 != own->key_shared)
 			continue;
 
-		if (SUCCEED != self_exists(run, &has_device, "select 1 from topo_nodes h join topo_nodes d on"
+		if (SUCCEED != zbx_topology_exists(run, &has_device, "select 1 from topo_nodes h join topo_nodes d on"
 				" d.represented_by_node_id=h.id where h.type='host' and h.host_ref=" ZBX_FS_UI64,
 				reporter->hostid))
 		{

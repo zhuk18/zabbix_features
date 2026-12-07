@@ -686,34 +686,12 @@ static void	close_by_address_add(close_groups_t *g, const char *segment, const c
 	zbx_free(key);
 }
 
-/* the decoded attrs of a stored row: PHP `json_decode($text, true) ?: []` */
-static zbx_jv_t	*close_decode_attrs(const char *text)
-{
-	zbx_jv_t	*attrs = NULL != text ? zbx_jv_parse(text) : NULL;
-
-	if (NULL == attrs || ZBX_JV_OBJ != zbx_jv_type(attrs))
-	{
-		zbx_jv_free(attrs);
-		attrs = zbx_jv_obj();
-	}
-
-	return attrs;
-}
-
 /* PHP string conversion of a scalar JSON value ((string) $v for a string or number), "" for anything else */
 static char	*close_as_text(const zbx_jv_t *value)
 {
-	switch (zbx_jv_type(value))
-	{
-		case ZBX_JV_STR:
-			return zbx_strdup(NULL, zbx_jv_as_str(value, ""));
-		case ZBX_JV_INT:
-			return zbx_dsprintf(NULL, ZBX_FS_I64, zbx_jv_as_int(value, 0));
-		case ZBX_JV_BOOL:
-			return zbx_strdup(NULL, 0 != zbx_jv_as_bool(value, 0) ? "1" : "");
-		default:
-			return zbx_strdup(NULL, "");
-	}
+	char	*text = zbx_jv_text(value);
+
+	return NULL != text ? text : zbx_strdup(NULL, "");
 }
 
 /* CTopologyAddress::nameKey((string) ($attrs['sysname'] ?? '')); allocated, "" when none */
@@ -930,7 +908,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 		segment = zbx_topology_keys_segment_of(run, hostid);
 		close_dsegs_add(&device_segments, device_id, segment);
 
-		remote = close_decode_attrs(row[1]);
+		remote = zbx_jv_parse_obj(row[1]);
 		zbx_vector_str_create(&addresses);
 		zbx_topology_addr_claim_addresses(remote, &addresses);
 		for (int i = 0; i < addresses.values_num; i++)
@@ -995,7 +973,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 			goto out;
 		}
 		ZBX_STR2UINT64(dev.id, row[0]);
-		dev.attrs = close_decode_attrs(row[1]);
+		dev.attrs = zbx_jv_parse_obj(row[1]);
 		dev.cands = NULL;
 		stored = (close_dev_t *)zbx_hashset_insert(&devices, &dev, sizeof(dev));
 		zbx_vector_ptr_append(&dev_order, stored);

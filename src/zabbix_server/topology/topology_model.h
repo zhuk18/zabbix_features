@@ -14,49 +14,6 @@
 
 typedef struct
 {
-	zbx_uint64_t	id;
-	zbx_uint64_t	host_ref;
-	int		has_host_ref;
-	char		*type;
-	char		*attrs;
-	zbx_uint64_t	device_id;
-	int		has_device_id;
-	zbx_uint64_t	lag_id;
-	int		has_lag_id;
-	zbx_uint64_t	represented_by_node_id;
-	int		has_represented_by;
-	char		*represented_by_matched_by;
-}	zbx_topology_model_node_t;
-
-typedef struct
-{
-	zbx_uint64_t	device_id;
-	char		*kind;
-	int		replaced;
-}	zbx_topology_model_key_record_t;
-
-typedef struct
-{
-	char		*key;
-	zbx_vector_uint64_t	devices;
-	zbx_vector_ptr_t	records;
-}	zbx_topology_model_key_t;
-
-typedef struct
-{
-	zbx_uint64_t	id;
-	char		*kind;
-	char		*key_a;
-	char		*key_b;
-	char		*keys_b;
-	zbx_uint64_t	hostid;
-	int		has_hostid;
-	zbx_uint64_t	proxyid;
-	int		has_proxyid;
-}	zbx_topology_model_decision_t;
-
-typedef struct
-{
 	zbx_uint64_t	itemid;
 	int		topology_type;
 	int		clock;
@@ -86,26 +43,12 @@ typedef struct
 
 typedef struct
 {
-	zbx_uint64_t		device_id;
-	zbx_vector_uint64_t	ports;
-}	zbx_topology_model_device_ports_t;
-
-typedef struct
-{
-	zbx_hashset_t	nodes_by_id;
-	zbx_hashset_t	ports_by_device;	/* device id => ids of its port nodes (kept at load and at each add) */
-	zbx_hashset_t	keys_by_natural_key;
-	zbx_vector_ptr_t	decisions;
 	zbx_vector_ptr_t	reporters;
-	zbx_uint64_t	snapshots_count;
 	/* what the run read from topo_lld_snapshot: snapshots of enabled rules and hosts whose type matches the rule */
 	zbx_uint64_t	load_snapshots;
 	zbx_uint64_t	load_snapshot_rows;
 	zbx_uint64_t	load_snapshot_bytes;
 	zbx_uint64_t	load_type_mismatch;	/* snapshots written for a topology type the rule no longer has */
-	zbx_uint64_t	nodes_count;
-	zbx_uint64_t	keys_count;
-	zbx_uint64_t	decisions_count;
 	int		initialized;
 }	zbx_topology_model_t;
 
@@ -115,16 +58,5 @@ typedef int	(*zbx_topology_model_tick_f)(void *data);
 int	zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, void *tick_data,
 		zbx_topology_model_t *model);
 void	zbx_topology_model_clear(zbx_topology_model_t *model);
-const zbx_topology_model_node_t	*zbx_topology_model_node(const zbx_topology_model_t *model,
-		zbx_uint64_t id);
-const zbx_topology_model_key_t	*zbx_topology_model_key(const zbx_topology_model_t *model, const char *key);
-zbx_topology_model_node_t	*zbx_topology_model_host_node(const zbx_topology_model_t *model,
-		zbx_uint64_t hostid);
-const zbx_vector_uint64_t	*zbx_topology_model_device_ports(const zbx_topology_model_t *model, zbx_uint64_t device_id);
-zbx_topology_model_node_t	*zbx_topology_model_add_node(zbx_topology_model_t *model, zbx_uint64_t id,
-		const char *type, const char *attrs, zbx_uint64_t host_ref, zbx_uint64_t device_id,
-		zbx_uint64_t represented_by_node_id, const char *matched_by);
-void	zbx_topology_model_add_key(zbx_topology_model_t *model, zbx_uint64_t device_id,
-		const char *key, const char *kind, int replaced);
 
 #endif

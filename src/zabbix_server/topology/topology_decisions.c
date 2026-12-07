@@ -171,19 +171,6 @@ static int	vec_uint64_has(const zbx_vector_uint64_t *v, zbx_uint64_t id)
 	return FAIL != zbx_vector_uint64_search(v, id, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 }
 
-/* the node attrs text of a row as an object (an empty object for NULL, empty or invalid text; `json_decode ?: []`) */
-static zbx_jv_t	*attrs_parse(const char *text)
-{
-	zbx_jv_t	*attrs = NULL;
-
-	if (NULL != text && NULL != (attrs = zbx_jv_parse(text)) && ZBX_JV_OBJ != zbx_jv_type(attrs))
-	{
-		zbx_jv_free(attrs);
-		attrs = NULL;
-	}
-	return NULL != attrs ? attrs : zbx_jv_obj();
-}
-
 /* isset($attrs[$key]): present and not null */
 static const char	*attrs_str(const zbx_jv_t *attrs, const char *key)
 {
@@ -616,7 +603,7 @@ static int	load_reporter_ports(zbx_topology_run_t *run)
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_jv_t	*attrs = attrs_parse(row[1]);
+		zbx_jv_t	*attrs = zbx_jv_parse_obj(row[1]);
 		char		*key = name_key_of(zbx_jv_get_str(attrs, "name", ""));
 
 		zbx_jv_free(attrs);
@@ -1165,7 +1152,7 @@ int	zbx_topology_decisions_mark_port_keys(zbx_topology_run_t *run)
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_jv_t		*before = attrs_parse(row[1]), *attrs;
+		zbx_jv_t		*before = zbx_jv_parse_obj(row[1]), *attrs;
 		zbx_vector_str_t	marked, add;
 		zbx_vector_uint64_t	ports;
 		zbx_uint64_t		device_id;
@@ -1272,7 +1259,7 @@ int	zbx_topology_decisions_release_keys(zbx_topology_run_t *run)
 			break;
 
 		ZBX_STR2UINT64(device_id, row[0]);
-		attrs = attrs_parse(row[1]);
+		attrs = zbx_jv_parse_obj(row[1]);
 		zbx_vector_str_create(&merged);
 		zbx_vector_str_create(&held);
 		zbx_vector_str_create(&keep);
@@ -1566,7 +1553,7 @@ static int	load_port_keyed(zbx_topology_run_t *run)
 		if (FAIL != zbx_vector_uint64_bsearch(&has_key, id, ZBX_DEFAULT_UINT64_COMPARE_FUNC))
 			continue;
 
-		attrs = attrs_parse(row[1]);
+		attrs = zbx_jv_parse_obj(row[1]);
 		name_key = name_key_of(zbx_jv_get_str(attrs, "sysname", ""));
 
 		if ('\0' != *name_key)

@@ -45,28 +45,8 @@ static zbx_jv_t	*topology_plus(const zbx_jv_t *left, const zbx_jv_t *right)
 	return result;
 }
 
-/* a decoded JSON column as an object: PHP `json_decode($raw, true) ?: []` for a column that holds an object */
-static zbx_jv_t	*topology_decode_object(const char *raw)
-{
-	zbx_jv_t	*value;
-
-	if (NULL == raw || '\0' == *raw || NULL == (value = zbx_jv_parse(raw)))
-		return zbx_jv_obj();
-
-	if (ZBX_JV_OBJ != zbx_jv_type(value))
-	{
-		zbx_jv_free(value);
-		return zbx_jv_obj();
-	}
-
-	return value;
-}
-
 /* a statement result as "found a row" */
-static int	topology_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, ...)
-	__zbx_attr_format_printf(3, 4);
-
-static int	topology_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, ...)
+int	zbx_topology_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, ...)
 {
 	va_list		args;
 	zbx_db_result_t	result;
@@ -323,7 +303,7 @@ static int	store_read_ports(zbx_topology_run_t *run, zbx_uint64_t device_id)
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		zbx_uint64_t	id;
-		zbx_jv_t	*attrs = topology_decode_object(row[1]);
+		zbx_jv_t	*attrs = zbx_jv_parse_obj(row[1]);
 
 		ZBX_STR2UINT64(id, row[0]);
 		store_put_attrs(run, id, attrs);
@@ -389,7 +369,7 @@ zbx_jv_t	*zbx_topology_store_node_attrs(zbx_topology_run_t *run, zbx_uint64_t no
 		return zbx_jv_obj();
 	}
 
-	attrs = topology_decode_object(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
+	attrs = zbx_jv_parse_obj(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
 
 	if (NULL != row)
 	{
@@ -703,16 +683,6 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 	return new_id;
 }
 
-static int	topology_id_equal(const char *column, zbx_uint64_t id)
-{
-	zbx_uint64_t	value = 0;
-
-	if (NULL != column)
-		ZBX_STR2UINT64(value, column);
-
-	return value == id;
-}
-
 static int	topology_text_equal(const char *column, const char *value)
 {
 	if (NULL == column || NULL == value)
@@ -840,7 +810,7 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		local.key = store_obs_key(itemid, row[1], row[2]);
 		local.id = store_obs_id(row[0]);
 		local.local_port_id = store_obs_id(row[3]);
-		local.remote_attrs = topology_decode_object(row[4]);
+		local.remote_attrs = zbx_jv_parse_obj(row[4]);
 		local.outcome = zbx_strdup(NULL, row[5]);
 		local.edge_id = store_obs_id(row[6]);
 		local.device_id = store_obs_id(row[7]);
@@ -1000,13 +970,13 @@ int	zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id, 
 	int	found = 0, ret;
 	char	*escaped;
 
-	if (SUCCEED != topology_exists(run, &found, "select 1 from topo_nodes where id=" ZBX_FS_UI64
+	if (SUCCEED != zbx_topology_exists(run, &found, "select 1 from topo_nodes where id=" ZBX_FS_UI64
 			" and represented_by_node_id is not null", device_id))
 		return -1;
 	if (0 != found)
 		return 0;
 
-	if (SUCCEED != topology_exists(run, &found, "select 1 from topo_nodes where type='device'"
+	if (SUCCEED != zbx_topology_exists(run, &found, "select 1 from topo_nodes where type='device'"
 			" and represented_by_node_id=" ZBX_FS_UI64, target_nodeid))
 		return -1;
 	if (0 != found)
@@ -1047,51 +1017,6 @@ zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run
 	return id;
 }
 
-/* IngestStore::otherLinks */
-int	zbx_topology_store_other_links(zbx_topology_run_t *run, zbx_uint64_t port_a, zbx_uint64_t port_b,
-		zbx_vector_uint64_t *manual, zbx_vector_uint64_t *discovered)
-{
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,src_id,dst_id,attrs from topo_edges"
-			" where type='physical_link' and (src_id in (" ZBX_FS_UI64 "," ZBX_FS_UI64 ") or dst_id in ("
-			ZBX_FS_UI64 "," ZBX_FS_UI64 ")) order by id", port_a, port_b, port_a, port_b)))
-		return FAIL;
-
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		zbx_uint64_t	id, src, dst, lo, hi, wlo, whi;
-		zbx_jv_t	*attrs, *via;
-		int		is_manual;
-
-		ZBX_STR2UINT64(id, row[0]);
-		ZBX_STR2UINT64(src, row[1]);
-		ZBX_STR2UINT64(dst, row[2]);
-		lo = src < dst ? src : dst;
-		hi = src < dst ? dst : src;
-		wlo = port_a < port_b ? port_a : port_b;
-		whi = port_a < port_b ? port_b : port_a;
-
-		if (lo == wlo && hi == whi)
-			continue;
-
-		attrs = topology_decode_object(row[3]);
-		via = zbx_jv_get(attrs, "discovered_via");
-		is_manual = zbx_jv_is_null(via) || (ZBX_JV_STR == zbx_jv_type(via) &&
-				0 == strcmp(zbx_jv_as_str(via, ""), "manual"));
-		zbx_jv_free(attrs);
-
-		if (0 != is_manual)
-			zbx_vector_uint64_append(manual, id);
-		else if (port_a == src || port_a == dst)
-			zbx_vector_uint64_append(discovered, id);
-	}
-	zbx_db_free_result(result);
-
-	return SUCCEED;
-}
-
 /* IngestStore::confirmLower */
 int	zbx_topology_store_confirm_lower(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t reporter_port_id,
 		int seen_at)
@@ -1115,7 +1040,7 @@ int	zbx_topology_store_confirm_lower(zbx_topology_run_t *run, zbx_uint64_t edge_
 	}
 
 	ZBX_STR2UINT64(src, row[0]);
-	before = topology_decode_object(row[2]);
+	before = zbx_jv_parse_obj(row[2]);
 	zbx_db_free_result(result);
 
 	attrs = zbx_jv_clone(before);
@@ -1652,7 +1577,7 @@ int	zbx_topology_keys_register(zbx_topology_run_t *run, zbx_uint64_t device_id, 
 	if (0 == by_reporter)
 	{
 		/* 6.4 step 6, 6.7.1: a neighbor row never adds a key to a reporter's Device */
-		if (SUCCEED != topology_exists(run, &found, "select 1 from topo_nodes where id=" ZBX_FS_UI64
+		if (SUCCEED != zbx_topology_exists(run, &found, "select 1 from topo_nodes where id=" ZBX_FS_UI64
 				" and represented_by_matched_by='reporter_self' and represented_by_node_id is not null",
 				device_id))
 			return FAIL;

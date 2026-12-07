@@ -651,7 +651,6 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 			}
 			if (SUCCEED != ret)
 			{
-				topology_manager_model_tick_t reload_tick;
 				zbx_dbconn_rollback(work_db);
 				/* what the run read in the rolled back step is no longer what the tables hold */
 				zbx_topology_store_forget_all(run);
@@ -960,7 +959,6 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		int request_at, const char *reason, const char *requested_by)
 {
-	zbx_db_result_t	result;
 	zbx_vector_uint64_t	hostids;
 	topology_manager_plan_t	*plan = NULL;
 	topology_manager_marks_t	marks = {NULL, 0, NULL};

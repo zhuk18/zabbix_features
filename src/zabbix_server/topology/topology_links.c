@@ -526,17 +526,6 @@ static void	tl_clear(tl_t *t)
 /* SQL helpers (the reads PHP did through IngestData)                                                                 */
 /* ------------------------------------------------------------------------------------------------------------------ */
 
-/* the attrs text as an object; PHP `json_decode(...) ?: []` */
-static zbx_jv_t	*tl_parse_attrs(const char *text)
-{
-	zbx_jv_t	*v = NULL;
-
-	if (NULL != text && NULL != (v = zbx_jv_parse(text)) && ZBX_JV_OBJ == zbx_jv_type(v))
-		return v;
-	zbx_jv_free(v);
-	return zbx_jv_obj();
-}
-
 /* 1 found, 0 none, -1 SQL failed; lowest id first as PHP */
 static int	tl_edge_by_ends(tl_t *t, const char *type, zbx_uint64_t src, zbx_uint64_t dst, zbx_uint64_t *id,
 		zbx_jv_t **attrs)
@@ -551,7 +540,7 @@ static int	tl_edge_by_ends(tl_t *t, const char *type, zbx_uint64_t src, zbx_uint
 	if (NULL != (row = zbx_db_fetch(result)))
 	{
 		ZBX_STR2UINT64(*id, row[0]);
-		*attrs = tl_parse_attrs(row[1]);
+		*attrs = zbx_jv_parse_obj(row[1]);
 		ret = 1;
 	}
 	zbx_db_free_result(result);
@@ -574,7 +563,7 @@ static zbx_jv_t	*tl_edge_attrs(tl_t *t, zbx_uint64_t id)
 		t->failed = 1;
 		return zbx_jv_obj();
 	}
-	attrs = tl_parse_attrs(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
+	attrs = zbx_jv_parse_obj(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
 	zbx_db_free_result(result);
 	return attrs;
 }
@@ -900,7 +889,7 @@ static int	tl_is_active_discovered(const tl_link_t *l)
 static int	tl_register_link(tl_t *t, zbx_uint64_t id, const char *type, zbx_uint64_t a, zbx_uint64_t b,
 		const char *attrs_text)
 {
-	zbx_jv_t	*attrs = tl_parse_attrs(attrs_text), *ack, *sup;
+	zbx_jv_t	*attrs = zbx_jv_parse_obj(attrs_text), *ack, *sup;
 	tl_link_t	*l = (tl_link_t *)zbx_calloc(NULL, 1, sizeof(tl_link_t));
 	pent_t		*e;
 
@@ -2464,7 +2453,7 @@ int	zbx_topology_links_resolve(zbx_topology_run_t *run, int full_run, const zbx_
 						reply = tl_max(reply, c->clock);
 				}
 			}
-			attrs = tl_parse_attrs(r[3]);
+			attrs = zbx_jv_parse_obj(r[3]);
 			if (reply > zbx_jv_get_int(attrs, "last_seen_dst", 0))
 			{
 				zbx_jv_set(attrs, "last_seen_dst", zbx_jv_int(reply));
@@ -2587,7 +2576,7 @@ int	zbx_topology_links_resolve(zbx_topology_run_t *run, int full_run, const zbx_
 			ret = SUCCEED;
 			goto out;
 		}
-		attrs = tl_parse_attrs(row[0]);
+		attrs = zbx_jv_parse_obj(row[0]);
 		if (0 == zbx_jv_is_null(zbx_jv_get(attrs, "superseded_at")))
 		{
 			zbx_jv_free(attrs);
@@ -2699,7 +2688,7 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 			count = 0;
 			goto out;
 		}
-		attrs = tl_parse_attrs(row[4]);
+		attrs = zbx_jv_parse_obj(row[4]);
 		if (0 != strcmp(zbx_jv_get_str(attrs, "discovered_via", "manual"), "manual"))
 		{
 			zbx_jv_free(attrs);

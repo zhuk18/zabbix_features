@@ -48,19 +48,13 @@ static int	topology_php_space(int c)
 /* PHP string cast of a scalar value; the result is allocated */
 static char	*topology_jv_text(const zbx_jv_t *value)
 {
-	switch (zbx_jv_type(value))
-	{
-		case ZBX_JV_STR:
-			return zbx_strdup(NULL, zbx_jv_as_str(value, ""));
-		case ZBX_JV_INT:
-			return zbx_dsprintf(NULL, ZBX_FS_I64, zbx_jv_as_int(value, 0));
-		case ZBX_JV_BOOL:
-			return zbx_strdup(NULL, zbx_jv_as_bool(value, 0) ? "1" : "");
-		case ZBX_JV_DBL:
-			return zbx_dsprintf(NULL, ZBX_FS_I64, zbx_jv_as_int(value, 0));
-		default:
-			return zbx_strdup(NULL, "");
-	}
+	char	*text = zbx_jv_text(value);
+
+	if (NULL != text)
+		return text;
+
+	return ZBX_JV_DBL == zbx_jv_type(value) ? zbx_dsprintf(NULL, ZBX_FS_I64, zbx_jv_as_int(value, 0)) :
+			zbx_strdup(NULL, "");
 }
 
 /* trim() in place: returns pointer into the same buffer */
@@ -634,36 +628,4 @@ int	zbx_topology_addr_claims_match(const zbx_jv_t *a, const zbx_jv_t *b)
 	ret = (0 != equal || 0 != intersect) && 0 == differ;
 
 	return ret;
-}
-
-char	*zbx_topology_addr_sort_key(const char *address)
-{
-	unsigned char	raw[16], p[16];
-	int		len = 0;
-	char		*out = NULL;
-	size_t		alloc = 0, offset = 0;
-
-	if (SUCCEED == zbx_inet_pton(AF_INET, address, raw))
-	{
-		len = 4;
-		memcpy(p, raw, 4);
-	}
-	else if (NULL != strchr(address, ':') && SUCCEED == zbx_inet_pton(AF_INET6, address, raw))
-	{
-		len = 16;
-		memcpy(p, raw, 16);
-	}
-
-	zbx_snprintf_alloc(&out, &alloc, &offset, "%c%c", 0 != zbx_topology_addr_is_link_local(address) ? '1' : '0',
-			4 == len ? '4' : '6');
-
-	if (0 == len)
-		zbx_strcpy_alloc(&out, &alloc, &offset, address);
-	else
-	{
-		for (int i = 0; i < len; i++)
-			zbx_snprintf_alloc(&out, &alloc, &offset, "%02x", p[i]);
-	}
-
-	return out;
 }

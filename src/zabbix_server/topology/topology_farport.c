@@ -81,19 +81,12 @@ static int	fp_flag(const zbx_jv_t *value, int want)
 /* the text of a scalar as PHP (string) gives it; NULL for null, array, object */
 static char	*fp_scalar_text(const zbx_jv_t *value)
 {
-	switch (zbx_jv_type(value))
-	{
-		case ZBX_JV_STR:
-			return zbx_strdup(NULL, zbx_jv_as_str(value, ""));
-		case ZBX_JV_INT:
-			return zbx_dsprintf(NULL, ZBX_FS_I64, zbx_jv_as_int(value, 0));
-		case ZBX_JV_BOOL:
-			return zbx_strdup(NULL, 0 != zbx_jv_as_bool(value, 0) ? "1" : "");
-		case ZBX_JV_DBL:
-			return zbx_dsprintf(NULL, "%.15g", (double)zbx_jv_as_int(value, 0));
-		default:
-			return NULL;
-	}
+	char	*text = zbx_jv_text(value);
+
+	if (NULL != text)
+		return text;
+
+	return ZBX_JV_DBL == zbx_jv_type(value) ? zbx_dsprintf(NULL, "%.15g", (double)zbx_jv_as_int(value, 0)) : NULL;
 }
 
 static int	fp_jv_truthy(const zbx_jv_t *value)
@@ -113,19 +106,6 @@ static int	fp_jv_truthy(const zbx_jv_t *value)
 		default:
 			return 0;
 	}
-}
-
-/* json_decode($text, true) ?: [] : an object (empty when the text is empty, not JSON or not an object) */
-static zbx_jv_t	*fp_parse_obj(const char *text)
-{
-	zbx_jv_t	*value = NULL == text ? NULL : zbx_jv_parse(text);
-
-	if (NULL == value || ZBX_JV_OBJ != zbx_jv_type(value))
-	{
-		zbx_jv_free(value);
-		return zbx_jv_obj();
-	}
-	return value;
 }
 
 /* a Device's ports in id order (IngestData::portsOf), from the run's read of topo_nodes */
@@ -405,17 +385,6 @@ static int	fp_edges_of_port(zbx_topology_run_t *run, zbx_uint64_t port_id, int o
 	return SUCCEED;
 }
 
-static int	fp_exists(zbx_db_result_t result, int *exists)
-{
-	if (NULL == result)
-		return FAIL;
-	*exists = NULL != zbx_db_fetch(result);
-	zbx_db_free_result(result);
-	return SUCCEED;
-}
-
-#define fp_select_exists(run, exists, ...)	fp_exists(zbx_dbconn_select((run)->db, __VA_ARGS__), exists)
-
 static int	fp_write_edge_attrs(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t src_id,
 		zbx_uint64_t dst_id, const char *type, const zbx_jv_t *attrs)
 {
@@ -525,7 +494,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		}
 		real_is_src = new_src == real_port_id;
 
-		attrs = fp_parse_obj(edge->attrs);
+		attrs = zbx_jv_parse_obj(edge->attrs);
 		if (pseudo_was_src != real_is_src && (zbx_jv_has(attrs, "last_seen_src") ||
 				zbx_jv_has(attrs, "last_seen_dst")))
 		{
@@ -540,7 +509,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		}
 
 		/* the other side's merge may have made this edge redundant */
-		if (SUCCEED != fp_select_exists(run, &exists, "select id from topo_edges where type='physical_link'"
+		if (SUCCEED != zbx_topology_exists(run, &exists, "select id from topo_edges where type='physical_link'"
 				" and src_id=" ZBX_FS_UI64 " and dst_id=" ZBX_FS_UI64 " and id<>" ZBX_FS_UI64, new_src,
 				new_dst, edge->id))
 		{
@@ -567,7 +536,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		}
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
-			zbx_jv_t	*other_attrs = fp_parse_obj(row[1]);
+			zbx_jv_t	*other_attrs = zbx_jv_parse_obj(row[1]);
 
 			occupied = occupied || zbx_jv_is_null(zbx_jv_get(other_attrs, "superseded_at"));
 			zbx_jv_free(other_attrs);
@@ -863,7 +832,7 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 				goto out;
 			}
 			links++;
-			attrs = fp_parse_obj(edge->attrs);
+			attrs = zbx_jv_parse_obj(edge->attrs);
 			via = zbx_jv_get(attrs, "discovered_via");
 
 			if (zbx_jv_is_null(via) || (ZBX_JV_STR == zbx_jv_type(via) &&
@@ -877,7 +846,7 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 			pseudo_is_src = edge->src_id == port_id;
 			other = 0 != pseudo_is_src ? edge->dst_id : edge->src_id;
 
-			if (SUCCEED != fp_select_exists(run, &exists, "select 1 from topo_edges where type='device_link'"
+			if (SUCCEED != zbx_topology_exists(run, &exists, "select 1 from topo_edges where type='device_link'"
 					" and src_id=" ZBX_FS_UI64 " and dst_id=" ZBX_FS_UI64, other, device_id))
 			{
 				zbx_jv_free(attrs);
@@ -900,7 +869,7 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 			}
 			if (NULL != (row = zbx_db_fetch(result)) && NULL != row[0])
 			{
-				zbx_jv_t	*advertised = fp_parse_obj(row[0]);
+				zbx_jv_t	*advertised = zbx_jv_parse_obj(row[0]);
 
 				hint = fp_hint_from(advertised);
 				zbx_jv_free(advertised);
@@ -1228,7 +1197,7 @@ int	zbx_topology_farport_reindex_pseudo_ports(zbx_topology_run_t *run)
 	{
 		const zbx_jv_t	*r = (const zbx_jv_t *)rows.values[i];
 		zbx_uint64_t	id, device_id;
-		zbx_jv_t	*attrs = fp_parse_obj(zbx_jv_get_str(r, "attrs", "")), *pseudo = zbx_jv_get(attrs, "pseudo"),
+		zbx_jv_t	*attrs = zbx_jv_parse_obj(zbx_jv_get_str(r, "attrs", "")), *pseudo = zbx_jv_get(attrs, "pseudo"),
 				*if_index = zbx_jv_get(attrs, "if_index");
 		char		*name, *key, *json, *escaped, *index_text;
 		zbx_int64_t	index;

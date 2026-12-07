@@ -19,7 +19,7 @@
  *    reads with a SELECT. (The model of 009 is used by pass A only and is not kept up to date after pass A.)
  *  - The state that PHP keeps in arrays of the run is a zbx_jv_t tree with the same shape and the same keys
  *    (the summary of model section 6.11 first of all). Counters are zbx_jv_inc(); lists are zbx_jv_push().
- *    Key order in a PHP array that is iterated with ksort or in insertion order is kept (zbx_jv_ksort).
+ *    Key order in a PHP array that is iterated with ksort or in insertion order is kept.
  *  - One C function for one PHP method; the comment above it names the PHP file and method. The behavior of PHP is
  *    kept, including its order of rows and its tie-breaks (ORDER BY exactly as PHP).
  *  - A function that runs SQL returns SUCCEED/FAIL (FAIL = a statement failed; the caller rolls back the step) or a
@@ -114,6 +114,8 @@ void		zbx_topology_store_forget_node(zbx_topology_run_t *run, zbx_uint64_t node_
 /* several rows were changed by one statement */
 void		zbx_topology_store_forget_all(zbx_topology_run_t *run);
 void		zbx_topology_store_forget_keys(zbx_topology_run_t *run);
+int		zbx_topology_exists(zbx_topology_run_t *run, int *found, const char *sql_fmt, ...)
+		__zbx_attr_format_printf(3, 4);
 /* observations or edges were deleted by SQL (or by a cascade): the observations read are read again; destroy = free them (end of the run) */
 void		zbx_topology_store_forget_observations(zbx_topology_run_t *run, int destroy);
 /* topology_ports.c: drop the LAG member counts (frees them when the run ends) */
@@ -143,9 +145,6 @@ int		zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id,
 		const char *matched_by);
 /* IngestStore::findOrCreateHostNode: returns the Host node id, 0 on failure */
 zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run, zbx_uint64_t hostid);
-/* IngestStore::otherLinks: edge ids; vectors are filled (created by the caller) */
-int		zbx_topology_store_other_links(zbx_topology_run_t *run, zbx_uint64_t port_a, zbx_uint64_t port_b,
-		zbx_vector_uint64_t *manual, zbx_vector_uint64_t *discovered);
 /* IngestStore::confirmLower */
 int		zbx_topology_store_confirm_lower(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t reporter_port_id,
 		int seen_at);
@@ -195,7 +194,6 @@ void		zbx_topology_addr_scope_ports(const zbx_jv_t *attrs, zbx_vector_uint64_t *
 int		zbx_topology_addr_mac_octets(const char *value);
 /* claimsMatch($a, $b): a, b are objects {addrs: [..], name: ".."} */
 int		zbx_topology_addr_claims_match(const zbx_jv_t *a, const zbx_jv_t *b);
-char		*zbx_topology_addr_sort_key(const char *address);
 
 /* ===================== topology_decisions.c : IngestDecisions (operator decision records) ===================== */
 /* The module owns run->decisions. load() runs once at the start of the run (normalize stage), in PHP after the keys. */

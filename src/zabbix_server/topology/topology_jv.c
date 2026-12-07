@@ -307,37 +307,6 @@ const char	*zbx_jv_get_str(const zbx_jv_t *object, const char *key, const char *
 	return zbx_jv_as_str(zbx_jv_get(object, key), def);
 }
 
-static int	jv_key_cmp(const void *a, const void *b)
-{
-	const char * const	*ka = (const char * const *)a;
-	const char * const	*kb = (const char * const *)b;
-
-	return strcmp(*ka, *kb);
-}
-
-void	zbx_jv_ksort(zbx_jv_t *object)
-{
-	/* insertion sort on the pair arrays: stable and the objects that are sorted are small */
-	if (NULL == object || ZBX_JV_OBJ != object->type)
-		return;
-	for (int i = 1; i < object->n; i++)
-	{
-		char		*k = object->keys[i];
-		zbx_jv_t	*v = object->vals[i];
-		int		j = i - 1;
-
-		while (0 <= j && 0 < strcmp(object->keys[j], k))
-		{
-			object->keys[j + 1] = object->keys[j];
-			object->vals[j + 1] = object->vals[j];
-			j--;
-		}
-		object->keys[j + 1] = k;
-		object->vals[j + 1] = v;
-	}
-	(void)jv_key_cmp;
-}
-
 zbx_jv_t	*zbx_jv_push(zbx_jv_t *array, zbx_jv_t *value)
 {
 	jv_grow(array);
@@ -791,4 +760,36 @@ zbx_jv_t	*zbx_jv_parse(const char *json)
 		return NULL;
 	}
 	return v;
+}
+
+zbx_jv_t	*zbx_jv_parse_obj(const char *text)
+{
+	zbx_jv_t	*value;
+
+	if (NULL == text || '\0' == *text || NULL == (value = zbx_jv_parse(text)))
+		return zbx_jv_obj();
+
+	if (ZBX_JV_OBJ != zbx_jv_type(value))
+	{
+		zbx_jv_free(value);
+		return zbx_jv_obj();
+	}
+
+	return value;
+}
+
+/* PHP (string) of a string, int or bool; NULL for anything else (the callers decide what null, float, array mean) */
+char	*zbx_jv_text(const zbx_jv_t *value)
+{
+	switch (zbx_jv_type(value))
+	{
+		case ZBX_JV_STR:
+			return zbx_strdup(NULL, zbx_jv_as_str(value, ""));
+		case ZBX_JV_INT:
+			return zbx_dsprintf(NULL, ZBX_FS_I64, zbx_jv_as_int(value, 0));
+		case ZBX_JV_BOOL:
+			return zbx_strdup(NULL, 0 != zbx_jv_as_bool(value, 0) ? "1" : "");
+		default:
+			return NULL;
+	}
 }

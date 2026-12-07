@@ -42,6 +42,8 @@ zbx_jv_t	*zbx_jv_clone(const zbx_jv_t *value);
 
 /* Parse a JSON text; NULL if it is not valid JSON. An empty or NULL text is invalid. */
 zbx_jv_t	*zbx_jv_parse(const char *json);
+/* the text of a JSON column as an object: an empty object for NULL, empty, invalid or not an object (PHP `json_decode($text, true) ?: []` of an attrs column) */
+zbx_jv_t	*zbx_jv_parse_obj(const char *text);
 /* Serialize (compact). The result is allocated, free with zbx_free(). */
 char		*zbx_jv_dump(const zbx_jv_t *value);
 
@@ -53,6 +55,7 @@ int		zbx_jv_len(const zbx_jv_t *value);
 zbx_int64_t	zbx_jv_as_int(const zbx_jv_t *value, zbx_int64_t def);
 const char	*zbx_jv_as_str(const zbx_jv_t *value, const char *def);	/* only for ZBX_JV_STR */
 int		zbx_jv_as_bool(const zbx_jv_t *value, int def);
+char		*zbx_jv_text(const zbx_jv_t *value);
 
 /* objects */
 zbx_jv_t	*zbx_jv_get(const zbx_jv_t *object, const char *key);		/* NULL if absent (or not an object) */
@@ -68,8 +71,6 @@ zbx_int64_t	zbx_jv_inc(zbx_jv_t *object, const char *key, zbx_int64_t by);
 /* shortcuts that read a member */
 zbx_int64_t	zbx_jv_get_int(const zbx_jv_t *object, const char *key, zbx_int64_t def);
 const char	*zbx_jv_get_str(const zbx_jv_t *object, const char *key, const char *def);
-/* sort the members of an object by key (byte order), as PHP ksort of string keys */
-void		zbx_jv_ksort(zbx_jv_t *object);
 
 /* arrays */
 zbx_jv_t	*zbx_jv_push(zbx_jv_t *array, zbx_jv_t *value);			/* appends; returns value */
