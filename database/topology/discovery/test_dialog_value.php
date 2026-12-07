@@ -81,8 +81,8 @@ $values = [
 	['[]', ['rows' => [], 'mib' => null, 'dropped' => null], 'an empty array'],
 	[json_encode(['data' => [], 'topology' => ['mib' => 'other', 'dropped' => -1]]), ['rows' => [], 'mib' => null, 'dropped' => null],
 		'an unknown mib and a negative count are not a result'],
-	[json_encode(['data' => [], 'topology' => ['source' => 'present', 'dropped' => 2]]), ['rows' => [], 'mib' => null, 'dropped' => 2],
-		'the old key "source" is not read (D81: no release has it); the count is'],
+	[json_encode(['data' => [], 'topology' => ['source' => 'present', 'dropped' => 2]]), ['rows' => [], 'mib' => null, 'dropped' => null],
+		'the old key "source" is not read (D81: no release has it); nor is the count (as the server: 0 and 0)'],
 	[json_encode(['data' => [], 'topology' => ['mib' => 'not_found', 'dropped' => 0]]), ['rows' => [], 'mib' => 'not_found', 'dropped' => 0], 'the MIB is not found in the walk'],
 	[json_encode(['data' => [$row], 'topology' => ['mib' => 'found', 'dropped' => 3]]), ['rows' => [$row], 'mib' => 'found', 'dropped' => 3], 'the MIB is found, 3 rows dropped']
 ];

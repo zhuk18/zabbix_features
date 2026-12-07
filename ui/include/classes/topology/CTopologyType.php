@@ -218,7 +218,8 @@ class CTopologyType {
 		return [
 			'rows' => $rows,
 			'mib' => in_array($mib, ['found', 'not_found'], true) ? $mib : null,
-			'dropped' => is_int($dropped) && $dropped >= 0 ? $dropped : null
+			// D81 item 2: "dropped" means something only when the MIB was checked (as the server: a result without a valid "mib" gives 0 and 0)
+			'dropped' => in_array($mib, ['found', 'not_found'], true) && is_int($dropped) && $dropped >= 0 ? $dropped : null
 		];
 	}
 
