@@ -168,8 +168,9 @@ class TopologyNormalize {
 	// lowercase IPv6; a malformed one skips the row. A networkAddress chassis id that is an IP is written the same way; any
 	// other chassis / port id is text, trimmed of trailing NUL and spaces. Returns [row, null] or [null, "field: why"].
 	public static function row(array $row): array {
-		$mac = static function (string $value, bool $strict): ?string {
-			$octets = CTopologyAddress::macOctets($value);      // the one place of the MAC forms (normalization §4.1)
+		// $bare: the field is known to be a MAC (the subtype macAddress, ifPhysAddress): 12 hex digits without separators are one too (0.26, D84); else they are text
+		$mac = static function (string $value, bool $strict, bool $bare): ?string {
+			$octets = CTopologyAddress::macOctets($value, $bare);      // the one place of the MAC forms (normalization §4.1)
 			if ($octets === null) {
 				return $value;                       // not shaped like a MAC: text, left alone
 			}
@@ -202,7 +203,9 @@ class TopologyNormalize {
 
 		foreach (['loc_chassis' => false, 'mac' => true] as $field => $strict) {
 			if (isset($row[$field]) && $row[$field] !== '') {
-				if (($row[$field] = $mac($row[$field], $strict)) === null) {
+				// ifPhysAddress and {#IFMAC} (`mac`) are MACs by their kind; loc_chassis only with the subtype macAddress
+				$bare = $field === 'mac' || ($row['loc_chassis_type'] ?? '') === 'macAddress';
+				if (($row[$field] = $mac($row[$field], $strict, $bare)) === null) {
 					return [null, $field.': a MAC of the wrong length'];
 				}
 			}
@@ -221,15 +224,15 @@ class TopologyNormalize {
 				// becomes `chassis_text`, see IngestKeys::chassisKey), and is counted. The mark is read by IngestSelf.
 				// Only a value that is shaped like a MAC and has the wrong number of octets (what the row was skipped for before): a value that is not shaped like a MAC at all is text, left alone
 				// as before (F21, the corpus rows of dnos, zynos, slxos keep their keys).
-				if (CTopologyAddress::macOctets($row[$field]) !== null && count(CTopologyAddress::macOctets($row[$field])) !== 6) {
+				if (CTopologyAddress::macOctets($row[$field], true) !== null && count(CTopologyAddress::macOctets($row[$field], true)) !== 6) {
 					$row['chassis_invalid'] = true;
 				}
 				else {
-					$row[$field] = $mac($row[$field], true);
+					$row[$field] = $mac($row[$field], true, true);
 				}
 			}
 			elseif ($type === 'macAddress') {
-				if (($row[$field] = $mac($row[$field], true)) === null) {
+				if (($row[$field] = $mac($row[$field], true, true)) === null) {
 					return [null, $field.': a MAC of the wrong length'];
 				}
 			}
@@ -260,7 +263,7 @@ class TopologyNormalize {
 		}
 		if (isset($row['loc_port_id']) && is_string($row['loc_port_id'])) {
 			// a macAddress port id is a MAC when it is shaped like one; it is only compared (§4.8), a bad one is no match, never a skipped row
-			$cleaned = ($row['loc_port_id_type'] ?? '') === 'macAddress' ? ($mac($row['loc_port_id'], false) ?? $row['loc_port_id']) : self::clean($row['loc_port_id']);
+			$cleaned = ($row['loc_port_id_type'] ?? '') === 'macAddress' ? ($mac($row['loc_port_id'], false, true) ?? $row['loc_port_id']) : self::clean($row['loc_port_id']);
 			if ($cleaned === null || $cleaned === '') {
 				unset($row['loc_port_id']);
 			}

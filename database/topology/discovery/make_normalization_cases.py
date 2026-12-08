@@ -229,14 +229,14 @@ cases["man_addrs"] = [
 _PH = []
 for _normal in ("00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff"):
     _o = _normal.split(":")
-    for _form in (_normal, _normal.upper(), "-".join(_o), "-".join(_o).upper(), _o[0] + _o[1] + "." + _o[2] + _o[3] + "." + _o[4] + _o[5], (_o[0] + _o[1] + "." + _o[2] + _o[3] + "." + _o[4] + _o[5]).upper(),
+    for _form in (_normal, _normal.upper(), "".join(_o), "".join(_o).upper(), "-".join(_o), "-".join(_o).upper(), _o[0] + _o[1] + "." + _o[2] + _o[3] + "." + _o[4] + _o[5], (_o[0] + _o[1] + "." + _o[2] + _o[3] + "." + _o[4] + _o[5]).upper(),
                   ":".join(x.lstrip("0") or "0" for x in _o)):
         _PH.append({"in": _form, "out": _normal})
 cases["placeholder"] = _PH + [{"in": "aa:bb:cc:00:00:01", "out": None}, {"in": "00:00:00:00:00:01", "out": None}, {"in": "fe:ff:ff:ff:ff:ff", "out": None}]
 cases["row"] = [
     {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "aa:bb:cc:00:00:01", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "aa:bb:cc:00:00:01", "rem_sysname": "a"}},
-    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "aa:bb:cc:00:00", "rem_sysname": "a"}, "out": None},
-    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "AA-BB-CC-00-00-01-02", "rem_sysname": "a"}, "out": None},
+    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "aa:bb:cc:00:00", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "aa:bb:cc:00:00", "rem_sysname": "a", "chassis_invalid": True}},      # 2.112: a chassis id of type macAddress shaped like a MAC with the wrong number of octets is no hardware ID: the row stays
+    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "AA-BB-CC-00-00-01-02", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "AA-BB-CC-00-00-01-02", "rem_sysname": "a", "chassis_invalid": True}},
     {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "AA-BB-CC-00-00-0A"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "aa:bb:cc:00:00:0a"}},
     {"in": {"rem_chassis_type": "somethingElse", "rem_chassis": " aa:bb:cc:00:00 ", "rem_sysname": "a"}, "out": {"rem_chassis_type": "somethingElse", "rem_chassis": "aa:bb:cc:00:00", "rem_sysname": "a"}},
     {"in": {"rem_chassis_type": "local", "rem_chassis": "\"sw-1\"\u0000"}, "out": {"rem_chassis_type": "local", "rem_chassis": "sw-1"}},
@@ -247,7 +247,7 @@ cases["row"] = [
 ]
 # §4.1 (0.12): 6 groups of 1 or 2 hex digits separated by `:` are a MAC (net-snmp prints `0:c:29:a:b:c`); a group of 1 digit gets a leading 0
 cases["row"].append({"in": {"rem_chassis_type": "macAddress", "rem_chassis": "0:c:29:a:b:c", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "00:0c:29:0a:0b:0c", "rem_sysname": "a"}})
-cases["row"].append({"in": {"rem_chassis_type": "macAddress", "rem_chassis": "0:c:29:a:b", "rem_sysname": "a"}, "out": None})
+cases["row"].append({"in": {"rem_chassis_type": "macAddress", "rem_chassis": "0:c:29:a:b", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "0:c:29:a:b", "rem_sysname": "a", "chassis_invalid": True}})
 # §4.1 (0.13): one separator in a value: ':' and '-' mixed, or a group of 1 digit with '-', is not a MAC (text, left alone: no key of kind MAC, no invalid row)
 cases["row"].append({"in": {"rem_chassis_type": "macAddress", "rem_chassis": "bf:41:c2-66-f5-e2", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "bf:41:c2-66-f5-e2", "rem_sysname": "a"}})
 cases["row"].append({"in": {"rem_chassis_type": "macAddress", "rem_chassis": "0-c-29-a-b-c", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "0-c-29-a-b-c", "rem_sysname": "a"}})
@@ -262,6 +262,26 @@ cases["row"].append({"in": {"source": "cdp", "rem_sysname": "SEP001122334455", "
 cases["row"].append({"in": {"source": "cdp", "rem_sysname": "Switch", "rem_port": "Gi0/1"}, "out": {"source": "cdp", "rem_sysname": "Switch", "rem_port": "Gi0/1"}})
 cases["row"].append({"in": {"source": "lldp", "rem_sysname": "204C9E6E08FE"}, "out": {"source": "lldp", "rem_sysname": "204C9E6E08FE"}})
 cases["row"].append({"in": {"source": "cdp", "rem_sysname": "0:c:29-a-b-c", "rem_port": "Gi0/1"}, "out": {"source": "cdp", "rem_sysname": "0:c:29-a-b-c", "rem_port": "Gi0/1"}})
+# §4.1 (0.26, D84): 12 hex digits without separators, case ignored, are a MAC in the fields of "Applies to" (corpus F9: the port id of the ciena-sds as 12 hex digits)
+cases["row"] += [
+    {"in": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"rem_port_type": "macAddress", "rem_port": "00:1a:2b:3c:4d:5e", "rem_sysname": "a"}},
+    {"in": {"rem_port_type": "macAddress", "rem_port": "00AABBCCDDEE", "rem_sysname": "a"}, "out": {"rem_port_type": "macAddress", "rem_port": "00:aa:bb:cc:dd:ee", "rem_sysname": "a"}},
+    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "001A2B3C4D5E", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "00:1a:2b:3c:4d:5e", "rem_sysname": "a"}},
+    {"in": {"loc_chassis_type": "macAddress", "loc_chassis": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"loc_chassis_type": "macAddress", "loc_chassis": "00:1a:2b:3c:4d:5e", "rem_sysname": "a"}},
+    {"in": {"mac": "001a2b3c4d5e", "name": "p1"}, "out": {"mac": "00:1a:2b:3c:4d:5e", "name": "p1"}},
+    # a placeholder in this form is a valid value, never an identity (the placeholder group checks the rest)
+    {"in": {"mac": "000000000000", "name": "p1"}, "out": {"mac": "00:00:00:00:00:00", "name": "p1"}},
+    {"in": {"loc_chassis_type": "macAddress", "loc_chassis": "ffffffffffff", "rem_sysname": "a"}, "out": {"loc_chassis_type": "macAddress", "rem_sysname": "a"}},
+    # not a MAC: another subtype, no subtype, another length stay text, left alone (no invalid row)
+    {"in": {"rem_port_type": "interfaceName", "rem_port": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"rem_port_type": "interfaceName", "rem_port": "001a2b3c4d5e", "rem_sysname": "a"}},
+    {"in": {"rem_port": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"rem_port": "001a2b3c4d5e", "rem_sysname": "a"}},
+    {"in": {"rem_chassis": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"rem_chassis": "001a2b3c4d5e", "rem_sysname": "a"}},
+    {"in": {"loc_chassis": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"loc_chassis": "001a2b3c4d5e", "rem_sysname": "a"}},
+    {"in": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5", "rem_sysname": "a"}, "out": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5", "rem_sysname": "a"}},
+    {"in": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5e6", "rem_sysname": "a"}, "out": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5e6", "rem_sysname": "a"}},
+    {"in": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5g", "rem_sysname": "a"}, "out": {"rem_port_type": "macAddress", "rem_port": "001a2b3c4d5g", "rem_sysname": "a"}},
+    {"in": {"rem_chassis_type": "local", "rem_chassis": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"rem_chassis_type": "local", "rem_chassis": "001a2b3c4d5e", "rem_sysname": "a"}},
+]
 cases["local_port"] = [
     lp("row with if_index is the local port, nothing is looked up", P3, {"if_index": 2, "loc_port_num": 9}, 2),
     lp("no PORTS rows at all", [], {"loc_port_num": 1}, None, "no_ports"),

@@ -266,7 +266,17 @@ class CTopologyAddress {
 	 *
 	 * @return string[]|null
 	 */
-	public static function macOctets(string $value): ?array {
+	/**
+	 * The octets of a MAC text in one of the forms of normalization §4.1: 6 hex pairs with `:` or `-`, groups of 1 or 2 digits with `:` (net-snmp), or the Cisco dotted form. With
+	 * $bare (0.26, D84) also 12 hex digits without separators (`001a2b3c4d5e`, case ignored). The bare form is read only where the field is known to be a MAC (a chassis id or a port id
+	 * of the subtype macAddress, ifPhysAddress, {#IFMAC}, {#MAC}): in a field without a type it can be a serial number, so it is not MAC-shaped (the default).
+	 *
+	 * @return array|null  the groups as written, or null when the text is not a MAC form
+	 */
+	public static function macOctets(string $value, bool $bare = false): ?array {
+		if ($bare && preg_match('/^[0-9a-f]{12}$/i', $value) === 1) {
+			return str_split($value, 2);
+		}
 		if (preg_match('/^(?:[0-9a-f]{1,2}(?::[0-9a-f]{1,2})+|[0-9a-f]{2}(?:-[0-9a-f]{2})+)$/i', $value) === 1) {
 			return preg_split('/[:-]/', $value);
 		}

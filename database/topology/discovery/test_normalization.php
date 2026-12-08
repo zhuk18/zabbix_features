@@ -78,7 +78,7 @@ define('TOPOLOGY_INGEST_TEST_HOOK', function (array $ingest) {
 					$got = $fn($in['mac'], $in['ports']);
 					break;
 				case 'placeholder':
-					[$got_row, $problem] = $fn(['loc_chassis' => $in, 'mac' => $in, 'rem_chassis' => $in, 'rem_chassis_type' => 'macAddress', 'rem_sysname' => 'x']);
+					[$got_row, $problem] = $fn(['loc_chassis' => $in, 'loc_chassis_type' => 'macAddress', 'mac' => $in, 'rem_chassis' => $in, 'rem_chassis_type' => 'macAddress', 'rem_sysname' => 'x']);      // 0.26: the 12 bare digits are a MAC only with the type
 					$is = $ingest['is_placeholder_mac'];
 					$normal = $case['out'];
 					$ok = $normal === null

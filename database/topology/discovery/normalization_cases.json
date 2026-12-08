@@ -1075,6 +1075,14 @@
    "out": "00:00:00:00:00:00"
   },
   {
+   "in": "000000000000",
+   "out": "00:00:00:00:00:00"
+  },
+  {
+   "in": "000000000000",
+   "out": "00:00:00:00:00:00"
+  },
+  {
    "in": "00-00-00-00-00-00",
    "out": "00:00:00:00:00:00"
   },
@@ -1100,6 +1108,14 @@
   },
   {
    "in": "FF:FF:FF:FF:FF:FF",
+   "out": "ff:ff:ff:ff:ff:ff"
+  },
+  {
+   "in": "ffffffffffff",
+   "out": "ff:ff:ff:ff:ff:ff"
+  },
+  {
+   "in": "FFFFFFFFFFFF",
    "out": "ff:ff:ff:ff:ff:ff"
   },
   {
@@ -1389,6 +1405,175 @@
     "source": "cdp",
     "rem_sysname": "0:c:29-a-b-c",
     "rem_port": "Gi0/1"
+   }
+  },
+  {
+   "in": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port_type": "macAddress",
+    "rem_port": "00:1a:2b:3c:4d:5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_port_type": "macAddress",
+    "rem_port": "00AABBCCDDEE",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port_type": "macAddress",
+    "rem_port": "00:aa:bb:cc:dd:ee",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_chassis_type": "macAddress",
+    "rem_chassis": "001A2B3C4D5E",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_chassis_type": "macAddress",
+    "rem_chassis": "00:1a:2b:3c:4d:5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "loc_chassis_type": "macAddress",
+    "loc_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "loc_chassis_type": "macAddress",
+    "loc_chassis": "00:1a:2b:3c:4d:5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "mac": "001a2b3c4d5e",
+    "name": "p1"
+   },
+   "out": {
+    "mac": "00:1a:2b:3c:4d:5e",
+    "name": "p1"
+   }
+  },
+  {
+   "in": {
+    "mac": "000000000000",
+    "name": "p1"
+   },
+   "out": {
+    "mac": "00:00:00:00:00:00",
+    "name": "p1"
+   }
+  },
+  {
+   "in": {
+    "loc_chassis_type": "macAddress",
+    "loc_chassis": "ffffffffffff",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "loc_chassis_type": "macAddress",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_port_type": "interfaceName",
+    "rem_port": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port_type": "interfaceName",
+    "rem_port": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_port": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "loc_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "loc_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5e6",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5e6",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5g",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_port_type": "macAddress",
+    "rem_port": "001a2b3c4d5g",
+    "rem_sysname": "a"
+   }
+  },
+  {
+   "in": {
+    "rem_chassis_type": "local",
+    "rem_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
+   },
+   "out": {
+    "rem_chassis_type": "local",
+    "rem_chassis": "001a2b3c4d5e",
+    "rem_sysname": "a"
    }
   }
  ],
