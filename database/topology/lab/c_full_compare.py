@@ -174,14 +174,19 @@ def fingerprint():
         }
     for device_id, held in keys.items():
         result['keys'][label(device_id)] = held
-    cur.execute('SELECT id,type,src_id,dst_id,attrs FROM topo_edges ORDER BY id')
-    for edge_id, etype, src, dst, attrs in cur.fetchall():
-        a = loads(attrs) or {}
-        result['edges'][f'{etype}|{label(src)}|{label(dst)}'] = a
     edge_label = {}
     cur.execute('SELECT id,type,src_id,dst_id FROM topo_edges')
     for edge_id, etype, src, dst in cur.fetchall():
         edge_label[edge_id] = f'{etype}|{label(src)}|{label(dst)}'
+    cur.execute('SELECT id,type,src_id,dst_id,attrs FROM topo_edges ORDER BY id')
+    for edge_id, etype, src, dst, attrs in cur.fetchall():
+        a = loads(attrs) or {}
+        # the cause of a supersede (2.159, server/013): the link that took the port as its natural key, the run as "a run" (the run_id of each executor differs)
+        if 'superseded_by' in a:
+            a['superseded_by'] = edge_label.get(a['superseded_by'], f"?{a['superseded_by']}")
+        if 'superseded_run' in a:
+            a['superseded_run'] = 'run'
+        result['edges'][f'{etype}|{label(src)}|{label(dst)}'] = a
     cur2 = conn.cursor()
     cur2.execute('SELECT itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen FROM topo_observations')
     for row in cur2.fetchall():

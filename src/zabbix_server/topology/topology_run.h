@@ -68,6 +68,7 @@ typedef struct
 	zbx_jv_t	*decisions;		/* the decision state of IngestDecisions (module-private shape, owned by topology_decisions.c) */
 
 	int		full_run;		/* !zabbix_host_filter */
+	char		run_id[33];		/* PHP $run->run_id: the run row's run_id (the cause of a link this run supersedes, 2.159); empty in a test */
 
 	/* ids of topo_nodes and topo_edges are taken from the `ids` table in blocks (zbx_topology_next_id) */
 	zbx_uint64_t	id_next[2], id_left[2];
@@ -225,6 +226,9 @@ typedef struct
 	zbx_uint64_t	created_by;
 }
 zbx_topology_dismissed_t;
+
+/* CTopologyReplacement::carry: superseded_at and its cause from `from` into `to` (a link that changes form) */
+void		zbx_topology_replacement_carry(const zbx_jv_t *from, zbx_jv_t *to);
 
 void		zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_ptr_t *out);
 

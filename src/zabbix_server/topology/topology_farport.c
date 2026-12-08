@@ -900,8 +900,7 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 			if (pseudo_side > last_seen)
 				last_seen = pseudo_side;
 			zbx_jv_set(new_attrs, "last_seen", zbx_jv_int(last_seen));
-			if (!zbx_jv_is_null(zbx_jv_get(attrs, "superseded_at")))
-				zbx_jv_set(new_attrs, "superseded_at", zbx_jv_clone(zbx_jv_get(attrs, "superseded_at")));
+			zbx_topology_replacement_carry(attrs, new_attrs);	/* superseded_at and its cause (2.159) */
 
 			if (SUCCEED != zbx_topology_store_validate_edge(run, "device_link", other, device_id, new_attrs,
 					&error))

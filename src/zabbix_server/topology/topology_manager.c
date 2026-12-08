@@ -1045,6 +1045,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	model_tick.last_heartbeat = &last_heartbeat;
 	zbx_topology_run_init(&run, work_db, (int)time(NULL), topology_manager_model_tick, &model_tick);
 	run.full_run = 1;
+	zbx_strlcpy(run.run_id, owner, sizeof(run.run_id));	/* the run row has left(owner, 32) as run_id */
 	if (SUCCEED == status)
 	{
 		int	load_status = zbx_topology_model_load(work_db, topology_manager_model_tick, &model_tick, &model);

@@ -291,6 +291,7 @@ typedef struct
 {
 	zbx_jv_t	*jv;
 	zbx_uint64_t	itemid;
+	zbx_uint64_t	hostid;
 	zbx_int64_t	clock;
 	const char	*source;
 	const char	*local_port_ref;
@@ -401,6 +402,7 @@ typedef struct
 	smap_t				lower_of;	/* key => i = link id, p = claim key (owned) */
 	smap_t				superseded;	/* key => i = T */
 	smap_t				superseded_by;	/* key => p = zbx_vector_ptr_t * of claim keys (borrowed) */
+	smap_t				cause;		/* link key => i = host id of the reporter (0 none), p = key of the claim that took the port (borrowed, NULL none); 2.159 */
 	smap_t				after;		/* key => i = id */
 	smap_t				confirming;	/* key => p = vector of candidate indexes */
 	pmap_t				shadowing_manual;
@@ -408,6 +410,7 @@ typedef struct
 
 	zbx_vector_uint64_t		ports_differ_ids;
 	zbx_vector_ptr_t		ports_differ_hints;	/* borrowed from rl->hints */
+	const char			*run_id;	/* run->run_id: the cause of a supersede (2.159) */
 }
 tl_t;
 
@@ -457,6 +460,7 @@ static void	tl_jv_free(void *p)
 
 static void	tl_init(tl_t *t, zbx_topology_run_t *run, int full_run)
 {
+	t->run_id = run->run_id;
 	memset(t, 0, sizeof(*t));
 	t->run = run;
 	t->db = run->db;
@@ -478,6 +482,7 @@ static void	tl_init(tl_t *t, zbx_topology_run_t *run, int full_run)
 	smap_create(&t->lower_of, zbx_ptr_free);
 	smap_create(&t->superseded, NULL);
 	smap_create(&t->superseded_by, tl_vecptr_free);
+	smap_create(&t->cause, NULL);
 	smap_create(&t->after, NULL);
 	smap_create(&t->confirming, tl_vec_free);
 	pmap_create(&t->shadowing_manual, NULL);
@@ -515,6 +520,7 @@ static void	tl_clear(tl_t *t)
 	smap_clear(&t->lower_of);
 	smap_clear(&t->superseded);
 	smap_clear(&t->superseded_by);
+	smap_clear(&t->cause);
 	smap_clear(&t->after);
 	smap_clear(&t->confirming);
 	pmap_clear(&t->shadowing_manual);
@@ -1145,8 +1151,7 @@ static int	tl_refine(tl_t *t, const tl_claim_t *claim)
 		zbx_jv_set(nw, "last_seen_dst", zbx_jv_int(side_new_dst));
 	zbx_jv_set(nw, "last_seen", zbx_jv_int(tl_max(tl_max(side_new_src, side_new_dst),
 			zbx_jv_get_int(attrs, "last_seen", 0))));
-	if (zbx_jv_has(attrs, "superseded_at"))
-		zbx_jv_set(nw, "superseded_at", zbx_jv_clone(zbx_jv_get(attrs, "superseded_at")));
+	zbx_topology_replacement_carry(attrs, nw);	/* superseded_at and its cause (2.159) */
 
 	if (0 != existing_id)
 	{
@@ -1342,7 +1347,44 @@ static int	tl_legacy_cmp(tl_t *t, zbx_uint64_t x, zbx_uint64_t y)
 	return x < y ? -1 : (x > y ? 1 : 0);
 }
 
-static int	tl_supersede_legacy(tl_t *t, tl_link_t *l, zbx_int64_t at)
+/* CTopologyReplacement (2.159): the cause that a supersede writes next to superseded_at, and that a revival clears with it */
+static const char	*tl_repl_fields[] = {"superseded_by", "superseded_run", "superseded_reporter", "superseded_user", NULL};
+
+/* CTopologyReplacement::clear */
+static void	tl_repl_clear(zbx_jv_t *attrs)
+{
+	zbx_jv_del(attrs, "superseded_at");
+	for (int i = 0; NULL != tl_repl_fields[i]; i++)
+		zbx_jv_del(attrs, tl_repl_fields[i]);
+}
+
+/* CTopologyReplacement::supersede: by 0, run NULL/"" and reporter 0 are not written */
+static void	tl_repl_supersede(zbx_jv_t *attrs, zbx_int64_t at, zbx_uint64_t by, const char *run, zbx_uint64_t reporter)
+{
+	tl_repl_clear(attrs);
+	zbx_jv_set(attrs, "superseded_at", zbx_jv_int(at));
+	if (0 != by)
+		zbx_jv_set(attrs, "superseded_by", zbx_jv_int((zbx_int64_t)by));
+	if (NULL != run && '\0' != *run)
+		zbx_jv_set(attrs, "superseded_run", zbx_jv_str(run));
+	if (0 != reporter)
+		zbx_jv_set(attrs, "superseded_reporter", zbx_jv_int((zbx_int64_t)reporter));
+}
+
+/* CTopologyReplacement::carry */
+void	zbx_topology_replacement_carry(const zbx_jv_t *from, zbx_jv_t *to)
+{
+	if (zbx_jv_has(from, "superseded_at"))
+		zbx_jv_set(to, "superseded_at", zbx_jv_clone(zbx_jv_get(from, "superseded_at")));
+	for (int i = 0; NULL != tl_repl_fields[i]; i++)
+	{
+		if (zbx_jv_has(from, tl_repl_fields[i]))
+			zbx_jv_set(to, tl_repl_fields[i], zbx_jv_clone(zbx_jv_get(from, tl_repl_fields[i])));
+	}
+}
+
+/* by: the link that keeps the port (the kept discovered link, or the manual link); the run is this run, no reporter */
+static int	tl_supersede_legacy(tl_t *t, tl_link_t *l, zbx_int64_t at, zbx_uint64_t by)
 {
 	zbx_jv_t	*attrs;
 	int		ret;
@@ -1350,7 +1392,7 @@ static int	tl_supersede_legacy(tl_t *t, tl_link_t *l, zbx_int64_t at)
 	if (NULL != smap_get(&t->frozen, l->key))
 		return SUCCEED;
 	attrs = tl_edge_attrs(t, l->id);
-	zbx_jv_set(attrs, "superseded_at", zbx_jv_int(at));
+	tl_repl_supersede(attrs, at, by, t->run_id, 0);
 	ret = tl_set_attrs(t, l->id, attrs);
 	zbx_jv_free(attrs);
 	if (SUCCEED != ret)
@@ -1417,6 +1459,7 @@ static int	tl_resolve_classify(tl_resolve_t *ctx)
 
 		c->jv = jv;
 		c->itemid = (zbx_uint64_t)zbx_jv_get_int(jv, "itemid", 0);
+		c->hostid = (zbx_uint64_t)zbx_jv_get_int(jv, "hostid", 0);
 		c->clock = zbx_jv_get_int(jv, "clock", 0);
 		c->source = zbx_jv_get_str(jv, "source", "");
 		c->local_port_ref = zbx_jv_get_str(jv, "local_port_ref", "");
@@ -1688,6 +1731,7 @@ static int	tl_resolve_legacy(tl_resolve_t *ctx)
 			for (int pi = 0; pi < ctx->ports.values_num; pi++)
 			{
 				zbx_vector_uint64_t	*bp = pmap_vec_get(&ctx->t.by_port, ctx->ports.values[pi]), active;
+				zbx_uint64_t		manual = 0;
 
 				TL_TICK();
 				if (NULL == bp)
@@ -1695,15 +1739,14 @@ static int	tl_resolve_legacy(tl_resolve_t *ctx)
 				zbx_vector_uint64_create(&active);
 				if (0 == pass)
 				{
-					int	has_manual = 0;
-
-					for (int k = 0; k < bp->values_num; k++)
+					for (int k = 0; k < bp->values_num && 0 == manual; k++)
 					{
 						tl_link_t	*l = tl_link_get(&ctx->t, bp->values[k]);
 
-						has_manual = has_manual || (NULL != l && 0 != l->manual);
+						if (NULL != l && 0 != l->manual)
+							manual = l->id;	/* the first manual link of the port (2.159) */
 					}
-					if (0 == has_manual)
+					if (0 == manual)
 					{
 						zbx_vector_uint64_destroy(&active);
 						continue;
@@ -1724,7 +1767,7 @@ static int	tl_resolve_legacy(tl_resolve_t *ctx)
 						sent_t		*rs = smap_get(&ctx->t.rules, l->key);
 
 						if (SUCCEED != tl_supersede_legacy(&ctx->t, l, tl_max(l->seen,
-								NULL == rs ? 0 : rs->i)))
+								NULL == rs ? 0 : rs->i), manual))
 						{
 							zbx_vector_uint64_destroy(&active);
 							return 0;
@@ -1752,7 +1795,7 @@ static int	tl_resolve_legacy(tl_resolve_t *ctx)
 						sent_t		*rs = smap_get(&ctx->t.rules, l->key);
 
 						if (SUCCEED != tl_supersede_legacy(&ctx->t, l, tl_max(l->seen,
-								NULL == rs ? 0 : rs->i)))
+								NULL == rs ? 0 : rs->i), active.values[0]))
 						{
 							zbx_vector_uint64_destroy(&active);
 							return 0;
@@ -1912,6 +1955,14 @@ static int	tl_resolve_candidates(tl_resolve_t *ctx)
 }
 
 /* 4a. the same cable at two precisions */
+/* $note_newest: the newest clock of the rows on a port, and the reporter of the newest one (the smallest host id at an equal clock) */
+static void	tl_note_newest(const tl_cand_t *c, zbx_int64_t *newest, zbx_uint64_t *newest_host)
+{
+	if (c->clock > *newest || (c->clock == *newest && (0 == *newest_host || c->hostid < *newest_host)))
+		*newest_host = c->hostid;
+	*newest = tl_max(*newest, c->clock);
+}
+
 static int	tl_resolve_claims(tl_resolve_t *ctx)
 {
 	int			full_run = ctx->full_run;
@@ -2078,6 +2129,7 @@ static int	tl_resolve_claims(tl_resolve_t *ctx)
 		tl_link_t		*link = NULL;
 		int			active = 0, shows_link = 0;
 		zbx_int64_t		newest = 0;
+		zbx_uint64_t		newest_host = 0;
 
 		TL_TICK();
 		bp = pmap_vec_get(&ctx->t.by_port, port);
@@ -2113,14 +2165,14 @@ static int	tl_resolve_claims(tl_resolve_t *ctx)
 			zbx_jv_inc(ctx->t.summary, "ports_ambiguous", 1);
 		}
 		for (int k = 0; NULL != limit_rows && k < limit_rows->values_num; k++)
-			newest = tl_max(newest, ctx->t.cands[limit_rows->values[k]].clock);
+			tl_note_newest(&ctx->t.cands[limit_rows->values[k]], &newest, &newest_host);
 		for (int k = 0; k < indexes->values_num; k++)
 		{
 			int		i = (int)indexes->values[k];
 			tl_claim_t	*cl;
 
 			tl_res_set(&ctx->t, i, "ambiguous", 0);
-			newest = tl_max(newest, ctx->t.cands[i].clock);
+			tl_note_newest(&ctx->t.cands[i], &newest, &newest_host);
 			if (NULL != (cl = tl_claim_live(&ctx->t, ctx->t.cands[i].ekey)))
 			{
 				for (int q = 0; q < cl->indexes.values_num; q++)
@@ -2133,7 +2185,15 @@ static int	tl_resolve_claims(tl_resolve_t *ctx)
 			int	created;
 			sent_t	*se = smap_put(&ctx->t.superseded, link->key, &created);
 
-			se->i = 1 == created ? newest : tl_min(se->i, newest);
+			if (1 == created || newest < se->i)
+			{
+				/* the earliest contradiction wins; the first one of an equal clock stays (2.159) */
+				sent_t	*ce = smap_put(&ctx->t.cause, link->key, NULL);
+
+				se->i = newest;
+				ce->i = (zbx_int64_t)newest_host;
+				ce->p = NULL;
+			}
 		}
 	}
 
@@ -2225,6 +2285,22 @@ static int	tl_resolve_winners(tl_resolve_t *ctx)
 				int		created;
 				sent_t		*se = smap_put(&ctx->t.superseded, b->key, &created), *sb;
 
+				if (1 == created || cl->T < se->i)
+				{
+					/* 2.159: the claim that gives T took the port; the reporter of its newest row */
+					zbx_uint64_t	reporter = 0;
+					sent_t		*ce = smap_put(&ctx->t.cause, b->key, NULL);
+
+					for (int q = 0; q < cl->indexes.values_num; q++)
+					{
+						const tl_cand_t	*cc = &ctx->t.cands[cl->indexes.values[q]];
+
+						if (cc->clock == cl->T && (0 == reporter || cc->hostid < reporter))
+							reporter = cc->hostid;
+					}
+					ce->i = (zbx_int64_t)reporter;
+					ce->p = cl->key;
+				}
 				se->i = 1 == created ? cl->T : tl_min(se->i, cl->T);
 				sb = smap_put(&ctx->t.superseded_by, b->key, &created);
 				if (1 == created)
@@ -2281,7 +2357,7 @@ static int	tl_resolve_write(tl_resolve_t *ctx)
 			zbx_jv_t	*attrs = tl_edge_attrs(&ctx->t, id);
 			int		r;
 
-			zbx_jv_del(attrs, "superseded_at");
+			tl_repl_clear(attrs);	/* the cause goes with superseded_at (2.159) */
 			r = tl_set_attrs(&ctx->t, id, attrs);
 			zbx_jv_free(attrs);
 			if (SUCCEED != r)
@@ -2311,8 +2387,12 @@ static int	tl_resolve_write(tl_resolve_t *ctx)
 
 		if (NULL == lk)		/* PHP would fail on the missing id: a device_link refined away meanwhile */
 			continue;
+		const sent_t	*ce = smap_get(&ctx->t.cause, e->key);
+		const sent_t	*bc = NULL == ce || NULL == ce->p ? NULL : smap_get(&ctx->t.after, (const char *)ce->p);
+
 		attrs = tl_edge_attrs(&ctx->t, (zbx_uint64_t)lk->i);
-		zbx_jv_set(attrs, "superseded_at", zbx_jv_int(e->i));
+		tl_repl_supersede(attrs, e->i, NULL == bc ? 0 : (zbx_uint64_t)bc->i, ctx->t.run_id,
+				NULL == ce ? 0 : (zbx_uint64_t)ce->i);
 		r = tl_set_attrs(&ctx->t, (zbx_uint64_t)lk->i, attrs);
 		zbx_jv_free(attrs);
 		if (SUCCEED != r)
