@@ -135,7 +135,7 @@ ZBX_PTR_VECTOR_DECL(lld_row_ptr, zbx_lld_row_t*)
 void	lld_row_free(zbx_lld_row_t *lld_row);
 
 void	zbx_topology_run_request(const char *reason);
-int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error);
+int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *value, char **error);
 void	zbx_topology_run_read(void);
 /* the result of the collection kept with a snapshot (topology-1-model.md 2.156 section 5.4; LLD spec 2.25 sections 3.3, 4.3) */
 typedef struct

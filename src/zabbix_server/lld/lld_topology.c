@@ -572,12 +572,15 @@ out:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: the value of the internal item zabbix[topology,<mode>]            *
+ * Purpose: the value of the internal item zabbix[topology,<mode>,<outcome>]  *
  *                                                                            *
- * Parameters: mode  - [IN] request_wait (default, empty), status, lastrun,   *
- *                          executor_lastaccess, devices_created,             *
- *                          links_superseded                                  *
- *             value - [OUT] the value                                        *
+ * Parameters: mode    - [IN] request_wait (default, empty), status, lastrun, *
+ *                            executor_lastaccess, devices_created,           *
+ *                            links_superseded, links_created,                *
+ *                            reporters_skipped, observations, stopped        *
+ *             outcome - [IN] an outcome of model 7.2, only with the mode     *
+ *                            observations (D88); empty: all observations     *
+ *             value   - [OUT] the value                                      *
  *             error - [OUT] the message when the item is not supported       *
  *                                                                            *
  * Comments: Model 2.160 section 6.1 "Internal item" (D55, D59, D60): read    *
@@ -589,19 +592,43 @@ out:
  *           s) is an error, as the run summary of the frontend says.         *
  *                                                                            *
  ******************************************************************************/
-int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
+int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *value, char **error)
 {
 #define ZBX_TOPO_RUN_LOCK_TIMEOUT	120
 	zbx_dc_topology_run_t	run;
-	int			now = (int)time(NULL);
+	int			now = (int)time(NULL), outcome_index = ZBX_DC_TOPO_OUTCOMES_NUM;
 
 	if ('\0' != *mode && 0 != strcmp(mode, "request_wait") && 0 != strcmp(mode, "status") &&
 			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
 			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded") &&
-			0 != strcmp(mode, "stopped"))
+			0 != strcmp(mode, "links_created") && 0 != strcmp(mode, "reporters_skipped") &&
+			0 != strcmp(mode, "observations") && 0 != strcmp(mode, "stopped"))
 	{
 		*error = zbx_strdup(NULL, "Invalid second parameter.");
 		return FAIL;
+	}
+
+	/* D88: the third parameter is an outcome of model 7.2 and is accepted only with the mode observations; empty is all observations */
+	if ('\0' != *outcome)
+	{
+		if (0 != strcmp(mode, "observations"))
+		{
+			*error = zbx_strdup(NULL, "Invalid third parameter: the outcome is accepted only with the mode \"observations\".");
+			return FAIL;
+		}
+
+		for (outcome_index = 0; outcome_index < ZBX_DC_TOPO_OUTCOMES_NUM; outcome_index++)
+		{
+			if (0 == strcmp(outcome, topo_outcomes[outcome_index]))
+				break;
+		}
+
+		if (ZBX_DC_TOPO_OUTCOMES_NUM == outcome_index)
+		{
+			*error = zbx_dsprintf(NULL, "Invalid third parameter: unknown outcome \"%s\" (one of: applied, device_only, conflict,"
+					" ambiguous, local_port_unresolved, old_snapshot, port_limit, shadowed).", outcome);
+			return FAIL;
+		}
 	}
 
 	zbx_dc_topology_run_get(&run);
@@ -637,6 +664,24 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 		*value = run.devices_created;
 	else if (0 == strcmp(mode, "stopped"))
 		*value = 0 == run.automatic_runs_stopped ? 0 : 1;
+	else if (0 == strcmp(mode, "links_created"))
+		*value = run.links_created;
+	else if (0 == strcmp(mode, "reporters_skipped"))
+		*value = run.reporters_skipped;
+	else if (0 == strcmp(mode, "observations"))
+	{
+		if (ZBX_DC_TOPO_OUTCOMES_NUM != outcome_index)
+		{
+			*value = run.observations[outcome_index];
+		}
+		else
+		{
+			*value = 0;
+
+			for (int i = 0; i < ZBX_DC_TOPO_OUTCOMES_NUM; i++)
+				*value += run.observations[i];
+		}
+	}
 	else
 		*value = run.links_superseded;
 #undef ZBX_TOPO_RUN_LOCK_TIMEOUT
