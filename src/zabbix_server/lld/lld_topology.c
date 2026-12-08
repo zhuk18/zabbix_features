@@ -428,6 +428,42 @@ static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, con
 	return value;
 }
 
+/* the outcomes of an observation (model section 7.2) in the order of zbx_dc_topology_run_t.observations[]; fdb_not_used is release 3 and not counted */
+static const char	*topo_outcomes[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
+		"local_port_unresolved", "old_snapshot", "port_limit", "shadowed"};
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: the sum of the numbers of an object of the run summary            *
+ *                                                                            *
+ * Parameters: jp   - [IN] the summary (JSON object)                          *
+ *             name - [IN] the key of the object: reporters_skipped           *
+ *                                                                            *
+ * Return value: the sum of its numbers (the reasons of the skipped           *
+ *               reporters); 0 when the key is not there, or the value is an  *
+ *               empty list ([], the form of an empty map in PHP)             *
+ *                                                                            *
+ ******************************************************************************/
+static zbx_uint64_t	topology_summary_sum(const struct zbx_json_parse *jp, const char *name)
+{
+	struct zbx_json_parse	jp_map;
+	const char		*p = NULL;
+	char			key[MAX_STRING_LEN], buf[MAX_ID_LEN + 1];
+	zbx_uint64_t		sum = 0, value;
+	zbx_json_type_t		type;
+
+	if (SUCCEED != zbx_json_brackets_by_name(jp, name, &jp_map))
+		return 0;
+
+	while (NULL != (p = zbx_json_pair_next(&jp_map, p, key, sizeof(key))))
+	{
+		if (NULL != zbx_json_decodevalue(p, buf, sizeof(buf), &type) && SUCCEED == zbx_is_uint64(buf, &value))
+			sum += value;
+	}
+
+	return sum;
+}
+
 /******************************************************************************
  *                                                                            *
  * Purpose: reads the run row into the copy of the configuration cache        *
@@ -439,10 +475,12 @@ static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, con
  *           summary is read only when a run has ended done since the last    *
  *           read (status done with another run_id): devices_created and      *
  *           links_superseded of the last run that ended done (2.159; Dima,   *
- *           answer 2 of report 176), 0 before the first. A run that failed   *
- *           does not change them (a failed stage is rolled back), nor does a *
- *           run that works (its row has no summary); lastrun is still the    *
- *           end of any run.                                                  *
+ *           answer 2 of report 176), and (0.5, D88) links_created, the sum   *
+ *           of reporters_skipped and the observations per outcome; 0 before  *
+ *           the first run, 0 for a key that the summary lacks. A run that    *
+ *           failed does not change them (a failed stage is rolled back), nor *
+ *           does a run that works (its row has no summary); lastrun is still *
+ *           the end of any run.                                              *
  *                                                                            *
  ******************************************************************************/
 void	zbx_topology_run_read(void)
@@ -494,6 +532,9 @@ void	zbx_topology_run_read(void)
 		zbx_strlcpy(run.run_id, row[5], sizeof(run.run_id));
 		run.devices_created = 0;
 		run.links_superseded = 0;
+		run.links_created = 0;
+		run.reporters_skipped = 0;
+		memset(run.observations, 0, sizeof(run.observations));
 
 		/* the run that ended: its summary, read once */
 		if (NULL != (summary_result = zbx_db_select("select summary from topo_run where id=1")))
@@ -504,8 +545,19 @@ void	zbx_topology_run_read(void)
 					SUCCEED != zbx_db_is_null(summary_row[0]) &&
 					SUCCEED == zbx_json_open(summary_row[0], &jp))
 			{
+				struct zbx_json_parse	jp_obs;
+
 				run.devices_created = topology_summary_number(&jp, "devices_created");
 				run.links_superseded = topology_summary_number(&jp, "links_superseded");
+				run.links_created = topology_summary_number(&jp, "links_created");
+				run.reporters_skipped = topology_summary_sum(&jp, "reporters_skipped");
+
+				/* the observations of the run per outcome (model 7.2); an outcome that the summary lacks is 0 */
+				if (SUCCEED == zbx_json_brackets_by_name(&jp, "observations", &jp_obs))
+				{
+					for (int i = 0; i < ZBX_DC_TOPO_OUTCOMES_NUM; i++)
+						run.observations[i] = topology_summary_number(&jp_obs, topo_outcomes[i]);
+				}
 			}
 
 			zbx_db_free_result(summary_result);

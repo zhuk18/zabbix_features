@@ -105,7 +105,8 @@ try:
         print('=== the counters of the last run that ended (2.159) ===')
         def run_row(status, run_id, summary):
             sqlx("update topo_run set status = '%s', heartbeat = unix_timestamp(), run_id = '%s', summary = %s where id = 1" % (status, run_id, 'NULL' if summary is None else "'%s'" % json.dumps(summary)))
-        run_row('done', 'lab176a', {'devices_created': 7, 'links_superseded': 3, 'links_created': 9})
+        # task 181 (D88): the summary also has the numbers of the new modes (links_created, reporters_skipped as a map by reason, the observations per outcome): the old modes give what they gave
+        run_row('done', 'lab176a', {'devices_created': 7, 'links_superseded': 3, 'links_created': 9, 'reporters_skipped': {'error': 1}, 'observations': {'applied': 40, 'conflict': 2}})
         r1, r2 = last(items['devices_created'], want='7'), last(items['links_superseded'], want='3')
         check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'a run that ended done: devices_created 7, links_superseded 3 from its summary', [r1, r2])
         run_row('running', 'lab176b', None)
@@ -113,7 +114,7 @@ try:
         time.sleep(12)
         r1, r2 = last(items['devices_created']), last(items['links_superseded'])
         check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'while the next run works (no summary in the row): the numbers of the run before stay', [r1, r2])
-        run_row('error', 'lab176b', {'devices_created': 1, 'links_superseded': 0})
+        run_row('error', 'lab176b', {'devices_created': 1, 'links_superseded': 0, 'links_created': 5, 'reporters_skipped': {'error': 9}, 'observations': {'applied': 1}})
         r = last(items['status'], want='3')
         time.sleep(12)
         r1, r2 = last(items['devices_created']), last(items['links_superseded'])
