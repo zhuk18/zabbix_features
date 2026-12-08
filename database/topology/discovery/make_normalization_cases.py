@@ -269,6 +269,9 @@ cases["row"] += [
     {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "001A2B3C4D5E", "rem_sysname": "a"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "00:1a:2b:3c:4d:5e", "rem_sysname": "a"}},
     {"in": {"loc_chassis_type": "macAddress", "loc_chassis": "001a2b3c4d5e", "rem_sysname": "a"}, "out": {"loc_chassis_type": "macAddress", "loc_chassis": "00:1a:2b:3c:4d:5e", "rem_sysname": "a"}},
     {"in": {"mac": "001a2b3c4d5e", "name": "p1"}, "out": {"mac": "00:1a:2b:3c:4d:5e", "name": "p1"}},
+    # the 4 rows of the corpus (F9, ciena-sds): the port id of the subtype macAddress as 12 hex digits as the device sends it
+    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "609C9F7FA480", "rem_port_type": "macAddress", "rem_port": "609C9F7FA496", "rem_sysname": "CC"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "60:9c:9f:7f:a4:80", "rem_port_type": "macAddress", "rem_port": "60:9c:9f:7f:a4:96", "rem_sysname": "CC"}},
+    {"in": {"rem_chassis_type": "macAddress", "rem_chassis": "CC4E24991C00", "rem_port_type": "macAddress", "rem_port": "CC4E24991C09", "rem_sysname": "MLXe-Lanc"}, "out": {"rem_chassis_type": "macAddress", "rem_chassis": "cc:4e:24:99:1c:00", "rem_port_type": "macAddress", "rem_port": "cc:4e:24:99:1c:09", "rem_sysname": "MLXe-Lanc"}},
     # a placeholder in this form is a valid value, never an identity (the placeholder group checks the rest)
     {"in": {"mac": "000000000000", "name": "p1"}, "out": {"mac": "00:00:00:00:00:00", "name": "p1"}},
     {"in": {"loc_chassis_type": "macAddress", "loc_chassis": "ffffffffffff", "rem_sysname": "a"}, "out": {"loc_chassis_type": "macAddress", "rem_sysname": "a"}},

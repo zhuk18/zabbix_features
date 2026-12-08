@@ -1467,6 +1467,38 @@
   },
   {
    "in": {
+    "rem_chassis_type": "macAddress",
+    "rem_chassis": "609C9F7FA480",
+    "rem_port_type": "macAddress",
+    "rem_port": "609C9F7FA496",
+    "rem_sysname": "CC"
+   },
+   "out": {
+    "rem_chassis_type": "macAddress",
+    "rem_chassis": "60:9c:9f:7f:a4:80",
+    "rem_port_type": "macAddress",
+    "rem_port": "60:9c:9f:7f:a4:96",
+    "rem_sysname": "CC"
+   }
+  },
+  {
+   "in": {
+    "rem_chassis_type": "macAddress",
+    "rem_chassis": "CC4E24991C00",
+    "rem_port_type": "macAddress",
+    "rem_port": "CC4E24991C09",
+    "rem_sysname": "MLXe-Lanc"
+   },
+   "out": {
+    "rem_chassis_type": "macAddress",
+    "rem_chassis": "cc:4e:24:99:1c:00",
+    "rem_port_type": "macAddress",
+    "rem_port": "cc:4e:24:99:1c:09",
+    "rem_sysname": "MLXe-Lanc"
+   }
+  },
+  {
+   "in": {
     "mac": "000000000000",
     "name": "p1"
    },

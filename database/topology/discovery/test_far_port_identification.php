@@ -216,6 +216,11 @@ foreach ([
 	'macAddress = the MAC of one Port: port-level to that Port' => [['rem_port' => $MAC1, 'rem_port_type' => 'macAddress'], ['physical_link', 'Gi0/1', null]],
 	'macAddress = the MAC of two Ports is no port MAC identity (normalization §4.8), so no port and no description: device_link, port_unmatched' => [['rem_port' => $MAC2, 'rem_port_type' => 'macAddress'], ['device_link', null, 'port_unmatched']],
 	'macAddress = the MAC of two Ports, the description names Gi0/3: port-level to Gi0/3' => [['rem_port' => $MAC2, 'rem_port_type' => 'macAddress', 'rem_port_desc' => 'Gi0/3'], ['physical_link', 'Gi0/3', null]],
+	// 0.26 (D84, task 180; corpus F9, ciena-sds): the port id of the subtype macAddress as 12 hex digits without separators is the MAC of the Port, in any case
+	'macAddress as 12 bare hex digits = the MAC of one Port: port-level to that Port' => [['rem_port' => str_replace(':', '', $MAC1), 'rem_port_type' => 'macAddress'], ['physical_link', 'Gi0/1', null]],
+	'macAddress as 12 bare hex digits in upper case: the same Port' => [['rem_port' => strtoupper(str_replace(':', '', $MAC1)), 'rem_port_type' => 'macAddress'], ['physical_link', 'Gi0/1', null]],
+	'macAddress as 12 bare hex digits = the MAC of two Ports, the description names Gi0/3: port-level to Gi0/3' => [['rem_port' => str_replace(':', '', $MAC2), 'rem_port_type' => 'macAddress', 'rem_port_desc' => 'Gi0/3'], ['physical_link', 'Gi0/3', null]],
+	'the same 12 digits under the subtype interfaceName are a name, not a MAC: no Port, device_link' => [['rem_port' => str_replace(':', '', $MAC1), 'rem_port_type' => 'interfaceName'], ['device_link', null, 'port_unmatched']],
 	'local "10" = the ifIndex of Gi0/1: port-level' => [['rem_port' => '10', 'rem_port_type' => 'local'], ['physical_link', 'Gi0/1', null]],
 	'local "1": no Port of ifIndex 1, no name "1": device_link, port_unmatched (no phantom port)' => [['rem_port' => '1', 'rem_port_type' => 'local'], ['device_link', null, 'port_unmatched']],
 	'no subtype: the name' => [['rem_port' => 'Gi0/2'], ['physical_link', 'Gi0/2', null]],
