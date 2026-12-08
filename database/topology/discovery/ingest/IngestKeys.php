@@ -54,6 +54,11 @@ class IngestKeys {
 		if ($value === null || $value === '') {
 			return null;
 		}
+		// 0.26 (D84): 12 hex digits without separators are a MAC with the subtype macAddress (the row is normalized before; this is the value as received, old data, other callers); without a subtype
+		// they are not MAC-shaped (model §6.7.0 2.63): they can be a serial number, and a global MAC key would join different devices
+		if ($type === 'macAddress' && preg_match('/^[0-9a-f]{12}$/i', $value) === 1) {
+			$value = implode(':', str_split(strtolower($value), 2));
+		}
 		if (in_array($type, [null, '', 'macAddress'], true) && $mac_like($value)) {
 			return $is_placeholder_mac($value) ? null : 'chassis:mac:'.strtolower($value);      // a placeholder MAC gives no chassis key (normalization §4.2)
 		}

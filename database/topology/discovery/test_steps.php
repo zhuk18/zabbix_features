@@ -112,6 +112,16 @@ check($row === null && $problem !== null, 'a macAddress PORT id of 4 octets stil
 $run = new_run($pdo);
 check($run->keys->chassisKey('08:66:11:df', 'macAddress', 'server') === null && $run->keys->chassisKey('not a mac', 'macAddress', 'server') === 'chassis:macAddress:server:not a mac' && $run->keys->chassisKey('aa:bb:cc:00:00:01', 'macAddress', 'server') === 'chassis:mac:aa:bb:cc:00:00:01', 'chassisKey: a macAddress value that is not a MAC gives no key, a MAC does');
 
+// 0.26 (D84; model §6.7.0 2.63): 12 hex digits without separators are a MAC when the field has the subtype macAddress (a key of kind MAC), and are not MAC-shaped without a subtype (no key: it can be a serial number)
+[$row] = TopologyNormalize::row(['rem_chassis_type' => 'macAddress', 'rem_chassis' => '001A2B3C4D5E', 'rem_sysname' => 'x']);
+check(($row['rem_chassis'] ?? null) === '00:1a:2b:3c:4d:5e' && $run->keys->chassisKey($row['rem_chassis'], $row['rem_chassis_type'], 'server') === 'chassis:mac:00:1a:2b:3c:4d:5e', 'subtype macAddress, 001A2B3C4D5E: chassis:mac:00:1a:2b:3c:4d:5e', $row);
+[$row] = TopologyNormalize::row(['rem_chassis' => '001A2B3C4D5E', 'rem_sysname' => 'x']);
+check(($row['rem_chassis'] ?? null) === '001A2B3C4D5E' && $run->keys->chassisKey($row['rem_chassis'], null, 'server') === null, 'no subtype name, 001A2B3C4D5E: not MAC-shaped, no key', $row);
+check($run->keys->chassisKey('001a2b3c4d5e', 'macAddress', 'server') === 'chassis:mac:00:1a:2b:3c:4d:5e' && $run->keys->chassisKey('001a2b3c4d5e', null, 'server') === null && $run->keys->chassisKey('001a2b3c4d5e', '', 'server') === null,
+	'chassisKey called with the raw value: the subtype macAddress gives the key of kind MAC, no subtype and an empty one give none');
+check($run->keys->chassisKey('000000000000', 'macAddress', 'server') === null && $run->keys->chassisKey('FFFFFFFFFFFF', 'macAddress', 'server') === null, 'chassisKey: a placeholder in this form gives no key (normalization §4.2)');
+check($run->keys->chassisKey('001a2b3c4d5e', 'local', 'server') === 'chassis:local:server:001a2b3c4d5e' && $run->keys->chassisKey('001a2b3c4d5e', 'interfaceName', 'server') === null, 'chassisKey: the same text under another subtype is not a MAC (local: the scoped key; interfaceName: no key)');
+
 // 066: a CDP device id in the net-snmp MAC form is a hardware ID: the chassis key of kind MAC; a placeholder in that form is no value (0.15 4.9 step 1, task 074)
 $run = new_run($pdo);
 [$row] = TopologyNormalize::row(['source' => 'cdp', 'rem_sysname' => '0:c:29:a:b:c', 'rem_port' => 'Gi0/1']);
