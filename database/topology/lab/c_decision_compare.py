@@ -16,7 +16,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
 import c_full_compare as cf
+import topology_json as tj  # the SQL conditions on JSON attrs (model §18)
 
 TABLES = ['topo_nodes', 'topo_identity_keys', 'topo_edges', 'topo_observations', 'topo_run_input', 'topo_decision']
 
@@ -75,8 +77,8 @@ def devices_plain(limit=12):
 
 
 def free_ports(device_id, n=2):
-    return [r[0] for r in q("SELECT p.id FROM topo_nodes p WHERE p.type='port' AND p.device_id=%s AND NOT JSON_EXTRACT(p.attrs,'$.pseudo')"
-                            " AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id=p.id OR e.dst_id=p.id) ORDER BY p.id LIMIT %d" % (device_id, n))]
+    return [r[0] for r in q(("SELECT p.id FROM topo_nodes p WHERE p.type='port' AND p.device_id=%s AND NOT COALESCE(" + tj.is_true('p.attrs', '$.pseudo') + ", 0)"
+                             " AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id=p.id OR e.dst_id=p.id) ORDER BY p.id LIMIT %d") % (device_id, n))]
 
 
 def case_merge():
@@ -97,7 +99,7 @@ def case_associate():
 
 def free_port_pairs():
     """Free (no edge) physical ports, one per device, in id order: [(device_id, port_id)]."""
-    rows = q("SELECT p.device_id, MIN(p.id) FROM topo_nodes p WHERE p.type='port' AND NOT COALESCE(JSON_EXTRACT(p.attrs,'$.pseudo'),0)"
+    rows = q("SELECT p.device_id, MIN(p.id) FROM topo_nodes p WHERE p.type='port' AND NOT COALESCE(" + tj.is_true('p.attrs', '$.pseudo') + ", 0)"
              " AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id=p.id OR e.dst_id=p.id) GROUP BY p.device_id ORDER BY p.device_id")
     return [(r[0], r[1]) for r in rows]
 
