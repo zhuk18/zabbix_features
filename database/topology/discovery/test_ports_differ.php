@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/json_compare.inc.php';      // task 182: JSON from a column is compared without the order of its keys (MySQL 8.4 returns its own order)
+
 /**
  * test_ports_differ.php — task 125 part 3, topology-1-model.md 2.104 §4.3, §8.5 (FR-A 5.12 R-14.3, RC-17): the LLDP and the CDP rows of one local port name different remote ports of the same far Device.
  * (a) no link on the port: one device_link with far_port_reason `lldp_cdp_ports_differ` and both ports in the hint; (b) an active port-level link: it keeps its port and gets attrs.ports_differ; (c) the two
@@ -156,7 +158,7 @@ check($r['code'] === 0 || $r['code'] === 3, 'ingest runs', $r['err']);
 $l = links($pdo);
 check(count($l) === 1 && $l[0]['type'] === 'device_link', 'one device_link, no port-level link', $l);
 check(($l[0]['attrs']['far_port_reason'] ?? null) === 'lldp_cdp_ports_differ', 'the reason is lldp_cdp_ports_differ', $l[0]['attrs']);
-check(($l[0]['attrs']['far_port_hint'] ?? null) === ['lldp' => 'Gi0/1', 'cdp' => 'Gi0/2'], 'the hint has both ports', $l[0]['attrs']);
+check(json_same($l[0]['attrs']['far_port_hint'] ?? null, ['lldp' => 'Gi0/1', 'cdp' => 'Gi0/2']), 'the hint has both ports', $l[0]['attrs']);
 check(($r['summary']['links_ports_differ'] ?? -1) === 1, 'links_ports_differ = 1 in the run summary', $r['summary']['links_ports_differ'] ?? null);
 check(outcomes($pdo) === ['applied', 'applied'], 'both observations are applied (one link)', outcomes($pdo));
 $edge = $l[0]['id'];
@@ -175,7 +177,7 @@ rules($pdo, $NOW + 120, 'Gi0/1', 'Gi0/2');
 $r = run_ingest($dsn, $user, $password);
 $l = links($pdo);
 check(count($l) === 1 && $l[0]['type'] === 'physical_link' && $l[0]['id'] === $edge && $l[0]['a'] === 'Gi0/1' && $l[0]['b'] === 'Gi0/1', 'the link stays R:Gi0/1 - D:Gi0/1, no new link', $l);
-check(($l[0]['attrs']['ports_differ'] ?? null) === ['lldp' => 'Gi0/1', 'cdp' => 'Gi0/2'], 'attrs.ports_differ has both ports', $l[0]['attrs']);
+check(json_same($l[0]['attrs']['ports_differ'] ?? null, ['lldp' => 'Gi0/1', 'cdp' => 'Gi0/2']), 'attrs.ports_differ has both ports', $l[0]['attrs']);
 check(outcomes($pdo) === ['applied', 'applied'], 'both observations are applied: the link is confirmed (no conflict)', outcomes($pdo));
 check(($r['summary']['links_ports_differ'] ?? -1) === 1, 'links_ports_differ = 1', $r['summary']['links_ports_differ'] ?? null);
 check(!scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE precision_lower = 1"), 'no observation says "lower": the link is confirmed at port level by the source that names its port');
@@ -184,7 +186,7 @@ echo "== the CDP names the port of the link, the LLDP another one (the other way
 rules($pdo, $NOW + 180, 'Gi0/3', 'Gi0/1');
 $r = run_ingest($dsn, $user, $password);
 $l = links($pdo);
-check(count($l) === 1 && $l[0]['id'] === $edge && ($l[0]['attrs']['ports_differ'] ?? null) === ['lldp' => 'Gi0/3', 'cdp' => 'Gi0/1'], 'the link stays and the mark follows the latest rows', $l);
+check(count($l) === 1 && $l[0]['id'] === $edge && json_same($l[0]['attrs']['ports_differ'] ?? null, ['lldp' => 'Gi0/3', 'cdp' => 'Gi0/1']), 'the link stays and the mark follows the latest rows', $l);
 
 echo "== (c) the two agree again: the mark is removed ==\n";
 rules($pdo, $NOW + 240, 'Gi0/1', 'Gi0/1');

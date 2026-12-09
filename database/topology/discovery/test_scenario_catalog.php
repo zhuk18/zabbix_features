@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/json_compare.inc.php';      // task 182: JSON from a column is compared without the order of its keys (MySQL 8.4 returns its own order)
+
 require_once __DIR__.'/../topology_json.inc.php';      // task 178 (D64 item 3): the JSON conditions of the helper queries by the rule of task 133 (MySQL 8.4)
 
 /**
@@ -887,8 +889,8 @@ c('I-10', 'Правило', function () {
 	$cand = static fn (int $id): array => json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_nodes WHERE id=?', [$id]), true)['duplicate_candidates'] ?? [];
 	$chassis_change = static fn (array $list): array => array_values(array_filter($list, static fn (array $e): bool => $e['reason'] === 'reporter_chassis_change'));
 	ex($by_chassis(mac(1)) === $s && $c !== null && $c !== $s, 'the reporter\'s Device S keeps the stored chassis X; the neighbors made Device C for Y (3 Devices)');
-	ex($chassis_change($cand($s)) === [['device_id' => $c, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => mac(5)]]
-		&& $chassis_change($cand($c)) === [['device_id' => $s, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => mac(5)]], 'candidate reporter_chassis_change on S and on C');
+	ex(json_same($chassis_change($cand($s)), [['device_id' => $c, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => mac(5)]])
+		&& json_same($chassis_change($cand($c)), [['device_id' => $s, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => mac(5)]]), 'candidate reporter_chassis_change on S and on C');
 	ex(count($cand($s)) === 1, 'no same_address between S and C: both have a MAC chassis (2.48), though R\'s SNMP address 10.0.0.1 is the address N advertises for C');
 	h_note('operator merge: keep S, remove C');
 	CTopologyPrototype::mergeDevices((string) $s, (string) $c, 'Admin');

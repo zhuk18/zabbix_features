@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/json_compare.inc.php';      // task 182: JSON from a column is compared without the order of its keys (MySQL 8.4 returns its own order)
+
 /**
  * test_topology_model.php — tests of the PHP side of topology-1-model.md (device-level links): neighbor expansion
  * (CTopologyPrototype::getNeighbors / getLinkedDeviceName) and the three endpoints that create, remove and convert a
@@ -655,7 +657,7 @@ check($u['precision_lower'] === false && $p['precision_lower'] === true, 'precis
 check($p['last_seen'] === $now - 10 && $p['last_seen_port'] === $now - 500, 'last_seen and last_seen_port are the link\'s own');
 check($u['last_seen_port'] === $now && $u['far_port_reason'] === null && $u['far_port_hint'] === null,
 	'last_seen_port falls back to last_seen; a physical_link has no far_port_reason or hint');
-check($a['link_type'] === 'device_link' && $a['far_port_reason'] === 'port_unmatched' && $a['far_port_hint'] === ['kind' => 'port_id', 'value' => 'eth0'],
+check($a['link_type'] === 'device_link' && $a['far_port_reason'] === 'port_unmatched' && json_same($a['far_port_hint'], ['kind' => 'port_id', 'value' => 'eth0']),
 	'a device_link neighbor carries far_port_reason and the hint');
 check(array_key_exists('superseded_at', $u) && $u['superseded_at'] === null, 'superseded_at is present (null while active)');
 CTopologyPrototype::keepManual((string) $M, (string) $Pd, 'Admin');

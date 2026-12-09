@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/json_compare.inc.php';      // task 182: JSON from a column is compared without the order of its keys (MySQL 8.4 returns its own order)
+
 /**
  * test_manual_link_busy_port.php — topology-1-model.md "Manual links" (creation and "Manual wins"): linkPorts() and
  * linkPortToDevice() reject a port that already has an active MANUAL link; an active discovered link on the port is
@@ -338,7 +340,7 @@ $old = link_between($pdo, $b['P'], $b['printer_port']);
 $new = link_between($pdo, $b['P'], $b['ups']['port']);
 check(!is_active($old) && $old['superseded_at'] >= $t0 && $old['superseded_at'] <= time(), 'the discovered link has superseded_at = now');
 $cause = array_intersect_key($old, array_flip(CTopologyReplacement::FIELDS));
-check($cause === ['superseded_by' => $new['id'], 'superseded_user' => '7'],
+check(json_same($cause, ['superseded_by' => $new['id'], 'superseded_user' => '7']),
 	'its cause (§9.1, 2.159): superseded_by the manual link, superseded_user the operator (7); no run, no reporter ('.json_encode($cause).')');
 check($old['id'] === $b['discovered'] && $old['discovered_via'] === 'lldp', 'it is the same edge, still discovered, not deleted');
 check($new !== null && is_active($new) && $new['discovered_via'] === 'manual', 'the manual link is active');

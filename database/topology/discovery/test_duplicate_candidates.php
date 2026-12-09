@@ -3,6 +3,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__.'/json_compare.inc.php';      // task 182: JSON from a column is compared without the order of its keys (MySQL 8.4 returns its own order)
+
 /**
  * test_duplicate_candidates.php — topology-1-model.md §6.7.5 "Duplicate candidates and operator merge" and §6.4 step 1 (chassis change, RMA):
  * ingest lists possible duplicates in attrs.duplicate_candidates (same_address, same_name, reporter_key_shared, reporters_share_key, reporter_chassis_change)
@@ -317,7 +319,7 @@ $r = run_ingest($dsn, $user, $password);
 $want_a = [['device_id' => $B, 'reason' => 'same_address', 'key' => 'address', 'value' => $IP]];
 $want_b = [['device_id' => $A, 'reason' => 'same_address', 'key' => 'address', 'value' => $IP]];
 check(exists($pdo, $A) && exists($pdo, $B), 'both Devices stay (a neighbor row never merges)');
-check(candidates($pdo, $A) === $want_a && candidates($pdo, $B) === $want_b, 'the candidate same_address is on A (naming B) and on B (naming A), key address');
+check(json_same(candidates($pdo, $A), $want_a) && json_same(candidates($pdo, $B), $want_b), 'the candidate same_address is on A (naming B) and on B (naming A), key address');
 $fp = fingerprint($pdo);
 for ($i = 0; $i < 5; $i++) {
 	run_ingest($dsn, $user, $password);
@@ -325,14 +327,14 @@ for ($i = 0; $i < 5; $i++) {
 check(fingerprint($pdo) === $fp, '5 more runs keep the same candidates (nothing changes)');
 snapshot($pdo, 1002, 101, 2, CLOCK + 60, []);
 run_ingest($dsn, $user, $password, ['SwR']);
-check(candidates($pdo, $A) === $want_a, 'a partial run does not touch the list');
+check(json_same(candidates($pdo, $A), $want_a), 'a partial run does not touch the list');
 run_ingest($dsn, $user, $password);
 check(candidates($pdo, $A) === [] && candidates($pdo, $B) === [], 'a full run without the evidence removes the entry');
 
 echo "\n=== 2: 'Not the same device' and its revocation ===\n";
 snapshot($pdo, 1002, 101, 2, CLOCK + 70, $rows_ab);
 run_ingest($dsn, $user, $password);
-check(candidates($pdo, $A) === $want_a, 'the candidate is back');
+check(json_same(candidates($pdo, $A), $want_a), 'the candidate is back');
 CTopologyPrototype::dismissDuplicate((string) $A, (string) $B, 'Admin');
 $dismissed_a = dev_attrs($pdo, $A)['duplicate_dismissed'] ?? [];
 check(count($dismissed_a) === 1 && $dismissed_a[0]['device_id'] === $B && $dismissed_a[0]['by'] === 'Admin' && isset($dismissed_a[0]['at'])
@@ -345,7 +347,7 @@ check(candidates($pdo, $A) === [] && candidates($pdo, $B) === [], 'no candidate 
 check($before === [json_encode(dev_attrs($pdo, $A)['duplicate_dismissed']), json_encode(dev_attrs($pdo, $B)['duplicate_dismissed'])], 'ingest keeps duplicate_dismissed byte-identical');
 CTopologyPrototype::revokeDismissal((string) $A, (string) $B);
 run_ingest($dsn, $user, $password);
-check(candidates($pdo, $A) === $want_a && !isset(dev_attrs($pdo, $A)['duplicate_dismissed']), 'revoke: the candidate is listed again');
+check(json_same(candidates($pdo, $A), $want_a) && !isset(dev_attrs($pdo, $A)['duplicate_dismissed']), 'revoke: the candidate is listed again');
 
 // ============================================================================================================
 echo "\n=== 3: operator merge (keep A, remove B): ports, links, observations and shadow_ack move ===\n";
@@ -446,8 +448,8 @@ foreach (['101,102' => 'R first', '102,101' => 'S first'] as $order => $label) {
 	check(dev_attrs($pdo, $S)['chassis_id'] === $X && $C > 0 && $C !== $S, "{$label}: S is unchanged (chassis X), the neighbors made Device C for Y");
 	$on_s = candidates($pdo, $S);
 	$on_c = candidates($pdo, $C);
-	check($on_s === [['device_id' => $C, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]]
-		&& $on_c === [['device_id' => $S, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]], "{$label}: reporter_chassis_change on S and on C");
+	check(json_same($on_s, [['device_id' => $C, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]])
+		&& json_same($on_c, [['device_id' => $S, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]]), "{$label}: reporter_chassis_change on S and on C");
 	$states[$label] = [dev_count($pdo), array_map(static fn ($c) => $c['reason'], $on_s), array_map(static fn ($c) => $c['reason'], $on_c)];
 }
 check($states['R first'] === $states['S first'], 'both reporter orders give the same state');
@@ -479,7 +481,7 @@ run_ingest($dsn, $user, $password);
 snapshot($pdo, 2001, 102, 1, CLOCK + 100, [['if_index' => 1, 'name' => 'Gi0/1', 'loc_chassis' => $Y]]);
 run_ingest($dsn, $user, $password);
 $S = (int) device_id($pdo, $X);
-check(candidates($pdo, $S) === [['device_id' => null, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]], 'the candidate on S has no Device C');
+check(json_same(candidates($pdo, $S), [['device_id' => null, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]]), 'the candidate on S has no Device C');
 CTopologyPrototype::acceptChassis((string) $S, 'Admin');
 $k = dev_attrs($pdo, $S);
 check($k['chassis_id'] === $Y && $k['replaced_chassis'] === [$X], 'S has chassis Y, replaced_chassis [X]');
@@ -957,8 +959,8 @@ $B = device($pdo, $X, null, 'N-old');
 snapshot($pdo, 1002, 101, 2, CLOCK + 50, [nbr_row($R, 'N', $X, null)]);
 run_ingest($dsn, $user, $password);
 check(scalar($pdo, 'SELECT outcome FROM topo_observations WHERE itemid = 1002') === 'ambiguous', 'the claim of the shared chassis key stays ambiguous (as before)');
-check($key_shared($A) === [['device_id' => $B, 'reason' => 'key_shared', 'key' => $chassis_key, 'value' => $X]]
-	&& $key_shared($B) === [['device_id' => $A, 'reason' => 'key_shared', 'key' => $chassis_key, 'value' => $X]], 'both Devices have the candidate key_shared, key = the chassis key, value = the chassis as sent');
+check(json_same($key_shared($A), [['device_id' => $B, 'reason' => 'key_shared', 'key' => $chassis_key, 'value' => $X]])
+	&& json_same($key_shared($B), [['device_id' => $A, 'reason' => 'key_shared', 'key' => $chassis_key, 'value' => $X]]), 'both Devices have the candidate key_shared, key = the chassis key, value = the chassis as sent');
 $fp = fingerprint($pdo);
 for ($i = 0; $i < 3; $i++) {
 	run_ingest($dsn, $user, $password);
@@ -994,8 +996,8 @@ foreach ([$A, $B] as $id) {
 }
 snapshot($pdo, 1002, 101, 2, CLOCK + 50, [nbr_row($R, 'Core', null, null, 'Gi0/1', 'cdp')]);
 run_ingest($dsn, $user, $password);
-check($key_shared($A) === [['device_id' => $B, 'reason' => 'key_shared', 'key' => 'cdp:server:core', 'value' => 'Core']]
-	&& $key_shared($B) === [['device_id' => $A, 'reason' => 'key_shared', 'key' => 'cdp:server:core', 'value' => 'Core']], 'a shared cdp key: the candidate on both Devices, key = the cdp key, value = the device id');
+check(json_same($key_shared($A), [['device_id' => $B, 'reason' => 'key_shared', 'key' => 'cdp:server:core', 'value' => 'Core']])
+	&& json_same($key_shared($B), [['device_id' => $A, 'reason' => 'key_shared', 'key' => 'cdp:server:core', 'value' => 'Core']]), 'a shared cdp key: the candidate on both Devices, key = the cdp key, value = the device id');
 CTopologyPrototype::mergeDevices((string) $A, (string) $B, 'Admin');
 run_ingest($dsn, $user, $password);
 check($key_shared($A) === [], 'after a merge the candidate is gone');
@@ -1051,7 +1053,7 @@ check(fingerprint($pdo) === $fp, 'a second run changes nothing');
 // the reporter answers again with the same address: now the candidate is made (the control: the rows count when they are current)
 resnap($pdo, 1002, CLOCK + 60, [nbr_row($R, 'N', $X, $IP), nbr_row($R, 'N2', $LY, $IP)]);
 run_ingest($dsn, $user, $password);
-check(candidates($pdo, $A) === [['device_id' => $B, 'reason' => 'same_address', 'key' => 'address', 'value' => $IP]], 'control: the same rows of a current snapshot make the candidate');
+check(json_same(candidates($pdo, $A), [['device_id' => $B, 'reason' => 'same_address', 'key' => 'address', 'value' => $IP]]), 'control: the same rows of a current snapshot make the candidate');
 
 echo "\n=== old snapshot (2.128): an old observation is no input of the match of a keyless claim (§6.7.1) ===\n";
 $run_case = static function (bool $old) use ($pdo, $dsn, $user, $password, $R): array {
