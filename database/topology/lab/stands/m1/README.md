@@ -13,8 +13,8 @@ scope, and a core switch monitored by the server.
 
 **Step 1 is the behavior that release 2 changes.** Step 1 (`b2-clone-sa`: B2 advertises the chassis MAC of SA) records the release 1 rule: a MAC hardware ID is
 valid in all monitoring scopes (model §6.7.0), so the row of `SB:Gi0/3`, a reporter of tenant B, finds the Device of SA, a Device of tenant A: no new Device, the link
-to B2 is superseded, and a device link from `SB:Gi0/3` goes to the Device of SA. User B then sees the Device of SA with the name of SA's own data (access control
-spec §9 question 5). Release 2 changes the expected values of step 1, not the stand. Step 0 is the same in both releases.
+to B2 is superseded, and a device link from `SB:Gi0/3` goes to the Device of SA. User B then reads the Device of SA with the name and the addresses that SB heard from the clone (here `B2` and no address), not with SA's own values (access control
+spec §3.12 item 2, §9 question 5). Release 2 changes the expected values of step 1, not the stand. Step 0 is the same in both releases.
 
 ## Run
 
@@ -35,9 +35,10 @@ Stop the other stand first (`labsim down`), and the proxies when the scenario is
   port that the group reaches them on); the chassis subtype `networkAddress` and `mgmt_ip` of a device that is no host; `{proxy:NAME}` and `{pg:NAME}` in the expected
   keys of `device_keys`; `observation_count` without `edge` (the whole run).
 
-## Two points where the table of lab spec 2.45 differs from the result
+## What the table of lab spec 2.46 says, and the stand does
 
-- The key of A1 is `chassis:networkAddress:proxy:<id>:01:0a:00:00:01`, not `…:10.0.0.1`: a networkAddress is the address family octet and the address, written as
-  hex text (normalization spec §4.3, the table of subtypes). The scenario expects the hex text.
+- The key of A1 is `chassis:networkAddress:proxy:<id>:01:0a:00:00:01`: a networkAddress is the address family octet and the address, written as hex text (normalization spec
+  §4.3). The scenario expects the hex text.
 - The link from `SB:Gi0/3` to the Device of SA is a device link (`device_link`, `far_port_reason: port_unmatched`): B2 reports the port `eth0`, and SA has no such port.
   No pseudo port and no physical link are made.
+- User B reads the Device of SA with what SB heard (the `remote_attrs` of the observation of SB), `lab/m1_access_check.py` takes the expected name and address from there.

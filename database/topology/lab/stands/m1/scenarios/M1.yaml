@@ -12,7 +12,7 @@ steps:
       - device_count: {key: SB, equals: 1, represented_by: SB}
       - {link: [SA:Gi0/1, K:Gi0/1], state: active, type: physical_link}
       - {link: [SB:Gi0/1, K:Gi0/2], state: active, type: physical_link}
-      - device_count: {key: A1, equals: 1}                                 # two Devices for A1 and B1: the key of a networkAddress is per monitoring scope; its value is the family octet and the address as hex text (normalization §4: 01:0a:00:00:01 is 10.0.0.1; the M1 table of lab spec 2.45 writes 10.0.0.1)
+      - device_count: {key: A1, equals: 1}                                 # two Devices for A1 and B1: the key of a networkAddress is per monitoring scope; its value is the family octet and the address as hex text (normalization §4.3: 01:0a:00:00:01 is 10.0.0.1; lab spec 2.46 M1 step 0)
       - device_count: {key: B1, equals: 1}
       - device_keys: {device: A1, equals: ["chassis:networkAddress:proxy:{proxy:lab-proxy-a}:01:0a:00:00:01"]}
       - device_keys: {device: B1, equals: ["chassis:networkAddress:pg:{pg:lab-pg-b}:01:0a:00:00:01"]}

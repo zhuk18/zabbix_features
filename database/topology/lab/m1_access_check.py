@@ -2,8 +2,8 @@
 """Task 183 part 4 (lab spec 2.45 §9 M1; access control spec §3.2, §3.12, §8, §9 questions 5 and 6): what user A and user B read through the API on the stand m1, after step 0 and after step 1.
 Users: `lab-m1-a` reads the host group lab-tenant-a (SA), `lab-m1-b` reads lab-tenant-b (SB); nobody but a Super admin reads lab-core (K). Both are Admin users with an API token; the script makes them, runs
 `labsim show M1 --step 0` and `--step 1` (the stand stays up between the steps), reads topologydevice.get, topologylink.get and topologyport.get with each token and compares with the rules of the spec, as
-named in the first column of the table that it prints. The expected values of step 1 are those of lab spec 2.45 §9 M1 (release 1: B sees the Device of SA, with the name from SA's own data); a row that fails
-is a finding, not a value to adjust (task 183, rules).
+named in the first column of the table that it prints. The expected name and address of the Device of SA that B reads are what SB heard (access control spec §3.12 item 2; lab spec 2.46 M1 step 1), taken from the remote_attrs of SB's observation; a row that fails
+is a finding, not a value to adjust (tasks 183, 184).
 Needs ZBX_TOKEN (a Super admin), the two lab proxies running, the M1 stand provisioned (labsim --lab stands/m1/lab-m1.yaml provision M1), mysql as `zabbix`. Removes its users, user groups and tokens in a `finally`;
 the tokens and the passwords stay in memory. Exit code 1 when a row fails."""
 import json, os, subprocess, sys
@@ -126,11 +126,14 @@ def main():
         e1 = {'a': e0['a'],
               'b': {'devices': {'SB', 'K', 'B1', 'B2', 'SA'}, 'links': {(('K', 'SB'), 'active'), (('B1', 'SB'), 'active'), (('B2', 'SB'), 'superseded'), (('SA', 'SB'), 'active')}}}
         seen = check_step(1, users, every, e1)
-        # question 5: B reads the Device of SA with the name from SA's own data
+        # question 5 (0.27): B reads the Device of SA, with the name and the addresses that its own reporter heard
         b_sa = seen['b'][0].get('SA')
         sa_id = next((i for i, n in every.items() if n == 'SA'), None)
-        row(1, 'B reads the Device of SA with the name and the address from SA\'s own data (§9 question 5; lab spec M1 step 1)', '', 'name=%s mgmt_ip=%s' % ((b_sa or {}).get('name'), (b_sa or {}).get('mgmt_ip')),
-            'name=SA mgmt_ip=192.0.2.181', bool(b_sa) and b_sa['name'] == 'SA' and b_sa['mgmt_ip'] == '192.0.2.181')
+        # §3.12 item 2 (D91): B reads the name and the addresses that B's own reporter heard: the `remote_attrs` of the observation of SB with this Device (read as the Super admin from topo_observations)
+        heard = [json.loads(r[0]) for r in sql("select o.remote_attrs from topo_observations o join items i on i.itemid=o.itemid join hosts h on h.hostid=i.hostid where o.device_id=%s and h.host='SB'" % sa_id)]
+        want_name, want_ip = (heard[0].get('rem_sysname', ''), heard[0].get('rem_mgmt_ip', '')) if len(heard) == 1 else ('<%d observations of SB>' % len(heard), '')
+        row(1, 'B reads the Device of SA with the name and the address that SB heard (§3.12 item 2; lab spec 2.46 M1 step 1)', '', 'name=%s mgmt_ip=%s' % ((b_sa or {}).get('name'), (b_sa or {}).get('mgmt_ip')),
+            'name=%s mgmt_ip=%s (remote_attrs of SB)' % (want_name, want_ip), bool(b_sa) and len(heard) == 1 and b_sa['name'] == want_name and b_sa['mgmt_ip'] == want_ip)
         b_b2 = seen['b'][0].get('B2')
         row(1, 'B reads the Device of B2 (the cloned one) with what B\'s reporter heard of it (§3.12 item 2)', '', 'name=%s stale=%s' % ((b_b2 or {}).get('name'), (b_b2 or {}).get('stale')), 'a Device of B2 that B reads', bool(b_b2))
         reporters = sorted(r[0] for r in sql("select distinct h.host from topo_observations o join items i on i.itemid=o.itemid join hosts h on h.hostid=i.hostid where o.device_id=%s" % sa_id))
