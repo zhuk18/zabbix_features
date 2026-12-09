@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 178 level 2 (API spec 0.26 §6.1; access spec §2.4): topologydevice.acceptchassis as Admin A of the lab of task 165 (access_probe/setup.py: lab-a has read-write on tenant-a, read on core), on R1.
+"""Task 178 level 2 (API spec 0.26 §6.1; access spec §2.4): topologydevice.acceptchassis as Admin A of the lab of task 165 (access_probe/setup.py: lab143-a has read-write on tenant-a, read on core), on R1.
   1. a visible Device with no chassis change (its own switch SW16; the core switch SW12, read only): "This Device has no chassis change to accept.";
   2. a Device that A can't see, and an id that does not exist: the same permission error;
   3. a reporter with a chassis change (lab step: the candidate `reporter_chassis_change` written into the attrs of the Device of SW16, put back after): the rights decide first as before: A (read-write on
@@ -48,7 +48,7 @@ try:
     readable = set(state['hosts'][n] for n in S.A + S.CORE)
     hidden = next((d for d in ev if ev[d] and not ev[d] & readable), None)
     seen = {x['deviceid'] for x in api.call('topologydevice.get', {'output': ['deviceid']}, token=a)}
-    check(sw16 in seen and sw12 in seen and hidden is not None and hidden not in seen, 'lab-a sees SW16 (tenant-a) and SW12 (core), not Device %s (evidence only outside its groups)' % hidden, [sw16 in seen, sw12 in seen, hidden])
+    check(sw16 in seen and sw12 in seen and hidden is not None and hidden not in seen, 'lab143-a sees SW16 (tenant-a) and SW12 (core), not Device %s (evidence only outside its groups)' % hidden, [sw16 in seen, sw12 in seen, hidden])
 
     print('=== 1. a visible Device with no chassis change ===')
     for name, dev in (('SW16 (read-write)', sw16), ('SW12, the core (read only)', sw12)):

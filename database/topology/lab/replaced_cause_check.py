@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Task 176 part 2 (API spec 0.24 §4.3; access spec 0.24 §3.4, §3.11; model 2.159 §4.2; C-301, C-302): the cause of a replacement through topologylink.get, on R1, as the Super admin and as
-the users of the lab of task 165 (access_probe/setup.py: lab-a reads tenant-a and core, lab-b reads tenant-b and core, lab-s is a Super admin).
+the users of the lab of task 165 (access_probe/setup.py: lab143-a reads tenant-a and core, lab143-b reads tenant-b and core, lab143-s is a Super admin).
 
   1. C-301, the real cause: the run of R1 step 3 superseded the link of SW15 to the old NA12501003431. As the Super admin: superseded_by = the active link of SW15 that took the port (and
-     selectReplacedBy gives it), superseded_reporter = the host SW15, superseded_run = a run id, superseded_userid 0. As lab-a, who reads SW15 (core): the same.
+     selectReplacedBy gives it), superseded_reporter = the host SW15, superseded_run = a run id, superseded_userid 0. As lab143-a, who reads SW15 (core): the same.
   2. C-302, a part A can't see (lab step: the cause of that link is set by SQL to a link between two Devices of tenant-b and to the reporter SW20, a host of tenant-b; the tables are restored after):
-     lab-a gets superseded_by 0 and superseded_reporter 0, with superseded_at and the run as before (no placeholder); lab-b, who sees them, and the Super admin get the values.
+     lab143-a gets superseded_by 0 and superseded_reporter 0, with superseded_at and the run as before (no placeholder); lab143-b, who sees them, and the Super admin get the values.
   3. C-302, a manual link that took the port (model §9.1): the Super admin of ZBX_UI_USER makes a manual link through the page (topology.ports.link) from the port of SW16 that has a discovered link
-     to a free port of SW17 (both tenant-a); the discovered link is superseded with superseded_by = the manual link and the user. The Super admin and lab-s get superseded_userid = that user; lab-a,
-     an Admin who can't see that user (user.get), gets 0 (access §3.11); superseded_by is visible to lab-a (both ends visible).
+     to a free port of SW17 (both tenant-a); the discovered link is superseded with superseded_by = the manual link and the user. The Super admin and lab143-s get superseded_userid = that user; lab143-a,
+     an Admin who can't see that user (user.get), gets 0 (access §3.11); superseded_by is visible to lab143-a (both ends visible).
 The topology tables are dumped before and restored after each lab step (access_probe/writes.py). Needs R1 after `run R1 --reset` with the code of task 176, ZBX_TOKEN, ZBX_UI_USER, ZBX_UI_PASSWORD
 (a Super admin), mysql as the zabbix user. Exit code 1 when a check fails."""
 import json, os, subprocess, sys
@@ -72,19 +72,19 @@ try:
     check(active == '1', 'superseded_by is the active link that took the port', active)
     check(sa is not None and (sa.get('replacedby') or {}).get('linkid') == by, 'selectReplacedBy gives the link of superseded_by', sa)
     a = link(superseded, users['a']['token'])
-    check(a is not None and {k: a[k] for k in FIELDS} == {k: sa[k] for k in FIELDS}, 'lab-a (reads SW15 and NA12502000654 through core): the same cause', a)
+    check(a is not None and {k: a[k] for k in FIELDS} == {k: sa[k] for k in FIELDS}, 'lab143-a (reads SW15 and NA12502000654 through core): the same cause', a)
 
-    print('=== 2. C-302: a link and a reporter that lab-a can\'t see (lab step: the cause set by SQL) ===')
+    print('=== 2. C-302: a link and a reporter that lab143-a can\'t see (lab step: the cause set by SQL) ===')
     hidden = sql("select e.id from topo_edges e join topo_nodes s on s.id = e.src_id join topo_nodes t on t.id = e.dst_id join topo_nodes ds on ds.id = s.device_id join topo_nodes dt on dt.id = t.device_id "
                  "join topo_nodes hs on hs.id = ds.represented_by_node_id join topo_nodes ht on ht.id = dt.represented_by_node_id where e.type = 'physical_link' and " + W.tj.missing('e.attrs', '$.superseded_at') +
                  " and hs.host_ref in (%s) and ht.host_ref in (%s) limit 1" % (','.join(host_of(n) for n in S.B), ','.join(host_of(n) for n in S.B)))
-    check(len(hidden) == 1, 'R1 has a link between two Devices of tenant-b (hidden from lab-a)', hidden)
+    check(len(hidden) == 1, 'R1 has a link between two Devices of tenant-b (hidden from lab143-a)', hidden)
     subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_edges set attrs = json_set(attrs, '$.superseded_by', %s, '$.superseded_reporter', %s) where id = %s" % (hidden[0][0], sw20, superseded)], check=True)
     sa, a, b = link(superseded), link(superseded, users['a']['token']), link(superseded, users['b']['token'])
     check(sa['superseded_by'] == hidden[0][0] and sa['superseded_reporter'] == sw20, 'Super admin: superseded_by %s, superseded_reporter SW20 (%s)' % (hidden[0][0], sw20), sa)
     check(a is not None and a['superseded_by'] == '0' and a['superseded_reporter'] == '0' and a['superseded_at'] == sa['superseded_at'] and a['superseded_run'] == sa['superseded_run']
-          and a.get('replacedby') is None, 'lab-a: superseded_by 0 and superseded_reporter 0 (can\'t see them), superseded_at and the run as before, no replacedby', a)
-    check(b is not None and b['superseded_by'] == hidden[0][0] and b['superseded_reporter'] == sw20, 'lab-b (reads tenant-b): the link and the reporter', b)
+          and a.get('replacedby') is None, 'lab143-a: superseded_by 0 and superseded_reporter 0 (can\'t see them), superseded_at and the run as before, no replacedby', a)
+    check(b is not None and b['superseded_by'] == hidden[0][0] and b['superseded_reporter'] == sw20, 'lab143-b (reads tenant-b): the link and the reporter', b)
     W.restore(dump)
 
     print('=== 3. C-302: a manual link that took the port, and the user (access §3.11) ===')
@@ -102,8 +102,8 @@ try:
     sa, s, a = link(taken[0][0]), link(taken[0][0], users['s']['token']), link(taken[0][0], users['a']['token'])
     check(sa['superseded_at'] != '0' and sa['superseded_by'] == manual and sa['superseded_userid'] == admin_id and sa['superseded_run'] == '' and sa['superseded_reporter'] == '0',
           'Super admin: superseded_by the manual link, superseded_userid %s (%s), no run, no reporter' % (admin_id, os.environ['ZBX_UI_USER']), sa)
-    check(s is not None and s['superseded_userid'] == admin_id, 'lab-s (a Super admin): the user', s)
-    check(a is not None and a['superseded_by'] == manual and a['superseded_userid'] == '0', 'lab-a (an Admin who can\'t see that user): superseded_userid 0, the manual link (both ends visible)', a)
+    check(s is not None and s['superseded_userid'] == admin_id, 'lab143-s (a Super admin): the user', s)
+    check(a is not None and a['superseded_by'] == manual and a['superseded_userid'] == '0', 'lab143-a (an Admin who can\'t see that user): superseded_userid 0, the manual link (both ends visible)', a)
 finally:
     W.restore(dump)
     errors = S.teardown(state)
