@@ -19,7 +19,7 @@ only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv
 skip = sys.argv[sys.argv.index('--skip') + 1].split(',') if '--skip' in sys.argv else []
 os.makedirs(out, exist_ok=True)
 env = dict(os.environ, CF_SERVER_ROOT=os.environ.get('CF_SERVER_ROOT', os.path.abspath(os.path.join(HERE, '..', '..', '..'))),
-           TOPOLOGY_CORPUS=os.environ.get('TOPOLOGY_CORPUS', os.path.expanduser('~/work/topology-specs/corpus')))
+           TOPOLOGY_CORPUS=os.environ.get('TOPOLOGY_CORPUS', os.path.join(os.environ.get('TOPOLOGY_SPECS', '/media/sf_topology-specs'), 'corpus')))
 
 
 def sh(args, log, extra=None, timeout=7200):

@@ -19,7 +19,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
-CORPUS = os.environ.get("TOPOLOGY_CORPUS", "/media/sf_topology-specs/corpus")
+CORPUS = os.environ.get("TOPOLOGY_CORPUS", os.path.join(os.environ.get("TOPOLOGY_SPECS", "/media/sf_topology-specs"), "corpus"))
 
 # the OID roots of the "core" master walk[] of the template (template_topology_by_snmp.yaml, topology.walk.core)
 CORE_ROOTS = ["1.3.6.1.2.1.1.5", "1.3.6.1.2.1.2.2.1", "1.3.6.1.2.1.31.1.1.1.1", "1.3.6.1.2.1.31.1.1.1.15", "1.0.8802.1.1.2.1.3.2",

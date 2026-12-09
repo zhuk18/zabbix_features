@@ -642,7 +642,7 @@ define('TOPOLOGY_INGEST_TEST_HOOK', function (array $ingest) use ($step, $push, 
 	property('row.stable', 'stable: a normalized row normalizes to itself (§4.5)', $unstable_row, count($texts));
 
 	// the forms table: a long form and its short form give one key, with white space, upper case and leading zeros
-	$forms_file = getenv('TOPOLOGY_NORMALIZATION_FORMS') ?: '/media/sf_topology-specs/normalization/port-name-forms.tsv';
+	$forms_file = getenv('TOPOLOGY_NORMALIZATION_FORMS') ?: (getenv('TOPOLOGY_SPECS') ?: '/media/sf_topology-specs').'/normalization/port-name-forms.tsv';
 	$rows = [];
 	if (is_readable($forms_file)) {
 		foreach (file($forms_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $l) {

@@ -39,6 +39,33 @@ def connect(settings):
     return conn
 
 
+MIGRATION_DIR = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), '..', '..'))
+
+
+def apply_migrations(settings, log=print):
+    """server/014 part 3 (D89 item 3): `--reset` applies every database/topology/mysql_migrate_*.sql, in the order of their names, so a database that has not seen a merge gets the
+    columns and tables that the server reads (timer #1 of the server asks for `topo_run` columns every 5 s). The files are idempotent. They are run by the `mysql` client, which
+    reads the DELIMITER lines of the procedures. The same database guard as `connect`; a failing file stops the reset with its name and the client's message."""
+    import glob
+    import subprocess
+    if settings.get('database') != REQUIRED_DATABASE:
+        raise DatabaseGuard('refusing to start: database is %r, only %r is allowed' % (settings.get('database'), REQUIRED_DATABASE))
+    args = ['mysql', '-u' + settings.get('db_user', 'zabbix')]
+    args += ['-S', settings['db_socket']] if settings.get('db_socket') else ['-h', settings.get('db_host', 'localhost')]
+    args.append(REQUIRED_DATABASE)
+    env = dict(_os.environ)
+    if settings.get('db_password'):
+        env['MYSQL_PWD'] = settings['db_password']
+    files = sorted(glob.glob(_os.path.join(MIGRATION_DIR, 'mysql_migrate_*.sql')))
+    for path in files:
+        with open(path) as f:
+            r = subprocess.run(args, stdin=f, capture_output=True, text=True, env=env)
+        if r.returncode != 0:
+            raise LabError('migration %s failed: %s' % (_os.path.basename(path), (r.stderr or r.stdout).strip()))
+    log('reset: %d migrations applied' % len(files))
+    return len(files)
+
+
 def rows(conn, sql, args=()):
     cur = conn.cursor(dictionary=True)
     cur.execute(sql, args)

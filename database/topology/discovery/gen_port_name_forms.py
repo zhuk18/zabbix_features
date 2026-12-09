@@ -16,13 +16,13 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-SPEC = os.environ.get("TOPOLOGY_NORMALIZATION_FORMS", "/media/sf_topology-specs/normalization/port-name-forms.tsv")
+SPEC = os.environ.get("TOPOLOGY_NORMALIZATION_FORMS", os.path.join(os.environ.get("TOPOLOGY_SPECS", "/media/sf_topology-specs"), "normalization/port-name-forms.tsv"))
 FILES = {
     "php": os.path.join(HERE, "ingest", "TopologyNormalize.php"),
     "c": os.path.join(REPO, "src", "zabbix_server", "topology", "topology_normalize_tables.h"),
 }
 BEGIN, END = "BEGIN port-name-forms.tsv", "END port-name-forms.tsv"
-SPEC_NAMES = os.environ.get("TOPOLOGY_NORMALIZATION_NAMES", "/media/sf_topology-specs/normalization/default-names.tsv")
+SPEC_NAMES = os.environ.get("TOPOLOGY_NORMALIZATION_NAMES", os.path.join(os.environ.get("TOPOLOGY_SPECS", "/media/sf_topology-specs"), "normalization/default-names.tsv"))
 BEGIN_NAMES, END_NAMES = "BEGIN default-names.tsv", "END default-names.tsv"      # normalization §4.10 (task 074): the same file, the same marker pair, a second block
 
 

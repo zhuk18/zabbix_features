@@ -1,2 +1,3 @@
 Specs: /media/sf_topology-specs/specs/ (read only). Never edit specs from the code repo. Report the spec commit hash you worked from. Propose spec changes in your report, not in the files.
+A machine without that shared folder sets `TOPOLOGY_SPECS` to the root of its clone of topology-specs (for example `~/work/topology-specs`); `labsim` and the lab scripts (`labsim c1`, the corpus tools, `c_comparison_set.py`) read the corpus and the normalization tables from `$TOPOLOGY_SPECS`, default `/media/sf_topology-specs` (server/014 part 3). `TOPOLOGY_CORPUS` still overrides the corpus alone.
 Handoff: /media/sf_topology-handoff (tasks NNN-task.md, reports NNN-report.md; see README.md there).

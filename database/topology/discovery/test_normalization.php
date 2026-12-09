@@ -104,7 +104,7 @@ define('TOPOLOGY_INGEST_TEST_HOOK', function (array $ingest) {
 	}
 
 	echo "\n=== the code copy of port-name-forms.tsv ===\n";
-	$spec = getenv('TOPOLOGY_NORMALIZATION_FORMS') ?: '/media/sf_topology-specs/normalization/port-name-forms.tsv';
+	$spec = getenv('TOPOLOGY_NORMALIZATION_FORMS') ?: (getenv('TOPOLOGY_SPECS') ?: '/media/sf_topology-specs').'/normalization/port-name-forms.tsv';
 
 	if (is_readable($spec)) {
 		exec('python3 '.escapeshellarg(__DIR__.'/gen_port_name_forms.py').' --check --spec '.escapeshellarg($spec), $lines, $code);

@@ -29,4 +29,9 @@ CREATE TABLE IF NOT EXISTS topo_decision (
 ) ENGINE=InnoDB;
 
 -- 2.126 (task 139): norm_version is a constant of the code, 1 at the start. The records that task 129 wrote have 24 (the number of the normalization spec): they get 1. Idempotent.
-UPDATE topo_decision SET norm_version = 1 WHERE norm_version = 24;
+-- server/014 part 3: only while the column is there (mysql_migrate_norm_version.sql drops it), so the file runs again after that one (`labsim --reset` applies every migration in the order of the names).
+SET @topo_has_norm_version = (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'topo_decision' AND column_name = 'norm_version');
+SET @topo_sql = IF(@topo_has_norm_version > 0, 'UPDATE topo_decision SET norm_version = 1 WHERE norm_version = 24', 'DO 0');
+PREPARE topo_stmt FROM @topo_sql;
+EXECUTE topo_stmt;
+DEALLOCATE PREPARE topo_stmt;

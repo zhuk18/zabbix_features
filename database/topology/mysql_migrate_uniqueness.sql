@@ -27,6 +27,11 @@ BEGIN
 		ALTER TABLE topo_nodes ADD UNIQUE KEY topo_nodes_proxy_ref_uq (proxy_ref);
 	END IF;
 
+	-- server/014 part 3: the generated columns below are an old step. mysql_migrate_represented_by.sql and mysql_migrate_simplify_physical_link_uniqueness.sql replaced them with the plain key
+	-- topo_edges_src_dst_uq; a database that has it is done (adding the columns again fails on MySQL 8.4 and the next file would drop them again), so `labsim --reset` can run every file.
+	SELECT COUNT(*) INTO has_key FROM information_schema.statistics
+		WHERE table_schema = DATABASE() AND table_name = 'topo_edges' AND index_name = 'topo_edges_src_dst_uq';
+	IF has_key = 0 THEN
 	-- represented_by: at most one edge per src (Device) and at most one per dst (Host/Proxy).
 	SELECT COUNT(*) INTO has_col FROM information_schema.columns
 		WHERE table_schema = DATABASE() AND table_name = 'topo_edges' AND column_name = 'represented_by_src';
@@ -76,6 +81,7 @@ BEGIN
 		WHERE table_schema = DATABASE() AND table_name = 'topo_edges' AND index_name = 'topo_edges_physical_link_pair_uq';
 	IF has_key = 0 THEN
 		ALTER TABLE topo_edges ADD UNIQUE KEY topo_edges_physical_link_pair_uq (physical_link_src, physical_link_dst);
+	END IF;
 	END IF;
 END//
 
