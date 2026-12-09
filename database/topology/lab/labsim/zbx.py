@@ -74,6 +74,36 @@ def _check_interface_rule(api, templateid, name):
         raise LabError('the interface discovery rule of template %r has a topology type; the official interface templates have none (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
 
 
+def monitor_params(w, proxies, groups):
+    """The host.create / host.update fields of how a host is monitored (lab spec 2.45 §4.1): the server (monitored_by 0), a proxy (1) or a proxy group (2). `proxies` and `groups` map a name to its id."""
+    if w.get('proxy') and w.get('proxy_group'):
+        raise LabError('host %s: proxy and proxy_group are both set' % w['host'])
+    if w.get('proxy'):
+        if w['proxy'] not in proxies:
+            raise LabError('proxy %r does not exist' % w['proxy'])
+        return {'monitored_by': '1', 'proxyid': proxies[w['proxy']]}
+    if w.get('proxy_group'):
+        if w['proxy_group'] not in groups:
+            raise LabError('proxy group %r does not exist' % w['proxy_group'])
+        return {'monitored_by': '2', 'proxy_groupid': groups[w['proxy_group']]}
+    return {'monitored_by': '0'}
+
+
+def ensure_proxies(api, wanted, stand, log=print):
+    """A proxy or a proxy group that the lab file names and Zabbix does not have is created (lab spec 2.45 §7): an active proxy, a proxy group with the default failover. A proxy and a proxy group have no tags in the API, so the stand
+    is written in the description (`lab.managed=1 stand=<id>`). Returns the maps name -> id of the proxies and of the proxy groups."""
+    note = '%s=1 %s=%s' % (TAG, STAND_TAG, stand)
+    proxies = {p['name']: p['proxyid'] for p in api.call('proxy.get', {'output': ['proxyid', 'name']})}
+    groups = {g['name']: g['proxy_groupid'] for g in api.call('proxygroup.get', {'output': ['proxy_groupid', 'name']})}
+    for name in sorted({w['proxy'] for w in wanted.values() if w.get('proxy')} - set(proxies)):
+        proxies[name] = api.call('proxy.create', {'name': name, 'operating_mode': 0, 'description': note})['proxyids'][0]
+        log('  created proxy %s (%s)' % (name, proxies[name]))
+    for name in sorted({w['proxy_group'] for w in wanted.values() if w.get('proxy_group')} - set(groups)):
+        groups[name] = api.call('proxygroup.create', {'name': name, 'description': note})['proxy_groupids'][0]
+        log('  created proxy group %s (%s)' % (name, groups[name]))
+    return proxies, groups
+
+
 def provision(api, scenario, prune=False, log=print):
     lab = scenario.states[0]
     stand = getattr(lab, 'stand', 'lab')
@@ -95,10 +125,8 @@ def provision(api, scenario, prune=False, log=print):
         if not tmpl['template_interfaces']:
             raise LabError('template %r does not exist' % z['template_interfaces'])
         _check_interface_rule(api, tmpl['template_interfaces'], z['template_interfaces'])
-    proxies = {p['name']: p['proxyid'] for p in api.call('proxy.get', {'output': ['proxyid', 'name']})}
-
     existing = {h['host']: h for h in api.call('host.get', {
-        'filter': {'host': list(wanted)}, 'output': ['hostid', 'host', 'monitored_by', 'proxyid'], 'selectTags': 'extend',
+        'filter': {'host': list(wanted)}, 'output': ['hostid', 'host', 'monitored_by', 'proxyid', 'proxy_groupid'], 'selectTags': 'extend',
         'selectInterfaces': 'extend', 'selectParentTemplates': ['templateid']})}
 
     # lab 2.33 §7: the hosts that an earlier run of this scenario made are deleted with their items and made again (S12 failed on interface items left from an earlier run)
@@ -108,6 +136,8 @@ def provision(api, scenario, prune=False, log=print):
         api.call('host.delete', [existing[name]['hostid']])
         log('  deleted host %s (made by an earlier provision of %s)' % (name, scenario_id))
         del existing[name]
+
+    proxies, groups = ensure_proxies(api, wanted, stand, log)
 
     # Plan first, change after: nothing is touched before the adopted hosts are exported.
     plan = []
@@ -141,9 +171,7 @@ def provision(api, scenario, prune=False, log=print):
         tkey = 'template_lld' if w['transport'] == 'lld' else 'template_push'
         want_if = {'ip': w['ip'], 'port': str(w['port']), 'dns': '', 'useip': '1', 'main': '1', 'type': '2',
                    'details': snmp_details(w)}
-        proxy_params = {'monitored_by': '0'} if not w['proxy'] else {'monitored_by': '1', 'proxyid': proxies[w['proxy']]}
-        if w['proxy'] and w['proxy'] not in proxies:
-            raise LabError('proxy %r does not exist' % w['proxy'])
+        proxy_params = monitor_params(w, proxies, groups)
         if kind == 'create':
             r = api.call('host.create', dict({'host': w['host'], 'groups': [{'groupid': groupid}],
                                               'tags': with_stand([], stand, scenario_id),
@@ -164,7 +192,8 @@ def provision(api, scenario, prune=False, log=print):
             changes['templates'] = [{'templateid': t} for t in sorted(keep)]
             if other in linked:
                 changes['templates_clear'] = [{'templateid': other}]
-        if (h['monitored_by'], h.get('proxyid') or '0') != (proxy_params['monitored_by'], proxy_params.get('proxyid', '0')):
+        if (h['monitored_by'], h.get('proxyid') or '0', h.get('proxy_groupid') or '0') != \
+                (proxy_params['monitored_by'], proxy_params.get('proxyid', '0'), proxy_params.get('proxy_groupid', '0')):
             changes.update(proxy_params)
         main = next((i for i in h['interfaces'] if i['type'] == '2' and i['main'] == '1'), None)
         if main is None:

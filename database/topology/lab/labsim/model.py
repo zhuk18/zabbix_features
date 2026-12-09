@@ -75,6 +75,9 @@ class Lab:
         z.setdefault('monitored', False)
         z.setdefault('transport', 'lld')
         z.setdefault('proxy', None)
+        z.setdefault('proxy_group', None)
+        if z['proxy'] and z['proxy_group']:
+            raise LabError('device %s: proxy and proxy_group are both set; a host is monitored by a proxy or by a proxy group, not both (lab spec 2.45 §4.1)' % name)
         if 'chassis' not in d:
             raise LabError('device %s has no chassis' % name)
         if z['monitored'] and not d.get('ip'):

@@ -570,7 +570,8 @@ def hosts_json(scenario):
     out = []
     for name, d in sorted(lab.monitored().items()):
         out.append({'host': name, 'ip': d['ip'], 'port': lab.settings.get('snmp_port', 161), 'community': d['community'],
-                    'transport': d['zabbix']['transport'], 'proxy': d['zabbix']['proxy']})
+                    'transport': d['zabbix']['transport'], 'proxy': d['zabbix']['proxy'],
+                    'proxy_group': d['zabbix'].get('proxy_group')})
     return out
 
 
