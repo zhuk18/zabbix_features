@@ -60,12 +60,16 @@ def cleanup():
         api.try_call('proxy.delete', [p['proxyid']])
     for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('role.delete', [r['roleid']])
+    # the manual keys of the check's Devices, read before the Devices go (a merged-away Device's keys sit on the kept one)
+    own_keys = [r[0] for r in sql("select k.`key` from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab170%' and k.`key` like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab170%'")]
     if ids:
         sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (%s)' % (','.join(ids), ','.join(ids)))
         sqlx("delete from topo_nodes where type = 'port' and device_id in (%s)" % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
-    sqlx("delete from topo_decision where key_a like 'manual:%' or key_b like 'manual:%'")      # R1 has no manual Device: every such record is the check's
+    if own_keys:      # only the decisions on the manual keys of the check's own Devices (task 186 part 4); a manual decision of someone else stays
+        q = ','.join("'%s'" % k for k in own_keys)
+        sqlx('delete from topo_decision where key_a in (%s) or key_b in (%s)' % (q, q))
     sqlx("delete from topo_nodes where type = 'host' and host_ref not in (select hostid from hosts)")
 
 
@@ -94,6 +98,9 @@ def audit_ids(resource):
     return {r['auditid'] for r in api.call('auditlog.get', {'output': ['auditid'], 'filter': {'resourcetype': resource}})}
 
 
+FOREIGN = ('manual:lab170-foreign-a', 'manual:lab170-foreign-b')      # a manual decision that is not the check's: the clean-up must leave it (task 186 part 4)
+sqlx("delete from topo_decision where key_a = '%s'" % FOREIGN[0])
+sqlx("insert into topo_decision (kind, key_a, key_b, created_at, created_by) values ('merge', '%s', '%s', unix_timestamp(), 0)" % FOREIGN)
 cleanup()
 try:
     print('=== the lab: groups, users, hosts ===')
@@ -320,5 +327,8 @@ left += [g['name'] for g in api.call('hostgroup.get', {'output': ['name'], 'sear
 left += [p['name'] for p in api.call('proxy.get', {'output': ['name'], 'search': {'name': PREFIX}, 'startSearch': True})]
 left += [r[0] for r in sql("select id from topo_nodes where json_unquote(json_extract(attrs,'$.sysname')) like 'lab170%'")]
 check(not left, 'nothing of the lab is left (users, hosts, groups, proxy, Devices)', left)
+kept = sql("select count(*) from topo_decision where key_a = '%s'" % FOREIGN[0])[0][0]
+sqlx("delete from topo_decision where key_a = '%s'" % FOREIGN[0])
+check(kept == '1', 'a manual decision that is not the check\'s is still there after the clean-up', kept)
 print('\n%s' % ('%d of %d check(s) FAILED' % (failed, checks) if failed else 'ALL OK (%d checks)' % checks))
 sys.exit(1 if failed else 0)
