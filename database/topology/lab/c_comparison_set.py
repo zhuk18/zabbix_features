@@ -70,7 +70,9 @@ def run_item(item):
         # superseded_reporter), step 2 no change. PHP and C each keep their own stored topology over the steps; the fields of the cause are compared as c_full_compare.py compares them;
         # the case must really supersede (3 links with the cause on both sides at step 1), else it is reported as a failure of the case, not as 0 differences.
         log = os.path.join(d, 'run.log')
+        labsim('down', log=os.path.join(d, 'down-before.log'))      # D1inc leaves its stand up; `labsim show S14` cannot start beside it
         sh([PY, 'c_incremental.py', 'S14', '0', '2', d], log)
+        labsim('down', log=os.path.join(d, 'down.log'))
         text = open(log).read()
         found = re.search(r'S14 step 1: superseded links with the cause: PHP (\d+), C (\d+)', text)
         steps = re.findall(r'S14 step (\d+): rows .*differences (\d+); P1 \(C again\) changes (\d+)', text)

@@ -13,6 +13,7 @@ topo_run_input, the summary counters (the run summary of PHP's status file again
 and `executor`). Volatile columns (ids, created_at, updated_at, represented_by_at) are left out.
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -267,6 +268,14 @@ def strip_summary(summary):
     summary = json.loads(json.dumps(summary or {}))
     for key in ('stats', 'executor'):
         summary.pop(key, None)
+    # server/014: the summary names Devices by node id (decisions_ambiguous, the text of an `attention` reason); the two executors number their rows differently, so only the ids are
+    # replaced: the keys, the kinds, the counts and the rest of the text are still compared
+    for item in summary.get('decisions_ambiguous') or []:
+        if isinstance(item, dict) and isinstance(item.get('device_ids'), list):
+            item['device_ids'] = len(item['device_ids'])
+    for item in summary.get('attention') or []:
+        if isinstance(item, dict) and isinstance(item.get('reason'), str):
+            item['reason'] = re.sub(r'\(\d+(?:, \d+)*\)', '(ids)', item['reason'])
     return summary
 
 

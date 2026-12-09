@@ -55,7 +55,11 @@ php_state = c_state = empty()
 results = []
 for step in range(first, last + 1):
     for attempt in range(4):
+        # server/014: `labsim show` refuses to start while the stand of the step before is up ("the stand lab is up; stop it first"), and the old state would be compared again; down first
+        subprocess.run([PY, '-m', 'labsim'] + lab + ['down'], capture_output=True, text=True, cwd=HERE)
         r = subprocess.run([PY, '-m', 'labsim'] + lab + ['show', scenario, '--step', str(step), '--reset'], capture_output=True, text=True, cwd=HERE)
+        if r.returncode != 0:
+            raise SystemExit('labsim show %s --step %d failed: %s' % (scenario, step, (r.stderr or r.stdout)[-300:]))
         sig = cf.snap_sig()
         restore(php_state)
         ps = cf.run_php()
