@@ -1199,16 +1199,42 @@ static int	topology_mac_like(const char *value)
 char	*zbx_topology_keys_chassis_key(const char *value, const char *type, const char *segment)
 {
 	static const char *const	types[] = {"macAddress", "networkAddress", "local", "chassisComponent", NULL};
-	char				*key;
+	char				*key, *bare_value = NULL;
 	int				known = 0;
 
 	if (NULL == value || '\0' == *value)
 		return NULL;
 
+	/* 0.26 (D84): 12 hex digits without separators are a MAC with the subtype macAddress (the value as received, old
+	   data); without a subtype they are not MAC-shaped (model 6.7.0 2.63), they can be a serial number. PHP's
+	   preg_match `$` also takes a final newline, which str_split then leaves as a 7th piece. */
+	if (NULL != type && 0 == strcmp(type, "macAddress"))
+	{
+		size_t	len = strlen(value);
+
+		if (12 == len || (13 == len && '\n' == value[12]))
+		{
+			if (12 == strspn(value, "0123456789abcdefABCDEF"))
+			{
+				bare_value = zbx_dsprintf(NULL, "%.2s:%.2s:%.2s:%.2s:%.2s:%.2s%s", value, value + 2,
+						value + 4, value + 6, value + 8, value + 10, 13 == len ? ":\n" : "");
+				for (char *c = bare_value; '\0' != *c; c++)
+				{
+					if ('A' <= *c && 'Z' >= *c)
+						*c = (char)(*c - 'A' + 'a');
+				}
+				value = bare_value;
+			}
+		}
+	}
+
 	if ((NULL == type || '\0' == *type || 0 == strcmp(type, "macAddress")) && 0 != topology_mac_like(value))
 	{
 		if (0 != zbx_topology_normalize_is_placeholder_mac(value))
+		{
+			zbx_free(bare_value);
 			return NULL;	/* a placeholder MAC gives no chassis key (normalization 4.2) */
+		}
 
 		key = zbx_dsprintf(NULL, "chassis:mac:%s", value);
 		for (char *c = key; '\0' != *c; c++)
@@ -1216,6 +1242,7 @@ char	*zbx_topology_keys_chassis_key(const char *value, const char *type, const c
 			if ('A' <= *c && 'Z' >= *c)
 				*c = (char)(*c - 'A' + 'a');
 		}
+		zbx_free(bare_value);
 		return key;
 	}
 
@@ -1225,19 +1252,26 @@ char	*zbx_topology_keys_chassis_key(const char *value, const char *type, const c
 			known = 1;
 	}
 	if (0 == known)
+	{
+		zbx_free(bare_value);
 		return NULL;
+	}
 
 	if (0 == strcmp(type, "macAddress"))
 	{
 		int	octets = zbx_topology_addr_mac_octets(value);
 
 		if (0 != octets && 6 != octets)
+		{
+			zbx_free(bare_value);
 			return NULL;	/* 2.112: shaped like a MAC with the wrong number of octets */
+		}
 	}
 
 	key = zbx_dsprintf(NULL, "chassis:%s:%s:%s", type, NULL != segment ? segment : "", value);
 	if (TOPOLOGY_KEY_MAX < strlen(key))
 		key[TOPOLOGY_KEY_MAX] = '\0';
+	zbx_free(bare_value);
 
 	return key;
 }

@@ -282,7 +282,7 @@ static void check_case(const char *category, int case_index, const zbx_jsonobj_t
 	}
 	else if (0 == strcmp(category, "placeholder"))
 	{
-		char	*actual = zbx_topology_normalize_mac(input->data.string, 0);
+		char	*actual = zbx_topology_normalize_mac(input->data.string, 1);	/* 0.26: the field has the subtype macAddress */
 		if (ZBX_JSON_TYPE_NULL == expected->type)
 		{
 			zbx_mock_assert_ptr_ne(category, NULL, actual);
@@ -391,5 +391,5 @@ void zbx_mock_test_entry(void **state)
 	}
 	zbx_jsonobj_clear(&cases);
 	zbx_free(data);
-	zbx_mock_assert_int_eq("normalization case count", 352, count);
+	zbx_mock_assert_int_eq("normalization case count", 373, count);
 }

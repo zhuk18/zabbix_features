@@ -811,7 +811,7 @@ static void	topology_trim_end(char *value, const char *chars)
 }
 
 static int	topology_row_normalize_mac_field(topology_json_pair_t *pairs, int pairs_num, const char *field,
-		int strict, int invalid_chassis, int *chassis_invalid, char **problem)
+		int strict, int invalid_chassis, int bare, int *chassis_invalid, char **problem)
 {
 	int	index = topology_json_pair_find(pairs, pairs_num, field), octets_num = 0;
 	unsigned char	octets[16];
@@ -819,7 +819,7 @@ static int	topology_row_normalize_mac_field(topology_json_pair_t *pairs, int pai
 
 	if (-1 == index || 0 == pairs[index].active || ZBX_JSON_TYPE_STRING != pairs[index].type || '\0' == *pairs[index].value)
 		return SUCCEED;
-	if (SUCCEED != topology_mac_octets(pairs[index].value, octets, &octets_num, 0))
+	if (SUCCEED != topology_mac_octets(pairs[index].value, octets, &octets_num, bare))
 		return SUCCEED;
 	if (6 != octets_num)
 	{
@@ -835,7 +835,7 @@ static int	topology_row_normalize_mac_field(topology_json_pair_t *pairs, int pai
 		}
 		return SUCCEED;
 	}
-	normal = zbx_topology_normalize_mac(pairs[index].value, 0);
+	normal = zbx_topology_normalize_mac(pairs[index].value, bare);
 	if (NULL != normal)
 	{
 		topology_json_pair_set(pairs, &pairs_num, field, normal, ZBX_JSON_TYPE_STRING);
@@ -914,9 +914,18 @@ char	*zbx_topology_normalize_row_json(const char *row, char **problem)
 		}
 	}
 
-	if (FAIL == topology_row_normalize_mac_field(pairs, pairs_num, "loc_chassis", 0, 0, &chassis_invalid, problem) ||
-			FAIL == topology_row_normalize_mac_field(pairs, pairs_num, "mac", 1, 0, &chassis_invalid, problem))
-		goto out;
+	/* D84 (normalization 0.26 §4.1): 12 hex digits without separators are a MAC where the field is known to be one:
+	   `mac` by its kind, loc_chassis only with the subtype macAddress; else they are text */
+	{
+		const char	*loc_chassis_type = topology_json_pair_value(pairs, pairs_num, "loc_chassis_type");
+		int		loc_bare = NULL != loc_chassis_type && 0 == strcmp(loc_chassis_type, "macAddress");
+
+		if (FAIL == topology_row_normalize_mac_field(pairs, pairs_num, "loc_chassis", 0, 0, loc_bare,
+				&chassis_invalid, problem) ||
+				FAIL == topology_row_normalize_mac_field(pairs, pairs_num, "mac", 1, 0, 1,
+				&chassis_invalid, problem))
+			goto out;
+	}
 	{
 		const char	*loc_chassis = topology_json_pair_value(pairs, pairs_num, "loc_chassis");
 		char		*normal = zbx_topology_normalize_mac(loc_chassis, 0);
@@ -935,12 +944,12 @@ char	*zbx_topology_normalize_row_json(const char *row, char **problem)
 			continue;
 		if (0 == i && NULL != type_value && 0 == strcmp(type_value, "macAddress"))
 		{
-			if (FAIL == topology_row_normalize_mac_field(pairs, pairs_num, field, 0, 1, &chassis_invalid, problem))
+			if (FAIL == topology_row_normalize_mac_field(pairs, pairs_num, field, 0, 1, 1, &chassis_invalid, problem))
 				goto out;
 		}
 		else if (NULL != type_value && 0 == strcmp(type_value, "macAddress"))
 		{
-			if (FAIL == topology_row_normalize_mac_field(pairs, pairs_num, field, 1, 0, &chassis_invalid, problem))
+			if (FAIL == topology_row_normalize_mac_field(pairs, pairs_num, field, 1, 0, 1, &chassis_invalid, problem))
 				goto out;
 		}
 		else if (NULL != type_value && 0 == strcmp(type_value, "networkAddress") && 0 == i)
@@ -992,7 +1001,7 @@ char	*zbx_topology_normalize_row_json(const char *row, char **problem)
 		{
 			if (NULL != loc_port_id_type && 0 == strcmp(loc_port_id_type, "macAddress"))
 			{
-				char	*mac = zbx_topology_normalize_mac(loc_port_id, 0);
+				char	*mac = zbx_topology_normalize_mac(loc_port_id, 1);
 				if (NULL != mac)
 				{
 					topology_json_pair_set(pairs, &pairs_num, "loc_port_id", mac, ZBX_JSON_TYPE_STRING);
