@@ -39,7 +39,7 @@ Access to the folders needs the group `vboxsf`.
 
 **Python venvs** (the lab uses two):
 - `/home/zhuk/work/labenv` — made with `python3 -m venv --system-site-packages ~/work/labenv`; the lab runs with `~/work/labenv/bin/python`. PyYAML comes from the
-  system package (`python3-yaml`); `pip install -r database/topology/lab/requirements.txt` adds `snmpsim==1.2.2` and `mysql-connector-python`
+  system package (`python3-yaml`); `pip install -r database/topology/lab/requirements.txt` adds `snmpsim==1.2.2`, `pysmi==2.0.0`, `lark==1.3.1` (snmpsim imports pysmi and does not list it: without it the responder does not start; task 182) and `mysql-connector-python`
   (`~/work/labenv/bin/pip list`).
 - `/home/zhuk/work/branches/zabbix/.venv` — stock venv for the simulator: `snmpsim 1.2.2`, `pysnmp 7.1.29`, `pysmi 2.0.0`, `lark 1.3.1`, `mysql-connector-python 9.7.0`,
   `psycopg2-binary 2.9.12`, `requests 2.34.2`, `Jinja2 3.1.6`, `pyasn1 0.6.4`, `certifi`, `charset-normalizer`, `idna`, `MarkupSafe`, `urllib3`, `pip 24.0`

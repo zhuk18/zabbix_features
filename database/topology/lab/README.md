@@ -13,7 +13,7 @@ lab.yaml + scenarios/*.yaml ──► labsim gen ──► data/<scenario>/<devi
 
 ```
 python3 -m venv --system-site-packages ~/work/labenv        # PyYAML comes from the system
-~/work/labenv/bin/pip install -r requirements.txt           # snmpsim is pinned to 1.2.2 (see below)
+~/work/labenv/bin/pip install -r requirements.txt           # snmpsim is pinned to 1.2.2 (see below), with pysmi and lark, which it imports
 ```
 
 `labsim` starts the snmpsim from the repository's `.venv` (`settings.snmpsim_bin` overrides it). That venv stays stock.
