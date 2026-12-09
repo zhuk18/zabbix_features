@@ -30,7 +30,7 @@ import c_full_compare as cf
 import corpus_walk
 from labsim import bench, db, zbx
 
-CORPUS = os.environ.get('TOPOLOGY_CORPUS', os.path.expanduser('~/work/topology-specs/corpus'))
+CORPUS = os.environ.get('TOPOLOGY_CORPUS', os.path.join(os.environ.get('TOPOLOGY_SPECS', '/media/sf_topology-specs'), 'corpus'))
 STEP = os.path.join(HERE, '..', 'discovery', 'step_golden', 'topo_step')
 SOURCES = ('device', 'ports', 'lldp', 'cdp')
 cf.parse_args()

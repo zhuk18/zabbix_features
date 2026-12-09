@@ -3,7 +3,7 @@
 c_incremental.py, c_decision_compare.py, c_full_b1.py). One line of result per item; the details are in OUTDIR/<item>/.
 
 Usage: ZBX_TOKEN=... python3 c_comparison_set.py OUTDIR [--only item,item] [--skip item,item]
-Items: R1, D1, S8, S9, S10, S12, S13, D1inc, decisions, B1-300, corpus (the 128 walks, c_corpus_compare.py).
+Items: R1, D1, S8, S9, S10, S12, S13, D1inc, S14inc (a run that supersedes links, server/014 part 2), decisions, B1-300, corpus (the 128 walks, c_corpus_compare.py).
 The server must run from CF_SERVER_ROOT with StartTopologyManagers=1. The B1 item stops and starts the server (CF_STOP_SERVER, /tmp/zabbix_task009.conf).
 """
 import os
@@ -19,7 +19,7 @@ only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv
 skip = sys.argv[sys.argv.index('--skip') + 1].split(',') if '--skip' in sys.argv else []
 os.makedirs(out, exist_ok=True)
 env = dict(os.environ, CF_SERVER_ROOT=os.environ.get('CF_SERVER_ROOT', os.path.abspath(os.path.join(HERE, '..', '..', '..'))),
-           TOPOLOGY_CORPUS=os.environ.get('TOPOLOGY_CORPUS', os.path.expanduser('~/work/topology-specs/corpus')))
+           TOPOLOGY_CORPUS=os.environ.get('TOPOLOGY_CORPUS', os.path.join(os.environ.get('TOPOLOGY_SPECS', '/media/sf_topology-specs'), 'corpus')))
 
 
 def sh(args, log, extra=None, timeout=7200):
@@ -40,16 +40,18 @@ def labsim(*args, log):
 
 
 def stand(scenario, step, d):
-    labsim('show', scenario, '--step', str(step), '--reset', log=os.path.join(d, 'show.log'))
+    return labsim('show', scenario, '--step', str(step), '--reset', log=os.path.join(d, 'show.log'))
 
 
 def compare(name, scenario, step):
     d = os.path.join(out, name)
     os.makedirs(d, exist_ok=True)
     if scenario == 'R1':
-        labsim('--lab', 'stands/office/lab-office.yaml', 'run', 'R1', '--reset', '--timeout', '300', log=os.path.join(d, 'run.log'))
+        rc = labsim('--lab', 'stands/office/lab-office.yaml', 'run', 'R1', '--reset', '--timeout', '300', log=os.path.join(d, 'run.log'))
     else:
-        stand(scenario, step, d)
+        rc = stand(scenario, step, d)
+    if rc != 0:      # server/014: a stand that did not start is a failure of the item, not "0 differences" over the old state
+        return 'STAND FAILED: ' + last(os.path.join(d, 'run.log' if scenario == 'R1' else 'show.log'), r'.')
     sh([PY, 'c_full_compare.py', name, d], os.path.join(d, 'compare.log'))
     labsim('down', log=os.path.join(d, 'down.log'))
     return last(os.path.join(d, 'compare.log'), r'differences \d+|Error|error')
@@ -58,6 +60,9 @@ def compare(name, scenario, step):
 def run_item(item):
     d = os.path.join(out, item)
     os.makedirs(d, exist_ok=True)
+    # server/014: an earlier item (D1inc) can leave its stand up, and `labsim` then refuses to start the next one: the item would compare the old state ("the stand ... is up; stop it first")
+    for lab_file in ([], ['--lab', 'stands/office/lab-office.yaml'], ['--lab', 'stands/office-demo/lab-office-demo.yaml']):
+        labsim(*lab_file, 'down', log=os.path.join(d, 'down-before.log'))
     if item == 'R1':
         return compare('R1', 'R1', 0)
     if item in ('D1', 'S8', 'S9', 'S10', 'S12', 'S13'):
@@ -65,6 +70,21 @@ def run_item(item):
     if item == 'D1inc':
         sh([PY, 'c_incremental.py', 'D1', '1', '5', d], os.path.join(d, 'run.log'))
         return ' | '.join(l for l in open(os.path.join(d, 'run.log')).read().splitlines() if re.search(r'differences|step', l))[:400]
+    if item == 'S14inc':
+        # S14: step 0 the baseline, step 1 three cables move to spare ports of Switch1 (the run supersedes three links, links_superseded 3, each with superseded_by, superseded_run and
+        # superseded_reporter), step 2 no change. PHP and C each keep their own stored topology over the steps; the fields of the cause are compared as c_full_compare.py compares them;
+        # the case must really supersede (3 links with the cause on both sides at step 1), else it is reported as a failure of the case, not as 0 differences.
+        log = os.path.join(d, 'run.log')
+        labsim('down', log=os.path.join(d, 'down-before.log'))      # D1inc leaves its stand up; `labsim show S14` cannot start beside it
+        sh([PY, 'c_incremental.py', 'S14', '0', '2', d], log)
+        labsim('down', log=os.path.join(d, 'down.log'))
+        text = open(log).read()
+        found = re.search(r'S14 step 1: superseded links with the cause: PHP (\d+), C (\d+)', text)
+        steps = re.findall(r'S14 step (\d+): rows .*differences (\d+); P1 \(C again\) changes (\d+)', text)
+        line = ' | '.join('step %s: differences %s, P1 %s' % s for s in steps)
+        if not found or found.group(1) != '3' or found.group(2) != '3':
+            return 'CASE FAILED: step 1 does not supersede 3 links on both sides (%s) | %s' % (found.group(0) if found else 'no result line', line)
+        return 'superseded with the cause PHP 3, C 3 | ' + line
     if item == 'decisions':
         stand('D1', 3, d)
         sh([PY, 'c_decision_compare.py', 'all', d], os.path.join(d, 'run.log'))
@@ -79,7 +99,7 @@ def run_item(item):
     raise SystemExit('unknown item ' + item)
 
 
-for item in ('R1', 'D1', 'S8', 'S9', 'S10', 'S12', 'S13', 'D1inc', 'decisions', 'B1-300', 'corpus'):
+for item in ('R1', 'D1', 'S8', 'S9', 'S10', 'S12', 'S13', 'D1inc', 'S14inc', 'decisions', 'B1-300', 'corpus'):
     if (only and item not in only) or item in skip:
         continue
     t0 = time.time()

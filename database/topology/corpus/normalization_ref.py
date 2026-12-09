@@ -6,7 +6,7 @@ The forms table is read from the spec folder (or TOPOLOGY_NORMALIZATION_FORMS).
 import os
 import re
 
-SPEC_TABLE = os.environ.get("TOPOLOGY_NORMALIZATION_FORMS", "/media/sf_topology-specs/normalization/port-name-forms.tsv")
+SPEC_TABLE = os.environ.get("TOPOLOGY_NORMALIZATION_FORMS", os.path.join(os.environ.get("TOPOLOGY_SPECS", "/media/sf_topology-specs"), "normalization/port-name-forms.tsv"))
 WHITE = " \t\n\v\f\r"
 
 

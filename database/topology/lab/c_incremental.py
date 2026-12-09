@@ -55,7 +55,11 @@ php_state = c_state = empty()
 results = []
 for step in range(first, last + 1):
     for attempt in range(4):
+        # server/014: `labsim show` refuses to start while the stand of the step before is up ("the stand lab is up; stop it first"), and the old state would be compared again; down first
+        subprocess.run([PY, '-m', 'labsim'] + lab + ['down'], capture_output=True, text=True, cwd=HERE)
         r = subprocess.run([PY, '-m', 'labsim'] + lab + ['show', scenario, '--step', str(step), '--reset'], capture_output=True, text=True, cwd=HERE)
+        if r.returncode != 0:
+            raise SystemExit('labsim show %s --step %d failed: %s' % (scenario, step, (r.stderr or r.stdout)[-300:]))
         sig = cf.snap_sig()
         restore(php_state)
         ps = cf.run_php()
@@ -77,6 +81,10 @@ for step in range(first, last + 1):
     p1 = [d for t in ('nodes', 'keys', 'edges', 'observations', 'run_input') for d in cf.diff(c[t], again[t], t)]
     counts = {k: len(v) for k, v in php.items()}
     print(f'{scenario} step {step}: rows {counts}; differences {len(differences)}; P1 (C again) changes {len(p1)}', flush=True)
+    # server/014 part 2: a case that supersedes must show it: the links with the cause fields (task 176: superseded_by, superseded_run, superseded_reporter), each executor over its own result
+    def caused(rows):
+        return sum(1 for a in rows['edges'].values() if all(k in a for k in ('superseded_by', 'superseded_run', 'superseded_reporter')))
+    print(f'{scenario} step {step}: superseded links with the cause: PHP {caused(php)}, C {caused(c)}', flush=True)
     for d in differences[:20]:
         print(json.dumps(d, default=str)[:500])
     results.append({'step': step, 'rows': counts, 'differences': differences, 'p1': p1[:50]})

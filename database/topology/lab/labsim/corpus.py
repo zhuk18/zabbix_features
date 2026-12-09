@@ -15,7 +15,9 @@ import time
 from . import ctl, db, gen, model, runner, zbx
 from .model import HERE, LabError
 
-CORPUS_DEFAULT = '/media/sf_topology-specs/corpus'
+# server/014 part 3 (D89 item 3): TOPOLOGY_SPECS is the root of the topology-specs clone (default: the shared folder of the dev VM); the corpus is in it
+SPECS_DEFAULT = os.environ.get('TOPOLOGY_SPECS', '/media/sf_topology-specs')
+CORPUS_DEFAULT = os.path.join(SPECS_DEFAULT, 'corpus')
 BATCH = 30
 IP_PREFIX = '192.0.2.'           # the lab range, local through the route of lab spec 6.1; corpus device i of a batch is 192.0.2.(200 + i), the batch has at most BATCH = 30
 # the files of the core set of the task (findings F1-F10), as names of corpus files

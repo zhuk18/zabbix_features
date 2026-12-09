@@ -668,7 +668,7 @@ check(count(records($pdo)) === 1, 'a record written by the action');
 check(CTopologyDecisionRules::NORM_VERSION === 1 && (int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === 1, 'the run row has the version of the code (1)');
 check((int) scalar($pdo, "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'topo_decision' AND column_name = 'norm_version'") === 0, 'topo_decision has no norm_version column (dropped: a version per record says nothing more)');
 $migration = file_get_contents(__DIR__.'/../mysql_migrate_norm_version.sql');
-check(str_contains($migration, 'ALTER TABLE topo_run ADD COLUMN IF NOT EXISTS norm_version') && str_contains($migration, 'ALTER TABLE topo_decision DROP COLUMN IF EXISTS norm_version'), 'the migration adds the value to the run row and drops the column of the records (idempotent)');
+check(str_contains($migration, 'ALTER TABLE topo_run ADD COLUMN norm_version') && str_contains($migration, 'ALTER TABLE topo_decision DROP COLUMN norm_version') && str_contains($migration, 'information_schema.columns'), 'the migration adds the value to the run row and drops the column of the records (idempotent)');
 
 // ============================================================================================================
 echo "\n=== 13: the association with a Proxy is a record too, and a rebuild applies it (C-012, C-238) ===\n";

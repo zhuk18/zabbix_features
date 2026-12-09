@@ -460,8 +460,8 @@ static void	tl_jv_free(void *p)
 
 static void	tl_init(tl_t *t, zbx_topology_run_t *run, int full_run)
 {
-	t->run_id = run->run_id;
 	memset(t, 0, sizeof(*t));
+	t->run_id = run->run_id;	/* after the memset: before it the run id was wiped and no superseded_run was written (server/014) */
 	t->run = run;
 	t->db = run->db;
 	t->summary = run->summary;
