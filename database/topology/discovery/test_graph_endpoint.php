@@ -181,6 +181,15 @@ class API {
 		};
 	}
 
+	/** topologysnapshot.get: the real rules of the API (CTopologyGets) on the test database; the controller of the popup "Rows" reads through it (task 186) */
+	public static function TopologySnapshot() {
+		return new class {
+			public function get($options) {
+				return CTopologyGets::snapshots(CWebUser::$data, $options);
+			}
+		};
+	}
+
 	public static function Settings() {
 		return new class {
 			public function get($options) {
@@ -880,5 +889,55 @@ $set_run(['requested_at' => time() - 200, 'requested_reason' => 'user', 'executo
 $page = page(CControllerTopologyView::class, ['view' => 'lastrun']);
 check($page['requested_by_user'] === true && $page['executor_missing'] === true, 'a user request and an executor away: "Run requested" and the warning');
 $set_run([]);
+
+// ============================================================================================================
+echo "\n=== 5: the rows of a snapshot (topology.snapshots.rows; UI spec 0.5 §11; FR-C V-26; task 186) ===\n";
+reset_all($pdo);
+login();
+add_host($pdo, 101, 'SwR', 'Switch R', '10.0.0.1');
+API::$visible = [101];
+rule($pdo, 3001, 101);                                  // a rule with 3 rows, one value with <b>
+$three = [['{#IFNAME}' => 'Gi0/1', '{#LOC_CHASSIS}' => 'aa:bb:cc:00:00:01', '{#REM_SYSNAME}' => 'x<b>y</b>'], ['{#IFNAME}' => 'Gi0/2'], ['{#IFNAME}' => 'Gi0/3']];
+$pdo->prepare('REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid, rows_received) VALUES (3001, 101, 2, ?, ?, ?, 3, 3, 3)')
+	->execute([time(), 'h3', json_encode($three)]);
+rule($pdo, 3002, 101);                                  // a rule with no snapshot
+rule($pdo, 3003, 101);                                  // a rule with 1 001 rows
+$many = array_map(static fn (int $n): array => ['{#IFNAME}' => 'p'.$n], range(1, 1001));
+$pdo->prepare('REPLACE INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid, rows_received) VALUES (3003, 101, 2, ?, ?, ?, 1001, 1001, 1001)')
+	->execute([time(), 'h1001', json_encode($many)]);
+$pdo->exec("REPLACE INTO items (itemid, hostid, status, topology_type, flags, name) VALUES (3004, 101, 0, 0, 1, 'Not a topology rule')");
+
+$answer = call(CControllerTopologySnapshotsRows::class, ['itemid' => '3001']);
+check(isset($answer['snapshot'], $answer['rows']) && $answer['snapshot']['itemid'] === '3001' && $answer['snapshot']['host'] === 'Switch R' && $answer['snapshot']['rule'] === 'Rule 3001'
+	&& $answer['snapshot']['state'] === 'fresh' && $answer['snapshot']['rows_total'] === 3, '1: a rule with a snapshot: the fields of its row of the list (host, rule, state, rows_total)', $answer['snapshot'] ?? $answer);
+check($answer['rows'] === $three && $answer['rows_count'] === 3 && $answer['rows_limit'] === 1000, '1: its rows as stored (the stored order of the keys) and the count of all rows', $answer['rows'] ?? null);
+check($answer['snapshot'] === array_column(CTopologyPrototype::getSnapshots()['snapshots'], null, 'itemid')['3001'], '1: the fields are those of the row of GET /topo/snapshots');
+
+$raw = (function (): string {
+	$controller = new CControllerTopologySnapshotsRows();
+	foreach (['raw_input' => ['itemid' => '3001'], 'validate_csrf_token' => false] as $property => $value) {
+		$reflection = new ReflectionProperty(CController::class, $property);
+		$reflection->setAccessible(true);
+		$reflection->setValue($controller, $value);
+	}
+	return $controller->run()->getData()['main_block'];
+})();
+check(!str_contains($raw, '<b>') && str_contains($raw, '\\u003Cb\\u003E'), '1: the text <b> of a value is not markup in the answer (the JSON hex flags)', substr($raw, (int) strpos($raw, 'REM_SYSNAME') - 5, 120));
+
+foreach (['3002' => 'a rule with no snapshot', '3004' => 'an item that is not a topology rule', '999999' => 'an item that does not exist'] as $itemid => $what) {
+	$answer = call(CControllerTopologySnapshotsRows::class, ['itemid' => (string) $itemid]);
+	check(isset($answer['error']) && $answer['error']['title'] === 'Not found' && !isset($answer['rows']), '2: '.$what.': not found', $answer);
+}
+
+$answer = call(CControllerTopologySnapshotsRows::class, ['itemid' => '3003']);
+check(count($answer['rows']) === 1000 && $answer['rows_count'] === 1001 && $answer['rows'][0] === ['{#IFNAME}' => 'p1'] && $answer['rows'][999] === ['{#IFNAME}' => 'p1000'],
+	'3: a snapshot of 1 001 rows gives 1 000 rows (the first ones) and the count 1 001', [count($answer['rows']), $answer['rows_count']]);
+
+check(call(CControllerTopologySnapshotsRows::class, []) !== null && isset(call(CControllerTopologySnapshotsRows::class, [])['error']), '4: no itemid: the JSON error of an invalid request');
+CWebUser::$data = ['userid' => '5', 'username' => 'plain', 'type' => USER_TYPE_ZABBIX_ADMIN, 'roleid' => '2', 'rows_per_page' => 50];
+check(call(CControllerTopologySnapshotsRows::class, ['itemid' => '3001']) === 'denied', '4: not Super admin: refused, as the list is');
+check(call(CControllerTopologySnapshotsGet::class, []) === 'denied', '4: the list is refused for the same user (the control)');
+login();
+
 
 echo "\nAll graph endpoint checks passed ({$checks}).\n";

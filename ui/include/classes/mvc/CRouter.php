@@ -443,6 +443,7 @@ final class CRouter {
 		'topology.problems.get'						=> [CControllerTopologyProblemsGet::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.observations.get'					=> [CControllerTopologyObservationsGet::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.snapshots.get'					=> [CControllerTopologySnapshotsGet::class,						ZBX_LAYOUT_JSON,		null],
+		'topology.snapshots.rows'					=> [CControllerTopologySnapshotsRows::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.addresses.get'					=> [CControllerTopologyAddressesGet::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.hostform'							=> [CControllerTopologyHostForm::class,							ZBX_LAYOUT_JSON,		null],
 		'topology.promote'							=> [CControllerTopologyPromote::class,							ZBX_LAYOUT_JSON,		null],
