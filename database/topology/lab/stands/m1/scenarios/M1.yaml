@@ -1,0 +1,32 @@
+id: M1
+title: Two tenants in two monitoring scopes - the release 1 rules (lab spec 2.45 §9 M1)
+base: lab-m1.yaml
+# Expected values follow the release 1 rules (model §6.7.0: a MAC hardware ID is valid in all monitoring scopes). Release 2 changes the expected values of step 1, not the stand (stand README).
+# Users A and B read the same data through the API in lab/api_stage3_check.py (part 4), not here.
+steps:
+  - id: 0
+    note: baseline
+    assert:
+      - device_count: {key: K, equals: 1, represented_by: K}               # the MAC key is global: one Device for K although SA and SB are in different monitoring scopes
+      - device_count: {key: SA, equals: 1, represented_by: SA}
+      - device_count: {key: SB, equals: 1, represented_by: SB}
+      - {link: [SA:Gi0/1, K:Gi0/1], state: active, type: physical_link}
+      - {link: [SB:Gi0/1, K:Gi0/2], state: active, type: physical_link}
+      - device_count: {key: A1, equals: 1}                                 # two Devices for A1 and B1: the key of a networkAddress is per monitoring scope; its value is the family octet and the address as hex text (normalization §4: 01:0a:00:00:01 is 10.0.0.1; the M1 table of lab spec 2.45 writes 10.0.0.1)
+      - device_count: {key: B1, equals: 1}
+      - device_keys: {device: A1, equals: ["chassis:networkAddress:proxy:{proxy:lab-proxy-a}:01:0a:00:00:01"]}
+      - device_keys: {device: B1, equals: ["chassis:networkAddress:pg:{pg:lab-pg-b}:01:0a:00:00:01"]}
+      - {link: [SA:Gi0/2, A1:eth0], state: active, type: physical_link}
+      - {link: [SB:Gi0/2, B1:eth0], state: active, type: physical_link}
+      - observation_count: {outcome: ambiguous, equals: 0}
+      - device_count: {key: B2, equals: 1}
+      - {link: [SB:Gi0/3, B2:eth0], state: active, type: physical_link}
+  - id: 1
+    note: deviation b2-clone-sa on - B2 advertises the chassis MAC of SA
+    deviations: {enable: [b2-clone-sa]}
+    assert:
+      - device_count: {key: {chassis: "00:11:22:33:4a:81"}, equals: 1, represented_by: SA}   # no new Device: the row of SB:Gi0/3 finds the Device of SA (FR-A R-8 row 2)
+      - device_count: {key: B2, equals: 1}
+      - {link: [SB:Gi0/3, B2:eth0], state: superseded, type: physical_link}                # the link to the Device of B2 is superseded (model §8.4)
+      - {link: [SB:Gi0/3, SA], state: active, type: device_link, far_port_reason: port_unmatched}   # a link from SB:Gi0/3 goes to the Device of SA: a device link, the far port eth0 is no port of SA (no pseudo port, no physical link)
+      - pending: "SB is an evidence reporter of the Device of SA (access control spec §3.2): checked through the API as user B (lab/api_stage3_check.py, part 4)"

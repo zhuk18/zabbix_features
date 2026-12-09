@@ -57,6 +57,19 @@ def mac_bytes(mac):
     return bytes(int(x, 16) for x in mac.split(':'))
 
 
+def chassis_code(dev):
+    """lldpRemChassisIdSubtype of a device (lab spec 2.45 §4.1): 4 macAddress (default) or 5 networkAddress (`chassis: {subtype: networkAddress, value: 10.0.0.1}`)."""
+    return 5 if (dev.get('chassis') or {}).get('subtype') == 'networkAddress' else 4
+
+
+def chassis_bytes(dev):
+    """The octets of the chassis ID: a MAC, or for networkAddress the address family 1 (IPv4) and the four octets of the address (IANA address family numbers, LLDP-MIB LldpChassisId)."""
+    value = dev['chassis']['value']
+    if chassis_code(dev) == 5:
+        return b'\x01' + bytes(int(x) for x in value.split('.'))
+    return mac_bytes(value)
+
+
 def mac_text(b):
     return ':'.join('%02x' % x for x in b)
 
@@ -282,13 +295,13 @@ def device_records(lab, name):
         loc_table = bool(dev.get('lldp_local_port_subtype')) or dev.get('lldp_loc_port_num', 'ifindex') != 'ifindex' \
             or bool(s.get('emit_loc_port_table'))
         lb = (1, 0, 8802, 1, 1, 2, 1, 3)
-        r.put_hex(lb + (2, 0), mac_bytes(dev['chassis']['value']))
+        r.put_hex(lb + (2, 0), chassis_bytes(dev))
         # the own data of the device (lab spec 4.1, 2.34; LLD spec 2.19 source `device`): its system name and enabled capabilities
         r.put_str(lb + (3, 0), dev['sysname'])
         if dev.get('lldp_capabilities'):
             r.put_hex(lb + (6, 0), bytes([sum(0x80 >> LLDP_CAPS.index(c) for c in dev['lldp_capabilities']), 0]))
-        if s.get('emit_subtypes'):
-            r.put(lb + (1, 0), '2', 4)
+        if s.get('emit_subtypes') or chassis_code(dev) != 4:
+            r.put(lb + (1, 0), '2', chassis_code(dev))
         if loc_table:
             for p in ports:
                 n = _loc_port_num(dev, p)
@@ -313,21 +326,22 @@ def device_records(lab, name):
                 # (TP-Link JetStream T2600G HW v4); `both` the neighbor in both forms (a device that lists it twice)
                 lldp_index = dev.get('lldp_index', 'three_part')
                 for ix in {'three_part': [(0, n, k)], 'two_part': [(n, k)], 'both': [(n, k), (0, n, k)]}[lldp_index]:
-                    if with_sub or far.get('lldp_local_port_subtype') or s.get('emit_subtypes'):
-                        r.put(LLDP_REM + (4,) + ix, '2', 4)
+                    if with_sub or far.get('lldp_local_port_subtype') or s.get('emit_subtypes') or chassis_code(far) != 4:
+                        r.put(LLDP_REM + (4,) + ix, '2', chassis_code(far))
                         fsub, fpid = _port_id(far, fport)
                         r.put(LLDP_REM + (6,) + ix, '2', fsub)
                     else:
                         fpid = fport['name']
-                    r.put_hex(LLDP_REM + (5,) + ix, mac_bytes(far['chassis']['value']))
+                    r.put_hex(LLDP_REM + (5,) + ix, chassis_bytes(far))
                     (r.put_hex if isinstance(fpid, bytes) else r.put_str)(LLDP_REM + (7,) + ix, fpid)
                     r.put_str(LLDP_REM + (8,) + ix, fport.get('desc') or long_name(fport['name']))
                     r.put_str(LLDP_REM + (9,) + ix, far['sysname'])
                     if far.get('lldp_capabilities'):
                         # lldpRemSysCapEnabled (LLD spec 2.14): LldpSystemCapabilitiesMap, bit 0 = the most significant bit of the first octet
                         r.put_hex(LLDP_REM + (12,) + ix, bytes([sum(0x80 >> LLDP_CAPS.index(c) for c in far['lldp_capabilities']), 0]))
-                    if s.get('emit_mgmt_addr') and far.get('ip'):
-                        ip = bytes(int(x) for x in far['ip'].split('.'))
+                    if s.get('emit_mgmt_addr') and (far.get('mgmt_ip') or far.get('ip')):
+                        # `mgmt_ip` of a device that has no ip of its own (a neighbor that is no host); lab spec 2.45 §4.1
+                        ip = bytes(int(x) for x in (far.get('mgmt_ip') or far['ip']).split('.'))
                         r.put((1, 0, 8802, 1, 1, 2, 1, 4, 2, 1, 3) + ix + (1, 4) + tuple(ip), '2', 2)
 
     # CDP
@@ -571,7 +585,7 @@ def hosts_json(scenario):
     for name, d in sorted(lab.monitored().items()):
         out.append({'host': name, 'ip': d['ip'], 'port': lab.settings.get('snmp_port', 161), 'community': d['community'],
                     'transport': d['zabbix']['transport'], 'proxy': d['zabbix']['proxy'],
-                    'proxy_group': d['zabbix'].get('proxy_group')})
+                    'proxy_group': d['zabbix'].get('proxy_group'), 'group': d['zabbix'].get('group')})
     return out
 
 

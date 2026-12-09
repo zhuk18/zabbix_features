@@ -89,19 +89,48 @@ def monitor_params(w, proxies, groups):
     return {'monitored_by': '0'}
 
 
-def ensure_proxies(api, wanted, stand, log=print):
+def ensure_proxies(api, wanted, stand, log=print, members=None):
     """A proxy or a proxy group that the lab file names and Zabbix does not have is created (lab spec 2.45 §7): an active proxy, a proxy group with the default failover. A proxy and a proxy group have no tags in the API, so the stand
-    is written in the description (`lab.managed=1 stand=<id>`). Returns the maps name -> id of the proxies and of the proxy groups."""
+    is written in the description (`lab.managed=1 stand=<id>`). `members` (`settings.proxy_groups`, task 183 part 3): proxy group name -> [{proxy, local_address, local_port}]; a listed proxy is put into the group (an active
+    proxy in a group needs the address and the port that the group's other proxies reach it on); a proxy group that has members is created even when no host uses it. Returns the maps name -> id of the proxies and of the proxy groups."""
     note = '%s=1 %s=%s' % (TAG, STAND_TAG, stand)
     proxies = {p['name']: p['proxyid'] for p in api.call('proxy.get', {'output': ['proxyid', 'name']})}
     groups = {g['name']: g['proxy_groupid'] for g in api.call('proxygroup.get', {'output': ['proxy_groupid', 'name']})}
-    for name in sorted({w['proxy'] for w in wanted.values() if w.get('proxy')} - set(proxies)):
+    members = members or {}
+    for name in sorted(({w['proxy'] for w in wanted.values() if w.get('proxy')} | {m['proxy'] for ms in members.values() for m in ms}) - set(proxies)):
         proxies[name] = api.call('proxy.create', {'name': name, 'operating_mode': 0, 'description': note})['proxyids'][0]
         log('  created proxy %s (%s)' % (name, proxies[name]))
-    for name in sorted({w['proxy_group'] for w in wanted.values() if w.get('proxy_group')} - set(groups)):
+    for name in sorted(({w['proxy_group'] for w in wanted.values() if w.get('proxy_group')} | set(members)) - set(groups)):
         groups[name] = api.call('proxygroup.create', {'name': name, 'description': note})['proxy_groupids'][0]
         log('  created proxy group %s (%s)' % (name, groups[name]))
+    current = {p['proxyid']: p for p in api.call('proxy.get', {'output': ['proxyid', 'proxy_groupid', 'local_address', 'local_port']})}
+    for group, ms in sorted(members.items()):
+        for m in ms:
+            want = {'proxy_groupid': groups[group], 'local_address': m['local_address'], 'local_port': str(m['local_port'])}
+            have = current.get(proxies[m['proxy']], {})
+            if any(have.get(k) != v for k, v in want.items()):
+                api.call('proxy.update', dict({'proxyid': proxies[m['proxy']]}, **want))
+                log('  proxy %s is in proxy group %s' % (m['proxy'], group))
     return proxies, groups
+
+
+def ensure_host_groups(api, wanted, default, log=print):
+    """The host group of each host: `zabbix.group` of the device, else the group of `settings.zabbix.group` (which must exist, as before). A group that a device names and Zabbix does not have is created (a host group has no
+    tags either; it is found by its name). Returns the map name -> id."""
+    found = api.call('hostgroup.get', {'filter': {'name': [default]}})
+    if not found:
+        have = {}
+    else:
+        have = {default: found[0]['groupid']}
+    named = {w['group'] for w in wanted.values() if w.get('group')} - set(have)
+    if named:
+        have.update({g['name']: g['groupid'] for g in api.call('hostgroup.get', {'filter': {'name': sorted(named)}, 'output': ['groupid', 'name']})})
+    for name in sorted(named - set(have)):
+        have[name] = api.call('hostgroup.create', {'name': name})['groupids'][0]
+        log('  created host group %s (%s)' % (name, have[name]))
+    if default not in have:
+        raise LabError('host group %r does not exist' % default)
+    return have
 
 
 def provision(api, scenario, prune=False, log=print):
@@ -113,10 +142,6 @@ def provision(api, scenario, prune=False, log=print):
     adopt = set(s.get('adopt') or [])
     wanted = {h['host']: h for h in __import__('labsim.gen', fromlist=['x']).hosts_json(scenario)}
 
-    groups = api.call('hostgroup.get', {'filter': {'name': [z['group']]}})
-    if not groups:
-        raise LabError('host group %r does not exist' % z['group'])
-    groupid = groups[0]['groupid']
     tmpl = {}
     for key in ('template_lld', 'template_push') + (('template_interfaces',) if z.get('template_interfaces') else ()):
         r = api.call('template.get', {'filter': {'host': [z[key]]}, 'output': ['templateid', 'host']})
@@ -127,7 +152,7 @@ def provision(api, scenario, prune=False, log=print):
         _check_interface_rule(api, tmpl['template_interfaces'], z['template_interfaces'])
     existing = {h['host']: h for h in api.call('host.get', {
         'filter': {'host': list(wanted)}, 'output': ['hostid', 'host', 'monitored_by', 'proxyid', 'proxy_groupid'], 'selectTags': 'extend',
-        'selectInterfaces': 'extend', 'selectParentTemplates': ['templateid']})}
+        'selectInterfaces': 'extend', 'selectParentTemplates': ['templateid'], 'selectHostGroups': ['groupid']})}
 
     # lab 2.33 §7: the hosts that an earlier run of this scenario made are deleted with their items and made again (S12 failed on interface items left from an earlier run)
     scenario_id = getattr(scenario, 'id', None)
@@ -137,7 +162,8 @@ def provision(api, scenario, prune=False, log=print):
         log('  deleted host %s (made by an earlier provision of %s)' % (name, scenario_id))
         del existing[name]
 
-    proxies, groups = ensure_proxies(api, wanted, stand, log)
+    proxies, groups = ensure_proxies(api, wanted, stand, log, s.get('proxy_groups'))
+    hostgroups = ensure_host_groups(api, wanted, z['group'], log)
 
     # Plan first, change after: nothing is touched before the adopted hosts are exported.
     plan = []
@@ -173,7 +199,7 @@ def provision(api, scenario, prune=False, log=print):
                    'details': snmp_details(w)}
         proxy_params = monitor_params(w, proxies, groups)
         if kind == 'create':
-            r = api.call('host.create', dict({'host': w['host'], 'groups': [{'groupid': groupid}],
+            r = api.call('host.create', dict({'host': w['host'], 'groups': [{'groupid': hostgroups[w.get('group') or z['group']]}],
                                               'tags': with_stand([], stand, scenario_id),
                                               'templates': [{'templateid': t} for t in [tmpl[tkey]] + ([tmpl['template_interfaces']] if tmpl.get('template_interfaces') else [])],
                                               'interfaces': [want_if]}, **proxy_params))
@@ -192,6 +218,8 @@ def provision(api, scenario, prune=False, log=print):
             changes['templates'] = [{'templateid': t} for t in sorted(keep)]
             if other in linked:
                 changes['templates_clear'] = [{'templateid': other}]
+        if w.get('group') and hostgroups[w['group']] not in {g['groupid'] for g in h.get('hostgroups', [])}:
+            changes['groups'] = [{'groupid': g['groupid']} for g in h.get('hostgroups', [])] + [{'groupid': hostgroups[w['group']]}]
         if (h['monitored_by'], h.get('proxyid') or '0', h.get('proxy_groupid') or '0') != \
                 (proxy_params['monitored_by'], proxy_params.get('proxyid', '0'), proxy_params.get('proxy_groupid', '0')):
             changes.update(proxy_params)

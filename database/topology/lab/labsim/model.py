@@ -80,6 +80,15 @@ class Lab:
             raise LabError('device %s: proxy and proxy_group are both set; a host is monitored by a proxy or by a proxy group, not both (lab spec 2.45 §4.1)' % name)
         if 'chassis' not in d:
             raise LabError('device %s has no chassis' % name)
+        ch = d['chassis']
+        if isinstance(ch, dict) and ch.get('subtype') not in (None, 'mac', 'networkAddress'):
+            raise LabError('device %s: chassis subtype is mac or networkAddress, got %r' % (name, ch.get('subtype')))
+        for what, value in (('chassis of subtype networkAddress', ch.get('value') if isinstance(ch, dict) and ch.get('subtype') == 'networkAddress' else None), ('mgmt_ip', d.get('mgmt_ip'))):
+            if value is not None:
+                try:
+                    ipaddress.IPv4Address(value)
+                except ValueError:
+                    raise LabError('device %s: %s is an IPv4 address, got %r' % (name, what, value))
         if z['monitored'] and not d.get('ip'):
             raise LabError('monitored device %s has no ip' % name)
         return d

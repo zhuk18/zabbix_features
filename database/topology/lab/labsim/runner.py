@@ -271,11 +271,15 @@ def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
                       '' if ok else 'no %s link %s - %s (found: %s)' % (want, x, y, [(l['ends'], l['type'], l['discovered_via'], l['state']) for l in ls]))
     if 'observation_count' in a:
         r = a['observation_count']
-        ls = find_links(state, r['edge'][0], r['edge'][1])
-        ids = {l['id'] for l in ls}
-        n = len([o for o in state['observations'] if o['outcome'] == r['outcome'] and o['edge_id'] in ids])
+        if 'edge' in r:
+            ids = {l['id'] for l in find_links(state, r['edge'][0], r['edge'][1])}
+            n = len([o for o in state['observations'] if o['outcome'] == r['outcome'] and o['edge_id'] in ids])
+            where = 'of link %s - %s' % (r['edge'][0], r['edge'][1])
+        else:
+            n = len([o for o in state['observations'] if o['outcome'] == r['outcome']])      # task 183: no `edge` counts the observations of the whole run
+            where = 'in the run'
         return Result('observation_count', a, 'pass' if n == r['equals'] else 'fail',
-                      '' if n == r['equals'] else '%d %s observation(s) of link %s - %s, expected %s' % (n, r['outcome'], r['edge'][0], r['edge'][1], r['equals']))
+                      '' if n == r['equals'] else '%d %s observation(s) %s, expected %s' % (n, r['outcome'], where, r['equals']))
     if 'contradiction' in a:
         r = a['contradiction']
         ids = {str(l['id']) for l in find_links(state, r['link'][0], r['link'][1])}
@@ -418,7 +422,7 @@ def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
         if len(ids) != 1:
             return Result('device_keys', a, 'fail', '%d Device(s) for %s, expected one' % (len(ids), r['device']))
         keys = next(n['keys'] for n in state['device_nodes'] if n['id'] == ids[0])
-        want = sorted(r['equals'])
+        want = sorted(re.sub(r'\{((?:proxy|pg):[^}]+)\}', lambda m: state.get('scope_ids', {}).get(m.group(1), m.group(0)), k) for k in r['equals'])    # {proxy:NAME}, {pg:NAME}: the id of the scope (task 183)
         return Result('device_keys', a, 'pass' if sorted(keys) == want else 'fail', '' if sorted(keys) == want else 'keys of %s: %s, expected %s' % (r['device'], sorted(keys), want))
     if 'device_class' in a:
         r = a['device_class']

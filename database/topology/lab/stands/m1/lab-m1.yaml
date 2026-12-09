@@ -1,0 +1,66 @@
+# Lab stand "m1": two tenants in two monitoring scopes (lab spec 2.45 §9 M1, task 183). Synthetic devices, 192.0.2.180-.182.
+# Needs the two lab proxies (setup/lab-proxies.sh start) and the host groups of the access lab (access_probe/setup.py: lab-tenant-a, lab-tenant-b, lab-core); provision creates a missing group, the proxies and the proxy group.
+settings:
+  database: zabbix
+  db_socket: /run/mysqld/mysqld.sock
+  network: 192.0.2.0/24
+  snmp_port: 1611
+  community: zbxlab
+  emit_subtypes: true            # the chassis subtype of A1 and B1 is networkAddress (5), so the subtypes are on
+  emit_mgmt_addr: true           # A1 and B1 advertise the management address 10.0.0.1 (lldpRemManAddrTable)
+  proxy_groups:                  # the proxy group lab-pg-b has one proxy, lab-proxy-b (provision puts it there; the group needs the address and the port that the proxy is reached on)
+    lab-pg-b:
+      - {proxy: lab-proxy-b, local_address: 127.0.0.1, local_port: 10063}
+  zabbix:
+    url: http://localhost/zabbix/ui/api_jsonrpc.php
+    group: lab-core
+    template_lld: Topology by SNMP
+    template_push: Topology by push
+    template_interfaces: Network Generic Device by SNMP
+devices:
+  K:                             # the core switch: monitored by the server, host group lab-core (only a Super admin reads it)
+    ip: 192.0.2.180
+    chassis: {subtype: mac, value: "00:11:22:33:4a:80"}
+    port_mac_prefix: "02:00:00:80"
+    ports: [{ifindex: 1, name: Gi0/1}, {ifindex: 2, name: Gi0/2}, {ifindex: 3, name: Gi0/3}, {ifindex: 4, name: Gi0/4}]
+    zabbix: {monitored: true, transport: lld, proxy: null, group: lab-core}
+  SA:                            # tenant A: the proxy lab-proxy-a, in no proxy group
+    ip: 192.0.2.181
+    chassis: {subtype: mac, value: "00:11:22:33:4a:81"}
+    port_mac_prefix: "02:00:00:81"
+    ports: [{ifindex: 1, name: Gi0/1}, {ifindex: 2, name: Gi0/2}, {ifindex: 3, name: Gi0/3}, {ifindex: 4, name: Gi0/4}]
+    zabbix: {monitored: true, transport: lld, proxy: lab-proxy-a, group: lab-tenant-a}
+  SB:                            # tenant B: the proxy group lab-pg-b
+    ip: 192.0.2.182
+    chassis: {subtype: mac, value: "00:11:22:33:4a:82"}
+    port_mac_prefix: "02:00:00:82"
+    ports: [{ifindex: 1, name: Gi0/1}, {ifindex: 2, name: Gi0/2}, {ifindex: 3, name: Gi0/3}, {ifindex: 4, name: Gi0/4}]
+    zabbix: {monitored: true, transport: lld, proxy: null, proxy_group: lab-pg-b, group: lab-tenant-b}
+  A1:                            # A1 and B1: the same chassis ID (networkAddress 10.0.0.1) and the same management address in two scopes
+    chassis: {subtype: networkAddress, value: "10.0.0.1"}
+    mgmt_ip: 10.0.0.1
+    ports: [{ifindex: 1, name: eth0}]
+    zabbix: {monitored: false}
+  B1:
+    chassis: {subtype: networkAddress, value: "10.0.0.1"}
+    mgmt_ip: 10.0.0.1
+    ports: [{ifindex: 1, name: eth0}]
+    zabbix: {monitored: false}
+  B2:                            # its own chassis MAC; step 1 makes SB see it as the chassis MAC of SA
+    chassis: {subtype: mac, value: "00:11:22:33:4a:83"}
+    ports: [{ifindex: 1, name: eth0}]
+    zabbix: {monitored: false}
+cables:
+  - [SA:Gi0/1, K:Gi0/1]
+  - [SB:Gi0/1, K:Gi0/2]
+  - [SA:Gi0/2, A1:eth0]
+  - [SB:Gi0/2, B1:eth0]
+  - [SB:Gi0/3, B2:eth0]
+deviations:
+  - id: b2-clone-sa
+    reason: "lab spec 2.45 §9 M1: B2 advertises the chassis MAC of SA (a forged LLDP frame, or a cloned virtual machine): the row of SB:Gi0/3 gets the chassis ID of SA"
+    type: override_oid
+    device: SB
+    oid: lldpRemChassisId
+    row: Gi0/3
+    value_hex: "001122334a81"
