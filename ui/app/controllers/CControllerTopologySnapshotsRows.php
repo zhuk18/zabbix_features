@@ -4,7 +4,7 @@
  * GET topology.snapshots.rows (UI spec 0.5 §11 `GET /topo/snapshots/rows`, D93; FR-C V-26 release 2, the popup "Rows" of the Snapshots view): the rows of the snapshot of one topology rule.
  *
  * Required: itemid. The answer has the fields of the row of the rule in `GET /topo/snapshots` (`snapshot`), `rows` (at most ROWS_LIMIT, as stored: the field names of model §5.3, the stored order) and `rows_count`
- * (the count of all rows). The rows are read through `topologysnapshot.get` (`selectRows`, `limitSelects`, API spec §5.5), not by SQL of this endpoint: one set of rules for the page and the API. An item that is no
+ * (the count of all rows), and for the header of the popup `topology_type_label`, `clock_text` and `reasons` (the lines of the list: why the snapshot is empty or partial). The rows are read through `topologysnapshot.get` (`selectRows`, `limitSelects`, API spec §5.5), not by SQL of this endpoint: one set of rules for the page and the API. An item that is no
  * topology rule, or a rule without a snapshot (state `none`): {"error": {"title", "messages"}} "not found". Only for a Super admin, as the list is. JSON only. Every string in the answer comes from the network
  * (a value of a row, a host name, a rule name) and is data: whoever renders it must insert it as text (FR-C V-8).
  */
@@ -72,6 +72,7 @@ class CControllerTopologySnapshotsRows extends CController {
 			return null;
 		}
 
-		return ['snapshot' => $snapshot, 'rows' => $rows[0]['rows'], 'rows_count' => (int) $count[0]['rows'], 'rows_limit' => self::ROWS_LIMIT];
+		return ['snapshot' => $snapshot, 'topology_type_label' => CTopologyType::getLabel($snapshot['topology_type']), 'clock_text' => zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $snapshot['clock']), 'reasons' => CTopologyPrototype::snapshotReasons($snapshot),
+			'rows' => $rows[0]['rows'], 'rows_count' => (int) $count[0]['rows'], 'rows_limit' => self::ROWS_LIMIT];
 	}
 }

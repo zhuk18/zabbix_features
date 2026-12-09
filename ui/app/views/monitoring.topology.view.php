@@ -103,6 +103,9 @@ if ($is_graph) {
 else {
 	$this->addJsFile('topology.graph.js');
 	$this->includeJsFile('monitoring.topology.header.js.php');
+	if ($data['view'] === CControllerTopologyView::VIEW_SNAPSHOTS) {
+		$this->includeJsFile('monitoring.topology.snapshots.js.php');      // the popup "Rows" (task 186)
+	}
 	include __DIR__.'/'.($data['view'] === CControllerTopologyView::VIEW_SNAPSHOTS ? 'monitoring.topology.snapshots.body.php' : 'monitoring.topology.lastrun.body.php');
 }
 

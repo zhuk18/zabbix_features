@@ -4818,7 +4818,39 @@ class CTopologyPrototype {
 	public const MIB_STATE_FOUND = 1;
 	public const MIB_STATE_NOT_FOUND = 2;
 
-	/**
+		/**
+	 * The lines that say why a snapshot is empty or partial (model 2.156, 2.167 D81; FR-B D-58; FR-C V-26), one line for each reason that applies; the list of the Snapshots view and its popup "Rows" show the same
+	 * lines. A snapshot written before the upgrade has rows_received 0: no line about the filter. The lines of the MIB and of the dropped rows come only from a rule with the native step (mib_state not 0).
+	 *
+	 * @param array $snapshot  a row of getSnapshots() that has a snapshot
+	 *
+	 * @return string[]
+	 */
+	public static function snapshotReasons(array $snapshot): array {
+		$lines = [];
+
+		if ($snapshot['mib_state'] === self::MIB_STATE_NOT_FOUND) {
+			$lines[] = $snapshot['step_source'] !== null
+				? _s('The walk has no %1$s MIB', CTopologyType::sourceLabel($snapshot['step_source']))
+				: _('The walk has no MIB of the step');
+		}
+
+		if ($snapshot['mib_state'] !== self::MIB_STATE_NOT_CHECKED && $snapshot['rows_dropped'] > 0) {
+			$lines[] = _n('%1$s row dropped by the step', '%1$s rows dropped by the step', $snapshot['rows_dropped']);
+		}
+
+		if ($snapshot['rows_received'] > $snapshot['rows_total']) {
+			$lines[] = _n('%1$s row removed by the LLD filter', '%1$s rows removed by the LLD filter', $snapshot['rows_received'] - $snapshot['rows_total']);
+		}
+
+		if ($snapshot['rows_total'] > $snapshot['rows_valid']) {
+			$lines[] = _n('%1$s row refused by the row contract', '%1$s rows refused by the row contract', $snapshot['rows_total'] - $snapshot['rows_valid']);
+		}
+
+		return $lines;
+	}
+
+/**
 	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, topology type, the
 	 * `clock` of its snapshot, `rows_valid`, the state, the allowed age and the time and the reason of the latest value that the server did not use because of its time (§5.4), and (2.156, FR-B D-58)
 	 * `rows_total`, `mib_state` (0 not checked, 1 found, 2 not found; 2.167), `rows_dropped` and `rows_received`, and for the page `step_source` (the source of the native step of the rule, which names the MIB). The state is

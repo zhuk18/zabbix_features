@@ -930,6 +930,14 @@ foreach (['3002' => 'a rule with no snapshot', '3004' => 'an item that is not a 
 }
 
 $answer = call(CControllerTopologySnapshotsRows::class, ['itemid' => '3003']);
+check($answer['reasons'] === [] && is_string($answer['topology_type_label']) && $answer['topology_type_label'] !== '' && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $answer['clock_text']),
+	'3: the header data: the label of the topology type, the time of the snapshot as the page prints it, no reason line for a complete snapshot', [$answer['topology_type_label'], $answer['clock_text'], $answer['reasons']]);
+$pdo->exec('UPDATE topo_lld_snapshot SET rows_received = 1005, rows_total = 1001, rows_valid = 1000 WHERE itemid = 3003');
+$answer = call(CControllerTopologySnapshotsRows::class, ['itemid' => '3003']);
+check(count($answer['reasons']) === 2 && str_contains($answer['reasons'][0], '4 rows removed by the LLD filter') && str_contains($answer['reasons'][1], '1 row refused by the row contract'),
+	'3: the reason lines of the list are in the answer (4 rows removed by the filter, 1 refused by the contract)', $answer['reasons']);
+$pdo->exec('UPDATE topo_lld_snapshot SET rows_received = 1001, rows_total = 1001, rows_valid = 1001 WHERE itemid = 3003');
+$answer = call(CControllerTopologySnapshotsRows::class, ['itemid' => '3003']);
 check(count($answer['rows']) === 1000 && $answer['rows_count'] === 1001 && $answer['rows'][0] === ['{#IFNAME}' => 'p1'] && $answer['rows'][999] === ['{#IFNAME}' => 'p1000'],
 	'3: a snapshot of 1 001 rows gives 1 000 rows (the first ones) and the count 1 001', [count($answer['rows']), $answer['rows_count']]);
 
