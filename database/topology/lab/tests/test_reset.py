@@ -2,12 +2,13 @@
 Runs on a scratch MySQL database `topo_t_lab_reset` made and dropped by the test (the same kind of database as run_php_tests.sh); skipped without MySQL.
 Run from database/topology/lab/:  python3 -m unittest discover -s tests"""
 import os
+import re
 import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from labsim import db  # noqa: E402
+from labsim import db, model  # noqa: E402
 
 try:
     import mysql.connector
@@ -15,13 +16,33 @@ except ImportError:                                                  # pragma: n
     mysql = None
 
 SCRATCH = 'topo_t_lab_reset'
+SCHEMA = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'mysql_schema.sql')
+
+
+def table_from_schema(name):
+    """The CREATE TABLE statement of a topology table as database/topology/mysql_schema.sql has it (task 182: the fixture of the table that reset_topo deletes from, not a copy that drifts), without
+    its foreign keys: the fixture has a small `hosts` and no `proxy`, so a constraint could not be made. The columns, the keys and the engine are the schema's."""
+    text = open(SCHEMA).read()
+    match = re.search(r'CREATE TABLE IF NOT EXISTS %s \(.*?\) ENGINE=InnoDB;' % re.escape(name), text, re.S)
+    assert match, '%s is not in mysql_schema.sql' % name
+    lines = [l for l in match.group(0).split('\n') if 'FOREIGN KEY' not in l]
+    statement = '\n'.join(lines)
+    return re.sub(r',(\s*\))', r'\1', statement).rstrip(';')      # the comma of the last line before the closing bracket
+
+
+def connect():
+    """The login of the lab (lab.yaml): its socket when it names one (MariaDB of the dev VM binds only to the LAN address, not to localhost: the TCP connection of before skipped this test there
+    and it ran only on the machine whose MySQL listens on localhost), else localhost. A scratch database of its own is made, never the `zabbix` one."""
+    settings = model.load_lab(None).settings
+    where = {'unix_socket': settings['db_socket']} if settings.get('db_socket') else {'host': 'localhost'}
+    return mysql.connector.connect(user=settings.get('db_user', 'zabbix'), password=settings.get('db_password', ''), autocommit=True, **where)
 
 
 @unittest.skipIf(mysql is None, 'mysql.connector is not installed')
 class ResetBySteps(unittest.TestCase):
     def setUp(self):
         try:
-            self.conn = mysql.connector.connect(user='zabbix', password='', host='localhost', autocommit=True)
+            self.conn = connect()
         except mysql.connector.Error as e:
             self.skipTest('no MySQL: %s' % e)
         self.addCleanup(self.drop)
@@ -33,7 +54,8 @@ class ResetBySteps(unittest.TestCase):
                     'CREATE TABLE items (itemid BIGINT PRIMARY KEY, hostid BIGINT, key_ VARCHAR(255))',
                     'CREATE TABLE item_preproc (item_preprocid BIGINT PRIMARY KEY, itemid BIGINT, type INT)',
                     'CREATE TABLE topo_lld_snapshot (itemid BIGINT PRIMARY KEY, clock INT)',
-                    'CREATE TABLE topo_identity_keys (id INT)', 'CREATE TABLE topo_observations (id INT)', 'CREATE TABLE topo_edges (id INT)', 'CREATE TABLE topo_nodes (id INT)'):
+                    'CREATE TABLE topo_identity_keys (id INT)', 'CREATE TABLE topo_observations (id INT)', 'CREATE TABLE topo_edges (id INT)', 'CREATE TABLE topo_nodes (id INT)',
+                    table_from_schema('topo_decision')):      # reset_topo deletes from it (task 129; task 182: the fixture lacked it)
             cur.execute(sql)
         cur.execute("INSERT INTO hosts VALUES (1, 'A'), (2, 'B')")
         # 10: A/net.if.discovery WITH the step; 11: A/net.if.discovery WITHOUT it; 12: A/custom.ports WITH the step (another key); 13: A/topology.lldp (no step);
@@ -67,6 +89,16 @@ class ResetBySteps(unittest.TestCase):
         cur.execute('SELECT COUNT(*) FROM topo_nodes')
         self.assertEqual(cur.fetchone()[0], 0)
 
+    def test_the_decisions_of_the_operator_are_cleared_too(self):
+        """A reset of the lab model also clears topo_decision (task 129): the table that the fixture lacked until task 182."""
+        cur = self.conn.cursor()
+        cur.execute("INSERT INTO topo_decision (kind, key_a, created_at) VALUES ('not_same', 'chassis:mac:aa:bb:cc:00:00:01', 1)")
+        cur.execute('SELECT COUNT(*) FROM topo_decision')
+        self.assertEqual(cur.fetchone()[0], 1)
+        db.reset_topo(self.conn, ['A'])
+        cur.execute('SELECT COUNT(*) FROM topo_decision')
+        self.assertEqual(cur.fetchone()[0], 0)
+
     def test_without_hosts_nothing_stays(self):
         db.reset_topo(self.conn)
         self.assertEqual(self.kept(), [])
@@ -75,7 +107,7 @@ class ResetBySteps(unittest.TestCase):
         from labsim import runner
         report = {}
         runner.reset_report(self.conn, ['A'], report, True, log=lambda *_: None)
-        self.assertEqual(report['topo_rows_after_reset'], {'topo_nodes': 0, 'topo_edges': 0, 'topo_identity_keys': 0, 'topo_observations': 0, 'topo_lld_snapshot': 2})
+        self.assertEqual(report['topo_rows_after_reset'], {'topo_nodes': 0, 'topo_edges': 0, 'topo_identity_keys': 0, 'topo_observations': 0, 'topo_lld_snapshot': 2, 'topo_decision': 0})
 
     def test_a_report_without_reset_has_no_counts_and_the_tables_stay(self):
         from labsim import runner
