@@ -54,8 +54,8 @@ def run(state):
     probe_devices = {'own A (SW17)': by_name.get('SW17-09-ACC-2530-48G'), 'own B (SW21)': by_name.get('SW21-07-ACC-2530-48G'), 'core (SW12)': by_name.get('SW12-10-CORE-6000-48G'), 'nobody (SW13)': by_name.get('SW13-10-ACC-6000-48G')}
     result = {}
     for key in ('a', 'b', 's'):
-        s = Session('lab-' + key, state['users'][key]['password'])
-        r = {'user': 'lab-' + key}
+        s = Session(state['users'][key]['name'], state['users'][key]['password'])
+        r = {'user': state['users'][key]['name']}
         vis, links = expected(state, key, ev, rh, rep)
         # task 149 part 6: the page starts empty (model 2.117): the read asks for the hosts of R1 with their host group (the group of the office stand hosts), no depth limit
         d = s.json('topology.devices.get&groupids[]=' + str(EV.sql("select groupid from hstgrp where name = 'Test'")[0][0]))

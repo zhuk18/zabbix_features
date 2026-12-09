@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Task 175 (level 2; access spec §4): the 47 calls of the write probe of task 143 (writes.py, which called CTopologyPrototype without rights) as lab-a and lab-b through the API,
+"""Task 175 (level 2; access spec §4): the 47 calls of the write probe of task 143 (writes.py, which called CTopologyPrototype without rights) as lab143-a and lab143-b through the API,
 with their tokens. The Device methods are real (task 170): each call is compared with the rule of access spec §4 for the user and the Devices (write evidence: read-write on a current
-evidence host; lab-a and lab-b read the core reporters only). The link methods (manual link, unlink, remove, convert) are stubs of stage 4: the call says so ("not implemented"), and the
+evidence host; lab143-a and lab143-b read the core reporters only). The link methods (manual link, unlink, remove, convert) are stubs of stage 4: the call says so ("not implemented"), and the
 rule is printed for later. The topology tables are dumped before and restored after each call (as writes.py does). Prints the table: call, user, result, rule, verdict.
 
 Needs R1, ZBX_TOKEN (a Super admin), mysql/mysqldump as the zabbix user. setup() makes the lab- users, groups and tokens; teardown() removes them also on failure. Exit code 1 when a result
@@ -45,13 +45,13 @@ try:
     pick = {c: [d for d in ev if cls[d] == c and d not in rh][:3] for c in ('A', 'B', 'core', 'nobody')}
     pick_any = {c: [d for d in ev if cls[d] == c and len(W.free_ports(d)) >= 1][:3] for c in ('A', 'B', 'core', 'nobody')}
     # a Device of the class whose associated host is itself a host of that class (task 176: a Device "of A" by its evidence can be associated with a host of no lab group, e.g. SW19 seen by
-    # SW18; lab-a has no rights on that host, so the refusal was right and the expectation wrong; which Device came first depended on the ids of the --reset)
+    # SW18; lab143-a has no rights on that host, so the refusal was right and the expectation wrong; which Device came first depended on the ids of the --reset)
     class_hosts = {'A': set(hostids['A']), 'B': set(hostids['B']), 'core': set(hostids['core'])}
     class_hosts['nobody'] = {h for d in ev for h in ev[d]} - class_hosts['A'] - class_hosts['B'] - class_hosts['core']
     repd = {c: [d for d in ev if cls[d] == c and d in rh and rh[d] in class_hosts[c]][:1] for c in ('A', 'B', 'core', 'nobody')}
     dump = W.snapshot()
     a = users['a']
-    writable = {'A': True, 'B': False, 'core': False, 'nobody': False}      # lab-a: read-write on tenant-a, read on core
+    writable = {'A': True, 'B': False, 'core': False, 'nobody': False}      # lab143-a: read-write on tenant-a, read on core
 
     def case(label, method, params, rule, allowed, user=a):
         ok, answer = call(user, method, params)
@@ -82,16 +82,16 @@ try:
         case('Not the same device %s / %s' % (c1, c2), 'topologydevice.dismissduplicate', {'deviceids': [str(d1), str(d2)]}, 'Manage topology + write evidence on both Devices', both)
     for c in ('A', 'core', 'B', 'nobody'):
         case('Delete Device of %s' % c, 'topologydevice.delete', [str(pick[c][0])], 'Manage topology + write evidence on the Device', writable[c])
-    # a manual Device made by lab-a, then lab-a and lab-b update and delete it
+    # a manual Device made by lab143-a, then lab143-a and lab143-b update and delete it
     for user, allowed in ((a, True), (users['b'], False)):
         ok, answer = call(a, 'topologydevice.create', [{'sysname': 'lab-manual-a', 'device_class': '2'}])
         if user is a:
             record('create a manual Device', a['name'], 'topologydevice.create', ok, answer, 'Manage topology', True)
         new_id = answer['deviceids'][0] if ok else '0'
         ok2, answer2 = call(user, 'topologydevice.update', [{'deviceid': new_id, 'sysname': 'lab-manual-renamed'}])
-        record('update the manual Device created by lab-a', user['name'], 'topologydevice.update', ok2, answer2, 'Manage topology + write evidence (the creator, §3.2)', allowed)
+        record('update the manual Device created by lab143-a', user['name'], 'topologydevice.update', ok2, answer2, 'Manage topology + write evidence (the creator, §3.2)', allowed)
         ok3, answer3 = call(user, 'topologydevice.delete', [new_id])
-        record('delete the manual Device created by lab-a', user['name'], 'topologydevice.delete', ok3, answer3, 'Manage topology + write evidence (the creator, §3.2)', allowed)
+        record('delete the manual Device created by lab143-a', user['name'], 'topologydevice.delete', ok3, answer3, 'Manage topology + write evidence (the creator, §3.2)', allowed)
         W.restore(dump)
 finally:
     S.teardown(state)

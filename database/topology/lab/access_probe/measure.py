@@ -52,15 +52,15 @@ def main():
     chosen = names[::2]      # every second reporter: 150
     state = {}
     try:
-        gid = api.call('hostgroup.create', {'name': 'lab-b1'})['groupids'][0]
+        gid = api.call('hostgroup.create', {'name': S.PREFIX + 'b1'})['groupids'][0]
         state['gid'] = gid
         api.call('host.massadd', {'hosts': [{'hostid': hosts[n]} for n in chosen], 'groups': [{'groupid': gid}]})
-        ug = api.call('usergroup.create', {'name': 'lab-ug-v', 'hostgroup_rights': [{'id': gid, 'permission': 2}]})['usrgrpids'][0]
+        ug = api.call('usergroup.create', {'name': S.PREFIX + 'ug-v', 'hostgroup_rights': [{'id': gid, 'permission': 2}]})['usrgrpids'][0]
         state['ug'] = ug
         pw = password()
-        uid = api.call('user.create', {'username': 'lab-v', 'passwd': pw, 'roleid': '2', 'usrgrps': [{'usrgrpid': ug}]})['userids'][0]
+        uid = api.call('user.create', {'username': S.PREFIX + 'v', 'passwd': pw, 'roleid': '2', 'usrgrps': [{'usrgrpid': ug}]})['userids'][0]
         state['uid'] = uid
-        tid = api.call('token.create', {'name': 'lab-token-v', 'userid': uid})['tokenids'][0]
+        tid = api.call('token.create', {'name': S.PREFIX + 'token-v', 'userid': uid})['tokenids'][0]
         state['tid'] = tid
         token = api.call('token.generate', [tid])[0]['token']
         ugsetid = sql_rows("select ugsetid from user_ugset where userid=%s" % uid)[0][0]
