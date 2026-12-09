@@ -40,16 +40,18 @@ def labsim(*args, log):
 
 
 def stand(scenario, step, d):
-    labsim('show', scenario, '--step', str(step), '--reset', log=os.path.join(d, 'show.log'))
+    return labsim('show', scenario, '--step', str(step), '--reset', log=os.path.join(d, 'show.log'))
 
 
 def compare(name, scenario, step):
     d = os.path.join(out, name)
     os.makedirs(d, exist_ok=True)
     if scenario == 'R1':
-        labsim('--lab', 'stands/office/lab-office.yaml', 'run', 'R1', '--reset', '--timeout', '300', log=os.path.join(d, 'run.log'))
+        rc = labsim('--lab', 'stands/office/lab-office.yaml', 'run', 'R1', '--reset', '--timeout', '300', log=os.path.join(d, 'run.log'))
     else:
-        stand(scenario, step, d)
+        rc = stand(scenario, step, d)
+    if rc != 0:      # server/014: a stand that did not start is a failure of the item, not "0 differences" over the old state
+        return 'STAND FAILED: ' + last(os.path.join(d, 'run.log' if scenario == 'R1' else 'show.log'), r'.')
     sh([PY, 'c_full_compare.py', name, d], os.path.join(d, 'compare.log'))
     labsim('down', log=os.path.join(d, 'down.log'))
     return last(os.path.join(d, 'compare.log'), r'differences \d+|Error|error')
@@ -58,6 +60,9 @@ def compare(name, scenario, step):
 def run_item(item):
     d = os.path.join(out, item)
     os.makedirs(d, exist_ok=True)
+    # server/014: an earlier item (D1inc) can leave its stand up, and `labsim` then refuses to start the next one: the item would compare the old state ("the stand ... is up; stop it first")
+    for lab_file in ([], ['--lab', 'stands/office/lab-office.yaml'], ['--lab', 'stands/office-demo/lab-office-demo.yaml']):
+        labsim(*lab_file, 'down', log=os.path.join(d, 'down-before.log'))
     if item == 'R1':
         return compare('R1', 'R1', 0)
     if item in ('D1', 'S8', 'S9', 'S10', 'S12', 'S13'):
