@@ -1,2 +1,3 @@
 Specs: /media/sf_topology-specs/specs/ (read only). Never edit specs from the code repo. Report the spec commit hash you worked from. Propose spec changes in your report, not in the files.
 Handoff: /media/sf_topology-handoff (tasks NNN-task.md, reports NNN-report.md; see README.md there).
+Lab proxies (task 183): two active SQLite proxies, lab-proxy-a (10062) and lab-proxy-b (10063). From `database/topology/lab/setup`: `./lab-proxies.sh build` (once; builds zabbix_proxy with SQLite in ~/work/proxybuild, the main build is MySQL), `create` (needs ZBX_TOKEN), `start [a|b]`, `stop [a|b]`, `status`, `remove`. Conf, SQLite file and log: `database/topology/lab/run/proxies/`. Stop them before a restart of the server or stand if a scenario does not use them.
