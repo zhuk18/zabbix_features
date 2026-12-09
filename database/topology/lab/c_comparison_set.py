@@ -3,7 +3,7 @@
 c_incremental.py, c_decision_compare.py, c_full_b1.py). One line of result per item; the details are in OUTDIR/<item>/.
 
 Usage: ZBX_TOKEN=... python3 c_comparison_set.py OUTDIR [--only item,item] [--skip item,item]
-Items: R1, D1, S8, S9, S10, S12, S13, D1inc, decisions, B1-300, corpus (the 128 walks, c_corpus_compare.py).
+Items: R1, D1, S8, S9, S10, S12, S13, D1inc, S14inc (a run that supersedes links, server/014 part 2), decisions, B1-300, corpus (the 128 walks, c_corpus_compare.py).
 The server must run from CF_SERVER_ROOT with StartTopologyManagers=1. The B1 item stops and starts the server (CF_STOP_SERVER, /tmp/zabbix_task009.conf).
 """
 import os
@@ -65,6 +65,19 @@ def run_item(item):
     if item == 'D1inc':
         sh([PY, 'c_incremental.py', 'D1', '1', '5', d], os.path.join(d, 'run.log'))
         return ' | '.join(l for l in open(os.path.join(d, 'run.log')).read().splitlines() if re.search(r'differences|step', l))[:400]
+    if item == 'S14inc':
+        # S14: step 0 the baseline, step 1 three cables move to spare ports of Switch1 (the run supersedes three links, links_superseded 3, each with superseded_by, superseded_run and
+        # superseded_reporter), step 2 no change. PHP and C each keep their own stored topology over the steps; the fields of the cause are compared as c_full_compare.py compares them;
+        # the case must really supersede (3 links with the cause on both sides at step 1), else it is reported as a failure of the case, not as 0 differences.
+        log = os.path.join(d, 'run.log')
+        sh([PY, 'c_incremental.py', 'S14', '0', '2', d], log)
+        text = open(log).read()
+        found = re.search(r'S14 step 1: superseded links with the cause: PHP (\d+), C (\d+)', text)
+        steps = re.findall(r'S14 step (\d+): rows .*differences (\d+); P1 \(C again\) changes (\d+)', text)
+        line = ' | '.join('step %s: differences %s, P1 %s' % s for s in steps)
+        if not found or found.group(1) != '3' or found.group(2) != '3':
+            return 'CASE FAILED: step 1 does not supersede 3 links on both sides (%s) | %s' % (found.group(0) if found else 'no result line', line)
+        return 'superseded with the cause PHP 3, C 3 | ' + line
     if item == 'decisions':
         stand('D1', 3, d)
         sh([PY, 'c_decision_compare.py', 'all', d], os.path.join(d, 'run.log'))
@@ -79,7 +92,7 @@ def run_item(item):
     raise SystemExit('unknown item ' + item)
 
 
-for item in ('R1', 'D1', 'S8', 'S9', 'S10', 'S12', 'S13', 'D1inc', 'decisions', 'B1-300', 'corpus'):
+for item in ('R1', 'D1', 'S8', 'S9', 'S10', 'S12', 'S13', 'D1inc', 'S14inc', 'decisions', 'B1-300', 'corpus'):
     if (only and item not in only) or item in skip:
         continue
     t0 = time.time()
