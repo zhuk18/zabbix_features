@@ -398,7 +398,7 @@ check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_edges WHERE id=? AND type='p
 check((int) scalar($pdo, 'SELECT device_id FROM topo_observations WHERE itemid=1002') === $A, 'the observation that named B names A');
 $attrs = json_decode((string) scalar($pdo, 'SELECT attrs FROM topo_edges WHERE id=?', [$manual]), true);
 check($attrs['shadow_ack'][0]['device_id'] === $A && $attrs['shadow_ack'][0]['remote_key'] === 'ip:'.$IP && $attrs['shadow_ack'][0]['by'] === 'Admin'
-	&& $attrs['shadow_ack'][1] === $ack[1], 'the shadow_ack that named B names A; every other byte is the same');
+	&& json_same($attrs['shadow_ack'][1], $ack[1]), 'the shadow_ack that named B names A; every other byte is the same');
 $k = dev_attrs($pdo, $A);
 check($k['chassis_id'] === $X && $k['mgmt_ip'] === $IP && !isset($k['duplicate_candidates']) && !isset($k['replaced_chassis']), 'A keeps its chassis, B\'s IP fills A\'s empty mgmt_ip, no stale candidate, no replaced chassis');
 check(keys_of($pdo, $A) === ['chassis:mac:'.$X => 0, 'ip:server:'.$IP => 0], 'keys: B\'s keys moved to A (the chassis of A and the address of B)');
