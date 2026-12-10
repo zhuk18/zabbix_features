@@ -17,7 +17,7 @@ const topology_header = new class {
 	}
 
 	init() {
-		this.line = document.getElementById('topology-run-line');
+		this.line = document.getElementById('topology-run-text');
 		this.box = document.getElementById('topology-executor-missing');
 		this.active = false;
 		document.getElementById('topology-ingest-run')?.addEventListener('click', async () => {
@@ -44,6 +44,9 @@ const topology_header = new class {
 		if (this.line) {
 			this.line.textContent = [state, info].filter(text => text !== '').join(' · ');
 		}
+		// the dot and the button (sheet 11)
+		const progress = status.running || status.status === 'running';
+		TopologyGraph.applyRunState(progress ? 'progress' : (status.requested_by_user ? 'requested' : ((status.reporters_new_data ?? 0) > 0 ? 'new-data' : (info !== '' ? 'idle' : ''))), !!(progress || status.requested));
 		if (this.box) {
 			this.box.hidden = !(status.requested && status.executor_missing);
 		}

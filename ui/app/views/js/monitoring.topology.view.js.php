@@ -160,7 +160,10 @@ const view = new class {
 		hint.addEventListener('click', () => panel.scrollBy({top: panel.clientHeight * 0.8, behavior: 'smooth'}));
 		// the state of the run and the time of the last run are one line of text (§12.1 "Page header")
 		this.run_line_element = document.getElementById('topology-run-line');
+		this.run_text_element = document.getElementById('topology-run-text');
 		this.run_state = '';
+		this.run_state_kind = '';
+		this.run_finished = false;
 		this.run_info = {text: ''};
 		// in kiosk mode the header (the title and the controls) is not drawn: the button is not there, the state of the run is still read
 		document.getElementById('topology-ingest-run')?.addEventListener('click', () => this.guard(async () => {
@@ -236,12 +239,13 @@ const view = new class {
 			one: <?= json_encode(_('%1$s reporter has new data since the last run')) ?>,
 			many: <?= json_encode(_('%1$s reporters have new data since the last run')) ?>,
 			last: <?= json_encode(_('Last run: %1$s')) ?>
-		})});
+		}), new_data: (status.reporters_new_data ?? 0) > 0});
 	}
 
 	// One line: the state of the run (§12.7: in progress, requested, does not run), then the note about new data and the time of the last run.
-	setRunState(text) {
+	setRunState(text, kind = '') {
 		this.run_state = text;
+		this.run_state_kind = kind;
 		this.updateRunLine();
 	}
 
@@ -271,7 +275,9 @@ const view = new class {
 		}
 		// one line of grey text in the page header (§12.1 "Page header", 2.98): the state of the run, then the note about new data and "Last run: <time>", separated by " · "; the time is text, not a link
 		const info = this.run_info ?? {text: ''};
-		this.run_line_element.textContent = [this.run_state, info.text].filter(text => text !== '').join(' · ');
+		this.run_text_element.textContent = [this.run_state, info.text].filter(text => text !== '').join(' · ');
+		// the dot (sheet 11): a run that works or waits, new data, a run that ended while the page was open, else a grey dot next to the time of the last run
+		TopologyGraph.applyRunState(this.run_state_kind || (this.run_finished ? 'finished' : (info.new_data ? 'new-data' : (info.text !== '' ? 'idle' : ''))));
 	}
 
 	async refreshRunInfo() {
@@ -311,14 +317,14 @@ const view = new class {
 				this.setExecutorMissing(false);
 				this.ingest_polling = true;
 				this.requested_here = true;
-				this.setRunState(<?= json_encode(_('Reconciliation in progress')) ?>);
+				this.setRunState(<?= json_encode(_('Reconciliation in progress')) ?>, 'progress');
 				setTimeout(poll, 2000);
 				return;
 			}
 
 			if (status.requested) {
 				this.ingest_polling = true;
-				this.setRunState(<?= json_encode(_('Run requested')) ?>);
+				this.setRunState(<?= json_encode(_('Run requested')) ?>, 'requested');
 				this.setExecutorMissing(!!status.executor_missing);
 				setTimeout(poll, status.executor_missing ? 15000 : 3000);
 				return;
@@ -341,6 +347,8 @@ const view = new class {
 				return;
 			}
 			this.requested_here = false;
+			this.run_finished = status.status === 'done';
+			this.updateRunLine();
 
 			if (status.status === 'done') {
 				const summary = status.summary ?? {};

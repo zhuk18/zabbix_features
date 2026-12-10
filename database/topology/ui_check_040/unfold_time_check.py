@@ -19,6 +19,7 @@ LIMIT_MS, LIMIT_TASK = 500, 200
 load = os.getloadavg()[0]
 quiet = load < 4
 cookie = P.login()
+P.quiet_run_row()      # task 188: no waiting request, no warning box over the graph
 failed = 0
 
 

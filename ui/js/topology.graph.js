@@ -46,6 +46,21 @@
 		return parts.join(' · ');
 	}
 
+	/**
+	 * The run state of the page header (task 188, sheet 11): the dot and the button. kind: 'progress' (a spinner), 'requested', 'new-data', 'finished' (a run ended while the page was open),
+	 * 'idle' (a grey dot) or '' (no dot). "Run reconciliation" is disabled while a run is requested or in progress (FR-C V-21); `busy` says it when the request is not a user's (a timer or data request has no dot).
+	 */
+	function applyRunState(kind, busy = null) {
+		const line = document.getElementById('topology-run-line');
+		if (line) {
+			line.dataset.state = kind || '';
+		}
+		const button = document.getElementById('topology-ingest-run');
+		if (button) {
+			button.disabled = busy ?? (kind === 'progress' || kind === 'requested');
+		}
+	}
+
 	/** The same line in parts, for the page (2.72: the time is the link to the last run view): {note: "N reporters have…" or '', before: "Last run: ", time, after: ''}. */
 	function runInfoParts(n, time, t) {
 		n = Number(n ?? 0);
@@ -1557,5 +1572,5 @@
 		return rows.sort((a, b) => natural(first(a).port, first(b).port));
 	}
 
-	return {compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeRadial, curve, parallelIndex};
+	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeRadial, curve, parallelIndex};
 });

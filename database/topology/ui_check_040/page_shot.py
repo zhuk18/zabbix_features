@@ -237,6 +237,13 @@ def sql_rows(statement):
     return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip().replace('\n', ' | ')
 
 
+def quiet_run_row():
+    """A check of the graph that is not about the run state starts with no request waiting and an executor that was seen now (task 188). The server of the lab asks for a run when a snapshot changes and
+    has no executor of its own (StartTopologyManagers=0): the request waits, after 2 minutes the warning box "The reconciliation does not run" appears and takes the room of the graph, and a check that aims
+    the real mouse at a node or a label misses it. The row is volatile (the server writes it again), so it is set when the check starts."""
+    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1"], check=True)
+
+
 def r1_filter(page=True):
     """The filter that opens the page with the whole of R1 (task 149 part 6): the host group of the office stand hosts, no depth limit. The page starts empty now (model 2.117): a check that opens it
     and expects nodes sets this filter in the URL (a link with a filter shows that filter and does not change the one kept in the profile, 2.118)."""

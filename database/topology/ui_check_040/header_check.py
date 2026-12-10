@@ -22,6 +22,8 @@ LASTRUN_READY = "document.readyState === 'complete' && !!document.getElementById
 HEADER = """(() => { const nav = document.querySelector('nav[aria-label="Content controls"]'); const items = nav ? Array.from(nav.querySelectorAll(':scope > ul > li')) : [];
     const radio = Array.from(document.querySelectorAll('input[type=radio][name=view]')).find(e => e.checked);
     return {title: (document.querySelector('h1') || {}).textContent, items: items.map(li => ({text: li.textContent.trim(), top: Math.round(li.getBoundingClientRect().top), cls: (li.firstElementChild || {}).className || ''})),
+        switch_text: (document.getElementById('topology-switch-row') || {}).textContent, switch_top: Math.round(((document.getElementById('topology-switch-row') || {getBoundingClientRect: () => ({top: -1})}).getBoundingClientRect()).top),
+        dot: !!document.querySelector('#topology-run-line .topology-run-dot'), state: (document.getElementById('topology-run-line') || {dataset: {}}).dataset.state, run_disabled: (document.getElementById('topology-ingest-run') || {}).disabled,
         selected: radio ? radio.value : null, values: Array.from(document.querySelectorAll('input[type=radio][name=view]')).map(e => e.value),
         run_line_grey: !!document.querySelector('#topology-run-line.grey'), button: (document.getElementById('topology-ingest-run') || {}).textContent,
         kiosk_icon: !!document.querySelector('nav[aria-label="Content controls"] button[class*=btn-kiosk], nav[aria-label="Content controls"] .btn-kiosk'),
@@ -68,7 +70,10 @@ l = js(HEADER)
 chrome.close()
 check(g['title'] == 'Topology' and l['title'] == 'Topology', 'the title is "Topology" in both views', [g['title'], l['title']])
 check(not g['old_title'] and not l['old_title'], 'no "Topology prototype", "Topology: last run" or "Physical topology" in either view', [g['old_title'], l['old_title']])
-check([i['text'] for i in g['items']][1:3] == [i['text'] for i in l['items']][1:3] == ['GraphLast runSnapshots', 'Run reconciliation'] and g['items'][-1]['text'] == '' and l['items'][-1]['text'] == '', 'the same controls in the same order: run state, switch, "Run reconciliation" (["Create device" in the graph view,] kiosk icon last)', [g['items'], l['items']])
+check([i['text'] for i in g['items']][1:2] == [i['text'] for i in l['items']][1:2] == ['Run reconciliation'] and g['items'][-1]['text'] == '' and l['items'][-1]['text'] == '' and g['switch_text'] == l['switch_text'] == 'GraphLast runSnapshots',
+      'the same controls in the same order: run state with its dot, "Run reconciliation" (["Create device" in the graph view,] kiosk icon last); the switch is a row of its own under the header (task 188)', [g['items'], l['items'], g['switch_text']])
+check(g['switch_top'] > max(i['top'] for i in g['items']) and l['switch_top'] > max(i['top'] for i in l['items']) and g['dot'] and l['dot'] and g['state'] in ('idle', 'new-data') and l['state'] in ('idle', 'new-data') and g['run_disabled'] is False,
+      'the switch is under the header; the run state has a dot (sheet 11: idle or new data, with the time of the last run) and the button is enabled', [g['switch_top'], g['state'], l['state'], g['run_disabled']])
 check(g['run_line_grey'] and l['run_line_grey'] and re.match(RUN_TEXT, g['items'][0]['text']) and re.match(RUN_TEXT, l['items'][0]['text']),
       'the run state is grey text "[<N> reporters have new data since the last run · ]Last run: <time>", not a link', [g['items'][0], l['items'][0]])
 check(g['selected'] == 'graph' and l['selected'] == 'lastrun' and g['values'] == l['values'] == ['graph', 'lastrun', 'snapshots'], 'the selected value of the switch is the current view', [g['selected'], l['selected']])
@@ -185,7 +190,7 @@ chrome.close()
 
 print('=== kiosk mode ===')
 KIOSK_ON = "document.readyState === 'complete' && !!document.querySelector('.layout-mode[data-layout-mode=\"0\"]')"      # the button "Normal view" is there
-KIOSK_OFF = "document.readyState === 'complete' && !!document.querySelector('.layout-mode[data-layout-mode=\"1\"]') && !!document.querySelector('nav[aria-label=\"Content controls\"] input[type=radio][name=view]')"
+KIOSK_OFF = "document.readyState === 'complete' && !!document.querySelector('.layout-mode[data-layout-mode=\"1\"]') && !!document.querySelector('#topology-switch-row input[type=radio][name=view]')"
 try:
     for name, opener in (('graph', graph), ('last run', lastrun)):
         chrome, ws, js = opener()
