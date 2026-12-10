@@ -177,6 +177,8 @@ const view = new class {
 		// group multiselect can see several add/remove events in a row while the user is still
 		// picking, and firing a request per keystroke there would be wasteful.
 		// Apply reads every field of the filter, the two switches too, and starts the layout again (a dragged node stays only until then, §12.1)
+		// the filter is a form of the standard filter (CFilter): Enter in a field must not reload the page, Apply is the button
+		document.forms['zbx_filter']?.addEventListener('submit', event => event.preventDefault());
 		document.getElementById('topology-filter-apply').addEventListener('click', () => this.guard(async () => {
 			this.only_duplicates = document.getElementById('topology-filter-duplicates').checked;
 			this.show_unlinked = document.getElementById('topology-filter-unlinked').checked;

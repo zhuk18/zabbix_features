@@ -27,8 +27,8 @@ def sql(statement):
 
 
 def kept():
-    """The keys of the filter in the profile of the UI user (ZBX_UI_USER, not Admin: D46): idx => values."""
-    rows = sql("SELECT idx, value_id, value_str, value_int FROM profiles WHERE idx LIKE 'web.topology.filter.%' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "') ORDER BY idx")
+    """The keys of the filter in the profile of the UI user (ZBX_UI_USER, not Admin: D46): idx => values. The row `.active` is the open or closed state of the filter panel (task 188), not a filter field."""
+    rows = sql("SELECT idx, value_id, value_str, value_int FROM profiles WHERE idx LIKE 'web.topology.filter.%' AND idx <> 'web.topology.filter.active' AND userid = (SELECT userid FROM users WHERE username = '" + os.environ['ZBX_UI_USER'].replace("'", '') + "') ORDER BY idx")
     return {line.split('\t')[0]: line.split('\t')[1:] for line in rows.split('\n') if line}
 
 

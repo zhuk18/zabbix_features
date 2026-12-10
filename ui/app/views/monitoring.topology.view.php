@@ -97,7 +97,11 @@ $html_page->addItem(new CTag('style', true, '#topology-never-ran[hidden]{display
 $html_page->addItem($never_box);
 
 // the switch Graph | Last run | Snapshots under the header and the warnings (task 188, sheet 11); the filter button of the graph view is at the right of this row (part 2)
-$html_page->addItem((new CDiv($view_switch))->setId('topology-switch-row'));
+// the graph view has the Filter button at the right of this row: it puts the row inside its filter (monitoring.topology.graph.php)
+$switch_row = (new CDiv($view_switch))->setId('topology-switch-row');
+if (!$is_graph) {
+	$html_page->addItem($switch_row);
+}
 $html_page->addItem(new CTag('style', true, '
 	#topology-switch-row {display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px}
 	#topology-run-line {display: inline-flex; align-items: center; gap: 6px}

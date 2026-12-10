@@ -244,6 +244,19 @@ def quiet_run_row():
     subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1"], check=True)
 
 
+FILTER_OPEN = False      # every check of the graph starts with the filter closed (task 188); a check of the filter itself sets True (open) or None (leave the profile as it is)
+
+
+def set_filter_open(is_open):
+    """The filter of the graph opens and closes (web.topology.filter.active of the UI user, like the filters of the other pages). The page opens it by default, which takes about 160 px of the graph area; the
+    checks that measure the graph (layout, overlap, real mouse on a node) were made for the whole area, so they start with it closed: the row is written as the page writes it."""
+    user = os.environ.get('ZBX_UI_USER', '')
+    idx = 'web.topology.filter.active'
+    where = "userid = (select userid from users where username = '%s') and idx = '%s'" % (user.replace("'", "''"), idx)
+    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "delete from profiles where %s; insert into profiles (profileid, userid, idx, idx2, value_id, value_int, value_str, source, type) "
+                    "select (select coalesce(max(profileid), 0) + 1 from profiles), userid, '%s', 0, 0, %d, '', '', 2 from users where username = '%s'" % (where, idx, 1 if is_open else 0, user.replace("'", "''"))], check=True)
+
+
 def r1_filter(page=True):
     """The filter that opens the page with the whole of R1 (task 149 part 6): the host group of the office stand hosts, no depth limit. The page starts empty now (model 2.117): a check that opens it
     and expects nodes sets this filter in the URL (a link with a filter shows that filter and does not change the one kept in the profile, 2.118)."""
@@ -264,6 +277,9 @@ def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, re
     """Start headless Chrome with its own profile, open the page logged in and wait for its first load (task 116: one start for all checks; task 155: an error message box `.msg-bad` after the load raises, `allow_error_box=True` is for a check that makes one on purpose). Returns (chrome, ws, js); the browser is
     stopped and the profile removed at exit. `js(expr)` evaluates an expression on the page (promises are awaited) and raises RuntimeError when the page script fails."""
     import atexit
+    if (action is None or action.startswith('topology.view')) and 'view=lastrun' not in (action or '') and 'view=snapshots' not in (action or ''):
+        if FILTER_OPEN is not None:
+            set_filter_open(FILTER_OPEN)
     action = action if action is not None else 'topology.view' + r1_filter()      # task 149 part 6: no action = the graph with the whole of R1 (the empty start would draw nothing)
     profile = tempfile.mkdtemp(prefix=prefix + '-')
     port = port_base + os.getpid() % 90
@@ -376,12 +392,15 @@ CHECKS = {
             container_overflow_x: containers.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.tagName + '.' + e.className),
             container_overflow_y: containers.filter(e => e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== 'visible').map(e => e.tagName + '.' + e.className),
             outside_window: Array.from(document.querySelectorAll('.topology-prototype *')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > W + 1; }).map(name).slice(0, 10),
-            header_buttons_out: Array.from(document.querySelectorAll('.topology-filter-bar button, #topology-ingest-run')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > W || b.left < 0); }).map(name),
+            header_buttons_out: Array.from(document.querySelectorAll('#topology-filter-wrap button, #topology-ingest-run')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > W || b.left < 0); }).map(name),
             panel_buttons_out: Array.from(panel.querySelectorAll('table button')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > panel_right + 0.5; }).length,
             panel_headers_out: Array.from(panel.querySelectorAll('table th')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > panel_right + 0.5; }).length,
             headers_cut: Array.from(new Set(Array.from(panel.querySelectorAll('table th')).filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()))),
             // task 090 (model §12.1): the filter bar is one row (every field and button has the same vertical centre) and the page has no "Links" select and no "Clean all" button
-            filter_one_row: (() => { const c = Array.from(document.querySelectorAll('.topology-filter-bar > *')).map(e => { const b = e.getBoundingClientRect(); return b.top + b.height / 2; }); return c.length > 5 && Math.max(...c) - Math.min(...c) < 6; })(),
+            filter_one_row: (() => { const trig = document.querySelector('#topology-filter-wrap .filter-trigger'), sw = document.getElementById('topology-switch-row'); if (!trig || !sw) return false;
+                const a = trig.getBoundingClientRect(), b = sw.getBoundingClientRect(); const level = Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) < 10 && a.left > b.right;
+                const cells = Array.from(document.querySelectorAll('#topology-filter-wrap .row > .cell')).filter(e => e.getBoundingClientRect().width > 0);
+                return level && (cells.length === 0 || (cells.length === 2 && Math.abs(cells[0].getBoundingClientRect().top - cells[1].getBoundingClientRect().top) < 4)); })(),      // task 188: the button Filter is level with the switch and at its right; an open filter has two columns
             removed_controls: ['topology-link-filter', 'topology-clean-all'].filter(id => document.getElementById(id)),
             panel_tables: panel.querySelectorAll('table').length,
             workspace_bottom: Math.round(ws.bottom), below: Math.round((document.querySelector('footer') || {getBoundingClientRect: () => ({top: H})}).getBoundingClientRect().top), canvas_h: Math.round(canvas.height), panel_h: panel.clientHeight,
@@ -409,7 +428,7 @@ CHECKS = {
             r.note = 'the content area (' + content_w + ' px) is narrower than the Zabbix minimum width of main with its padding (' + main_min + ' px): the page scrolls horizontally, as every Zabbix page';
             r.container_overflow_x = r.container_overflow_x.filter(name => !name.startsWith('DIV.wrapper'));
             r.outside_window = Array.from(document.querySelectorAll('.topology-prototype *')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > page_right + 1; }).map(name).slice(0, 10);
-            r.header_buttons_out = Array.from(document.querySelectorAll('.topology-filter-bar button, #topology-ingest-run')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > page_right; }).map(name);
+            r.header_buttons_out = Array.from(document.querySelectorAll('#topology-filter-wrap button, #topology-ingest-run')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > page_right; }).map(name);
         }
         r.ok = (d.scrollWidth <= W || r.zabbix_min_width_scroll) && d.scrollHeight <= H && !r.container_overflow_x.length && !r.container_overflow_y.length && !r.outside_window.length
             && r.filter_one_row && !r.removed_controls.length && !r.header_buttons_out.length && !r.panel_buttons_out && !r.panel_headers_out && !r.headers_cut.length && r.panel_tables > 0
@@ -591,7 +610,8 @@ CHECKS = {
         marks.forEach(a => boxes.forEach(c => { const gx = Math.max(a.left - c.right, c.left - a.right), gy = Math.max(a.top - c.bottom, c.top - a.bottom); const g = Math.max(gx, gy) / kz; if (g < 11.9) r.mark_node_gaps.push([a.name, c.name, Math.round(g * 10) / 10]); }));
         r.mark_places = (view.speed_mark_places || []).filter(p => !p.free).map(p => p.source + '-' + p.target + ' (no free point)');
         r.lines_through_nodes = linesThrough();
-        r.ok = r.nodes > 0 && r.overlaps === 0 && r.bundle_label_overlaps.length === 0 && r.mark_overlaps.length === 0 && r.mark_line_hits.length === 0 && r.mark_gaps.length === 0 && r.mark_size_bad.length === 0 && r.mark_node_gaps.length === 0 && r.mark_places.length === 0 && r.lines_through_nodes.length === 0 && !r.labels_wider_than_160 && !r.labels_multiline && !r.text_in_shape && r.font_large_min >= 11.99 && r.font_small_min >= 9.99 && r.zoom_k >= 1 && r.visible_nodes > 0;
+        // the viewBox is the width of the graph area in whole pixels (deterministic layout, §12.1), the area itself can have a fraction (the filter row above it changes the flex sizes): the label font on the screen is 12 px within 1 %
+        r.ok = r.nodes > 0 && r.overlaps === 0 && r.bundle_label_overlaps.length === 0 && r.mark_overlaps.length === 0 && r.mark_line_hits.length === 0 && r.mark_gaps.length === 0 && r.mark_size_bad.length === 0 && r.mark_node_gaps.length === 0 && r.mark_places.length === 0 && r.lines_through_nodes.length === 0 && !r.labels_wider_than_160 && !r.labels_multiline && !r.text_in_shape && r.font_large_min >= 11.9 && r.font_small_min >= 9.9 && r.zoom_k >= 1 && r.visible_nodes > 0;
         if (!r.ok) {
             r.evidence = collect('overlap');
         }

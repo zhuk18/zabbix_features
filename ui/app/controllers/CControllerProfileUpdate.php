@@ -81,6 +81,7 @@ class CControllerProfileUpdate extends CController {
 				case 'web.sla.list.filter.active':
 				case 'web.slareport.list.filter.active':
 				case 'web.sysmapconf.filter.active':
+				case 'web.topology.filter.active':      // the filter of the topology page opens and closes (task 188)
 				case 'web.templategroups.filter.active':
 				case 'web.templates.filter.active':
 				case 'web.templates.graph.list.filter.active':

@@ -166,73 +166,94 @@ span.topology-neighbor{cursor:default}
 .topology-group-row:hover{background:#eef6fc}
 ';
 
+// The filter (UI spec 0.7 §12.10 item 2, D96 item 3; model §12.1 "Filter in the profile"): the filter of the other Monitoring pages (CFilter), collapsible from the button "Filter" at the right of the switch,
+// in two columns: Host groups, Focus host, Depth | Possible duplicates only, Show devices without links. Apply and Reset are the page's own buttons (the same ids, the profile keys web.topology.filter.*
+// and the URL filter do not change); the form is not submitted. Open or closed is kept in web.topology.filter.active, as the other filters do.
+$topology_filter = (new CFilter())
+	->setProfile('web.topology.filter')
+	->setActiveTab((int) CProfile::get('web.topology.filter.active', 1))
+	->hideFilterButtons()
+	->addFilterTab(_('Filter'), [
+		(new CFormGrid())
+			->addItem([
+				new CLabel(_('Host groups'), 'groupids_ms'),
+				new CFormField((new CMultiSelect([
+					'name'        => 'groupids[]',
+					'object_name' => 'hostGroup',
+					'data'        => $data['filter_groups'],
+					'popup' => [
+						'parameters' => [
+							'srctbl'  => 'host_groups',
+							'srcfld1' => 'groupid',
+							'dstfrm'  => CFilter::FORM_NAME,
+							'dstfld1' => 'groupids_'
+						]
+					]
+				]))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))
+			])
+			->addItem([
+				new CLabel(_('Focus host'), 'hostid_ms'),
+				new CFormField((new CMultiSelect([
+					'name'        => 'hostid',
+					'object_name' => 'hosts',
+					'multiple'    => false,
+					'data'        => $data['filter_host'],
+					'popup' => [
+						'parameters' => [
+							'srctbl'  => 'hosts',
+							'srcfld1' => 'hostid',
+							'dstfrm'  => CFilter::FORM_NAME,
+							'dstfld1' => 'hostid'
+						]
+					]
+				]))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))
+			])
+			->addItem([
+				new CLabel(_('Depth'), 'topology-filter-hops'),
+				new CFormField([
+					(new CSelect('hops'))
+						->setId('topology-filter-hops')
+						->setValue($data['filter_hops'])
+						->addOptions(CSelect::createOptionsFromArray([
+							'' => _('No limit'), 1 => '1', 2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'
+						])),
+					// the help text of the view scope is in a hint, not as fixed text above the graph (§12.1)
+					makeHelpIcon(_('The Hosts of the selected host groups and the focus host are the start nodes. The view shows every '.
+						'node at a distance of Depth or less from a start node (no Depth: no limit). Distance counts only links: one '.
+						'physical link or device-level link is 1; a Device and its Host or Proxy, and a Host and its monitoring Proxy, '.
+						'are never a hop. Only links whose two ends are in the view are drawn. Each node is drawn as its Host or Proxy, '.
+						'also at the edge of the view. "Reset" clears the selection and the filter: the graph is empty again, as at the first visit.'))
+				])
+			]),
+		(new CFormGrid())
+			// §12.1 (2.47, FR-C V-16): only the Devices that have a duplicate candidate; V-1: the Devices without a link are drawn too (small); both are part of the filter
+			->addItem([
+				new CLabel(_('Possible duplicates only'), 'topology-filter-duplicates'),
+				new CFormField((new CCheckBox('only_duplicates'))->setId('topology-filter-duplicates')->setChecked($data['filter_duplicates']))
+			])
+			->addItem([
+				new CLabel(_('Show devices without links'), 'topology-filter-unlinked'),
+				new CFormField((new CCheckBox('show_unlinked'))->setId('topology-filter-unlinked')->setChecked($data['filter_unlinked']))
+			])
+	], (new CDiv([
+		(new CButton('topology-filter-apply', _('Apply'))),
+		(new CButton('topology-filter-clear', _('Reset')))->addClass(ZBX_STYLE_BTN_ALT)
+	]))->addClass(ZBX_STYLE_FILTER_FORMS));
+
+// the switch Graph | Last run | Snapshots and the button "Filter" are one row: the filter's own row of buttons is at the right, the switch is put over its left end
+$topology_filter = (new CDiv([$switch_row, $topology_filter]))->setId('topology-filter-wrap');
+$html_page->addItem(new CTag('style', true, '
+	#topology-filter-wrap {position: relative; flex: 0 0 auto}
+	#topology-filter-wrap #topology-switch-row {position: absolute; left: 0; top: 0; z-index: 2; margin: 0}
+	#topology-filter-wrap .filter-space {margin-bottom: 8px}
+'));
+
 $html_page
 	->addItem(
 		(new CDiv([
 			// §12.1 "Page header" (2.98): the title, the run state, the switch and the buttons are the header of the page (monitoring.topology.view.php); here only the message of a link in progress
 			(new CDiv())->setId('topology-link-pick')->addClass('topology-link-pick'),
-			(new CForm())
-				->setId('topology-filter-bar')
-				->addClass('topology-filter-bar')
-				->addItem([
-					(new CDiv([
-						new CLabel(_('Host groups'), 'groupids_ms'),
-						(new CMultiSelect([
-							'name'        => 'groupids[]',
-							'object_name' => 'hostGroup',
-							'data'        => $data['filter_groups'],
-							'popup' => [
-								'parameters' => [
-									'srctbl'  => 'host_groups',
-									'srcfld1' => 'groupid',
-									'dstfrm'  => 'topology-filter-bar',
-									'dstfld1' => 'groupids_'
-								]
-							]
-						]))->setWidth(120)
-					]))->addClass('topology-filter-field'),
-					(new CDiv([
-						new CLabel(_('Focus host'), 'hostid_ms'),
-						(new CMultiSelect([
-							'name'        => 'hostid',
-							'object_name' => 'hosts',
-							'multiple'    => false,
-							'data'        => $data['filter_host'],
-							'popup' => [
-								'parameters' => [
-									'srctbl'  => 'hosts',
-									'srcfld1' => 'hostid',
-									'dstfrm'  => 'topology-filter-bar',
-									'dstfld1' => 'hostid'
-								]
-							]
-						]))->setWidth(120)
-					]))->addClass('topology-filter-field'),
-					(new CDiv([
-						new CLabel(_('Depth'), 'topology-filter-hops'),
-						(new CSelect('hops'))
-							->setId('topology-filter-hops')
-							->setValue($data['filter_hops'])
-							->addOptions(CSelect::createOptionsFromArray([
-								'' => _('No limit'), 1 => '1', 2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'
-							])),
-						// the help text of the view scope is in a hint, not as fixed text above the graph (§12.1)
-						makeHelpIcon(_('The Hosts of the selected host groups and the focus host are the start nodes. The view shows every '.
-							'node at a distance of Depth or less from a start node (no Depth: no limit). Distance counts only links: one '.
-							'physical link or device-level link is 1; a Device and its Host or Proxy, and a Host and its monitoring Proxy, '.
-							'are never a hop. Only links whose two ends are in the view are drawn. Each node is drawn as its Host or Proxy, '.
-							'also at the edge of the view. "Reset" clears the selection and the filter: the graph is empty again, as at the first visit.'))
-					]))->addClass('topology-filter-field'),
-					// §12.1 (2.47, FR-C V-16): only the Devices that have a duplicate candidate; V-1: the Devices without a link are drawn too (small); both are part of the filter
-					(new CDiv(
-						(new CCheckBox('only_duplicates'))->setId('topology-filter-duplicates')->setChecked($data['filter_duplicates'])->setLabel(_('Possible duplicates only'))
-					))->addClass('topology-filter-field'),
-					(new CDiv(
-						(new CCheckBox('show_unlinked'))->setId('topology-filter-unlinked')->setChecked($data['filter_unlinked'])->setLabel(_('Show devices without links'))
-					))->addClass('topology-filter-field'),
-					(new CButton('topology-filter-apply', _('Apply')))->addClass(ZBX_STYLE_BTN_ALT),
-					(new CButton('topology-filter-clear', _('Reset')))->addClass(ZBX_STYLE_BTN_ALT)
-				]),
+			$topology_filter,
 			(new CDiv([
 				// the controls of the graph, in the corner of the graph area (like the zoom controls of the Geomap widget): zoom in, zoom out, Fit (task 117 section 2)
 				(new CDiv([
