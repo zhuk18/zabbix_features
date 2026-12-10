@@ -9,7 +9,7 @@ the default lab with two discovered interfaces and no node of its own, Router1 w
 the server refuses), Unbind p1, Depromote, delete the Device: nothing is left (no manual Device, no port, no link, no history row of the check). Screenshots when SHOTS_DIR is set: 107-bind-dialog.png,
 107-bound-port.png. Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome, the office stand data and the database login of the harness (`mysql -uzabbix zabbix`). Exit code 1 when a check fails.
 """
-import atexit, shutil, json, math, os, subprocess, sys, tempfile, time, urllib.request
+import atexit, shutil, json, math, os, re, subprocess, sys, tempfile, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
 
@@ -32,6 +32,13 @@ def check(condition, text, detail=None):
 
 def db(statement):
     return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip()
+
+
+def db_atomic(*statements):
+    """The statements in one transaction in one call; a failure rolls all of them back and raises (task 187: no orphan item between `flags = 4` and its item_discovery row)."""
+    out = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', 'start transaction; ' + '; '.join(statements) + '; commit'], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError('database: ' + out.stderr.strip())
 
 
 def session():
@@ -107,6 +114,11 @@ TITLE = "(() => { const t = document.querySelector('#topology-details .topology-
 AGENT_HOST = 'BIND-AGENT-HOST'
 AGENT_GROUP = 'BIND-AGENT-GROUP'
 AGENT_NAMES = ('eth0', 'eth1')
+# The interface items of the host are made from the prototypes of the template "Linux by Zabbix agent", not from keys written here (task 187: the template of the branch changed net.if.in to net.if.get.in):
+# a role is found by the shape of the prototype key (the optional `get.`), the key of the item is the prototype key with {#IFNAME} replaced
+ROLE_PATTERNS = (('net.if.in', r'^net\.if\.(get\.)?in\["\{#IFNAME\}"\]$'), ('net.if.out', r'^net\.if\.(get\.)?out\["\{#IFNAME\}"\]$'),
+                 ('errors', r'^net\.if\.(get\.)?in\["\{#IFNAME\}",errors\]$'), ('net.if.speed', r'^vfs\.file\.contents\["/sys/class/net/\{#IFNAME\}/speed"\]$'))
+ROLE_KEYS = {}      # role -> the key with {#IFNAME}, from the template (make_agent_host)
 
 
 def api(method, params):
@@ -122,6 +134,8 @@ def remove_agent_host():
     """Remove the host of the check and its group (the items go with the host; the history rows of the host first)."""
     hostid = db("select hostid from hosts where host = '%s'" % AGENT_HOST)
     if hostid:
+        # an item with flags = 4 and no item_discovery row (an earlier run that stopped between the two) makes host.delete fail: it becomes an ordinary item first
+        db("update items set flags = 0 where hostid = %s and flags = 4 and itemid not in (select itemid from item_discovery)" % hostid)
         for table in ('history', 'history_uint'):
             db("delete from %s where itemid in (select itemid from items where hostid = %s)" % (table, hostid))
         api('host.delete', [hostid])
@@ -140,16 +154,23 @@ def make_agent_host():
     hostid = api('host.create', {'host': AGENT_HOST, 'groups': [{'groupid': group}], 'templates': [{'templateid': template}],
                                  'interfaces': [{'type': 1, 'main': 1, 'useip': 1, 'ip': '127.0.0.1', 'dns': '', 'port': '10050'}]})['hostids'][0]
     prototypes = {key: itemid for itemid, key in (line.split('\t', 1) for line in db("select itemid, key_ from items where hostid = %s and flags = 2" % hostid).split('\n') if line)}
+    ROLE_KEYS.clear()
+    for role, pattern in ROLE_PATTERNS:
+        found = [key for key in prototypes if re.match(pattern, key)]
+        if len(found) != 1:
+            raise RuntimeError('the template "Linux by Zabbix agent" has %d prototype(s) for %s (expected 1): %s' % (len(found), role, found))
+        ROLE_KEYS[role] = found[0]
     rule = db("select itemid from items where hostid = %s and key_ = 'net.if.discovery'" % hostid)
     interface = db("select interfaceid from interface where hostid = %s and type = 1" % hostid)
     for name in AGENT_NAMES:
-        for template_key in ('net.if.in["{#IFNAME}"]', 'net.if.out["{#IFNAME}"]', 'net.if.in["{#IFNAME}",errors]', 'vfs.file.contents["/sys/class/net/{#IFNAME}/speed"]'):
+        for role, template_key in ROLE_KEYS.items():
             key = template_key.replace('{#IFNAME}', name)
             itemid = api('item.create', {'hostid': hostid, 'interfaceid': interface, 'name': 'check item %s %s' % (name, key), 'key_': key, 'type': 0, 'value_type': 3, 'delay': '1h', 'status': 1,
                                          'tags': [{'tag': 'interface', 'value': name}]})['itemids'][0]
-            db("update items set flags = 4 where itemid = %s" % itemid)
-            db("insert into item_discovery (itemdiscoveryid, itemid, parent_itemid, key_, lldruleid) select coalesce(max(itemdiscoveryid), 0) + 1, %s, %s, '%s', %s from item_discovery"
-               % (itemid, prototypes[template_key], template_key.replace("'", "''"), rule))
+            # flags = 4 and the item_discovery row in one transaction: a failure leaves an ordinary item, never an orphan
+            db_atomic("update items set flags = 4 where itemid = %s" % itemid,
+                      "insert into item_discovery (itemdiscoveryid, itemid, parent_itemid, key_, lldruleid) select coalesce(max(itemdiscoveryid), 0) + 1, %s, %s, '%s', %s from item_discovery"
+                      % (itemid, prototypes[template_key], template_key.replace("'", "''"), rule))
     return [hostid, AGENT_HOST]
 
 
@@ -166,7 +187,7 @@ def pick_host():
 def interface_names(hostid):
     if BY_NAME:
         # the names (tag `interface`) of the interfaces with the name in the key, in the order of the dialog (natural order, case insensitive): the first two
-        rows = db("select t.value from items i join item_tag t on t.itemid = i.itemid and t.tag = 'interface' where i.hostid = %s and i.flags = 4 and i.key_ regexp '^net[.]if[.]in\\\\[\"[^\"]*\"\\\\]$'" % hostid)
+        rows = db("select t.value from items i join item_tag t on t.itemid = i.itemid and t.tag = 'interface' where i.hostid = %s and i.flags = 4 and i.key_ regexp '^net[.]if[.](get[.])?in\\\\[\"[^\"]*\"\\\\]$'" % hostid)
         import re
         key = lambda text: [int(part) if part.isdigit() else part for part in re.split(r'(\d+)', text.lower())]
         return sorted([line for line in rows.split('\n') if line and len(line) <= 10], key=key)[:2]      # short names: the Links row cuts a long one
@@ -179,10 +200,11 @@ def interface_names(hostid):
 def interface_items(hostid, index):
     out = {}
     if BY_NAME:
-        for line in db("select i.itemid, i.key_, i.value_type from items i where i.hostid = %s and i.flags = 4 and i.key_ in ('net.if.in[\"%s\"]', 'net.if.out[\"%s\"]', 'net.if.in[\"%s\",errors]', 'vfs.file.contents[\"/sys/class/net/%s/speed\"]')" % (hostid, index, index, index, index)).split('\n'):
+        by_key = {template_key.replace('{#IFNAME}', index): role for role, template_key in ROLE_KEYS.items()}      # the keys of the template, not literals (task 187)
+        for line in db("select i.itemid, i.key_, i.value_type from items i where i.hostid = %s and i.flags = 4 and i.key_ in (%s)" % (hostid, ', '.join("'%s'" % k.replace("'", "''") for k in by_key))).split('\n'):
             if line:
                 itemid, key, vt = line.split('\t')
-                out['errors' if 'errors' in key else ('net.if.speed' if key.startswith('vfs.file') else key.split('[')[0])] = (itemid, vt)
+                out[by_key[key]] = (itemid, vt)
         return out
     for line in db("select i.itemid, i.key_, i.value_type from items i where i.hostid = %s and i.flags = 4 and i.key_ in ('net.if.in[ifInOctets.%d]', 'net.if.out[ifOutOctets.%d]', 'net.if.speed[ifSpeed.%d]')" % (hostid, index, index, index)).split('\n'):
         if line:
@@ -362,7 +384,7 @@ finally:
     chrome.kill()
 check(left_over() == '0' and db("select count(*) from topo_edges e left join topo_nodes a on a.id = e.src_id where a.id is null") == '0', 'nothing of this check is left: no BIND-TEST Device, no port of it, no dangling link', left_over())
 if host:
-    check(db("select count(*) from topo_nodes where type = 'host' and host_ref = %s and represented_by_node_id is null" % host[0]) in ('0', '1') and db("select count(*) from topo_nodes where represented_by_node_id is not null and type = 'device' and json_unquote(json_extract(attrs, '$.source')) = 'manual'") == '0', 'the host is not represented by a manual Device any more')
+    check(db("select count(*) from topo_nodes where type = 'host' and host_ref = %s and represented_by_node_id is null" % host[0]) in ('0', '1') and db("select count(*) from topo_nodes where represented_by_node_id is not null and type = 'device' and json_unquote(json_extract(attrs, '$.source')) = 'manual' and json_unquote(json_extract(attrs, '$.sysname')) = 'BIND-TEST'") == '0', 'the host is not represented by a manual Device of this check any more')      # the Device of this check only: a manual Device of someone else (task 187) is not the check's business
     if BY_NAME:
         check(history_rows(host[0]) == HISTORY_BEFORE and len(HISTORY) == 4, 'no history row of the check is left, the count is the same as before (%s rows of the interface items of the host before and after; the four rows that the check wrote: in, out, errors, speed)' % HISTORY_BEFORE, [history_rows(host[0]), len(HISTORY)])
     else:
