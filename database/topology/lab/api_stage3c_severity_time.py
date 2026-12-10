@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 167: the time of topologylink.get with selectSeverity and selectLoad on R1 (the Ports have interface items), as a Super admin and as a user of the lab who reads three switches, with one trigger in problem state (made and deleted here); 3 calls each. Needs ZBX_TOKEN. Report only, no target (D13)."""
 import sys,os,json,time,subprocess,secrets
-sys.path.insert(0,'/home/zhuk/work/branches/zabbix/database/topology/lab/access_probe')
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'access_probe'))
 from zapi import *
 api=Api(os.environ['ZBX_TOKEN'])
 def sql(q): return [l.split('\t') for l in subprocess.run(['mysql','-N','-uzabbix','zabbix','-e',q],capture_output=True,text=True,check=True).stdout.splitlines() if l]

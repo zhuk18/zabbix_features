@@ -5,7 +5,7 @@
 //   php run_lock_check.php          the check
 //   php run_lock_check.php --run    (the child) one full run through the executor
 declare(strict_types=1);
-$ui = '/home/zhuk/work/branches/zabbix/ui';
+$ui = dirname(__DIR__, 4).'/ui';      // the repository root from this file's place (task 187), not a path of one machine
 chdir($ui);
 set_include_path($ui);
 require_once 'include/defines.inc.php';

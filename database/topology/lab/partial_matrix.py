@@ -1,10 +1,11 @@
 import sys, json, subprocess, time, os
-sys.path.insert(0, '/home/zhuk/work/branches/zabbix/database/topology/lab')
+HERE = os.path.dirname(os.path.abspath(__file__))      # the paths come from this file's place (task 187)
+sys.path.insert(0, HERE)
 import equal_matrix as M, topo_equal as E
 from labsim import db, model
 lab = model.load_lab(None); s = lab.settings; conn = db.connect(s)
 BASE = '/tmp/p154/base/database/topology/discovery/ingest.php'
-NEW = '/home/zhuk/work/branches/zabbix/database/topology/discovery/ingest.php'
+NEW = os.path.join(HERE, '..', 'discovery', 'ingest.php')
 def run(code, hosts):
     dsn = 'mysql:unix_socket=%s;dbname=%s' % (s['db_socket'], s['database'])
     cmd = ['/usr/bin/time', '-f', 'RSSKB %M', 'php', code, '--pdo-dsn', dsn, '--pdo-user', s.get('db_user', 'zabbix')]

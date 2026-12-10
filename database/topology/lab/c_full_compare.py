@@ -203,7 +203,8 @@ def fingerprint():
 
 
 def server_stop():
-    """CF_STOP_SERVER=1: the server (its collectors) is stopped for the PHP run, the database is then quiet (a big bench makes the PHP heartbeat late otherwise)."""
+    """CF_STOP_SERVER=1: the server (its collectors) is stopped for the PHP run, the database is then quiet (a big bench makes the PHP heartbeat late otherwise).
+    The server is started again by server_start() with the config in CF_SERVER_CONF (default /tmp/zabbix_task009.conf, the path of the server machine; task 187)."""
     if not os.environ.get('CF_STOP_SERVER'):
         return
     subprocess.run(['pkill', '-TERM', '-x', 'zabbix_server'])
@@ -220,7 +221,7 @@ def server_start():
     root = os.environ['CF_SERVER_ROOT']
     log = open('/tmp/zabbix_server.log', 'a')
     env = dict(os.environ, ASAN_OPTIONS='detect_leaks=0:log_path=/tmp/asan')
-    subprocess.Popen([os.path.join(root, 'src/zabbix_server/zabbix_server'), '-f', '-c', '/tmp/zabbix_task009.conf'],
+    subprocess.Popen([os.path.join(root, 'src/zabbix_server/zabbix_server'), '-f', '-c', os.environ.get('CF_SERVER_CONF', '/tmp/zabbix_task009.conf')],
                      cwd=root, stdout=log, stderr=log, env=env, start_new_session=True)
     for _ in range(120):
         time.sleep(2)

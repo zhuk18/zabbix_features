@@ -3,7 +3,7 @@
 //   php executor_cli.php run [host ...]     a full run, or a run scoped to hosts (the ad-hoc scoping of the lab and the tests)
 // Prints one JSON line: {ok, code, seconds}.
 declare(strict_types=1);
-$ui = '/home/zhuk/work/branches/zabbix/ui';
+$ui = dirname(__DIR__, 4).'/ui';      // the repository root from this file's place (task 187), not a path of one machine
 chdir($ui);
 set_include_path($ui);
 require_once 'include/defines.inc.php';

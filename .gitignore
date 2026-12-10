@@ -441,6 +441,7 @@ __pycache__/
 *.pyc
 database/topology/discovery/scenario_catalog_results.json
 database/topology/discovery/step_golden/topo_step
+tests/zabbix_server/topology/topology_normalize_test
 
 # backup files of editors and of autotools (configure~, config.h.in~)
 *~
