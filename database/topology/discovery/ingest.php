@@ -155,13 +155,16 @@ function write_status(array $status): void {
 	$profile_at = microtime(true);
 	if ($run_owner !== null && $lock_pdo !== null) {
 		try {
-			if (!$zabbix_host_filter) {      // a partial run is not the last run of the page (§6.1, §12.7): the run row keeps the last full run
+			// task 187: the final status and the release of the lock are one statement (a run that is still `running` only writes the status); a partial run is not the last run of the page
+			// (§6.1, §12.7): the run row keeps the last full run
+			if ($status['status'] !== 'running') {
+				TopologyRunRow::finish($lock_pdo, $run_owner, !$zabbix_host_filter, (string) $status['status'], (int) ($status['finished_at'] ?? 0), $status['error'] ?? null,
+					$status['summary'] === null ? null : json_encode($status['summary'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
+				$run_owner = null;
+			}
+			elseif (!$zabbix_host_filter) {
 				TopologyRunRow::write($lock_pdo, $run_owner, (string) $status['status'], (int) ($status['finished_at'] ?? 0), $status['error'] ?? null,
 					$status['summary'] === null ? null : json_encode($status['summary'], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR));
-			}
-			if ($status['status'] !== 'running') {
-				TopologyRunRow::release($lock_pdo, $run_owner);
-				$run_owner = null;
 			}
 		}
 		catch (Throwable $exception) {

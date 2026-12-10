@@ -168,6 +168,22 @@ class TopologyRunRow {
 			->execute([$status, $finished_at, $error, $summary, $status, $owner]);
 	}
 
+	/**
+	 * The end of a run: the final status and the release of the lock in ONE statement (task 187, D95 item 4). Two statements (write, then release) left a moment with
+	 * status `done` and the owner still set, which the page, the API and a second executor read as a run that has not ended; the C run has always written them together
+	 * (topology_manager_finish). A partial run (`$write` false) does not write the status (the row keeps the last full run) and only frees the lock.
+	 */
+	public static function finish($pdo, string $owner, bool $write, string $status, int $finished_at, ?string $error, ?string $summary): void {
+		if (!$write) {
+			self::release($pdo, $owner);
+
+			return;
+		}
+
+		$pdo->prepare("UPDATE topo_run SET status = ?, finished_at = ?, error = ?, summary = ?, automatic_runs_stopped = IF(started_reason = 'user' AND ? IN ('done','error'), 0, automatic_runs_stopped), owner = '' WHERE id = 1 AND owner = ?")
+			->execute([$status, $finished_at, $error, $summary, $status, $owner]);
+	}
+
 	/** The UI side of the request, for the tests: record a request. */
 	public static function request($pdo, int $now, string $by = '', string $reason = 'user'): void {
 		self::ensure($pdo);

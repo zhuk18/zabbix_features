@@ -93,6 +93,30 @@ $pdo->exec('UPDATE topo_run SET heartbeat = '.(time() - TOPOLOGY_RUN_LOCK_TIMEOU
 check(TopologyRunRow::lock($pdo, 'b:2', time()) && !TopologyRunRow::heartbeat($pdo, 'a:1', time()), 'after the timeout the other takes it; the first finds that its lock is gone');
 TopologyRunRow::release($pdo, 'b:2');
 
+echo "\n=== the end of a run: the final status and the release of the lock are one statement (task 187) ===\n";
+// a trigger records every change of the row: a status `done` with the owner still set (two statements) would be a row of its own in the log
+$pdo->exec('DROP TABLE IF EXISTS topo_run_changes');
+$pdo->exec('CREATE TABLE topo_run_changes (n INT AUTO_INCREMENT PRIMARY KEY, status VARCHAR(16), owner VARCHAR(190))');
+$pdo->exec('DROP TRIGGER IF EXISTS topo_run_changes_t');
+$pdo->exec('CREATE TRIGGER topo_run_changes_t AFTER UPDATE ON topo_run FOR EACH ROW INSERT INTO topo_run_changes (status, owner) VALUES (NEW.status, NEW.owner)');
+$reset();
+check(TopologyRunRow::lock($pdo, 'f:1', time()), 'a run takes the lock');
+$pdo->exec('DELETE FROM topo_run_changes');
+TopologyRunRow::finish($pdo, 'f:1', true, 'done', time(), null, '{}');
+$changes = $pdo->query('SELECT status, owner FROM topo_run_changes ORDER BY n')->fetchAll(PDO::FETCH_NUM);
+check($changes === [['done', '']], 'finish: one change of the row, status done with the lock free (no moment with done and the owner set)', $changes);
+check(!TopologyRunRow::heartbeat($pdo, 'f:1', time()) && $row()['status'] === 'done' && $row()['owner'] === '', 'the lock is free after finish');
+$reset();
+TopologyRunRow::lock($pdo, 'f:2', time());
+$before = $row()['status'];
+$pdo->exec('DELETE FROM topo_run_changes');
+TopologyRunRow::finish($pdo, 'g:9', true, 'done', time(), null, '{}');
+check($pdo->query('SELECT COUNT(*) FROM topo_run_changes')->fetchColumn() == 0 && $row()['owner'] === 'f:2' && $row()['status'] === $before, 'finish by a run that is not the owner changes nothing', $row());
+TopologyRunRow::finish($pdo, 'f:2', false, 'done', time(), null, '{}');
+check($row()['owner'] === '' && $row()['status'] === $before, 'a partial run (no write): only the lock is freed, the status of the last full run stays');
+$pdo->exec('DROP TRIGGER topo_run_changes_t');
+$pdo->exec('DROP TABLE topo_run_changes');
+
 echo "\n=== a real run holds the lock (stopped mid-flight), a second run with another temp dir exits ===\n";
 $reset();
 $first = start($dsn, $user, $password, $base.'-a');
