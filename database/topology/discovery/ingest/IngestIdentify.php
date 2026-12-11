@@ -59,6 +59,54 @@ class IngestIdentify {
 	//  - a reporter never takes a Device that has another representation, nor one that $exclude names.
 	// $identity = ['chassis' => [key, raw value] | null]. Returns [device_id, 'chassis_id'], null (nothing found) or ['shared', 'chassis_id', value, node_ids].
 	// The claims without a chassis are looked up by $find_chassisless_device (the match of §6.7.1), not here.
+	/**
+	 * §6.7.1 "Port MACs of a reporter" (2.169, D99): the map MAC => reporters, built once per run after pass A (the reporters that pass A kept) from the `mac` of the rows of their PORTS snapshots
+	 * that pass A uses, old snapshots included (the same rows as the Ports of the host are made from). A placeholder MAC is left out. Cost: one pass over the PORTS rows, O(ports of all reporters).
+	 *
+	 * @param array $reporters  hostid => the reporter (`snapshots` by topology type), only the reporters that pass A kept
+	 */
+	public function buildPortMacs(array $reporters): void {
+		$map = [];
+		foreach ($reporters as $hostid => $reporter) {
+			$decision = $this->run->own->portSnapshots($reporter['snapshots'][TOPO_TYPE_PORTS] ?? []);
+			foreach ($decision['snapshots'] as $snapshot) {
+				foreach ($snapshot['rows'] as $row) {
+					$mac = strtolower((string) ($row['mac'] ?? ''));
+					if ($mac !== '' && TopologyNormalize::macLike($mac) && !TopologyNormalize::isPlaceholderMac($mac)) {
+						$map[$mac][(int) $hostid] = true;
+					}
+				}
+			}
+		}
+		$this->run->port_macs = $map;
+	}
+
+	/**
+	 * §6.7.1 row 1 (2.169, D99): a claim with a `chassis:mac:` key that is in the port MACs of exactly one reporter, not the claim's own, finds that reporter's Device. The normal lookup decides
+	 * when a Device that has a reporter holds the key (also as a replaced key) or an operator merge record names it. Returns the Device id or null (the normal lookup goes on).
+	 */
+	public function portMacDevice(string $key, int $own_hostid): ?int {
+		if ($this->run->port_macs === null || strncmp($key, 'chassis:mac:', 12) !== 0) {
+			return null;
+		}
+		$hosts = $this->run->port_macs[substr($key, 12)] ?? null;
+		if ($hosts === null || count($hosts) !== 1 || isset($hosts[$own_hostid])) {
+			return null;
+		}
+		if ($this->run->decisions->namesKey($key)) {
+			return null;
+		}
+		foreach ([false, true] as $replaced) {
+			foreach ($this->run->keys->keyHolders($key, $replaced) as $holder) {
+				if ($this->run->data->ownerOf((int) $holder)[0] !== null) {
+					return null;
+				}
+			}
+		}
+
+		return $this->run->reporter_device_of[(int) array_key_first($hosts)] ?? null;
+	}
+
 	public function noteShared(string $kind, string $value, array $node_ids): void {
 		$summary = &$this->run->summary;
 		foreach ($summary['identity_keys_shared']['list'] as $entry) {

@@ -413,6 +413,11 @@ class IngestObserve {
 			else {
 				$this->run->pass_b_done[$claim_key] = $group;
 				// 2.65 (§6.7.7): on a limited port the call only looks for a Device (0: it would make one, so the row is `port_limit`)
+				$port_mac_device = $this->run->identify->portMacDevice((string) $row_chassis_key, (int) $reporter['hostid']);
+				if ($port_mac_device !== null) {
+					// §6.7.1 row 1 (2.169, D99): the chassis is a port MAC of one other reporter. The claim finds that reporter's Device; the MAC is neither a key nor an attribute of it (R-26)
+					$incoming = array_diff_key($incoming, array_flip(['chassis_key', 'chassis_raw', 'chassis_id', 'chassis_text', 'mac'])) + ['found_device_id' => $port_mac_device];
+				}
 				$remote_device_id = $snap_device($incoming + ($is_limited ? ['no_create' => true] : []), $local_port_id, $clock);
 				if ($remote_device_id === 0) {
 					$remote_device_id = null;

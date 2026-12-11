@@ -926,6 +926,7 @@ foreach ($identified as $hostid => $result) {
 		$note_failed_reporter($hostid, $reporter, 'tables', $exception->getMessage());
 	}
 }
+$run->identify->buildPortMacs(array_intersect_key($snapshot_reporters, $identified));      // §6.7.1 row 1 (2.169): the port MACs of the reporters that pass A kept, before pass B
 ingest_stage('observe');
 // ---- pass B: the NEIGHBORS rows of all reporters ----
 // §6.5, §6.7.1 "Order" (2.56, task 075): first the claims with a chassis of ALL reporters, then the claims without a chassis of all reporters, so that the same-port join and the

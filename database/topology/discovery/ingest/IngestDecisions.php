@@ -238,6 +238,11 @@ class IngestDecisions {
 		return $this->alias[$key] ?? [];
 	}
 
+	/** Does an operator merge record name the key (§6.7.8)? Any key of a merge class, also when its class holds no other key. */
+	public function namesKey(string $key): bool {
+		return isset($this->classes['class_of'][$key]);
+	}
+
 	public function noteAmbiguous(string $key, array $device_ids): void {
 		$summary = &$this->run->summary;
 		foreach ($summary['decisions_ambiguous'] as $entry) {

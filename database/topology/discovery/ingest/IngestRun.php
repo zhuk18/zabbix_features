@@ -31,6 +31,8 @@ class IngestRun {
 	/** segment => address => [hostid => true]: the SNMP interface addresses of the reporters identified in this run; hostid => the Device of that reporter */
 	public array $reporter_by_address = [];
 	public array $reporter_device_of = [];
+	/** MAC (normal form) => [hostid => true]: the port MACs of the reporters of this run (IngestIdentify::buildPortMacs, after pass A; §6.7.1 row 1, 2.169); null until built */
+	public ?array $port_macs = null;
 	/** the link candidates of all the reporters of the run, and their NEIGHBORS snapshots: IngestObserve fills them in pass B, IngestLinks resolves them (§6.8) */
 	public array $link_candidates = [];
 	public array $neighbor_snapshots = [];
