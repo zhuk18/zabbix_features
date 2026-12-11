@@ -96,7 +96,8 @@ def type_into(selector, text):
 
 
 def dialog_button(title):
-    return "Array.from(document.querySelectorAll('.overlay-dialogue-footer button')).find(b => b.textContent.trim() === %s)" % json.dumps(title)
+    # task 189 part 5: the form of Create device is in the side panel; the dialog "Bind" is an overlay
+    return "Array.from(document.querySelectorAll('.overlay-dialogue-footer button, #topology-details .topology-form-buttons button')).find(b => b.textContent.trim() === %s)" % json.dumps(title)
 
 
 def shot(name):
@@ -261,7 +262,7 @@ try:
     for i, name in ((1, 'p1'), (2, 'p2')):
         click("document.querySelector('.topology-port-add')")
         type_into('.topology-port-row:nth-child(%d) .topology-port-name-input' % i, name)
-    click(dialog_button('Create'))
+    click(dialog_button('Add'))
     check(wait("!document.getElementById('topology-device-name')") and wait("(%s) === 'BIND-TEST'" % TITLE), 'the Device BIND-TEST is created and selected')
     menu = js("Array.from(document.querySelectorAll('#topology-details .topology-menu-item')).map(e => e.textContent.trim())")
     check('Bind to interface' not in menu, 'a Device without an association has no "Bind to interface" (no port menu item)', menu)
