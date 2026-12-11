@@ -770,51 +770,53 @@ const view = new class {
 		).join('\n');
 	}
 
-	// Details of a manual link: who it hides, what the operator can do about each, what they already decided.
+	// The decision card of a manual link that discovery contradicts (UI spec 0.8 §12.10 item 13; s7-08): what discovery reports, Keep manual and Accept discovery, and the consequence of each under the
+	// buttons (neither has a dialog). Then what the operator decided before (Revoke, with its consequence).
 	manualLinkFragment(edge_id) {
 		const entry = this.contradictionOf(edge_id);
 		if (!entry) {
 			return '';
 		}
 		const edge = this.escape(entry.edge_id);
-		const parts = [`<h3>${this.escape(<?= json_encode(_('Manual link')) ?>)}</h3>`,
-			`<p>${this.escape(<?= json_encode(_('Manual link, created')) ?>)} ${this.escape(this.formatDate(entry.created_at))}.</p>`];
+		const esc = value => this.escape(value);
+		const parts = [];
 		const unacknowledged = entry.shadows.filter(shadow => !shadow.acknowledged);
 		// 2.145 (D42): after Accept discovery the link stays until the next run, drawn as accepted; its hidden neighbors and ghost lines are drawn as before; it has no Accept discovery and no Keep manual
 		const accepted = entry.accepted_at !== null && entry.accepted_at !== undefined;
 		if (accepted) {
-			parts.push(`<p><strong>${this.escape(<?= json_encode(_('Replaced at the next run')) ?>)}</strong> — ${this.escape(<?= json_encode(_('discovery accepted by')) ?>)} ` +
-				`${this.escape(entry.accepted_by ?? '')} ${this.escape(<?= json_encode(_('on')) ?>)} ${this.escape(this.formatDate(entry.accepted_at))}.</p>`);
+			parts.push(`<div class="topology-decision-card"><strong>${esc(<?= json_encode(_('Replaced at the next run')) ?>)}</strong> — ${esc(<?= json_encode(_('discovery accepted by')) ?>)} ` +
+				`${esc(entry.accepted_by ?? '')} ${esc(<?= json_encode(_('on')) ?>)} ${esc(this.formatDate(entry.accepted_at))}.</div>`);
 		}
 		if (unacknowledged.length) {
-			parts.push(`<p><strong>${this.escape(<?= json_encode(_('Contradicted by discovery')) ?>)}</strong></p><ul>`);
-			unacknowledged.forEach(shadow => {
-				const buttons = accepted ? '' : shadow.hidden_device_id === null
-					? `<em>${this.escape(<?= json_encode(_('unknown device: it cannot be acknowledged')) ?>)}</em> `
-					: `<button type="button" class="btn-alt" data-topology-manual="keep" data-edge="${edge}" ` +
-						`data-device="${this.escape(shadow.hidden_device_id)}">${this.escape(<?= json_encode(_('Keep manual')) ?>)}</button> `;
-				parts.push(`<li>${this.escape(this.shadowText(shadow))}` +
-					`${shadow.remote_port ? ' (' + this.escape(shadow.remote_port) + ')' : ''}, ` +
-					`${this.escape(<?= json_encode(_('reported by')) ?>)} ${this.escape(shadow.reporter.name)}, ` +
-					`${this.escape(<?= json_encode(_('since')) ?>)} ${this.escape(this.formatDate(shadow.first_seen))}<br>${buttons}` +
-					(accepted ? '' : `<button type="button" class="btn-alt" data-topology-manual="accept" data-edge="${edge}">` +
-					`${this.escape(<?= json_encode(_('Accept discovery')) ?>)}</button>`) + '</li>');
+			const cards = unacknowledged.map(shadow => {
+				const hidden = shadow.hidden_name ?? shadow.remote_key ?? '?';
+				const buttons = accepted ? '' : (shadow.hidden_device_id === null
+					? `<em>${esc(<?= json_encode(_('unknown device: it cannot be acknowledged')) ?>)}</em> `
+					: `<button type="button" class="btn-alt" data-topology-manual="keep" data-edge="${edge}" data-device="${esc(shadow.hidden_device_id)}">${esc(<?= json_encode(_('Keep manual')) ?>)}</button> `) +
+					`<button type="button" class="btn-alt" data-topology-manual="accept" data-edge="${edge}">${esc(<?= json_encode(_('Accept discovery')) ?>)}</button>`;
+				// the consequences of FR-D O-3 and O-4, one sentence each, under the buttons
+				const consequence = accepted ? '' : `<div class="topology-consequence grey"><div>${esc(<?= json_encode(_('Accept discovery: the manual link is deleted and discovery adds its own link at the next run.')) ?>)}</div>` +
+					(shadow.hidden_device_id === null ? '' : `<div>${esc(<?= json_encode(_('Keep manual: the manual link stays; %1$s is not linked here.')) ?>.replace('%1$s', () => hidden))}</div>`) + `</div>`;
+				return `<div class="topology-decision-card"><div class="topology-decision-text">${esc(this.shadowText(shadow))}${shadow.remote_port ? ' (' + esc(shadow.remote_port) + ')' : ''}, ` +
+					`${esc(<?= json_encode(_('reported by')) ?>)} ${esc(shadow.reporter.name)}, ${esc(<?= json_encode(_('since')) ?>)} ${esc(this.formatDate(shadow.first_seen))}</div>` +
+					`<div class="topology-decision-buttons">${buttons}</div>${consequence}</div>`;
 			});
-			parts.push('</ul>');
+			parts.push(`<details class="topology-section topology-contradiction" open><summary>${esc(<?= json_encode(_('Contradicted by discovery')) ?>)} (${unacknowledged.length})</summary>${cards.join('')}</details>`);
+		}
+		else if (accepted) {
+			parts[0] = `<details class="topology-section topology-contradiction" open><summary>${esc(<?= json_encode(_('Contradicted by discovery')) ?>)}</summary>${parts[0]}</details>`;
 		}
 		if (entry.acks.length) {
-			parts.push(`<p>${this.escape(<?= json_encode(_('Acknowledged')) ?>)}:</p><ul>`);
-			entry.acks.forEach(ack => parts.push(`<li>${this.escape(ack.device_name ?? ack.remote_key)} — ` +
-				`${this.escape(<?= json_encode(_('kept by')) ?>)} ${this.escape(ack.by)} ${this.escape(<?= json_encode(_('on')) ?>)} ` +
-				`${this.escape(this.formatDate(ack.at))} <button type="button" class="btn-alt" data-topology-manual="revoke" ` +
-				`data-edge="${edge}" data-device="${this.escape(ack.device_id)}">${this.escape(<?= json_encode(_('Revoke')) ?>)}</button></li>`));
-			parts.push('</ul>');
+			const rows = entry.acks.map(ack => `<div class="topology-decision-card"><div>${esc(ack.device_name ?? ack.remote_key)} — ${esc(<?= json_encode(_('kept by')) ?>)} ${esc(ack.by)} ${esc(<?= json_encode(_('on')) ?>)} ` +
+				`${esc(this.formatDate(ack.at))}</div><div class="topology-decision-buttons"><button type="button" class="btn-alt" data-topology-manual="revoke" data-edge="${edge}" data-device="${esc(ack.device_id)}">${esc(<?= json_encode(_('Revoke')) ?>)}</button></div>` +
+				`<div class="topology-consequence grey">${esc(<?= json_encode(_('Revoke: the decision is deleted; the contradiction shows again while discovery reports the neighbor on this port.')) ?>)}</div></div>`);
+			parts.push(`<details class="topology-section topology-decided"><summary>${esc(<?= json_encode(_('Acknowledged')) ?>)} (${entry.acks.length})</summary>${rows.join('')}</details>`);
 		}
 		if (entry.confirmed_from.length) {
-			parts.push(`<p>${this.escape(<?= json_encode(_('Confirmed from')) ?>)} ${entry.confirmed_from.map(name => this.escape(name)).join(', ')}.</p>`);
+			parts.push(`<div class="topology-decision-card grey">${esc(<?= json_encode(_('Confirmed from')) ?>)} ${entry.confirmed_from.map(name => esc(name)).join(', ')}.</div>`);
 		}
 
-		return `<section class="topology-group">${parts.join('')}</section>`;
+		return parts.join('');
 	}
 
 	// Details of a hidden neighbor: the manual links hiding it, acknowledged ones included.
@@ -859,9 +861,6 @@ const view = new class {
 			await this.loadDevices({reselect_edge: edge_id});
 		}
 		else if (action === 'accept') {
-			if (!confirm(<?= json_encode(_('Let discovery take the port? The manual link is replaced at the next run.')) ?>)) {
-				return;
-			}
 			const answer = await post('topology.manual.accept', {edge_id});
 			// The server marked the manual link as accepted and requested a run (model §9.6 2.145, FR-C O-3): nothing is deleted until the run; the graph shows the link as accepted.
 			await this.showAcceptResult(answer);
@@ -888,7 +887,8 @@ const view = new class {
 			const title = this.escape(this.markLabel(candidate));
 			if (candidate.device_id === null) {
 				rows.push(`<li>${title}<br><button type="button" class="btn-alt" data-topology-dup="accept" data-device="${this.escape(device.id)}">` +
-					`${this.escape(<?= json_encode(_('Accept new chassis')) ?>)}</button></li>`);
+					`${this.escape(<?= json_encode(_('Accept new chassis')) ?>)}</button>` +
+					`<div class="topology-consequence grey">${this.escape(<?= json_encode(_('Accept new chassis: the Device keeps its ports and links and takes the new hardware ID; the old one is no longer offered.')) ?>)}</div></li>`);
 				return;
 			}
 			const mine_is_kept = Boolean(device.represented) !== Boolean(other?.represented)
@@ -901,7 +901,8 @@ const view = new class {
 				keep_button(device.id, candidate.device_id, this.deviceLabel(device), mine_is_kept) +
 				keep_button(candidate.device_id, device.id, this.deviceLabel(other ?? {id: candidate.device_id, name: candidate.name}), !mine_is_kept) +
 				`<button type="button" class="btn-alt" data-topology-dup="dismiss" data-a="${this.escape(device.id)}" data-b="${this.escape(candidate.device_id)}">` +
-				`${this.escape(<?= json_encode(_('Not the same device')) ?>)}</button></li>`);
+				`${this.escape(<?= json_encode(_('Not the same device')) ?>)}</button>` +
+				`<div class="topology-consequence grey">${this.escape(<?= json_encode(_('Merge: the ports, links, hardware IDs and association of the other Device move to the kept one and the other is deleted. Not the same device: the pair is not offered again; you can revoke it.')) ?>)}</div></li>`);
 		});
 		(only_device_id === null ? device.dismissed ?? [] : []).forEach(entry => rows.push(`<li>${this.escape(<?= json_encode(_('Not the same device')) ?>)}: ` +
 			`${this.escape(entry.name ?? entry.device_id)} — ${this.escape(entry.by)} ${this.escape(<?= json_encode(_('on')) ?>)} ${this.escape(this.formatDate(entry.at))} ` +
@@ -949,12 +950,54 @@ const view = new class {
 		return this.markLabel(candidate);
 	}
 
-	// The pair of a pair line (V-17): the Merge and Not the same device actions of that one pair
+	// The pair of a pair line (V-17; UI spec 0.8 §12.10 item 14, s8-09): the header names the pair and the reason; the candidates are compared side by side with a radio "Keep" in each column (the value that
+	// matched is bold); "Merge into <the kept one>" and "Not the same device" have their consequence under the buttons (neither has a dialog).
 	selectPair(device, candidate) {
-		this.setDetailsTitle(<?= json_encode(_('Possible duplicates')) ?>);
-		const other = this.nodes.get(String(candidate.device_id));
-		this.details.innerHTML = `<h2>${this.escape(this.deviceLabel(device))} ↔ ${this.escape(other ? this.deviceLabel(other) : candidate.name ?? candidate.device_id)}</h2>` +
-			this.duplicatesFragment(device, candidate.device_id);
+		this.hideDetailsTitle();
+		const esc = value => this.escape(value);
+		const other = this.nodes.get(String(candidate.device_id)) ?? {id: candidate.device_id, name: candidate.name ?? candidate.device_id};
+		const columns = [device, other];
+		const kind = node => node.represented ? <?= json_encode(_('Zabbix host')) ?> : <?= json_encode(_('Device')) ?>;
+		const link_count = node => (this.links ?? []).filter(link => ['physical_link', 'device_link', 'lag_bundle'].includes(link.type)
+			&& [link.source?.id ?? link.source, link.target?.id ?? link.target].map(String).includes(String(node.id))).length;
+		// the proposal: the Device with an association, else the older one (as before)
+		const first_kept = Boolean(device.represented) !== Boolean(other.represented) ? Boolean(device.represented) : (device.created_at ?? 0) <= (other.created_at ?? 0);
+		const matched = String(candidate.value ?? '').toLowerCase();
+		const cell = value => value === null || value === undefined || value === '' ? '<span class="grey">—</span>'
+			: (matched !== '' && String(value).toLowerCase() === matched ? `<strong>${esc(value)}</strong>` : esc(value));
+		const row = (label, values) => `<tr><th>${esc(label)}</th>${values.map(value => `<td>${value}</td>`).join('')}</tr>`;
+		const both_associated = Boolean(device.represented) && Boolean(other.represented);
+		const table = `<table class="topology-full-rows topology-pair-table"><thead><tr><th></th>${columns.map(node => `<th title="${esc(this.deviceLabel(node))}">${esc(node.name ?? '?')}</th>`).join('')}</tr></thead><tbody>` +
+			row(<?= json_encode(_('Kind')) ?>, columns.map(node => esc(kind(node)))) +
+			row(<?= json_encode(_('Hardware ID')) ?>, columns.map(node => cell(node.chassis_id))) +
+			row(<?= json_encode(_('Address')) ?>, columns.map(node => cell(node.mgmt_ip))) +
+			row(<?= json_encode(_('Name')) ?>, columns.map(node => cell(node.name))) +
+			row(<?= json_encode(_('Links')) ?>, columns.map(node => String(link_count(node)))) +
+			row(<?= json_encode(_('Keep')) ?>, columns.map((node, index) => `<label><input type="radio" name="topology-pair-keep" class="topology-pair-keep" value="${esc(node.id)}"${(index === 0) === first_kept ? ' checked' : ''}${both_associated ? ' disabled' : ''}> ${esc(<?= json_encode(_('Keep')) ?>)}</label>`)) +
+			`</tbody></table>`;
+		this.details.innerHTML = `<div class="topology-node-head topology-pair-head"><div class="topology-node-name"><svg class="topology-node-icon" width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true">` +
+			`<rect x="-10" y="-5" width="9" height="10" rx="3" style="fill:#fff;stroke:#1f2937;stroke-width:1.4"/><rect x="1" y="-5" width="9" height="10" rx="3" style="fill:#fff;stroke:#1f2937;stroke-width:1.4"/></svg>` +
+			`<h4 class="topology-node-title">${esc(device.name ?? '?')} ${esc(<?= json_encode(_('and')) ?>)} ${esc(other.name ?? '?')}</h4></div>` +
+			`<div class="topology-node-summary"><span class="grey">${esc(<?= json_encode(_('Possible duplicate')) ?>)} · ${esc(this.pairReason(candidate))}</span></div></div>` +
+			`<details class="topology-section topology-pair-candidates" open><summary>${esc(<?= json_encode(_('Candidates')) ?>)} (2)</summary>${table}` +
+			`<div class="topology-decision-buttons"><button type="button" class="btn-alt topology-pair-merge" data-topology-dup="merge"${both_associated ? ' disabled' : ''}></button> ` +
+			`<button type="button" class="btn-alt" data-topology-dup="dismiss" data-a="${esc(device.id)}" data-b="${esc(other.id)}">${esc(<?= json_encode(_('Not the same device')) ?>)}</button></div>` +
+			`<div class="topology-consequence grey topology-pair-consequence"></div></details>`;
+		const update = () => {
+			const keep = this.details.querySelector('.topology-pair-keep:checked')?.value ?? String(first_kept ? device.id : other.id);
+			const kept = String(keep) === String(device.id) ? device : other;
+			const removed = kept === device ? other : device;
+			const merge = this.details.querySelector('.topology-pair-merge');
+			merge.dataset.keep = String(kept.id);
+			merge.dataset.remove = String(removed.id);
+			merge.textContent = <?= json_encode(_('Merge into %1$s')) ?>.replace('%1$s', () => kept.name ?? '?');
+			const merge_text = both_associated
+				? <?= json_encode(_('Both Devices are associated with a host or a proxy: remove the wrong association first.')) ?>
+				: <?= json_encode(_('Merge into %1$s: the ports, links, hardware IDs and association of %2$s move to %1$s, and %2$s is deleted.')) ?>.replace(/%1\$s/g, () => kept.name ?? '?').replace(/%2\$s/g, () => removed.name ?? '?');
+			this.details.querySelector('.topology-pair-consequence').innerHTML = `<div>${esc(merge_text)}</div><div>${esc(<?= json_encode(_('Not the same device: the pair is not offered again. You can revoke this.')) ?>)}</div>`;
+		};
+		this.details.querySelectorAll('.topology-pair-keep').forEach(radio => radio.addEventListener('change', update));
+		update();
 		this.registerPanel('pair:' + device.id + ':' + candidate.device_id, this.deviceLabel(device), () => this.selectPair(device, candidate), {kind: 'pair', key: 'pair:' + device.id + ':' + candidate.device_id});
 	}
 
@@ -970,18 +1013,12 @@ const view = new class {
 		});
 		let stay = null;
 		if (action === 'merge') {
-			if (!confirm(<?= json_encode(_('Merge the two Devices? The removed one is deleted: its ports, links and observations move to the kept one.')) ?>)) {
-				return;
-			}
 			await post('topology.devices.merge', {keep_id: data.keep, remove_id: data.remove});
 			stay = data.keep;
 		}
 		else if (action === 'mergegroup') {
 			const keep = this.details.querySelector('.topology-group-keep').value;
 			const ids = data.ids.split(',').filter(id => id !== keep);
-			if (!confirm(<?= json_encode(_('Merge all Devices of the group into the selected one? The others are deleted: their ports, links and observations move to the kept one.')) ?>)) {
-				return;
-			}
 			await post('topology.devices.mergegroup', {keep_id: keep, remove_ids: ids});
 			stay = keep;
 		}
@@ -1305,9 +1342,11 @@ const view = new class {
 		}
 		// task 120 section 2: the rows of the link panel show their full text (a long value wraps; the Note of a speed mismatch was cut)
 		const table = `<section class="topology-group"><table class="topology-full-rows"><tbody>${rows.map(([label, value, raw, label_escaped]) =>
-			`<tr><th>${label_escaped ? label : this.escape(label)}</th><td>${raw ? value : this.escape(value)}</td></tr>`).join('')}</tbody></table></section>` +
-			(['physical_link', 'device_link'].includes(link.type) && link.discovered_via === 'manual' && link.edge_id !== null && link.edge_id !== undefined
-				? this.manualLinkFragment(link.edge_id) : '');
+			`<tr><th>${label_escaped ? label : this.escape(label)}</th><td>${raw ? value : this.escape(value)}</td></tr>`).join('')}</tbody></table></section>`;
+		// a manual link that discovery contradicts: its decision card comes before the table (UI spec 0.8 §12.10 item 13)
+		const decision = ['physical_link', 'device_link'].includes(link.type) && link.discovered_via === 'manual' && link.edge_id !== null && link.edge_id !== undefined
+			? this.manualLinkFragment(link.edge_id) : '';
+		const contradiction = decision !== '' ? this.contradictionOf(link.edge_id) : null;
 		// Only physical_link is a real, user/LLDP-declared topo_edges row a person can remove —
 		// monitored_by is a synthesized line, not a stored row at all (topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored"): it's resolved live
 		// from Zabbix host config on every load, so there's nothing to "delete" there — reassigning
@@ -1325,16 +1364,19 @@ const view = new class {
 			: '';
 		// the header (§12.10 item 10): the line icon, "A ↔ B" and under it where the link comes from; then the problems on the ports of the link (the highest severity: the data has no list of them), then the table
 		const via = String(link.discovered_via ?? '');
-		const origin = link.type === 'monitored_by' ? <?= json_encode(_('Monitored by')) ?> : (via === 'manual' ? <?= json_encode(_('Manual')) ?> : [<?= json_encode(_('Discovered')) ?>, via.toUpperCase()].filter(text => text !== '').join(' · '));
+		const origin = link.type === 'monitored_by' ? <?= json_encode(_('Monitored by')) ?> : (via === 'manual'
+			? [<?= json_encode(_('Manual')) ?>, contradiction?.created_at ? <?= json_encode(_('created %1$s')) ?>.replace('%1$s', () => this.formatDate(contradiction.created_at)) : ''].filter(text => text !== '').join(' · ')
+			: [<?= json_encode(_('Discovered')) ?>, via.toUpperCase()].filter(text => text !== '').join(' · '));
+		const tag = contradiction && contradiction.shadows.some(shadow => !shadow.acknowledged) ? ` <span class="topology-text-badge topology-contradicted-tag">${this.escape(<?= json_encode(_('Contradicted')) ?>)}</span>` : '';
 		const head = `<div class="topology-node-head topology-link-head"><div class="topology-node-name"><svg class="topology-node-icon" width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true">` +
 			`<path d="M-8 6 L8 -6" style="fill:none;stroke:#1f2937;stroke-width:1.6;stroke-linecap:round"/><circle cx="-8" cy="6" r="2.4" style="fill:#fff;stroke:#1f2937;stroke-width:1.4"/><circle cx="8" cy="-6" r="2.4" style="fill:#fff;stroke:#1f2937;stroke-width:1.4"/></svg>` +
 			`<h4 class="topology-node-title">${this.escape(link.source.label ?? link.source.name)} ↔ ${this.escape(link.target.label ?? link.target.name)}</h4></div>` +
-			`<div class="topology-node-summary"><span class="grey">${this.escape(origin)}</span></div></div>`;
+			`<div class="topology-node-summary"><span class="grey">${this.escape(origin)}</span>${tag}</div></div>`;
 		const problems = link.severity !== null && link.severity !== undefined && Number(link.severity) >= 0
 			? `<details class="topology-section topology-link-problems" open><summary>${this.escape(<?= json_encode(_('Problems on the link ports')) ?>)}</summary>` +
 				`<div class="topology-problem-row"><span class="topology-severity-badge topology-severity-${Number(link.severity)}" style="background:${this.cssColor(link.color)}">${this.escape(link.severity_name)}</span>` +
 				`<span class="topology-problem-name">${this.escape(<?= json_encode(_('The highest severity of the active problems on the items of the two ports')) ?>)}</span></div></details>` : '';
-		this.details.innerHTML = head + problems +
+		this.details.innerHTML = head + decision + problems +
 			`<details class="topology-section topology-link-details-section" open><summary>${this.escape(<?= json_encode(_('Link details')) ?>)}</summary>${table}</details>${device_link_actions}${delete_button}${to_device_buttons}`;
 		this.wireDeviceLinkActions();
 		this.registerPanel(link.edge_id ? 'link:' + link.edge_id : 'link:' + link.source.id + ':' + link.target.id,

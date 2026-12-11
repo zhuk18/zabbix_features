@@ -157,6 +157,13 @@ $page_styles = '
 .topology-problem-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topology-problem-age{flex:0 0 auto;font-size:11px}
 .topology-confirm-text{white-space:normal;line-height:1.4}
+.topology-decision-card{border:1px solid #dfe4e7;border-radius:3px;padding:8px;margin:6px 0}
+.topology-decision-text{white-space:normal;line-height:1.4;margin-bottom:6px}
+.topology-decision-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.topology-consequence{white-space:normal;line-height:1.4;font-size:12px;margin-top:4px}
+.topology-contradicted-tag{display:inline-block;background:#fff4e5;border:1px solid #b45309;color:#7a3a05;border-radius:3px;padding:0 5px;font-size:11px;margin-left:6px}
+.topology-pair-table th,.topology-pair-table td{text-align:left;vertical-align:top;word-break:break-all;padding:2px 6px 2px 0}
+.topology-pair-table thead th{font-weight:bold}
 .topology-node-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-right:30px}
 .topology-node-icon{flex:0 0 auto}
 .topology-host-name,.topology-node-title{word-break:break-all}
