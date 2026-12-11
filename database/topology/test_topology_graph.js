@@ -398,8 +398,9 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	r = place(15, [0]);
 	ok(r.max <= 250 + 1e-6 && r.free, '15 leaves with one other line: radius at most 250 and no overlap', [r.info, r.max]);
 	const angles = place(12, lines).leaves.map(n => Math.atan2(n.y, n.x));
-	const unwrapped = angles.map(a => (a - angles[0] + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
-	ok(unwrapped.every((a, i) => i === 0 || a > unwrapped[i - 1] - 1e-9), 'the order along the arc is the given order', unwrapped);
+	// each step to the next leaf goes the same way round (0 to 180°): the arc itself can be wider than 180° (leaves of 30 px, task 188 part 4)
+	const steps = angles.slice(1).map((a, i) => ((a - angles[i]) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI));
+	ok(steps.every(d => d > -1e-9 && d < Math.PI), 'the order along the arc is the given order', steps);
 }
 // ---- room for the label of a LAG bundle in a finished layout (2.73) ----
 {
