@@ -366,7 +366,7 @@ try:
         menu = P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && (String(e.link.source_port) === 'Gi0/1' || String(e.link.target_port) === 'Gi0/1'))")
         js("document.body.click()")
         check('Gi0/1' in text and '→ Gi' not in text and 'p1' not in text, 'the reported Port shows its reported name only (no "→")', text)
-        check(not any(word in menu for word in ('Rename', 'Delete', 'Bind to interface', 'Unbind')), 'its line menu has no Rename, Delete, Bind or Unbind', menu)
+        check(not any(word in menu for word in ('Rename', 'Delete port', 'Delete Device', 'Bind to interface', 'Unbind')), 'its line menu has no Rename, Delete port, Delete Device, Bind or Unbind (it has Delete link: a link of two ports is deleted whole)', menu)
 
     print('=== Depromote, delete the Device ===')
     P.node_menu(js, hostname, choose='Remove association', node_type='host')

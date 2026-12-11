@@ -156,6 +156,7 @@ $page_styles = '
 .topology-severity-2,.topology-severity-1,.topology-severity-0{color:#1f2c33}
 .topology-problem-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topology-problem-age{flex:0 0 auto;font-size:11px}
+.topology-confirm-text{white-space:normal;line-height:1.4}
 .topology-node-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-right:30px}
 .topology-node-icon{flex:0 0 auto}
 .topology-host-name,.topology-node-title{word-break:break-all}

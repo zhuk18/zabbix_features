@@ -1004,9 +1004,13 @@ const view = new class {
 		else if (action === 'delete') {
 			// Delete Device (§6.7.5, 2.47): the operator deletes for real; the server refuses a Device with an association or a manual link
 			// a manual Device (§9.7, 2.80) takes its manual links with it
-			const manual = this.nodes.get(String(data.device))?.manual === true;
-			if (!confirm(manual ? <?= json_encode(_('Delete this Device? Its ports and its manual links are deleted too.')) ?>
-					: <?= json_encode(_('Delete this Device? Its ports and discovered links are deleted too. If a current neighbor row reports it again, ingest makes it again with a new id.')) ?>)) {
+			const doomed = this.nodes.get(String(data.device));
+			const manual = doomed?.manual === true;
+			// the dialog of sheet 13: the title names the Device, the text says what goes with it (FR-D O-13)
+			if (!await this.confirmAction(<?= json_encode(_('Delete %1$s?')) ?>.replace('%1$s', () => doomed?.label ?? doomed?.name ?? '?'),
+					manual ? <?= json_encode(_('Its ports and its manual links are deleted too.')) ?>
+						: <?= json_encode(_('Its ports and discovered links are deleted. Its "Not the same device" and "Keep manual" decisions are deleted too. If it is reported again, Zabbix creates a new Device.')) ?>,
+					<?= json_encode(_('Delete device')) ?>)) {
 				return;
 			}
 			await post('topology.devices.delete', {id: data.device});
@@ -1347,16 +1351,7 @@ const view = new class {
 		})));
 		const button = this.details.querySelector('.topology-delete-link-button');
 		if (button) {
-			button.addEventListener('click', () => this.guard(async () => {
-				await this.request('topology.ports.unlink', {
-					method: 'POST', headers: {'Content-Type': 'application/json'},
-					body: JSON.stringify({id: link.source_port_id, dst_id: link.target_port_id})
-				});
-				// The link itself is gone, not just refreshable in place — both endpoints' data
-				// changes, so a full reload (same as Apply and Reset) rather than a
-				// targeted re-render.
-				await this.afterLinkDeleted();
-			}));
+			button.addEventListener('click', () => this.guard(() => this.deleteLink(link)));
 		}
 	}
 
@@ -1895,6 +1890,12 @@ const view = new class {
 		}
 		if (device && device.represented) {
 			item(<?= json_encode(_('Remove association')) ?>, () => this.guard(async () => {
+				const device_name = device.label ?? device.name ?? '?';
+				if (!await this.confirmAction(<?= json_encode(_('Remove the association of %1$s?')) ?>.replace('%1$s', () => device_name),
+						<?= json_encode(_('%1$s is no longer shown as %2$s. Its links stay.')) ?>.replace('%1$s', () => device_name).replace('%2$s', () => node?.label ?? node?.name ?? '?'),
+						<?= json_encode(_('Remove association')) ?>)) {
+					return;
+				}
 				await this.request('topology.depromote', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
 				await this.loadDevices();
 			}));
@@ -1947,11 +1948,11 @@ const view = new class {
 			// "Delete link" below a separator (UI spec 0.8 §12.10 item 10; FR-D O-2): a discovered link too, as the button of the link panel
 			if (link.type === 'device_link' && link.edge_id !== null && link.edge_id !== undefined) {
 				items.push({separator: true});
-				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.removeDeviceLink(link.edge_id, String(link.source.id))));
+				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.deleteLink(link)));
 			}
 			else if (link.type === 'physical_link' && link.source_port_id && link.target_port_id) {
 				items.push({separator: true});
-				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.unlinkPorts(link.source_port_id, link.target_port_id, String(link.source.id))));
+				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.deleteLink(link)));
 			}
 		}
 		return items;
@@ -1987,19 +1988,53 @@ const view = new class {
 		return items;
 	}
 
-	async removeDeviceLink(edge_id, device_id) {
-		if (!confirm(<?= json_encode(_('Delete this link?')) ?>)) {
-			return;
-		}
-		await this.request('topology.link.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: edge_id})});
-		await this.afterLinkDeleted();
+	// A confirmation dialog (UI spec 0.8 §12.10 item 11; sheet 13): the title names the object, the text says the consequence first, the primary button repeats the action.
+	// Resolves true when the primary button is pressed, false on Cancel, the close icon or Escape.
+	confirmAction(title, text, button) {
+		return new Promise(resolve => {
+			let answered = false;
+			const answer = value => {
+				if (!answered) {
+					answered = true;
+					resolve(value);
+				}
+			};
+			const content = document.createElement('div');
+			content.className = 'topology-confirm-text';
+			content.textContent = text;
+			overlayDialogue({
+				title,
+				content,
+				class: 'modal-popup modal-popup-small topology-confirm',
+				buttons: [
+					{title: button, class: 'dialogue-widget-save', focused: true, action: () => answer(true)},
+					{title: <?= json_encode(_('Cancel')) ?>, class: 'btn-alt', cancel: true, action: () => answer(false)}
+				],
+				dialogueid: 'topology-confirm-dialog'
+			}, {dialogueid: 'topology-confirm-dialog'});
+		});
 	}
 
-	async unlinkPorts(port_id, linked_port_id, device_id) {
-		if (!confirm(<?= json_encode(_('Delete this link?')) ?>)) {
+	// "Delete link" (FR-D O-2) of a discovered or a manual link, from the menu of the line and from the link panel: the dialog first, then the request
+	async deleteLink(link) {
+		const end = (node, port) => `${node?.label ?? node?.name ?? '?'}${port ? ' ' + port : ''}`;
+		const manual = link.discovered_via === 'manual';
+		const near = end(link.source, link.source_port), far = end(link.target, link.target_port);
+		const confirmed = manual
+			? await this.confirmAction(<?= json_encode(_('Delete the manual link %1$s ↔ %2$s?')) ?>.replace('%1$s', () => near).replace('%2$s', () => far),
+				<?= json_encode(_('Discovery may add its own link on this port at the next run.')) ?>, <?= json_encode(_('Delete link')) ?>)
+			: await this.confirmAction(<?= json_encode(_('Delete the link %1$s ↔ %2$s?')) ?>.replace('%1$s', () => near).replace('%2$s', () => far),
+				<?= json_encode(_('It comes back if %1$s or %2$s reports it again.')) ?>.replace('%1$s', () => link.source?.label ?? link.source?.name ?? '?').replace('%2$s', () => link.target?.label ?? link.target?.name ?? '?'),
+				<?= json_encode(_('Delete link')) ?>);
+		if (!confirmed) {
 			return;
 		}
-		await this.request('topology.ports.unlink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: port_id, dst_id: linked_port_id})});
+		if (link.type === 'device_link') {
+			await this.request('topology.link.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: link.edge_id})});
+		}
+		else {
+			await this.request('topology.ports.unlink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: link.source_port_id, dst_id: link.target_port_id})});
+		}
 		await this.afterLinkDeleted();
 	}
 

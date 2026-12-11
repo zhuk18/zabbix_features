@@ -183,14 +183,14 @@ def idle(js, what='the page is idle (no load, no action, no request)', timeout=6
     return settled(js.ws, js, what, timeout)
 
 
-def node_menu(js, label, choose=None, node_type=None):
+def node_menu(js, label, choose=None, node_type=None, dialog='primary'):
     """Task 117 section 3: a click on the label of a node on the graph opens its menu. Returns the text of the menu; with `choose`, the item with that text is clicked and the page is awaited."""
     js("""(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === %s%s); const t = g.querySelector('text.topology-label');
         const b = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: b.left + b.width / 2, clientY: b.top + b.height / 2})); })()""" % (json.dumps(label), (" && e.__data__.type === %s" % json.dumps(node_type)) if node_type else ''))
-    return _menu_choose(js, choose)
+    return _menu_choose(js, choose, dialog)
 
 
-def line_menu(js, entry_js, choose=None):
+def line_menu(js, entry_js, choose=None, dialog='primary'):
     """A click on a line of the graph (`entry_js`: an expression for its line entry, view.line_entries[...]) opens the menu of the line. The page takes the line NEAREST to the click (§12.3 "Hit area of a
     line"), so where another line passes nearer, the click opens that one: the check clicks the point of the line (the middle, else another) where no other line is within 14 px (task 151: after the
     superseded links left the graph the layout is another and a line of another pair can cross the middle of the line)."""
@@ -204,16 +204,22 @@ def line_menu(js, entry_js, choose=None):
         }
         const p = e.hit.getPointAtLength(e.hit.getTotalLength() * pick); const t = new DOMPoint(p.x, p.y).matrixTransform(e.hit.getScreenCTM());
         e.hit.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: t.x, clientY: t.y})); })()""" % entry_js)
-    return _menu_choose(js, choose)
+    return _menu_choose(js, choose, dialog)
 
 
-def _menu_choose(js, choose):
+def _menu_choose(js, choose, dialog='primary'):
+    """Click the item `choose` of the open menu. An item that asks for a confirmation (Delete link, Delete Device, Remove association: task 189 part 3) opens the dialog of the page: `dialog` says what the
+    check does with it ('primary': the primary button, 'cancel': Cancel, None: leave it open for the check)."""
     until(js, "document.querySelector('.menu-popup-item')", 'the menu is open')
     text = js("(() => { const m = document.querySelector('.menu-popup'); return m.textContent.replace(/\\s+/g, ' ').trim(); })()")
     if choose is not None:
         found = js("(() => { const e = Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim().startsWith(%s)); if (!e) return false; e.click(); return true; })()" % json.dumps(choose))
         if not found:
             raise AssertionError('the menu has no item "%s": %s' % (choose, text))
+        if choose in ('Delete link', 'Delete Device', 'Remove association'):
+            until(js, "!!document.querySelector('.overlay-dialogue.topology-confirm')", 'the confirmation dialog of "%s" is open' % choose)
+            if dialog is not None:
+                confirm_dialog(js, press=dialog)
         idle(js)
     return text
 
@@ -235,6 +241,21 @@ READY_JS = "document.readyState === 'complete' && typeof view !== 'undefined' &&
 
 def sql_rows(statement):
     return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip().replace('\n', ' | ')
+
+
+def confirm_dialog(js, press='primary', timeout=30.0):
+    """The confirmation dialog of the page (task 189 part 3; UI spec 0.8 §12.10 item 11, sheet 13): wait for it, return its title and text, and press the primary button ('primary'), Cancel ('cancel')
+    or nothing (None). It replaces `window.confirm` of the old page."""
+    until(js, "!!document.querySelector('.overlay-dialogue.topology-confirm')", 'the confirmation dialog is open', timeout)
+    info = js("""(() => { const d = document.querySelector('.overlay-dialogue.topology-confirm'); return {title: d.querySelector('.overlay-dialogue-header .dashboard-widget-head, .overlay-dialogue-header h4, .overlay-dialogue-header').textContent.trim(),
+        text: d.querySelector('.topology-confirm-text').textContent.trim(), buttons: Array.from(d.querySelectorAll('.overlay-dialogue-footer button')).map(b => b.textContent.trim())}; })()""")
+    if press == 'primary':
+        js("document.querySelector('.overlay-dialogue.topology-confirm .overlay-dialogue-footer .dialogue-widget-save').click()")
+        until(js, "!document.querySelector('.overlay-dialogue.topology-confirm')", 'the dialog is closed', timeout)
+    elif press == 'cancel':
+        js("document.querySelector('.overlay-dialogue.topology-confirm .overlay-dialogue-footer .btn-alt').click()")
+        until(js, "!document.querySelector('.overlay-dialogue.topology-confirm')", 'the dialog is closed', timeout)
+    return info
 
 
 def quiet_run_row():
