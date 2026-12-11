@@ -84,6 +84,8 @@ $page_styles = '
 .topology-legend.topology-legend-collapsed .topology-legend-body{display:none}
 .topology-map-controls{position:absolute;left:316px;top:8px;z-index:3;display:flex;flex-direction:row;align-items:center;gap:4px}
 .topology-zoom-value{min-width:44px;text-align:center;font-size:12px;color:#4f5b6b}
+.topology-map-controls{height:34px;padding:0 6px;box-sizing:border-box;background:#fff;border:1px solid #d9d9d9;border-radius:4px}
+.topology-map-controls .btn-icon{color:#4f5b6b}
 .topology-legend h4{margin:6px 0 2px;text-transform:uppercase}
 .topology-legend-row{display:flex;align-items:center;gap:8px;margin:1px 0}
 .topology-legend-row svg{flex:0 0 44px}
@@ -148,6 +150,12 @@ $page_styles = '
 .topology-link-glow.topology-link-selected{stroke:#0275b8;stroke-opacity:.8}
 .topology-not-in-view{margin:0 0 6px}
 .topology-node-head{margin-bottom:10px}
+.topology-node-icon{flex:0 0 24px}
+.topology-problem-row{display:flex;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid #eef1f4}
+.topology-severity-badge{flex:0 0 auto;padding:0 6px;border-radius:2px;font-size:11px;line-height:16px;color:#fff}
+.topology-severity-2,.topology-severity-1,.topology-severity-0{color:#1f2c33}
+.topology-problem-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topology-problem-age{flex:0 0 auto;font-size:11px}
 .topology-node-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-right:30px}
 .topology-node-icon{flex:0 0 auto}
 .topology-host-name,.topology-node-title{word-break:break-all}

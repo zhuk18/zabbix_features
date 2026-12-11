@@ -2174,17 +2174,17 @@ const view = new class {
 		const bits = (device.device_class_bits ?? []).join(', ');
 		// a manual Device: the class that the operator chose (§12.2, 2.80)
 		const class_text = device.manual ? `${this.classLabel(device.chosen_class)} (${<?= json_encode(_('chosen')) ?>})` : `${this.classLabel(name)}${bits !== '' ? ` (${bits})` : ''}`;
-		// Copy for the name and the hardware id; the class has none (§12.5, 2.77)
+		// Copy for the name, the hardware id and the class (UI spec 0.8 §12.10 item 9: each row of Identity has Copy)
 		// the list of bits wraps only after a comma (§12.5, 2.85): each bit with its comma is one unit that does not break
 		const class_bits = device.manual ? [] : (device.device_class_bits ?? []);
 		const class_html = device.manual || !class_bits.length ? esc(class_text)
 			: `${esc(this.classLabel(name))} (${class_bits.map((bit, i) => `<span class="topology-nowrap">${esc(bit)}${i < class_bits.length - 1 ? ',' : ''}</span>`).join(' ')})`;
-		const rows = [[<?= json_encode(_('System name')) ?>, addresses?.sysname, true], [<?= json_encode(_('Hardware ID')) ?>, addresses?.chassis_id, true], [<?= json_encode(_('Device class')) ?>, class_text, false, class_html]]
+		const rows = [[<?= json_encode(_('System name')) ?>, addresses?.sysname, true], [<?= json_encode(_('Hardware ID')) ?>, addresses?.chassis_id, true], [<?= json_encode(_('Device class')) ?>, class_text, true, class_html]]
 			.filter(([, value]) => value).map(([label, value, can_copy, html]) => `<label>${esc(label)}</label><div class="form-field topology-address-value${html ? ' topology-class-value' : ''}" title="${esc(value)}">${html ?? esc(value)}${can_copy ? ' ' + copy(value, label) : ''}</div>`).join('');
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
 		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';
 		return `<details class="topology-section topology-identity" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Identity')) ?>)}</summary>` +
-			`<div class="form-grid topology-address-identity">${rows}</div>${addresses_html}</details>`;
+			`<div class="form-grid topology-address-identity">${rows}</div></details>${addresses_html}`;
 	}
 
 	// The header of a node panel: class icon, name (a Host: the standard Zabbix host menu), kind mark, badges, actions, summary.
@@ -2193,8 +2193,11 @@ const view = new class {
 		const G = TopologyGraph;
 		const label = node.label ?? node.name;
 		// the name is plain text (task 117 section 3): the actions are in the menu of the label of the node on the graph
-		// task 117 section 8: the name has the style of the title of a Zabbix dialog (h4); no class icon before it
-		const name = `<h4 class="${node.type === 'host' && node.hostid ? 'topology-host-name ' : ''}topology-node-title">${esc(label)}</h4>`;
+		// task 117 section 8: the name has the style of the title of a Zabbix dialog (h4); 0.8 (task 189 part 1): the class icon of the node before it
+		const icon_name = G.iconOf(node);
+		const icon = icon_name !== null && icon_name !== undefined
+			? `<svg class="topology-node-icon" width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true">${G.iconMarkup(icon_name, '#1f2937', 0.75)}</svg>` : '';
+		const name = icon + `<h4 class="${node.type === 'host' && node.hostid ? 'topology-host-name ' : ''}topology-node-title">${esc(label)}</h4>`;
 		// model 2.158 §12.5 (D58 item 3): a Device associated with a host that the user can't read is a Zabbix host, without the host name and the host menu
 		const kind = {host: <?= json_encode(_('Zabbix host')) ?>, proxy: <?= json_encode(_('Proxy')) ?>,
 			device: (node.host_hidden || device?.host_hidden) ? <?= json_encode(_('Zabbix host')) ?>
@@ -2250,6 +2253,17 @@ const view = new class {
 		return `<a class="problem-icon-link topology-problem-counters" href="zabbix.php?action=problem.view&hostids%5B%5D=${encodeURIComponent(node.hostid)}&filter_set=1">${items}</a>`;
 	}
 
+	// the Problems of a Host (UI spec 0.8 §12.10 item 9): a section of its own, first, open; a row has the severity badge, the name of the problem and its age
+	buildProblemsSection(node, problems) {
+		if (node.type !== 'host' || !node.hostid || !problems || !problems.length) {
+			return '';
+		}
+		const styles = ['status-na-bg', 'status-info-bg', 'status-warning-bg', 'status-average-bg', 'status-high-bg', 'status-disaster-bg'];
+		const rows = problems.map(problem => `<div class="topology-problem-row"><span class="topology-severity-badge topology-severity-${Number(problem.severity ?? 0)} ${this.escape(styles[problem.severity] ?? '')}">${this.escape(problem.severity_name ?? '')}</span>` +
+			`<span class="topology-problem-name" title="${this.escape(problem.name ?? '')}">${this.escape(problem.name ?? '')}</span><span class="topology-problem-age grey">${this.escape(this.formatAge(problem.age))}</span></div>`).join('');
+		return `<details class="topology-section topology-problems" open><summary>${this.escape(<?= json_encode(_('Problems')) ?>)} (${problems.length})</summary>${rows}</details>`;
+	}
+
 	showNodePanel(node, {device, problems, groups, addresses, replaced = []}) {
 		const G = TopologyGraph;
 		this.hideDetailsTitle();
@@ -2273,7 +2287,7 @@ const view = new class {
 		const hidden_host = device?.host_hidden ? `<div class="topology-host-hidden">${this.escape(<?= json_encode(_('Associated with a host you can\'t see')) ?>)}</div>` : '';
 		const duplicates = device ? `<div class="topology-duplicates-block" hidden>${this.duplicatesFragment(device)}</div>` : '';
 		const hidden_by = device ? this.hiddenByFragment(device.id) : '';
-		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + promote + duplicates + hidden_by + sections;
+		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
 		this.wireNodePanel(node, device);
 		if (this.host_note && device && String(device.id) !== this.host_note.device) {
 			this.host_note = null;
@@ -2643,7 +2657,7 @@ const view = new class {
 		const has_usable_address = this.createHostLines(data).length > 0;
 		const no_address_action = can_create && !has_usable_address
 			? `<button type="button" class="btn-alt topology-create-host">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : '';
-		return note + `<details class="topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)}</summary>` +
+		return note + `<details class="topology-section topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)} (${data.addresses.length})</summary>` +
 			(data.addresses.length ? `<ul class="topology-address-list">${lines}</ul>`
 				: `<div class="topology-empty">${escape(<?= json_encode(_('No address reported')) ?>)} ${no_address_action}</div>`) +
 			(data.addresses.length && no_address_action ? `<div class="topology-empty">${no_address_action}</div>` : '') + `</details>`;

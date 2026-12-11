@@ -7,6 +7,7 @@ the standard Zabbix host menu; Focus sets the filter; a hover on a row highlight
 A FortiAP Device without association: Identity (Addresses open), Links, Ports. A Proxy with a Device: the stand has none, the order is covered by the node tests.
 Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome and the office stand data. Exit code 1 when a check fails.
 """
+import re
 import atexit, shutil, json, math, os, subprocess, sys, tempfile, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
@@ -65,9 +66,9 @@ try:
     select(js, 'SW12-10-CORE-6000-48G', 'host')
     r = js(PANEL)
     print('  ', json.dumps(r))
-    check(r['sections'] == ['links+', 'ports+', 'identity-'], 'sections: Links, Ports, Identity (folded); no Problems section (task 117 section 6)', r['sections'])
+    check(r['sections'] == ['links+', 'ports+', 'identity-', 'group topology-addresses-'], 'sections: Links, Ports, Identity and Addresses (folded); a host with no problem has no Problems section (UI spec 0.8 §12.10 item 9)', r['sections'])
     check(not r['title_visible'] and not r['has_device_details'], 'no "Device details" on the node panel', [r['title_text'], r['title_visible']])
-    check(not r['icon'] and r['name'] == 'SW12-10-CORE-6000-48G' and r['kind'] == 'Zabbix host' and not r['badge'], 'header (task 117 section 8): no class icon, the name, the kind as grey text at the start of the summary line, no kind badge', [r['name'], r['kind']])
+    check(r['icon'] and r['name'] == 'SW12-10-CORE-6000-48G' and r['kind'] == 'Zabbix host' and not r['badge'], 'header (UI spec 0.8 §12.10 item 9): the class icon, the name, the kind as grey text at the start of the summary line, no kind badge', [r['name'], r['kind']])
     check(r['actions'] == [], 'the header has no action row: Focus, Neighbor reports and the menu are in the menu of the label (task 117 section 3)', r['actions'])
     check(r['summary'].startswith('Zabbix host · 11 links to 7 neighbors · 58 ports (30 up)'), 'summary line "<kind> · <N> links to <M> neighbors · <P> ports (<U> up)" (and the problem counters after it)', r['summary'])
     check(r['rows'] >= 5 and r['row_controls'] == 0, 'no button or link on a Links row but the neighbor and the toggle', [r['rows'], r['row_controls']])
@@ -175,15 +176,15 @@ try:
     print('=== zbx-office-gw1 (Host) ===')
     select(js, 'zbx-office-gw1', 'host')
     r = js(PANEL)
-    check(r['sections'] == ['links+', 'ports+', 'identity-'] and not r['has_device_details'], 'gw1: sections in order, no "Device details"', r['sections'])
+    check(r['sections'] == ['links+', 'ports+', 'identity-', 'group topology-addresses-'] and not r['has_device_details'], 'gw1: sections in order, no "Device details"', r['sections'])
     print('=== a FortiAP Device without association ===')
     js("(async () => { const n = Array.from(view.nodes.values()).find(n => n.type === 'device' && String(n.label).startsWith('FortiAP')); await view.selectNode(n); return n.label; })()")
     P.after_input(js)
     r = js(PANEL)
     print('  ', json.dumps(r))
-    check(r['sections'][:2] == ['identity+', 'links+'] and r['sections'][2:] in ([], ['ports+']) and not r['has_device_details'], 'FortiAP: Identity, Links, Ports (Ports only when it has a group besides Connected)', r['sections'])
+    check(r['sections'][:3] == ['identity+', 'group topology-addresses+', 'links+'] and r['sections'][3:] in ([], ['ports+']) and not r['has_device_details'], 'FortiAP: Identity, Addresses, Links, Ports (Ports only when it has a group besides Connected)', r['sections'])
     check(r['kind'] == 'Not a Zabbix host', 'kind "Not a Zabbix host" at the start of the summary line', r['kind'])
-    check(js("document.querySelector('#topology-details details.topology-addresses').open"), 'the Addresses are open inside Identity')
+    check(js("document.querySelector('#topology-details details.topology-addresses').open"), 'the Addresses are open (a section of their own after Identity)')
     print('=== Focus (the menu of the label) ===')
     menu = P.node_menu(js, 'SW13-10-ACC-6000-48G', node_type='host')
     check('Focus' in menu, 'no Focus host yet: Focus is in the menu', menu)
@@ -201,6 +202,26 @@ try:
     P.until(js, "String(view.applied_hostid) === '%s' && view.idle" % hostid, 'the filter is applied with the new Focus host')
     focus = js("[String(jQuery('#hostid').multiSelect('getData')[0].id), String(view.applied_hostid)]")
     check(focus == [hostid, hostid], 'Focus sets the Focus host and applies the filter', [focus, hostid])
+
+    print('=== Problems first (UI spec 0.8 §12.10 item 9): the answer of the problems endpoint is replaced by two problems ===')
+    js("""(() => { const original = view.request.bind(view); view.request = (action, ...rest) => String(action).startsWith('topology.problems.get')
+        ? Promise.resolve({problems: [{eventid: '1', name: 'High CPU <b>load</b>', severity: 4, severity_name: 'High', color: 'E97659', age: 7500}, {eventid: '2', name: 'Link flapping', severity: 2, severity_name: 'Warning', color: 'FFC859', age: 90}]})
+        : original(action, ...rest); })()""")
+    select(js, 'SW13-10-ACC-6000-48G', 'host')
+    r = js("""(() => { const d = document.getElementById('topology-details'); const first = d.querySelector(':scope > details.topology-section');
+        return {first: first && first.className, open: first && first.open, summary: first && first.querySelector('summary').textContent.trim(), badges: Array.from(d.querySelectorAll('.topology-problem-row .topology-severity-badge')).map(e => e.textContent),
+            names: Array.from(d.querySelectorAll('.topology-problem-row .topology-problem-name')).map(e => e.textContent), ages: Array.from(d.querySelectorAll('.topology-problem-age')).map(e => e.textContent),
+            escaped: !d.querySelector('.topology-problem-row b'), counters: !!d.querySelector('.topology-problem-counters')}; })()""")
+    check('topology-problems' in (r['first'] or '') and r['open'] and r['summary'] == 'Problems (2)', 'a Host with problems: the section Problems (2) is first and open', r)
+    check(r['badges'] == ['High', 'Warning'] and r['ages'] == ['2h 5m', '1m'], 'a row: the severity badge and the age', r)
+    check(r['names'][0] == 'High CPU <b>load</b>' and r['escaped'], 'the name of a problem is shown as text', r)
+
+    js("(async () => { const n = Array.from(view.nodes.values()).find(n => n.type === 'device' && String(n.label).startsWith('FortiAP')); await view.selectNode(n); })()")
+    P.after_input(js)
+    r = js("""(() => ({copies: document.querySelectorAll('#topology-details .topology-identity .topology-copy-button').length, rows: document.querySelectorAll('#topology-details .topology-identity .topology-address-identity label').length,
+        addresses: (document.querySelector('#topology-details .topology-addresses > summary') || {textContent: ''}).textContent.trim(), icon: !!document.querySelector('#topology-details .topology-node-head .topology-node-icon')}))()""")
+    check(r['copies'] == 3 and r['rows'] == 3, 'Identity: the system name, the hardware ID and the device class, each with Copy', r)
+    check(re.fullmatch(r'Addresses \(\d+\)', r['addresses']) is not None and r['icon'], 'a Device without a host: the section Addresses (N) of its own and the class icon in the header', r)
 
 finally:
     chrome.kill()
