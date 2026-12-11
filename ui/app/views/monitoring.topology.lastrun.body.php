@@ -59,11 +59,13 @@ if ($summary !== null) {
 		$link = (new CLink((string) ($summary['observations'][$outcome] ?? 0),
 			(clone $lastrun_url)->setArgument('filter_set', 1)->setArgument('filter_outcomes', [$outcome])
 		))->setId('topology-lastrun-outcome-'.$outcome);
-		$outcomes[] = new CSpan([$outcome_labels[$outcome].': ', $link, ' ']);
+		// UI spec 0.8 §12.10 item 16 (s8-06): a count for each result, a chip; a click filters the list
+		$outcomes[] = (new CSpan([$outcome_labels[$outcome].': ', $link]))->addClass('topology-result-chip')->addClass($summary['observations'][$outcome] ?? 0 ? null : ZBX_STYLE_GREY);
 	}
-	$summary_table->addRow([_('Observations by outcome'), $outcomes]);
+	$summary_table->addRow([_('Observations by result'), $outcomes]);
 }
 
+$html_page->addItem(new CTag('style', true, '.topology-result-chip{display:inline-block;border:1px solid #d9d9d9;border-radius:12px;padding:1px 10px;margin:0 6px 4px 0;background:#fbfbfb;white-space:nowrap}'));
 $html_page->addItem((new CDiv([
 	(new CTag('h4', true, _('Run summary'))),
 	$summary_table
@@ -218,4 +220,5 @@ foreach ($data['rows'] as $row) {
 	]);
 }
 
+$html_page->addItem(new CTag('h4', true, _('Observations')));
 $html_page->addItem($list);

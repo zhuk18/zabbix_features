@@ -52,7 +52,7 @@ $filter_form = (new CForm('get'))
 	]);
 $html_page->addItem((new CTag('style', true, '.topology-filter-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:nowrap;flex:0 0 auto;margin-bottom:12px;padding:6px 10px;border:1px solid #d9d9d9;background:#fbfbfb}'.
 	'.topology-filter-field{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}.topology-filter-bar label{font-size:12px;color:#1f2933;margin-right:4px}'.
-	'.topology-filter-bar.topology-filter-wrap{flex-wrap:wrap}')));
+	'.topology-filter-bar.topology-filter-wrap{flex-wrap:wrap}.topology-snapshot-reason{font-size:12px;line-height:1.4}')));
 $html_page->addItem($filter_form);
 
 // ---- the snapshots (2.104; FR-C V-18 item 3, V-26 since 0.69) ----
