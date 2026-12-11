@@ -73,9 +73,10 @@ $page_styles = '
 .topology-find-header{padding:6px 8px 2px;font-size:11px;font-weight:600;color:#7b8794;text-transform:none}
 .topology-find-kind{flex:0 0 auto;padding:0 6px;border-radius:8px;background:#eef1f4;color:#4f5b6b;font-size:11px}
 .topology-find-note{padding:5px 8px}
-.topology-legend{position:absolute;left:8px;bottom:8px;z-index:3;max-width:300px;font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.topology-legend{position:absolute;left:8px;bottom:8px;z-index:3;max-width:calc(100% - 16px);font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .topology-legend-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 8px;cursor:pointer;user-select:none}
-.topology-legend-body{padding:2px 8px 8px;max-height:46vh;overflow:auto}
+.topology-legend-body{padding:2px 8px 8px;column-count:2;column-gap:20px;width:560px;max-width:100%;box-sizing:border-box}
+.topology-legend-section{break-inside:avoid}
 .topology-legend.topology-legend-collapsed .topology-legend-body{display:none}
 .topology-map-controls{position:absolute;left:8px;top:8px;z-index:3;display:flex;flex-direction:column;gap:4px}
 .topology-legend h4{margin:8px 0 3px;text-transform:uppercase}

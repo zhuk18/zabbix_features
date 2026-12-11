@@ -82,4 +82,32 @@ js("document.getElementById('topology-filter-apply').click()")
 P.until(js, "view.idle && document.querySelectorAll('.topology-outside-label').length === 0", 'Apply takes the label away')
 check(True, 'Apply takes the label away')
 chrome.close()
+
+print('=== the legend (UI spec 0.7 §12.10 item 7) ===')
+LEGEND = """(() => { const l = document.getElementById('topology-legend'), b = l.querySelector('.topology-legend-body'), w = document.querySelector('.topology-workspace').getBoundingClientRect(), r = l.getBoundingClientRect();
+    return {collapsed: l.classList.contains('topology-legend-collapsed'), columns: getComputedStyle(b).columnCount, scrolls: b.scrollHeight > b.clientHeight + 1, inside: r.top >= w.top - 1 && r.bottom <= w.bottom + 1 && r.right <= w.right + 1,
+        sections: Array.from(l.querySelectorAll('h4')).map(e => e.textContent)}; })()"""
+for width, height in ((1500, 900), (1280, 800)):
+    chrome, ws, js = P.open_page(cookie, 'gc', 9660, width, height)
+    P.idle(js)
+    if js("document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')"):
+        js("document.getElementById('topology-legend-head').click()")
+        P.until(js, "!document.getElementById('topology-legend').classList.contains('topology-legend-collapsed') && view.busy === 0", 'the legend is open')
+    s = js(LEGEND)
+    check(s['columns'] == '2' and not s['scrolls'] and s['inside'] and s['sections'][:1] == ['Nodes'], 'at %d x %d the legend has two columns, no scrolling, and lies inside the graph area' % (width, height), s)
+    chrome.close()
+chrome, ws, js = P.open_page(cookie, 'gd', 9670)
+P.idle(js)
+was = js("document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')")
+js("document.getElementById('topology-legend-head').click()")
+P.until(js, "view.idle !== false", 'the choice is sent')
+import time
+time.sleep(1.0)
+chrome.close()
+chrome, ws, js = P.open_page(cookie, 'ge', 9680)
+now = js("document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')")
+check(now != was, 'the open or closed state of the legend is kept for the user (read again with the next page)', [was, now])
+js("document.getElementById('topology-legend-head').click()")      # the state as it was
+time.sleep(1.0)
+chrome.close()
 sys.exit(1 if failed else 0)

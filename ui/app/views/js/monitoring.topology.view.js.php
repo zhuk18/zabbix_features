@@ -1605,10 +1605,13 @@ const view = new class {
 	// is kept per user in the user profile (topology.legend.state), and comes with the page. Only static text and shapes: nothing from the network.
 	buildLegend(collapsed) {
 		const workspace = document.querySelector('.topology-workspace');
-		const node = (outline, fill, icon, dash) => `<svg width="44" height="26" viewBox="0 0 44 26"><rect x="2" y="3" width="40" height="20" rx="3" style="fill:${fill};stroke:${outline};stroke-width:2;${dash ? 'stroke-dasharray:5 3' : ''}"/>${icon}</svg>`;
+		// the swatches are the shapes of the graph: a rounded square (a leaf device smaller), a stacked square for a group, a diamond for a junction, circles for the marks
+		const node = (outline, fill, icon, dash) => `<svg width="44" height="30" viewBox="0 0 44 30"><rect x="9" y="1" width="26" height="26" rx="7" style="fill:${fill};stroke:${outline};stroke-width:2;${dash ? 'stroke-dasharray:5 3' : ''}"/>${icon}</svg>`;
+		const stacked = '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="15" y="2" width="22" height="22" rx="6" style="fill:#f3f4f6;stroke:#a3acb9;stroke-width:1.5"/><rect x="12" y="5" width="22" height="22" rx="6" style="fill:#f3f4f6;stroke:#a3acb9;stroke-width:1.5"/><rect x="9" y="8" width="22" height="20" rx="6" style="fill:#f3f4f6;stroke:#697386;stroke-width:2;stroke-dasharray:4 3"/></svg>';
+		const junction = '<svg width="44" height="30" viewBox="0 0 44 30"><circle cx="22" cy="14" r="6" style="fill:#ffffff;stroke:#697386;stroke-width:2"/></svg>';
 		const size = kind => kind === 'large'
-			? '<svg width="44" height="26" viewBox="0 0 44 26"><rect x="4" y="3" width="36" height="20" rx="4" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>'
-			: '<svg width="44" height="26" viewBox="0 0 44 26"><rect x="14" y="7" width="16" height="12" rx="3" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>';
+			? '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="10" y="1" width="24" height="24" rx="7" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>'
+			: '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="15" y="7" width="14" height="14" rx="5" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>';
 		const host_icon = '<g transform="translate(6,8)" style="fill:none;stroke:#1f2937;stroke-width:1.4"><rect x="0" y="0" width="10" height="7" rx="1"/><path d="M3 10 H7 M5 7 V10"/></g>';
 		const proxy_icon = '<g transform="translate(6,8)" style="fill:none;stroke:#1f2937;stroke-width:1.4"><rect x="2" y="2" width="6" height="6" rx="1"/><path d="M0 5 H2 M8 5 H10 M5 0 V2 M5 8 V10"/></g>';
 		const badge = (fill, stroke, letter) => `<svg width="44" height="26" viewBox="0 0 44 26"><circle cx="22" cy="13" r="9" style="fill:${fill};stroke:${stroke};stroke-width:2"/><text x="22" y="17" text-anchor="middle" style="font:bold 11px sans-serif;fill:#fff">${letter}</text></svg>`;
@@ -1617,10 +1620,12 @@ const view = new class {
 		const sections = [
 			[<?= json_encode(_('Nodes')) ?>, [
 				[node('#1f2937', '#ffffff', '', false), <?= json_encode(_('Host: solid outline; white fill: no problems')) ?>],
-				[node('#1f2937', '#f97a5e', '', false), <?= json_encode(_('Host fill: the severity of its problems')) ?>],
+				[node('#1f2937', '#f97a5e', '', false), <?= json_encode(_('Host fill: the severity of its problems (its name is under the node name)')) ?>],
 				[node('#1f2937', '#cbd2d9', '', false), <?= json_encode(_('Host, disabled: muted fill')) ?>],
 				[node('#1f2937', '#ffffff', '', false), <?= json_encode(_('Proxy: solid outline, neutral fill')) ?>],
-				[node('#697386', '#f3f4f6', '', true), <?= json_encode(_('Device without association: dashed outline, grey fill')) ?>]
+				[node('#697386', '#f3f4f6', '', true), <?= json_encode(_('Device without association: dashed outline, grey fill')) ?>],
+				[stacked, <?= json_encode(_('Group of end devices')) ?>],
+				[junction, <?= json_encode(_('Junction: devices on one port')) ?>]
 			]],
 			[<?= json_encode(_('Device class (icon)')) ?>, TopologyGraph.CLASS_ORDER.map(name => [
 				`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)">${TopologyGraph.iconMarkup(name, '#1f2937', 1.3)}</g></svg>`,
@@ -1628,12 +1633,6 @@ const view = new class {
 			[<?= json_encode(_('Size')) ?>, [
 				[size('large'), <?= json_encode(_('Large: Host, Proxy, a Device with two or more links')) ?>],
 				[size('small'), <?= json_encode(_('Small: a Device with one link or none, a group of devices')) ?>]
-			]],
-			[<?= json_encode(_('Badges')) ?>, [
-				[badge('#475569', '#1e293b', 'M'), <?= json_encode(_('Maintenance')) ?>],
-				[badge('#f59e0b', '#7c2d12', '?'), <?= json_encode(_('Blind spot: the Proxy of the Host is not reachable')) ?>],
-				[badge('#c2410c', '#7c2d12', '!'), <?= json_encode(_('Link hidden by a manual link (contradiction)')) ?>],
-				[badge('#6d28d9', '#4c1d95', '='), <?= json_encode(_('Possible duplicate')) ?>]
 			]],
 			[<?= json_encode(_('Links')) ?>, [
 				[line('#64748b', 2, '0'), <?= json_encode(_('Solid: discovered')) ?>],
@@ -1644,6 +1643,12 @@ const view = new class {
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)"><path d="M0,-8 L8,7 L-8,7 Z" style="fill:#374151;stroke:#f9fafb;stroke-width:1.4;stroke-linejoin:round"/><path d="M0,-2.5 V1.5 M0,3.8 V3.9" style="fill:none;stroke:#ffffff;stroke-width:1.6;stroke-linecap:round"/></g></svg>`,
 					<?= json_encode(_('Speed mismatch: the data is wrong, or a device that is not on the graph is between the ports')) ?>]
+			]],
+			[<?= json_encode(_('Marks (top right of the node)')) ?>, [
+				[badge('#475569', '#1e293b', 'M'), <?= json_encode(_('Maintenance')) ?>],
+				[badge('#f59e0b', '#7c2d12', '?'), <?= json_encode(_('Blind spot: the Proxy of the Host is not reachable')) ?>],
+				[badge('#c2410c', '#7c2d12', '!'), <?= json_encode(_('Link hidden by a manual link (contradiction)')) ?>],
+				[badge('#6d28d9', '#4c1d95', '='), <?= json_encode(_('Possible duplicate')) ?>]
 			]]
 		];
 		const legend = document.createElement('div');
@@ -1653,7 +1658,7 @@ const view = new class {
 		legend.classList.toggle('topology-legend-collapsed', collapsed);
 		const arrow = open => `<span id="topology-legend-arrow" class="${open ? 'zi-chevron-down' : 'zi-chevron-up'}"></span>`;
 		legend.innerHTML = `<div class="topology-legend-head" id="topology-legend-head" role="button" tabindex="0" aria-expanded="${String(!collapsed)}"><span>${this.escape(<?= json_encode(_('Legend')) ?>)}</span>${arrow(!collapsed)}</div>` +
-			`<div class="topology-legend-body">${sections.map(([title, rows]) => `<h4>${this.escape(title)}</h4>` + rows.map(([swatch, text]) => row(swatch, this.escape(text))).join('')).join('')}</div>`;
+			`<div class="topology-legend-body">${sections.map(([title, rows]) => `<div class="topology-legend-section"><h4>${this.escape(title)}</h4>` + rows.map(([swatch, text]) => row(swatch, this.escape(text))).join('') + '</div>').join('')}</div>`;
 		workspace.appendChild(legend);
 		const head = document.getElementById('topology-legend-head');
 		const toggle = () => {
