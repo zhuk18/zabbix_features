@@ -79,6 +79,10 @@ def type_into(selector, text):
 
 
 def dialog_button(title):
+    return "Array.from(document.querySelectorAll('#topology-details .topology-form-buttons button')).find(b => b.textContent.trim() === %s)" % json.dumps(title)
+
+
+def overlay_button(title):
     return "Array.from(document.querySelectorAll('.overlay-dialogue-footer button')).find(b => b.textContent.trim() === %s)" % json.dumps(title)
 
 
@@ -127,7 +131,7 @@ try:
     check(wait("!!document.getElementById('topology-device-name')"), 'a click on "Create device" (in the page header) opens the dialog')
     header = js("(() => { const b = document.getElementById('topology-create-device').getBoundingClientRect(), n = document.querySelector('nav[aria-label=\"Content controls\"]').getBoundingClientRect(); return [b.left >= n.left - 1 && b.right <= n.right + 1, b.top >= n.top - 1 && b.bottom <= n.bottom + 1]; })()")
     check(header == [True, True], 'the button is in the page header, among the controls on the right', header)
-    text = js("document.querySelector('.overlay-dialogue-body').textContent")
+    text = js("document.querySelector('#topology-details .topology-device-form').textContent")
     check('does not need this' in text and 'needs a link only' in text, 'the help text says a host polled by SNMP needs a link only', text[-160:])
     check(js("Array.from(document.querySelectorAll('#topology-device-class option')).map(o => o.textContent)") == ['Router', 'Switch', 'Access point', 'Phone', 'Station', 'Other'], 'the classes: Router, Switch, Access point, Phone, Station, Other')
     type_into('#topology-device-name', 'ISP-Router')
@@ -137,11 +141,11 @@ try:
     type_into('.topology-port-row:nth-child(2) .topology-port-name-input', 'lan0')
     # a refusal stays in the dialog: the same port name twice
     type_into('.topology-port-row:nth-child(2) .topology-port-name-input', 'wan0')
-    click(dialog_button('Create'))
+    click(dialog_button('Add'))
     check(wait("!document.querySelector('.topology-dialog-error').hidden") and 'twice' in js("document.querySelector('.topology-dialog-error').textContent") and left_over() == '0', 'a port name twice: the refusal is shown in the dialog, nothing is created', js("document.querySelector('.topology-dialog-error').textContent"))
     type_into('.topology-port-row:nth-child(2) .topology-port-name-input', 'lan0')
     shot('099-create-dialog.png')
-    click(dialog_button('Create'))
+    click(dialog_button('Add'))
     check(wait("!document.getElementById('topology-device-name')"), 'Create closes the dialog', [js("(document.querySelector('.topology-dialog-error') || {}).textContent"), js("window.__alert"), js("Array.from(document.querySelectorAll('.topology-port-name-input')).map(i => i.value)")])
     wait("(%s) === 'ISP-Router'" % TITLE)
     check(js(TITLE) == 'ISP-Router' and js(KIND) in ('Not a Zabbix host', 'Not a Zabbix host · manual'), 'the Device is selected, its panel is open: "ISP-Router", kind mark "Not a Zabbix host · manual"', [js(TITLE), js(KIND)])
@@ -190,7 +194,7 @@ try:
     click("(() => { const row = Array.from(document.querySelectorAll('#topology-details tr')).find(r => r.querySelector('.topology-port-name') && r.querySelector('.topology-port-name').textContent.trim() === 'wan0'); return row.querySelector('.topology-port-rename'); })()")
     check(wait("!!document.getElementById('topology-port-name')"), 'Rename opens the port dialog')
     type_into('#topology-port-name', 'wan1')
-    click(dialog_button('Update'))
+    click(overlay_button('Update'))
     check(wait("Array.from(document.querySelectorAll('#topology-details .topology-port-name')).map(e => e.textContent.trim()).includes('wan1')") and db("select count(*) from topo_nodes where type = 'port' and json_unquote(json_extract(attrs, '$.name')) = 'wan1'") == '1', 'wan0 is renamed wan1 (the panel and the database)')
     lan0 = db("select id from topo_nodes where type = 'port' and json_unquote(json_extract(attrs, '$.name')) = 'lan0'")
     refused = js("""(async () => { try { await view.request('topology.ports.delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: '%s'})}); return 'deleted'; } catch (e) { return e.message; } })()""" % lan0)

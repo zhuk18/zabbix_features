@@ -157,6 +157,9 @@ $page_styles = '
 .topology-problem-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topology-problem-age{flex:0 0 auto;font-size:11px}
 .topology-confirm-text{white-space:normal;line-height:1.4}
+.topology-device-form{padding:0 0 8px}.topology-device-form .form-grid{display:block}.topology-device-form .form-grid>label{display:block;margin:8px 0 2px}.topology-device-form input[type=text],.topology-device-form select{width:100%;box-sizing:border-box}
+.topology-device-form .topology-port-table{width:100%}.topology-field-help{font-size:12px;line-height:1.4;margin-top:2px}
+.topology-form-buttons{display:flex;gap:6px;margin-top:10px}
 .topology-decision-card{border:1px solid #dfe4e7;border-radius:3px;padding:8px;margin:6px 0}
 .topology-decision-text{white-space:normal;line-height:1.4;margin-bottom:6px}
 .topology-decision-buttons{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}

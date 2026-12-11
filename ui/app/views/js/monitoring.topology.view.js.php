@@ -2997,9 +2997,9 @@ const view = new class {
 		form.innerHTML = `<output class="topology-dialog-error" hidden></output><div class="form-grid">` +
 			`<label for="topology-device-name" class="form-label-asterisk">${esc(<?= json_encode(_('Name')) ?>)}</label><div class="form-field"><input type="text" id="topology-device-name" maxlength="255" value="${esc(device?.name ?? '')}" required></div>` +
 			`<label for="topology-device-class">${esc(<?= json_encode(_('Device class')) ?>)}</label><div class="form-field"><select id="topology-device-class">${classes.map(([value, label]) => `<option value="${value}" ${(device?.chosen_class ?? 'router') === value ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select></div>` +
-			`<label for="topology-device-mac">${esc(<?= json_encode(_('Hardware ID')) ?>)}</label><div class="form-field"><input type="text" id="topology-device-mac" maxlength="64" placeholder="00:1a:2b:3c:4d:5e" value="${esc(device?.chassis_id ?? '')}"></div>` +
+			`<label for="topology-device-mac">${esc(<?= json_encode(_('Hardware ID')) ?>)}</label><div class="form-field"><input type="text" id="topology-device-mac" maxlength="64" placeholder="00:1a:2b:3c:4d:5e" value="${esc(device?.chassis_id ?? '')}"><div class="topology-field-help grey">${esc(<?= json_encode(_('Discovery attaches the reports of a device with this hardware ID (a MAC address such as 00:1a:2b:3c:4d:5e) to this Device.')) ?>)}</div></div>` +
 			`<label for="topology-device-ip">${esc(<?= json_encode(_('Management address')) ?>)}</label><div class="form-field"><input type="text" id="topology-device-ip" maxlength="64" value="${esc(device?.mgmt_ip ?? '')}"></div>` +
-			`<label>${esc(<?= json_encode(_('Ports')) ?>)}</label><div class="form-field"><table class="topology-port-table"><thead><tr><th>${esc(<?= json_encode(_('Name')) ?>)}</th><th>${esc(<?= json_encode(_('Description')) ?>)}</th><th></th></tr></thead>` +
+			`<label>${esc(<?= json_encode(_('Ports')) ?>)}</label><div class="form-field"><table class="topology-port-table"><thead><tr><th>${esc(<?= json_encode(_('Name')) ?>)}</th><th>${esc(<?= json_encode(_('Alias')) ?>)}</th><th></th></tr></thead>` +
 			`<tbody>${existing.map(port_row).join('')}</tbody></table><button type="button" class="btn-link topology-port-add">${esc(<?= json_encode(_('Add')) ?>)}</button></div></div>` +
 			`<p class="topology-group-help">${esc(<?= json_encode(_('A host polled by SNMP does not need this: it needs a link only.')) ?>)}</p>`;
 		const tbody = form.querySelector('tbody');
@@ -3058,7 +3058,6 @@ const view = new class {
 						.filter(port => port.name !== '' || port.description !== '');
 					device_id = String((await request('topology.devices.create', body)).id);
 				}
-				overlayDialogueDestroy(overlay.dialogueid);
 				// the Device is drawn and selected in the current view, also in a scoped one, until the filter is applied (§12.1)
 				this.include_ids.add(device_id);
 				if (!device) {
@@ -3072,17 +3071,37 @@ const view = new class {
 			}
 			return false;
 		};
-		overlayDialogue({
-			title: device ? <?= json_encode(_('Edit device')) ?> : <?= json_encode(_('Create device')) ?>,
-			content: form,
-			class: 'modal-popup modal-popup-medium',
-			buttons: [
-				{title: device ? <?= json_encode(_('Update')) ?> : <?= json_encode(_('Create')) ?>, class: 'dialogue-widget-save', isSubmit: true, focused: true, action: overlay => { submit(overlay); return false; }},
-				{title: <?= json_encode(_('Cancel')) ?>, class: 'btn-alt', cancel: true, action: () => {}}
-			],
-			dialogueid: 'topology-device-dialog'
-		}, {dialogueid: 'topology-device-dialog'});
-		form.addEventListener('submit', event => event.preventDefault());
+		// UI spec 0.8 §12.10 item 15 (s6-04): the form is in the side panel over the graph: a header, the form, Add (Update) and Cancel; Cancel gives the panel back
+		const previous = this.current_panel;
+		const close = async () => {
+			if (previous) {
+				await previous.reopen();
+			}
+			else {
+				this.clearSelection();
+			}
+		};
+		this.hideDetailsTitle();
+		this.details.innerHTML = `<div class="topology-node-head"><div class="topology-node-name"><h4 class="topology-node-title">${esc(device ? <?= json_encode(_('Edit device')) ?> : <?= json_encode(_('Create device')) ?>)}</h4></div></div>`;
+		this.details.appendChild(form);
+		const buttons = document.createElement('div');
+		buttons.className = 'topology-form-buttons';
+		buttons.innerHTML = `<button type="submit" class="topology-form-submit">${esc(device ? <?= json_encode(_('Update')) ?> : <?= json_encode(_('Add')) ?>)}</button> ` +
+			`<button type="button" class="btn-alt topology-form-cancel">${esc(<?= json_encode(_('Cancel')) ?>)}</button>`;
+		form.appendChild(buttons);
+		buttons.querySelector('.topology-form-cancel').addEventListener('click', () => this.guard(close));
+		form.addEventListener('keydown', event => {
+			if (event.key === 'Escape') {
+				this.guard(close);
+			}
+		});
+		form.querySelector('#topology-device-name').focus();
+		const overlay = {dialogueid: 'topology-device-form', unsetLoading: () => {}};
+		form.addEventListener('submit', event => {
+			event.preventDefault();
+			submit(overlay);
+		});
+		return;
 	}
 
 	// Add a port to a manual Device, or rename one and change its description (§9.7).
