@@ -194,15 +194,8 @@ KIOSK_OFF = "document.readyState === 'complete' && !!document.querySelector('.la
 try:
     for name, opener in (('graph', graph), ('last run', lastrun)):
         chrome, ws, js = opener()
-        # the page saves the mode in the user profile and reloads; a click before the page has attached its handler does nothing (seen in 2 of 3 harness runs of task 188), so the click is made again
-        for attempt in range(3):
-            js("document.querySelector('.layout-mode[data-layout-mode=\"1\"]').click()")
-            try:
-                P.until(js, KIOSK_ON, 'kiosk mode is on (%s view)' % name, 15) if attempt < 2 else P.until(js, KIOSK_ON, 'kiosk mode is on (%s view)' % name)
-                break
-            except P.WaitTimeout:
-                if attempt == 2:
-                    raise
+        js("document.querySelector('.layout-mode[data-layout-mode=\"1\"]').click()")      # the page saves the mode in the user profile and reloads
+        P.until(js, KIOSK_ON, 'kiosk mode is on (%s view)' % name)
         if name == 'graph':
             P.until(js, GRAPH_READY, 'the graph is loaded in kiosk mode')
             P.idle(js)

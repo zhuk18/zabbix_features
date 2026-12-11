@@ -253,8 +253,10 @@ def set_filter_open(is_open):
     user = os.environ.get('ZBX_UI_USER', '')
     idx = 'web.topology.filter.active'
     where = "userid = (select userid from users where username = '%s') and idx = '%s'" % (user.replace("'", "''"), idx)
-    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "delete from profiles where %s; insert into profiles (profileid, userid, idx, idx2, value_id, value_int, value_str, source, type) "
-                    "select (select coalesce(max(profileid), 0) + 1 from profiles), userid, '%s', 0, 0, %d, '', '', 2 from users where username = '%s'" % (where, idx, 1 if is_open else 0, user.replace("'", "''"))], check=True)
+    # the id is taken from the counter of the table `ids` as the frontend takes it (an id above the counter makes the next INSERT of the frontend fail with a duplicate key: the kiosk button of the header did nothing)
+    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "delete from profiles where %s; update ids set nextid = greatest(nextid, (select coalesce(max(profileid), 0) from profiles)) + 1 where table_name = 'profiles'; "
+                    "insert into profiles (profileid, userid, idx, idx2, value_id, value_int, value_str, source, type) "
+                    "select (select nextid from ids where table_name = 'profiles'), userid, '%s', 0, 0, %d, '', '', 2 from users where username = '%s'" % (where, idx, 1 if is_open else 0, user.replace("'", "''"))], check=True)
 
 
 def r1_filter(page=True):

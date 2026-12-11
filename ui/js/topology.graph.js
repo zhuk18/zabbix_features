@@ -16,8 +16,8 @@
 	const LABEL_GAP = 3;
 	const JUNCTION_SIZE = 14;
 	const SIZES = {
-		large: {w: 64, h: 34, font: 12},
-		small: {w: 26, h: 18, font: 10}
+		large: {w: 44, h: 44, font: 12},
+		small: {w: 30, h: 30, font: 10}
 	};
 	// the box of a node (shape and label) never gets closer than this to another box
 	const BOX_GAP = 8;
@@ -111,7 +111,9 @@
 		node.font = s.font;
 		node.label_text = cutMiddle(label, MAX_LABEL_PX, s.font, measure);
 		const label_w = Math.min(MAX_LABEL_PX, measure(node.label_text, s.font));
-		const label_h = Math.ceil(s.font * 1.25);
+		// the severity name under the name (UI spec 0.7 §12.10 item 5.2: the graph reads in greyscale): a second line of a Host that has problems (not a disabled one)
+		node.severity_line = node.type === 'host' && !node.disabled && node.severity !== null && node.severity !== undefined && (node.severity_name ?? '') !== '';
+		const label_h = Math.ceil(s.font * 1.25) * (node.severity_line ? 2 : 1);
 		node.box = {
 			w: Math.max(s.w, label_w) + 2,
 			h: s.h + LABEL_GAP + label_h,

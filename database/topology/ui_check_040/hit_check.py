@@ -94,6 +94,8 @@ def parallel_lines_check(ws, js, a, b):
             step = min(5.0, norm / 2 - 1)
             probe = (p[0] - direction[0] / norm * step, p[1] - direction[1] / norm * step)
             free = js("(() => { const e = document.elementFromPoint(%f, %f); return !e || !(e.getAttribute('class') || '').includes('topology-label'); })()" % probe)
+            outer = (p[0] + direction[0] / norm * 5, p[1] + direction[1] / norm * 5)      # the point of the pointer itself: a label of a node there takes the pointer too (task 188: the nodes are higher)
+            free = free and js("(() => { const e = document.elementFromPoint(%f, %f); return !e || !(e.getAttribute('class') || '').includes('topology-label'); })()" % outer)
             if free and not foreign_line_near(js, (p[0] + (p[0] - q[0]) / (math.hypot(p[0] - q[0], p[1] - q[1]) or 1) * 5, p[1] + (p[1] - q[1]) / (math.hypot(p[0] - q[0], p[1] - q[1]) or 1) * 5), [line['edge'], other['edge']]):
                 break
         target = (p[0] + direction[0] / norm * 5, p[1] + direction[1] / norm * 5)

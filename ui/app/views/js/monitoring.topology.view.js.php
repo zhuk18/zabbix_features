@@ -3999,10 +3999,18 @@ const view = new class {
 		node_selection.each((node, i, elements) => {
 			node.element = elements[i];
 		});
+		// the focus host of the filter has a halo (sheet 12 "Halo / ring"): a soft ring around the shape; it has no other meaning
+		node_selection.filter(node => node.type === 'host' && this.applied_hostid !== null && String(node.hostid) === String(this.applied_hostid)).append('rect').attr('class', 'topology-focus-halo')
+			.attr('x', node => -node.shape_w / 2 - 4).attr('y', node => -node.shape_h / 2 - 4).attr('width', node => node.shape_w + 8).attr('height', node => node.shape_h + 8)
+			.attr('rx', node => (node.size === 'small' ? 7 : 10) + 4).style('fill', 'none').style('stroke', '#2f86d6').style('stroke-opacity', 0.3).style('stroke-width', 4).style('pointer-events', 'none');
+		// a group of end devices is a stacked node (sheet 12): two sheets behind the shape
+		[2, 1].forEach(depth => node_selection.filter(node => node.type === 'group').append('rect').attr('class', 'topology-group-sheet')
+			.attr('x', node => -node.shape_w / 2 + depth * 3).attr('y', node => -node.shape_h / 2 - depth * 3).attr('width', node => node.shape_w).attr('height', node => node.shape_h)
+			.attr('rx', node => node.size === 'small' ? 7 : 10).style('fill', '#f3f4f6').style('stroke', '#a3acb9').style('stroke-width', 1.5).style('pointer-events', 'none'));
 		// the shape: no text inside it (§12.2 "Label placement")
 		node_selection.append('rect').attr('class', 'topology-shape')
 			.attr('x', node => -node.shape_w / 2).attr('y', node => -node.shape_h / 2).attr('width', node => node.shape_w).attr('height', node => node.shape_h)
-			.attr('rx', node => node.type === 'junction' ? node.shape_w / 2 : (node.size === 'small' ? 3 : 5))
+			.attr('rx', node => node.type === 'junction' ? node.shape_w / 2 : (node.size === 'small' ? 7 : 10))
 			.style('fill', fill_for)
 			.style('stroke', stroke_for)
 			.style('stroke-width', node => (node.type === 'proxy' && node.unreachable) ? 3 : 2)
@@ -4056,16 +4064,28 @@ const view = new class {
 			})
 			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
 			.text(node => node.label_text);
+		// the severity name of a Host with problems under its name (sheet 12: "Node fill + severity name"), so that the graph reads without colour
+		node_selection.filter(node => node.severity_line).append('text').attr('class', 'topology-severity-label').attr('text-anchor', 'middle')
+			.attr('y', node => node.shape_h / 2 + 3 + node.font * 2.2).style('font-size', node => `${node.size === 'small' ? 9 : 10}px`).style('fill', '#4f5b6b').style('pointer-events', 'none')
+			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
+			.text(node => node.severity_name);
 		// a node that Find a device brought in and the filter hides (§12.10 item 4, s2-03b): the label "Outside the filter" under the name
 		node_selection.filter(node => this.outside_filter.has(String(node.id))).append('text').attr('class', 'topology-outside-label').attr('text-anchor', 'middle')
-			.attr('y', node => node.shape_h / 2 + 3 + node.font * 2.1).style('font-size', '10px').style('fill', '#0275b8').style('pointer-events', 'none').style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
+			.attr('y', node => node.shape_h / 2 + 3 + node.font * (node.severity_line ? 3.3 : 2.1)).style('font-size', '10px').style('fill', '#0275b8').style('pointer-events', 'none').style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
 			.text(<?= json_encode(_('Outside the filter')) ?>);
 
 		// Badges (§12.2): a blind spot (top right), maintenance (top left), a hidden neighbor of a contradicted manual link (bottom right), a possible duplicate (bottom left);
 		// each badge is its own group with a tooltip that holds its text.
+		// the marks (sheet 12): small circles at the top right of the node, side by side from the corner to the left, in the order of the calls below
+		const mark_slot = new Map();
 		const badge = (selection, fx, fy, fill, stroke, letter, text_of) => {
 			const group = selection.append('g').attr('class', 'topology-badge')
-				.attr('transform', node => `translate(${fx * node.shape_w / 2},${fy * node.shape_h / 2})`);
+				.attr('transform', node => {
+					const slot = mark_slot.get(node.id) ?? 0;
+					mark_slot.set(node.id, slot + 1);
+					const radius = node.size === 'small' ? 6 : 8;
+					return `translate(${node.shape_w / 2 - slot * (radius * 2 + 2)},${-node.shape_h / 2})`;
+				});
 			group.append('circle').attr('r', node => node.size === 'small' ? 6 : 8).style('fill', fill).style('stroke', stroke).style('stroke-width', 1.6);
 			group.append('text').attr('y', node => node.size === 'small' ? 3 : 4).attr('text-anchor', 'middle')
 				.style('font-size', node => node.size === 'small' ? '8px' : '11px').style('font-weight', 'bold').style('fill', '#ffffff').style('pointer-events', 'none').text(letter);

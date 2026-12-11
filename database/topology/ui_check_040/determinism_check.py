@@ -12,6 +12,7 @@ if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
     sys.exit(2)
 cookie = P.login()
+P.quiet_run_row()      # the warning box of a run that does not start takes room of the graph area (task 188)
 failed = 0
 
 
