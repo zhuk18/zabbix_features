@@ -250,6 +250,29 @@ def reset_topo(conn, keep_hosts=()):
     cur.execute('SET FOREIGN_KEY_CHECKS = 1')
 
 
+RUN_WAIT_SECONDS = 120
+
+
+def run_in_progress(conn):
+    """Task 190: a run is in progress when the run row is `running` and an owner holds it (topo_run, model §6.1); a row that is `running` with no owner is a run that was released and does not write."""
+    row = rows(conn, 'SELECT status, owner FROM topo_run WHERE id = 1')
+    return bool(row) and row[0]['status'] == 'running' and row[0]['owner'] != ''
+
+
+def wait_no_run(conn, timeout=RUN_WAIT_SECONDS, poll=1.0, sleep=None, now=None, in_progress=None):
+    """Task 190 (D97 item 4): wait until no run is in progress, so a reset of the topology is not written over by a run that started before it. Past `timeout` seconds the caller gets a LabError with the
+    reason (a run still in progress); nothing is reset then. `sleep`, `now` and `in_progress` are for the unit test."""
+    import time as _time
+    sleep = sleep or _time.sleep
+    now = now or _time.time
+    in_progress = in_progress or (lambda: run_in_progress(conn))
+    deadline = now() + timeout
+    while in_progress():
+        if now() >= deadline:
+            raise LabError('a topology run is still in progress after %ss: the reset of topo_* is not made (wait for the run or stop it)' % timeout)
+        sleep(poll)
+
+
 TOPO_TABLES = ('topo_nodes', 'topo_edges', 'topo_identity_keys', 'topo_observations', 'topo_lld_snapshot', 'topo_decision')
 
 

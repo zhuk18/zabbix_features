@@ -167,6 +167,11 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
     offset = log_size()
     result = {'devices': {}, 'errors': []}
     try:
+        # task 190 (D97 item 4): wait for a run in progress, reset, and only then provision the hosts and start the simulators: a run that starts between the provision and the reset
+        # could write a Device that the reset then deletes or, worse, leave one that the baseline does not have
+        db.wait_no_run(conn, timeout=db.RUN_WAIT_SECONDS)
+        db.reset_topo(conn)
+        log('reset: topo_* cleared')
         zbx.provision(api, sc, prune=False, log=log)
         ctl.up(sc, settings, log)
         ms = zbx.masters(api, names)
@@ -178,8 +183,6 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                 raise LabError('host %s has no topology.walk.core item' % n)
         zbx.restore_fresh_macro(api, runner.FRESH_FILE, log)
         zbx.suspend_schedule(api, ms, runner.SCHEDULE_FILE, log)
-        db.reset_topo(conn)
-        log('reset: topo_* cleared')
         rules = {}          # rule itemid -> (host, key)
         for n in names:
             for r in api.call('discoveryrule.get', {'hostids': ms[n]['hostid'], 'output': ['itemid', 'key_', 'status']}):
