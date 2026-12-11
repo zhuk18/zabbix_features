@@ -290,7 +290,7 @@ $topology_filter = (new CFilter())
 $topology_filter = (new CDiv([$switch_row, $topology_filter]))->setId('topology-filter-wrap');
 $html_page->addItem(new CTag('style', true, '
 	#topology-filter-wrap {position: relative; flex: 0 0 auto}
-	#topology-filter-wrap #topology-switch-row {position: absolute; left: 0; top: 0; z-index: 2; margin: 0}
+	#topology-filter-wrap #topology-switch-row {position: absolute; left: 0; top: 0; z-index: 20; margin: 0}
 	#topology-filter-wrap .filter-space {margin-bottom: 8px}
 '));
 

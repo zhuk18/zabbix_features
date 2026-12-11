@@ -34,6 +34,10 @@ check(not s['hidden'] and s['icon'] and s['title'] == 'Filter is not set' and s[
       'the empty start: the filter icon, "Filter is not set" and its line, no node', s)
 check(s['skeleton_hidden'], 'no skeleton after the first answer', s)
 
+print('=== the switch Graph | Last run | Snapshots is clickable (the filter row lies over it) ===')
+s = js("""(() => Array.from(document.querySelectorAll('#topology-view-switch label')).map(l => { const r = l.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [l.textContent.trim(), e === l || l.contains(e)]; }))()""")
+check(len(s) == 3 and all(x[1] for x in s), 'at the middle of each of Graph, Last run and Snapshots the element on top is the item itself, not the filter row', s)
+
 print('=== the loading skeleton ===')
 js("""(() => { const original = view.request.bind(view); view.request = (...args) => new Promise(resolve => setTimeout(() => resolve(original(...args)), 1500)); window.__loading = view.loadDevices(); })()""")
 s = js("(() => ({shown: !document.getElementById('topology-graph-skeleton').hidden, circles: document.querySelectorAll('#topology-graph-skeleton i').length, animation: getComputedStyle(document.querySelector('#topology-graph-skeleton i')).animationName}))()")
