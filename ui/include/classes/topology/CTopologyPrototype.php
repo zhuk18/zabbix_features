@@ -1303,7 +1303,7 @@ class CTopologyPrototype {
 	 * or port MAC: the text is read as a MAC in any common form and compared with the `chassis_id` keys of the Devices and the `mac` of their Ports (a placeholder MAC finds nothing); (3) IP address
 	 * (exact): `mgmt_ip` and the addresses that neighbors report (V-15). One answer for one input; nothing is written. The names, MACs and addresses come from the network: the caller escapes them.
 	 *
-	 * @return array  ['results' => [['node' => the id of the node that the graph draws, 'type' => device|host|proxy, 'name', 'device_class'?, 'matched' => [text], 'include' => [topo_nodes.id],
+	 * @return array  ['results' => [['node' => the id of the node that the graph draws, 'type' => device|host|proxy, 'name', 'device_class'?, 'matched' => [text], 'value' => text (the identifier that matched, or the identifier of the kind), 'include' => [topo_nodes.id],
 	 *                'include_hostids' => [hostid of a transient Host node]]], 'more' => bool]
 	 */
 	public static function findDevices(string $text): array {
@@ -1315,6 +1315,7 @@ class CTopologyPrototype {
 		$device_hits = [];      // Device id => [reason]
 		$host_hits = [];        // hostid => [reason]
 		$proxy_hits = [];       // proxyid => [reason]
+		$device_value = [];     // Device id => the text of the first identifier that matched (hardware ID, port MAC, address): the row shows it (UI spec 0.8 §12.10 item 4)
 		$add = static function (array &$list, $id, string $reason): void {
 			$id = (string) $id;
 			if (!in_array($reason, $list[$id] ?? [], true)) {
@@ -1350,12 +1351,14 @@ class CTopologyPrototype {
 				' WHERE k.'.self::keyColumn().'='.zbx_dbstr('chassis:mac:'.$mac).' AND k.replaced=0');
 			while ($row = DBfetch($result, false)) {
 				$add($device_hits, $row['device_id'], _('hardware ID'));
+				$device_value[(string) $row['device_id']] ??= $mac;
 			}
 			// json-ok: a search for an address in the stored text; every hit is decoded and compared in PHP
 			$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND attrs LIKE '.$like($mac));
 			while ($row = DBfetch($result, false)) {
 				if (strtolower((string) (self::attrs($row)['chassis_id'] ?? '')) === $mac) {
 					$add($device_hits, $row['id'], _('hardware ID'));
+					$device_value[(string) $row['id']] ??= $mac;
 				}
 			}
 			// json-ok: a search for an address in the stored text; every hit is decoded and compared in PHP
@@ -1364,6 +1367,7 @@ class CTopologyPrototype {
 				$attrs = self::attrs($row);
 				if (strtolower((string) ($attrs['mac'] ?? '')) === $mac) {
 					$add($device_hits, $row['device_id'], sprintf(_('port %1$s MAC'), (string) ($attrs['name'] ?? '')));
+					$device_value[(string) $row['device_id']] ??= $mac;
 				}
 			}
 		}
@@ -1376,6 +1380,7 @@ class CTopologyPrototype {
 			while ($row = DBfetch($result, false)) {
 				if ((string) (self::attrs($row)['mgmt_ip'] ?? '') === $ip) {
 					$add($device_hits, $row['id'], _('management address'));
+					$device_value[(string) $row['id']] ??= $ip;
 				}
 			}
 			// json-ok: a search for an address in the text of the advertisement; every hit is decoded and compared in PHP
@@ -1399,6 +1404,7 @@ class CTopologyPrototype {
 				}
 				if (in_array($ip, $found, true)) {
 					$add($device_hits, $row['device_id'], _('reported address'));
+					$device_value[(string) $row['device_id']] ??= $ip;
 				}
 			}
 		}
@@ -1530,11 +1536,40 @@ class CTopologyPrototype {
 		$more = $total > self::FIND_LIMIT;
 		$subjects = array_slice($subjects, 0, self::FIND_LIMIT, true);
 
+		// the identifier of a name match: a Device has its hardware ID, else its management address; a Host and a Proxy have the address of the interface or the proxy
+		$host_address = [];
+		$host_ids = array_values(array_filter(array_column($subjects, 'hostid')));
+		if ($host_ids) {
+			foreach (API::Host()->get(['output' => ['hostid'], 'hostids' => $host_ids, 'selectInterfaces' => ['ip', 'dns', 'useip', 'main']]) as $host) {
+				$interfaces = $host['interfaces'] ?? [];
+				usort($interfaces, static fn (array $a, array $b): int => (int) $b['main'] <=> (int) $a['main']);
+				foreach ($interfaces as $interface) {
+					$address = (string) ($interface['useip'] ?? '1') === '1' ? (string) $interface['ip'] : (string) $interface['dns'];
+					if ($address !== '') {
+						$host_address[(string) $host['hostid']] = $address;
+						break;
+					}
+				}
+			}
+		}
+		$proxy_address = [];
+		$proxy_refs = array_values(array_filter(array_column($subjects, 'proxyid')));
+		if ($proxy_refs) {
+			foreach (API::Proxy()->get(['output' => ['proxyid', 'address'], 'proxyids' => $proxy_refs]) as $proxy) {
+				$proxy_address[(string) $proxy['proxyid']] = (string) ($proxy['address'] ?? '');
+			}
+		}
 		$classes = self::classesOfDevices(array_values(array_filter(array_column($subjects, 'device_id'))));
 		$results = [];
 		foreach ($subjects as $entry) {
 			$row = ['node' => (string) $entry['node'], 'type' => $entry['type'], 'name' => $entry['name'], 'matched' => array_values(array_unique($entry['reasons'])),
 				'include' => array_values(array_unique($entry['include'])), 'include_hostids' => $entry['include_hostids']];
+			// `value`: the text that matched an identifier, else the identifier of the kind (a name match); '' when there is none
+			$attrs = $device_attrs[(string) ($entry['device_id'] ?? '')] ?? [];
+			$row['value'] = (string) ($device_value[(string) ($entry['device_id'] ?? '')] ?? (
+				$entry['type'] === 'host' ? ($host_address[$entry['hostid']] ?? '') : ($entry['type'] === 'proxy' ? ($proxy_address[$entry['proxyid']] ?? '')
+					: ($attrs['chassis_id'] ?? $attrs['mgmt_ip'] ?? ''))
+			));
 			if ($entry['device_id'] !== null && isset($classes[(string) $entry['device_id']])) {
 				$row['device_class'] = $classes[(string) $entry['device_id']]['class'];
 			}

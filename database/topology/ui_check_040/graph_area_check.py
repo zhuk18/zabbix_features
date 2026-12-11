@@ -110,4 +110,63 @@ check(now != was, 'the open or closed state of the legend is kept for the user (
 js("document.getElementById('topology-legend-head').click()")      # the state as it was
 time.sleep(1.0)
 chrome.close()
+
+print('=== task 189 part 0 (UI spec 0.8 §12.10 items 3, 4 and 7): the zoom row, the place of the legend, the legend rows ===')
+OPEN_LEGEND = """(() => { const l = document.getElementById('topology-legend'); if (l.classList.contains('topology-legend-collapsed')) { document.getElementById('topology-legend-head').click(); } })()"""
+RECTS = """(() => { const r = e => { const b = e.getBoundingClientRect(); return {left: b.left, top: b.top, right: b.right, bottom: b.bottom}; }, l = document.getElementById('topology-legend');
+    return {find: r(document.getElementById('topology-find-input')), legend: r(l), head: r(document.getElementById('topology-legend-head')), body: r(l.querySelector('.topology-legend-body')),
+        state: document.getElementById('topology-graph-state').hidden ? null : r(document.getElementById('topology-graph-state')), scrolls: l.querySelector('.topology-legend-body').scrollHeight > l.querySelector('.topology-legend-body').clientHeight + 1}; })()"""
+hit = lambda a, b: a['left'] < b['right'] and b['left'] < a['right'] and a['top'] < b['bottom'] and b['top'] < a['bottom']
+for width, height in ((1500, 900), (1280, 800)):
+    chrome, ws, js = P.open_page(cookie, 'gf', 9690, width, height)
+    P.idle(js)
+    js(OPEN_LEGEND)
+    P.until(js, "!document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')", 'the legend is open')
+    r = js(RECTS)
+    check(r['head']['top'] >= r['body']['bottom'] - 1 and r['head']['bottom'] <= r['legend']['bottom'] + 1, 'at %d x %d the open legend grows up from its button (the button is at the bottom, the body above it)' % (width, height), r)
+    check(not hit(r['legend'], r['find']), 'at %d x %d the open legend does not cover "Find a device"' % (width, height), r)
+    # the results of Find lie over the legend, not under it: the point in the middle of the first row belongs to the results
+    box = js("(() => { const b = document.getElementById('topology-find-input').getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2}; })()")
+    for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
+        ws.call('Input.dispatchMouseEvent', type=kind, x=box['x'], y=box['y'], button='left', clickCount=1)
+    ws.call('Input.insertText', text='SW1')
+    P.until(js, "!document.getElementById('topology-find-results').hidden && view.idle", 'the results of Find')
+    top = js("""(() => { const rows = document.querySelectorAll('#topology-find-results .topology-find-row'); const hits = Array.from(rows).map(row => { const b = row.getBoundingClientRect(); const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!(e && e.closest('#topology-find-results')); }); return {rows: hits.length, all: hits.every(Boolean)}; })()""")
+    check(top['rows'] > 0 and top['all'], 'at %d x %d the open legend does not cover the results of Find (every row is on top)' % (width, height), top)
+    chrome.close()
+    # the legend rows
+    chrome, ws, js = P.open_page(cookie, 'gg', 9700, width, height)
+    P.idle(js)
+    js(OPEN_LEGEND)
+    P.until(js, "!document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')", 'the legend is open')
+    t = js("document.getElementById('topology-legend').textContent")
+    check('Possible hardware replacement' in t, 'the legend has the mark "Possible hardware replacement"', t[-200:])
+    check('Device-level link: ends at the node border' in t and 'Dotted: device-level' not in t, 'the legend shows the device-level link as drawn (not "Dotted: ...")', t)
+    chrome.close()
+    # the empty state: its text is not under the legend
+    chrome, ws, js = P.open_page(cookie, 'gh', 9710, width, height, action='topology.view', ready="document.readyState === 'complete' && typeof view !== 'undefined' && view.first_load_done")
+    js("document.getElementById('topology-filter-clear').click()")
+    P.until(js, "view.idle && view.drawn_nodes.length === 0 && !document.getElementById('topology-graph-state').hidden", 'the empty start')
+    js(OPEN_LEGEND)
+    P.until(js, "!document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')", 'the legend is open')
+    r = js(RECTS)
+    check(r['state'] is not None and not hit(r['legend'], r['state']), 'at %d x %d the open legend does not cover the text of the empty start' % (width, height), r)
+    check(not hit(r['legend'], r['find']), 'at %d x %d the open legend does not cover "Find a device" in the empty start' % (width, height), r)
+    chrome.close()
+
+chrome, ws, js = P.open_page(cookie, 'gi', 9720)
+P.idle(js)
+Z = "(() => ({ids: Array.from(document.querySelectorAll('#topology-map-controls > *')).map(e => e.id), value: document.getElementById('topology-zoom-value').textContent, k: Math.round(d3.zoomTransform(document.getElementById('topology-canvas')).k * 100), left: document.getElementById('topology-map-controls').getBoundingClientRect().left, find_right: document.getElementById('topology-find-input').getBoundingClientRect().right}))()"
+z = js(Z)
+check(z['ids'] == ['topology-zoom-out', 'topology-zoom-value', 'topology-zoom-in', 'topology-fit'] and z['left'] >= z['find_right'], 'the zoom row: -, the value, +, Fit, next to the field Find', z)
+check(z['value'] == '%d%%' % z['k'], 'the zoom value is the zoom of the graph in %', z)
+js("document.getElementById('topology-zoom-in').click()")
+P.until(js, "document.getElementById('topology-zoom-value').textContent !== %s" % json.dumps(z['value']), 'the value changed')
+z2 = js(Z)
+check(z2['k'] > z['k'] and z2['value'] == '%d%%' % z2['k'], 'zoom in: the value follows the graph', [z, z2])
+js("document.getElementById('topology-zoom-out').click(); document.getElementById('topology-zoom-out').click()")
+P.until(js, "parseInt(document.getElementById('topology-zoom-value').textContent) < " + str(z2['k']), 'the value follows zoom out')
+z3 = js(Z)
+check(z3['value'] == '%d%%' % z3['k'] and z3['k'] < z2['k'], 'zoom out: the value follows the graph', [z2, z3])
+chrome.close()
 sys.exit(1 if failed else 0)

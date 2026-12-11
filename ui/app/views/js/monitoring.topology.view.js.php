@@ -1639,7 +1639,8 @@ const view = new class {
 				[line('#64748b', 2, '5 3'), <?= json_encode(_('Dashed: manual')) ?>],
 				[line('#e97659', 4, '0'), <?= json_encode(_('Colour: the severity of the problems on the port items')) ?>],
 				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale; in the context of a selected node also its replaced links')) ?>],
-				[line('#64748b', 3, '1 4'), <?= json_encode(_('Dotted: device-level link (far port unknown)')) ?>],
+				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3;stroke-dasharray:1 4"/><rect x="30" y="5" width="12" height="16" rx="4" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
+					<?= json_encode(_('Device-level link: ends at the node border')) ?>],
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)"><path d="M0,-8 L8,7 L-8,7 Z" style="fill:#374151;stroke:#f9fafb;stroke-width:1.4;stroke-linejoin:round"/><path d="M0,-2.5 V1.5 M0,3.8 V3.9" style="fill:none;stroke:#ffffff;stroke-width:1.6;stroke-linecap:round"/></g></svg>`,
 					<?= json_encode(_('Speed mismatch: the data is wrong, or a device that is not on the graph is between the ports')) ?>]
@@ -1648,7 +1649,8 @@ const view = new class {
 				[badge('#475569', '#1e293b', 'M'), <?= json_encode(_('Maintenance')) ?>],
 				[badge('#f59e0b', '#7c2d12', '?'), <?= json_encode(_('Blind spot: the Proxy of the Host is not reachable')) ?>],
 				[badge('#c2410c', '#7c2d12', '!'), <?= json_encode(_('Link hidden by a manual link (contradiction)')) ?>],
-				[badge('#6d28d9', '#4c1d95', '='), <?= json_encode(_('Possible duplicate')) ?>]
+				[badge('#6d28d9', '#4c1d95', '='), <?= json_encode(_('Possible duplicate')) ?>],
+				[badge('#0f766e', '#134e4a', '⇄'), <?= json_encode(_('Possible hardware replacement')) ?>]
 			]]
 		];
 		const legend = document.createElement('div');
@@ -3587,6 +3589,7 @@ const view = new class {
 				}
 				this.zoom_transform = event.transform;
 				d3.select('#topology-scene').attr('transform', event.transform);
+				this.showZoomValue(event.transform.k);
 			});
 		this.canvas.call(this.zoom).on('dblclick.zoom', null);
 		if (relayout) {
@@ -3613,6 +3616,7 @@ const view = new class {
 		}
 		scene.attr('transform', this.zoom_transform);
 		this.canvas.property('__zoom', this.zoom_transform);
+		this.showZoomValue(this.zoom_transform.k);
 		// the halo of a label (§12.2): a stroke in the page background colour under the text, so a line under a label does not cross the letters; it has no meaning
 		const halo_colour = getComputedStyle(document.querySelector('.topology-workspace')).backgroundColor || '#ffffff';
 		defs.append('pattern')
@@ -4117,9 +4121,15 @@ const view = new class {
 		badge(node_selection.filter(node => hidden_tooltips.has(String(node.id))), 1, 1, '#c2410c', '#7c2d12', '!', node => hidden_tooltips.get(String(node.id)).join('\n'))
 			.attr('class', 'topology-badge topology-hidden-badge');
 		// Possible duplicates: the reasons are the tooltip
-		badge(node_selection.filter(node => node.type === 'device' && (node.duplicates ?? []).length > 0), -1, 1, '#6d28d9', '#4c1d95', '=',
-			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + node.duplicates.map(candidate => `${candidate.reason} (${candidate.name ?? candidate.value})`).join(', '))
+		const duplicates_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason !== 'reporter_chassis_change');
+		const replacements_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason === 'reporter_chassis_change');
+		badge(node_selection.filter(node => node.type === 'device' && duplicates_of(node).length > 0), -1, 1, '#6d28d9', '#4c1d95', '=',
+			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + duplicates_of(node).map(candidate => `${candidate.reason} (${candidate.name ?? candidate.value})`).join(', '))
 			.attr('class', 'topology-badge topology-duplicate-badge');
+		// the mark of a possible hardware replacement (FR-A §8.5; UI spec 0.8 §12.10 item 5.3): its own circle, not the mark of a duplicate
+		badge(node_selection.filter(node => node.type === 'device' && replacements_of(node).length > 0), -1, 1, '#0f766e', '#134e4a', '⇄',
+			node => <?= json_encode(_('Possible hardware replacement')) ?> + ': ' + replacements_of(node).map(candidate => `${candidate.name ?? candidate.value ?? ''}`).filter(Boolean).join(', '))
+			.attr('class', 'topology-badge topology-replacement-badge');
 
 		const describeSubject = subject => {
 			const full = subject.label ?? subject.name;
@@ -4481,7 +4491,7 @@ const view = new class {
 			const name = kinds[row.type] ?? (TopologyGraph.CLASS_ORDER.includes(row.device_class) ? row.device_class : 'generic');
 			const icon = `<svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">${TopologyGraph.iconMarkup(name, '#1f2937', 0.7)}</svg>`;
 			rows.push(`<div class="topology-find-row" data-find-index="${index}" role="option">${icon}<span class="topology-find-name">${this.escape(row.name)}</span>`+
-				`<span class="topology-find-matched grey">${this.escape((row.matched ?? []).join(', '))}</span>`+
+				`<span class="topology-find-matched grey">${this.escape(row.value ?? '')}</span>`+
 				`<span class="topology-find-kind">${this.escape(kind_texts[row.type] ?? '')}</span></div>`);
 		});
 		let note = '';
@@ -4575,6 +4585,14 @@ const view = new class {
 
 	// "Fit" (§12.1 "Fit", 2.72): the zoom is set so that the whole drawn graph is in the window, and the graph is centred.
 	// zoom in / zoom out of the buttons: around the middle of the graph area, inside the limits of the zoom
+	// the zoom in % between the buttons (UI spec 0.8 §12.10 item 3)
+	showZoomValue(k) {
+		const element = document.getElementById('topology-zoom-value');
+		if (element !== null) {
+			element.textContent = `${Math.round((k || 1) * 100)}%`;
+		}
+	}
+
 	zoomBy(factor) {
 		this.user_moved = true;
 		this.canvas.call(this.zoom.scaleBy, factor);

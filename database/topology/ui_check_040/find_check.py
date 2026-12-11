@@ -7,6 +7,7 @@ The check makes its own Devices (names FIND-CHECK-DEV, FIND-CHECK-<i>X</i> with 
     the filter (focus host, depth, the switches) does not change; choosing a Host (SW21) of the office stand draws it as its host.
 Screenshot when SHOTS_DIR is set: 119-search.png. Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome, the office stand data and the database login of the harness (`mysql -uzabbix zabbix`).
 Exit code 1 when a check fails."""
+import re
 import atexit, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
@@ -138,29 +139,31 @@ try:
     print('-- by name')
     rows = search('find-check-dev')
     check([r['name'] for r in rows['rows']] == [NAME], 'a substring in any case finds the Device by its name', rows['rows'])
-    check(rows['rows'] and 'name' in rows['rows'][0]['matched'], 'the row says what matched: name', rows['rows'])
+    check(rows['rows'] and rows['rows'][0]['matched'] == CHASSIS, 'a name match shows the identifier of the Device (its hardware ID), not the word "name" (UI spec 0.8 §12.10 item 4)', rows['rows'])
     rows = search('SW21')
     check(any(r['name'].startswith('SW21') for r in rows['rows']), 'a Host of the office stand is found by its name', rows['rows'][:3])
+    sw21 = [r for r in rows['rows'] if r['name'].startswith('SW21')]
+    check(sw21 and re.fullmatch(r'192\.0\.2\.\d+', sw21[0]['matched']) is not None, 'the row of a Host found by name shows the address of its interface (UI spec 0.8 §12.10 item 4)', sw21[:1])
 
     print('-- by hardware ID and the MAC of a port, all the forms')
     for label, text in (('colons', CHASSIS), ('dashes, upper case', CHASSIS.upper().replace(':', '-')), ('Cisco dots', 'aabb.cc00.1122'), ('no separator', 'AABBCC001122')):
         rows = search(text)
-        check([r['name'] for r in rows['rows']] == [NAME] and 'hardware ID' in rows['rows'][0]['matched'], 'the hardware ID with %s finds the Device: "hardware ID"' % label, rows['rows'])
+        check([r['name'] for r in rows['rows']] == [NAME] and rows['rows'][0]['matched'] == CHASSIS, 'the hardware ID with %s finds the Device; the row shows the value that matched' % label, rows['rows'])
     for label, text in (('colons', PORT_MAC), ('dashes', PORT_MAC.replace(':', '-')), ('dots, upper case', 'AABB.CC00.1123'), ('no separator', 'aabbcc001123')):
         rows = search(text)
-        check([r['name'] for r in rows['rows']] == [NAME] and 'port ge-0/0/9 MAC' in rows['rows'][0]['matched'], 'the MAC of a port with %s finds the Device: "port ge-0/0/9 MAC"' % label, rows['rows'])
+        check([r['name'] for r in rows['rows']] == [NAME] and rows['rows'][0]['matched'] == PORT_MAC, 'the MAC of a port with %s finds the Device; the row shows that MAC' % label, rows['rows'])
     for text in ('00:00:00:00:00:00', 'ff-ff-ff-ff-ff-ff'):
         rows = search(text)
         check(rows['rows'] == [] and rows['note'] is not None, 'the placeholder MAC %s finds nothing' % text, rows)
 
     print('-- by IP (exact)')
     rows = search(IP)
-    check([r['name'] for r in rows['rows']] == [NAME] and 'management address' in rows['rows'][0]['matched'], 'the management address finds the Device: "management address"', rows['rows'])
+    check([r['name'] for r in rows['rows']] == [NAME] and rows['rows'][0]['matched'] == IP, 'the management address finds the Device; the row shows the address', rows['rows'])
     rows = search('192.0.2.25')
     check(rows['rows'] == [], 'a part of an address finds nothing (exact)', rows['rows'])
     rows = search(REPORTED_IP)
-    check([r['name'] for r in rows['rows']] == [NAME] and 'reported address' in rows['rows'][0]['matched'] and 'management address' not in rows['rows'][0]['matched'],
-          'an address that a neighbor reports (and the Device does not have as its own) finds the Device: "reported address"', rows['rows'])
+    check([r['name'] for r in rows['rows']] == [NAME] and rows['rows'][0]['matched'] == REPORTED_IP,
+          'an address that a neighbor reports (and the Device does not have as its own) finds the Device; the row shows that address', rows['rows'])
 
     print('-- the markup of a name is text; the limit')
     rows = search('FIND-CHECK-<')

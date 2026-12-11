@@ -62,7 +62,7 @@ $page_styles = '
 	.topology-graph-skeleton i{animation:none;opacity:.8}
 	#topology-canvas *{transition:none !important;animation:none !important}
 }
-.topology-find{position:absolute;left:48px;top:8px;z-index:4;width:300px}
+.topology-find{position:absolute;left:8px;top:8px;z-index:4;width:300px}
 .topology-find-input{width:100%}
 .topology-find-results{margin-top:2px;max-height:60vh;overflow:auto;font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .topology-find-row{display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer}
@@ -73,14 +73,19 @@ $page_styles = '
 .topology-find-header{padding:6px 8px 2px;font-size:11px;font-weight:600;color:#7b8794;text-transform:none}
 .topology-find-kind{flex:0 0 auto;padding:0 6px;border-radius:8px;background:#eef1f4;color:#4f5b6b;font-size:11px}
 .topology-find-note{padding:5px 8px}
-.topology-legend{position:absolute;left:8px;bottom:8px;z-index:3;max-width:calc(100% - 16px);font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.topology-legend{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;flex-direction:column-reverse;max-width:calc(100% - 16px);max-height:calc(100% - 54px);font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .topology-legend-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 8px;cursor:pointer;user-select:none}
-.topology-legend-body{padding:2px 8px 8px;column-count:2;column-gap:20px;width:560px;max-width:100%;box-sizing:border-box}
+.topology-legend-body{padding:2px 8px 8px;column-count:2;column-gap:20px;width:560px;max-width:100%;box-sizing:border-box;overflow-y:auto;min-height:0}
+/* an empty or "too many nodes" state: its text is at the top of the area (under Find), the legend takes three columns and stays below the text */
+.topology-workspace:has(.topology-graph-state:not([hidden])) .topology-graph-state{top:64px;transform:translate(-50%,0)}
+.topology-workspace:has(.topology-graph-state:not([hidden])) .topology-legend{max-height:calc(100% - 64px - 150px)}
+.topology-workspace:has(.topology-graph-state:not([hidden])) .topology-legend-body{column-count:3;width:min(810px,100%)}
 .topology-legend-section{break-inside:avoid}
 .topology-legend.topology-legend-collapsed .topology-legend-body{display:none}
-.topology-map-controls{position:absolute;left:8px;top:8px;z-index:3;display:flex;flex-direction:column;gap:4px}
-.topology-legend h4{margin:8px 0 3px;text-transform:uppercase}
-.topology-legend-row{display:flex;align-items:center;gap:8px;margin:3px 0}
+.topology-map-controls{position:absolute;left:316px;top:8px;z-index:3;display:flex;flex-direction:row;align-items:center;gap:4px}
+.topology-zoom-value{min-width:44px;text-align:center;font-size:12px;color:#4f5b6b}
+.topology-legend h4{margin:6px 0 2px;text-transform:uppercase}
+.topology-legend-row{display:flex;align-items:center;gap:8px;margin:1px 0}
 .topology-legend-row svg{flex:0 0 44px}
 .topology-label{font-size:12px;pointer-events:none}
 .topology-label-link{cursor:pointer}
@@ -279,8 +284,9 @@ $html_page
 			(new CDiv([
 				// the controls of the graph, in the corner of the graph area (like the zoom controls of the Geomap widget): zoom in, zoom out, Fit (task 117 section 2)
 				(new CDiv([
-					(new CSimpleButton())->setId('topology-zoom-in')->addClass(ZBX_STYLE_BTN_ICON)->addClass(ZBX_ICON_PLUS)->setHint(_('Zoom in'), '', false)->setAttribute('aria-label', _('Zoom in')),
 					(new CSimpleButton())->setId('topology-zoom-out')->addClass(ZBX_STYLE_BTN_ICON)->addClass('zi-minimize')->setHint(_('Zoom out'), '', false)->setAttribute('aria-label', _('Zoom out')),
+					(new CSpan('100%'))->setId('topology-zoom-value')->addClass('topology-zoom-value')->setAttribute('aria-live', 'off'),
+					(new CSimpleButton())->setId('topology-zoom-in')->addClass(ZBX_STYLE_BTN_ICON)->addClass(ZBX_ICON_PLUS)->setHint(_('Zoom in'), '', false)->setAttribute('aria-label', _('Zoom in')),
 					(new CSimpleButton())->setId('topology-fit')->addClass(ZBX_STYLE_BTN_ICON)->addClass(ZBX_ICON_EXPAND)->setHint(_('Fit'), '', false)->setAttribute('aria-label', _('Fit'))
 				]))->setId('topology-map-controls')->addClass('topology-map-controls'),
 				// Find a device (model 2.100 §12.1, FR-C V-24): an overlay at the top left of the graph area, next to the controls (not a row of the filter)
