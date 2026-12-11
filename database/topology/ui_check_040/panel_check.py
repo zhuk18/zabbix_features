@@ -143,14 +143,14 @@ try:
     print('=== Unlink asks for a confirmation (the menu of a manual line) ===')
     # a link line of a discovered link has no Unlink; the confirmation of a manual one is checked with the menu item of a device link made for the check (no change of the data: the confirmation is cancelled)
     js("window.__asked = 0; window.confirm = () => { window.__asked++; return false; }")
-    items = js("view.lineMenuItems({link: {type: 'device_link', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).map(i => i.label)")
-    check(items == ['Link details', 'Unlink'], 'the menu of a manual line: Link details, Unlink', items)
-    js("(() => { const item = view.lineMenuItems({link: {type: 'device_link', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).find(i => i.label === 'Unlink'); item.clickCallback(); })()")
+    items = js("view.lineMenuItems({link: {type: 'device_link', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).map(i => i.separator ? '---' : i.label)")
+    check(items == ['Link details', '---', 'Delete link'], 'the menu of a device-level line: Link details, a separator, Delete link (UI spec 0.8 §12.10 item 10)', items)
+    js("(() => { const item = view.lineMenuItems({link: {type: 'device_link', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).find(i => i.label === 'Delete link'); item.clickCallback(); })()")
     P.idle(js)
-    check(js("window.__asked") == 1, 'Unlink asks for a confirmation; cancelled, nothing is sent', js("window.__asked"))
+    check(js("window.__asked") == 1, 'Delete link asks for a confirmation; cancelled, nothing is sent', js("window.__asked"))
     # Link details opens the link panel
     P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.menu)", choose='Link details')
-    check(js("document.getElementById('topology-details-title').textContent") == 'Link details', 'Link details opens the panel of the link')
+    check('↔' in js("(document.querySelector('#topology-details .topology-link-head .topology-node-title') || {textContent: ''}).textContent") and js("!!document.querySelector('#topology-details details.topology-link-details-section')"), 'Link details opens the panel of the link: the header and the section Link details')
 
     print('=== a stale link has its mark in line 2; the bundle row menu ===')
     def sql(statement):

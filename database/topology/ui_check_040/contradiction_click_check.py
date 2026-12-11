@@ -150,7 +150,7 @@ try:
         check(c['line'] >= 1, 'the "!" badge is on the line of M', c)
         check(c['hidden'] >= 1, 'the "!" badge is on the hidden neighbor', c)
         menu = line_menu(ws, js)
-        check('Link details' in menu and 'Unlink' in menu and 'Keep manual' not in menu, 'a real click on the "!" badge of M opens the menu of the line of M (Link details, Unlink)', menu)
+        check('Link details' in menu and 'Delete link' in menu and 'Keep manual' not in menu, 'a real click on the "!" badge of M opens the menu of the line of M (Link details, Delete link)', menu)
         print('=== Keep manual by a real mouse click (the link panel of M) ===')
         panel_button(ws, js, 'keep')
         P.until(js, "document.querySelectorAll('#topology-canvas g.topology-contradiction-badge').length === 0 && !document.querySelector('.menu-popup')", 'the badge on the line is gone after Keep manual', 60)

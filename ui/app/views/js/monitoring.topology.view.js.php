@@ -1222,7 +1222,7 @@ const view = new class {
 		if (!link.context && this.dropSupersededContext()) {
 			setTimeout(() => this.render(), 0);
 		}
-		this.setDetailsTitle(<?= json_encode(_('Link details')) ?>);
+		this.hideDetailsTitle();      // UI spec 0.8 §12.10 item 10: the header of the link panel is its title, as the header of a node panel is
 		const type_labels = {
 			physical_link: <?= json_encode(_('Physical link (LLDP/manual)')) ?>,
 			device_link: <?= json_encode(_('Device-level link (far port unknown)')) ?>,
@@ -1287,9 +1287,6 @@ const view = new class {
 					rows.push([`${this.escape(node.name)} ${<?= json_encode(_('load')) ?>}`, `<span class="topology-wrap">${this.escape(this.noDataText(reason))}</span>`, true]);
 				}
 			});
-			if (link.severity !== null && link.severity !== undefined) {
-				rows.push([<?= json_encode(_('Severity')) ?>, `<span class="topology-severity-badge" style="background:${this.cssColor(link.color)}">${this.escape(link.severity_name)}</span>`, true]);
-			}
 			if (link.superseded_at) {
 				rows.push([<?= json_encode(_('Replaced')) ?>, this.replacedNote(link)]);
 			}
@@ -1322,7 +1319,19 @@ const view = new class {
 				.map(([port_id, name]) => `<button type="button" class="btn-alt" data-topology-keep-port="${this.escape(port_id)}" ` +
 					`data-edge="${this.escape(link.edge_id)}">${this.escape(<?= json_encode(_('Make device-level, keep')) ?>)} ${this.escape(name ?? '?')}</button>`).join(' ')}</div>`
 			: '';
-		this.details.innerHTML = `<h2>${this.escape(link.source.label ?? link.source.name)} ↔ ${this.escape(link.target.label ?? link.target.name)}</h2>${table}${device_link_actions}${delete_button}${to_device_buttons}`;
+		// the header (§12.10 item 10): the line icon, "A ↔ B" and under it where the link comes from; then the problems on the ports of the link (the highest severity: the data has no list of them), then the table
+		const via = String(link.discovered_via ?? '');
+		const origin = link.type === 'monitored_by' ? <?= json_encode(_('Monitored by')) ?> : (via === 'manual' ? <?= json_encode(_('Manual')) ?> : [<?= json_encode(_('Discovered')) ?>, via.toUpperCase()].filter(text => text !== '').join(' · '));
+		const head = `<div class="topology-node-head topology-link-head"><div class="topology-node-name"><svg class="topology-node-icon" width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true">` +
+			`<path d="M-8 6 L8 -6" style="fill:none;stroke:#1f2937;stroke-width:1.6;stroke-linecap:round"/><circle cx="-8" cy="6" r="2.4" style="fill:#fff;stroke:#1f2937;stroke-width:1.4"/><circle cx="8" cy="-6" r="2.4" style="fill:#fff;stroke:#1f2937;stroke-width:1.4"/></svg>` +
+			`<h4 class="topology-node-title">${this.escape(link.source.label ?? link.source.name)} ↔ ${this.escape(link.target.label ?? link.target.name)}</h4></div>` +
+			`<div class="topology-node-summary"><span class="grey">${this.escape(origin)}</span></div></div>`;
+		const problems = link.severity !== null && link.severity !== undefined && Number(link.severity) >= 0
+			? `<details class="topology-section topology-link-problems" open><summary>${this.escape(<?= json_encode(_('Problems on the link ports')) ?>)}</summary>` +
+				`<div class="topology-problem-row"><span class="topology-severity-badge topology-severity-${Number(link.severity)}" style="background:${this.cssColor(link.color)}">${this.escape(link.severity_name)}</span>` +
+				`<span class="topology-problem-name">${this.escape(<?= json_encode(_('The highest severity of the active problems on the items of the two ports')) ?>)}</span></div></details>` : '';
+		this.details.innerHTML = head + problems +
+			`<details class="topology-section topology-link-details-section" open><summary>${this.escape(<?= json_encode(_('Link details')) ?>)}</summary>${table}</details>${device_link_actions}${delete_button}${to_device_buttons}`;
 		this.wireDeviceLinkActions();
 		this.registerPanel(link.edge_id ? 'link:' + link.edge_id : 'link:' + link.source.id + ':' + link.target.id,
 			`${link.source.label ?? link.source.name} ↔ ${link.target.label ?? link.target.name}`, () => {
@@ -1346,7 +1355,7 @@ const view = new class {
 				// The link itself is gone, not just refreshable in place — both endpoints' data
 				// changes, so a full reload (same as Apply and Reset) rather than a
 				// targeted re-render.
-				await this.loadDevices();
+				await this.afterLinkDeleted();
 			}));
 		}
 	}
@@ -1726,8 +1735,15 @@ const view = new class {
 			sections = getMenuPopupHost(answer.data, $anchor);
 		}
 		items = await items;
+		// an item {separator: true} ends the section: the items after it are a section of their own without a title (the line below the separator of the standard menu)
+		const cut = items.findIndex(item => item.separator === true);
+		const after = cut < 0 ? [] : items.slice(cut + 1);
+		items = cut < 0 ? items : items.slice(0, cut);
 		if (items.length) {
 			sections.push({label: <?= json_encode(_('Topology')) ?>, items});
+		}
+		if (after.length) {
+			sections.push({label: '', items: after});
 		}
 		if (!sections.length) {
 			return;
@@ -1928,11 +1944,14 @@ const view = new class {
 					});
 				}
 			});
+			// "Delete link" below a separator (UI spec 0.8 §12.10 item 10; FR-D O-2): a discovered link too, as the button of the link panel
 			if (link.type === 'device_link' && link.edge_id !== null && link.edge_id !== undefined) {
-				item(<?= json_encode(_('Unlink')) ?>, () => this.guard(() => this.removeDeviceLink(link.edge_id, String(link.source.id))));
+				items.push({separator: true});
+				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.removeDeviceLink(link.edge_id, String(link.source.id))));
 			}
-			else if (link.type === 'physical_link' && link.discovered_via === 'manual' && link.source_port_id && link.target_port_id) {
-				item(<?= json_encode(_('Unlink')) ?>, () => this.guard(() => this.unlinkPorts(link.source_port_id, link.target_port_id, String(link.source.id))));
+			else if (link.type === 'physical_link' && link.source_port_id && link.target_port_id) {
+				items.push({separator: true});
+				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.unlinkPorts(link.source_port_id, link.target_port_id, String(link.source.id))));
 			}
 		}
 		return items;
@@ -1969,19 +1988,27 @@ const view = new class {
 	}
 
 	async removeDeviceLink(edge_id, device_id) {
-		if (!confirm(<?= json_encode(_('Unlink these ports? The link is removed.')) ?>)) {
+		if (!confirm(<?= json_encode(_('Delete this link?')) ?>)) {
 			return;
 		}
 		await this.request('topology.link.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: edge_id})});
-		await this.loadDevices({reselect_device: device_id});
+		await this.afterLinkDeleted();
 	}
 
 	async unlinkPorts(port_id, linked_port_id, device_id) {
-		if (!confirm(<?= json_encode(_('Unlink these ports? The link is removed.')) ?>)) {
+		if (!confirm(<?= json_encode(_('Delete this link?')) ?>)) {
 			return;
 		}
 		await this.request('topology.ports.unlink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: port_id, dst_id: linked_port_id})});
-		await this.loadDevices({reselect_device: device_id});
+		await this.afterLinkDeleted();
+	}
+
+	// After a delete (UI spec 0.8 §12.10 item 12): the standard success message, the graph changes in place (the other nodes keep their positions), and the panel of the deleted link closes
+	// (the reload finds that its selection is gone and clears it)
+	async afterLinkDeleted() {
+		await this.loadDevices();
+		clearMessages();
+		addMessage(makeMessageBox('good', [], <?= json_encode(_('Link deleted')) ?>, true, false));
 	}
 
 	// The menu "⋯": a button and a list of items, each {label, href, cls, attrs}; no item → no menu. The list opens at the button (fixed position: the panel scrolls).

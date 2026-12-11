@@ -251,8 +251,12 @@ try:
     MADE_BY_THIS_CHECK.update(made)
     check(len(made) == 1, 'the Link made one manual link (its id is %s)' % sorted(made), [sorted(made), sorted(manual_before)])
     # the Unlink of the manual link: the menu of its line (task 117 section 3), the confirmation is accepted
-    P.line_menu(js, "view.line_entries.find(e => e.link && String(e.link.edge_id) === '%s')" % sorted(made)[0], choose='Unlink')
+    positions = lambda: js("JSON.stringify(Array.from(view.nodes.values()).filter(n => n.type !== 'junction').map(n => [String(n.id), Math.round(n.x), Math.round(n.y)]).sort())")
+    positions_before = positions()
+    P.line_menu(js, "view.line_entries.find(e => e.link && String(e.link.edge_id) === '%s')" % sorted(made)[0], choose='Delete link')
     P.after_input(js)
+    check(js("Array.from(document.querySelectorAll('.msg-good')).some(e => e.textContent.includes('Link deleted'))"), 'after Delete link: the standard success message "Link deleted" (UI spec 0.8 §12.10 item 12)')
+    check(positions() == positions_before, 'after Delete link the graph changes in place: the other nodes keep their positions')
     host_panel('after an Unlink (the view is read again): the Host panel of SW13', 'SW13')
     check(not (manual_edge_ids() & MADE_BY_THIS_CHECK) and manual_before <= manual_edge_ids(), 'the link that this check made is gone; the manual links that were there before are untouched', [sorted(manual_edge_ids()), sorted(MADE_BY_THIS_CHECK), sorted(manual_before)])
 

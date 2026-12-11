@@ -87,8 +87,8 @@ try:
     js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim() === 'Link details').click()")
     P.after_input(js)
     panel = js("""Array.from(document.querySelectorAll('#topology-details tr')).map(r => r.textContent.trim().replace(/\\s+/g, ' '))""")
-    title = js("(document.getElementById('topology-details-title') || {textContent: ''}).textContent.trim()")
-    check(title == 'Link details', 'a click on the line opens the link panel', title)
+    title = js("(document.querySelector('#topology-details .topology-link-head .topology-node-title') || {textContent: ''}).textContent.trim()")
+    check('↔' in title and js("!!document.querySelector('#topology-details details.topology-link-details-section')"), 'a click on the line opens the link panel (the header A ↔ B and Link details)', title)
     switch_load = [r for r in panel if r.startswith(SWITCH + ' load')]
     end_load = [r for r in panel if r.startswith(END_DEVICE + ' load')]
     check(len(switch_load) == 1 and 'in ' in switch_load[0] and 'bps' in switch_load[0] and 'no data' not in switch_load[0], 'the panel shows the load of the %s side' % SWITCH, panel)

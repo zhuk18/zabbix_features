@@ -42,10 +42,10 @@ try:
     P.until(js, "document.querySelector('.menu-popup-item')", 'the line menu is open')
     text = js("document.querySelector('.menu-popup').textContent.replace(/\\s+/g, ' ').trim()")
     check('Link details' in text, 'a click on the "!" badge opens the line menu (it has "Link details")', text)
-    check(js("document.getElementById('topology-details-title').textContent") != 'Link details', 'the click did not open the link panel at once')
+    check(not js("!!document.querySelector('#topology-details .topology-link-head')"), 'the click did not open the link panel at once')
     js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim() === 'Link details').click()")
     P.idle(js)
-    check(js("document.getElementById('topology-details-title').textContent") == 'Link details' and js("!!document.querySelector('#topology-details h2')"), '"Link details" of the menu opens the link panel')
+    check('↔' in js("(document.querySelector('#topology-details .topology-link-head .topology-node-title') || {textContent: ''}).textContent") and js("!!document.querySelector('#topology-details details.topology-link-details-section')"), '"Link details" of the menu opens the link panel')
     shots = os.environ.get('SHOTS_DIR')
     if shots:
         js("document.body.click()")
