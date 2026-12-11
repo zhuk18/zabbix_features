@@ -88,6 +88,7 @@ const view = new class {
 		this.current_panel = null;
 		this.new_manual = new Set();      // manual Devices created in this page and not dragged: when one gets its first link it is placed next to the linked node (§9.7, 2.84)
 		this.replace_ids = new Set();      // the Devices that lose their place at the next reload
+		this.outside_filter = new Set();      // the nodes that Find a device brought in and the filter hides (labelled "Outside the filter")
 		this.include_ids = new Set();      // manual Devices created in this view stay in a scoped view until the filter is applied (§12.1, 2.80); 2.100: the nodes chosen in the search too
 		this.include_hostids = new Set();  // 2.100: a Host without a Host node that was chosen in the search (a transient node of the answer)
 		this.pinned = new Set();           // 2.100: the nodes chosen in the search are drawn also without a link, until the filter is applied
@@ -443,7 +444,7 @@ const view = new class {
 		const element = document.getElementById('topology-graph-state');
 		const state = view_state?.state ?? 'ok';
 		const texts = {
-			hint: <?= json_encode(_('Choose a focus host or a host group, or find a device.')) ?>,
+			hint: <?= json_encode(_('Filter is not set')) ?>,
 			// 2.136 (FR-C V-1 "Too many nodes"): the count and the limit come from the server as numbers; they are put into the text as text
 			too_many: <?= json_encode(_s('The filter selects %1$s nodes; the graph shows at most %2$s. Choose a smaller host group, a focus host or a lower depth, or find a device.', '{count}', '{limit}')) ?>,
 			// another user, when no Device is visible to the user (FR-C V-1, A-2, A-4)
@@ -459,33 +460,73 @@ const view = new class {
 			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the process that executes the runs, or click Run reconciliation.')) ?>, null],
 			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]
 		};
-		element.textContent = '';
+		// one component for every state of the empty graph area (§12.10 item 3, s1-01): the filter icon, a line (a title and a text for the empty start), a link where the state has one;
+		// "too many nodes" is a warning box without the icon (sheet 11)
+		const fill = (icon, title, text, link = null, warning = false) => {
+			element.textContent = '';
+			element.classList.toggle('topology-state-warning', warning);
+			if (icon) {
+				const mark = document.createElement('span');
+				mark.className = 'topology-state-icon zi-filter';
+				mark.setAttribute('aria-hidden', 'true');
+				element.append(mark);
+			}
+			if (title !== null) {
+				const line = document.createElement('span');
+				line.className = 'topology-state-title';
+				line.textContent = title;
+				element.append(line);
+			}
+			const body = document.createElement('span');
+			body.className = 'topology-state-text';
+			body.textContent = text;
+			if (link !== null) {
+				body.append(' ', link);
+			}
+			element.append(body);
+			element.hidden = false;
+		};
 		if (state === 'why' && why[view_state.code] !== undefined) {
 			const [text, link_text] = why[view_state.code];
-			element.append(text.replace('{count}', String(Number(view_state.count ?? 0))));
+			let link = null;
 			if (link_text !== null && /^zabbix\.php\?/.test(String(view_state.url ?? ''))) {
-				const link = document.createElement('a');
+				link = document.createElement('a');
 				link.href = view_state.url;
 				link.textContent = link_text;
-				element.append(' ', link);
 			}
-			element.hidden = false;
+			fill(true, null, text.replace('{count}', String(Number(view_state.count ?? 0))), link);
 			return;
 		}
 		if (state === 'ok' || texts[state] === undefined) {
 			element.hidden = true;
 			return;
 		}
-		element.textContent = texts[state].replace('{count}', String(Number(view_state.count ?? 0))).replace('{limit}', String(Number(view_state.limit ?? 0)));
-		element.hidden = false;
+		const text = texts[state].replace('{count}', String(Number(view_state.count ?? 0))).replace('{limit}', String(Number(view_state.limit ?? 0)));
+		if (state === 'hint') {
+			fill(true, text, <?= json_encode(_('Select a focus host or host groups to draw the topology, or find a device.')) ?>);
+		}
+		else if (state === 'too_many') {
+			fill(false, null, text, null, true);
+		}
+		else {
+			fill(true, null, text);
+		}
 	}
 
 	async loadDevices(options = {}) {
 		this.busy++;
+		// the skeleton of sheet 11 while the first answer is on its way (nothing is drawn yet)
+		const skeleton = document.getElementById('topology-graph-skeleton');
+		if (skeleton !== null && !(this.drawn_nodes?.length > 0)) {
+			skeleton.hidden = false;
+		}
 		try {
 			return await this.loadDevicesRun(options);
 		}
 		finally {
+			if (skeleton !== null) {
+				skeleton.hidden = true;
+			}
 			this.busy--;
 			this.loads_done++;
 		}
@@ -2163,6 +2204,9 @@ const view = new class {
 		}
 		if (node.type === 'proxy' && node.unreachable) {
 			badges.push(<?= json_encode(_('Proxy unreachable')) ?>);
+		}
+		if (this.outside_filter.has(String(node.id))) {
+			badges.push(<?= json_encode(_('Outside the filter: shown by Find a device. The filter is not changed.')) ?>);
 		}
 		if (device && this.hiddenByFragment(device.id) !== '') {
 			badges.push(<?= json_encode(_('Link hidden by a manual link')) ?>);
@@ -4012,6 +4056,10 @@ const view = new class {
 			})
 			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
 			.text(node => node.label_text);
+		// a node that Find a device brought in and the filter hides (§12.10 item 4, s2-03b): the label "Outside the filter" under the name
+		node_selection.filter(node => this.outside_filter.has(String(node.id))).append('text').attr('class', 'topology-outside-label').attr('text-anchor', 'middle')
+			.attr('y', node => node.shape_h / 2 + 3 + node.font * 2.1).style('font-size', '10px').style('fill', '#0275b8').style('pointer-events', 'none').style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
+			.text(<?= json_encode(_('Outside the filter')) ?>);
 
 		// Badges (§12.2): a blind spot (top right), maintenance (top left), a hidden neighbor of a contradicted manual link (bottom right), a possible duplicate (bottom left);
 		// each badge is its own group with a tooltip that holds its text.
@@ -4378,7 +4426,7 @@ const view = new class {
 				answer = null;
 			}
 			if (seq === this.find_seq) {       // (a newer input is on its way: this answer is dropped)
-				this.renderFind(answer?.results ?? [], Boolean(answer?.more), answer === null, Number(answer?.total ?? 0));
+				this.renderFind(answer?.results ?? [], Boolean(answer?.more), answer === null, Number(answer?.total ?? 0), text);
 			}
 		}
 		finally {
@@ -4386,16 +4434,30 @@ const view = new class {
 		}
 	}
 
-	renderFind(results, more, failed, total = 0) {
+	renderFind(results, more, failed, total = 0, query = '') {
 		const list = document.getElementById('topology-find-results');
 		this.find_rows = results;
 		this.find_active = results.length ? 0 : -1;
 		const kinds = {proxy: 'proxy'};
-		const rows = results.map((row, index) => {
+		const kind_texts = {host: <?= json_encode(_('Host')) ?>, device: <?= json_encode(_('Device')) ?>, proxy: <?= json_encode(_('Proxy')) ?>};
+		const name_reason = <?= json_encode(_('name')) ?>;
+		const needle = query.toLowerCase();
+		// the groups of FR-C V-24 (the endpoint sends the rows in this order): an exact match of an identifier, a name that starts with the text, a name that contains it
+		const group_of = row => (row.matched ?? []).some(reason => reason !== name_reason) ? 0 : (String(row.name).toLowerCase().startsWith(needle) ? 1 : 2);
+		const headers = [<?= json_encode(_('Exact match')) ?>, <?= json_encode(_('Starts with')) ?>, <?= json_encode(_('Contains')) ?>];
+		let last_group = -1;
+		const rows = [];
+		results.forEach((row, index) => {
+			const group = group_of(row);
+			if (group !== last_group) {
+				rows.push(`<div class="topology-find-header" role="presentation">${this.escape(headers[group])}</div>`);
+				last_group = group;
+			}
 			const name = kinds[row.type] ?? (TopologyGraph.CLASS_ORDER.includes(row.device_class) ? row.device_class : 'generic');
 			const icon = `<svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">${TopologyGraph.iconMarkup(name, '#1f2937', 0.7)}</svg>`;
-			return `<div class="topology-find-row" data-find-index="${index}" role="option">${icon}<span class="topology-find-name">${this.escape(row.name)}</span>`+
-				`<span class="topology-find-matched grey">${this.escape((row.matched ?? []).join(', '))}</span></div>`;
+			rows.push(`<div class="topology-find-row" data-find-index="${index}" role="option">${icon}<span class="topology-find-name">${this.escape(row.name)}</span>`+
+				`<span class="topology-find-matched grey">${this.escape((row.matched ?? []).join(', '))}</span>`+
+				`<span class="topology-find-kind">${this.escape(kind_texts[row.type] ?? '')}</span></div>`);
 		});
 		let note = '';
 		if (failed) {
@@ -4431,6 +4493,7 @@ const view = new class {
 
 	// the nodes chosen in the search stay until the filter is applied (like a manual Device that was just created)
 	clearFound() {
+		this.outside_filter.clear();
 		this.include_ids.clear();
 		this.include_hostids.clear();
 		this.pinned.clear();
@@ -4441,6 +4504,12 @@ const view = new class {
 		this.find_seq++;
 		this.closeFind();
 		const node_id = String(row.node);
+		// the node is outside the filter when the view has not drawn it (and it is not a leaf of a folded group, which the filter selects): Find brings it in
+		const in_leaf_group = (this.leaf_groups ?? []).some(group => (group.devices ?? []).map(String).includes(node_id));
+		const filter_set = jQuery('#hostid').multiSelect('getData').length > 0 || jQuery('#groupids_').multiSelect('getData').length > 0 || this.only_duplicates;
+		if (filter_set && !this.nodes.has(node_id) && !in_leaf_group) {
+			this.outside_filter.add(node_id);
+		}
 		(row.include ?? []).forEach(id => this.include_ids.add(String(id)));
 		(row.include_hostids ?? []).forEach(id => this.include_hostids.add(String(id)));
 		this.pinned.add(node_id);

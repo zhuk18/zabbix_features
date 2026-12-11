@@ -49,7 +49,7 @@ try:
     js("document.getElementById('topology-filter-clear').click()")
     P.until(js, "view.idle && view.drawn_nodes.length === 0", 'Reset: the graph is empty')
     s = js(STATE)
-    check(s['nodes'] == 0 and s['hint_visible'] and s['hint'].startswith('Choose a focus host or a host group'), 'Reset: no node and the hint "Choose a focus host or a host group, or find a device."', s)
+    check(s['nodes'] == 0 and s['hint_visible'] and s['hint'] == 'Filter is not setSelect a focus host or host groups to draw the topology, or find a device.', 'Reset: no node and the empty start "Filter is not set" with its line (task 188 part 3)', s)
     check(kept() == {}, 'Reset: the profile has no filter', kept())
 
     print('=== Apply a host group ===')

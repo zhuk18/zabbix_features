@@ -408,7 +408,7 @@ $all_devices = dev_count($pdo);
 check($all_devices === 3, 'the fixture: the reporter and two neighbors, three Devices', $all_devices);
 $g = graph();
 check($g['devices'] === [] && $g['relations'] === [] && $g['leaf_groups'] === [] && $g['junctions'] === [] && $g['contradictions'] === [], 'an empty filter draws no node and no link');
-check(($g['view_state']['state'] ?? null) === 'hint', 'the endpoint says "hint" (the page shows "Choose a focus host or a host group, or find a device.")', $g['view_state'] ?? null);
+check(($g['view_state']['state'] ?? null) === 'hint', 'the endpoint says "hint" (the page shows "Filter is not set" and "Select a focus host or host groups to draw the topology, or find a device.")', $g['view_state'] ?? null);
 $g = graph(['hostid' => '101']);
 check(count($g['devices']) > 0 && ($g['view_state']['state'] ?? null) === 'ok', 'a focus host draws its scope (state ok)', array_column($g['devices'], 'id'));
 $g = graph(['groupids' => ['5']]);

@@ -42,7 +42,7 @@ def sql(statement):
 
 
 def graph(width=1452, height=900, extra=''):
-    return P.open_page(cookie, 'hdr', 9500, width, height, action='topology.view' + extra, ready=GRAPH_READY)
+    return P.open_page(cookie, 'hdr', 9500, width, height, action='topology.view' + (extra or P.r1_filter()), ready=GRAPH_READY)      # the page starts empty: the check names its filter itself, not the one that an earlier check left in the profile (task 188)
 
 
 def lastrun(width=1452, height=1000, extra=''):
@@ -194,8 +194,15 @@ KIOSK_OFF = "document.readyState === 'complete' && !!document.querySelector('.la
 try:
     for name, opener in (('graph', graph), ('last run', lastrun)):
         chrome, ws, js = opener()
-        js("document.querySelector('.layout-mode[data-layout-mode=\"1\"]').click()")      # the page saves the mode in the user profile and reloads
-        P.until(js, KIOSK_ON, 'kiosk mode is on (%s view)' % name)
+        # the page saves the mode in the user profile and reloads; a click before the page has attached its handler does nothing (seen in 2 of 3 harness runs of task 188), so the click is made again
+        for attempt in range(3):
+            js("document.querySelector('.layout-mode[data-layout-mode=\"1\"]').click()")
+            try:
+                P.until(js, KIOSK_ON, 'kiosk mode is on (%s view)' % name, 15) if attempt < 2 else P.until(js, KIOSK_ON, 'kiosk mode is on (%s view)' % name)
+                break
+            except P.WaitTimeout:
+                if attempt == 2:
+                    raise
         if name == 'graph':
             P.until(js, GRAPH_READY, 'the graph is loaded in kiosk mode')
             P.idle(js)

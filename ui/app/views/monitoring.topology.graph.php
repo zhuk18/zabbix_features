@@ -41,9 +41,28 @@ $page_styles = '
 .topology-node.device rect{fill:#f3f4f6;stroke:#697386;stroke-width:2;stroke-dasharray:6 4}
 .topology-node.host rect{fill:#fff;stroke:#1f2937;stroke-width:2}
 .topology-node.proxy rect{fill:#fff;stroke:#1f2937;stroke-width:2}
-.topology-graph-state{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2;max-width:560px;padding:12px 20px;text-align:center;font-size:14px;color:#4f5b6b;background:rgba(255,255,255,.92);border-radius:6px}
+.topology-graph-state{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2;max-width:560px;padding:12px 20px;text-align:center;font-size:14px;color:#4f5b6b;background:transparent;border-radius:6px}
 .topology-graph-state[hidden]{display:none}
-.topology-find{position:absolute;left:48px;top:8px;z-index:3;width:300px}
+.topology-graph-state .topology-state-icon{display:block;font-size:28px;line-height:32px;color:#9aa3af;margin-bottom:6px}
+.topology-graph-state .topology-state-icon::before{font-size:28px}
+.topology-graph-state .topology-state-title{display:block;font-size:14px;color:#4f5b6b}
+.topology-graph-state .topology-state-text{display:block;font-size:12px;color:#7b8794;margin-top:2px}
+.topology-graph-state.topology-state-warning{border:1px solid #f0ad4e;background:#fffaf0;color:#3a3a3a}
+.topology-graph-state.topology-state-warning .topology-state-icon{display:none}
+.topology-graph-skeleton{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:2;width:260px;height:120px;pointer-events:none}
+.topology-graph-skeleton[hidden]{display:none}
+.topology-graph-skeleton i{position:absolute;width:34px;height:34px;border-radius:50%;background:#e3e7ec;animation:topology-skeleton 1.2s ease-in-out infinite}
+.topology-graph-skeleton i:nth-child(1){left:20px;top:6px}
+.topology-graph-skeleton i:nth-child(2){left:113px;top:0}
+.topology-graph-skeleton i:nth-child(3){left:206px;top:6px;animation-delay:.2s}
+.topology-graph-skeleton i:nth-child(4){left:66px;top:76px;animation-delay:.4s}
+.topology-graph-skeleton i:nth-child(5){left:160px;top:76px;animation-delay:.6s}
+@keyframes topology-skeleton{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion: reduce){
+	.topology-graph-skeleton i{animation:none;opacity:.8}
+	#topology-canvas *{transition:none !important;animation:none !important}
+}
+.topology-find{position:absolute;left:48px;top:8px;z-index:4;width:300px}
 .topology-find-input{width:100%}
 .topology-find-results{margin-top:2px;max-height:60vh;overflow:auto;font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .topology-find-row{display:flex;align-items:center;gap:8px;padding:4px 8px;cursor:pointer}
@@ -51,6 +70,8 @@ $page_styles = '
 .topology-find-row .topology-find-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topology-find-row .topology-find-matched{flex:0 1 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .topology-find-row.topology-find-active,.topology-find-row:hover{background:#e8f1fb}
+.topology-find-header{padding:6px 8px 2px;font-size:11px;font-weight:600;color:#7b8794;text-transform:none}
+.topology-find-kind{flex:0 0 auto;padding:0 6px;border-radius:8px;background:#eef1f4;color:#4f5b6b;font-size:11px}
 .topology-find-note{padding:5px 8px}
 .topology-legend{position:absolute;left:8px;bottom:8px;z-index:3;max-width:300px;font-size:12px;background:#fff;border:1px solid #d9d9d9;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .topology-legend-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 8px;cursor:pointer;user-select:none}
@@ -269,6 +290,7 @@ $html_page
 				]))->setId('topology-find')->addClass('topology-find'),
 				(new CTag('svg', true))->setId('topology-canvas'),
 				// 2.117 (model §12.1 "View scope"): the empty start asks for a filter; 2.136 and 2.137 say why nothing is drawn (the page sets the text from `view_state` of the answer)
+				(new CDiv(array_fill(0, 5, new CTag('i', true))))->setId('topology-graph-skeleton')->addClass('topology-graph-skeleton')->setAttribute('hidden', 'hidden')->setAttribute('aria-hidden', 'true'),
 				(new CDiv())->setId('topology-graph-state')->addClass('topology-graph-state')->setAttribute('hidden', 'hidden')->setAttribute('role', 'status'),
 				(new CDiv([
 					(new CButton('topology-panel-toggle', '»'))
