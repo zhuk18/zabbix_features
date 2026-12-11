@@ -1,0 +1,25 @@
+# Lab stand "cap" (task 191; D99, corpus F23): two MikroTik cAP ac, real walks of 2026-12-11 (walks/), cable cap-9D ether2 - cap-7A ether1.
+# Built by `python3 tools/make_stand.py` (data/ is not in the repository). The names are lab-cap-9D / lab-cap-7A: the real hosts cap-9D / cap-7A of the dev Zabbix stay untouched. See README.md.
+settings:
+  database: zabbix
+  db_socket: /run/mysqld/mysqld.sock
+  network: 192.0.2.0/24
+  snmp_port: 1611
+  community: zbxlab
+  zabbix:
+    url: http://localhost/zabbix/ui/api_jsonrpc.php
+    group: Test
+    template_lld: Topology by SNMP
+    template_push: Topology by push
+    template_interfaces: Network Generic Device by SNMP
+devices:
+  lab-cap-9D:
+    ip: 192.0.2.211
+    replay: data/lab-cap-9D/zbxlab.snmprec   # from walks/cap-9D.walk (10.88.0.11 on the real stand)
+    zabbix: {monitored: true, transport: lld, proxy: null}
+  lab-cap-7A:
+    ip: 192.0.2.212
+    replay: data/lab-cap-7A/zbxlab.snmprec   # from walks/cap-7A.walk (10.88.0.12 on the real stand)
+    zabbix: {monitored: true, transport: lld, proxy: null}
+cables: []                     # replay devices: neighbors come from the capture
+deviations: []

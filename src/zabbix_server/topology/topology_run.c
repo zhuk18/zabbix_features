@@ -144,6 +144,7 @@ void	zbx_topology_run_init(zbx_topology_run_t *run, zbx_dbconn_t *db, int now, z
 	run->pass_b_done = zbx_jv_obj();
 	run->reporter_by_address = zbx_jv_obj();
 	run->reporter_device_of = zbx_jv_obj();
+	run->port_macs = NULL;
 	run->link_candidates = zbx_jv_arr();
 	run->neighbor_snapshots = zbx_jv_obj();
 	run->failed_hosts = zbx_jv_obj();
@@ -174,6 +175,7 @@ void	zbx_topology_run_clear(zbx_topology_run_t *run)
 	zbx_jv_free(run->pass_b_done);
 	zbx_jv_free(run->reporter_by_address);
 	zbx_jv_free(run->reporter_device_of);
+	zbx_jv_free(run->port_macs);
 	zbx_jv_free(run->link_candidates);
 	zbx_jv_free(run->neighbor_snapshots);
 	zbx_jv_free(run->failed_hosts);
@@ -185,7 +187,7 @@ void	zbx_topology_run_clear(zbx_topology_run_t *run)
 	run->summary = run->duplicate_candidates = run->chassis_changes = run->port_scope = NULL;
 	run->port_chassis_claims = run->pass_b_done = run->reporter_by_address = run->reporter_device_of = NULL;
 	run->link_candidates = run->neighbor_snapshots = run->failed_hosts = run->frozen_itemids = NULL;
-	run->limited_ports = run->run_segments = run->decisions = NULL;
+	run->limited_ports = run->run_segments = run->decisions = run->port_macs = NULL;
 }
 
 /* 1 = go on, 0 = stopped, -1 = lock lost; run->stopped is 1 after a stop and -1 after a lock loss */

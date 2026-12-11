@@ -145,6 +145,68 @@ out:
 	return ret;
 }
 
+/* IngestIdentify::portMacDevice (6.7.1 row 1, 2.169, D99): a claim with a `chassis:mac:` key that is in the port MACs of
+ * exactly one reporter, not the claim's own, finds that reporter's Device. The normal lookup decides when a Device that has
+ * a reporter holds the key (also as a replaced key) or an operator merge record names it. Returns the Device id or 0. */
+zbx_uint64_t	zbx_topology_identify_port_mac_device(zbx_topology_run_t *run, const char *key, zbx_uint64_t own_hostid,
+		int *failed)
+{
+	const zbx_jv_t	*hosts, *device;
+	char		own[32];
+	zbx_uint64_t	device_id = 0;
+
+	*failed = 0;
+
+	if (NULL == run->port_macs || 0 != strncmp(key, "chassis:mac:", 12))
+		return 0;
+
+	if (NULL == (hosts = zbx_jv_get(run->port_macs, key + 12)) || 1 != zbx_jv_len(hosts))
+		return 0;
+
+	zbx_snprintf(own, sizeof(own), ZBX_FS_UI64, own_hostid);
+	if (0 != zbx_jv_has(hosts, own) || 0 != zbx_topology_decisions_names_key(run, key))
+		return 0;
+
+	for (int replaced = 0; replaced < 2; replaced++)
+	{
+		zbx_vector_uint64_t	holders;
+		int			represented = 0;
+
+		zbx_vector_uint64_create(&holders);
+		if (SUCCEED != zbx_topology_keys_holders(run, key, replaced, &holders))
+		{
+			zbx_vector_uint64_destroy(&holders);
+			*failed = 1;
+			return 0;
+		}
+
+		for (int i = 0; i < holders.values_num && 0 == represented; i++)
+		{
+			zbx_db_result_t	result;
+			zbx_db_row_t	row;
+
+			if (NULL == (result = zbx_dbconn_select(run->db, "select represented_by_node_id from topo_nodes"
+					" where id=" ZBX_FS_UI64, holders.values[i])))
+			{
+				zbx_vector_uint64_destroy(&holders);
+				*failed = 1;
+				return 0;
+			}
+			represented = NULL != (row = zbx_db_fetch(result)) && SUCCEED != zbx_db_is_null(row[0]);
+			zbx_db_free_result(result);
+		}
+		zbx_vector_uint64_destroy(&holders);
+
+		if (0 != represented)
+			return 0;
+	}
+
+	if (NULL != (device = zbx_jv_get(run->reporter_device_of, zbx_jv_key_at(hosts, 0))))
+		device_id = (zbx_uint64_t)zbx_jv_as_int(device, 0);
+
+	return device_id;
+}
+
 /* IngestIdentify::noteShared */
 void	zbx_topology_identify_note_shared(zbx_topology_run_t *run, const char *kind, const char *value,
 		const zbx_vector_uint64_t *node_ids)

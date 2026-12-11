@@ -791,6 +791,12 @@ void	zbx_topology_decisions_note_kept_name(zbx_topology_run_t *run, zbx_uint64_t
 	}
 }
 
+/* IngestDecisions::namesKey: an operator merge record names the key (any key of a merge class) */
+int	zbx_topology_decisions_names_key(zbx_topology_run_t *run, const char *key)
+{
+	return zbx_jv_has(zbx_jv_get(dec_state(run), "class_of"), key);
+}
+
 /* IngestDecisions::aliasKeys */
 void	zbx_topology_decisions_alias_keys(zbx_topology_run_t *run, const char *key, zbx_vector_str_t *out)
 {

@@ -1054,6 +1054,55 @@ static void	nb_free_snapshots(zbx_vector_ptr_t *snapshots)
 	zbx_vector_ptr_destroy(snapshots);
 }
 
+/* IngestIdentify::buildPortMacs (6.7.1 row 1, 2.169): the map MAC => reporters, built once per run, before the first
+ * reporter of pass B, from the `mac` of the rows of the PORTS snapshots of the reporters that pass A kept (identified,
+ * the tables step did not fail), old snapshots included. A placeholder MAC is left out. Cost: one pass over the PORTS rows. */
+static void	nb_build_port_macs(zbx_topology_run_t *run, const zbx_topology_model_t *model)
+{
+	zbx_jv_t	*map = zbx_jv_obj();
+
+	for (int i = 0; i < model->reporters.values_num; i++)
+	{
+		const zbx_topology_model_reporter_t	*reporter = (const zbx_topology_model_reporter_t *)model->reporters.values[i];
+		zbx_vector_ptr_t			snapshots;
+		char					hostid[32];
+
+		if (0 == reporter->has_device_id || (0 != reporter->failed && NULL != reporter->failed_step &&
+				(0 == strcmp(reporter->failed_step, "tables") || 0 == strcmp(reporter->failed_step, "ports"))))
+			continue;
+
+		zbx_snprintf(hostid, sizeof(hostid), ZBX_FS_UI64, reporter->hostid);
+		nb_snapshots_of(run, reporter, NB_TYPE_PORTS, &snapshots);
+
+		for (int s = 0; s < snapshots.values_num; s++)
+		{
+			const nb_snapshot_t	*snapshot = (const nb_snapshot_t *)snapshots.values[s];
+
+			for (int r = 0; r < snapshot->rows.values_num; r++)
+			{
+				const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
+				char		*mac;
+
+				if (nb_empty(row, "mac"))
+					continue;
+
+				mac = zbx_strdup(NULL, nb_s(row, "mac"));
+				zbx_strlower(mac);
+
+				if (0 != nb_looks_like_mac(mac) && 0 == zbx_topology_normalize_is_placeholder_mac(mac))
+					zbx_jv_set(zbx_jv_obj_at(map, mac), hostid, zbx_jv_bool(1));
+
+				zbx_free(mac);
+			}
+		}
+		nb_free_snapshots(&snapshots);
+	}
+
+	zbx_jv_free(run->port_macs);
+	run->port_macs = map;
+}
+
+
 /*
  * IngestObserve::reporterNeighbors: pass B for one reporter and one group.
  * group (2.56): 0 = the claims with a chassis; 1 = the claims without a chassis that join a Device by the reporter's
@@ -1070,7 +1119,8 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 	int			ret = FAIL, seq = 0;
 	zbx_uint64_t		hostid = reporter->hostid;
 
-	ZBX_UNUSED(model);
+	if (NULL == run->port_macs)
+		nb_build_port_macs(run, model);
 
 	zbx_vector_ptr_create(&sorted);
 	unresolved_seen = zbx_jv_obj();
@@ -1494,6 +1544,28 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			/* 2.65 (6.7.7): on a limited port the call only looks for a Device */
 			if (0 != item->is_limited)
 				zbx_jv_set(incoming, "no_create", zbx_jv_bool(1));
+			if (NULL != row_chassis_key)
+			{
+				zbx_uint64_t	port_mac_device = zbx_topology_identify_port_mac_device(run, row_chassis_key,
+							hostid, &failed);
+
+				if (0 != failed)
+				{
+					zbx_jv_free(incoming);
+					goto row_fail;
+				}
+				if (0 != port_mac_device)
+				{
+					/* 6.7.1 row 1 (2.169, D99): the chassis is a port MAC of one other reporter; the claim finds
+					   that reporter's Device, the MAC is neither a key nor an attribute of it (R-26) */
+					zbx_jv_del(incoming, "chassis_key");
+					zbx_jv_del(incoming, "chassis_raw");
+					zbx_jv_del(incoming, "chassis_id");
+					zbx_jv_del(incoming, "chassis_text");
+					zbx_jv_del(incoming, "mac");
+					zbx_jv_set(incoming, "found_device_id", zbx_jv_int((zbx_int64_t)port_mac_device));
+				}
+			}
 			remote_device_id = zbx_topology_identify_device(run, incoming, local_port_id, item->clock, 0,
 					NULL, 0, &no_create_hit, &failed);
 			if (0 != failed)

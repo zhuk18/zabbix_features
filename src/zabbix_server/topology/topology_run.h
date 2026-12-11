@@ -59,6 +59,7 @@ typedef struct
 	zbx_jv_t	*pass_b_done;		/* claim key => part (int) */
 	zbx_jv_t	*reporter_by_address;	/* segment => address => { hostid => true } */
 	zbx_jv_t	*reporter_device_of;	/* hostid => Device id */
+	zbx_jv_t	*port_macs;		/* MAC (normal form) => { hostid => true }: the port MACs of the reporters (6.7.1 row 1, 2.169); NULL until built */
 	zbx_jv_t	*link_candidates;	/* array of candidate objects (every PHP key of a candidate, see IngestObserve) */
 	zbx_jv_t	*neighbor_snapshots;	/* itemid => {itemid, clock, hostid} */
 	zbx_jv_t	*failed_hosts;		/* hostid => true */
@@ -210,6 +211,7 @@ int		zbx_topology_decisions_join_scope(zbx_topology_run_t *run, zbx_uint64_t dev
 void		zbx_topology_decisions_note_kept_name(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t hostid,
 		zbx_uint64_t local_port_id, const char *name);
 /* aliasKeys: the other keys of the merge class of `key` (empty when none) */
+int		zbx_topology_decisions_names_key(zbx_topology_run_t *run, const char *key);
 void		zbx_topology_decisions_alias_keys(zbx_topology_run_t *run, const char *key, zbx_vector_str_t *out);
 void		zbx_topology_decisions_note_ambiguous(zbx_topology_run_t *run, const char *key,
 		const zbx_vector_uint64_t *device_ids);
@@ -237,6 +239,9 @@ void		zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector
  * `incoming` / `claim` / `identity` are the PHP arrays as objects. */
 /* IngestIdentify::device. Returns the Device id, 0 when PHP returns null OR for `no_create` (see *no_create_hit), and
  * sets *failed = 1 when a statement failed. */
+/* IngestIdentify::portMacDevice (6.7.1 row 1, 2.169): the Device of the one other reporter whose port MACs hold the key, else 0; *failed = 1 when a statement failed */
+zbx_uint64_t	zbx_topology_identify_port_mac_device(zbx_topology_run_t *run, const char *key, zbx_uint64_t own_hostid,
+		int *failed);
 zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_t *incoming, zbx_uint64_t local_port_id,
 		int seen_at, int for_reporter, const zbx_vector_uint64_t *exclude, int force_new, int *no_create_hit,
 		int *failed);

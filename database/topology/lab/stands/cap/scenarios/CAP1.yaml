@@ -1,0 +1,15 @@
+id: CAP1
+title: Two MikroTik cAP ac that advertise the MAC of the sending port as their chassis (D99, model 2.169 row 1, corpus F23)
+base: lab-cap.yaml
+# Before task 191 (D99): each claim made a Device "Not a Zabbix host" next to the host's Device. After: the claims find the hosts' Devices and the link cap-9D:ether2 - cap-7A:ether1 is active.
+# The link is not asserted by its ends: the server's own run can take the first snapshot of one host alone and make a Device for the claim (the upgrade case: a Device without a host,
+# which later runs leave without an observation, D99 item 4), so the name lab-cap-9D can name two Devices; the observations name the Device that each claim resolved to.
+settings: {freshness_seconds: null, transport: null, sources: null}
+steps:
+  - id: 0
+    note: the two walks as captured
+    assert:
+      - observation: {reporter: lab-cap-9D, port: ether2, remote: lab-cap-7A}
+        outcome: applied
+      - observation: {reporter: lab-cap-7A, port: ether1, remote: lab-cap-9D}
+        outcome: applied
