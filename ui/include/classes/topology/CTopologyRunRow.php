@@ -205,15 +205,17 @@ class CTopologyRunRow {
 	public static function guard(callable $action) {
 		global $DB;
 
+		// D103 item 8: a transaction that is already open can not be fenced: the statements that it has run are not covered by a check that comes after them, and the write of the fence (a transaction of its
+		// own) can not commit inside it. So the action does not run (checked before the lease is taken); no caller opens a transaction before guard().
+		if (($DB['TRANSACTIONS'] ?? 0) != 0) {
+			throw new Exception('A topology action must not run inside an open database transaction.');
+		}
+
 		if (!self::lock()) {
 			throw new Exception(TOPOLOGY_BUSY_MESSAGE);
 		}
 		try {
 			// D101: the action runs in a transaction of its own that starts with the check of the fence (an API call has its own: CTopologyApiService::withRunLock)
-			if (($DB['TRANSACTIONS'] ?? 0) != 0) {
-				return $action();
-			}
-
 			DBstart();
 
 			if (!self::fenceHolds((string) self::$held)) {
