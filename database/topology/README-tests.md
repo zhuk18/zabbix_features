@@ -40,6 +40,11 @@ Not in `run_php_tests.sh`: the corpus stand needs the office stand down and ends
   local port and identity rules of ingest, and before a release of the specs; a night run. Only the differences from the baseline are printed; a difference is read, and the baseline is updated with the changes that
   the task makes on purpose (the report lists them).
 
+### Lab checks of the C run that are not in `run_php_tests.sh` (they need the live server)
+
+- `lab/c_fence_check.py` (tasks 192, 194; D101, D103): the fence of the C run. Needs a server built with `-DZBX_TOPOLOGY_MANAGER_DEBUG` (the recipe is in its header); put the normal build back after it.
+- `lab/c_ipv6_check.py` (task 195; D103 item 18): the C run reads IPv6 addresses in every build. Four corpus walks through `c_corpus_compare.py`, PHP = C. `ZBX_TOKEN`, `CF_SERVER_CONF`; empties the `topo_*` tables, so R1 `--reset` afterwards.
+
 ### Times of the full run 502 (2026-11-24, start 12:38:26, 94 passed, 1680 s; code of task 118)
 
 R1 `--reset` before the run: about 5 minutes (restore.sh: `labsim down`, `run R1 --reset`, `up R1`; 12:32 to 12:37:26).
