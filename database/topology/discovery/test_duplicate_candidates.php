@@ -482,7 +482,35 @@ snapshot($pdo, 2001, 102, 1, CLOCK + 100, [['if_index' => 1, 'name' => 'Gi0/1', 
 run_ingest($dsn, $user, $password);
 $S = (int) device_id($pdo, $X);
 check(json_same(candidates($pdo, $S), [['device_id' => null, 'reason' => 'reporter_chassis_change', 'key' => 'chassis_id', 'value' => $Y]]), 'the candidate on S has no Device C');
-CTopologyPrototype::acceptChassis((string) $S, 'Admin');
+// task 194 (D103 item 10): an action of several statements under guard() is one transaction. The failure is made in the database: a trigger raises an error on the second statement
+// (the update of topo_identity_keys, after the update of the Device's attrs); nothing of the action stays.
+$before = [json_encode(dev_attrs($pdo, $S)), json_encode(keys_of($pdo, $S))];
+$pdo->exec("CREATE TRIGGER topo_t_fail_keys BEFORE UPDATE ON topo_identity_keys FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test: the second statement fails'");
+$failed = false;
+try {
+	CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptChassis((string) $S, 'Admin'));
+}
+catch (Throwable $e) {
+	$failed = true;
+}
+$pdo->exec('DROP TRIGGER topo_t_fail_keys');
+check($failed && [json_encode(dev_attrs($pdo, $S)), json_encode(keys_of($pdo, $S))] === $before, 'accept-chassis that fails on its second statement writes nothing: the attrs of the Device and the keys are as before');
+check(CTopologyRunRow::owner() === null && scalar($pdo, 'SELECT owner FROM topo_run WHERE id = 1') === '', 'and the run lock is free after the failed action');
+// task 194 part 2 (D103 item 8): guard() does not run an action inside an open transaction (it can not be fenced)
+$ran = false;
+DBstart();
+$refused = false;
+try {
+	CTopologyRunRow::guard(function () use (&$ran) {
+		$ran = true;
+	});
+}
+catch (Throwable $e) {
+	$refused = str_contains($e->getMessage(), 'open database transaction');
+}
+DBend(false);
+check($refused && !$ran, 'guard() in an open transaction: the action does not run, the call fails with the reason');
+CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptChassis((string) $S, 'Admin'));
 $k = dev_attrs($pdo, $S);
 check($k['chassis_id'] === $Y && $k['replaced_chassis'] === [$X], 'S has chassis Y, replaced_chassis [X]');
 check(keys_of($pdo, $S)['chassis:mac:'.$X] === 1 && keys_of($pdo, $S)['chassis:mac:'.$Y] === 0, 'keys: accept new chassis marks the old chassis key replaced and adds the new one');

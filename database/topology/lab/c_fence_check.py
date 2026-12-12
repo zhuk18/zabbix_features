@@ -14,7 +14,7 @@ The checks (each fails before parts 2 and 3 of task 192):
   1. a run whose token is not in the fence writes nothing and stops at its next step (the row is changed by a second connection between two steps)
   2. a takeover: owner A holds an open step transaction (the fence row locked); the run takes the lease and its fence write waits until A commits; nothing is written before; the run completes;
      A's next step fails the check
-  3. the fence write times out while A's transaction stays open: the run frees the lease and does not start; the request is back; the next poll takes it and the run completes
+  3. the fence write times out while A's transaction stays open: the run frees the lease and does not start; the run row is as it was (task 194, D103 item 7) and the request is back; the next poll takes it and the run completes
 Never writes a token or a password anywhere."""
 import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -60,8 +60,9 @@ def one(sql, conn=None):
 
 
 def run_row():
-    r = one("SELECT status,owner,error,requested_at,requested_reason,requested_by FROM topo_run WHERE id=1")
-    return dict(zip(('status', 'owner', 'error', 'requested_at', 'requested_reason', 'requested_by'), r))
+    names = ('status', 'owner', 'error', 'requested_at', 'requested_reason', 'requested_by', 'started_at', 'finished_at', 'started_by', 'started_reason', 'run_id', 'summary', 'heartbeat')
+    r = one("SELECT %s FROM topo_run WHERE id=1" % ','.join(names))
+    return dict(zip(names, r))
 
 
 def fence():
@@ -199,12 +200,19 @@ try:
     cura.fetchall()
     before = fp()
     mark = log_size()
+    # task 194 (D103 item 7): the row of the run that finished before (scenario 2: done, with its summary) must come back as it was
+    row_before = run_row()
+    check(row_before['status'] == 'done' and row_before['summary'], 'the row before the take is a finished run with its summary', row_before)
     request()
-    check(until(lambda: run_row()['status'] == 'interrupted', 60, 0.1), 'after the wait (6 s) the run did not start: status `interrupted`', run_row())
+    check(until(lambda: 'could not write the fence' in log_since(mark), 60, 0.1), 'after the wait (6 s) the run did not start (the log says so)')
+    check(until(lambda: run_row()['owner'] == '' and int(run_row()['requested_at']) > 0, 10, 0.1), 'the lease is free and the request is back', run_row())
     r = run_row()
-    check(r['owner'] == '' and 'did not start' in (r['error'] or '') and int(r['requested_at']) > 0 and r['requested_reason'] == 'user', 'the lease is free, the text says why, the request is back with its reason', r)
+    columns = ('status', 'started_at', 'finished_at', 'started_by', 'started_reason', 'run_id', 'error', 'summary', 'heartbeat')
+    check(all(r[c] == row_before[c] for c in columns), 'every column of the last run is as before the take (status, start, end, started_by, started_reason, run_id, error, summary): no `interrupted`, no new text',
+          {c: (row_before[c], r[c]) for c in columns if r[c] != row_before[c]})
+    check(r['requested_reason'] == 'user', 'the request is back with its reason', r)
     api = cf.api.call('topologyrun.get', {'output': 'extend'})
-    check(api['status'] == '1', 'topologyrun.get: status 1 (requested): the request that came back waits; the row itself says interrupted', api['status'])
+    check(api['status'] == '1', 'topologyrun.get: status 1 (requested): the request that came back waits', api['status'])
     after = fp()
     d = [e for t in ('nodes', 'keys', 'edges', 'observations', 'run_input') for e in cf.diff(before[t], after[t], t)]
     check(fence() == 'A:2:y' and not d, 'the fence is still A\'s and nothing was written to the model', [fence(), d[:3]])

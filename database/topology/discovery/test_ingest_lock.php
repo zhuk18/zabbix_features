@@ -296,7 +296,10 @@ IngestDb::$on_fence_lost = null;
 $reset();
 $pdo->exec("UPDATE topo_run_mark SET owner = 'A:2:y'");
 $requested = time() - 60;
-$pdo->exec("UPDATE topo_run SET requested_at = {$requested}, requested_by = 'Admin', requested_reason = 'user' WHERE id = 1");
+// task 194 (D103 item 7): the row of a finished run with its result; the failed take must leave every one of these columns as it is
+$pdo->exec("UPDATE topo_run SET status = 'error', started_at = 1000, finished_at = 1050, started_by = 'Zabbix server', started_reason = 'timer', run_id = 'old-run-id', error = 'the old error', summary = '{\"devices\":7}',
+	requested_at = {$requested}, requested_by = 'Admin', requested_reason = 'user' WHERE id = 1");
+$row_before = $row();
 $a2 = IngestDb::connect($settings, false);
 $a2->fenceOwner('A:2:y');
 $a2->beginTransaction();
@@ -306,8 +309,12 @@ $run = finish(start($dsn, $user, $password, $base.'-f3', ['TOPOLOGY_FENCE_WAIT' 
 $waited = microtime(true) - $t;
 $r = $row();
 check($run['code'] === 0 && str_contains($run['out'], 'The run did not start') && $waited >= 1.9 && $waited < 15, sprintf('the fence write times out after the wait (%.1f s): the run says it did not start (exit 0 for --if-requested)', $waited), $run);
-check($r['owner'] === '' && $r['status'] === 'interrupted' && str_contains((string) $r['error'], 'did not start') && (int) $r['requested_at'] === $requested && $r['requested_by'] === 'Admin' && $r['requested_reason'] === 'user',
-	'the run row: the lease is free, status `interrupted` with the reason, the request is back with its time, user and reason', $r);
+$same = true;
+foreach (['status', 'started_at', 'finished_at', 'started_by', 'started_reason', 'run_id', 'error', 'summary', 'requested_at', 'requested_by', 'requested_reason', 'crash_mark', 'automatic_runs_stopped'] as $column) {
+	$same = $same && $r[$column] === $row_before[$column];
+}
+check($r['owner'] === '' && (int) $r['heartbeat'] === 0 && $same && $r['status'] === 'error' && $r['summary'] === '{"devices":7}',
+	'the run row: the lease is free and every column of the last run (status, start, end, started_by, started_reason, run_id, error, summary) and the request are as before the take (no `interrupted`, no new error)', [$r, $row_before]);
 check($fence() === 'A:2:y' && $model_hash() === $model_before, 'the fence is still A\'s and nothing was written to the model');
 $a2->rollBack();
 $run = finish(start($dsn, $user, $password, $base.'-f4', [], ['--if-requested']));
