@@ -860,7 +860,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	zbx_vector_uint64_t	mac_chassis, has_chassis_key, ids_tmp;
 	zbx_hashset_t		users;
 	zbx_int64_t		unrecorded = 0;
-	int			ret = FAIL;
+	int			ret = FAIL, list_txn = 0;
 
 	*pairs_after = 0;
 	*pairs_new = 0;
@@ -1431,12 +1431,30 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 		zbx_free(want);
 	}
 
+	/* D101: the batches are one transaction that starts with the check of the fence (they were statements of their own, outside any transaction) */
+	if (0 < list_ids.values_num)
+	{
+		if (SUCCEED != zbx_topology_begin(run))
+			goto out;
+		list_txn = 1;
+	}
+
 	for (int offset = 0; offset < list_ids.values_num; offset += 500)
 	{
 		CLOSE_TICK(run);
 		if (SUCCEED != close_write_lists(run, &list_ids, &list_texts, offset,
 				offset + 500 < list_ids.values_num ? offset + 500 : list_ids.values_num))
 			goto out;
+	}
+
+	if (0 != list_txn)
+	{
+		list_txn = 0;
+		if (SUCCEED != zbx_dbconn_commit(run->db))
+		{
+			zbx_dbconn_rollback(run->db);
+			goto out;
+		}
 	}
 
 	*pairs_after = after.order.values_num;
@@ -1447,6 +1465,8 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	}
 	ret = SUCCEED;
 out:
+	if (0 != list_txn)
+		zbx_dbconn_rollback(run->db);
 	{
 		zbx_hashset_iter_t	iter;
 		close_dsegs_t		*ds;

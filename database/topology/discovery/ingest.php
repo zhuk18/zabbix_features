@@ -1365,6 +1365,9 @@ if (!$zabbix_host_filter) {
 		}
 		$list_writes[$id] = json_encode($attrs, JSON_THROW_ON_ERROR);
 	}
+	// D101: the batches are one transaction that starts with the check of the fence (they were statements of their own, outside any transaction)
+	$list_writes && $pdo->beginTransaction();
+	try {
 	foreach (array_chunk($list_writes, 500, true) as $batch) {
 		ingest_tick('closing: duplicate candidates');
 		$cases = '';
@@ -1376,6 +1379,12 @@ if (!$zabbix_host_filter) {
 		}
 		$pdo->prepare('UPDATE topo_nodes SET attrs = CASE id'.$cases.' END WHERE id IN ('.implode(',', array_map('intval', array_keys($batch))).')')->execute($parameters);
 		$run->data->invalidate();      // task 154
+	}
+	$pdo->inTransaction() && $pdo->commit();
+	}
+	catch (Throwable $exception) {
+		$pdo->inTransaction() && $pdo->rollBack();
+		throw $exception;
 	}
 }
 
