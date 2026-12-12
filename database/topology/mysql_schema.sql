@@ -146,9 +146,12 @@ INSERT IGNORE INTO topo_run (id) VALUES (1);
 
 -- topo_run_mark: the crash mark of the run that the C topology manager (server/012) keeps while it works (topology-12 §7.1). One row (id 1). The manager writes the mark of the next step in the transaction
 -- that commits a step, so the mark is not in `topo_run`: a work transaction must not lock the run row, which the heartbeat is written to. After a crash is detected the mark goes into `topo_run.crash_mark`.
+-- `owner` is the fence (topology-10 §2 "Run lock", topology-12 §7.1 item 1, D101): the token of the run or the action that holds the lease. A run or an action writes its token here (a short transaction of its own)
+-- right after it takes the lease, and every transaction that writes the model starts with `SELECT owner FROM topo_run_mark WHERE id=1 FOR UPDATE` and stops when the value is not its token.
 CREATE TABLE IF NOT EXISTS topo_run_mark (
 	id TINYINT UNSIGNED NOT NULL,
 	crash_mark LONGTEXT NULL,
+	owner VARCHAR(190) NOT NULL DEFAULT '',
 	PRIMARY KEY (id)
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO topo_run_mark (id) VALUES (1);
