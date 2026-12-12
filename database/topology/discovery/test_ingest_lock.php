@@ -213,4 +213,113 @@ $output = stream_get_contents($wpipes[1]).stream_get_contents($wpipes[2]);
 proc_close($wp);
 check(str_contains($output, 'worker: started') && str_contains($output, 'worker: stopped') && substr_count($output, 'starting a run') === 3, 'the log of the worker: started, three runs, stopped', $output);
 
+echo "\n=== task 192 (D101): the fence, topo_run_mark.owner ===\n";
+$model_tables = ['topo_nodes', 'topo_edges', 'topo_observations', 'topo_identity_keys', 'topo_decision'];
+$model_hash = static function () use ($pdo, $model_tables): string {
+	$all = [];
+	foreach ($model_tables as $table) {
+		$all[$table] = $pdo->query("SELECT * FROM {$table} ORDER BY 1")->fetchAll(PDO::FETCH_ASSOC);
+	}
+
+	return md5(json_encode($all));
+};
+$fence = static fn (): string => (string) $pdo->query('SELECT owner FROM topo_run_mark WHERE id = 1')->fetchColumn();
+$fence_wait = static function (string $what, callable $condition, float $seconds) {
+	$end = microtime(true) + $seconds;
+	while (microtime(true) < $end && !$condition()) {
+		usleep(50000);
+	}
+
+	return $condition();
+};
+$pdo->exec('INSERT IGNORE INTO topo_run_mark (id) VALUES (1)');
+
+// a normal run: its token is in the fence, the run ends done, the fence stays (releasing the lease leaves it)
+$reset();
+$pdo->exec("UPDATE topo_run_mark SET owner = ''");
+$model_before = $model_hash();
+$run = finish(start($dsn, $user, $password, $base.'-f0'));
+$r = $row();
+check(in_array($run['code'], [0, 3], true) && $r['status'] === 'done' && $r['owner'] === '', 'a normal run: done, the lease is free', [$run, $r]);
+check($fence() !== '' && str_ends_with($fence(), ':'.$r['run_id']), 'the fence holds the token of that run (host:pid:run id); releasing the lease leaves it', [$fence(), $r['run_id']]);
+
+// a run whose token is not in the fence writes nothing and stops at its next step (the row is changed by a second connection between two steps)
+$reset();
+$pause = $base.'-pause-1';
+@unlink($pause.'.waiting');
+@unlink($pause.'.go');
+$proc = start($dsn, $user, $password, $base.'-f1', [], ['--pause-before-pass-b', $pause]);
+check($fence_wait('paused', static fn () => is_file($pause.'.waiting'), 30), 'the run reaches the pause before pass B (pass A is committed)');
+$pdo->exec("UPDATE topo_run_mark SET owner = 'intruder:1:x' WHERE id = 1");
+$model_before = $model_hash();
+touch($pause.'.go');
+$run = finish($proc);
+check($run['code'] === 1 && str_contains($run['out'], 'Lost the run lock at the fence'), 'the next step finds another token: the run stops with exit 1 and one line "Lost the run lock at the fence"', $run);
+check($model_hash() === $model_before, 'the run wrote nothing to the model after the fence changed');
+check($fence() === 'intruder:1:x' && !str_contains($run['out'], 'Done') && $row()['status'] === 'running', 'the fence is as the second connection set it; the run wrote no final status (as a lost lock at a tick)', $row());
+
+// a takeover: owner A holds an open step transaction (the fence row locked); B takes the lease, its fence write waits until A commits; A's next step fails the check; B completes
+$reset();
+$pdo->exec("UPDATE topo_run_mark SET owner = 'A:1:x'");
+require_once __DIR__.'/ingest/IngestProfile.php';
+IngestDb::load(__DIR__.'/../../../ui');
+$settings = IngestDb::settings(__DIR__.'/../../../ui/conf/zabbix.conf.php', IngestDb::overrideFrom($dsn, $user, $password));
+$a = IngestDb::connect($settings, false);
+$a->fenceOwner('A:1:x');
+$lost = 0;
+IngestDb::$on_fence_lost = static function () use (&$lost): void {
+	$lost++;
+};
+check($a->beginTransaction() === true && $lost === 0, 'A starts a step: the fence is its own, the row is locked until the end of the step');
+$model_before = $model_hash();
+$proc = start($dsn, $user, $password, $base.'-f2', ['TOPOLOGY_FENCE_WAIT' => '30']);
+check($fence_wait('B takes the lease', static fn () => $row()['owner'] !== '' && $row()['status'] === 'running', 20), 'B takes the lease while A is in its step', $row());
+sleep(2);
+$st = proc_get_status($proc[0]);
+check($st['running'] && $fence() === 'A:1:x' && $model_hash() === $model_before, 'B waits: the fence is still A\'s, B wrote nothing to the model (its fence write waits for A\'s step)', [$st['running'], $fence()]);
+$a->commit();
+$run = finish($proc);
+$r = $row();
+check(in_array($run['code'], [0, 3], true) && $r['status'] === 'done' && $r['owner'] === '' && str_ends_with($fence(), ':'.$r['run_id']), 'A commits: B\'s fence write goes through, B completes (done) and the fence is B\'s', [$run['code'], $r, $fence()]);
+$model_before = $model_hash();
+$threw = false;
+try {
+	$a->beginTransaction();
+}
+catch (Throwable $exception) {
+	$threw = str_contains($exception->getMessage(), 'fence');
+}
+check($threw && $lost === 1 && !$a->inTransaction() && $model_hash() === $model_before, 'A\'s next step fails the check: rolled back, nothing written, A is told that the lock is lost', [$lost, $threw]);
+IngestDb::$on_fence_lost = null;
+
+// B's fence write times out while A's transaction stays open: B frees the lease, does not start, the request is back
+$reset();
+$pdo->exec("UPDATE topo_run_mark SET owner = 'A:2:y'");
+$requested = time() - 60;
+$pdo->exec("UPDATE topo_run SET requested_at = {$requested}, requested_by = 'Admin', requested_reason = 'user' WHERE id = 1");
+$a2 = IngestDb::connect($settings, false);
+$a2->fenceOwner('A:2:y');
+$a2->beginTransaction();
+$model_before = $model_hash();
+$t = microtime(true);
+$run = finish(start($dsn, $user, $password, $base.'-f3', ['TOPOLOGY_FENCE_WAIT' => '2'], ['--if-requested']));
+$waited = microtime(true) - $t;
+$r = $row();
+check($run['code'] === 0 && str_contains($run['out'], 'The run did not start') && $waited >= 1.9 && $waited < 15, sprintf('the fence write times out after the wait (%.1f s): the run says it did not start (exit 0 for --if-requested)', $waited), $run);
+check($r['owner'] === '' && $r['status'] === 'interrupted' && str_contains((string) $r['error'], 'did not start') && (int) $r['requested_at'] === $requested && $r['requested_by'] === 'Admin' && $r['requested_reason'] === 'user',
+	'the run row: the lease is free, status `interrupted` with the reason, the request is back with its time, user and reason', $r);
+check($fence() === 'A:2:y' && $model_hash() === $model_before, 'the fence is still A\'s and nothing was written to the model');
+$a2->rollBack();
+$run = finish(start($dsn, $user, $password, $base.'-f4', [], ['--if-requested']));
+check(in_array($run['code'], [0, 3], true) && $row()['status'] === 'done' && (int) $row()['requested_at'] === 0 && $row()['started_by'] === 'Admin', 'the next start takes the request that came back and the run completes (done, started by the user)', [$run['code'], $row()]);
+// a partial run that cannot write the fence only frees the lease (it took no request)
+$pdo->exec("UPDATE topo_run_mark SET owner = 'A:3:z'");
+$a2->fenceOwner('A:3:z');
+$a2->beginTransaction();
+$pdo->exec('UPDATE topo_run SET requested_at = '.time().", requested_by = '', requested_reason = 'data', status = 'done' WHERE id = 1");
+$run = finish(start($dsn, $user, $password, $base.'-f5', ['TOPOLOGY_FENCE_WAIT' => '2'], ['--zabbix-host', 'no-such-host']));
+$a2->rollBack();
+check($run['code'] === 1 && $row()['owner'] === '' && $row()['status'] === 'done' && (int) $row()['requested_at'] > 0 && $row()['requested_reason'] === 'data', 'a partial run that cannot write the fence frees the lease and leaves the row (status, request) as it was', $row());
+$pdo->exec("UPDATE topo_run_mark SET owner = ''");
+
 echo "\nAll ingest lock tests passed.\n";

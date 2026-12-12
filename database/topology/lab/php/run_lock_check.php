@@ -221,6 +221,87 @@ check(row()['owner'] === $owner, 'release() of another owner frees nothing');
 $executor->release($owner);
 check(row()['owner'] === '', 'release() of the owner frees the lock');
 
+echo "\n=== task 192 (D101): the fence of an action, topo_run_mark.owner ===\n";
+$second = static function (): mysqli {
+	global $DB;
+	$link = new mysqli($DB['SERVER'], $DB['USER'], $DB['PASSWORD'], $DB['DATABASE'], (int) $DB['PORT']);
+	$link->set_charset('utf8mb4');
+
+	return $link;
+};
+$fence_saved = (string) DBfetch(DBselect('SELECT owner FROM topo_run_mark WHERE id=1'), false)['owner'];
+DBexecute("UPDATE topo_run SET owner = '', heartbeat = 0 WHERE id = 1");
+
+// a normal action: its token is in the fence before its transaction starts; the transaction holds the fence row; the action runs
+$seen = [];
+$result = CTopologyLockProbe::probe(static function () use (&$seen) {
+	$seen = ['fence' => DBfetch(DBselect('SELECT owner FROM topo_run_mark WHERE id=1'), false)['owner'], 'lock' => row()['owner']];
+
+	return 'done';
+});
+check($result === 'done' && $seen['lock'] !== '' && $seen['fence'] === $seen['lock'], 'a normal action: the token of the lock is in the fence when the action runs, the action runs, the result is returned', $seen);
+check(row()['owner'] === '' && DBfetch(DBselect('SELECT owner FROM topo_run_mark WHERE id=1'), false)['owner'] === $seen['lock'], 'the lock is released, the fence is left as it is');
+
+// an action whose token is replaced between the lock and its transaction: fails as busy, writes nothing
+class CTopologyFenceSwapExecutor extends CTopologyCliExecutor {
+	public $link;
+
+	public function lock(): string {
+		$owner = parent::lock();
+		$this->link->query("UPDATE topo_run_mark SET owner = 'intruder:1:x' WHERE id = 1");      // another run took the lease in between
+
+		return $owner;
+	}
+}
+
+$swap = new CTopologyFenceSwapExecutor();
+$swap->link = $second();
+CTopologyApiService::setExecutor($swap);
+$ran = false;
+$error = null;
+$code = null;
+
+try {
+	CTopologyLockProbe::probe(static function () use (&$ran) {
+		$ran = true;
+		DBexecute("UPDATE topo_run SET error = 'written by the action' WHERE id = 1");
+	});
+}
+catch (APIException $e) {
+	$error = $e->getMessage();
+	$code = $e->getCode();
+}
+
+CTopologyApiService::setExecutor(null);
+check($error === $busy && $code === ZBX_API_ERROR_PARAMETERS && $ran === false, 'the token was replaced between the lock and the transaction: the action fails with the text of a busy lock (ZBX_API_ERROR_PARAMETERS) and does not run', [$error, $code, $ran]);
+check(row()['owner'] === '' && DBfetch(DBselect('SELECT error FROM topo_run WHERE id=1'), false)['error'] !== 'written by the action', 'nothing was written and the lock is released');
+$swap->link->close();
+
+// the fence write of an action times out (a step of the old owner is open): the action waits TOPOLOGY_ACTION_WAIT, fails as busy, frees the lease
+$holder = $second();
+$holder->query("UPDATE topo_run_mark SET owner = 'A:9:z' WHERE id = 1");
+$holder->begin_transaction();
+$holder->query('SELECT owner FROM topo_run_mark WHERE id = 1 FOR UPDATE');
+$ran = false;
+$error = null;
+$t = microtime(true);
+
+try {
+	CTopologyLockProbe::probe(static function () use (&$ran) {
+		$ran = true;
+	});
+}
+catch (APIException $e) {
+	$error = $e->getMessage();
+}
+
+$waited = microtime(true) - $t;
+$holder->rollback();
+check($error === $busy && $ran === false && $waited >= 4.9 && $waited < 9, sprintf('the old owner\'s step is open: the fence write waits %.1f s, the action fails with the text of a busy lock and does not run', $waited), [$error, $ran]);
+check(row()['owner'] === '' && DBfetch(DBselect('SELECT owner FROM topo_run_mark WHERE id=1'), false)['owner'] === 'A:9:z', 'the lease is free, the fence is still the old owner\'s');
+$holder->close();
+DBexecute('UPDATE topo_run_mark SET owner='.zbx_dbstr($fence_saved).' WHERE id=1');
+
 // the run row as it was
 DBexecute("UPDATE topo_run SET owner = '', heartbeat = 0, requested_at = 0, requested_by = '', requested_reason = '' WHERE id = 1");
 echo "\n".($failed ? "{$failed} of {$checks} check(s) FAILED" : "ALL OK ({$checks} checks)")."\n";
