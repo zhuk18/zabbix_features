@@ -309,7 +309,7 @@ $lock_at = microtime(true);
 // api_stage4b_check saw the start of the audit record one second after the start of topologyrun.get)
 $run_started_at = time();
 $run_started_reason = '';      // set below, from the run row, when this run took a request
-$request_before = $zabbix_host_filter ? null : TopologyRunRow::fetch($lock_pdo);      // what a request that this run takes looked like, for the run that cannot write the fence (D101)
+$request_before = $zabbix_host_filter ? null : TopologyRunRow::fetch($lock_pdo);      // the run row as it was before the take (the request and the result of the last run), put back by a run that cannot write the fence (D101, D103 item 7)
 $lock_taken = TopologyRunRow::lock($lock_pdo, $owner_token, $run_started_at, $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
 if ($lock_taken && !$zabbix_host_filter) {
 	$run_started_reason = (string) (TopologyRunRow::fetch($lock_pdo)['started_reason'] ?? '');      // the lock copied the reason of the request that it took (2.146)
@@ -336,7 +336,7 @@ $last_heartbeat = time();
 // that is still open. When it times out the run frees the lease and does not start: the request is back, the next start tries again.
 if (!TopologyRunRow::fence($lock_pdo, $owner_token, (int) (getenv('TOPOLOGY_FENCE_WAIT') ?: TOPOLOGY_FENCE_WAIT))) {
 	$message = 'The run did not start: a step of the previous run is still open (the write of the fence timed out). The lease is freed; the next run tries again.';
-	$zabbix_host_filter ? TopologyRunRow::release($lock_pdo, $owner_token) : TopologyRunRow::unstart($lock_pdo, $owner_token, $request_before, time(), $message);
+	$zabbix_host_filter ? TopologyRunRow::release($lock_pdo, $owner_token) : TopologyRunRow::unstart($lock_pdo, $owner_token, $request_before);
 	$run_owner = null;
 	echo $message."\n";
 	exit(isset($options['if-requested']) ? 0 : 1);

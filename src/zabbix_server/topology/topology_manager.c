@@ -444,8 +444,21 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
    same statement clears the crash mark of the run before (topology_manager_take_request did that in a statement of its own). */
 #define ZBX_TOPOLOGY_MANAGER_FENCE_WAIT	20
 
+/* the `set` fragment that puts the columns of the run row that the take wrote back as they were (D103 item 7); NULL values stay NULL */
+static char	*topology_manager_sql_text(zbx_dbconn_t *db, const char *name, const char *value)
+{
+	char	*esc, *out;
+
+	if (NULL == value)
+		return zbx_dsprintf(NULL, "%s=null", name);
+	esc = zbx_dbconn_dyn_escape_string(db, value);
+	out = zbx_dsprintf(NULL, "%s='%s'", name, esc);
+	zbx_free(esc);
+	return out;
+}
+
 static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
-		const char *reason, const char *by, const char *error, int clear_mark);
+		const char *reason, const char *by, const char *error, int clear_mark, const char *row_sql);
 
 static int	topology_manager_fence_take(zbx_dbconn_t *db, const char *owner)
 {
@@ -477,11 +490,12 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	char		*reason_esc, *by_esc, *owner_esc;
+	char		*reason_esc, *by_esc, *owner_esc, *row_sql = NULL, *part[9];
 	int		now = (int)time(NULL), ret = FAIL;
 
 	result = zbx_dbconn_select(db, "select requested_at,requested_reason,requested_by,finished_at"
-			",automatic_runs_stopped,owner,heartbeat from topo_run where id=1");
+			",automatic_runs_stopped,owner,heartbeat,status,started_at,started_by,started_reason,run_id,error"
+			",summary,crash_mark from topo_run where id=1");
 	if (NULL == result)
 		return FAIL;
 	if (NULL == (row = zbx_db_fetch(result)))
@@ -501,6 +515,20 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 		zbx_db_free_result(result);
 		return SUCCEED;
 	}
+	/* the run row as it is before the take: a take that cannot write the fence puts it back (D103 item 7) */
+	part[0] = topology_manager_sql_text(db, "status", row[7]);
+	part[1] = zbx_dsprintf(NULL, "started_at=%d", atoi(row[8]));
+	part[2] = zbx_dsprintf(NULL, "finished_at=%d", atoi(row[3]));
+	part[3] = topology_manager_sql_text(db, "started_by", row[9]);
+	part[4] = topology_manager_sql_text(db, "started_reason", row[10]);
+	part[5] = topology_manager_sql_text(db, "run_id", row[11]);
+	part[6] = topology_manager_sql_text(db, "error", row[12]);
+	part[7] = topology_manager_sql_text(db, "summary", row[13]);
+	part[8] = topology_manager_sql_text(db, "crash_mark", row[14]);
+	row_sql = zbx_dsprintf(NULL, "%s,%s,%s,%s,%s,%s,%s,%s,%s", part[0], part[1], part[2], part[3], part[4],
+			part[5], part[6], part[7], part[8]);
+	for (int i = 0; i < 9; i++)
+		zbx_free(part[i]);
 	zbx_db_free_result(result);
 
 	reason_esc = zbx_dbconn_dyn_escape_string(db, *request_reason);
@@ -521,34 +549,45 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	zbx_free(owner_esc);
 
 	if (ZBX_DB_OK > ret)
+	{
+		zbx_free(row_sql);
 		return FAIL;
+	}
 
 	if (SUCCEED != topology_manager_row_owned(db, owner))
+	{
+		zbx_free(row_sql);
 		return 1;
+	}
 	if (SUCCEED != topology_manager_fence_take(db, owner))
 	{
-		/* a step of the old owner is still open: free the lease, put the request back, the next poll tries again (restore_request: status `interrupted`, no alert) */
+		/* a step of the old owner is still open: free the lease, put the request and the run row back as they were, the next poll tries again (D103 item 7: no `interrupted`, no text in `error`) */
 		zabbix_log(LOG_LEVEL_WARNING, "topology manager could not write the fence (a step of the previous run is still open);"
 				" the run did not start");
-		(void)topology_manager_restore_request(db, owner, *request_at, *request_reason, *request_by,
-				"The run did not start: a step of the previous run is still open (the write of the fence timed out)", 0);
+		(void)topology_manager_restore_request(db, owner, *request_at, *request_reason, *request_by, NULL, 0,
+				row_sql);
+		zbx_free(row_sql);
 
 		return 1;
 	}
+	zbx_free(row_sql);
 
 	return 2;
 }
 
 static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
-		const char *reason, const char *by, const char *error, int clear_mark)
+		const char *reason, const char *by, const char *error, int clear_mark, const char *row_sql)
 {
-	char	*reason_esc, *by_esc, *owner_esc, *error_esc;
+	char	*reason_esc, *by_esc, *owner_esc, *error_esc, *mid;
 	int	ret;
 
 	reason_esc = zbx_dbconn_dyn_escape_string(db, reason);
 	by_esc = zbx_dbconn_dyn_escape_string(db, by);
 	owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
-	error_esc = zbx_dbconn_dyn_escape_string(db, error);
+	error_esc = zbx_dbconn_dyn_escape_string(db, NULL != error ? error : "");
+	/* a stop of the server: `interrupted` with its text. A take that could not write the fence: the row as it was (row_sql) */
+	mid = NULL != row_sql ? zbx_strdup(NULL, row_sql) : zbx_dsprintf(NULL, "status='interrupted',finished_at=%d,error='%s',crash_mark=null",
+			(int)time(NULL), error_esc);
 	ret = zbx_dbconn_execute(db,
 			"update topo_run set requested_at=if(requested_at=0 or"
 			" (case '%s' when 'user' then 3 when 'timer' then 2 when 'data' then 1 else 0 end) >"
@@ -558,10 +597,10 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 			" (case requested_reason when 'user' then 3 when 'timer' then 2 when 'data' then 1 else 0 end), '%s',requested_by),"
 			"requested_reason=if(requested_at=0 or (case '%s' when 'user' then 3 when 'timer' then 2 when 'data' then 1 else 0 end) >"
 			" (case requested_reason when 'user' then 3 when 'timer' then 2 when 'data' then 1 else 0 end), '%s',requested_reason),"
-			"status='interrupted',finished_at=%d,error='%s',"
-			"owner='',heartbeat=0,crash_mark=null where id=1 and owner='%s'",
+			"%s,owner='',heartbeat=0 where id=1 and owner='%s'",
 			reason_esc, request_at, request_at, reason_esc, by_esc, reason_esc, reason_esc,
-			(int)time(NULL), error_esc, owner_esc);
+			mid, owner_esc);
+	zbx_free(mid);
 	/* the mark of the fence row is cleared only while the fence is this run's (D101); when the fence write failed the row is the old owner's and is not touched */
 	if (0 != clear_mark)
 	{
@@ -1232,7 +1271,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	{
 		int restore_status = 0 != run.stopped && -1 == run.stopped ? SUCCEED :
 				topology_manager_restore_request(coord_db, owner, request_at, reason, requested_by,
-						"The run was stopped by a stop of the server", 1);
+						"The run was stopped by a stop of the server", 1, NULL);
 		if (0 != model_loaded)
 			zbx_topology_model_clear(&model);
 		zbx_topology_run_clear(&run);

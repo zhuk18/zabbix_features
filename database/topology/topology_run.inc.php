@@ -181,23 +181,30 @@ class TopologyRunRow {
 	}
 
 	/**
-	 * A run that took the lease and then could not write the fence did not start: the lease is freed, the request that the run took is back (the stronger reason, the earlier time; `$request` is the row
-	 * of topo_run as it was before the lock, null for a run that took no request), the status is `interrupted` with the text of the reason (no alert; the next request, or the one that is back, tries again).
+	 * A run that took the lease and then could not write the fence did not start (D103 item 7): the lease is freed and the run row is put back as it was before the take, together with the request that
+	 * the run took (the stronger reason, the earlier time), in ONE statement `WHERE owner = <own token>`. `$before` is the row of topo_run read before the lock (fetch); null for a row that did not exist
+	 * (the defaults of a new row). No `interrupted`, no new text in `error`: the page and `topologyrun.get` keep the result of the last real run. The lock wrote status, start, end, `started_by`,
+	 * `run_id`, `started_reason`, `error` and `summary`: these eight columns come back.
 	 */
-	public static function unstart($pdo, string $owner, ?array $request, int $now, string $error): void {
-		if ($request === null || (int) $request['requested_at'] <= 0) {
-			$pdo->prepare("UPDATE topo_run SET status = 'interrupted', finished_at = ?, error = ?, owner = '', heartbeat = 0 WHERE id = 1 AND owner = ?")->execute([$now, $error, $owner]);
-
-			return;
+	public static function unstart($pdo, string $owner, ?array $before): void {
+		$columns = ['status' => 'idle', 'started_at' => 0, 'finished_at' => 0, 'started_by' => '', 'started_reason' => '', 'run_id' => '', 'error' => null, 'summary' => null];
+		$set = [];
+		$params = [];
+		$request = $before !== null && (int) $before['requested_at'] > 0 ? $before : null;
+		if ($request !== null) {
+			// requested_by and requested_reason are assigned before requested_at: they read the old value of requested_at and of the reason
+			$rank = static fn (string $reason): string => "(CASE {$reason} WHEN 'user' THEN 3 WHEN 'timer' THEN 2 WHEN 'data' THEN 1 ELSE 0 END)";
+			$stronger = '(requested_at = 0 OR '.$rank('?').' > '.$rank('requested_reason').')';
+			$set = ["requested_by = IF({$stronger}, ?, requested_by)", "requested_reason = IF({$stronger}, ?, requested_reason)", 'requested_at = IF(requested_at = 0, ?, LEAST(requested_at, ?))'];
+			array_push($params, (string) $request['requested_reason'], (string) $request['requested_by'], (string) $request['requested_reason'], (string) $request['requested_reason'],
+				(int) $request['requested_at'], (int) $request['requested_at']);
 		}
-		// requested_by and requested_reason are assigned before requested_at: they read the old value of requested_at and of the reason
-		$rank = static fn (string $reason): string => "(CASE {$reason} WHEN 'user' THEN 3 WHEN 'timer' THEN 2 WHEN 'data' THEN 1 ELSE 0 END)";
-		$stronger = '(requested_at = 0 OR '.$rank('?').' > '.$rank('requested_reason').')';
-		$pdo->prepare("UPDATE topo_run SET requested_by = IF({$stronger}, ?, requested_by), requested_reason = IF({$stronger}, ?, requested_reason),
-				requested_at = IF(requested_at = 0, ?, LEAST(requested_at, ?)), status = 'interrupted', finished_at = ?, error = ?, owner = '', heartbeat = 0
-				WHERE id = 1 AND owner = ?")
-			->execute([(string) $request['requested_reason'], (string) $request['requested_by'], (string) $request['requested_reason'], (string) $request['requested_reason'], (int) $request['requested_at'],
-				(int) $request['requested_at'], $now, $error, $owner]);
+		foreach ($columns as $name => $default) {
+			$set[] = $name.' = ?';
+			$params[] = $before !== null ? $before[$name] : $default;
+		}
+		$params[] = $owner;
+		$pdo->prepare("UPDATE topo_run SET ".implode(', ', $set).", owner = '', heartbeat = 0 WHERE id = 1 AND owner = ?")->execute($params);
 	}
 
 	public static function owner($pdo): string {
