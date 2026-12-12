@@ -233,7 +233,10 @@ class CTopologyRunRow {
 				throw $e;
 			}
 
-			DBend(true);
+			// a statement that failed in the action (DBexecute returns false, it does not throw) makes DBend roll the whole transaction back: that is an error of the action, not a success
+			if (!DBend(true)) {
+				throw new Exception('The action failed and nothing was changed.');
+			}
 
 			return $result;
 		}
