@@ -36,7 +36,7 @@ function fail(string $message): void {
 }
 
 $options = getopt('', ['pdo-dsn:', 'pdo-user:', 'pdo-password:',
-	'memory-limit:', 'worker', 'worker-poll:', 'worker-min-interval:', 'zabbix-conf:', 'zabbix-host:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'if-requested', 'help']);
+	'memory-limit:', 'worker', 'worker-poll:', 'worker-min-interval:', 'zabbix-conf:', 'zabbix-host:', 'profile:', 'reporter-order:', 'fail-pass-b:', 'pause-before-pass-b:', 'if-requested', 'help']);
 
 if (isset($options['help'])) {
 	fwrite(STDOUT, "See the file header for usage.\n");
@@ -309,6 +309,7 @@ $lock_at = microtime(true);
 // api_stage4b_check saw the start of the audit record one second after the start of topologyrun.get)
 $run_started_at = time();
 $run_started_reason = '';      // set below, from the run row, when this run took a request
+$request_before = $zabbix_host_filter ? null : TopologyRunRow::fetch($lock_pdo);      // what a request that this run takes looked like, for the run that cannot write the fence (D101)
 $lock_taken = TopologyRunRow::lock($lock_pdo, $owner_token, $run_started_at, $zabbix_host_filter ? null : [$run_started_by, INGEST_RUN_ID], !$zabbix_host_filter);
 if ($lock_taken && !$zabbix_host_filter) {
 	$run_started_reason = (string) (TopologyRunRow::fetch($lock_pdo)['started_reason'] ?? '');      // the lock copied the reason of the request that it took (2.146)
@@ -331,6 +332,21 @@ if (!$lock_taken) {
 }
 $run_owner = $owner_token;
 $last_heartbeat = time();
+// The fence (D101, topology-10 §2 "Run lock"): the token goes into topo_run_mark.owner in a short transaction of its own, and nothing is written to the model before that commit. The write waits for a step of the old owner
+// that is still open. When it times out the run frees the lease and does not start: the request is back, the next start tries again.
+if (!TopologyRunRow::fence($lock_pdo, $owner_token, (int) (getenv('TOPOLOGY_FENCE_WAIT') ?: TOPOLOGY_FENCE_WAIT))) {
+	$message = 'The run did not start: a step of the previous run is still open (the write of the fence timed out). The lease is freed; the next run tries again.';
+	$zabbix_host_filter ? TopologyRunRow::release($lock_pdo, $owner_token) : TopologyRunRow::unstart($lock_pdo, $owner_token, $request_before, time(), $message);
+	$run_owner = null;
+	echo $message."\n";
+	exit(isset($options['if-requested']) ? 0 : 1);
+}
+$pdo->fenceOwner($owner_token);      // every transaction of the run starts with the check of the fence (IngestDb::beginTransaction)
+IngestDb::$on_fence_lost = static function (): void {
+	global $run_owner;
+	$run_owner = null;      // the lease is another run's: this run writes nothing more, not even the final status
+	fail('Lost the run lock at the fence (topo_run_mark.owner is not this run\'s token); this run stops.');
+};
 // The lock is the row: it is freed by the final status of the run (write_status), or by the timeout when the process dies.
 
 write_status(['status' => 'running', 'started_at' => $run_started_at, 'finished_at' => null, 'summary' => null]);
@@ -717,11 +733,25 @@ $processed = 0;
 $skipped = 0;
 
 // ---- LLD snapshot reporters (topology-1-model.md "Reporters and usable snapshots") ----
+// D101: the writes of the Normalize stage and of the operator records are transactions too, so that each starts with the check of the fence (they were statements of their own)
+$in_fenced_transaction = static function (callable $work) use ($pdo): void {
+	$pdo->beginTransaction();
+	try {
+		$work();
+		$pdo->commit();
+	}
+	catch (Throwable $exception) {
+		if ($pdo->inTransaction()) {
+			$pdo->rollBack();
+		}
+		throw $exception;
+	}
+};
 IngestProfile::step('normalize: reindex pseudo ports');
-$reindex_pseudo_ports();
+$in_fenced_transaction($reindex_pseudo_ports);
 $snapshot_reporters = $snap_load_reporters($zabbix_host_filter);
 IngestProfile::step('normalize: identity keys');
-$build_identity_keys();
+$in_fenced_transaction($build_identity_keys);
 IngestProfile::step('normalize: decision records');
 // §6.7.8 (2.106, task 129): the operator's decisions are read here, before any Device is found or made (stage Normalize): the keys of a merge class find one Device
 $run->decisions->load();
@@ -927,6 +957,14 @@ foreach ($identified as $hostid => $result) {
 	}
 }
 $run->identify->buildPortMacs(array_intersect_key($snapshot_reporters, $identified));      // §6.7.1 row 1 (2.169): the port MACs of the reporters that pass A kept, before pass B
+// test hook --pause-before-pass-b <file> (task 192): the run writes <file>.waiting and waits for <file>.go before pass B, with the heartbeat going on; a test changes the fence in between
+if (isset($options['pause-before-pass-b'])) {
+	file_put_contents($options['pause-before-pass-b'].'.waiting', '1');
+	for ($waited = 0; !is_file($options['pause-before-pass-b'].'.go') && $waited < 600; $waited++) {
+		usleep(100000);
+		ingest_tick('pause');
+	}
+}
 ingest_stage('observe');
 // ---- pass B: the NEIGHBORS rows of all reporters ----
 // §6.5, §6.7.1 "Order" (2.56, task 075): first the claims with a chassis of ALL reporters, then the claims without a chassis of all reporters, so that the same-port join and the
@@ -976,7 +1014,7 @@ foreach ([0, 1, 2, 3] as $group) {
 ingest_stage('reconcile');
 IngestProfile::step('reconcile: operator records');
 // §6.7.8: `associate` and `accept_chassis` apply to the Devices that pass A and pass B made (counted in the stage Reconcile)
-$run->decisions->applyOperatorRecords();
+$in_fenced_transaction(static fn () => $run->decisions->applyOperatorRecords());      // D101: a transaction that starts with the check of the fence
 // Phase 2: links and observations, decided once for all reporters (topology-1-model.md "Two phases").
 $phase_2_done = true;
 IngestProfile::step('reconcile: frozen edges');
@@ -1073,6 +1111,11 @@ foreach ($pdo->query("SELECT d.id, h.host_ref FROM topo_nodes d LEFT JOIN topo_n
 	}
 }
 $last_seen_now = TopologyJson::number('attrs', '$.last_seen');
+// D101: the batches are one transaction that starts with the check of the fence (they were statements of their own, outside any transaction)
+if ($last_seen_wanted) {
+	$pdo->beginTransaction();
+}
+try {
 foreach (array_chunk($last_seen_wanted, 1000, true) as $batch) {
 	ingest_tick('closing: devices last seen');
 	$cases = '';
@@ -1086,6 +1129,16 @@ foreach (array_chunk($last_seen_wanted, 1000, true) as $batch) {
 	$moved->execute([$run->now]);
 	$run->data->invalidate();      // task 154: attrs were written by SQL
 	$summary['devices_last_seen_moved'] += $moved->rowCount();
+}
+if ($pdo->inTransaction()) {
+	$pdo->commit();
+}
+}
+catch (Throwable $exception) {
+	if ($pdo->inTransaction()) {
+		$pdo->rollBack();
+	}
+	throw $exception;
 }
 
 $summary['duplicate_candidates'] = ['count' => 0, 'pairs' => 0, 'new' => 0];

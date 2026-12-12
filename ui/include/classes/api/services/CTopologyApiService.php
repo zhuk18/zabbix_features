@@ -66,6 +66,12 @@ abstract class CTopologyApiService extends CApiService {
 
 			DBstart();
 
+			// D101: the first statement of the transaction is the check of the fence; another token means another run or action holds the lease now, and nothing was written
+			if (!CTopologyRunRow::fenceHolds($owner)) {
+				DBend(false);
+				self::exception(ZBX_API_ERROR_PARAMETERS, TOPOLOGY_BUSY_MESSAGE);
+			}
+
 			try {
 				$result = $action();
 			}

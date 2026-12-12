@@ -130,10 +130,56 @@ class CTopologyRunRow {
 				}
 				self::$held = $owner;
 
+				// D101: the token goes into the fence before the first write to the model; the write waits for a step of the old owner that is still open
+				if (!self::writeFence($owner)) {
+					self::release();
+
+					return false;
+				}
+
 				return true;
 			}
 			usleep(100000);
 		} while (microtime(true) < $deadline);
+
+		return false;
+	}
+
+	/**
+	 * The fence (D101): the token of this request into topo_run_mark.owner, one statement, so a transaction of its own (no transaction is open here: the caller closed the client's transaction).
+	 * Waits TOPOLOGY_ACTION_WAIT seconds at most for a step of the old owner that holds the row; false: it timed out or failed (the action is refused as busy). The fence stays when the lock is released.
+	 */
+	private static function writeFence(string $owner): bool {
+		try {
+			DBexecute('SET SESSION innodb_lock_wait_timeout='.(int) TOPOLOGY_ACTION_WAIT);
+			$written = DBexecute('INSERT INTO topo_run_mark (id,owner) VALUES (1,'.zbx_dbstr($owner).') ON DUPLICATE KEY UPDATE owner=VALUES(owner)');
+		}
+		catch (Throwable $e) {
+			$written = false;
+		}
+		finally {
+			try {
+				DBexecute('SET SESSION innodb_lock_wait_timeout=DEFAULT');
+			}
+			catch (Throwable $e) {
+			}
+		}
+
+		return $written !== false;
+	}
+
+	/**
+	 * The first statement of a transaction of an action (D101): a row lock on the fence, held to the end of the transaction, and the comparison of the value with the token of this request. False: another run
+	 * or action holds the lease now (the caller rolls back and refuses the action as busy). The caller has opened the transaction.
+	 */
+	public static function fenceHolds(string $owner): bool {
+		$row = DBfetch(DBselect('SELECT owner FROM topo_run_mark WHERE id=1 FOR UPDATE'), false);
+
+		if ($row && (string) $row['owner'] === $owner) {
+			return true;
+		}
+
+		error_log('topology: lost the run lock at the fence');
 
 		return false;
 	}
@@ -157,11 +203,37 @@ class CTopologyRunRow {
 	 * @throws Exception
 	 */
 	public static function guard(callable $action) {
+		global $DB;
+
 		if (!self::lock()) {
 			throw new Exception(TOPOLOGY_BUSY_MESSAGE);
 		}
 		try {
-			return $action();
+			// D101: the action runs in a transaction of its own that starts with the check of the fence (an API call has its own: CTopologyApiService::withRunLock)
+			if (($DB['TRANSACTIONS'] ?? 0) != 0) {
+				return $action();
+			}
+
+			DBstart();
+
+			if (!self::fenceHolds((string) self::$held)) {
+				DBend(false);
+
+				throw new Exception(TOPOLOGY_BUSY_MESSAGE);
+			}
+
+			try {
+				$result = $action();
+			}
+			catch (Throwable $e) {
+				DBend(false);
+
+				throw $e;
+			}
+
+			DBend(true);
+
+			return $result;
 		}
 		finally {
 			self::release();

@@ -69,6 +69,7 @@ typedef struct
 	zbx_jv_t	*decisions;		/* the decision state of IngestDecisions (module-private shape, owned by topology_decisions.c) */
 
 	int		full_run;		/* !zabbix_host_filter */
+	char		fence_owner[191];	/* D101: the token of the run; when set, every work transaction starts with zbx_topology_begin() (the check of topo_run_mark.owner); empty in a test */
 	char		run_id[33];		/* PHP $run->run_id: the run row's run_id (the cause of a link this run supersedes, 2.159); empty in a test */
 
 	/* ids of topo_nodes and topo_edges are taken from the `ids` table in blocks (zbx_topology_next_id) */
@@ -98,6 +99,9 @@ void	zbx_topology_run_init(zbx_topology_run_t *run, zbx_dbconn_t *db, int now, z
 void	zbx_topology_run_clear(zbx_topology_run_t *run);
 /* 1 = go on, 0 = stopped, -1 = lock lost; sets run->stopped. Safe to call in every loop. */
 int	zbx_topology_run_tick(zbx_topology_run_t *run);
+/* D101: BEGIN on the work connection, then SELECT owner FROM topo_run_mark WHERE id=1 FOR UPDATE as the first statement and a comparison with run->fence_owner. A different value: roll back, log one line,
+ * run->stopped = -1 (the lock is lost; the run writes nothing more) and FAIL. Every transaction of a run that writes the model starts here. */
+int	zbx_topology_begin(zbx_topology_run_t *run);
 /* The summary of a fresh run with every key PHP initializes (ingest.php, "$summary = [...]"), zero counters. */
 zbx_jv_t	*zbx_topology_summary_new(void);
 

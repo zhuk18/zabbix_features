@@ -28,10 +28,14 @@ class IngestDb {
 	public static int $queries = 0;
 	/** called after a rollback: the data of the run that was written inside the transaction is undone (IngestData::invalidate(), task 154) */
 	public static ?Closure $on_rollback = null;
+	/** called when the fence is not ours (D101): the run stops; it does not return (ingest.php) */
+	public static ?Closure $on_fence_lost = null;
 
 	/** @var mysqli the handle of this connection */
 	private $handle;
 	private bool $in_transaction = false;
+	/** the token of the run (D101, task 192): when set, every transaction starts with the check of the fence, `topo_run_mark.owner` (a row lock, held to the end of the transaction) */
+	private ?string $fence_owner = null;
 	/** the statements of the run are counted (stats.sql_queries) and profiled; those of the connection of the run lock are not (as they were not with PDO) */
 	private bool $measured = true;
 	private static bool $loaded = false;
@@ -229,12 +233,33 @@ class IngestDb {
 		return $attribute === self::ATTR_DRIVER_NAME ? 'mysql' : null;
 	}
 
+	/** From now on every transaction of this connection checks the fence against $token (null: no check). Every begin of the run goes through beginTransaction(). */
+	public function fenceOwner(?string $token): void {
+		$this->fence_owner = $token;
+	}
+
 	// the transaction calls are not statements of the count; with --profile the commit is a write (the flush of the log), begin and rollback are coordination
 	public function beginTransaction(): bool {
 		$at = microtime(true);
 		$this->run('BEGIN');
 		$this->in_transaction = true;
 		$this->measured && IngestProfile::$on && IngestProfile::statement('BEGIN', microtime(true) - $at, 0, 'coord');
+		if ($this->fence_owner !== null) {
+			// D101: the first statement of the transaction. A different value (or no row): another run holds the lease now; this transaction writes nothing and the run stops
+			$at = microtime(true);
+			$result = $this->run('SELECT owner FROM topo_run_mark WHERE id = 1 FOR UPDATE');
+			$row = mysqli_fetch_row($result);
+			$result->free();
+			$this->measured && IngestProfile::$on && IngestProfile::statement('SELECT owner FROM topo_run_mark WHERE id = 1 FOR UPDATE', microtime(true) - $at, 0, 'coord');
+			if ($row === null || $row === false || (string) $row[0] !== $this->fence_owner) {
+				$this->fence_owner = null;
+				$this->rollBack();
+				if (self::$on_fence_lost !== null) {
+					(self::$on_fence_lost)();
+				}
+				throw new IngestDbException('Lost the run lock at the fence');
+			}
+		}
 
 		return true;
 	}

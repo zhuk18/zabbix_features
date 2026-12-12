@@ -1497,7 +1497,7 @@ static int	close_devices_last_seen(zbx_topology_run_t *run, const zbx_hashset_t 
 	zbx_db_row_t		row;
 	zbx_hashset_t		observed;
 	zbx_vector_uint64_t	wanted_ids, wanted_clocks;
-	int			ret = FAIL;
+	int			ret = FAIL, in_txn = 0;
 
 	zbx_hashset_create(&observed, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	zbx_vector_uint64_create(&wanted_ids);
@@ -1557,6 +1557,14 @@ static int	close_devices_last_seen(zbx_topology_run_t *run, const zbx_hashset_t 
 	}
 	zbx_db_free_result(result);
 
+	/* D101: the batches are one transaction that starts with the check of the fence (they were statements of their own, outside any transaction) */
+	if (0 < wanted_ids.values_num)
+	{
+		if (SUCCEED != zbx_topology_begin(run))
+			goto out;
+		in_txn = 1;
+	}
+
 	for (int offset = 0; offset < wanted_ids.values_num; offset += 1000)
 	{
 		char	*cases = NULL, *in = NULL, *sql = NULL;
@@ -1590,8 +1598,20 @@ static int	close_devices_last_seen(zbx_topology_run_t *run, const zbx_hashset_t 
 		zbx_jv_inc(run->summary, "devices_last_seen_moved", rc);
 	}
 
+	if (0 != in_txn)
+	{
+		in_txn = 0;
+		if (SUCCEED != zbx_dbconn_commit(run->db))
+		{
+			zbx_dbconn_rollback(run->db);
+			goto out;
+		}
+	}
+
 	ret = SUCCEED;
 out:
+	if (0 != in_txn)
+		zbx_dbconn_rollback(run->db);
 	zbx_hashset_destroy(&observed);
 	zbx_vector_uint64_destroy(&wanted_ids);
 	zbx_vector_uint64_destroy(&wanted_clocks);
@@ -1611,7 +1631,7 @@ static int	close_run_input(zbx_topology_run_t *run, const zbx_topology_model_t *
 	zbx_vector_ptr_create(&hashes);
 	zbx_vector_uint64_create(&live);
 
-	if (SUCCEED != zbx_dbconn_begin(run->db))
+	if (SUCCEED != zbx_topology_begin(run))
 		goto out;
 	in_txn = 1;
 
@@ -2073,7 +2093,7 @@ static int	close_in_txn(zbx_topology_run_t *run, int (*func)(zbx_topology_run_t 
 {
 	int	rc;
 
-	if (SUCCEED != zbx_dbconn_begin(run->db))
+	if (SUCCEED != zbx_topology_begin(run))
 	{
 		close_step_log(what);
 		return FAIL;

@@ -208,3 +208,36 @@ int	zbx_topology_run_tick(zbx_topology_run_t *run)
 
 	return ret;
 }
+
+int	zbx_topology_begin(zbx_topology_run_t *run)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	int		ret = SUCCEED;
+
+	if (ZBX_DB_OK != zbx_dbconn_begin(run->db))
+		return FAIL;
+
+	if ('\0' == *run->fence_owner)
+		return SUCCEED;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select owner from topo_run_mark where id=1 for update")))
+	{
+		zbx_dbconn_rollback(run->db);
+		return FAIL;
+	}
+
+	if (NULL == (row = zbx_db_fetch(result)) || 0 != strcmp(row[0], run->fence_owner))
+		ret = FAIL;
+
+	zbx_db_free_result(result);
+
+	if (SUCCEED != ret)
+	{
+		zbx_dbconn_rollback(run->db);
+		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock at the fence; stopping without further writes");
+		run->stopped = -1;
+	}
+
+	return ret;
+}

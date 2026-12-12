@@ -14,6 +14,12 @@ const TOPOLOGY_RUN_HEARTBEAT_EVERY = 10;
 const TOPOLOGY_ACTION_WAIT = 5;
 const TOPOLOGY_BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
 /**
+ * The fence (D101, topology-10 §2 "Run lock"): a run waits this many seconds (TOPOLOGY_FENCE_WAIT, or the environment variable of that name: the tests) for the write of its token into topo_run_mark.owner,
+ * which waits for a step of the old owner that is still open; past it the run frees the lease and does not start. Less than TOPOLOGY_RUN_LOCK_TIMEOUT: the heartbeat does not run while the run waits.
+ * An operator action waits TOPOLOGY_ACTION_WAIT.
+ */
+const TOPOLOGY_FENCE_WAIT = 20;
+/**
  * The executor (model 2.146 §6.1 "Requests and the executor"; D44), the values in one place: the worker (`ingest.php --worker`) polls the run row every TOPOLOGY_WORKER_POLL seconds, writes
  * `executor_seen_at` and starts a run when a request waits and the lock is free; a `data` request starts a run only TOPOLOGY_WORKER_MIN_INTERVAL seconds or more after the last run ended
  * (`timer` and `user` at once); `executor_missing` is a request that waits while the executor was last seen more than TOPOLOGY_EXECUTOR_MISSING_AFTER (2 minutes) ago.
@@ -144,6 +150,54 @@ class TopologyRunRow {
 		$stmt->execute(array_merge($params, [$now - TOPOLOGY_RUN_LOCK_TIMEOUT]));
 
 		return self::owner($pdo) === $owner;
+	}
+
+	/**
+	 * The fence (D101): writes `$owner` into topo_run_mark.owner in a short transaction of its own, after the lease is taken and before the first write to the model. The write waits for a transaction of
+	 * the old owner that holds the row (a step in progress); $wait seconds at most (the lock wait of this connection for this statement). False: the write timed out or failed; the caller frees the lease.
+	 * Releasing the lease leaves the fence as it is: the next owner overwrites it.
+	 */
+	public static function fence($pdo, string $owner, int $wait): bool {
+		try {
+			$pdo->exec('SET SESSION innodb_lock_wait_timeout = '.max(1, $wait));
+			$pdo->beginTransaction();
+			$pdo->prepare('INSERT INTO topo_run_mark (id, owner) VALUES (1, ?) ON DUPLICATE KEY UPDATE owner = VALUES(owner)')->execute([$owner]);
+			$pdo->commit();
+			$pdo->exec('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+
+			return true;
+		}
+		catch (Throwable $exception) {
+			try {
+				$pdo->inTransaction() && $pdo->rollBack();
+				$pdo->exec('SET SESSION innodb_lock_wait_timeout = DEFAULT');
+			}
+			catch (Throwable $ignored) {
+			}
+			fwrite(STDERR, 'The fence was not written: '.$exception->getMessage()."\n");
+
+			return false;
+		}
+	}
+
+	/**
+	 * A run that took the lease and then could not write the fence did not start: the lease is freed, the request that the run took is back (the stronger reason, the earlier time; `$request` is the row
+	 * of topo_run as it was before the lock, null for a run that took no request), the status is `interrupted` with the text of the reason (no alert; the next request, or the one that is back, tries again).
+	 */
+	public static function unstart($pdo, string $owner, ?array $request, int $now, string $error): void {
+		if ($request === null || (int) $request['requested_at'] <= 0) {
+			$pdo->prepare("UPDATE topo_run SET status = 'interrupted', finished_at = ?, error = ?, owner = '', heartbeat = 0 WHERE id = 1 AND owner = ?")->execute([$now, $error, $owner]);
+
+			return;
+		}
+		// requested_by and requested_reason are assigned before requested_at: they read the old value of requested_at and of the reason
+		$rank = static fn (string $reason): string => "(CASE {$reason} WHEN 'user' THEN 3 WHEN 'timer' THEN 2 WHEN 'data' THEN 1 ELSE 0 END)";
+		$stronger = '(requested_at = 0 OR '.$rank('?').' > '.$rank('requested_reason').')';
+		$pdo->prepare("UPDATE topo_run SET requested_by = IF({$stronger}, ?, requested_by), requested_reason = IF({$stronger}, ?, requested_reason),
+				requested_at = IF(requested_at = 0, ?, LEAST(requested_at, ?)), status = 'interrupted', finished_at = ?, error = ?, owner = '', heartbeat = 0
+				WHERE id = 1 AND owner = ?")
+			->execute([(string) $request['requested_reason'], (string) $request['requested_by'], (string) $request['requested_reason'], (string) $request['requested_reason'], (int) $request['requested_at'],
+				(int) $request['requested_at'], $now, $error, $owner]);
 	}
 
 	public static function owner($pdo): string {
