@@ -463,8 +463,17 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 static int	topology_manager_fence_take(zbx_dbconn_t *db, const char *owner)
 {
 	char		*owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
-	const char	*wait_env = getenv("ZBX_TOPOLOGY_FENCE_WAIT");	/* the tests (lab/c_fence_check.py): a shorter wait */
-	int		ret = FAIL, wait = NULL != wait_env && 0 < atoi(wait_env) ? atoi(wait_env) : ZBX_TOPOLOGY_MANAGER_FENCE_WAIT;
+	int		ret = FAIL, wait = ZBX_TOPOLOGY_MANAGER_FENCE_WAIT;
+
+#if defined(ZBX_TOPOLOGY_MANAGER_DEBUG)
+	{
+		/* the tests (lab/c_fence_check.py): a shorter wait; read only in a debug build, as ZBX_TOPOLOGY_FAILPOINT (D103 item 9) */
+		const char	*wait_env = getenv("ZBX_TOPOLOGY_FENCE_WAIT");
+
+		if (NULL != wait_env && 0 < atoi(wait_env))
+			wait = atoi(wait_env);
+	}
+#endif
 
 	/* a lock wait timeout is a recoverable error of the layer: with the normal options it reconnects and repeats the statement until it succeeds (with the default lock wait again). This write
 	   has to fail once, so the options are ONCE for it */
