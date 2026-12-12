@@ -334,12 +334,9 @@ char	*zbx_topology_normalize_ip(const char *value)
 	if (SUCCEED == zbx_inet_pton(AF_INET, value, addr4))
 		return zbx_dsprintf(NULL, "%u.%u.%u.%u", addr4[0], addr4[1], addr4[2], addr4[3]);
 
-#ifdef HAVE_IPV6
+	/* IPv6 text is read in every build (no HAVE_IPV6 here: the result of a run must not depend on a build option, task 195, D103 item 18) */
 	if (SUCCEED != zbx_inet_pton(AF_INET6, value, addr6))
 		return NULL;
-#else
-	return NULL;
-#endif
 
 	/* RFC 5952: compress the longest run of at least two zero groups, leftmost on a tie. */
 	unsigned short	groups[8];
@@ -578,7 +575,6 @@ char	*zbx_topology_normalize_cdp_device_id(const char *value, char **kind)
 static int	topology_address_flags(const char *address, int *family, int *hidden, int *link_local)
 {
 	unsigned char	addr4[16], addr6[16];
-	int		ret;
 
 	if (SUCCEED == zbx_inet_pton(AF_INET, address, addr4))
 	{
@@ -587,8 +583,7 @@ static int	topology_address_flags(const char *address, int *family, int *hidden,
 		*link_local = 169 == addr4[0] && 254 == addr4[1];
 		return SUCCEED;
 	}
-#ifdef HAVE_IPV6
-	if (SUCCEED != (ret = zbx_inet_pton(AF_INET6, address, addr6)))
+	if (SUCCEED != zbx_inet_pton(AF_INET6, address, addr6))
 		return FAIL;
 	if (0 == memcmp(addr6, "\0\0\0\0\0\0\0\0\0\0\xff\xff", 12))
 	{
@@ -603,11 +598,6 @@ static int	topology_address_flags(const char *address, int *family, int *hidden,
 			0 == memcmp(addr6, "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\1", 16) || 0xff == addr6[0]);
 	*link_local = 0xfe == addr6[0] && 0x80 == (addr6[1] & 0xc0);
 	return SUCCEED;
-#else
-	ZBX_UNUSED(addr6);
-	ZBX_UNUSED(ret);
-	return FAIL;
-#endif
 }
 
 static char	*topology_decode_address_entry(const char *entry, int *family)
