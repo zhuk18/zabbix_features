@@ -51,6 +51,13 @@ function normalization_upgrade(PDO $pdo): array {
 
 		return $out;
 	}
+	// D101: the token goes into the fence before the first write, and the transaction of the conversion starts with the check of it
+	if (!TopologyRunRow::fence($pdo, $owner, (int) (getenv('TOPOLOGY_FENCE_WAIT') ?: TOPOLOGY_FENCE_WAIT))) {
+		TopologyRunRow::release($pdo, $owner);
+		$out['error'] = 'A step of a run is still open (the write of the fence timed out). Try again when it ends.';
+
+		return $out;
+	}
 
 	try {
 		$q_key = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
@@ -67,6 +74,12 @@ function normalization_upgrade(PDO $pdo): array {
 		}
 
 		$pdo->beginTransaction();
+		if ((string) $pdo->query('SELECT owner FROM topo_run_mark WHERE id = 1 FOR UPDATE')->fetchColumn() !== $owner) {
+			$pdo->rollBack();
+			$out['error'] = 'The run lock was lost at the fence; nothing was converted.';
+
+			return $out;
+		}
 		$unconvertible = [];
 		$map = static function (string $key) use (&$unconvertible): string {
 			$new = normalization_upgrade_key($key);
