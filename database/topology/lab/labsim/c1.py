@@ -64,7 +64,7 @@ def one(path, settings, api, conn, timeout, log):
         sc = corpus.batch_scenario([path], lab=lab, sid='C1', ifindex=True)      # the corpus does not record ifIndex (task 127): ifIndex.N = N is added, listed in the stand README
         res = corpus.run_batch(sc, settings, api, conn, timeout, log)
     except Exception as exc:        # the walk could not be replayed (no anchor, a line that does not parse, a failed provision): recorded, not skipped
-        rec.update({'status': 'failed', 'error': '%s: %s' % (type(exc).__name__, str(exc)[:300])})
+        rec.update({'status': 'failed', 'error': '%s: %s' % (type(exc).__name__, str(exc)[:600]), 'run_reads': getattr(exc, 'reads', None)})
         corpus.delete_hosts(api, [name], log)
         rec['seconds'] = round(time.time() - t0, 1)
         return rec
@@ -88,7 +88,7 @@ def one(path, settings, api, conn, timeout, log):
         'chassis_invalid': sum((rs.get('rows_chassis_invalid') or {}).values()) if isinstance(rs.get('rows_chassis_invalid'), dict) else 0,      # 2.112 (F20): kept rows with a macAddress chassis id that is not a MAC
         'devices_created': rs.get('devices_created'), 'ports_created': rs.get('ports_created'), 'links_created': rs.get('links_created'),
         'template_oid_missing': [x['rule'] for x in res.get('template_oid_missing', [])],
-        'server_log': res.get('server_log'), 'seconds': res.get('seconds')})
+        'server_log': res.get('server_log'), 'seconds': res.get('seconds'), 'run_reads': res.get('run_reads')})      # task 196: the three reads of the run row
     rows = (rec['lldp_rows'] or 0) + (rec['cdp_rows'] or 0)
     # the share of the neighbor rows that gave a Device: the Devices made, less the reporter's own, over the neighbor rows
     rec['device_share'] = round(max(0, (rec['devices_created'] or 0) - 1) / rows, 3) if rows else None

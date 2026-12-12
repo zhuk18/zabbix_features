@@ -253,10 +253,21 @@ def reset_topo(conn, keep_hosts=()):
 RUN_WAIT_SECONDS = 120
 
 
+RUN_LOCK_TIMEOUT = 120      # seconds: TOPOLOGY_RUN_LOCK_TIMEOUT of the executors (a lease whose heartbeat is older is free)
+RUN_ROW_COLUMNS = ('status', 'started_at', 'finished_at', 'started_by', 'started_reason', 'run_id', 'requested_at', 'requested_reason', 'executor_seen_at')
+
+
+def run_row(conn):
+    """Task 196 (D103 item 1): the run row as the walk record keeps it (RUN_ROW_COLUMNS), with the owner, the heartbeat and the clock of the database (`now`); None without a row."""
+    row = rows(conn, 'SELECT %s, owner, heartbeat, UNIX_TIMESTAMP() AS now FROM topo_run WHERE id = 1' % ', '.join(RUN_ROW_COLUMNS))
+    return {k: (int(v) if k in ('started_at', 'finished_at', 'requested_at', 'executor_seen_at', 'heartbeat', 'now') else v) for k, v in row[0].items()} if row else None
+
+
 def run_in_progress(conn):
-    """Task 190: a run is in progress when the run row is `running` and an owner holds it (topo_run, model §6.1); a row that is `running` with no owner is a run that was released and does not write."""
-    row = rows(conn, 'SELECT status, owner FROM topo_run WHERE id = 1')
-    return bool(row) and row[0]['status'] == 'running' and row[0]['owner'] != ''
+    """Task 196 (D103 item 2, D97 item 4): a run is in progress as the server sees it: the row has an owner and its heartbeat is not older than the lock timeout (120 s). The status does not
+    count: a row `done` that still has an owner (a run being finished) is a run, a row `running` whose owner died more than 120 s ago is none."""
+    row = rows(conn, 'SELECT owner, heartbeat, UNIX_TIMESTAMP() AS now FROM topo_run WHERE id = 1')
+    return bool(row) and row[0]['owner'] != '' and int(row[0]['heartbeat']) >= int(row[0]['now']) - RUN_LOCK_TIMEOUT
 
 
 def wait_no_run(conn, timeout=RUN_WAIT_SECONDS, poll=1.0, sleep=None, now=None, in_progress=None):

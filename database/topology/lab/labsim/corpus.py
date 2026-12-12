@@ -156,6 +156,33 @@ def delete_hosts(api, names, log):
     log('  pruned %d corpus host(s)' % len(names))
 
 
+class ForeignRun(LabError):
+    """Task 196 (D103 item 1): a run that the runner did not request ran in the walk. `reads` are the three reads of the run row of the walk."""
+    def __init__(self, message, reads):
+        super().__init__(message)
+        self.reads = reads
+
+
+FOREIGN_RUN_REASON = 'a run not requested by the runner ran in the walk'
+
+
+def foreign_run(reads, own):
+    """Task 196 (D103 item 1). `reads` are the three reads of the run row (after the reset, right before the run of the runner, after the read of the stored state), `own` the status of the run of
+    the runner (the status file of ingest.php: `run_id`, `started_at`). Returns None when no other run ran, else the reason with the values of that run. The run of the runner is identified by its
+    run_id (and started_at): the executor writes both into the run row when it takes the lease. The second read must equal the first in `started_at` and `run_id` (no run between the reset and
+    the run of the runner); the third read must be the run of the runner (no run after it, before the state is read)."""
+    first, second, third = reads
+    if (second['started_at'], second['run_id']) != (first['started_at'], first['run_id']):
+        return '%s: between the reset and the run of the runner; the run: %s' % (FOREIGN_RUN_REASON, _run_values(second))
+    if (third['started_at'], third['run_id']) != (int(own.get('started_at') or 0), own.get('run_id')):
+        return '%s: after the run of the runner and before the state was read; the run: %s' % (FOREIGN_RUN_REASON, _run_values(third))
+    return None
+
+
+def _run_values(row):
+    return ', '.join('%s=%s' % (k, row.get(k)) for k in db.RUN_ROW_COLUMNS)
+
+
 def run_batch(sc, settings, api, conn, timeout, log, stall=()):
     t0 = time.time()
     names = sorted(sc.states[0].monitored())
@@ -172,6 +199,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
         db.wait_no_run(conn, timeout=db.RUN_WAIT_SECONDS)
         db.reset_topo(conn)
         log('reset: topo_* cleared')
+        run_reads = [db.run_row(conn)]          # task 196: the run row after the reset (read 1 of 3)
         zbx.provision(api, sc, prune=False, log=log)
         ctl.up(sc, settings, log)
         ms = zbx.masters(api, names)
@@ -232,8 +260,14 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             time.sleep(1)
         for rid in rules:
             status.setdefault(rid, {'settled': False, 'state': 'no result', 'error': 'no snapshot and no error after %ss' % timeout})
+        run_reads.append(db.run_row(conn))          # read 2: right before the run of the runner
         ingest = runner.run_ingest(settings)
         state = db.natural_state(conn)
+        run_reads.append(db.run_row(conn))          # read 3: after the read of the stored state
+        result['run_reads'] = run_reads
+        other = foreign_run(run_reads, ingest)
+        if other is not None:
+            raise ForeignRun(other, run_reads)
         # task 174 (D56, model 2.156 §5.4): the result of the collection is recorded too
         snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT itemid, rows_total, rows_valid, mib_state, rows_dropped, rows_received FROM topo_lld_snapshot')}
         bad_ident = (ingest.get('summary') or {}).get('rows_identity_invalid') or {}

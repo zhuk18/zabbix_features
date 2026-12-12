@@ -47,7 +47,7 @@ class ResetOrder(unittest.TestCase):
 
         with mock.patch.object(corpus, 'read_records', return_value=[]), mock.patch.object(corpus, 'log_size', return_value=0), \
                 mock.patch.object(corpus, 'Load') as load, mock.patch.object(corpus.db, 'wait_no_run', wait), \
-                mock.patch.object(corpus.db, 'reset_topo', lambda conn: calls.append('reset')), \
+                mock.patch.object(corpus.db, 'reset_topo', lambda conn: calls.append('reset')), mock.patch.object(corpus.db, 'run_row', lambda conn: {'started_at': 0, 'run_id': ''}), \
                 mock.patch.object(corpus.zbx, 'provision', lambda *a, **k: (calls.append('provision'), (_ for _ in ()).throw(Stop()))[1]), \
                 mock.patch.object(corpus.ctl, 'down', lambda log: calls.append('down')), mock.patch.object(corpus.zbx, 'restore_schedule', lambda *a: None), \
                 mock.patch.object(corpus, 'delete_hosts', lambda *a: None):
@@ -84,12 +84,11 @@ class ResetOrder(unittest.TestCase):
     def test_a_row_without_an_owner_is_no_run(self):
         class Conn:
             pass
-        with mock.patch.object(db, 'rows', return_value=[{'status': 'running', 'owner': ''}]):
+        now = 1000000
+        with mock.patch.object(db, 'rows', return_value=[{'owner': '', 'heartbeat': now - 5, 'now': now}]):
             self.assertFalse(db.run_in_progress(Conn()))
-        with mock.patch.object(db, 'rows', return_value=[{'status': 'running', 'owner': 'p1'}]):
+        with mock.patch.object(db, 'rows', return_value=[{'owner': 'p1', 'heartbeat': now - 5, 'now': now}]):
             self.assertTrue(db.run_in_progress(Conn()))
-        with mock.patch.object(db, 'rows', return_value=[{'status': 'done', 'owner': 'p1'}]):
-            self.assertFalse(db.run_in_progress(Conn()))
 
 
 if __name__ == '__main__':
