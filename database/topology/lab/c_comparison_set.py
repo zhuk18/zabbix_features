@@ -3,7 +3,7 @@
 c_incremental.py, c_decision_compare.py, c_full_b1.py). One line of result per item; the details are in OUTDIR/<item>/.
 
 Usage: ZBX_TOKEN=... python3 c_comparison_set.py OUTDIR [--only item,item] [--skip item,item]
-Items: R1, D1, S8, S9, S10, S12, S13, D1inc, S14inc (a run that supersedes links, server/014 part 2), decisions, B1-300, corpus (the 128 walks, c_corpus_compare.py).
+Items: R1, D1, S8, S9, S10, S12, S13, D1inc, S14inc (a run that supersedes links, server/014 part 2), S15inc (reporters without an own chassis: the port MAC of a reporter finds it, model 2.169 §6.7.1 row 1; steps 0 to 2; task 201), decisions, B1-300, corpus (the 128 walks, c_corpus_compare.py).
 The server must run from CF_SERVER_ROOT with StartTopologyManagers=1. The B1 item stops and starts the server (CF_STOP_SERVER, /tmp/zabbix_task009.conf).
 """
 import os
@@ -85,6 +85,17 @@ def run_item(item):
         if not found or found.group(1) != '3' or found.group(2) != '3':
             return 'CASE FAILED: step 1 does not supersede 3 links on both sides (%s) | %s' % (found.group(0) if found else 'no result line', line)
         return 'superseded with the cause PHP 3, C 3 | ' + line
+    if item == 'S15inc':
+        # S15 (task 201, lab 2.50 §9): T1 and T2 write no own chassis and name each other by the MAC of the sending port; step 1 puts the MAC of T2:ether1 on T3:ether4 too (row 1 matches nothing), step 2 takes it
+        # back and adds a loop cable on T1. PHP and C each keep their own stored topology over the steps. A run with fewer than three step lines is a failure of the case, not 0 differences.
+        log = os.path.join(d, 'run.log')
+        sh([PY, 'c_incremental.py', 'S15', '0', '2', d], log)
+        labsim('down', log=os.path.join(d, 'down.log'))
+        steps = re.findall(r'S15 step (\d+): rows .*differences (\d+); P1 \(C again\) changes (\d+)', open(log).read())
+        line = ' | '.join('step %s: differences %s, P1 %s' % s for s in steps)
+        if len(steps) != 3:
+            return 'CASE FAILED: %d of 3 steps compared | %s' % (len(steps), line)
+        return line
     if item == 'decisions':
         stand('D1', 3, d)
         sh([PY, 'c_decision_compare.py', 'all', d], os.path.join(d, 'run.log'))
@@ -99,7 +110,7 @@ def run_item(item):
     raise SystemExit('unknown item ' + item)
 
 
-for item in ('R1', 'D1', 'S8', 'S9', 'S10', 'S12', 'S13', 'D1inc', 'S14inc', 'decisions', 'B1-300', 'corpus'):
+for item in ('R1', 'D1', 'S8', 'S9', 'S10', 'S12', 'S13', 'D1inc', 'S14inc', 'S15inc', 'decisions', 'B1-300', 'corpus'):
     if (only and item not in only) or item in skip:
         continue
     t0 = time.time()
