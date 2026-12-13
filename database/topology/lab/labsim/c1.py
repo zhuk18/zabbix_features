@@ -100,6 +100,7 @@ def run(settings, api, conn, files=None, timeout=150, out=RESULT, log=print):
     if files:
         paths = [p for p in paths if corpus.host_name(p) in files]
     t0 = time.time()
+    corpus.check_plan_hosts(conn, [[p] for p in paths])          # task 198: a foreign host on a walk address stops the run before the first walk (LabError: exit code 2)
     walks = []
     for i, path in enumerate(paths, 1):
         log('[%d/%d] %s' % (i, len(paths), corpus.host_name(path)))

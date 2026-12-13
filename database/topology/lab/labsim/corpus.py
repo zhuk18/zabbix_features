@@ -93,13 +93,20 @@ def plan_batches(files, shared, size=BATCH):
     return batches
 
 
+def batch_addresses(batch):
+    """The walk address of each walk of a batch: name -> address. The one place that gives them (task 198): the scenario of the batch (`batch_scenario`) takes its `ip` from here, and the check
+    for a foreign host (`check_walk_hosts`) asks for the same addresses, so the two cannot differ. The range is the lab's own (lab spec 6.1, IP_PREFIX); position i of a batch has IP_PREFIX + (200 + i + 1)."""
+    return {host_name(p): IP_PREFIX + str(200 + i + 1) for i, p in enumerate(batch)}
+
+
 def batch_scenario(batch, transport=None, lab=None, sid='SC', ifindex=False):
     """The scenario of one batch: the base lab without its own devices, plus `corpus_devices` in the patch; one step."""
     lab = lab or model.load_lab()
     lab.devices, lab.cables, lab.deviations = {}, [], {}
     cd = {}
-    for i, p in enumerate(batch):
-        cd[host_name(p)] = {'snmprec': p, 'ip': IP_PREFIX + str(200 + i + 1), 'transport': transport or 'lld', 'proxy': None, 'ifindex': ifindex}
+    ips = batch_addresses(batch)
+    for p in batch:
+        cd[host_name(p)] = {'snmprec': p, 'ip': ips[host_name(p)], 'transport': transport or 'lld', 'proxy': None, 'ifindex': ifindex}
     data = {'id': sid, 'title': 'corpus smoke', 'steps': [{'note': 'step 0: one poll of every corpus device'}], 'patch': {'corpus_devices': cd}}
     return model.Scenario(data, lab)
 
@@ -156,6 +163,35 @@ def delete_hosts(api, names, log):
     log('  pruned %d corpus host(s)' % len(names))
 
 
+class ForeignHost(LabError):
+    """Task 198 (report server/016 part 3): an enabled host that the runner did not make has an interface on a walk address. `hosts` are its rows (hostid, host, ip)."""
+    def __init__(self, message, hosts):
+        super().__init__(message)
+        self.hosts = hosts
+
+
+FOREIGN_HOST_ADVICE = 'disable the host or move its interface for the time of the run'
+
+
+def check_walk_hosts(conn, addresses, own_names):
+    """Task 198: no enabled host that the runner did not make may have an interface on a walk address. The server would poll it during a walk and write a snapshot for it, and the run would see
+    two reporters with the same chassis. The runner's own hosts are those named for the walks of the run (`own_names`: the names that `zbx.provision` makes and `delete_hosts` removes). Nothing is
+    changed: a foreign host stops the run (ForeignHost, which the command line turns into exit code 2) with its name, hostid and address."""
+    foreign = [h for h in db.hosts_on_addresses(conn, addresses) if h['host'] not in set(own_names)]
+    if foreign:
+        raise ForeignHost('; '.join('host %s (hostid %s) has an enabled interface on the walk address %s' % (h['host'], h['hostid'], h['ip']) for h in foreign)
+                          + ': ' + FOREIGN_HOST_ADVICE, foreign)
+
+
+def check_plan_hosts(conn, batches):
+    """Task 198: the check before the first walk, for every walk address of the plan (`batches`: lists of corpus files)."""
+    addresses, names = set(), set()
+    for b in batches:
+        addresses.update(batch_addresses(b).values())
+        names.update(host_name(p) for p in b)
+    check_walk_hosts(conn, addresses, names)
+
+
 class ForeignRun(LabError):
     """Task 196 (D103 item 1): a run that the runner did not request ran in the walk. `reads` are the three reads of the run row of the walk."""
     def __init__(self, message, reads):
@@ -193,7 +229,10 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
     load.start()
     offset = log_size()
     result = {'devices': {}, 'errors': []}
+    walk_addresses = [dev[n]['ip'] for n in names if dev[n].get('ip')]          # the addresses of the scenario of this walk (see batch_addresses)
     try:
+        # task 198: a host enabled since the check before the first walk (or since the last walk) fails this walk
+        check_walk_hosts(conn, walk_addresses, names)
         # task 190 (D97 item 4): wait for a run in progress, reset, and only then provision the hosts and start the simulators: a run that starts between the provision and the reset
         # could write a Device that the reset then deletes or, worse, leave one that the baseline does not have
         db.wait_no_run(conn, timeout=db.RUN_WAIT_SECONDS)
@@ -260,6 +299,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             time.sleep(1)
         for rid in rules:
             status.setdefault(rid, {'settled': False, 'state': 'no result', 'error': 'no snapshot and no error after %ss' % timeout})
+        check_walk_hosts(conn, walk_addresses, names)          # task 198: and one enabled during the walk
         run_reads.append(db.run_row(conn))          # read 2: right before the run of the runner
         ingest = runner.run_ingest(settings)
         state = db.natural_state(conn)
@@ -360,6 +400,7 @@ def run(settings, api, conn, corpus_dir=CORPUS_DEFAULT, files=None, size=BATCH, 
     log('%d file(s), %d chassis id(s) shared between files, %d batch(es)' % (len(paths), len(shared), len(plan)))
     if dry_run:
         return report
+    check_plan_hosts(conn, [b for _, b in plan])          # task 198: a foreign host on a walk address stops the run before the first walk
     started = time.time()
     try:
         for i, (transport, b) in enumerate(plan):

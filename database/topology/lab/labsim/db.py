@@ -263,6 +263,16 @@ def run_row(conn):
     return {k: (int(v) if k in ('started_at', 'finished_at', 'requested_at', 'executor_seen_at', 'heartbeat', 'now') else v) for k, v in row[0].items()} if row else None
 
 
+def hosts_on_addresses(conn, addresses):
+    """Task 198 (report server/016 part 3): the enabled hosts (`status = 0`, no templates) with an SNMP-polled interface (`useip = 1`) whose address is one of `addresses`: hostid, host, ip.
+    The server polls such a host during a walk and writes a snapshot for it from the data of the walk's simulator."""
+    addresses = sorted(set(addresses))
+    if not addresses:
+        return []
+    return rows(conn, 'SELECT h.hostid, h.host, i.ip FROM hosts h JOIN interface i ON i.hostid = h.hostid WHERE h.status = 0 AND i.useip = 1 AND i.ip IN (%s) ORDER BY h.host, i.ip'
+                % ', '.join(['%s'] * len(addresses)), addresses)
+
+
 def run_in_progress(conn):
     """Task 196 (D103 item 2, D97 item 4): a run is in progress as the server sees it: the row has an owner and its heartbeat is not older than the lock timeout (120 s). The status does not
     count: a row `done` that still has an owner (a run being finished) is a run, a row `running` whose owner died more than 120 s ago is none."""
