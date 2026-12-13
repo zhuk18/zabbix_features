@@ -8,6 +8,7 @@ from .model import LabError
 
 TAG = 'lab.managed'
 SCENARIO_TAG = 'lab.scenario'    # lab 2.33 §7: the scenario that made the host; the next provision of that scenario deletes the host and makes it again (no items of an earlier run are left)
+ADOPTED_TAG = 'lab.adopted'      # lab spec 2.49 §2 (task 200): an existing host that the lab took over; no path of the lab deletes it
 STAND_TAG = 'lab.stand'          # lab spec 2 (2.27): the stand that provisioned the host; a tagged host without it belongs to the stand `lab`
 
 
@@ -54,12 +55,18 @@ def scenario_of(h):
     return next((t['value'] for t in h.get('tags', []) if t['tag'] == SCENARIO_TAG), None)
 
 
-def stale_hosts(existing, stand, scenario):
+def is_adopted(h, adopt=()):
+    """Lab spec 2.49 §2: a host is adopted when it carries `lab.adopted=1` or its name is in `settings.adopt` of the lab file in use. No path of the lab deletes such a host, whatever its other tags."""
+    return h.get('host') in set(adopt) or any(t['tag'] == ADOPTED_TAG and t['value'] == '1' for t in h.get('tags', []))
+
+
+def stale_hosts(existing, stand, scenario, adopt=()):
     """lab 2.33 §7: the hosts that an earlier run of this scenario made: lab hosts of this stand with `lab.scenario=<scenario>`. Provision deletes them, with their items, and makes them again.
-    A host without the scenario tag, of another scenario or of another stand is never in the list."""
+    A host without the scenario tag, of another scenario or of another stand is never in the list, and neither is an adopted host (task 200: a show writes `lab.scenario` on the adopted hosts it uses)."""
     if not scenario:
         return []
-    return sorted(name for name, h in existing.items() if _has_tag(h) and stand_of(h) == stand and scenario_of(h) == scenario)
+    return sorted(name for name, h in existing.items()
+                  if _has_tag(h) and stand_of(h) == stand and scenario_of(h) == scenario and not is_adopted(dict(h, host=name), adopt))
 
 
 def _check_interface_rule(api, templateid, name):
@@ -157,7 +164,7 @@ def provision(api, scenario, prune=False, log=print):
     # lab 2.33 §7: the hosts that an earlier run of this scenario made are deleted with their items and made again (S12 failed on interface items left from an earlier run)
     scenario_id = getattr(scenario, 'id', None)
     # lab 2.34 §7: only a scenario with settings.clean_provision: true (S12); without it nothing is deleted (provision R1 from scratch would make the whole office stand again with new host ids)
-    for name in (stale_hosts(existing, stand, scenario_id) if getattr(scenario, 'clean_provision', False) else []):
+    for name in (stale_hosts(existing, stand, scenario_id, adopt) if getattr(scenario, 'clean_provision', False) else []):
         api.call('host.delete', [existing[name]['hostid']])
         log('  deleted host %s (made by an earlier provision of %s)' % (name, scenario_id))
         del existing[name]
@@ -247,7 +254,7 @@ def provision(api, scenario, prune=False, log=print):
         # lab spec 7 (2.27): only the hosts of this stand; a host of another stand is never pruned
         for h in api.call('host.get', {'tags': [{'tag': TAG, 'value': '1', 'operator': 1}], 'output': ['hostid', 'host'],
                                        'selectTags': 'extend'}):
-            if h['host'] not in wanted and _has_tag(h) and stand_of(h) == stand:
+            if h['host'] not in wanted and _has_tag(h) and stand_of(h) == stand and not is_adopted(h, adopt):
                 api.call('host.delete', [h['hostid']])
                 log('  pruned host %s' % h['host'])
 

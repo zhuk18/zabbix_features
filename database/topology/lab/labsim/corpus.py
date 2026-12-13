@@ -156,10 +156,10 @@ def anchors_in(records):
     return {source: any(o[:len(a)] == a for o in records for a in roots) for source, roots in ANCHORS.items()}
 
 
-def delete_hosts(api, names, log):
-    """The corpus hosts of a batch (those with the lab tag): nothing else is touched."""
+def delete_hosts(api, names, log, adopt=()):
+    """The corpus hosts of a batch (those with the lab tag): nothing else is touched, and never an adopted host (`adopt`: `settings.adopt`; the tag `lab.adopted=1`, task 200)."""
     for h in api.call('host.get', {'filter': {'host': list(names)}, 'output': ['hostid', 'host'], 'selectTags': 'extend'}):
-        if zbx._has_tag(h):
+        if zbx._has_tag(h) and not zbx.is_adopted(h, adopt):
             api.call('host.delete', [h['hostid']])
     log('  pruned %d corpus host(s)' % len(names))
 
@@ -366,7 +366,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             ctl.down(log)
         finally:
             zbx.restore_schedule(api, runner.SCHEDULE_FILE, log)
-            delete_hosts(api, names, log)
+            delete_hosts(api, names, log, settings.get('adopt') or ())
     result['server_log'] = log_problems(offset)
     result['seconds'] = round(time.time() - t0, 1)
     result['load_max'] = load.load_max

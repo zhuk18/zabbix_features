@@ -252,8 +252,10 @@ def send(rows, clock, log=print, chunk=4000, wait=120):
     return len(lines)
 
 
-def remove(api, log=print):
-    ids = [h['hostid'] for h in api.call('host.get', {'tags': [{'tag': zbx.STAND_TAG, 'value': STAND, 'operator': 1}], 'output': ['hostid']})]
+def remove(api, log=print, adopt=()):
+    """The hosts of the bench stand; an adopted host (`lab.adopted=1`, or named in `adopt`) is never deleted (task 200)."""
+    ids = [h['hostid'] for h in api.call('host.get', {'tags': [{'tag': zbx.STAND_TAG, 'value': STAND, 'operator': 1}], 'output': ['hostid', 'host'], 'selectTags': 'extend'})
+           if not zbx.is_adopted(h, adopt)]
     for i in range(0, len(ids), 100):
         api.call('host.delete', ids[i:i + 100])
     groups = api.call('hostgroup.get', {'filter': {'name': [GROUP]}})
@@ -336,7 +338,7 @@ def run(settings, api, conn, cfg, steps=(0, 1, 2), log=print, remove_after=False
         log('step %s: %s s (%s), %s' % (step, r['wall_seconds'], (r.get('stats') or {}).get('seconds'), r['summary']))
     report['seconds'] = round(time.time() - t0, 1)
     if remove_after:
-        remove(api, log)
+        remove(api, log, settings.get('adopt') or ())
     return report
 
 

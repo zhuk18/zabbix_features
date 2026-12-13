@@ -85,7 +85,7 @@ class FakeApi:
                 return [dict(h, host=n) for n, h in self.hosts.items() if any(t['tag'] == 'lab.managed' for t in h['tags'])]
             return [dict(h, host=n) for n, h in self.hosts.items() if n in params['filter']['host']]
         if method == 'host.create':
-            self.hosts[params['host']] = {'hostid': str(100 + len(self.hosts)), 'tags': params['tags']}
+            self.hosts[params['host']] = dict(existing(str(100 + len(self.hosts)), params['tags']), host=params['host'])
             return {'hostids': [self.hosts[params['host']]['hostid']]}
         if method == 'host.update':
             for h in self.hosts.values():
@@ -168,11 +168,15 @@ class ProvisionClean(unittest.TestCase):
         api = FakeApi({})
         zbx.provision(api, self.sc, log=lambda *a: None)
         first = {n: h['hostid'] for n, h in api.hosts.items()}
+        adopted = set(self.lab.settings['adopt'])
+        self.assertTrue(adopted & set(first), 'S12 uses hosts of settings.adopt (the test is about them too)')
         api.calls.clear()
         zbx.provision(api, self.sc, log=lambda *a: None)
         self.assertEqual(sorted(api.hosts), sorted(first), 'the same hosts exist again')
         deleted = [params for method, params in api.calls if method == 'host.delete']
-        self.assertEqual(sorted(h for params in deleted for h in params), sorted(first.values()), 'every host of the first provision was deleted before it was made again')
+        self.assertEqual(sorted(h for params in deleted for h in params), sorted(v for n, v in first.items() if n not in adopted),
+                         'every host of the first provision was deleted before it was made again, except the adopted ones (task 200)')
+        self.assertEqual({n: api.hosts[n]['hostid'] for n in adopted & set(first)}, {n: first[n] for n in adopted & set(first)}, 'an adopted host keeps its hostid')
         order = [method for method, params in api.calls if method in ('host.delete', 'host.create')]
         self.assertLess(order.index('host.create'), len(order))
         self.assertEqual(order[:len(deleted)], ['host.delete'] * len(deleted), 'the deletes come before the creates')

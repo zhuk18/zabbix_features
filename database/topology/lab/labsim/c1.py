@@ -65,7 +65,7 @@ def one(path, settings, api, conn, timeout, log):
         res = corpus.run_batch(sc, settings, api, conn, timeout, log)
     except Exception as exc:        # the walk could not be replayed (no anchor, a line that does not parse, a failed provision): recorded, not skipped
         rec.update({'status': 'failed', 'error': '%s: %s' % (type(exc).__name__, str(exc)[:600]), 'run_reads': getattr(exc, 'reads', None)})
-        corpus.delete_hosts(api, [name], log)
+        corpus.delete_hosts(api, [name], log, settings.get('adopt') or ())
         rec['seconds'] = round(time.time() - t0, 1)
         return rec
     dev = res['devices'].get(name) or {}

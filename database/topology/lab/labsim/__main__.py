@@ -118,7 +118,7 @@ def main(argv=None):
             elif a.action == 'shares':
                 print(json.dumps(bench.shares(zbx.Api(settings['zabbix']['url'])), indent=1))
             elif a.action == 'remove':
-                bench.remove(zbx.Api(settings['zabbix']['url']))
+                bench.remove(zbx.Api(settings['zabbix']['url']), adopt=settings.get('adopt') or ())
             elif a.action == 'provision':
                 net = bench.generate(cfg)
                 bench.provision(zbx.Api(settings['zabbix']['url']), cfg, net)
