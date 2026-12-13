@@ -72,7 +72,7 @@ the other keys are the defaults. The lab PHP helpers read the same file (`lab/ph
 | Branch | `topology_cloude` (main branch `master`) | `git branch --show-current` |
 | Commit of this inventory | `a108d89fa11…` | `git log -1 --format=%H` |
 | `configure` line | `./configure --enable-proxy --enable-server --enable-agent --with-mysql --with-libcurl --with-net-snmp --with-libxml2 --prefix=/home/zhuk/work/branches/zabbix` | `grep -m1 '^  \$ ' config.log` |
-| Build | `./bootstrap.sh` (if `configure` is missing), `./configure …`, `make -j4` | |
+| Build | `./bootstrap.sh` (if `configure` is missing), `./configure …`, `make -j4`: all of it by `database/topology/lab/setup/build_server.sh` (task 199 part 5), which also writes `<binary>.commit` beside each binary it built (`src/zabbix_server/zabbix_server.commit`; the dev machine's installed copies `sbin/zabbix_server`, `bin/zabbix_sender` … are replaced by the new binary and get their own file): `commit=`, `tree_changed=no\|yes` (the tracked files that differ, listed), `built_at=`. `zabbix_server -V` has no commit. | `database/topology/lab/setup/build_server.sh`; `cat src/zabbix_server/zabbix_server.commit` |
 | Install | no `make install`: the binaries stay in the tree — `sbin/zabbix_server`, `sbin/zabbix_proxy`, `sbin/zabbix_agentd`, `bin/zabbix_sender`, `bin/zabbix_get`, `bin/zabbix_js` (`ls sbin bin`) | |
 | Rebuilt after C changes | the native step (`src/libs/zbxpreproc/preproc_topology.c`) and `lld_topology.c` are part of `sbin/zabbix_server`; the step test program is `database/topology/discovery/step_golden/topo_step` (built by `build.sh` in that folder, linked against the built tree: `make` the server first) | `ls database/topology/discovery/step_golden` |
 
