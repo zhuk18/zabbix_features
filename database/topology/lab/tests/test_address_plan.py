@@ -2,7 +2,7 @@
 
   - every device address is in one of the three nets (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24);
   - no file gives an address of 198.51.100.0/24 (the corpus takes it at run time, `corpus.batch_addresses`), and no address of a file is one that the corpus batches use;
-  - the stands that stay in Zabbix (UX1 to UX3 and CAP1) are in 203.0.113.0/24, one block each, the blocks do not overlap; nothing else is in that net.
+  - the stands that stay in Zabbix (UX1 to UX3) are in 203.0.113.0/24, one block each, the blocks do not overlap; nothing else is in that net.
 
 Run from database/topology/lab/:  python3 -m unittest discover -s tests
 """
@@ -24,7 +24,7 @@ NETS = {name: ipaddress.ip_network(name) for name in ('192.0.2.0/24', '198.51.10
 STANDS_NET = NETS['203.0.113.0/24']
 CORPUS_NET = NETS['198.51.100.0/24']
 # the blocks of the stands net (lab spec 2.48 §6.1): the last octet of the stand, as before the plan
-BLOCKS = {'UX1': range(180, 188), 'UX2': range(190, 202), 'UX3': range(210, 238), 'cap': range(240, 242)}
+BLOCKS = {'UX1': range(180, 188), 'UX2': range(190, 202), 'UX3': range(210, 238)}
 
 
 def lab_files():
