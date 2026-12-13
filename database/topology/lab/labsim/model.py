@@ -67,6 +67,10 @@ class Lab:
         check_capabilities(name, d)
         if d.get('lldp_index', 'three_part') not in ('three_part', 'two_part', 'both'):
             raise LabError('device %s: lldp_index is three_part, two_part or both, got %r' % (name, d['lldp_index']))
+        if not isinstance(d.get('lldp_local_chassis', True), bool):
+            raise LabError('device %s: lldp_local_chassis is true or false, got %r' % (name, d['lldp_local_chassis']))
+        if d.get('lldp_chassis', 'chassis') not in ('chassis', 'port_mac'):
+            raise LabError('device %s: lldp_chassis is chassis or port_mac, got %r' % (name, d['lldp_chassis']))
         d.setdefault('fdb', 'none')
         d.setdefault('lldp_local_port_subtype', None)
         d.setdefault('lldp_loc_port_num', 'ifindex')
