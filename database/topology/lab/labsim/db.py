@@ -265,11 +265,11 @@ def run_row(conn):
 
 def hosts_on_addresses(conn, addresses):
     """Task 198 (report server/016 part 3): the enabled hosts (`status = 0`, no templates) with an SNMP-polled interface (`useip = 1`) whose address is one of `addresses`: hostid, host, ip.
-    The server polls such a host during a walk and writes a snapshot for it from the data of the walk's simulator."""
+    `flags` 0 (a host) or 4 (a discovered host): a host prototype (flags 2) is not polled (task 199 part 4). The server polls such a host during a walk and writes a snapshot for it from the data of the walk's simulator."""
     addresses = sorted(set(addresses))
     if not addresses:
         return []
-    return rows(conn, 'SELECT h.hostid, h.host, i.ip FROM hosts h JOIN interface i ON i.hostid = h.hostid WHERE h.status = 0 AND i.useip = 1 AND i.ip IN (%s) ORDER BY h.host, i.ip'
+    return rows(conn, 'SELECT h.hostid, h.host, i.ip FROM hosts h JOIN interface i ON i.hostid = h.hostid WHERE h.status = 0 AND h.flags IN (0, 4) AND i.useip = 1 AND i.ip IN (%s) ORDER BY h.host, i.ip'
                 % ', '.join(['%s'] * len(addresses)), addresses)
 
 

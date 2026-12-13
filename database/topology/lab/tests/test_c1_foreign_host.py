@@ -27,7 +27,7 @@ class FakeHosts:
         if 'FROM hosts h' not in sql:
             return []
         self.sql.append(sql)
-        return [{'hostid': h['hostid'], 'host': h['host'], 'ip': h['ip']} for h in self.hosts if h.get('status', 0) == 0 and h.get('useip', 1) == 1 and h['ip'] in args]
+        return [{'hostid': h['hostid'], 'host': h['host'], 'ip': h['ip']} for h in self.hosts if h.get('status', 0) == 0 and h.get('flags', 0) in (0, 4) and h.get('useip', 1) == 1 and h['ip'] in args]
 
 
 def host(name, ip='198.51.100.201', hostid='10849', **kw):
@@ -131,6 +131,15 @@ class BeforeTheFirstWalk(unittest.TestCase):
         report, walks = self.run_c1(FakeHosts([host('UX-Isle2', status=1)]))
         self.assertEqual(len(walks), 2)
 
+    def test_a_host_prototype_does_not_stop_the_run_a_discovered_host_does(self):
+        # task 199 part 4: a host prototype (flags 2) is not polled; a plain host (0) and a discovered one (4) are
+        report, walks = self.run_c1(FakeHosts([host('UX-proto', flags=2)]))
+        self.assertEqual(len(walks), 2)
+        with self.assertRaises(corpus.ForeignHost):
+            self.run_c1(FakeHosts([host('UX-found', flags=4)]))
+        with self.assertRaises(corpus.ForeignHost):
+            self.run_c1(FakeHosts([host('UX-plain', flags=0)]))
+
     def test_the_runners_own_host_does_not_stop_the_run(self):
         # a host of an earlier run of the runner is named as the walk is: it is the runner's, `provision` makes it again
         report, walks = self.run_c1(FakeHosts([host('aos'), host('ios', '198.51.100.201', '2')]))
@@ -142,6 +151,7 @@ class BeforeTheFirstWalk(unittest.TestCase):
         sql = ' '.join(table.sql[0].split())
         self.assertIn('h.status = 0', sql)
         self.assertIn('i.useip = 1', sql)
+        self.assertIn('h.flags IN (0, 4)', sql)
         self.assertEqual(corpus.batch_addresses(FILES), {'aos': '198.51.100.201', 'ios': '198.51.100.202'})
 
 
