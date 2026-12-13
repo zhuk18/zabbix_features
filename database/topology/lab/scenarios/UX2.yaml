@@ -3,12 +3,12 @@ title: UX gallery 2 - devices of every class, node states, menus and dialogs
 base: lab.yaml
 # Devices of every class as Hosts (monitored) and as Devices (neighbors without a host), a hub, an unmanaged switch, possible duplicates, and the manual link / contradiction case of the base lab.
 # The states that the lab does not make (problems of each severity, a disabled Host, maintenance, a Proxy that is not reachable) are put on by labsim-ux2-states.py after `labsim show UX2 --step 1 --reset`.
-# Addresses 192.0.2.190-201 belong to this scenario. Run: labsim show UX2 --step 1 --reset
+# Addresses 203.0.113.190-201 (the stands net, lab spec 2.48 §6.1) belong to this scenario. Run: labsim show UX2 --step 1 --reset
 patch:
   settings: {emit_subtypes: true, emit_mgmt_addr: true}
   devices:
     UX-Hub:
-      ip: 192.0.2.190
+      ip: 203.0.113.190
       chassis: {subtype: mac, value: "00:11:22:33:66:01"}
       port_mac_prefix: "02:00:00:20"
       lldp_local_port_subtype: interfaceName
@@ -37,7 +37,7 @@ patch:
         - {ifindex: 20, name: Gi0/20, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Router:
-      ip: 192.0.2.191
+      ip: 203.0.113.191
       chassis: {subtype: mac, value: "00:11:22:33:67:01"}
       port_mac_prefix: "02:00:00:21"
       lldp_local_port_subtype: interfaceName
@@ -48,7 +48,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Switch:
-      ip: 192.0.2.192
+      ip: 203.0.113.192
       chassis: {subtype: mac, value: "00:11:22:33:67:02"}
       port_mac_prefix: "02:00:00:22"
       lldp_local_port_subtype: interfaceName
@@ -59,7 +59,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-AP:
-      ip: 192.0.2.193
+      ip: 203.0.113.193
       chassis: {subtype: mac, value: "00:11:22:33:67:03"}
       port_mac_prefix: "02:00:00:23"
       lldp_local_port_subtype: interfaceName
@@ -70,7 +70,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Phone:
-      ip: 192.0.2.194
+      ip: 203.0.113.194
       chassis: {subtype: mac, value: "00:11:22:33:67:04"}
       port_mac_prefix: "02:00:00:24"
       lldp_local_port_subtype: interfaceName
@@ -81,7 +81,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Station:
-      ip: 192.0.2.195
+      ip: 203.0.113.195
       chassis: {subtype: mac, value: "00:11:22:33:67:05"}
       port_mac_prefix: "02:00:00:25"
       lldp_local_port_subtype: interfaceName
@@ -92,7 +92,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Generic:
-      ip: 192.0.2.196
+      ip: 203.0.113.196
       chassis: {subtype: mac, value: "00:11:22:33:67:06"}
       port_mac_prefix: "02:00:00:26"
       lldp_local_port_subtype: interfaceName
@@ -102,7 +102,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Disabled:
-      ip: 192.0.2.197
+      ip: 203.0.113.197
       chassis: {subtype: mac, value: "00:11:22:33:67:07"}
       port_mac_prefix: "02:00:00:27"
       lldp_local_port_subtype: interfaceName
@@ -113,7 +113,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Maint:
-      ip: 192.0.2.198
+      ip: 203.0.113.198
       chassis: {subtype: mac, value: "00:11:22:33:67:08"}
       port_mac_prefix: "02:00:00:28"
       lldp_local_port_subtype: interfaceName
@@ -124,7 +124,7 @@ patch:
         - {ifindex: 2, name: Gi0/2, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-H-Blind:
-      ip: 192.0.2.199
+      ip: 203.0.113.199
       chassis: {subtype: mac, value: "00:11:22:33:67:09"}
       port_mac_prefix: "02:00:00:29"
       lldp_local_port_subtype: interfaceName
@@ -176,7 +176,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX-Isle1:
-      ip: 192.0.2.200
+      ip: 203.0.113.200
       chassis: {subtype: mac, value: "00:11:22:33:6a:01"}
       port_mac_prefix: "02:00:00:40"
       lldp: false
@@ -185,7 +185,7 @@ patch:
       ports: [{ifindex: 10, name: Gi0/10}]
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX-Isle2:
-      ip: 192.0.2.201
+      ip: 203.0.113.201
       chassis: {subtype: mac, value: "00:11:22:33:6a:02"}
       port_mac_prefix: "02:00:00:41"
       lldp: false

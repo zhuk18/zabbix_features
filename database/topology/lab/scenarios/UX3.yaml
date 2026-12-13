@@ -2,12 +2,12 @@ id: UX3
 title: UX gallery 3 - a dense graph (more than 100 nodes)
 base: lab.yaml
 # One core, three distribution switches, 24 access switches (all Hosts) and about 90 end devices (Devices without a Host); four access switches have five end devices (a group node).
-# Addresses 192.0.2.210-241. Run: labsim show UX3 --step 0 --reset ; view: Focus host UX3-Core, depth 4.
+# Addresses 203.0.113.210-237 (the stands net, lab spec 2.48 §6.1). Run: labsim show UX3 --step 0 --reset ; view: Focus host UX3-Core, depth 4.
 patch:
   settings: {emit_subtypes: true, emit_mgmt_addr: true}
   devices:
     UX3-Core:
-      ip: 192.0.2.210
+      ip: 203.0.113.210
       chassis: {subtype: mac, value: "00:11:22:33:7a:01"}
       port_mac_prefix: "02:00:50:01"
       lldp_local_port_subtype: interfaceName
@@ -32,7 +32,7 @@ patch:
         - {ifindex: 16, name: Gi0/16, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX3-Dist1:
-      ip: 192.0.2.211
+      ip: 203.0.113.211
       chassis: {subtype: mac, value: "00:11:22:33:7a:02"}
       port_mac_prefix: "02:00:50:02"
       lldp_local_port_subtype: interfaceName
@@ -55,7 +55,7 @@ patch:
         - {ifindex: 14, name: Gi0/14, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX3-Dist2:
-      ip: 192.0.2.212
+      ip: 203.0.113.212
       chassis: {subtype: mac, value: "00:11:22:33:7a:03"}
       port_mac_prefix: "02:00:50:03"
       lldp_local_port_subtype: interfaceName
@@ -78,7 +78,7 @@ patch:
         - {ifindex: 14, name: Gi0/14, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX3-Dist3:
-      ip: 192.0.2.213
+      ip: 203.0.113.213
       chassis: {subtype: mac, value: "00:11:22:33:7a:04"}
       port_mac_prefix: "02:00:50:04"
       lldp_local_port_subtype: interfaceName
@@ -101,7 +101,7 @@ patch:
         - {ifindex: 14, name: Gi0/14, speed: 100000000}
       zabbix: {monitored: true, transport: lld, proxy: null}
     UX3-Acc01:
-      ip: 192.0.2.214
+      ip: 203.0.113.214
       chassis: {subtype: mac, value: "00:11:22:33:7a:05"}
       port_mac_prefix: "02:00:50:05"
       lldp_local_port_subtype: interfaceName
@@ -133,7 +133,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc02:
-      ip: 192.0.2.215
+      ip: 203.0.113.215
       chassis: {subtype: mac, value: "00:11:22:33:7a:06"}
       port_mac_prefix: "02:00:50:06"
       lldp_local_port_subtype: interfaceName
@@ -164,7 +164,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc03:
-      ip: 192.0.2.216
+      ip: 203.0.113.216
       chassis: {subtype: mac, value: "00:11:22:33:7a:07"}
       port_mac_prefix: "02:00:50:07"
       lldp_local_port_subtype: interfaceName
@@ -205,7 +205,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc04:
-      ip: 192.0.2.217
+      ip: 203.0.113.217
       chassis: {subtype: mac, value: "00:11:22:33:7a:08"}
       port_mac_prefix: "02:00:50:08"
       lldp_local_port_subtype: interfaceName
@@ -236,7 +236,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc05:
-      ip: 192.0.2.218
+      ip: 203.0.113.218
       chassis: {subtype: mac, value: "00:11:22:33:7a:09"}
       port_mac_prefix: "02:00:50:09"
       lldp_local_port_subtype: interfaceName
@@ -267,7 +267,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc06:
-      ip: 192.0.2.219
+      ip: 203.0.113.219
       chassis: {subtype: mac, value: "00:11:22:33:7a:0a"}
       port_mac_prefix: "02:00:50:0a"
       lldp_local_port_subtype: interfaceName
@@ -298,7 +298,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc07:
-      ip: 192.0.2.220
+      ip: 203.0.113.220
       chassis: {subtype: mac, value: "00:11:22:33:7a:0b"}
       port_mac_prefix: "02:00:50:0b"
       lldp_local_port_subtype: interfaceName
@@ -330,7 +330,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc08:
-      ip: 192.0.2.221
+      ip: 203.0.113.221
       chassis: {subtype: mac, value: "00:11:22:33:7a:0c"}
       port_mac_prefix: "02:00:50:0c"
       lldp_local_port_subtype: interfaceName
@@ -361,7 +361,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc09:
-      ip: 192.0.2.222
+      ip: 203.0.113.222
       chassis: {subtype: mac, value: "00:11:22:33:7a:0d"}
       port_mac_prefix: "02:00:50:0d"
       lldp_local_port_subtype: interfaceName
@@ -402,7 +402,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc10:
-      ip: 192.0.2.223
+      ip: 203.0.113.223
       chassis: {subtype: mac, value: "00:11:22:33:7a:0e"}
       port_mac_prefix: "02:00:50:0e"
       lldp_local_port_subtype: interfaceName
@@ -433,7 +433,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc11:
-      ip: 192.0.2.224
+      ip: 203.0.113.224
       chassis: {subtype: mac, value: "00:11:22:33:7a:0f"}
       port_mac_prefix: "02:00:50:0f"
       lldp_local_port_subtype: interfaceName
@@ -464,7 +464,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc12:
-      ip: 192.0.2.225
+      ip: 203.0.113.225
       chassis: {subtype: mac, value: "00:11:22:33:7a:10"}
       port_mac_prefix: "02:00:50:10"
       lldp_local_port_subtype: interfaceName
@@ -495,7 +495,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc13:
-      ip: 192.0.2.226
+      ip: 203.0.113.226
       chassis: {subtype: mac, value: "00:11:22:33:7a:11"}
       port_mac_prefix: "02:00:50:11"
       lldp_local_port_subtype: interfaceName
@@ -527,7 +527,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc14:
-      ip: 192.0.2.227
+      ip: 203.0.113.227
       chassis: {subtype: mac, value: "00:11:22:33:7a:12"}
       port_mac_prefix: "02:00:50:12"
       lldp_local_port_subtype: interfaceName
@@ -558,7 +558,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc15:
-      ip: 192.0.2.228
+      ip: 203.0.113.228
       chassis: {subtype: mac, value: "00:11:22:33:7a:13"}
       port_mac_prefix: "02:00:50:13"
       lldp_local_port_subtype: interfaceName
@@ -599,7 +599,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc16:
-      ip: 192.0.2.229
+      ip: 203.0.113.229
       chassis: {subtype: mac, value: "00:11:22:33:7a:14"}
       port_mac_prefix: "02:00:50:14"
       lldp_local_port_subtype: interfaceName
@@ -630,7 +630,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc17:
-      ip: 192.0.2.230
+      ip: 203.0.113.230
       chassis: {subtype: mac, value: "00:11:22:33:7a:15"}
       port_mac_prefix: "02:00:50:15"
       lldp_local_port_subtype: interfaceName
@@ -661,7 +661,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc18:
-      ip: 192.0.2.231
+      ip: 203.0.113.231
       chassis: {subtype: mac, value: "00:11:22:33:7a:16"}
       port_mac_prefix: "02:00:50:16"
       lldp_local_port_subtype: interfaceName
@@ -692,7 +692,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc19:
-      ip: 192.0.2.232
+      ip: 203.0.113.232
       chassis: {subtype: mac, value: "00:11:22:33:7a:17"}
       port_mac_prefix: "02:00:50:17"
       lldp_local_port_subtype: interfaceName
@@ -724,7 +724,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc20:
-      ip: 192.0.2.233
+      ip: 203.0.113.233
       chassis: {subtype: mac, value: "00:11:22:33:7a:18"}
       port_mac_prefix: "02:00:50:18"
       lldp_local_port_subtype: interfaceName
@@ -755,7 +755,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc21:
-      ip: 192.0.2.234
+      ip: 203.0.113.234
       chassis: {subtype: mac, value: "00:11:22:33:7a:19"}
       port_mac_prefix: "02:00:50:19"
       lldp_local_port_subtype: interfaceName
@@ -796,7 +796,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc22:
-      ip: 192.0.2.235
+      ip: 203.0.113.235
       chassis: {subtype: mac, value: "00:11:22:33:7a:1a"}
       port_mac_prefix: "02:00:50:1a"
       lldp_local_port_subtype: interfaceName
@@ -827,7 +827,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc23:
-      ip: 192.0.2.236
+      ip: 203.0.113.236
       chassis: {subtype: mac, value: "00:11:22:33:7a:1b"}
       port_mac_prefix: "02:00:50:1b"
       lldp_local_port_subtype: interfaceName
@@ -858,7 +858,7 @@ patch:
       ports: [{ifindex: 1, name: eth0}]
       zabbix: {monitored: false}
     UX3-Acc24:
-      ip: 192.0.2.237
+      ip: 203.0.113.237
       chassis: {subtype: mac, value: "00:11:22:33:7a:1c"}
       port_mac_prefix: "02:00:50:1c"
       lldp_local_port_subtype: interfaceName

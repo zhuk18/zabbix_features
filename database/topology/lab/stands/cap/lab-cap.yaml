@@ -3,7 +3,7 @@
 settings:
   database: zabbix
   db_socket: /run/mysqld/mysqld.sock
-  network: 192.0.2.0/24
+  network: 203.0.113.0/24
   snmp_port: 1611
   community: zbxlab
   zabbix:
@@ -14,11 +14,11 @@ settings:
     template_interfaces: Network Generic Device by SNMP
 devices:
   lab-cap-9D:
-    ip: 192.0.2.211
+    ip: 203.0.113.240
     replay: data/lab-cap-9D/zbxlab.snmprec   # from walks/cap-9D.walk (10.88.0.11 on the real stand)
     zabbix: {monitored: true, transport: lld, proxy: null}
   lab-cap-7A:
-    ip: 192.0.2.212
+    ip: 203.0.113.241
     replay: data/lab-cap-7A/zbxlab.snmprec   # from walks/cap-7A.walk (10.88.0.12 on the real stand)
     zabbix: {monitored: true, transport: lld, proxy: null}
 cables: []                     # replay devices: neighbors come from the capture

@@ -10,8 +10,8 @@ Two real devices, walked on 2026-12-11 with a small SNMP v2c client (the format 
 
 | Walk | Device | RouterOS | Role on the real stand | Replay address (lab) |
 |---|---|---|---|---|
-| `walks/cap-9D.walk` | MikroTik cAP ac `cap-9D` | 7.11.2 | host of the dev Zabbix, 10.88.0.11 | 192.0.2.211 (`lab-cap-9D`) |
-| `walks/cap-7A.walk` | MikroTik cAP ac `cap-7A` | 7.13.4 | host of the dev Zabbix, 10.88.0.12 | 192.0.2.212 (`lab-cap-7A`) |
+| `walks/cap-9D.walk` | MikroTik cAP ac `cap-9D` | 7.11.2 | host of the dev Zabbix, 10.88.0.11 | 203.0.113.240 (`lab-cap-9D`) |
+| `walks/cap-7A.walk` | MikroTik cAP ac `cap-7A` | 7.13.4 | host of the dev Zabbix, 10.88.0.12 | 203.0.113.241 (`lab-cap-7A`) |
 
 The cable is `cap-9D` ether2 – `cap-7A` ether1. A PC is on `cap-9D` ether1; its LLDP frames are forwarded by the bridge of `cap-9D`, so `cap-7A` sees it on its
 ether1 next to `cap-9D` (D99 item 5, FR-A R-15). A phone on the Wi-Fi of `cap-7A` is in the FDB and ARP only: a device without LLDP or CDP, not in this stand.
