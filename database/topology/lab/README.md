@@ -32,6 +32,7 @@ python -m labsim step 3                 # snmpset every control OID to 3, read e
 python -m labsim fault AP1 unreachable  # unreachable | none
 ZBX_TOKEN=... python -m labsim provision S3 [--prune]
 ZBX_TOKEN=... python -m labsim run S1 --reset [--timeout 120] [--report path]
+ZBX_TOKEN=... python -m labsim remove UX3 [--yes]   # the hosts of a stand (by the device names of the scenario; lab.managed=1 of its stand; never an adopted host): the list, deleted only with --yes
 ZBX_TOKEN=... python -m labsim show D1 --step 3 --reset   # a stand that stays up for a person (lab spec 6.4a): steps 0..3, no assertions
 python -m labsim show --ingest-only     # ingest and the summary again for the show that is up
 python -m labsim status / down          # which stand is up (name, scenario, step); down also puts the freshness macro back after a show
@@ -52,6 +53,13 @@ environment variable; it is never written to a file. Exit code 0 only if every n
 - Zabbix configuration changes go through the API. Hosts get the tag `lab.managed=1`. A host without the tag is only touched
   when it is listed in `settings.adopt`, and its configuration is exported (`configuration.export`) to
   `settings.export_dir` (default `~/work/lab-backup`) first. `provision --prune` deletes only tagged hosts.
+- **No path of the lab deletes an adopted host** (lab spec 2.49 §2, task 200). An adopted host carries `lab.adopted=1` (written by `provision` when it adopts the host, and at the next provision for a host adopted
+  before the tag existed; no provision or show removes it); a host named in `settings.adopt` counts as adopted too. `clean_provision` (`zbx.stale_hosts`), `provision --prune`, `corpus.delete_hosts` (corpus-smoke,
+  C1) and `bench remove` leave such a host out, whatever its other tags. A show still writes `lab.scenario` on the hosts it uses, adopted ones included; the only reader of that tag is `stale_hosts`, which now skips
+  adopted hosts, so for an adopted host it is a note of the last scenario and nothing more.
+- **Removing a stand is `labsim remove <scenario>`, not a delete by a tag.** It selects the hosts by the device names of the scenario (after its `base:` and `patch:`), and among them only those with
+  `lab.managed=1` of the stand that are not adopted; it prints name, hostid and interface address, and deletes only with `--yes`. A tag alone (`lab.scenario=UX3` also sits on the adopted hosts a show used) never
+  selects a host to delete (report 199).
 - Writes to `topo_*`: `run --reset` (clear; "Reset" in the spec) and the `zabbix_manual_link` deviation, which runs `php/manual_link.php`
   (`CTopologyPrototype::linkPorts()`, the UI code path; it refuses unless the database is `zabbix`).
 - `php/derived.php` is read only (a read-only session): it prints the state the UI derives at read time (`stale`, contradiction,

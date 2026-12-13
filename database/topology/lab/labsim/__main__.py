@@ -29,6 +29,8 @@ def main(argv=None):
     p.add_argument('--ingest-only', action='store_true', help='run the ingest and the summary again for the show that is up')
     p.add_argument('--lab', dest='show_lab', help='the lab file: a path, or a file name of a stand (stands/*/lab-office.yaml); default: the lab file of the scenario')
     p.add_argument('--timeout', type=int, default=None, help='seconds to wait for the snapshots of one master item (default: settings.timeout, else 60)')
+    p = sub.add_parser('remove', help='the hosts of a scenario (by its device names; lab.managed=1 of its stand; never an adopted host): print them, delete with --yes (lab spec 2.49 2)')
+    p.add_argument('scenario'); p.add_argument('--yes', action='store_true', help='delete the listed hosts (default: only the list)')
     p = sub.add_parser('step'); p.add_argument('n', type=int)
     p = sub.add_parser('fault'); p.add_argument('device'); p.add_argument('fault')
     p = sub.add_parser('provision'); p.add_argument('scenario'); p.add_argument('--prune', action='store_true')
@@ -66,6 +68,8 @@ def main(argv=None):
             st = ctl.load_state()
             if st and st.get('lab') and os.path.exists(st['lab']):
                 a.lab = st['lab']              # the settings of the stand that is up (its lab file is in the state)
+        if a.cmd == 'remove':
+            a.lab = model.find_lab_file(a.lab) if a.lab else model.lab_file_of_scenario(a.scenario)
         if a.cmd == 'show' and not a.ingest_only:
             if not a.scenario:
                 raise LabError('show needs a scenario (labsim show D1 --step 3), or --ingest-only')
@@ -200,6 +204,8 @@ def main(argv=None):
             ctl.step(a.n)
         elif a.cmd == 'fault':
             ctl.fault(a.device, a.fault, settings)
+        elif a.cmd == 'remove':
+            zbx.remove(zbx.Api(settings['zabbix']['url']), model.load_scenario(a.scenario, lab), yes=a.yes)
         elif a.cmd == 'provision':
             sc = model.load_scenario(a.scenario, lab, transport=a.transport)
             zbx.provision(zbx.Api(settings['zabbix']['url']), sc, prune=a.prune)

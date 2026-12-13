@@ -261,6 +261,39 @@ def provision(api, scenario, prune=False, log=print):
                 log('  pruned host %s' % h['host'])
 
 
+def removable_hosts(api, scenario):
+    """Task 200: the hosts that `labsim remove <scenario>` may delete. They are selected by the device names of the scenario (after its `base:` and `patch:`: the hosts that `provision` of the scenario makes), and among them
+    only the hosts with `lab.managed=1` of the scenario's stand that are not adopted (`is_adopted`: `lab.adopted=1` or a name in `settings.adopt`). Never by a tag alone. Returns rows {hostid, host, ip}, sorted by name."""
+    lab = scenario.states[0]
+    stand = getattr(lab, 'stand', 'lab')
+    adopt = lab.settings.get('adopt') or ()
+    names = sorted({h['host'] for h in __import__('labsim.gen', fromlist=['x']).hosts_json(scenario)})
+    found = api.call('host.get', {'filter': {'host': names}, 'output': ['hostid', 'host'], 'selectTags': 'extend', 'selectInterfaces': ['ip', 'port', 'main', 'type']}) if names else []
+    out = []
+    for h in sorted(found, key=lambda h: h['host']):
+        if h['host'] in names and _has_tag(h) and stand_of(h) == stand and not is_adopted(h, adopt):
+            main = next((i for i in h.get('interfaces', []) if i.get('main') == '1'), None) or next(iter(h.get('interfaces', [])), {})
+            out.append({'hostid': h['hostid'], 'host': h['host'], 'ip': main.get('ip', '')})
+    return out
+
+
+def remove(api, scenario, yes=False, log=print):
+    """`labsim remove <scenario>` (lab spec 2.49 §2): print the hosts of the scenario that may go; delete them only with `yes`. Returns the rows."""
+    rows = removable_hosts(api, scenario)
+    log('hosts of %s that may be removed (lab.managed=1 of stand %s, not adopted): %d' % (getattr(scenario, 'id', '?'), getattr(scenario.states[0], 'stand', 'lab'), len(rows)))
+    for r in rows:
+        log('  %-28s hostid %-8s %s' % (r['host'], r['hostid'], r['ip']))
+    if not rows:
+        return rows
+    if not yes:
+        log('nothing deleted: run again with --yes to delete them')
+        return rows
+    for i in range(0, len(rows), 100):
+        api.call('host.delete', [r['hostid'] for r in rows[i:i + 100]])
+    log('deleted %d host(s)' % len(rows))
+    return rows
+
+
 PUSH_RULE_PREFIX = 'topology.push.'
 
 
