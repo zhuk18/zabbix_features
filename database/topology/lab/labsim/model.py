@@ -181,6 +181,18 @@ class Lab:
             bad = set(change) & {'ports', 'zabbix', 'chassis', 'ip', 'sysname'}
             if bad:
                 raise LabError('step changes %s of device %s: only attributes of its LLDP/CDP/FDB behavior can change in a step' % (sorted(bad), name))
+            change = dict(change)
+            # task 201 (lab 2.50 §9 S15): `port_mac: {<port>: <mac>}` sets the MAC of a port from this step on (a virtual MAC on two reporters); null puts the default MAC back
+            for pname, mac in (change.pop('port_mac', None) or {}).items():
+                port = next((q for q in self.devices[name]['ports'] if q['name'] == pname), None)
+                if port is None:
+                    raise LabError('step port_mac of device %s: unknown port %r' % (name, pname))
+                if mac is None:
+                    port.pop('mac', None)
+                else:
+                    if not re.match(r'^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$', str(mac)):
+                        raise LabError('step port_mac of %s:%s: %r is not a MAC (aa:bb:cc:dd:ee:ff)' % (name, pname, mac))
+                    port['mac'] = str(mac).lower()
             self.devices[name].update(change)
             check_cdp_keys(name, self.devices[name])
         for ref, load in (step.get('load') or {}).items():       # port `load` {in: %, out: %} from this step on (lab spec 4.1)

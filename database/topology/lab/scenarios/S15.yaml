@@ -1,0 +1,101 @@
+id: S15
+title: Reporters without an own chassis (model 2.169 §6.7.1 row 1; a reporter port MAC finds the reporter)
+base: lab.yaml
+# topology-4-lab-simulator.md S15 (task 201; lab 2.50; D105 item 7). Synthetic, port MACs of the lab only (02:00:00:18 to 1a), so no live device can collide with them. CAP1 (removed, lab 2.49) was the only lab check of row 1 and was never in the
+# comparison set; S15inc (c_incremental.py S15 0 2) puts it there.
+# T1 (192.0.2.163) and T2 (192.0.2.164) are MikroTik-like: no own chassis in the LLDP-MIB (`lldp_local_chassis: false`), and in the rows that a neighbor writes for them the chassis is the MAC of the sending port
+# (`lldp_chassis: port_mac`, subtype 4). Cable T1:ether2 - T2:ether1. T3 (192.0.2.165) is an ordinary reporter with its own chassis. The `chassis` of T1 and T2 below is only what the lab file needs (a device has one);
+# it is written nowhere.
+# Deviation from the table of the spec: T3 is monitored from step 0, not from step 1 (a step of the lab can not change `zabbix:` of a device, model.py apply_step). At step 0 T3 has no port MAC of T2 and takes no part;
+# its being a reporter from step 0 changes nothing of the checks of step 0.
+# Step 1 sets the MAC of T3:ether4 to the port MAC of T2:ether1 (`devices: {T3: {port_mac: {ether4: ...}}}`, a step key added for it: a port MAC could not change in a step before); step 2 puts the default back (null).
+patch:
+  devices:
+    T1:
+      ip: 192.0.2.163
+      chassis: {subtype: mac, value: "00:11:22:33:44:a1"}
+      port_mac_prefix: "02:00:00:18"
+      lldp: true
+      lldp_local_chassis: false
+      lldp_chassis: port_mac
+      ports:
+        - {ifindex: 1, name: ether1}
+        - {ifindex: 2, name: ether2}
+        - {ifindex: 3, name: ether3}
+        - {ifindex: 4, name: ether4}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    T2:
+      ip: 192.0.2.164
+      chassis: {subtype: mac, value: "00:11:22:33:44:a2"}
+      port_mac_prefix: "02:00:00:19"
+      lldp: true
+      lldp_local_chassis: false
+      lldp_chassis: port_mac
+      ports:
+        - {ifindex: 1, name: ether1}
+        - {ifindex: 2, name: ether2}
+        - {ifindex: 3, name: ether3}
+        - {ifindex: 4, name: ether4}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    T3:
+      ip: 192.0.2.165
+      chassis: {subtype: mac, value: "00:11:22:33:44:a3"}
+      port_mac_prefix: "02:00:00:1a"
+      lldp: true
+      ports:
+        - {ifindex: 1, name: ether1}
+        - {ifindex: 2, name: ether2}
+        - {ifindex: 3, name: ether3}
+        - {ifindex: 4, name: ether4}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+  cables:
+    add:
+      - [T1:ether2, T2:ether1]
+steps:
+  - id: 0
+    note: baseline - T1 and T2 name each other by the MAC of the sending port
+    poll_all: true
+    assert:
+      # T1:ether2 sees T2 as the MAC 02:00:00:19:00:01 (T2:ether1), T2:ether1 sees T1 as 02:00:00:18:00:02 (T1:ether2): row 1 finds the reporter of that port MAC
+      - observation: {reporter: T1, port: ether2, remote: T2}
+        outcome: applied
+      - observation: {reporter: T2, port: ether1, remote: T1}
+        outcome: applied
+      # no Device has these MACs as a key: the claims did not make a Device of their own
+      - device_count: {key: {chassis: "02:00:00:19:00:01"}, equals: 0}
+      - device_count: {key: {chassis: "02:00:00:18:00:02"}, equals: 0}
+      - device_count: {key: T1, equals: 1}
+      - device_count: {key: T2, equals: 1}
+      - link: [T1:ether2, T2:ether1]
+        state: active
+  - id: 1
+    note: T3 gets the MAC of T2:ether1 on its port ether4 (a virtual MAC on two reporters)
+    devices:
+      T3: {port_mac: {ether4: "02:00:00:19:00:01"}}
+    assert:
+      # the MAC is a port MAC of two reporters (T2 and T3): row 1 matches nothing and the lookup goes on; T1's claim makes (or finds) a Device with the key chassis:mac:<that MAC>
+      - device_count: {key: {chassis: "02:00:00:19:00:01"}, equals: 1}
+      - link: [T1:ether2, T2:ether1]
+        state: absent
+      # T2's claim on ether1 is the MAC 02:00:00:18:00:02, a port MAC of T1 only: still applied to T1
+      - observation: {reporter: T2, port: ether1, remote: T1}
+        outcome: applied
+      - device_count: {key: T2, equals: 1}
+  - id: 2
+    note: the port MAC of T3 as in step 0; T1 gets a second cable T1:ether3 - T1:ether4 (a loop through itself)
+    devices:
+      T3: {port_mac: {ether4: null}}
+    cables:
+      add: [[T1:ether3, T1:ether4]]
+    assert:
+      # the claims of step 0 are applied again
+      - observation: {reporter: T1, port: ether2, remote: T2}
+        outcome: applied
+      - observation: {reporter: T2, port: ether1, remote: T1}
+        outcome: applied
+      - link: [T1:ether2, T2:ether1]
+        state: active
+      # T1's claims on ether3 and ether4 name a port MAC of T1 itself: row 1 matches nothing, no link of T1 to itself
+      - link: [T1:ether3, T1:ether4]
+        state: absent
+      - device_count: {key: T1, equals: 1}
