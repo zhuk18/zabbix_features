@@ -30,7 +30,7 @@ class FakeHosts:
         return [{'hostid': h['hostid'], 'host': h['host'], 'ip': h['ip']} for h in self.hosts if h.get('status', 0) == 0 and h.get('useip', 1) == 1 and h['ip'] in args]
 
 
-def host(name, ip='192.0.2.201', hostid='10849', **kw):
+def host(name, ip='198.51.100.201', hostid='10849', **kw):
     return dict({'hostid': hostid, 'host': name, 'ip': ip}, **kw)
 
 
@@ -43,7 +43,7 @@ def row(run_id='', started_at=0):
 
 
 class FakeState:
-    devices = {'aos': {'snmprec': 'x', 'ip': '192.0.2.201', 'zabbix': {'transport': 'lld'}}}
+    devices = {'aos': {'snmprec': 'x', 'ip': '198.51.100.201', 'zabbix': {'transport': 'lld'}}}
 
     def monitored(self):
         return ['aos']
@@ -100,13 +100,13 @@ class BeforeTheFirstWalk(unittest.TestCase):
         self.assertTrue(report['complete'])
 
     def test_an_enabled_foreign_host_on_a_walk_address_stops_the_run_before_the_first_walk(self):
-        table = FakeHosts([host('UX-Isle2', '192.0.2.201', '10849')])
+        table = FakeHosts([host('UX-Isle2', '198.51.100.201', '10849')])
         with self.assertRaises(corpus.ForeignHost) as ctx:
             self.run_c1(table)
         message = str(ctx.exception)
         self.assertIn('UX-Isle2', message)
         self.assertIn('10849', message)
-        self.assertIn('192.0.2.201', message)
+        self.assertIn('198.51.100.201', message)
         self.assertIn('disable the host or move its interface for the time of the run', message)
         self.assertIsInstance(ctx.exception, LabError)          # the command line turns a LabError into exit code 2
         walks = []
@@ -133,7 +133,7 @@ class BeforeTheFirstWalk(unittest.TestCase):
 
     def test_the_runners_own_host_does_not_stop_the_run(self):
         # a host of an earlier run of the runner is named as the walk is: it is the runner's, `provision` makes it again
-        report, walks = self.run_c1(FakeHosts([host('aos'), host('ios', '192.0.2.201', '2')]))
+        report, walks = self.run_c1(FakeHosts([host('aos'), host('ios', '198.51.100.201', '2')]))
         self.assertEqual(len(walks), 2)
 
     def test_the_query_reads_enabled_hosts_with_a_polled_address_and_the_addresses_of_the_walks(self):
@@ -142,7 +142,7 @@ class BeforeTheFirstWalk(unittest.TestCase):
         sql = ' '.join(table.sql[0].split())
         self.assertIn('h.status = 0', sql)
         self.assertIn('i.useip = 1', sql)
-        self.assertEqual(corpus.batch_addresses(FILES), {'aos': '192.0.2.201', 'ios': '192.0.2.202'})
+        self.assertEqual(corpus.batch_addresses(FILES), {'aos': '198.51.100.201', 'ios': '198.51.100.202'})
 
 
 class InTheWalk(unittest.TestCase):
@@ -161,7 +161,7 @@ class InTheWalk(unittest.TestCase):
                 one_walk(table)
         self.assertEqual(first['errors'], [])
         self.assertIn('UX-Isle2 (hostid 10849)', str(ctx.exception))
-        self.assertIn('192.0.2.201', str(ctx.exception))
+        self.assertIn('198.51.100.201', str(ctx.exception))
 
     def test_a_host_enabled_during_the_walk_fails_the_walk(self):
         table = FakeHosts()

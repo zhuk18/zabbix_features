@@ -19,7 +19,8 @@ from .model import HERE, LabError
 SPECS_DEFAULT = os.environ.get('TOPOLOGY_SPECS', '/media/sf_topology-specs')
 CORPUS_DEFAULT = os.path.join(SPECS_DEFAULT, 'corpus')
 BATCH = 30
-IP_PREFIX = '192.0.2.'           # the lab range, local through the route of lab spec 6.1; corpus device i of a batch is 192.0.2.(200 + i), the batch has at most BATCH = 30
+IP_PREFIX = '198.51.100.'        # the corpus net of the address plan (lab spec 2.48 §6.1), local through its own route; position i of a batch is 198.51.100.(201 + i), the batch has at most BATCH = 30. The one constant:
+                                 # batch_addresses, the check for a foreign host (task 198) and c_corpus_compare.py read it; no other net holds a device of the lab (a test checks the plan)
 # the files of the core set of the task (findings F1-F10), as names of corpus files
 CORE_SET = ['vrp_ac6605-26', 'dell-os10', 'zynos', 'gam', 'aos7', 'dlink_dgs-1510-28x-me', 'mypoweros', 'raisecom-ros', 'jetstream_vlans',
             'slxos_slx9150', 'edgecos_ecs4610-24f', 'arubaos-cx', 'ciscosb_sg350x-24p']
@@ -95,7 +96,7 @@ def plan_batches(files, shared, size=BATCH):
 
 def batch_addresses(batch):
     """The walk address of each walk of a batch: name -> address. The one place that gives them (task 198): the scenario of the batch (`batch_scenario`) takes its `ip` from here, and the check
-    for a foreign host (`check_walk_hosts`) asks for the same addresses, so the two cannot differ. The range is the lab's own (lab spec 6.1, IP_PREFIX); position i of a batch has IP_PREFIX + (200 + i + 1)."""
+    for a foreign host (`check_walk_hosts`) asks for the same addresses, so the two cannot differ. The net is the corpus net of the address plan (lab spec 2.48 §6.1, IP_PREFIX); position i of a batch has IP_PREFIX + (200 + i + 1)."""
     return {host_name(p): IP_PREFIX + str(200 + i + 1) for i, p in enumerate(batch)}
 
 

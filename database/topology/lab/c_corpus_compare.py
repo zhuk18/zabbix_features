@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'corpus'))
 import c_full_compare as cf
 import corpus_walk
 from labsim import bench, db, zbx
+from labsim.corpus import IP_PREFIX          # the corpus net (task 199): the one constant
 
 CORPUS = os.environ.get('TOPOLOGY_CORPUS', os.path.join(os.environ.get('TOPOLOGY_SPECS', '/media/sf_topology-specs'), 'corpus'))
 STEP = os.path.join(HERE, '..', 'discovery', 'step_golden', 'topo_step')
@@ -81,7 +82,7 @@ def one(path):
         rec['status'] = 'no_rows'
         return rec
     host = 'corpus-' + name.replace('_', '-')
-    net = {'reporters': [{'host': host, 'ip': '192.0.2.201', 'cdp': 'cdp' in rows}]}
+    net = {'reporters': [{'host': host, 'ip': IP_PREFIX + '201', 'cdp': 'cdp' in rows}]}
     db.reset_topo(cf.conn); cf.conn.commit()
     try:
         bench.provision(zapi, None, net, log=quiet)

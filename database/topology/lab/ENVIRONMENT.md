@@ -120,7 +120,7 @@ The test harness builds its throwaway databases itself from stand-in tables plus
 
 - `labsim`: `database/topology/lab/` (`python -m labsim …` from that directory, `~/work/labenv/bin/python`). Data: `lab/data/` (generated snmprec, git-ignored), `lab/run/` (pids, logs; git-ignored), `lab/reports/` (S0-S5 reports are tracked; `SC*.json` is ignored),
   `lab/variation/` (the snmpsim module `labmultiplex`), `lab/php/` (read-only PHP helpers, they read `ui/conf/zabbix.conf.php`), `lab/lab.yaml`, `lab/scenarios/`.
-  The simulators run on `192.0.2.0/24` addresses (lab spec §6.1, task 065): `lab.yaml` 192.0.2.100+N, the office stand 192.0.2.N, corpus devices 192.0.2.200+N. They are local through one route that Dima added once, as root: `ip route add local 192.0.2.0/24 dev lo` (AnyIP); `ctl.py up` checks it with `ip route get` and never runs sudo. If the route is gone after a reboot, `labsim up` stops with that command in its message.
+  The simulators run on `192.0.2.0/24` addresses (lab spec §6.1, task 065): `lab.yaml` 192.0.2.100+N, the office stand 192.0.2.N, corpus devices 198.51.100.(200+N), the stands that stay in Zabbix 203.0.113.0/24 (address plan, lab spec 2.48 §6.1). The three nets are local through one route each that Dima added once, as root: `ip route add local 192.0.2.0/24 dev lo`, `ip route add local 198.51.100.0/24 dev lo`, `ip route add local 203.0.113.0/24 dev lo` (AnyIP); `ctl.py up` checks every address with `ip route get` and never runs sudo. If a route is gone after a reboot, `labsim up` stops with the three commands in its message.
 - Lab settings that name this VM (`lab.yaml`): `url: http://localhost/zabbix/ui/api_jsonrpc.php`, `group: Test`, templates `Topology by SNMP`, `Topology by push`, `Network Generic Device by SNMP`, `adopt: [Router1, Switch1, Switch2, UPS1, AccessSwitch1]` (hosts that already exist in the `zabbix` database).
   `export_dir` default `~/work/lab-backup`.
 - Environment variables read (names only): `ZBX_TOKEN` (lab API), `TMPDIR` (status file location), `TOPOLOGY_PDO_DSN`, `TOPOLOGY_PDO_USER`, `TOPOLOGY_PDO_PASSWORD` (ingest), `ZABBIX_API_URL`, `ZABBIX_API_TOKEN` (ingest, optional API),
@@ -147,7 +147,7 @@ Paths and users: the lab and the tests hard-code very little; this is the list (
 | `database/topology/lab/README.md:15-16, 47` | `~/work/labenv`, `~/work/lab-backup` |
 | `database/topology/lab/lab.yaml:12` | API url `http://localhost/zabbix/ui/api_jsonrpc.php` (the path `/zabbix/` comes from the Apache DocumentRoot above) |
 | `database/topology/lab/lab.yaml:5, 20-56` | `192.0.2.0/24`, hosts `192.0.2.102-106`, `snmp_port: 1611`, community `zbxlab` |
-| `database/topology/lab/labsim/corpus.py:20` | corpus devices on `192.0.2.200+N` |
+| `database/topology/lab/labsim/corpus.py:20` | corpus devices on `198.51.100.(200+N)` (`IP_PREFIX`) |
 | `database/topology/run_php_tests.sh:22, 26, 51` | `localhost` database host, `/tmp/topo_t_*.log` |
 | `database/topology/discovery/*` tests | `localhost` in the DSNs and `SERVER => 'localhost'` (`test_scenario_catalog.php:215`, `test_topology_model.php:165`, `test_duplicate_candidates.php:201`, `test_manual_link_busy_port.php:38, 78`) |
 | `database/topology/discovery/push.py:76` | `ZABBIX_SENDER_BIN = <repo>/bin/zabbix_sender` (relative to the checkout) |

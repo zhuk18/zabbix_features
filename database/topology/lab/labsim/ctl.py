@@ -61,6 +61,10 @@ def snmp(tool, dev, *args):
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
+# the three nets of the address plan (lab spec 2.48 §6.1): the base lab, the corpus, the stands that stay in Zabbix
+LAB_NETS = ('192.0.2.0/24', '198.51.100.0/24', '203.0.113.0/24')
+
+
 def _not_local(ips):
     """The lab addresses that are not local on this VM: `ip route get` says `local <ip> dev lo ...` for an address of 127.0.0.0/8 or of the AnyIP route (lab spec 6.1)."""
     bad = []
@@ -87,8 +91,8 @@ def up(scenario, settings, log=print, mode='run'):
     # no alias and never sudo (lab spec 6.1): the addresses are local through one route that Dima adds once, as root
     bad = _not_local(ips)
     if bad:
-        raise LabError('the lab address(es) %s are not local on this VM. The lab uses 192.0.2.0/24 through one route that is added once, as root, '
-                       'and kept across reboots: ip route add local 192.0.2.0/24 dev lo' % ', '.join(bad))
+        raise LabError('the lab address(es) %s are not local on this VM. The lab uses three nets (lab spec 2.48 §6.1), each through one route that is added once, as root, '
+                       'and kept across reboots: %s' % (', '.join(bad), '; '.join('ip route add local %s dev lo' % net for net in LAB_NETS)))
     os.makedirs(RUN_DIR, exist_ok=True)
     # `stand` and `mode` (lab spec 6.4a): which stand is up and whether a person looks at it (`show`: detached, it stays after the shell ends) or a test run owns it
     st = {'scenario': scenario.id, 'step': 0, 'devices': {}, 'stand': getattr(scenario.states[0], 'stand', 'lab'), 'lab': getattr(scenario.states[0], 'file', None), 'mode': mode}

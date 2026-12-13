@@ -9,7 +9,7 @@ python -m labsim c1 baseline [--result reports/C1.json]                  write s
 python -m labsim c1 compare  [--result reports/C1.json]                  only the differences against the baseline; no output = no difference
 python -m labsim c1 analyze  [--result reports/C1.json]                  corpus_tool.py analyze (a separate implementation) against the run, per walk: reports/C1-analyzer.json
 ```
-For each walk: the walk is one replay device on the lab address `192.0.2.201`, provisioned alone with the templates of the lab ("Topology by SNMP" rules and "Network Generic Device by SNMP"),
+For each walk: the walk is one replay device on the corpus address `198.51.100.201` (the corpus net, lab spec 2.48 §6.1; `corpus.IP_PREFIX`), provisioned alone with the templates of the lab ("Topology by SNMP" rules and "Network Generic Device by SNMP"),
 polled once, one run of the ingest CLI, the result read (the state and the rows of every rule through the API, the run summary of the CLI, the identity keys of the reporter's Device from the tables),
 the host removed. Every host carries `lab.stand=corpus` and is removed after its walk (`delete_hosts`). Only the `zabbix` database. Reason for one walk at a time: walks from different
 contributors can share anonymized or cloned identifiers; together they would make duplicates that no real network has.
