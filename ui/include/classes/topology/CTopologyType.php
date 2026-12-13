@@ -129,13 +129,21 @@ class CTopologyType {
 	}
 
 	/**
-	 * Export/import strings indexed by topology type value, including NONE; the import accepts the types of release 1 only.
+	 * The strings that the IMPORT accepts for `topology_type`, indexed by topology type value, NONE included: the types of release 1
+	 * (NONE, PORTS, NEIGHBORS, DEVICE). LEARNED_MACS and LAG are refused as an unknown value (LLD spec 2.29 §2.5). The export must not use
+	 * this list: see getExportAllStrings().
 	 */
-	public static function getExportStrings(): array {
-		return array_intersect_key(
-			[ZBX_TOPOLOGY_TYPE_NONE => 'NONE'] + array_map(static fn(array $definition) => $definition['export'], self::TYPES),
-			array_flip(self::getTypes())
-		);
+	public static function getImportAcceptedStrings(): array {
+		return array_intersect_key(self::getExportAllStrings(), array_flip(self::getTypes()));
+	}
+
+	/**
+	 * The strings that the EXPORT writes for `topology_type`, indexed by topology type value, NONE included: all six values of model §5.1,
+	 * the reserved LEARNED_MACS and LAG too, so that a stored value never makes the export fail (LLD spec 2.29 §2.5). The import must not
+	 * use this list: see getImportAcceptedStrings().
+	 */
+	public static function getExportAllStrings(): array {
+		return [ZBX_TOPOLOGY_TYPE_NONE => 'NONE'] + array_map(static fn(array $definition) => $definition['export'], self::TYPES);
 	}
 
 	/**

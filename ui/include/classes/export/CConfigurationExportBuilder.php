@@ -95,14 +95,17 @@ class CConfigurationExportBuilder {
 			$value = str_replace("\r\n", "\n", $value);
 		}
 
+		// 'export_in': the strings that the export writes, when they are more than the strings that the import accepts ('in')
 		if (array_key_exists('in', $rule)) {
-			if (!array_key_exists($value, $rule['in'])) {
+			$strings = $rule['export_in'] ?? $rule['in'];
+
+			if (!array_key_exists($value, $strings)) {
 				throw new Exception(_s('Invalid tag "%1$s": %2$s.', $tag,
 					_s('unexpected constant value "%1$s"', $value)
 				));
 			}
 
-			return $rule['in'][$value];
+			return $strings[$value];
 		}
 
 		return $value;
