@@ -342,11 +342,11 @@ fi
 
 # ---- 6. API tests of the frontend against the lab Zabbix (they create and remove their own hosts) ----
 if [ -f "$phpunit" ] && [ -f "$repo/ui/tests/bootstrap.php" ]; then
-	for t in testDiscoveryRuleTopologyType testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate; do
+	for t in testDiscoveryRuleTopologyType testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testTopologyTypeExportImport; do
 		exec_test "ui/tests/api_json/$t.php" "/tmp/topo_t_$t.log" bash -c "cd '$repo/ui/tests' && php -d include_path='.:$repo/ui' '$phpunit' --configuration phpunit.xml api_json/$t.php"
 	done
 else
-	for t in testDiscoveryRuleTopologyType testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate; do
+	for t in testDiscoveryRuleTopologyType testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testTopologyTypeExportImport; do
 		skip "ui/tests/api_json/$t.php" "no phpunit 8.5 phar at $phpunit (PHPUNIT) or no ui/tests/bootstrap.php"
 	done
 fi
