@@ -106,6 +106,18 @@ class AdoptedTag(Base):
             self.assertIn({'tag': 'lab.adopted', 'value': '1'}, t)
             self.assertIn({'tag': 'lab.scenario', 'value': 'S1'}, t)
 
+    def test_the_tags_that_stay_go_back_without_automatic(self):
+        # tag.get gives `automatic` on every tag; host.update refuses it (a run of S15 failed on it: "unexpected parameter automatic")
+        t = [dict(x, automatic='0') for x in tags('UX3', adopted=True)] + [{'tag': 'owner', 'value': 'dima', 'automatic': '0'}]
+        api = FakeApi({ADOPTED_NAME: existing('7', t)})
+        zbx.provision(api, self.sc, log=lambda *a: None)
+        sent = [p['tags'] for m, p in api.calls if m == 'host.update' and 'tags' in p]
+        self.assertTrue(sent)
+        for tl in sent:
+            self.assertTrue(all(set(x) == {'tag', 'value'} for x in tl), tl)
+        self.assertIn({'tag': 'lab.adopted', 'value': '1'}, api.hosts[ADOPTED_NAME]['tags'])
+        self.assertIn({'tag': 'owner', 'value': 'dima'}, api.hosts[ADOPTED_NAME]['tags'])
+
     def test_a_host_that_is_not_adopted_gets_no_tag(self):
         api = FakeApi({})
         zbx.provision(api, self.sc, log=lambda *a: None)

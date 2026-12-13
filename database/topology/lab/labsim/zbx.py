@@ -46,7 +46,8 @@ def stand_of(h):
 
 def with_stand(tags, stand, scenario=None):
     """The tags of a host with `lab.managed=1` and `lab.stand=<stand>` (other tags stay); with `scenario`, also `lab.scenario=<scenario>`."""
-    out = [t for t in tags if t['tag'] not in (TAG, STAND_TAG, SCENARIO_TAG)]
+    # tag.get returns `automatic` on every tag, and host.update refuses it in a tag object (Zabbix 8): a tag that stays (lab.adopted, a person's tag) goes back as tag and value only
+    out = [{'tag': t['tag'], 'value': t['value']} for t in tags if t['tag'] not in (TAG, STAND_TAG, SCENARIO_TAG)]
     return out + [{'tag': TAG, 'value': '1'}, {'tag': STAND_TAG, 'value': stand}] + ([{'tag': SCENARIO_TAG, 'value': scenario}] if scenario else [])
 
 
