@@ -215,8 +215,10 @@ def provision(api, scenario, prune=False, log=print):
             continue
         changes = {}
         # lab spec 2, 6.4a (2.27): the stand that starts owns the host; the tag moves to it (the same host name in two stands is one Zabbix host), nothing else of another stand is touched
-        if kind == 'adopt' or stand_of(h) != stand or not any(t['tag'] == STAND_TAG for t in h['tags']) or scenario_of(h) != scenario_id:
-            changes['tags'] = with_stand(h['tags'], stand, scenario_id)
+        # task 200 (lab 2.49 §2): an adopted host carries `lab.adopted=1`; a host adopted before the tag existed (kind update, name in settings.adopt) gets it now. with_stand keeps it on every later provision.
+        needs_adopted_tag = (kind == 'adopt' or name in adopt) and not any(t['tag'] == ADOPTED_TAG and t['value'] == '1' for t in h['tags'])
+        if kind == 'adopt' or stand_of(h) != stand or not any(t['tag'] == STAND_TAG for t in h['tags']) or scenario_of(h) != scenario_id or needs_adopted_tag:
+            changes['tags'] = with_stand(h['tags'], stand, scenario_id) + ([{'tag': ADOPTED_TAG, 'value': '1'}] if needs_adopted_tag else [])
         linked = {t['templateid'] for t in h['parentTemplates']}
         # one transport per host: the other lab template is unlinked (and cleared), so a transport override moves the host over
         other = tmpl['template_push' if tkey == 'template_lld' else 'template_lld']
