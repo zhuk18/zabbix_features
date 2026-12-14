@@ -915,6 +915,10 @@ int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
+		/* an empty field is not mapped: the contract macro of the row stays */
+		if ('\0' == *row[1])
+			continue;
+
 		/* a field set in the prototype wins over the source of a Neighbor */
 		int	found = 0;
 
