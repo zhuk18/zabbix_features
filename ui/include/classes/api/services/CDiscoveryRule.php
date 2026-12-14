@@ -767,6 +767,14 @@ class CDiscoveryRule extends CDiscoveryRuleGeneral {
 
 			if (array_key_exists('topology_type', $upd_item)) {
 				$topology_type_changed_itemids[] = $item['itemid'];
+
+				// task 210: a rule has either a Topology type or a topology prototype, never both
+				if ($upd_item['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE
+						&& DB::select('topology_prototype', ['output' => ['itemid'], 'filter' => ['itemid' => $item['itemid']], 'limit' => 1])) {
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/topology_type',
+						_('the discovery rule has a topology prototype: delete it first')
+					));
+				}
 			}
 
 			if ($upd_item) {

@@ -93,6 +93,7 @@ class CAudit {
 	public const RESOURCE_TOPOLOGY_PORT = 60;
 	public const RESOURCE_TOPOLOGY_LINK = 61;
 	public const RESOURCE_TOPOLOGY_RUN = 62;
+	public const RESOURCE_TOPOLOGY_PROTOTYPE = 63;
 
 	/**
 	 * Audit details actions.
@@ -128,6 +129,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_PORT => 'topo_nodes',
 		self::RESOURCE_TOPOLOGY_LINK => 'topo_edges',
 		self::RESOURCE_TOPOLOGY_RUN => 'topo_run',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototype',
 		self::RESOURCE_LLD_RULE => 'items',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'items',
 		self::RESOURCE_HOST => 'hosts',
@@ -168,7 +170,8 @@ class CAudit {
 		self::RESOURCE_TEMPLATE => 'templateid',
 		self::RESOURCE_TOPOLOGY_DEVICE => 'deviceid',
 		self::RESOURCE_TOPOLOGY_PORT => 'portid',
-		self::RESOURCE_TOPOLOGY_LINK => 'linkid'
+		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototypeid'
 	];
 
 	/**
@@ -189,6 +192,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_PORT => 'name',
 		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
 		self::RESOURCE_TOPOLOGY_RUN => 'name',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'name',
 		self::RESOURCE_LLD_RULE => 'name',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'name',
 		self::RESOURCE_HOST => 'host',
@@ -239,6 +243,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_PORT => 'topologyport',
 		self::RESOURCE_TOPOLOGY_LINK => 'topologylink',
 		self::RESOURCE_TOPOLOGY_RUN => 'topologyrun',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topologyprototype',
 		self::RESOURCE_LLD_RULE => 'discoveryrule',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'discoveryruleprototype',
 		self::RESOURCE_HOST => 'host',
@@ -547,6 +552,7 @@ class CAudit {
 		'templatedashboard.pages.widgets' => 'widget',
 		'templatedashboard.pages.widgets.fields' => 'widget_field',
 		'templategroup.templates' => 'hosts_groups',
+		'topologyprototype.fields' => 'topology_prototype_field',
 		'user.medias' => 'media',
 		'user.usrgrps' => 'users_groups',
 		'userdirectory.provision_media' => 'userdirectory_media',
@@ -698,6 +704,7 @@ class CAudit {
 		'templatedashboard.pages.widgets' => 'widgetid',
 		'templatedashboard.pages.widgets.fields' => 'widget_fieldid',
 		'templategroup.templates' => 'hostgroupid',
+		'topologyprototype.fields' => 'topology_prototype_fieldid',
 		'user.medias' => 'mediaid',
 		'user.usrgrps' => 'id',
 		'userdirectory.provision_media' => 'userdirectory_mediaid',

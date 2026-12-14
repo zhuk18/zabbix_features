@@ -1,0 +1,616 @@
+<?php declare(strict_types = 0);
+/*
+** Copyright (C) 2001-2026 Zabbix SIA
+**
+** This program is free software: you can redistribute it and/or modify it under the terms of
+** the GNU Affero General Public License as published by the Free Software Foundation, version 3.
+**
+** This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+** without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+** See the GNU Affero General Public License for more details.
+**
+** You should have received a copy of the GNU Affero General Public License along with this program.
+** If not, see <https://www.gnu.org/licenses/>.
+**/
+
+
+/**
+ * Topology prototypes (task 210; topology-configuration-options-2026-12-14.md section 5, step a): one prototype per discovery rule.
+ * A prototype maps the rows of its rule to the evidence of one kind (Device, Ports, Neighbors): for each contract field of the kind
+ * (CTopologyType) a text with LLD macros or a constant; a field that is not set keeps the contract macro. The rows become the snapshot of
+ * the rule as with the Topology type, and the run reads them unchanged. A rule has either a Topology type or a topology prototype.
+ * The model of the API and of the inheritance is the item prototype, the child table (fields) is the host prototype's pattern.
+ */
+class CTopologyPrototype extends CApiService {
+
+	public const ACCESS_RULES = [
+		'get' => ['min_user_type' => USER_TYPE_ZABBIX_USER],
+		'create' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
+		'update' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN],
+		'delete' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN]
+	];
+
+	protected $tableName = 'topology_prototype';
+	protected $tableAlias = 'tp';
+	protected $sortColumns = ['topology_prototypeid', 'itemid', 'kind'];
+
+	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover',
+		'uuid'
+	];
+
+	public const SOURCE_MACRO = 0;
+	public const SOURCE_LLDP = 1;
+	public const SOURCE_CDP = 2;
+
+	public const DISCOVER = 0;
+	public const NO_DISCOVER = 1;
+
+	/**
+	 * The kinds a prototype can have: the topology types Ports, Neighbors, Device (the reserved types are not offered).
+	 */
+	public static function getKinds(): array {
+		return [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_DEVICE];
+	}
+
+	/**
+	 * The contract fields (LLD macros) of a kind that a prototype can map: required, one of, optional.
+	 */
+	public static function getContractFields(int $kind): array {
+		$contract = CTopologyType::getContract($kind);
+
+		if ($contract === null) {
+			return [];
+		}
+
+		$fields = array_merge($contract['required'], $contract['optional']);
+
+		foreach ($contract['one_of'] as $group) {
+			$fields = array_merge($fields, $group);
+		}
+
+		return array_values(array_unique($fields));
+	}
+
+	/**
+	 * @param array $options
+	 *
+	 * @throws APIException
+	 *
+	 * @return array|string
+	 */
+	public function get(array $options = []) {
+		$api_input_rules = ['type' => API_OBJECT, 'fields' => [
+			// filter
+			'topology_prototypeids' =>	['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'discoveryids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'hostids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'inherited' =>				['type' => API_BOOLEAN, 'flags' => API_ALLOW_NULL, 'default' => null],
+			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'discover']],
+			// output
+			'output' =>					['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
+			'countOutput' =>			['type' => API_FLAG, 'default' => false],
+			'selectFields' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_ALLOW_COUNT, 'in' => 'name,value', 'default' => null],
+			'selectDiscoveryRule' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid,topology_type', 'default' => null],
+			// sort and limit
+			'sortfield' =>				['type' => API_STRINGS_UTF8, 'flags' => API_NORMALIZE, 'in' => implode(',', $this->sortColumns), 'uniq' => true, 'default' => []],
+			'sortorder' =>				['type' => API_SORTORDER, 'default' => []],
+			'limit' =>					['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '1:'.ZBX_MAX_INT32, 'default' => null],
+			// flags
+			'editable' =>				['type' => API_BOOLEAN, 'default' => false],
+			'preservekeys' =>			['type' => API_BOOLEAN, 'default' => false]
+		]];
+
+		if (!CApiInputValidator::validate($api_input_rules, $options, '/', $error)) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
+		}
+
+		$from = 'topology_prototype tp';
+		$where = [];
+
+		if ($options['topology_prototypeids'] !== null) {
+			$where[] = dbConditionId('tp.topology_prototypeid', $options['topology_prototypeids']);
+		}
+
+		if ($options['discoveryids'] !== null) {
+			$where[] = dbConditionId('tp.itemid', $options['discoveryids']);
+		}
+
+		if ($options['hostids'] !== null) {
+			$from .= ',items i';
+			$where[] = 'tp.itemid=i.itemid';
+			$where[] = dbConditionId('i.hostid', $options['hostids']);
+		}
+
+		if ($options['inherited'] !== null) {
+			$where[] = $options['inherited'] ? 'tp.templateid IS NOT NULL' : 'tp.templateid IS NULL';
+		}
+
+		if ($options['filter'] !== null) {
+			foreach ($options['filter'] as $field => $values) {
+				if ($values !== null) {
+					$where[] = in_array($field, ['topology_prototypeid', 'itemid', 'templateid'])
+						? dbConditionId('tp.'.$field, (array) $values)
+						: dbConditionInt('tp.'.$field, array_map('intval', (array) $values));
+				}
+			}
+		}
+
+		$sql = 'SELECT tp.topology_prototypeid FROM '.$from.($where ? ' WHERE '.implode(' AND ', $where) : '');
+
+		$result = [];
+		$rules = [];
+
+		$db_res = DBselect($sql, $options['limit']);
+
+		while ($row = DBfetch($db_res)) {
+			$result[$row['topology_prototypeid']] = $row;
+		}
+
+		if ($result) {
+			// the rights of the discovery rule: readable (or editable) rule, or the prototype is not given
+			$itemids = array_unique(array_column(DB::select('topology_prototype', [
+				'output' => ['itemid'],
+				'filter' => ['topology_prototypeid' => array_keys($result)]
+			]), 'itemid'));
+
+			$rules = API::DiscoveryRule()->get([
+				'output' => ['itemid'],
+				'itemids' => $itemids,
+				'editable' => $options['editable'],
+				'preservekeys' => true
+			]);
+
+			$db_rows = DB::select('topology_prototype', [
+				'output' => self::OUTPUT_FIELDS,
+				'filter' => ['topology_prototypeid' => array_keys($result)]
+			]);
+
+			$result = [];
+
+			foreach ($db_rows as $row) {
+				if (array_key_exists($row['itemid'], $rules)) {
+					$result[$row['topology_prototypeid']] = $row;
+				}
+			}
+		}
+
+		if ($options['countOutput']) {
+			return (string) count($result);
+		}
+
+		if ($options['sortfield']) {
+			$this->sortResult($result, $options['sortfield'], $options['sortorder']);
+		}
+
+		if ($result) {
+			$result = $this->addRelatedObjects($options, $result);
+
+			if ($options['output'] !== API_OUTPUT_EXTEND) {
+				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'kind', 'source', 'source_macro',
+					'discover', 'uuid'
+				], $options['output']);
+			}
+		}
+
+		return $options['preservekeys'] ? $result : array_values($result);
+	}
+
+	protected function addRelatedObjects(array $options, array $result): array {
+		$result = parent::addRelatedObjects($options, $result);
+
+		if ($options['selectFields'] !== null) {
+			foreach ($result as &$row) {
+				$row['fields'] = [];
+			}
+			unset($row);
+
+			$db_fields = DB::select('topology_prototype_field', [
+				'output' => ['topology_prototypeid', 'name', 'value'],
+				'filter' => ['topology_prototypeid' => array_keys($result)],
+				'sortfield' => ['topology_prototype_fieldid']
+			]);
+
+			foreach ($db_fields as $f) {
+				$result[$f['topology_prototypeid']]['fields'][] = ['name' => $f['name'], 'value' => $f['value']];
+			}
+
+			if ($options['selectFields'] === API_OUTPUT_COUNT) {
+				foreach ($result as &$row) {
+					$row['fields'] = (string) count($row['fields']);
+				}
+				unset($row);
+			}
+		}
+
+		if ($options['selectDiscoveryRule'] !== null) {
+			$rules = API::DiscoveryRule()->get([
+				'output' => $options['selectDiscoveryRule'],
+				'itemids' => array_column($result, 'itemid'),
+				'preservekeys' => true
+			]);
+
+			foreach ($result as &$row) {
+				$row['discoveryRule'] = $rules[$row['itemid']] ?? [];
+			}
+			unset($row);
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param array $topology_prototypes
+	 *
+	 * @throws APIException
+	 *
+	 * @return array
+	 */
+	public function create(array $topology_prototypes): array {
+		self::validateCreate($topology_prototypes);
+
+		$ids = DB::insert('topology_prototype', $topology_prototypes);
+
+		foreach ($topology_prototypes as $i => &$tp) {
+			$tp['topology_prototypeid'] = $ids[$i];
+		}
+		unset($tp);
+
+		self::updateFields($topology_prototypes);
+
+		self::addAuditLog(CAudit::ACTION_ADD, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($topology_prototypes));
+
+		return ['topology_prototypeids' => $ids];
+	}
+
+	/**
+	 * @param array $topology_prototypes
+	 *
+	 * @throws APIException
+	 */
+	private static function validateCreate(array &$topology_prototypes): void {
+		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['itemid']], 'fields' => [
+			'itemid' =>			['type' => API_ID, 'flags' => API_REQUIRED],
+			'kind' =>			['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', self::getKinds())],
+			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP]), 'default' => self::SOURCE_MACRO],
+			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'source_macro'), 'default' => DB::getDefault('topology_prototype', 'source_macro')],
+			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER]), 'default' => self::DISCOVER],
+			'uuid' =>			['type' => API_UUID],
+			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'default' => [], 'fields' => [
+				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
+				'value' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('topology_prototype_field', 'value')]
+			]]
+		]];
+
+		if (!CApiInputValidator::validate($api_input_rules, $topology_prototypes, '/', $error)) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
+		}
+
+		self::checkRules($topology_prototypes);
+
+		foreach ($topology_prototypes as $i => &$tp) {
+			self::checkContent($tp, '/'.($i + 1));
+			$tp['templateid'] = null;
+		}
+		unset($tp);
+
+		self::addUuid($topology_prototypes);
+	}
+
+	/**
+	 * The discovery rules: exist, can be edited, are discovery rules (not discovered, not rule prototypes in step a), have no Topology
+	 * type and no topology prototype.
+	 */
+	private static function checkRules(array $topology_prototypes, array $db_topology_prototypes = []): void {
+		$itemids = array_unique(array_column($topology_prototypes, 'itemid'));
+
+		$rules = API::DiscoveryRule()->get([
+			'output' => ['itemid', 'name', 'topology_type', 'flags', 'hostid'],
+			'itemids' => $itemids,
+			'editable' => true,
+			'preservekeys' => true
+		]);
+
+		if (count($rules) != count($itemids)) {
+			self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
+		}
+
+		$existing = array_column(DB::select('topology_prototype', [
+			'output' => ['itemid'],
+			'filter' => ['itemid' => $itemids]
+		]), 'itemid');
+
+		foreach ($topology_prototypes as $i => $tp) {
+			$rule = $rules[$tp['itemid']];
+
+			if ($rule['flags'] != ZBX_FLAG_DISCOVERY_RULE) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
+					_('a topology prototype can be made on a discovery rule only')
+				));
+			}
+
+			if ($rule['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
+					_s('discovery rule "%1$s" has a Topology type: set it to "None" first', $rule['name'])
+				));
+			}
+
+			if (!$db_topology_prototypes && in_array($tp['itemid'], $existing)) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
+					_s('discovery rule "%1$s" already has a topology prototype', $rule['name'])
+				));
+			}
+		}
+	}
+
+	/**
+	 * Kind, source and fields together: the field names are the contract macros of the kind; the source belongs to Neighbors only.
+	 */
+	private static function checkContent(array $tp, string $path): void {
+		$allowed = self::getContractFields((int) $tp['kind']);
+
+		foreach ($tp['fields'] as $i => $field) {
+			if (!in_array($field['name'], $allowed, true)) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $path.'/fields/'.($i + 1).'/name',
+					_s('field "%1$s" is not a contract macro of this kind', $field['name'])
+				));
+			}
+		}
+
+		if ($tp['kind'] != ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+			if ($tp['source'] != self::SOURCE_MACRO || $tp['source_macro'] !== '') {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $path.'/source',
+					_('a source belongs to the kind Neighbors only')
+				));
+			}
+		}
+		elseif ($tp['source'] != self::SOURCE_MACRO && $tp['source_macro'] !== '') {
+			self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $path.'/source_macro',
+				_('a macro is given only with the source "from a macro"')
+			));
+		}
+	}
+
+	/**
+	 * @param array $topology_prototypes
+	 *
+	 * @throws APIException
+	 *
+	 * @return array
+	 */
+	public function update(array $topology_prototypes): array {
+		self::validateUpdate($topology_prototypes, $db_topology_prototypes);
+
+		$upd = [];
+
+		foreach ($topology_prototypes as $tp) {
+			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
+			$values = array_intersect_key($tp, array_flip(['kind', 'source', 'source_macro', 'discover']));
+
+			foreach ($values as $k => $v) {
+				if ((string) $v === (string) $db[$k]) {
+					unset($values[$k]);
+				}
+			}
+
+			if ($values) {
+				$upd[] = ['values' => $values, 'where' => ['topology_prototypeid' => $tp['topology_prototypeid']]];
+			}
+		}
+
+		if ($upd) {
+			DB::update('topology_prototype', $upd);
+		}
+
+		self::updateFields($topology_prototypes, $db_topology_prototypes);
+
+		// a changed prototype changes the rows of its rule: the snapshot made from the old mapping must not be read
+		$changed = [];
+
+		foreach ($topology_prototypes as $tp) {
+			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
+
+			if ($tp['kind'] != $db['kind'] || $tp['source'] != $db['source'] || $tp['source_macro'] !== $db['source_macro']
+					|| $tp['fields'] !== $db['fields']) {
+				$changed[] = $db['itemid'];
+			}
+		}
+
+		if ($changed) {
+			DB::delete('topo_lld_snapshot', ['itemid' => $changed]);
+		}
+
+		self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($topology_prototypes),
+			self::auditObjects($db_topology_prototypes)
+		);
+
+		return ['topology_prototypeids' => array_column($topology_prototypes, 'topology_prototypeid')];
+	}
+
+	/**
+	 * @param array      $topology_prototypes
+	 * @param array|null $db_topology_prototypes
+	 *
+	 * @throws APIException
+	 */
+	private static function validateUpdate(array &$topology_prototypes, ?array &$db_topology_prototypes = null): void {
+		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY | API_ALLOW_UNEXPECTED, 'uniq' => [['topology_prototypeid']], 'fields' => [
+			'topology_prototypeid' => ['type' => API_ID, 'flags' => API_REQUIRED]
+		]];
+
+		if (!CApiInputValidator::validate($api_input_rules, $topology_prototypes, '/', $error)) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
+		}
+
+		$db_topology_prototypes = DB::select('topology_prototype', [
+			'output' => self::OUTPUT_FIELDS,
+			'filter' => ['topology_prototypeid' => array_column($topology_prototypes, 'topology_prototypeid')],
+			'preservekeys' => true
+		]);
+
+		if (count($db_topology_prototypes) != count($topology_prototypes)) {
+			self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
+		}
+
+		// the stored fields, to compare and to audit
+		foreach ($db_topology_prototypes as &$db) {
+			$db['fields'] = [];
+		}
+		unset($db);
+
+		foreach (DB::select('topology_prototype_field', [
+			'output' => ['topology_prototype_fieldid', 'topology_prototypeid', 'name', 'value'],
+			'filter' => ['topology_prototypeid' => array_keys($db_topology_prototypes)],
+			'sortfield' => ['topology_prototype_fieldid']
+		]) as $f) {
+			$db_topology_prototypes[$f['topology_prototypeid']]['fields'][] = ['name' => $f['name'], 'value' => $f['value']];
+		}
+
+		self::checkRules(array_map(static fn($tp) => ['itemid' => $db_topology_prototypes[$tp['topology_prototypeid']]['itemid']],
+			$topology_prototypes
+		), $db_topology_prototypes);
+
+		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['topology_prototypeid']], 'fields' => [
+			'topology_prototypeid' => ['type' => API_ID, 'flags' => API_REQUIRED],
+			'kind' =>			['type' => API_INT32, 'in' => implode(',', self::getKinds())],
+			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP])],
+			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'source_macro')],
+			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER])],
+			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'fields' => [
+				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
+				'value' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('topology_prototype_field', 'value')]
+			]]
+		]];
+
+		if (!CApiInputValidator::validate($api_input_rules, $topology_prototypes, '/', $error)) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
+		}
+
+		foreach ($topology_prototypes as $i => &$tp) {
+			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
+
+			if (bccomp((string) $db['templateid'], '0') != 0 && array_diff(array_keys($tp), ['topology_prototypeid', 'discover'])) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1),
+					_('cannot update a prototype inherited from a template, except "discover"')
+				));
+			}
+
+			$tp += array_intersect_key($db, array_flip(['kind', 'source', 'source_macro', 'discover', 'fields']));
+			self::checkContent($tp, '/'.($i + 1));
+		}
+		unset($tp);
+	}
+
+	/**
+	 * @param array $topology_prototypeids
+	 *
+	 * @throws APIException
+	 *
+	 * @return array
+	 */
+	public function delete(array $topology_prototypeids): array {
+		$api_input_rules = ['type' => API_IDS, 'flags' => API_NOT_EMPTY, 'uniq' => true];
+
+		if (!CApiInputValidator::validate($api_input_rules, $topology_prototypeids, '/', $error)) {
+			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
+		}
+
+		$db = DB::select('topology_prototype', [
+			'output' => self::OUTPUT_FIELDS,
+			'filter' => ['topology_prototypeid' => $topology_prototypeids],
+			'preservekeys' => true
+		]);
+
+		if (count($db) != count($topology_prototypeids)) {
+			self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
+		}
+
+		$rules = API::DiscoveryRule()->get([
+			'output' => ['itemid'],
+			'itemids' => array_column($db, 'itemid'),
+			'editable' => true,
+			'preservekeys' => true
+		]);
+
+		foreach ($db as $row) {
+			if (!array_key_exists($row['itemid'], $rules)) {
+				self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
+			}
+
+			if (bccomp((string) $row['templateid'], '0') != 0) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _('Cannot delete a topology prototype inherited from a template.'));
+			}
+		}
+
+		DB::delete('topology_prototype_field', ['topology_prototypeid' => $topology_prototypeids]);
+		DB::delete('topology_prototype', ['topology_prototypeid' => $topology_prototypeids]);
+
+		// the rows of the rule are not mapped any more: the snapshot made from the mapping must not stay
+		DB::delete('topo_lld_snapshot', ['itemid' => array_column($db, 'itemid')]);
+
+		self::addAuditLog(CAudit::ACTION_DELETE, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($db));
+
+		return ['topology_prototypeids' => $topology_prototypeids];
+	}
+
+	/**
+	 * Replace the stored fields of the prototypes by the given ones (the list is small).
+	 */
+	private static function updateFields(array $topology_prototypes, array $db_topology_prototypes = []): void {
+		$ins = [];
+		$del = [];
+
+		foreach ($topology_prototypes as $tp) {
+			if (!array_key_exists('fields', $tp)) {
+				continue;
+			}
+
+			if (array_key_exists($tp['topology_prototypeid'], $db_topology_prototypes)
+					&& $db_topology_prototypes[$tp['topology_prototypeid']]['fields'] === $tp['fields']) {
+				continue;
+			}
+
+			$del[] = $tp['topology_prototypeid'];
+
+			foreach ($tp['fields'] as $f) {
+				$ins[] = ['topology_prototypeid' => $tp['topology_prototypeid'], 'name' => $f['name'], 'value' => $f['value']];
+			}
+		}
+
+		if ($del) {
+			DB::delete('topology_prototype_field', ['topology_prototypeid' => $del]);
+		}
+
+		if ($ins) {
+			DB::insert('topology_prototype_field', $ins);
+		}
+	}
+
+	/**
+	 * The objects for the audit log: the table fields and a display name (the rule and the kind).
+	 */
+	private static function auditObjects(array $objects): array {
+		$result = [];
+
+		foreach ($objects as $id => $o) {
+			$o['name'] = CTopologyType::getLabel((int) $o['kind']).' (rule '.$o['itemid'].')';
+			$result[$id] = $o;
+		}
+
+		return $result;
+	}
+
+	private static function addUuid(array &$topology_prototypes): void {
+		$itemids = array_column($topology_prototypes, 'itemid');
+		$templates = array_column(DBfetchArray(DBselect(
+			'SELECT i.itemid FROM items i,hosts h WHERE i.hostid=h.hostid AND h.status='.HOST_STATUS_TEMPLATE.
+				' AND '.dbConditionId('i.itemid', $itemids)
+		)), 'itemid');
+
+		foreach ($topology_prototypes as &$tp) {
+			if (in_array($tp['itemid'], $templates) && !array_key_exists('uuid', $tp)) {
+				$tp['uuid'] = generateUuidV4();
+			}
+		}
+		unset($tp);
+	}
+}

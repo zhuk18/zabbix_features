@@ -531,6 +531,13 @@ class API {
 	}
 
 	/**
+	 * @return CTopologyPrototype
+	 */
+	public static function TopologyPrototype() {
+		return self::getApi('topologyprototype');
+	}
+
+	/**
 	 * @return CTopologyRun
 	 */
 	public static function TopologyRun() {
