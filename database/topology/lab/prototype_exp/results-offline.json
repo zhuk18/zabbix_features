@@ -1,0 +1,4038 @@
+{
+ "P1": {
+  "reporter order": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 863,
+   "pseudo_ports": 149,
+   "phantom_ports_on_reporters": 40,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 45,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "reverse": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 937,
+   "pseudo_ports": 223,
+   "phantom_ports_on_reporters": 114,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 45,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "neighbors first": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 981,
+   "pseudo_ports": 267,
+   "phantom_ports_on_reporters": 158,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 1,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "own data first": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 863,
+   "pseudo_ports": 149,
+   "phantom_ports_on_reporters": 40,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 45,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 0": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 903,
+   "pseudo_ports": 189,
+   "phantom_ports_on_reporters": 80,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 41,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 1": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 907,
+   "pseudo_ports": 193,
+   "phantom_ports_on_reporters": 84,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 2": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 912,
+   "pseudo_ports": 198,
+   "phantom_ports_on_reporters": 89,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 15,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 3": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 882,
+   "pseudo_ports": 168,
+   "phantom_ports_on_reporters": 59,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 39,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 4": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 909,
+   "pseudo_ports": 195,
+   "phantom_ports_on_reporters": 86,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 38,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 5": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 943,
+   "pseudo_ports": 229,
+   "phantom_ports_on_reporters": 120,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 26,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 6": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 905,
+   "pseudo_ports": 191,
+   "phantom_ports_on_reporters": 82,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 45,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 7": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 921,
+   "pseudo_ports": 207,
+   "phantom_ports_on_reporters": 98,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 23,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 8": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 917,
+   "pseudo_ports": 203,
+   "phantom_ports_on_reporters": 94,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 36,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 9": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 935,
+   "pseudo_ports": 221,
+   "phantom_ports_on_reporters": 112,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 24,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 10": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 908,
+   "pseudo_ports": 194,
+   "phantom_ports_on_reporters": 85,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 19,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 11": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 924,
+   "pseudo_ports": 210,
+   "phantom_ports_on_reporters": 101,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 23,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 12": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 908,
+   "pseudo_ports": 194,
+   "phantom_ports_on_reporters": 85,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 45,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 13": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 909,
+   "pseudo_ports": 195,
+   "phantom_ports_on_reporters": 86,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 38,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 14": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 930,
+   "pseudo_ports": 216,
+   "phantom_ports_on_reporters": 107,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 26,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 15": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 926,
+   "pseudo_ports": 212,
+   "phantom_ports_on_reporters": 103,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 27,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 16": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 905,
+   "pseudo_ports": 191,
+   "phantom_ports_on_reporters": 82,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 32,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 17": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 892,
+   "pseudo_ports": 178,
+   "phantom_ports_on_reporters": 69,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 45,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 18": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 888,
+   "pseudo_ports": 174,
+   "phantom_ports_on_reporters": 65,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 39,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 19": {
+   "devices": 153,
+   "ref_devices": 93,
+   "duplicate_devices": 41,
+   "duplicate_objects": 63,
+   "extra_devices": 0,
+   "wrong_merge": 3,
+   "missing_devices": 6,
+   "ports": 893,
+   "pseudo_ports": 179,
+   "phantom_ports_on_reporters": 70,
+   "links_raw": 152,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 38,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  }
+ },
+ "P2": {
+  "reporter order": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 821,
+   "pseudo_ports": 107,
+   "phantom_ports_on_reporters": 2,
+   "links_raw": 123,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 29,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "reverse": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 827,
+   "pseudo_ports": 113,
+   "phantom_ports_on_reporters": 8,
+   "links_raw": 129,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 35,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "neighbors first": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 865,
+   "pseudo_ports": 151,
+   "phantom_ports_on_reporters": 46,
+   "links_raw": 139,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 17,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "own data first": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 821,
+   "pseudo_ports": 107,
+   "phantom_ports_on_reporters": 2,
+   "links_raw": 123,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 29,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 0": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 822,
+   "pseudo_ports": 108,
+   "phantom_ports_on_reporters": 3,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 1": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 822,
+   "pseudo_ports": 108,
+   "phantom_ports_on_reporters": 3,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 2": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 821,
+   "pseudo_ports": 107,
+   "phantom_ports_on_reporters": 2,
+   "links_raw": 123,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 29,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 3": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 825,
+   "pseudo_ports": 111,
+   "phantom_ports_on_reporters": 6,
+   "links_raw": 127,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 33,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 4": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 822,
+   "pseudo_ports": 108,
+   "phantom_ports_on_reporters": 3,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 5": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 829,
+   "pseudo_ports": 115,
+   "phantom_ports_on_reporters": 10,
+   "links_raw": 128,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 31,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 6": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 822,
+   "pseudo_ports": 108,
+   "phantom_ports_on_reporters": 3,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 7": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 837,
+   "pseudo_ports": 123,
+   "phantom_ports_on_reporters": 18,
+   "links_raw": 131,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 29,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 8": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 825,
+   "pseudo_ports": 111,
+   "phantom_ports_on_reporters": 6,
+   "links_raw": 127,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 33,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 9": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 822,
+   "pseudo_ports": 108,
+   "phantom_ports_on_reporters": 3,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 10": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 844,
+   "pseudo_ports": 130,
+   "phantom_ports_on_reporters": 25,
+   "links_raw": 131,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 22,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 11": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 821,
+   "pseudo_ports": 107,
+   "phantom_ports_on_reporters": 2,
+   "links_raw": 123,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 29,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 12": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 822,
+   "pseudo_ports": 108,
+   "phantom_ports_on_reporters": 3,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 30,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 13": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 824,
+   "pseudo_ports": 110,
+   "phantom_ports_on_reporters": 5,
+   "links_raw": 124,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 28,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 14": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 841,
+   "pseudo_ports": 127,
+   "phantom_ports_on_reporters": 22,
+   "links_raw": 135,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 33,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 15": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 835,
+   "pseudo_ports": 121,
+   "phantom_ports_on_reporters": 16,
+   "links_raw": 131,
+   "links_projected_unique": 92,
+   "links_unmapped": 6,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 31,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 16": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 831,
+   "pseudo_ports": 117,
+   "phantom_ports_on_reporters": 12,
+   "links_raw": 131,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 35,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 17": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 828,
+   "pseudo_ports": 114,
+   "phantom_ports_on_reporters": 9,
+   "links_raw": 130,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 36,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 18": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 832,
+   "pseudo_ports": 118,
+   "phantom_ports_on_reporters": 13,
+   "links_raw": 130,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 32,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  },
+  "random 19": {
+   "devices": 115,
+   "ref_devices": 93,
+   "duplicate_devices": 26,
+   "duplicate_objects": 26,
+   "extra_devices": 0,
+   "wrong_merge": 2,
+   "missing_devices": 6,
+   "ports": 829,
+   "pseudo_ports": 115,
+   "phantom_ports_on_reporters": 10,
+   "links_raw": 128,
+   "links_projected_unique": 92,
+   "links_unmapped": 5,
+   "ref_links": 94,
+   "links_matching_ref": 90,
+   "links_missing": 4,
+   "links_extra": 2,
+   "ports_with_several_links": 31,
+   "_missing": [
+    [
+     [
+      8,
+      "1/1/14"
+     ],
+     [
+      66,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/16"
+     ],
+     [
+      67,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/18"
+     ],
+     [
+      68,
+      "et0"
+     ]
+    ],
+    [
+     [
+      8,
+      "1/1/20"
+     ],
+     [
+      69,
+      "et0"
+     ]
+    ]
+   ],
+   "_extra": [
+    [
+     [
+      7,
+      "46"
+     ],
+     [
+      8,
+      "trunk to sw18-09-acc-2530-48g"
+     ]
+    ],
+    [
+     [
+      9,
+      "46"
+     ],
+     [
+      12,
+      "trunk from sw20-07-acc-2530-48g"
+     ]
+    ]
+   ]
+  }
+ }
+}
