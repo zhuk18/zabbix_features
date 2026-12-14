@@ -59,3 +59,16 @@ writes (merges and removals of objects other rules own), cross-rule reads (an ob
 identity (objects with the same natural key and another id between steps), precision (a run link that the variant has with a pseudo Port), lifecycle (links the run keeps without a report in the step
 that the variant deleted; links the variant keeps that the run does not have).
 Scenarios: the lab reports of this machine: R1 (5 steps), S1, S10, S12, S14, S15. S2, S3, S4 and S7 have no report and could not be run (the API token is rejected): not replayed.
+
+## Task 209: the lifecycle differences by kind
+
+`lifecycle.py` classifies every link difference between an engine (over time, as `overtime.py`, lifetimes 0, 1, 2, 3, 6) and the run: `match_active`, `retention_lost`, `retention_extra`,
+`double_on_port`, `superseded_both`, `not_lifecycle` (definitions in the module docstring). `summarize_lifecycle.py` makes `results-lifecycle.txt` (one table per scenario and variant:
+class counts per step, equality (a) against the run's active graph, (b) against the run relaxed, and the share of steps with neither `retention_lost` nor `double_on_port`).
+`results-lifecycle.json` (4320 lineages) is not committed (see `.gitignore`).
+
+What the lab reports have: the run's links carry `state` `active` or `superseded` (`natural_state.links` and `links`); there is **no `stale` state** and no `last_seen`. Stale is derived:
+a link of the active graph that no observation of the step points at (`edge_id`, outcome `applied`) is kept without a report; its age is the number of steps since an observation
+last pointed at it. Found in this task: the 207 comparison (`overtime.run_info`, `project.run_projection`) counted superseded links as present, so most of what 207 called "the run keeps
+a stale link" was a **superseded** link; against the active graph lifetime 0 is equal in S1 and S14 except one real retention (S1 step 2).
+Rerun: `python3 lifecycle.py` (3 min), `python3 summarize_lifecycle.py --variant +obs > results-lifecycle.txt`.
