@@ -220,7 +220,7 @@ class Crawl:
         c = self.cfg
         left, deadline = set(hostids), c['now']() + c['wait_snapshots']
         while left and c['now']() < deadline:
-            for s in self.api.call('topologysnapshot.get', {'output': ['hostid', 'clock', 'topology_types'], 'hostids': sorted(left), 'topology_types': [2]}):
+            for s in self.api.call('topologysnapshot.get', {'output': ['hostid', 'clock', 'topology_type'], 'hostids': sorted(left), 'topology_types': [2]}):
                 if int(s['clock']) >= since:
                     left.discard(s['hostid'])
             if left:
