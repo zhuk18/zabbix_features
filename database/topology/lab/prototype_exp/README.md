@@ -72,3 +72,11 @@ a link of the active graph that no observation of the step points at (`edge_id`,
 last pointed at it. Found in this task: the 207 comparison (`overtime.run_info`, `project.run_projection`) counted superseded links as present, so most of what 207 called "the run keeps
 a stale link" was a **superseded** link; against the active graph lifetime 0 is equal in S1 and S14 except one real retention (S1 step 2).
 Rerun: `python3 lifecycle.py` (3 min), `python3 summarize_lifecycle.py --variant +obs > results-lifecycle.txt`.
+
+## Task 211
+
+Part 1, classes on S2, S3, S4, S7 (the lab reports `../reports/S2.json` ... exist; 209 did not use them): `python3 lifecycle.py S2 S3 S4 S7 --out FILE` (20 s, 2880 lineages; lifecycle.py is not
+changed; S15 is the only scenario with its own rule there), `python3 summarize_lifecycle.py FILE > results-lifecycle-211a.txt` (committed; the json is not, it is large). Same variants (P2, +several, +obs),
+lifetimes 0, 1, 2, 3, 6, full and dependency replay, 24 orders. S4: all snapshots of step 1 are old (`old_snapshot`, the 90 s wait is longer than the 60 s freshness of the scenario), so
+the run keeps all 8 links without a report (derived stale, age 1; step 2: 5 links still old, age 2); the engine has no age of a snapshot and reads the rows of the step as current, so in S4 the
+only link on which the two differ by retention is the Printer link (removed from LLDP at step 1): `retention_lost` at lifetime 0, and nothing else.
