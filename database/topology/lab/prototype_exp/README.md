@@ -26,3 +26,11 @@ The address of a reporter (the key `ip:...` of its Device) is the SNMP interface
 ## Reproduction of the offline tables (part 1)
 Run on the ported code, same rows. `compare.py` writes `results.json` equal to `results-offline.json` (P1: 153 Devices, 63 duplicates, 3 wrong merges, 20 graphs; P2: 115, 26, 2, 19 graphs; links 90 of 94, 4 missing, 2 extra).
 `compare2.py --both` (21 minutes 29 seconds) writes `results2.json` equal to `results2-offline.json`: all 72 entries (9 variants, 4 cycle counts, 2 modes of order), the same numbers.
+
+## Against the run, one step from an empty state (part 2)
+`reports.py` reads a lab report (`reports/<SCENARIO>.json`, written by `labsim run`): the rows of every rule at each step, and what the run stored. `project.py` is the projection both
+sides are compared in (the one of the lab's S0 comparison: Devices, Ports, links by name; a multiset comparison, because names are not unique). `reference.py` gives `resolve.py` the same
+rows. `step_check.py SCENARIO [STEP]` prints, per step, `resolve.py` against the run and every variant (P1, P2, the ladder after 1 and 3 cycles, 24 orders) against the run.
+"rep" is the sense of the offline experiment: Devices, links and the Ports of monitored hosts (the pseudo Ports of neighbors are not counted). Results: `results/step_check_*.txt`.
+Needs PyYAML for the addresses of the scenario (`~/work/labenv/bin/python`); no Zabbix.
+Only the reports that exist on this machine are used (R1, S1, S10, S12, S14, S15): no new lab run was possible (the API token is rejected).

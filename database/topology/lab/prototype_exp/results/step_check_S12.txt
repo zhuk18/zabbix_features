@@ -1,0 +1,121 @@
+scenario S12
+step 0 (baseline): 8 reporters, run: 13 Devices, 11 links
+  resolve.py against the run: equal   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     22
+  P2 (1 pass)        24/24    24/24    24/24     1
+  P2 1 cycle         24/24    24/24    24/24     1
+  P2 3 cycles        24/24    24/24    24/24     1
+  +mac 1 cycle       24/24    24/24    24/24     1
+  +mac 3 cycles      24/24    24/24    24/24     1
+  +join 1 cycle      24/24    24/24    24/24     1
+  +join 3 cycles     24/24    24/24    24/24     1
+  +claim 1 cycle     24/24    24/24    24/24     1
+  +claim 3 cycles    24/24    24/24    24/24     1
+  +corr 1 cycle      24/24    24/24    24/24     1
+  +corr 3 cycles     24/24    24/24    24/24     1
+  +merge 1 cycle     24/24    24/24    24/24     1
+  +merge 3 cycles    24/24    24/24    24/24     1
+  +several 1 cycle   24/24    24/24    24/24     1
+  +several 3 cycles  24/24    24/24    24/24     1
+  +repport 1 cycle   18/24    18/24    18/24     6
+  +repport 3 cycles  24/24    24/24    24/24     1
+  +obs 1 cycle       18/24    18/24    18/24     6
+  +obs 3 cycles      24/24    24/24    24/24     1
+step 1 (R:Gi0/1 has the ifIndex 11 (not used before); the interface discovery rule is not polled): 8 reporters, run: 13 Devices, 11 links
+  resolve.py against the run: equal   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     22
+  P2 (1 pass)        24/24    24/24    24/24     1
+  P2 1 cycle         24/24    24/24    24/24     1
+  P2 3 cycles        24/24    24/24    24/24     1
+  +mac 1 cycle       24/24    24/24    24/24     1
+  +mac 3 cycles      24/24    24/24    24/24     1
+  +join 1 cycle      24/24    24/24    24/24     1
+  +join 3 cycles     24/24    24/24    24/24     1
+  +claim 1 cycle     24/24    24/24    24/24     1
+  +claim 3 cycles    24/24    24/24    24/24     1
+  +corr 1 cycle      24/24    24/24    24/24     1
+  +corr 3 cycles     24/24    24/24    24/24     1
+  +merge 1 cycle     24/24    24/24    24/24     1
+  +merge 3 cycles    24/24    24/24    24/24     1
+  +several 1 cycle   24/24    24/24    24/24     1
+  +several 3 cycles  24/24    24/24    24/24     1
+  +repport 1 cycle   18/24    18/24    18/24     6
+  +repport 3 cycles  24/24    24/24    24/24     1
+  +obs 1 cycle       18/24    18/24    18/24     6
+  +obs 3 cycles      24/24    24/24    24/24     1
+step 2 (the interface discovery rule is polled): 8 reporters, run: 13 Devices, 11 links
+  resolve.py against the run: equal   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     22
+  P2 (1 pass)        24/24    24/24    24/24     1
+  P2 1 cycle         24/24    24/24    24/24     1
+  P2 3 cycles        24/24    24/24    24/24     1
+  +mac 1 cycle       24/24    24/24    24/24     1
+  +mac 3 cycles      24/24    24/24    24/24     1
+  +join 1 cycle      24/24    24/24    24/24     1
+  +join 3 cycles     24/24    24/24    24/24     1
+  +claim 1 cycle     24/24    24/24    24/24     1
+  +claim 3 cycles    24/24    24/24    24/24     1
+  +corr 1 cycle      24/24    24/24    24/24     1
+  +corr 3 cycles     24/24    24/24    24/24     1
+  +merge 1 cycle     24/24    24/24    24/24     1
+  +merge 3 cycles    24/24    24/24    24/24     1
+  +several 1 cycle   24/24    24/24    24/24     1
+  +several 3 cycles  24/24    24/24    24/24     1
+  +repport 1 cycle   18/24    18/24    18/24     6
+  +repport 3 cycles  24/24    24/24    24/24     1
+  +obs 1 cycle       18/24    18/24    18/24     6
+  +obs 3 cycles      24/24    24/24    24/24     1
+step 3 (R:Gi0/1 and R:Gi0/2 exchange their indexes (Gi0/1 2, Gi0/2 11); the interface discovery rule is not polled): 8 reporters, run: 13 Devices, 11 links
+  resolve.py against the run: equal   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     22
+  P2 (1 pass)        24/24    24/24    24/24     1
+  P2 1 cycle         24/24    24/24    24/24     1
+  P2 3 cycles        24/24    24/24    24/24     1
+  +mac 1 cycle       24/24    24/24    24/24     1
+  +mac 3 cycles      24/24    24/24    24/24     1
+  +join 1 cycle      24/24    24/24    24/24     1
+  +join 3 cycles     24/24    24/24    24/24     1
+  +claim 1 cycle     24/24    24/24    24/24     1
+  +claim 3 cycles    24/24    24/24    24/24     1
+  +corr 1 cycle      24/24    24/24    24/24     1
+  +corr 3 cycles     24/24    24/24    24/24     1
+  +merge 1 cycle     24/24    24/24    24/24     1
+  +merge 3 cycles    24/24    24/24    24/24     1
+  +several 1 cycle   24/24    24/24    24/24     1
+  +several 3 cycles  24/24    24/24    24/24     1
+  +repport 1 cycle   18/24    18/24    18/24     6
+  +repport 3 cycles  24/24    24/24    24/24     1
+  +obs 1 cycle       18/24    18/24    18/24     6
+  +obs 3 cycles      24/24    24/24    24/24     1
+step 4 (the interface discovery rule is polled): 8 reporters, run: 13 Devices, 11 links
+  resolve.py against the run: equal   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     22
+  P2 (1 pass)        24/24    24/24    24/24     1
+  P2 1 cycle         24/24    24/24    24/24     1
+  P2 3 cycles        24/24    24/24    24/24     1
+  +mac 1 cycle       24/24    24/24    24/24     1
+  +mac 3 cycles      24/24    24/24    24/24     1
+  +join 1 cycle      24/24    24/24    24/24     1
+  +join 3 cycles     24/24    24/24    24/24     1
+  +claim 1 cycle     24/24    24/24    24/24     1
+  +claim 3 cycles    24/24    24/24    24/24     1
+  +corr 1 cycle      24/24    24/24    24/24     1
+  +corr 3 cycles     24/24    24/24    24/24     1
+  +merge 1 cycle     24/24    24/24    24/24     1
+  +merge 3 cycles    24/24    24/24    24/24     1
+  +several 1 cycle   24/24    24/24    24/24     1
+  +several 3 cycles  24/24    24/24    24/24     1
+  +repport 1 cycle   18/24    18/24    18/24     6
+  +repport 3 cycles  24/24    24/24    24/24     1
+  +obs 1 cycle       18/24    18/24    18/24     6
+  +obs 3 cycles      24/24    24/24    24/24     1

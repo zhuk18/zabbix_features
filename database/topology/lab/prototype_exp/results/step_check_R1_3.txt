@@ -1,0 +1,25 @@
+scenario R1
+step 3 (NA12501003431 restarts with a new chassis MAC (synthetic, F-7)): 14 reporters, run: 95 Devices, 96 links
+  resolve.py against the run: devices 0/2, ports 0/2, links 0/1   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     23
+  P2 (1 pass)        0/24     0/24     0/24     22
+  P2 1 cycle         0/24     0/24     0/24     22
+  P2 3 cycles        0/24     0/24     0/24     15
+  +mac 1 cycle       0/24     0/24     0/24     22
+  +mac 3 cycles      0/24     0/24     0/24     15
+  +join 1 cycle      0/24     0/24     0/24     22
+  +join 3 cycles     0/24     0/24     0/24     15
+  +claim 1 cycle     0/24     0/24     0/24     23
+  +claim 3 cycles    0/24     0/24     0/24     18
+  +corr 1 cycle      0/24     0/24     0/24     23
+  +corr 3 cycles     0/24     0/24     0/24     18
+  +merge 1 cycle     0/24     0/24     0/24     23
+  +merge 3 cycles    0/24     0/24     0/24     18
+  +several 1 cycle   0/24     0/24     0/24     23
+  +several 3 cycles  0/24     0/24     0/24     18
+  +repport 1 cycle   0/24     0/24     0/24     21
+  +repport 3 cycles  0/24     0/24     0/24     15
+  +obs 1 cycle       0/24     0/24     4/24     21
+  +obs 3 cycles      0/24     0/24     9/24     15
