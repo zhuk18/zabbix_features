@@ -221,7 +221,7 @@ class CMenuHelper {
 						'lldrule.list?context=host', 'item.prototype.list?context=host',
 						'trigger.prototype.list?context=host', 'graph.prototype.list?context=host',
 						'host.prototype.list?context=host', 'httpconf.php?context=host',
-						'topologyprototype.list?context=host', 'topologyprototype.edit?context=host',
+						'topologyprototype.list?context=host', 'topologyprototype.edit?context=host', 'topologyobservation.list',
 						'lldrule.prototype.list?context=host'
 					])
 				: null,

@@ -84,6 +84,7 @@ class CApiServiceFactory extends CRegistryFactory {
 		'topologydevice' => CTopologyDevice::class,
 		'topologylink' => CTopologyLink::class,
 		'topologyobservation' => CTopologyObservation::class,
+		'topologyobservationrow' => CTopologyObservationRow::class,
 		'topologyport' => CTopologyPort::class,
 		'topologyprototype' => CTopologyRulePrototype::class,
 		'topologyrun' => CTopologyRun::class,

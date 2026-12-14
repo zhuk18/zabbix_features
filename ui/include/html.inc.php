@@ -534,6 +534,23 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 			$http_tests->addClass(ZBX_STYLE_SELECTED);
 		}
 		$content_menu->addItem($http_tests);
+
+		// topology observations (task 213): the objects that the topology rules of the host create
+		if (!$is_template) {
+			$observations_num = DBfetch(DBselect('SELECT COUNT(*) AS cnt FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid WHERE i.hostid='.zbx_dbstr($db_host['hostid'])), false);
+			$observations = new CSpan([
+				new CLink(_('Topology observations'),
+					(new CUrl('zabbix.php'))
+						->setArgument('action', 'topologyobservation.list')
+						->setArgument('hostid', $db_host['hostid'])
+				),
+				CViewHelper::showNum((int) $observations_num['cnt'])
+			]);
+			if ($current_element === 'topology_observations') {
+				$observations->addClass(ZBX_STYLE_SELECTED);
+			}
+			$content_menu->addItem($observations);
+		}
 	}
 	else {
 		$discovery_rule = (new CSpan())->addItem(

@@ -524,6 +524,13 @@ class API {
 	}
 
 	/**
+	 * @return CTopologyObservationRow
+	 */
+	public static function TopologyObservationRow() {
+		return self::getApi('topologyobservationrow');
+	}
+
+	/**
 	 * @return CTopologyPort
 	 */
 	public static function TopologyPort() {
