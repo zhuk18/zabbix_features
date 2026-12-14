@@ -62,7 +62,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 
 		if ($this->hasInput('topology_prototypeid')) {
 			$prototype = API::TopologyPrototype()->get([
-				'output' => ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover'],
+				'output' => ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
 				'selectFields' => ['name', 'value'],
 				'topology_prototypeids' => $this->getInput('topology_prototypeid'),
 				'discoveryids' => $this->parent_discovery['itemid'],
@@ -82,6 +82,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 	protected function doAction(): void {
 		$p = $this->prototype + ['topology_prototypeid' => '0', 'templateid' => '0', 'kind' => ZBX_TOPOLOGY_TYPE_NEIGHBORS,
 			'source' => CTopologyRulePrototype::SOURCE_MACRO, 'source_macro' => '', 'discover' => CTopologyRulePrototype::DISCOVER,
+			'name_template' => '', 'key_template' => '',
 			'fields' => []
 		];
 

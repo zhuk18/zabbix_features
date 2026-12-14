@@ -1039,6 +1039,8 @@ class CConfigurationExportBuilder {
 				'source' => $tp['source'],
 				'source_macro' => $tp['source_macro'],
 				'discover' => $tp['discover'],
+				'name_template' => $tp['name_template'],
+				'key_template' => $tp['key_template'],
 				'fields' => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields)
 			];
 		}

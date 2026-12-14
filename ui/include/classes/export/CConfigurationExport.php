@@ -1219,7 +1219,7 @@ class CConfigurationExport {
 		if (!$is_lld_rule_prototype) {
 			$options = [
 				'discoveryids' => array_keys($items),
-				'output' => ['itemid', 'kind', 'source', 'source_macro', 'discover'],
+				'output' => ['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
 				'selectFields' => ['name', 'value']
 			];
 

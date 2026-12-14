@@ -1289,6 +1289,8 @@ class CConfigurationImport {
 				'source' => is_numeric($source) ? (int) $source : $sources[$source],
 				'source_macro' => $tp['source_macro'],
 				'discover' => (int) $tp['discover'],
+				'name_template' => $tp['name_template'],
+				'key_template' => $tp['key_template'],
 				'fields' => $tp['fields']
 			];
 

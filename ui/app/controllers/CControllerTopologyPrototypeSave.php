@@ -29,6 +29,8 @@ class CControllerTopologyPrototypeSave extends CController {
 				CTopologyRulePrototype::SOURCE_CDP
 			]),
 			'source_macro' =>			'string',
+			'name_template' =>			'string',
+			'key_template' =>			'string',
 			'discover' =>				'in '.implode(',', [CTopologyRulePrototype::DISCOVER, CTopologyRulePrototype::NO_DISCOVER]),
 			'field' =>					'array'
 		]);
@@ -66,6 +68,9 @@ class CControllerTopologyPrototypeSave extends CController {
 			$tp['source'] = CTopologyRulePrototype::SOURCE_MACRO;
 			$tp['source_macro'] = '';
 		}
+
+		$tp['name_template'] = trim($this->getInput('name_template', ''));
+		$tp['key_template'] = trim($this->getInput('key_template', ''));
 
 		$list = (new CUrl('zabbix.php'))
 			->setArgument('action', 'topologyprototype.list')

@@ -35,7 +35,7 @@ class CTopologyRulePrototype extends CApiService {
 	protected $sortColumns = ['topology_prototypeid', 'itemid', 'kind'];
 
 	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover',
-		'uuid'
+		'name_template', 'key_template', 'uuid'
 	];
 
 	public const SOURCE_MACRO = 0;
@@ -187,7 +187,7 @@ class CTopologyRulePrototype extends CApiService {
 
 			if ($options['output'] !== API_OUTPUT_EXTEND) {
 				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'kind', 'source', 'source_macro',
-					'discover', 'uuid'
+					'discover', 'name_template', 'key_template', 'uuid'
 				], $options['output']);
 			}
 		}
@@ -276,6 +276,8 @@ class CTopologyRulePrototype extends CApiService {
 			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP]), 'default' => self::SOURCE_MACRO],
 			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'source_macro'), 'default' => DB::getDefault('topology_prototype', 'source_macro')],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER]), 'default' => self::DISCOVER],
+			'name_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'name_template'), 'default' => DB::getDefault('topology_prototype', 'name_template')],
+			'key_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'key_template'), 'default' => DB::getDefault('topology_prototype', 'key_template')],
 			'uuid' =>			['type' => API_UUID],
 			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'default' => [], 'fields' => [
 				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
@@ -386,7 +388,7 @@ class CTopologyRulePrototype extends CApiService {
 
 		foreach ($topology_prototypes as $tp) {
 			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
-			$values = array_intersect_key($tp, array_flip(['kind', 'source', 'source_macro', 'discover']));
+			$values = array_intersect_key($tp, array_flip(['kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template']));
 
 			foreach ($values as $k => $v) {
 				if ((string) $v === (string) $db[$k]) {
@@ -420,7 +422,7 @@ class CTopologyRulePrototype extends CApiService {
 		}
 
 		if ($changed) {
-			DB::delete('topo_lld_snapshot', ['itemid' => $changed]);
+			CTopologyRows::drop($changed);
 		}
 
 		self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($topology_prototypes),
@@ -479,6 +481,8 @@ class CTopologyRulePrototype extends CApiService {
 			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP])],
 			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'source_macro')],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER])],
+			'name_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'name_template')],
+			'key_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'key_template')],
 			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'fields' => [
 				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
 				'value' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('topology_prototype_field', 'value')]
@@ -498,7 +502,7 @@ class CTopologyRulePrototype extends CApiService {
 				));
 			}
 
-			$tp += array_intersect_key($db, array_flip(['kind', 'source', 'source_macro', 'discover', 'fields']));
+			$tp += array_intersect_key($db, array_flip(['kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template', 'fields']));
 			self::checkContent($tp, '/'.($i + 1));
 		}
 		unset($tp);
@@ -556,7 +560,7 @@ class CTopologyRulePrototype extends CApiService {
 		DB::delete('topology_prototype', ['topology_prototypeid' => $all_ids]);
 
 		// the rows of the rule are not mapped any more: the snapshot made from the mapping must not stay
-		DB::delete('topo_lld_snapshot', ['itemid' => array_merge(array_column($db, 'itemid'), array_column($children, 'itemid'))]);
+		CTopologyRows::drop(array_merge(array_column($db, 'itemid'), array_column($children, 'itemid')));
 
 		self::addAuditLog(CAudit::ACTION_DELETE, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($db));
 
@@ -659,7 +663,8 @@ class CTopologyRulePrototype extends CApiService {
 		foreach ($children as $itemid => $parentid) {
 			$parent = $parents[$parentid];
 			$values = ['templateid' => $parentid, 'kind' => $parent['kind'], 'source' => $parent['source'],
-				'source_macro' => $parent['source_macro'], 'discover' => $parent['discover']
+				'source_macro' => $parent['source_macro'], 'discover' => $parent['discover'],
+				'name_template' => $parent['name_template'], 'key_template' => $parent['key_template']
 			];
 
 			if (array_key_exists($itemid, $existing)) {
@@ -673,7 +678,7 @@ class CTopologyRulePrototype extends CApiService {
 				// an inherited prototype keeps its own "discover" when the parent's is unchanged: here the parent's value rules, as for other prototypes at link time
 				$changed = false;
 
-				foreach (['kind', 'source', 'source_macro'] as $k) {
+				foreach (['kind', 'source', 'source_macro', 'name_template', 'key_template'] as $k) {
 					$changed = $changed || (string) $child[$k] !== (string) $parent[$k];
 				}
 
@@ -711,7 +716,7 @@ class CTopologyRulePrototype extends CApiService {
 		}
 
 		if ($snapshots) {
-			DB::delete('topo_lld_snapshot', ['itemid' => $snapshots]);
+			CTopologyRows::drop($snapshots);
 		}
 
 		// the children of a template (a template linked to a template) go further

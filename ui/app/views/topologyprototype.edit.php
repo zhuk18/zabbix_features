@@ -90,6 +90,22 @@ foreach ($data['contract_fields'] as $macro) {
 	);
 }
 
+$list
+	->addRow(new CLabel(_('Observation name'), 'name_template'),
+		(new CTextBox('name_template', $p['name_template']))
+			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+			->setAttribute('placeholder', _('Default of the kind'))
+			->setAttribute('maxlength', 255)
+			->setEnabled(!$locked)
+	)
+	->addRow(new CLabel(_('Observation key'), 'key_template'),
+		(new CTextBox('key_template', $p['key_template']))
+			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+			->setAttribute('placeholder', _('Default of the kind'))
+			->setAttribute('maxlength', 255)
+			->setEnabled(!$locked)
+	);
+
 $list->addRow(_('Discover'),
 	(new CCheckBox('discover', CTopologyRulePrototype::DISCOVER))
 		->setUncheckedValue(CTopologyRulePrototype::NO_DISCOVER)
