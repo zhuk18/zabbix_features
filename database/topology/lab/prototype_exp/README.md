@@ -80,3 +80,9 @@ changed; S15 is the only scenario with its own rule there), `python3 summarize_l
 lifetimes 0, 1, 2, 3, 6, full and dependency replay, 24 orders. S4: all snapshots of step 1 are old (`old_snapshot`, the 90 s wait is longer than the 60 s freshness of the scenario), so
 the run keeps all 8 links without a report (derived stale, age 1; step 2: 5 links still old, age 2); the engine has no age of a snapshot and reads the rows of the step as current, so in S4 the
 only link on which the two differ by retention is the Printer link (removed from LLDP at step 1): `retention_lost` at lifetime 0, and nothing else.
+
+Part 2, "+supersede" (`supersede.py`, `summarize_supersede.py`, `results-supersede.txt`): the variant on top of "+obs" (task 211: when a rule makes or confirms a current link, every other link on either of its Ports that no rule
+references in this step, kept only as lost, is deleted at once; a deletion of a link that another rule owns is a cross-owner write). Engines, overtime.py and lifecycle.py are not changed: `E2.run_rule` is wrapped.
+`python3 supersede.py --out FILE` (4 min, 4800 lineages: ten scenarios, +obs and +supersede, lifetimes 0, 1, 2, 3, 6, full and dependency, 24 orders), `python3 summarize_supersede.py FILE > results-supersede.txt`,
+`--totals` for the one-table summary. The json is not committed. What it does not do: the variant acts only when the NEW link is made; when the rule that owns the OLD link runs after it (a processing order),
+the old link becomes lost after the check and stays for the lifetime (S14, order `reverse`, dependency replay: Printer1-Router1 against the new Printer1-Switch1).
