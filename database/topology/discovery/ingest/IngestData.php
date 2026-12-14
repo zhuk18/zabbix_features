@@ -105,7 +105,7 @@ class IngestData {
 				$this->addKey($device, (string) $row[1], (string) $row[2], (int) $row[3]);
 			}
 		}
-		$stmt = $pdo->query('SELECT id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower, last_seen FROM topo_observations');
+		$stmt = $pdo->query('SELECT id, itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower, last_seen FROM topo_observations');
 		while ($row = $stmt->fetch(IngestDb::FETCH_ASSOC)) {
 			$this->putObservation($row);
 		}

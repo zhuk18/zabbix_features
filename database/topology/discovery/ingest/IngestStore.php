@@ -116,7 +116,7 @@ class IngestStore {
 	// stays continuously present; last_seen is the snapshot clock. Nothing is written when nothing changed.
 	public function observation(int $itemid, string $local_port_ref, ?int $local_port_id, string $remote_key, array $remote_attrs,
 		string $outcome, ?int $edge_id, ?int $device_id, int $seen_at, ?string $precision = null,
-		?string $far_port_reason = null, bool $precision_lower = false): int {
+		?string $far_port_reason = null, bool $precision_lower = false, ?int $row_id = null): int {
 		$pdo = $this->run->pdo;
 		// remote_attrs holds only what the remote device advertised. How precisely the far end was identified is ours:
 		// link_precision ('port' / 'device', NULL when no link was made), far_port_reason (for 'device') and
@@ -136,24 +136,25 @@ class IngestStore {
 				&& ($row['device_id'] === null ? null : (int) $row['device_id']) === $device_id
 				&& $row['link_precision'] === $precision && $row['far_port_reason'] === $far_port_reason
 				&& (int) $row['precision_lower'] === $lower
+				&& ($row['row_id'] === null ? null : (int) $row['row_id']) === $row_id
 				&& (int) $row['last_seen'] === $seen_at;
 			if (!$same) {
-				$pdo->prepare('UPDATE topo_observations SET local_port_id = ?, remote_attrs = ?, outcome = ?, edge_id = ?, device_id = ?,'.
+				$pdo->prepare('UPDATE topo_observations SET row_id = ?, local_port_id = ?, remote_attrs = ?, outcome = ?, edge_id = ?, device_id = ?,'.
 					' link_precision = ?, far_port_reason = ?, precision_lower = ?, last_seen = ? WHERE id = ?')
-					->execute([$local_port_id, $attrs_json, $outcome, $edge_id, $device_id, $precision, $far_port_reason, $lower, $seen_at,
+					->execute([$row_id, $local_port_id, $attrs_json, $outcome, $edge_id, $device_id, $precision, $far_port_reason, $lower, $seen_at,
 						$row['id']]);
-				$this->run->data->noteObservation(['id' => (int) $row['id'], 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
+				$this->run->data->noteObservation(['id' => (int) $row['id'], 'row_id' => $row_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
 					'outcome' => $outcome, 'edge_id' => $edge_id, 'device_id' => $device_id, 'link_precision' => $precision, 'far_port_reason' => $far_port_reason, 'precision_lower' => $lower, 'last_seen' => $seen_at]);
 			}
 			return (int) $row['id'];
 		}
-		$pdo->prepare('INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id,'.
+		$pdo->prepare('INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id,'.
 			' device_id, link_precision, far_port_reason, precision_lower, first_seen, last_seen)'.
-			' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-			->execute([$itemid, $local_port_ref, $local_port_id, $remote_key, $attrs_json, $outcome, $edge_id, $device_id, $precision,
+			' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+			->execute([$row_id, $itemid, $local_port_ref, $local_port_id, $remote_key, $attrs_json, $outcome, $edge_id, $device_id, $precision,
 				$far_port_reason, $lower, $seen_at, $seen_at]);
 		$new_id = (int) $pdo->lastInsertId();
-		$this->run->data->noteObservation(['id' => $new_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
+		$this->run->data->noteObservation(['id' => $new_id, 'row_id' => $row_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
 			'outcome' => $outcome, 'edge_id' => $edge_id, 'device_id' => $device_id, 'link_precision' => $precision, 'far_port_reason' => $far_port_reason, 'precision_lower' => $lower, 'last_seen' => $seen_at]);
 		return $new_id;
 	}

@@ -20,6 +20,7 @@ typedef struct
 	char		*rows_hash;
 	char		*rows_json;
 	zbx_vector_str_t	rows;
+	zbx_vector_uint64_t	row_ids;	/* task 213: the observation row (topo_lld_row) of each element of rows_json, in the same order */
 	char		*item_name;
 	int		rule_type;
 	/* the load of the rows (PHP IngestSelf::loadReporters), counted for the run summary by zbx_topology_self_prepare */

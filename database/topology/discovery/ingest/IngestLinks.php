@@ -1041,7 +1041,7 @@ class IngestLinks {
 					$candidate['remote_key'], $candidate['remote_attrs'], $outcome, $result[$i]['edge_id'],
 					$candidate['remote_device_id'], $candidate['clock'], $precision,
 					// the reason of a `local_port_unresolved` row (§6.7.6) is kept in the column far_port_reason (there is no other reason for a row that made no link)
-					$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']));
+					$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']), $candidate['row_id'] ?? null);
 			}
 			catch (PDOException|IngestDbException $exception) {
 				// task 160 (D45 item 2): a delete in Zabbix itself (a host, a discovery rule: ON DELETE CASCADE, no run lock) removed the rule while this run worked: the row of that reporter is dropped, the

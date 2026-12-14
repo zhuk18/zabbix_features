@@ -272,7 +272,7 @@ class IngestObserve {
 							$unresolved_attrs = array_filter(array_intersect_key($row, array_flip(['rem_chassis', 'rem_chassis_type', 'rem_mgmt_ip', 'rem_man_addrs', 'rem_sysname', 'rem_port',
 								'rem_port_type', 'rem_port_desc', 'rem_sys_cap', 'source'])), static fn ($value): bool => $value !== '' && $value !== null);
 							$link_candidates[] = ['hostid' => $reporter['hostid'], 'itemid' => (int) $snapshot['itemid'], 'clock' => (int) $snapshot['clock'], 'source' => (string) ($row['source'] ?? 'lldp') ?: 'lldp',
-								'local_port_ref' => $port_ref, 'local_port_id' => null, 'remote_device_id' => null, 'remote_key' => $remote_key, 'remote_attrs' => $unresolved_attrs,
+								'row_id' => $row['_row'] ?? null, 'local_port_ref' => $port_ref, 'local_port_id' => null, 'remote_device_id' => null, 'remote_key' => $remote_key, 'remote_attrs' => $unresolved_attrs,
 								'pre_outcome' => 'local_port_unresolved', 'level' => 'port', 'far_port_reason' => null, 'unresolved_reason' => $reason, 'remote_port_id' => null, 'port_label' => null, 'rem_port_desc' => '',
 								'pseudo_index' => null, 'pseudo_key' => null, 'rem_port' => '', 'rem_port_type' => '', 'far_port_hint' => [], 'pseudo_mac' => null];
 						}
@@ -322,7 +322,7 @@ class IngestObserve {
 				$old_attrs = array_filter(array_intersect_key($row, array_flip(['rem_chassis', 'rem_chassis_type', 'rem_mgmt_ip', 'rem_man_addrs', 'rem_sysname', 'rem_port',
 					'rem_port_type', 'rem_port_desc', 'rem_sys_cap', 'source'])), static fn ($value): bool => $value !== '' && $value !== null);
 				$link_candidates[] = ['hostid' => $reporter['hostid'], 'itemid' => $itemid, 'clock' => $clock, 'source' => (string) ($row['source'] ?? 'lldp') ?: 'lldp',
-					'local_port_ref' => $port_ref, 'local_port_id' => $local_port_id, 'remote_device_id' => null, 'remote_key' => $row_remote_key, 'remote_attrs' => $old_attrs,
+					'row_id' => $row['_row'] ?? null, 'local_port_ref' => $port_ref, 'local_port_id' => $local_port_id, 'remote_device_id' => null, 'remote_key' => $row_remote_key, 'remote_attrs' => $old_attrs,
 					'pre_outcome' => 'old_snapshot', 'level' => 'port', 'far_port_reason' => null, 'remote_port_id' => null, 'port_label' => null, 'rem_port_desc' => '',
 					'pseudo_index' => null, 'pseudo_key' => null, 'rem_port' => '', 'rem_port_type' => '', 'far_port_hint' => [], 'pseudo_mac' => null];
 				continue;
@@ -435,7 +435,7 @@ class IngestObserve {
 			// The far port is decided in phase 2 ($snap_classify_candidates), once every reporter's own ports are known:
 			// whether the advertisement names a real port, a pseudo one, or none (topology-1-model.md "Port-level or device-level").
 			$candidate = ['hostid' => $reporter['hostid'], 'itemid' => $itemid, 'clock' => $clock, 'source' => $source,
-				'local_port_ref' => $port_ref, 'local_port_id' => $local_port_id, 'remote_device_id' => $remote_device_id,
+				'row_id' => $row['_row'] ?? null, 'local_port_ref' => $port_ref, 'local_port_id' => $local_port_id, 'remote_device_id' => $remote_device_id,
 				'remote_key' => $snap_remote_key($row, $segment), 'remote_attrs' => $remote_attrs,
 				'pre_outcome' => $port_limit_row ? 'port_limit' : ($remote_device_id === null ? 'ambiguous' : ($has_remote_port ? null : 'device_only')), // topology-1-model.md "Observations": device_only, no port advertised, no link
 				'level' => 'port', 'far_port_reason' => null, 'remote_port_id' => null,

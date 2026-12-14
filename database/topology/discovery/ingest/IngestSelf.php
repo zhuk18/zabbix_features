@@ -21,11 +21,35 @@ class IngestSelf {
 		$pdo = $this->run->pdo;
 		$snap_normalize_row = ['TopologyNormalize', 'row'];
 		$summary = &$this->run->summary;
-		$rows = $pdo->query(
-			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, s.rows_json, COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)) AS rule_topology_type, i.type AS rule_type,'.
+		// task 213 (variant H): the input is the header of every rule (topo_lld_snapshot) joined to its current rows that are not disabled (topo_lld_row), in ONE statement: one consistent read,
+		// a rule is never seen with a header and without the rows of its value (LLD writes both in one transaction). The rows of a rule come back in LLD's own order (if_index, then the row
+		// text, byte order; PostgreSQL has to compare the text with COLLATE "C"), sorted here so that the order does not depend on the collation of the database.
+		$joined = $pdo->query(
+			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, r.topo_lld_rowid AS row_id, r.if_index AS row_if_index, r.row_json, COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)) AS rule_topology_type, i.type AS rule_type,'.
 			' i.status AS rule_status, h.status AS host_status, h.host, h.name AS host_name'.
 			' FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid JOIN hosts h ON h.hostid = s.hostid'.
-			' ORDER BY s.hostid, s.unit, s.topology_type, s.itemid')->fetchAll(IngestDb::FETCH_ASSOC);
+			' LEFT JOIN topo_lld_row r ON r.itemid = s.itemid AND r.status = 0 AND r.disabled = 0'.
+			' ORDER BY s.hostid, s.unit, s.topology_type, s.itemid, r.topo_lld_rowid')->fetchAll(IngestDb::FETCH_ASSOC);
+		$rows = [];
+		foreach ($joined as $j) {
+			$id = $j['itemid'];
+			if (!isset($rows[$id])) {
+				$rows[$id] = $j;
+				$rows[$id]['row_list'] = [];
+			}
+			if ($j['row_id'] !== null) {
+				$rows[$id]['row_list'][] = [(int) $j['row_if_index'], $j['row_json'], (int) $j['row_id']];
+			}
+		}
+		unset($joined);
+		foreach ($rows as &$snapshot_header) {
+			usort($snapshot_header['row_list'], static fn(array $a, array $b): int => $a[0] <=> $b[0] ?: strcmp($a[1], $b[1]));
+			$snapshot_header['rows_json'] = '['.implode(',', array_column($snapshot_header['row_list'], 1)).']';
+			$snapshot_header['row_ids'] = array_column($snapshot_header['row_list'], 2);
+			unset($snapshot_header['row_list'], $snapshot_header['row_id'], $snapshot_header['row_if_index'], $snapshot_header['row_json']);
+		}
+		unset($snapshot_header);
+		$rows = array_values($rows);
 		$reporters = [];
 		$transports = []; // reporter key => topology type => source => transport => itemids
 		foreach ($rows as $row) {
@@ -53,7 +77,7 @@ class IngestSelf {
 			}
 			// One normalization for every transport (topology-1-model.md "Identity normalization"); a row that cannot be normalized is skipped.
 			$normalized = [];
-			foreach ($decoded as $snapshot_row) {
+			foreach ($decoded as $row_position => $snapshot_row) {
 				[$snapshot_row, $problem] = is_array($snapshot_row) ? $snap_normalize_row($snapshot_row) : [null, 'not an object'];
 				if ($snapshot_row === null) {
 					$summary['rows_identity_invalid'][(int) $row['itemid']] = ($summary['rows_identity_invalid'][(int) $row['itemid']] ?? 0) + 1;
@@ -64,6 +88,7 @@ class IngestSelf {
 					unset($snapshot_row['chassis_invalid']);
 					$summary['rows_chassis_invalid'][(int) $row['itemid']] = ($summary['rows_chassis_invalid'][(int) $row['itemid']] ?? 0) + 1;
 				}
+				$snapshot_row['_row'] = $row['row_ids'][$row_position];      // task 213: the observation row of this row; the result of the run is written next to it
 				$normalized[] = $snapshot_row;
 			}
 			$hostid = (int) $row['hostid'];

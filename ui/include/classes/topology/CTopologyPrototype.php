@@ -3409,9 +3409,9 @@ class CTopologyPrototype {
 			return [];
 		}
 		$values = [];
-		$result = DBselect('SELECT rows_json FROM topo_lld_snapshot WHERE hostid='.zbx_dbstr($host['host_ref']));
-		while ($snapshot = DBfetch($result, false)) {
-			foreach (json_decode($snapshot['rows_json'], true) ?: [] as $row) {
+		$itemids = array_column(DBfetchArray(DBselect('SELECT itemid FROM topo_lld_snapshot WHERE hostid='.zbx_dbstr($host['host_ref']))), 'itemid');
+		foreach (CTopologyRows::ofItems($itemids) as $snapshot_rows) {
+			foreach ($snapshot_rows as $row) {
 				if (($row['loc_chassis'] ?? '') !== '' && !self::isPlaceholderMac((string) $row['loc_chassis'])) {
 					$values[$row['loc_chassis']] = true;
 				}

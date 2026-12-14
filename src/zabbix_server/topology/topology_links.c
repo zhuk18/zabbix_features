@@ -295,6 +295,7 @@ typedef struct
 	zbx_int64_t	clock;
 	const char	*source;
 	const char	*local_port_ref;
+	zbx_uint64_t	row_id;		/* task 213: the observation row (topo_lld_row); 0 = none */
 	zbx_uint64_t	local_port_id;
 	zbx_uint64_t	remote_device_id;
 	const char	*remote_key;
@@ -1463,6 +1464,7 @@ static int	tl_resolve_classify(tl_resolve_t *ctx)
 		c->clock = zbx_jv_get_int(jv, "clock", 0);
 		c->source = zbx_jv_get_str(jv, "source", "");
 		c->local_port_ref = zbx_jv_get_str(jv, "local_port_ref", "");
+		c->row_id = (zbx_uint64_t)zbx_jv_get_int(jv, "row_id", 0);
 		c->local_port_id = (zbx_uint64_t)zbx_jv_get_int(jv, "local_port_id", 0);
 		c->remote_device_id = (zbx_uint64_t)zbx_jv_get_int(jv, "remote_device_id", 0);
 		c->remote_key = zbx_jv_get_str(jv, "remote_key", "");
@@ -2644,7 +2646,7 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 			reason = 0 != c->device_level ? c->far_port_reason : NULL;
 		oid = zbx_topology_store_observation(run, c->itemid, c->local_port_ref, c->local_port_id,
 				c->remote_key, c->remote_attrs, outcome, ctx->t.res[i].edge_id, c->remote_device_id,
-				(int)c->clock, precision, reason, ctx->t.res[i].lower);
+				(int)c->clock, precision, reason, ctx->t.res[i].lower, c->row_id);
 		if (0 == oid)
 		{
 			/* task 160 (D45 item 2): the rule was deleted in Zabbix while the run worked */

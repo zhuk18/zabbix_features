@@ -1023,6 +1023,12 @@ static zbx_jv_t	*nb_candidate_head(zbx_uint64_t hostid, zbx_uint64_t itemid, int
 	return c;
 }
 
+/* task 213: the observation row of the row (LLD's topo_lld_row, carried in the row as "_row"): the result of the run is stored next to it */
+static void	nb_candidate_row(zbx_jv_t *c, const zbx_jv_t *row)
+{
+	zbx_jv_set(c, "row_id", zbx_jv_has(row, "_row") ? zbx_jv_int(zbx_jv_get_int(row, "_row", 0)) : zbx_jv_null());
+}
+
 /* the tail of a candidate that has no far port work: level port, no reason, no remote port, empty hint */
 static void	nb_candidate_tail_plain(zbx_jv_t *c, const char *pre_outcome, const char *unresolved_reason)
 {
@@ -1258,6 +1264,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 							c = nb_candidate_head(hostid, snapshot->itemid, snapshot->clock,
 									nb_source(row), port_ref, 0, 0, remote_key,
 									nb_pick(row, nb_claim_keys));
+							nb_candidate_row(c, row);
 							/* hostid, itemid, clock: PHP (int) casts; source: (string) ?: 'lldp' */
 							nb_candidate_tail_plain(c, "local_port_unresolved", reason);
 							zbx_jv_push(candidates, c);
@@ -1384,6 +1391,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			zbx_jv_set(done, claim_key, zbx_jv_int(group));
 			c = nb_candidate_head(hostid, item->itemid, item->clock, source, item->port_ref, local_port_id, 0,
 					item->remote_key, nb_pick(row, nb_claim_keys));
+			nb_candidate_row(c, row);
 			nb_candidate_tail_plain(c, "old_snapshot", NULL);
 			zbx_jv_push(candidates, c);
 			zbx_free(claim_key);
@@ -1602,6 +1610,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		/* the far port is decided in phase 2 (classify): a real port, a pseudo one, or none */
 		candidate = nb_candidate_head(hostid, item->itemid, item->clock, source, item->port_ref, local_port_id,
 				remote_device_id, item->remote_key, remote_attrs);
+		nb_candidate_row(candidate, row);
 		remote_attrs = NULL;
 		zbx_jv_set(candidate, "pre_outcome", 0 != port_limit_row ? zbx_jv_str("port_limit") :
 				(0 == remote_device_id ? zbx_jv_str("ambiguous") : (0 != has_remote_port ? zbx_jv_null() :

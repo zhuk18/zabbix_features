@@ -819,18 +819,9 @@ class CTopologyGets {
 		}
 
 		if ($select_rows !== 'none' && $rows) {
-			// API 0.25 §5.5 (D62): the rows as stored (model §5.4: rows_json, the field names of §5.3, the stored order), read only for the snapshots of the answer; a rule without a
+			// API 0.25 §5.5 (D62): the rows as stored (model §5.4: topo_lld_row since task 213, the field names of §5.3, the stored order), read only for the snapshots of the answer; a rule without a
 			// snapshot, or a snapshot with no rows, gives []. The values are text from the network: the client escapes them (FR-C V-8)
-			$stored = [];
-
-			foreach (array_chunk(array_keys($rows), 1000) as $chunk) {
-				$result_set = DBselect('SELECT itemid,rows_json FROM topo_lld_snapshot WHERE '.dbConditionId('itemid', array_map('strval', $chunk)));
-
-				while ($row = DBfetch($result_set, false)) {
-					$decoded = json_decode((string) $row['rows_json'], true);
-					$stored[(string) $row['itemid']] = is_array($decoded) ? array_values($decoded) : [];
-				}
-			}
+			$stored = CTopologyRows::ofItems(array_keys($rows));      // task 213: the current rows of the rule (topo_lld_row), in the order LLD stores them in
 
 			foreach ($rows as $itemid => $object) {
 				$snapshot_rows = $stored[(string) $itemid] ?? [];
