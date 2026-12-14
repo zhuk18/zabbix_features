@@ -2979,7 +2979,7 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 			"p.device_id from topo_observations o"
 			" join items i on i.itemid=o.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type=i.topology_type"
+			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type=coalesce(nullif(i.topology_type,0),(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0))"
 			" left join topo_nodes p on p.id=o.local_port_id"
 			" where o.outcome='shadowed' and o.edge_id is not null")))
 		goto out;

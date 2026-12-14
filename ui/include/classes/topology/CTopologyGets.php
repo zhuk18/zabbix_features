@@ -628,7 +628,7 @@ class CTopologyGets {
 				'i.hostid,port.device_id AS local_device'.
 			' FROM topo_observations o'.
 			' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type=i.topology_type'.
+			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type='.CTopologyRunRow::RULE_TYPE.''.
 			' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 			' LEFT JOIN topo_nodes port ON port.id=o.local_port_id'.
 			' WHERE '.$visibility->readableHostSql('i.hostid').($where ? ' AND '.implode(' AND ', $where) : '').' ORDER BY o.id'

@@ -22,7 +22,7 @@ class IngestSelf {
 		$snap_normalize_row = ['TopologyNormalize', 'row'];
 		$summary = &$this->run->summary;
 		$rows = $pdo->query(
-			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, s.rows_json, i.topology_type AS rule_topology_type, i.type AS rule_type,'.
+			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, s.rows_json, COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)) AS rule_topology_type, i.type AS rule_type,'.
 			' i.status AS rule_status, h.status AS host_status, h.host, h.name AS host_name'.
 			' FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid JOIN hosts h ON h.hostid = s.hostid'.
 			' ORDER BY s.hostid, s.unit, s.topology_type, s.itemid')->fetchAll(IngestDb::FETCH_ASSOC);

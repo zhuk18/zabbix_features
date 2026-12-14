@@ -9,6 +9,12 @@ require_once __DIR__.'/../../../../database/topology/topology_run.inc.php';
  */
 class CTopologyRunRow {
 
+	/**
+	 * The topology type that a rule has for the run (task 210): its own Topology type or, when it is None, the kind of its topology prototype that is not
+	 * switched off. SQL expression over the alias `i` of items; every query that joins a rule to its snapshot uses it.
+	 */
+	public const RULE_TYPE = 'COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0))';
+
 	/** the lock this request holds, for the shutdown release */
 	private static ?string $held = null;
 
@@ -94,7 +100,7 @@ class CTopologyRunRow {
 			return false;
 		}
 
-		return (bool) DBfetch(DBselect('SELECT s.itemid FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid WHERE i.topology_type<>0', 1), false);
+		return (bool) DBfetch(DBselect('SELECT s.itemid FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid WHERE '.self::RULE_TYPE.'<>0', 1), false);
 	}
 
 	/**
@@ -104,7 +110,7 @@ class CTopologyRunRow {
 	public static function reportersNewData(): int {
 		$row = DBfetch(DBselect(
 			'SELECT COUNT(DISTINCT s.hostid) AS cnt FROM topo_lld_snapshot s'.
-			' JOIN items i ON i.itemid=s.itemid AND i.status='.ITEM_STATUS_ACTIVE.' AND i.topology_type=s.topology_type'.
+			' JOIN items i ON i.itemid=s.itemid AND i.status='.ITEM_STATUS_ACTIVE.' AND '.self::RULE_TYPE.'=s.topology_type'.
 			' JOIN hosts h ON h.hostid=s.hostid AND h.status='.HOST_STATUS_MONITORED.
 			' LEFT JOIN topo_run_input r ON r.itemid=s.itemid'.
 			' WHERE r.itemid IS NULL OR r.rows_hash<>s.rows_hash'

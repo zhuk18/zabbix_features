@@ -1121,7 +1121,7 @@ class IngestLinks {
 		foreach ($pdo->query("SELECT o.edge_id, o.device_id, o.local_port_id, p.device_id AS local_device_id FROM topo_observations o".
 				" JOIN items i ON i.itemid = o.itemid AND i.status = 0".
 				" JOIN hosts h ON h.hostid = i.hostid AND h.status = 0".
-				" JOIN topo_lld_snapshot s ON s.itemid = o.itemid AND s.topology_type = i.topology_type".
+				" JOIN topo_lld_snapshot s ON s.itemid = o.itemid AND s.topology_type = COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0))".
 				" LEFT JOIN topo_nodes p ON p.id = o.local_port_id".
 				" WHERE o.outcome = 'shadowed' AND o.edge_id IS NOT NULL")->fetchAll(IngestDb::FETCH_ASSOC) as $observation) {
 			ingest_tick('closing: contradicted manual links');

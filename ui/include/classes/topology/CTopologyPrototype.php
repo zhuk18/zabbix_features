@@ -881,7 +881,7 @@ class CTopologyPrototype {
 		// 2.140 (FR-C 0.69 V-26): the lines about the snapshots lead to the Snapshots view; the line about the last run (no link) leads to the last run view (Needs attention)
 		$snapshots = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS);
 		$lastrun = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_LASTRUN);
-		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE i.topology_type<>0 AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
+		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE '.CTopologyRunRow::RULE_TYPE.'<>0 AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
 			' AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED;
 		// 1. an enabled host with an enabled discovery rule of a topology type (FR-B D-15)
 		if (!DBfetch(DBselect('SELECT i.itemid'.$rules, 1), false)) {
@@ -897,7 +897,7 @@ class CTopologyPrototype {
 			}
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP MIB over SNMP (2.167): a host whose Neighbors rule has a snapshot whose walk has no MIB of the rule, and no
 			// Neighbors rule of the host has one with it (a device that gives the CDP MIB and not the LLDP one gives a MIB)
-			$neighbors = ' AND i.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
+			$neighbors = ' AND '.CTopologyRunRow::RULE_TYPE.'='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
 			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
 				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.mib_state='.self::MIB_STATE_NOT_FOUND.')'.
 				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND i2.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.
@@ -2961,7 +2961,7 @@ class CTopologyPrototype {
 					'h.hostid,h.name AS host_name'.
 				' FROM topo_observations o'.
 				' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type=i.topology_type'.
+				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type='.CTopologyRunRow::RULE_TYPE.''.
 				' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 				' WHERE '.dbConditionId('o.edge_id', array_keys($manual)).
 					' AND '.dbConditionString('o.outcome', ['shadowed', 'applied']).
@@ -4903,13 +4903,13 @@ class CTopologyPrototype {
 		$page_size = max(1, min(1000, $page_size));
 		$now = time();
 		$fresh = self::freshSeconds();
-		$conditions = ['i.topology_type<>0', dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]), dbConditionInt('h.status', [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])];
+		$conditions = [CTopologyRunRow::RULE_TYPE.'<>0', dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]), dbConditionInt('h.status', [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])];
 		if ($hostid !== null && $hostid !== []) {
 			$conditions[] = dbConditionId('h.hostid', (array) $hostid);
 		}
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
-		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,i.topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
+		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,'.CTopologyRunRow::RULE_TYPE.' AS topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
 			's.rows_total,s.mib_state,s.rows_dropped,s.rows_received,'.
 			's.itemid AS snapshot'.
 			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
@@ -4996,7 +4996,7 @@ class CTopologyPrototype {
 			// Only observations of a rule that still has a usable snapshot: enabled rule on an enabled host, snapshot of its current topology type
 			// (the ingest removes the others at the next full run; this keeps them out of sight until then).
 			' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type=i.topology_type'.
+			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type='.CTopologyRunRow::RULE_TYPE.''.
 			' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 			// an observation `old_snapshot` has no Port when its local port is not resolved (model §7.2, 2.60)
 			' LEFT JOIN topo_nodes port ON port.id=o.local_port_id'.
