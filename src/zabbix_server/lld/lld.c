@@ -1132,7 +1132,8 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
 	zbx_vector_lld_macro_t		exported_macros;
-	int				topology_type = 0;
+	int				topology_type = 0, has_proto = 0;
+	zbx_lld_topo_proto_t		topo_proto;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
 
@@ -1171,6 +1172,13 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		goto out;
 	}
 
+	/* task 210: a rule has a Topology type or a topology prototype, never both (the API refuses both); the prototype gives the type */
+	if (0 == topology_type && SUCCEED == lld_topology_proto_load(item->itemid, &topo_proto))
+	{
+		has_proto = 1;
+		topology_type = (0 == topo_proto.discover) ? topo_proto.kind : 0;
+	}
+
 	if (SUCCEED != lld_filter_load(&filter, item, error))
 	{
 		ret = FAIL;
@@ -1207,7 +1215,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
 		lld_topology_snapshot_update(item->itemid, hostid, topology_type, &lld_rows, &topo_result,
-				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info);
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, has_proto ? &topo_proto : NULL);
 
 		if (NULL != topology_info)
 		{
@@ -1249,6 +1257,9 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	if (NULL != info)
 		*error = zbx_strdcat(*error, info);
 out:
+	if (0 != has_proto)
+		lld_topology_proto_clear(&topo_proto);
+
 	zbx_config_clean(&cfg);
 	zbx_free(info);
 	zbx_free(discovery_key);

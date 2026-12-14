@@ -208,9 +208,27 @@ static void	lld_topology_row_free(zbx_lld_topo_row_t *row)
 }
 
 /* fetches macro value, an empty value counts as missing; returns allocated string or NULL */
-static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const char *macro)
+static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_topo_proto_t *proto, const char *macro)
 {
 	char	*value = NULL;
+
+	/* a topology prototype (task 210) maps this contract macro to a text with LLD macros or to a constant; a macro that it does not map keeps the contract macro */
+	if (NULL != proto)
+	{
+		for (int i = 0; i < proto->macros.values_num; i++)
+		{
+			if (0 != strcmp(proto->macros.values[i], macro))
+				continue;
+
+			value = zbx_strdup(NULL, proto->values.values[i]);
+			(void)zbx_substitute_lld_macros(&value, entry, ZBX_MACRO_ANY, NULL, 0);
+
+			if ('\0' == *value)
+				zbx_free(value);
+
+			return value;
+		}
+	}
 
 	if (SUCCEED != lld_macro_value_by_name(entry, macro, &value) || NULL == value || '\0' == *value)
 	{
@@ -236,7 +254,7 @@ static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const char *ma
  *                                                                            *
  ******************************************************************************/
 static int	lld_topology_row_build(int topology_type, const zbx_lld_topo_field_t *contract,
-		const zbx_lld_entry_t *entry, int *reasons, zbx_lld_topo_row_t **row)
+		const zbx_lld_entry_t *entry, const zbx_lld_topo_proto_t *proto, int *reasons, zbx_lld_topo_row_t **row)
 {
 	char		*values[ZBX_LLD_TOPO_MAX_FIELDS] = {NULL};
 	zbx_uint64_t	numbers[ZBX_LLD_TOPO_MAX_FIELDS] = {0}, if_index = 0;
@@ -245,12 +263,12 @@ static int	lld_topology_row_build(int topology_type, const zbx_lld_topo_field_t 
 
 	for (n = 0; NULL != contract[n].macro; n++)
 	{
-		values[n] = lld_topology_macro_get(entry, contract[n].macro);
+		values[n] = lld_topology_macro_get(entry, proto, contract[n].macro);
 
 		if (NULL == values[n] && 0 == strcmp(contract[n].field, "if_index") &&
 				ZBX_LLD_TOPO_TYPE_PORTS == topology_type)
 		{
-			values[n] = lld_topology_macro_get(entry, ZBX_LLD_TOPO_SNMPINDEX_MACRO);
+			values[n] = lld_topology_macro_get(entry, NULL, ZBX_LLD_TOPO_SNMPINDEX_MACRO);
 		}
 
 		if (NULL == values[n] && NULL != contract[n].deflt)
@@ -833,6 +851,105 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: load the topology prototype of a discovery rule (task 210)        *
+ *                                                                            *
+ * Return value: SUCCEED - the rule has a prototype, proto is filled          *
+ *               FAIL    - no prototype (the Topology type of the rule rules) *
+ *                                                                            *
+ ******************************************************************************/
+int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_uint64_t	protoid;
+	int		source;
+	char		*source_macro = NULL;
+
+	zbx_vector_str_create(&proto->macros);
+	zbx_vector_str_create(&proto->values);
+	proto->kind = 0;
+	proto->discover = 0;
+
+	result = zbx_db_select("select topology_prototypeid,kind,source,source_macro,discover from topology_prototype"
+			" where itemid=" ZBX_FS_UI64, itemid);
+
+	if (NULL == (row = zbx_db_fetch(result)))
+	{
+		zbx_db_free_result(result);
+		lld_topology_proto_clear(proto);
+
+		return FAIL;
+	}
+
+	ZBX_STR2UINT64(protoid, row[0]);
+	proto->kind = atoi(row[1]);
+	source = atoi(row[2]);
+	source_macro = zbx_strdup(NULL, row[3]);
+	proto->discover = atoi(row[4]);
+	zbx_db_free_result(result);
+
+	/* the source of a Neighbor row: LLDP or CDP is a constant, "from a macro" is the text of the prototype; none keeps {#SOURCE} */
+	if (ZBX_LLD_TOPO_TYPE_NEIGHBORS == proto->kind)
+	{
+		if (1 == source)
+		{
+			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, "{#SOURCE}"));
+			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, "lldp"));
+		}
+		else if (2 == source)
+		{
+			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, "{#SOURCE}"));
+			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, "cdp"));
+		}
+		else if ('\0' != *source_macro)
+		{
+			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, "{#SOURCE}"));
+			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, source_macro));
+		}
+	}
+
+	zbx_free(source_macro);
+
+	result = zbx_db_select("select name,value from topology_prototype_field where topology_prototypeid=" ZBX_FS_UI64
+			" order by topology_prototype_fieldid", protoid);
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		/* a field set in the prototype wins over the source of a Neighbor */
+		int	found = 0;
+
+		for (int i = 0; i < proto->macros.values_num; i++)
+		{
+			if (0 == strcmp(proto->macros.values[i], row[0]))
+			{
+				zbx_free(proto->values.values[i]);
+				proto->values.values[i] = zbx_strdup(NULL, row[1]);
+				found = 1;
+				break;
+			}
+		}
+
+		if (0 == found)
+		{
+			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, row[0]));
+			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, row[1]));
+		}
+	}
+	zbx_db_free_result(result);
+
+	return SUCCEED;
+}
+
+void	lld_topology_proto_clear(zbx_lld_topo_proto_t *proto)
+{
+	zbx_vector_str_clear_ext(&proto->macros, zbx_str_free);
+	zbx_vector_str_clear_ext(&proto->values, zbx_str_free);
+	zbx_vector_str_destroy(&proto->macros);
+	zbx_vector_str_destroy(&proto->values);
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: store the LLD rows of a rule with a topology type as a snapshot   *
  *                                                                            *
  * Parameters: itemid   - [IN] discovery rule                                 *
@@ -853,7 +970,7 @@ static int	lld_topology_snapshot_write(zbx_uint64_t itemid, zbx_uint64_t hostid,
  ******************************************************************************/
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
-		int server_time, char **info)
+		int server_time, char **info, const zbx_lld_topo_proto_t *proto)
 {
 	const zbx_lld_topo_field_t	*contract = lld_topology_contract(topology_type);
 	zbx_vector_lld_topo_row_ptr_t	rows;
@@ -884,7 +1001,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int 
 	{
 		zbx_lld_topo_row_t	*row;
 
-		if (SUCCEED == lld_topology_row_build(topology_type, contract, lld_rows->values[i]->data, reasons, &row))
+		if (SUCCEED == lld_topology_row_build(topology_type, contract, lld_rows->values[i]->data, proto, reasons, &row))
 			zbx_vector_lld_topo_row_ptr_append(&rows, row);
 	}
 

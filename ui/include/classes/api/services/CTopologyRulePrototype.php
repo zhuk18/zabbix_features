@@ -21,7 +21,7 @@
  * the rule as with the Topology type, and the run reads them unchanged. A rule has either a Topology type or a topology prototype.
  * The model of the API and of the inheritance is the item prototype, the child table (fields) is the host prototype's pattern.
  */
-class CTopologyPrototype extends CApiService {
+class CTopologyRulePrototype extends CApiService {
 
 	public const ACCESS_RULES = [
 		'get' => ['min_user_type' => USER_TYPE_ZABBIX_USER],
