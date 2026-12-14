@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS topo_edges (
 CREATE TABLE IF NOT EXISTS topo_observations (
 	id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 	itemid BIGINT UNSIGNED NOT NULL,
+	-- task 213: the observation row (topo_lld_row, written by LLD) that this result is of; the result goes with the row (CASCADE). Written by the run only.
+	row_id BIGINT UNSIGNED NULL,
 	-- the claim: the row's reference to the reporter's port (`ifindex:<n>` or `num:<n>`), as the row gives it, normalized (topology-1-model.md §6.7.6, §7.1)
 	local_port_ref VARCHAR(64) NOT NULL,
 	-- the reporter's Port as §6.7.6 resolves it; NULL only for a row that is not resolved (an `old_snapshot` row; `local_port_unresolved` is not an observation yet)
@@ -89,6 +91,7 @@ CREATE TABLE IF NOT EXISTS topo_observations (
 	last_seen INT UNSIGNED NOT NULL,
 	PRIMARY KEY (id),
 	UNIQUE KEY topo_observations_uq (itemid, local_port_ref, remote_key),
+	UNIQUE KEY topo_observations_5 (row_id),
 	KEY topo_observations_1 (outcome),
 	KEY topo_observations_2 (local_port_id),
 	KEY topo_observations_3 (edge_id),
@@ -96,7 +99,8 @@ CREATE TABLE IF NOT EXISTS topo_observations (
 	CONSTRAINT topo_observations_1 FOREIGN KEY (itemid) REFERENCES items (itemid) ON DELETE CASCADE,
 	CONSTRAINT topo_observations_2 FOREIGN KEY (local_port_id) REFERENCES topo_nodes (id) ON DELETE CASCADE,
 	CONSTRAINT topo_observations_3 FOREIGN KEY (edge_id) REFERENCES topo_edges (id) ON DELETE SET NULL,
-	CONSTRAINT topo_observations_4 FOREIGN KEY (device_id) REFERENCES topo_nodes (id) ON DELETE SET NULL
+	CONSTRAINT topo_observations_4 FOREIGN KEY (device_id) REFERENCES topo_nodes (id) ON DELETE SET NULL,
+	CONSTRAINT topo_observations_5 FOREIGN KEY (row_id) REFERENCES topo_lld_row (topo_lld_rowid) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- topo_identity_keys: the identity keys of a Device (topology-1-model.md "Identity keys and segments"). One Device holds a set of keys; the scope belongs to

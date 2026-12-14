@@ -11295,6 +11295,24 @@ return [
 			]
 		]
 	],
+	'topo_lld_row' => [      // task 213: the rows of a topology rule (observations), written by LLD only; `disabled` by the API
+		'key' => 'topo_lld_rowid',
+		'fields' => [
+			'topo_lld_rowid' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 20],
+			'itemid' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 20, 'ref_table' => 'items', 'ref_field' => 'itemid'],
+			'topology_prototypeid' => ['null' => true, 'type' => DB::FIELD_TYPE_ID, 'length' => 20, 'ref_table' => 'topology_prototype', 'ref_field' => 'topology_prototypeid'],
+			'raw_key' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 400, 'default' => ''],
+			'kind' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'name' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
+			'row_json' => ['null' => false, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535, 'default' => ''],
+			'if_index' => ['null' => false, 'type' => DB::FIELD_TYPE_UINT, 'default' => '0'],
+			'status' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'first_seen' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'last_seen' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'ts_delete' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'disabled' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0']
+		]
+	],
 	'topo_run' => [      // task 168: the run row (database/topology/mysql_schema.sql), for the audit record of a run request (CAudit::RESOURCE_TOPOLOGY_RUN); the table itself is not changed
 		'key' => 'id',
 		'fields' => [
@@ -11356,6 +11374,8 @@ return [
 				'length' => 255,
 				'default' => ''
 			],
+			'name_template' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
+			'key_template' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
 			'discover' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_INT,
