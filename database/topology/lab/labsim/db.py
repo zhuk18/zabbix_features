@@ -247,6 +247,8 @@ def reset_topo(conn, keep_hosts=()):
                     "JOIN item_preproc p ON p.itemid = i.itemid WHERE p.type = %d AND h.host IN (%s))" % (DISCARD_UNCHANGED_HEARTBEAT, ','.join(['%s'] * len(keep))), keep)
     else:
         cur.execute('DELETE FROM topo_lld_snapshot')
+    # task 213: the rows of the rules whose header is gone (the rows of a kept header stay with it)
+    cur.execute('DELETE FROM topo_lld_row WHERE itemid NOT IN (SELECT itemid FROM topo_lld_snapshot)')
     cur.execute('SET FOREIGN_KEY_CHECKS = 1')
 
 

@@ -131,6 +131,26 @@ def case_acknowledge():
     return [], acts
 
 
+def _edit_rows(host, old, new):
+    """Task 213: the stored rows of a host are the rows of topo_lld_row (the snapshot has only the header): the text `old` becomes `new` in the rows that have it, and the header hash is the
+    hash of the rows as LLD computes it (the sha256 of the JSON array of the current rows in LLD's order)."""
+    import hashlib
+    n = 0
+    for (itemid,) in q('SELECT s.itemid FROM topo_lld_snapshot s WHERE s.hostid=%s', host):
+        rows = q('SELECT topo_lld_rowid, row_json, if_index FROM topo_lld_row WHERE itemid=%s AND status=0', itemid)
+        if not any(old in r[1] for r in rows):
+            continue
+        for rowid, text, _ in rows:
+            if old in text:
+                ex("UPDATE topo_lld_row SET row_json='%s' WHERE topo_lld_rowid=%s" % (text.replace(old, new).replace("'", "''"), rowid))
+        rows = q('SELECT row_json, if_index FROM topo_lld_row WHERE itemid=%s AND status=0', itemid)
+        rows.sort(key=lambda r: (int(r[1]), r[0]))
+        text = '[' + ','.join(r[0] for r in rows) + ']'
+        ex("UPDATE topo_lld_snapshot SET rows_hash='%s' WHERE itemid=%s" % (hashlib.sha256(text.encode()).hexdigest(), itemid))
+        n += 1
+    return n
+
+
 def case_accept_chassis():
     """RMA: the host reports a new chassis (its own LLDP/CDP/loc_chassis rows are changed in the stored snapshot, as the hardware swap would), the Device
     keeps the old one; a run notes the change, the operator accepts it."""
@@ -140,24 +160,14 @@ def case_accept_chassis():
     mac = row[1].split('chassis:mac:')[1]
     new_mac = 'de:ad:be:ef:00:01'
     n = 0
-    for itemid, rows_json in q('SELECT itemid, rows_json FROM topo_lld_snapshot WHERE hostid=%s', row[2]):
-        if mac in rows_json:
-            text = rows_json.replace(mac, new_mac)
-            ex("UPDATE topo_lld_snapshot SET rows_json='%s', rows_hash='%s' WHERE itemid=%s" % (text.replace("'", "''"), hashlib.sha256(text.encode()).hexdigest(), itemid))
-            n += 1
+    n = _edit_rows(row[2], mac, new_mac)
     cf.run_php()
     print('  accept_chassis: device', row[0], 'host', row[2], 'was', row[1], 'snapshots changed', n, flush=True)
     return [], [{'op': 'acceptchassis', 'device': row[0]}]
 
 
 def _edit_snapshots(host, old, new):
-    import hashlib
-    n = 0
-    for itemid, rows_json in q('SELECT itemid, rows_json FROM topo_lld_snapshot WHERE hostid=%s', host):
-        if old in rows_json:
-            text = rows_json.replace(old, new)
-            ex("UPDATE topo_lld_snapshot SET rows_json='%s', rows_hash='%s' WHERE itemid=%s" % (text.replace("'", "''"), hashlib.sha256(text.encode()).hexdigest(), itemid))
-            n += 1
+    n = _edit_rows(host, old, new)
     return n
 
 

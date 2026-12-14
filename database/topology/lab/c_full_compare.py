@@ -189,13 +189,13 @@ def fingerprint():
             a['superseded_run'] = 'run'
         result['edges'][f'{etype}|{label(src)}|{label(dst)}'] = a
     cur2 = conn.cursor()
-    cur2.execute('SELECT itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen FROM topo_observations')
+    cur2.execute('SELECT itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen,(SELECT r.raw_key FROM topo_lld_row r WHERE r.topo_lld_rowid=topo_observations.row_id) FROM topo_observations')
     for row in cur2.fetchall():
-        itemid, ref, lport, rkey, rattrs, outcome, edge_id, dev, precision, reason, lower, first, last = row
+        itemid, ref, lport, rkey, rattrs, outcome, edge_id, dev, precision, reason, lower, first, last, row_key = row
         result['observations'][f'{itemid}|{ref}|{rkey}'] = {
             'local_port': label(lport) if lport else None, 'remote_attrs': loads(rattrs), 'outcome': outcome,
             'edge': edge_label.get(edge_id), 'device': label(dev) if dev else None, 'precision': precision,
-            'far_port_reason': reason, 'precision_lower': lower, 'first_seen': first, 'last_seen': last,
+            'far_port_reason': reason, 'precision_lower': lower, 'first_seen': first, 'last_seen': last, 'row_key': row_key,
         }
     cur.execute('SELECT itemid,rows_hash FROM topo_run_input')
     result['run_input'] = {str(i): h for i, h in cur.fetchall()}

@@ -49,7 +49,9 @@ def sql(query):
 
 def snapshot():
     """(clock, rows_hash, rows_total, rows_valid, rows_json) of the rule, or None."""
-    out = sql('select clock, rows_hash, rows_total, rows_valid, rows_json from topo_lld_snapshot where itemid=%s' % itemid)
+    # task 213: the rows are the observation rows (topo_lld_row), in LLD's order; the header has the clock, the hash and the counters
+    out = sql("select s.clock, s.rows_hash, s.rows_total, s.rows_valid, (select concat('[', coalesce(group_concat(r.row_json order by r.if_index, r.row_json separator ','), ''), ']')"
+              " from topo_lld_row r where r.itemid=s.itemid and r.status=0) from topo_lld_snapshot s where s.itemid=%s" % itemid)
     return tuple(out.split('\t')) if out else None
 
 

@@ -29,12 +29,16 @@ def check(condition, text, detail=None):
 
 def stored():
     """itemid -> the stored rows (rows_json, decoded) of every snapshot. --raw: the batch output of mysql escapes a backslash."""
-    out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select itemid, topology_type, rows_json from topo_lld_snapshot'], capture_output=True, text=True, check=True).stdout
-    rows = {}
+    # task 213: the rows are the current observation rows (topo_lld_row) in LLD's order (if_index, then the text of the row); the snapshot is the header
+    out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select s.itemid, s.topology_type, coalesce(r.if_index, \'\'), coalesce(r.row_json, \'\') from topo_lld_snapshot s'
+                          ' left join topo_lld_row r on r.itemid = s.itemid and r.status = 0'], capture_output=True, text=True, check=True).stdout
+    found = {}
     for line in out.splitlines():
-        itemid, topology_type, rows_json = line.split('\t', 2)
-        rows[itemid] = (topology_type, json.loads(rows_json))
-    return rows
+        itemid, topology_type, if_index, row_json = line.split('\t', 3)
+        found.setdefault(itemid, (topology_type, []))
+        if row_json:
+            found[itemid][1].append((int(if_index), row_json))
+    return {i: (t, [json.loads(r[1]) for r in sorted(rs)]) for i, (t, rs) in found.items()}
 
 
 def send(key, value):
