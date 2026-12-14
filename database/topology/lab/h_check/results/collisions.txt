@@ -1,0 +1,30 @@
+Rows that collide on the raw key inside one value (rule x step). Key: LLDP loc_port_num/rem_chassis_type/rem_chassis/rem_port, CDP if_index/rem_sysname/rem_port, Ports if_index.
+key = the note's key; ext = with the remote system name when the chassis is empty.
+
+| scenario | duplicate rows on key (all steps) | on ext |
+|---|---|---|
+| CAP1 | 0 | 0 |
+| D1 | 0 | 0 |
+| M1 | 0 | 0 |
+| R1 | 0 | 0 |
+| S1 | 0 | 0 |
+| S10 | 0 | 0 |
+| S12 | 0 | 0 |
+| S13 | 0 | 0 |
+| S14 | 0 | 0 |
+| S15 | 0 | 0 |
+| S2 | 0 | 0 |
+| S3 | 0 | 0 |
+| S4 | 0 | 0 |
+| S6 | 0 | 0 |
+| S7 | 0 | 0 |
+| S9 | 0 | 0 |
+| B1-300 | 423 | 9 |
+
+Examples (scenario, rule, key, [(rem_sysname, rem_port, rem_chassis)]):
+   ('B1-300', 'BENCH-0023/lldp', '12///eth0', [('END-01095', 'eth0', None), ('END-01096', 'eth0', None)])
+   ('B1-300', 'BENCH-0026/lldp', '25///eth0', [('END-03891', 'eth0', None), ('END-03892', 'eth0', None), ('END-03893', 'eth0', None)])
+   ('B1-300', 'BENCH-0027/lldp', '13///eth0', [('END-00796', 'eth0', None), ('END-00797', 'eth0', None)])
+   ('B1-300', 'BENCH-0030/lldp', '28///eth0', [('END-05479', 'eth0', None), ('END-05482', 'eth0', None)])
+   ('B1-300', 'BENCH-0031/lldp', '22///eth0', [('END-02475', 'eth0', None), ('END-02476', 'eth0', None)])
+   ('B1-300', 'BENCH-0035/lldp', '19///eth0', [('END-04072', 'eth0', None), ('END-04074', 'eth0', None)])
