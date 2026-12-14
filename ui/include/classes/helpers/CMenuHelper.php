@@ -209,6 +209,7 @@ class CMenuHelper {
 						'lldrule.list?context=template', 'item.prototype.list?context=template',
 						'trigger.prototype.list?context=template', 'graph.prototype.list?context=template',
 						'host.prototype.list?context=template', 'httpconf.php?context=template',
+						'topologyprototype.list?context=template', 'topologyprototype.edit?context=template',
 						'lldrule.prototype.list?context=template'
 					])
 				: null,
@@ -220,6 +221,7 @@ class CMenuHelper {
 						'lldrule.list?context=host', 'item.prototype.list?context=host',
 						'trigger.prototype.list?context=host', 'graph.prototype.list?context=host',
 						'host.prototype.list?context=host', 'httpconf.php?context=host',
+						'topologyprototype.list?context=host', 'topologyprototype.edit?context=host',
 						'lldrule.prototype.list?context=host'
 					])
 				: null,
