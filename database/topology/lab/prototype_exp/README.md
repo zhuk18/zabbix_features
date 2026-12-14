@@ -34,3 +34,28 @@ rows. `step_check.py SCENARIO [STEP]` prints, per step, `resolve.py` against the
 "rep" is the sense of the offline experiment: Devices, links and the Ports of monitored hosts (the pseudo Ports of neighbors are not counted). Results: `results/step_check_*.txt`.
 Needs PyYAML for the addresses of the scenario (`~/work/labenv/bin/python`); no Zabbix.
 Only the reports that exist on this machine are used (R1, S1, S10, S12, S14, S15): no new lab run was possible (the API token is rejected).
+
+## Over time (part 3)
+`overtime.py SCENARIO... [--workers N]` carries the state of an engine from step to step of a scenario and compares every step with the run (`results-overtime.json`, git-ignored, 17 MB;
+`summarize.py > results-overtime.txt` makes the tables, committed). A lineage is one variant x lifetime of lost resources (0 or 1 step) x replay mode x order (24):
+
+| Variant | Content |
+|---|---|
+| P1 | rule-owned objects; a rule finds only the Devices it owns, the host's own Device is shared by the host's four rules (flag `p1` of `engines2.py`) |
+| P2 ... +obs | the ladder of the offline experiment (flags `mac join claim corr merge several repport obs`) |
+
+| Mode | What runs in a cycle |
+|---|---|
+| full | every rule, cycle after cycle, until the state is the same after two cycles (at most 6; a state that comes back with a period > 1 is an oscillation) |
+| changed | one cycle: only the rules whose rows changed since their last run (`rows_hash`) |
+| dependency | one cycle of the changed rules; then every rule that references an object that another rule changed after the rule's own last run (the rule I implement: every rule run gets a number; an object records the number of the run that last created, changed or deleted it, a merge deletes the object it takes in, a change of the observations of a Port is a change of the Port; a rule is affected when an object in the set it touched in its last run has a higher number than its own last run; a rule is not affected by what it made itself); until no rule is affected (at most 6 cycles) |
+
+Lifetime: an object that a rule no longer references keeps that rule as an owner for N steps, counted from the first step in which the rule did not reference it (`W.lost`); N = 0 deletes it at
+once (as the offline experiment), N = 1 one step later. A rule that is not in the snapshots of a step (a host that left) gives up all its objects the same way. The observations of a rule are never kept.
+
+Equality is the projection of `project.py`: "equal" = Devices, links and the Ports of monitored hosts; "core" = links and those Ports only (differences in the number of Devices not counted:
+the run keeps three MikroTik Devices on an ambiguous port that no engine makes). Metrics per step: first-cycle correct, cycles to converge, wrong fixed point (fixed, not equal), oscillation, cross-owner
+writes (merges and removals of objects other rules own), cross-rule reads (an object that another rule owns is taken, observations of other rules are read), churn (a natural key deleted and made again),
+identity (objects with the same natural key and another id between steps), precision (a run link that the variant has with a pseudo Port), lifecycle (links the run keeps without a report in the step
+that the variant deleted; links the variant keeps that the run does not have).
+Scenarios: the lab reports of this machine: R1 (5 steps), S1, S10, S12, S14, S15. S2, S3, S4 and S7 have no report and could not be run (the API token is rejected): not replayed.

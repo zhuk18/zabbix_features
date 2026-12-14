@@ -1,0 +1,576 @@
+====================================================================================================
+scenario R1
+
+equal to the run (Devices, links, Ports of monitored hosts), cells of 24 orders x 5 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+P2        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++mac      |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++join     |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++claim    |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++corr     |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++merge    |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++several  |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++repport  |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++obs      |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+(in brackets: equal after the first cycle of the step)
+
+equal to the run (links and Ports of monitored hosts: differences of Devices alone are not counted), cells of 24 orders x 5 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+P2        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++mac      |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++join     |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++claim    |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++corr     |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++merge    |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
++several  |   9/120 (  9) |   9/120 (  9) |   9/120 (  9) |   9/120 (  9) |   0/120 (  0) |   0/120 (  0) 
++repport  |   9/120 (  9) |   7/120 (  7) |   9/120 (  9) |   9/120 (  9) |   0/120 (  0) |   0/120 (  0) 
++obs      |  27/120 ( 22) |  16/120 ( 16) |  27/120 ( 22) |  36/120 ( 31) |  23/120 ( 23) |  45/120 ( 40) 
+(in brackets: equal after the first cycle of the step)
+
+metrics (means over orders and steps; wrongFP and osc are sums): cyc = cycles to converge, writes = cross-owner writes, reads = cross-rule reads, churn = objects deleted and made again,
+idchg = objects that kept their natural key and got another id between steps, prec = run links that the variant has at lower precision, runkeeps / varkeeps = lifecycle divergence,
+rules = rule runs per step
+variant    LT  mode            cyc  wrongFP      osc   writes    reads    churn    idchg     prec runkeeps varkeeps    rules
+P1         0   full            1.0      120        0      0.0     48.8     25.4      0.0      0.0      0.0      0.0    111.1
+P1         0   changed         1.0      120        0      0.0     47.1     25.4      0.0      0.0      0.0      0.0     16.2
+P1         0   dependency      1.0      120        0      0.0     47.1     25.4      0.0      0.0      0.0      0.0     18.0
+P1         1   full            0.7      120        0      0.0     40.0      0.0      0.0      0.0      0.0      3.6     94.3
+P1         1   changed         1.0      120        0      0.0     38.4      0.0      0.0      0.0      0.0      3.6     16.2
+P1         1   dependency      1.0      120        0      0.0     38.4      0.0      0.0      0.0      0.0      3.6     18.0
+P2         0   full            1.0      120        0      0.0     75.2     16.4      0.0      1.1      0.0      0.0    111.1
+P2         0   changed         1.0      120        0      0.0     72.4     16.8      0.0      2.7      0.0      0.0     16.2
+P2         0   dependency      1.2      120        0      0.0     75.2     16.4      0.0      1.1      0.0      0.0     27.9
+P2         1   full            0.8      120        0      0.0     60.0      0.0      0.0      1.5      0.0      0.4     98.5
+P2         1   changed         1.0      120        0      0.0     57.6      0.0      0.0      2.8      0.0      0.4     16.2
+P2         1   dependency      1.2      120        0      0.0     60.0      0.0      0.0      2.8      0.0      0.4     27.9
++mac       0   full            1.0      120        0      0.0     75.2     16.4      0.0      1.1      0.0      0.0    111.1
++mac       0   changed         1.0      120        0      0.0     72.4     16.8      0.0      2.7      0.0      0.0     16.2
++mac       0   dependency      1.2      120        0      0.0     75.2     16.4      0.0      1.1      0.0      0.0     27.9
++mac       1   full            1.0      120        0      0.0     60.0      0.0      0.0      1.5      0.0      0.4    109.7
++mac       1   changed         1.0      120        0      0.0     57.6      0.0      0.0      2.8      0.0      0.4     16.2
++mac       1   dependency      1.2      120        0      0.0     60.0      0.0      0.0      2.8      0.0      0.4     27.9
++join      0   full            1.0      120        0      0.0     96.0      0.8      0.0      1.1      0.0      0.0    111.1
++join      0   changed         1.0      120        0      0.0     89.3      4.2      0.0      2.7      0.0      0.0     16.2
++join      0   dependency      1.2      120        0      0.0     96.0      0.8      0.0      1.1      0.0      0.0     27.9
++join      1   full            1.1      120        0      0.0     70.4      0.0      0.0      1.5      0.0      0.4    115.3
++join      1   changed         1.0      120        0      0.0     66.0      0.0      0.0      2.8      0.0      0.4     16.2
++join      1   dependency      1.2      120        0      0.0     70.4      0.0      0.0      2.8      0.0      0.4     27.9
++claim     0   full            0.9      120        0      4.8     93.2      0.5      1.1      1.0      0.0      0.0    105.5
++claim     0   changed         1.0      120        0      2.2     91.2      0.5      0.0      1.1      0.0      0.2     16.2
++claim     0   dependency      1.2      120        0      2.4     93.2      0.8      0.0      1.1      0.0      0.0     27.9
++claim     1   full            1.1      120        0      5.2     67.6      0.5      1.1      1.0      0.0      0.0    116.7
++claim     1   changed         1.0      120        0      2.2     65.6      0.0      0.0      1.1      0.0      0.5     16.2
++claim     1   dependency      1.2      120        0      2.4     67.6      0.0      0.0      1.1      0.0      0.4     27.9
++corr      0   full            0.6      120        0      4.6     93.2      0.2      0.6      1.0      0.0      0.0     88.7
++corr      0   changed         1.0      120        0      2.2     91.2      0.2      0.0      1.0      0.0      0.2     16.2
++corr      0   dependency      1.2      120        0      2.5     93.2      0.4      0.0      1.0      0.0      0.0     27.9
++corr      1   full            0.8      120        0      5.0     67.6      0.2      0.6      1.0      0.0      0.0     99.9
++corr      1   changed         1.0      120        0      2.2     65.6      0.0      0.0      1.0      0.0      0.3     16.2
++corr      1   dependency      1.2      120        0      2.5     67.6      0.0      0.0      1.0      0.0      0.0     27.9
++merge     0   full            0.6      120        0      4.6     93.2      0.2      0.6      1.0      0.0      0.0     88.7
++merge     0   changed         1.0      120        0      2.2     91.2      0.2      0.0      1.0      0.0      0.2     16.2
++merge     0   dependency      1.2      120        0      2.5     93.2      0.4      0.0      1.0      0.0      0.0     27.9
++merge     1   full            0.8      120        0      7.0     67.6      0.2      0.6      1.0      0.0      0.0     99.9
++merge     1   changed         1.0      120        0      4.2     65.6      0.0      0.0      1.0      0.0      0.3     16.2
++merge     1   dependency      1.2      120        0      4.5     67.6      0.0      0.0      1.0      0.0      0.0     28.0
++several   0   full            0.8      120        0      6.2     92.8      0.5      0.6      1.0      0.0      0.0    100.8
++several   0   changed         1.0      120        0      2.3     90.8      0.5      0.0      1.0      0.0      0.2     16.2
++several   0   dependency      1.3      120        0      2.9     92.8      0.9      0.0      1.0      0.0      0.0     28.0
++several   1   full            1.0      120        0      8.8     67.4      0.3      0.6      1.0      0.0      0.0    112.0
++several   1   changed         1.0      120        0      4.3     65.4      0.0      0.0      1.0      0.0      0.3     16.2
++several   1   dependency      1.3      120        0      4.9     67.4      0.1      0.0      1.0      0.0      0.2     28.1
++repport   0   full            0.8      120        0      3.4     92.9      0.3      0.0      1.0      0.0      0.0    100.8
++repport   0   changed         1.0      120        0      2.1     88.2      0.3      0.0      1.0      0.0      0.2     16.2
++repport   0   dependency      1.3      120        0      2.4     92.9      0.5      0.0      1.0      0.0      0.0     28.0
++repport   1   full            1.0      120        0      5.6     67.5      0.1      0.0      1.0      0.0      0.0    112.0
++repport   1   changed         1.0      120        0      4.1     63.6      0.0      0.0      1.0      0.0      0.3     16.2
++repport   1   dependency      1.3      120        0      4.4     67.5      0.1      0.0      1.0      0.0      0.2     28.1
++obs       0   full            0.6      120        0      2.2    204.1      0.0      0.0      1.0      0.0      0.0     88.7
++obs       0   changed         1.0      120        0      2.1    102.5      0.1      0.0      1.0      0.0      0.2     16.2
++obs       0   dependency      1.8      120        0      2.2    147.1      0.0      0.0      1.0      0.0      0.0     35.2
++obs       1   full            0.8      120        0      4.1    196.3      0.0      0.0      1.0      0.0      0.0     99.9
++obs       1   changed         1.0      120        0      4.1     77.9      0.0      0.0      1.0      0.0      0.3     16.2
++obs       1   dependency      1.9      120        0      4.1    123.5      0.0      0.0      1.0      0.0      0.0     35.6
+
+====================================================================================================
+scenario S1
+
+equal to the run (Devices, links, Ports of monitored hosts), cells of 24 orders x 5 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+P2        |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++mac      |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++join     |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++claim    |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++corr     |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++merge    |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++several  |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++repport  |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++obs      |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
+(in brackets: equal after the first cycle of the step)
+
+equal to the run (links and Ports of monitored hosts: differences of Devices alone are not counted), cells of 24 orders x 5 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+P2        |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++mac      |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++join     |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++claim    |  24/120 (  3) |   3/120 (  3) |  23/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++corr     |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++merge    |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++several  |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++repport  |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
++obs      |  24/120 (  3) |   3/120 (  3) |  24/120 (  3) |  51/120 ( 51) |   9/120 (  9) |   9/120 (  9) 
+(in brackets: equal after the first cycle of the step)
+
+metrics (means over orders and steps; wrongFP and osc are sums): cyc = cycles to converge, writes = cross-owner writes, reads = cross-rule reads, churn = objects deleted and made again,
+idchg = objects that kept their natural key and got another id between steps, prec = run links that the variant has at lower precision, runkeeps / varkeeps = lifecycle divergence,
+rules = rule runs per step
+variant    LT  mode            cyc  wrongFP      osc   writes    reads    churn    idchg     prec runkeeps varkeeps    rules
+P1         0   full            1.2      120        0      0.0      6.0      0.8      0.0      3.0      1.0      0.0     43.5
+P1         0   changed         1.0      120        0      0.0      5.0      0.7      0.0      4.7      1.0      0.0      4.8
+P1         0   dependency      1.0      120        0      0.0      5.0      0.7      0.0      4.7      1.0      0.0      4.8
+P1         1   full            1.0      120        0      0.0      5.8      0.2      0.0      3.0      0.4      1.1     39.5
+P1         1   changed         1.0      120        0      0.0      4.8      0.1      0.0      4.8      0.5      0.2      4.8
+P1         1   dependency      1.0      120        0      0.0      4.8      0.1      0.0      4.8      0.5      0.2      4.8
+P2         0   full            1.2       96        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0     43.5
+P2         0   changed         1.0      117        0      0.0      8.2      0.7      0.0      2.3      1.0      0.0      4.8
+P2         0   dependency      1.4       97        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0      9.2
+P2         1   full            1.0       69        0      0.0      9.0      0.2      0.0      0.0      0.4      1.1     39.5
+P2         1   changed         1.0      111        0      0.0      8.1      0.1      0.0      2.3      0.5      0.2      4.8
+P2         1   dependency      1.4      111        0      0.0      9.0      0.2      0.0      0.0      0.4      4.5      9.2
++mac       0   full            1.2       96        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++mac       0   changed         1.0      117        0      0.0      8.2      0.7      0.0      2.3      1.0      0.0      4.8
++mac       0   dependency      1.4       97        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0      9.2
++mac       1   full            1.0       69        0      0.0      9.0      0.2      0.0      0.0      0.4      1.1     39.5
++mac       1   changed         1.0      111        0      0.0      8.1      0.1      0.0      2.3      0.5      0.2      4.8
++mac       1   dependency      1.4      111        0      0.0      9.0      0.2      0.0      0.0      0.4      4.5      9.2
++join      0   full            1.2       96        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++join      0   changed         1.0      117        0      0.0      8.2      0.7      0.0      2.3      1.0      0.0      4.8
++join      0   dependency      1.4       97        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0      9.2
++join      1   full            1.0       69        0      0.0      9.0      0.2      0.0      0.0      0.4      1.1     39.5
++join      1   changed         1.0      111        0      0.0      8.1      0.1      0.0      2.3      0.5      0.2      4.8
++join      1   dependency      1.4      111        0      0.0      9.0      0.2      0.0      0.0      0.4      4.5      9.2
++claim     0   full            1.2       96        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++claim     0   changed         1.0      117        0      0.0      8.2      0.7      0.0      2.3      1.0      0.0      4.8
++claim     0   dependency      1.4       97        0      0.0      9.2      0.8      0.0      0.0      1.0      0.0      9.2
++claim     1   full            1.0       69        0      0.0      9.0      0.2      0.0      0.0      0.4      1.1     39.5
++claim     1   changed         1.0      111        0      0.0      8.1      0.1      0.0      2.3      0.5      0.2      4.8
++claim     1   dependency      1.4      111        0      0.0      9.0      0.2      0.0      0.0      0.4      4.5      9.2
++corr      0   full            1.2       96        0      0.4      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++corr      0   changed         1.0      117        0      0.3      8.2      0.7      0.0      2.3      1.0      0.0      4.8
++corr      0   dependency      1.4       96        0      0.4      9.2      0.8      0.0      0.0      1.0      0.0      9.3
++corr      1   full            1.0       69        0      0.7      9.0      0.2      0.0      0.0      0.4      0.4     39.5
++corr      1   changed         1.0      111        0      0.3      8.1      0.1      0.0      2.3      0.5      0.2      4.8
++corr      1   dependency      1.4      111        0      0.7      9.0      0.2      0.0      0.0      0.4      1.6      9.3
++merge     0   full            1.2       96        0      0.4      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++merge     0   changed         1.0      117        0      0.3      8.2      0.7      0.0      2.3      1.0      0.0      4.8
++merge     0   dependency      1.4       96        0      0.4      9.2      0.8      0.0      0.0      1.0      0.0      9.3
++merge     1   full            1.0       69        0      0.7      9.0      0.2      0.0      0.0      0.4      0.4     39.5
++merge     1   changed         1.0      111        0      0.3      8.1      0.1      0.0      2.3      0.5      0.2      4.8
++merge     1   dependency      1.4      111        0      0.7      9.0      0.2      0.0      0.0      0.4      1.6      9.3
++several   0   full            1.2       96        0      0.4      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++several   0   changed         1.0      117        0      0.3      8.2      0.7      0.0      2.3      1.0      0.0      4.8
++several   0   dependency      1.4       96        0      0.4      9.2      0.8      0.0      0.0      1.0      0.0      9.3
++several   1   full            1.0       69        0      0.7      9.0      0.2      0.0      0.0      0.4      0.4     39.5
++several   1   changed         1.0      111        0      0.3      8.1      0.1      0.0      2.3      0.5      0.2      4.8
++several   1   dependency      1.4      111        0      0.7      9.0      0.2      0.0      0.0      0.4      1.6      9.3
++repport   0   full            1.2       96        0      0.2      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++repport   0   changed         1.0      117        0      0.2      7.9      0.7      0.0      2.6      1.0      0.0      4.8
++repport   0   dependency      1.4       96        0      0.2      9.2      0.8      0.0      0.0      1.0      0.0      9.3
++repport   1   full            1.0       69        0      0.5      9.0      0.2      0.0      0.0      0.4      0.4     39.5
++repport   1   changed         1.0      111        0      0.2      7.7      0.1      0.0      2.7      0.5      0.1      4.8
++repport   1   dependency      1.4      111        0      0.5      9.0      0.2      0.0      0.0      0.4      1.6      9.3
++obs       0   full            1.2       96        0      0.2      9.2      0.8      0.0      0.0      1.0      0.0     43.5
++obs       0   changed         1.0      117        0      0.2      7.9      0.7      0.0      2.6      1.0      0.0      4.8
++obs       0   dependency      2.2       96        0      0.2      9.2      0.8      0.0      0.0      1.0      0.0     10.3
++obs       1   full            1.0       69        0      0.5      9.0      0.2      0.0      0.0      0.4      0.4     39.5
++obs       1   changed         1.0      111        0      0.2      7.7      0.1      0.0      2.7      0.5      0.1      4.8
++obs       1   dependency      2.2      111        0      0.5      9.0      0.2      0.0      0.0      0.4      1.6     10.3
+
+====================================================================================================
+scenario S10
+
+equal to the run (Devices, links, Ports of monitored hosts), cells of 24 orders x 4 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) 
+P2        |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++mac      |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++join     |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++claim    |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++corr     |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++merge    |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++several  |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++repport  |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++obs      |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
+(in brackets: equal after the first cycle of the step)
+
+equal to the run (links and Ports of monitored hosts: differences of Devices alone are not counted), cells of 24 orders x 4 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) |   0/96  (  0) 
+P2        |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++mac      |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++join     |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++claim    |  96/96  ( 75) |  12/96  ( 12) |  92/96  ( 72) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++corr     |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++merge    |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++several  |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++repport  |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
++obs      |  96/96  ( 75) |  12/96  ( 12) |  96/96  ( 75) |  75/96  ( 75) |  12/96  ( 12) |  14/96  ( 12) 
+(in brackets: equal after the first cycle of the step)
+
+metrics (means over orders and steps; wrongFP and osc are sums): cyc = cycles to converge, writes = cross-owner writes, reads = cross-rule reads, churn = objects deleted and made again,
+idchg = objects that kept their natural key and got another id between steps, prec = run links that the variant has at lower precision, runkeeps / varkeeps = lifecycle divergence,
+rules = rule runs per step
+variant    LT  mode            cyc  wrongFP      osc   writes    reads    churn    idchg     prec runkeeps varkeeps    rules
+P1         0   full            0.7       96        0      0.0      7.0      0.0      0.0      3.0      0.0      0.0     34.4
+P1         0   changed         1.0       96        0      0.0      5.8      0.0      0.0      4.8      0.8      0.0      5.2
+P1         0   dependency      0.5       96        0      0.0      5.8      0.0      0.0      4.8      0.8      0.0      5.2
+P1         1   full            0.9       96        0      0.0      7.0      0.0      0.0      3.0      0.0      1.4     38.8
+P1         1   changed         1.0       96        0      0.0      5.8      0.0      0.0      4.8      0.8      0.2      5.2
+P1         1   dependency      0.5       96        0      0.0      5.8      0.0      0.0      4.8      0.8      0.2      5.2
+P2         0   full            0.7        0        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     34.4
+P2         0   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.0      5.2
+P2         0   dependency      1.2        4        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     11.0
+P2         1   full            0.9       21        0      0.0     11.5      0.0      0.0      0.0      0.0      1.4     38.8
+P2         1   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.2      5.2
+P2         1   dependency      1.2       82        0      0.0     11.5      0.0      0.0      0.0      0.0      4.7     11.0
++mac       0   full            0.7        0        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++mac       0   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.0      5.2
++mac       0   dependency      1.2        4        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     11.0
++mac       1   full            0.9       21        0      0.0     11.5      0.0      0.0      0.0      0.0      1.4     38.8
++mac       1   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.2      5.2
++mac       1   dependency      1.2       82        0      0.0     11.5      0.0      0.0      0.0      0.0      4.7     11.0
++join      0   full            0.7        0        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++join      0   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.0      5.2
++join      0   dependency      1.2        4        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     11.0
++join      1   full            0.9       21        0      0.0     11.5      0.0      0.0      0.0      0.0      1.4     38.8
++join      1   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.2      5.2
++join      1   dependency      1.2       82        0      0.0     11.5      0.0      0.0      0.0      0.0      4.7     11.0
++claim     0   full            0.7        0        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++claim     0   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.0      5.2
++claim     0   dependency      1.2        4        0      0.0     11.5      0.0      0.0      0.0      0.0      0.0     11.0
++claim     1   full            0.9       21        0      0.0     11.5      0.0      0.0      0.0      0.0      1.4     38.8
++claim     1   changed         1.0       84        0      0.0     10.3      0.0      0.0      2.9      0.8      0.2      5.2
++claim     1   dependency      1.2       82        0      0.0     11.5      0.0      0.0      0.0      0.0      4.7     11.0
++corr      0   full            0.7        0        0      0.5     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++corr      0   changed         1.0       84        0      0.4     10.3      0.0      0.0      2.9      0.8      0.0      5.2
++corr      0   dependency      1.2        0        0      0.5     11.5      0.0      0.0      0.0      0.0      0.0     11.1
++corr      1   full            0.9       21        0      0.9     11.5      0.0      0.0      0.0      0.0      0.5     38.5
++corr      1   changed         1.0       84        0      0.4     10.3      0.0      0.0      2.9      0.8      0.2      5.2
++corr      1   dependency      1.2       82        0      0.9     11.5      0.0      0.0      0.0      0.0      1.8     11.1
++merge     0   full            0.7        0        0      0.5     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++merge     0   changed         1.0       84        0      0.4     10.3      0.0      0.0      2.9      0.8      0.0      5.2
++merge     0   dependency      1.2        0        0      0.5     11.5      0.0      0.0      0.0      0.0      0.0     11.1
++merge     1   full            0.9       21        0      0.9     11.5      0.0      0.0      0.0      0.0      0.5     38.5
++merge     1   changed         1.0       84        0      0.4     10.3      0.0      0.0      2.9      0.8      0.2      5.2
++merge     1   dependency      1.2       82        0      0.9     11.5      0.0      0.0      0.0      0.0      1.8     11.1
++several   0   full            0.7        0        0      0.5     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++several   0   changed         1.0       84        0      0.4     10.3      0.0      0.0      2.9      0.8      0.0      5.2
++several   0   dependency      1.2        0        0      0.5     11.5      0.0      0.0      0.0      0.0      0.0     11.1
++several   1   full            0.9       21        0      0.9     11.5      0.0      0.0      0.0      0.0      0.5     38.5
++several   1   changed         1.0       84        0      0.4     10.3      0.0      0.0      2.9      0.8      0.2      5.2
++several   1   dependency      1.2       82        0      0.9     11.5      0.0      0.0      0.0      0.0      1.8     11.1
++repport   0   full            0.7        0        0      0.2     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++repport   0   changed         1.0       84        0      0.2      9.9      0.0      0.0      3.4      0.8      0.0      5.2
++repport   0   dependency      1.3        0        0      0.2     11.5      0.0      0.0      0.0      0.0      0.0     11.2
++repport   1   full            0.9       21        0      0.6     11.5      0.0      0.0      0.0      0.0      0.5     38.5
++repport   1   changed         1.0       84        0      0.2      9.9      0.0      0.0      3.4      0.8      0.1      5.2
++repport   1   dependency      1.3       82        0      0.6     11.5      0.0      0.0      0.0      0.0      1.8     11.2
++obs       0   full            0.7        0        0      0.2     11.5      0.0      0.0      0.0      0.0      0.0     34.4
++obs       0   changed         1.0       84        0      0.2      9.9      0.0      0.0      3.4      0.8      0.0      5.2
++obs       0   dependency      1.3        0        0      0.2     11.5      0.0      0.0      0.0      0.0      0.0     11.6
++obs       1   full            0.9       21        0      0.6     11.5      0.0      0.0      0.0      0.0      0.5     38.5
++obs       1   changed         1.0       84        0      0.2      9.9      0.0      0.0      3.4      0.8      0.1      5.2
++obs       1   dependency      1.3       82        0      0.6     11.5      0.0      0.0      0.0      0.0      1.8     11.6
+
+====================================================================================================
+scenario S12
+
+equal to the run (Devices, links, Ports of monitored hosts), cells of 24 orders x 5 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+P2        | 114/120 ( 73) |  24/120 ( 24) |  48/120 ( 36) |  48/120 ( 48) |  24/120 ( 24) |  24/120 ( 24) 
++mac      | 114/120 ( 73) |  24/120 ( 24) |  48/120 ( 36) |  48/120 ( 48) |  24/120 ( 24) |  24/120 ( 24) 
++join     | 114/120 ( 73) |  24/120 ( 24) |  48/120 ( 36) |  48/120 ( 48) |  24/120 ( 24) |  24/120 ( 24) 
++claim    | 114/120 ( 79) |  24/120 ( 24) |  48/120 ( 36) |  66/120 ( 50) |  24/120 ( 24) |  24/120 ( 24) 
++corr     | 108/120 ( 79) |  24/120 ( 24) |  48/120 ( 36) |  60/120 ( 50) |  24/120 ( 24) |  24/120 ( 24) 
++merge    | 108/120 ( 79) |  24/120 ( 24) |  48/120 ( 36) |  60/120 ( 50) |  24/120 ( 24) |  24/120 ( 24) 
++several  | 108/120 ( 76) |  24/120 ( 24) |  48/120 ( 36) |  84/120 ( 51) |  24/120 ( 24) |  24/120 ( 24) 
++repport  | 108/120 ( 80) |  22/120 ( 22) |  96/120 ( 54) |  84/120 ( 55) |  18/120 ( 18) |  24/120 ( 18) 
++obs      | 108/120 ( 83) |  22/120 ( 22) |  96/120 ( 54) |  60/120 ( 54) |  18/120 ( 18) |  24/120 ( 18) 
+(in brackets: equal after the first cycle of the step)
+
+equal to the run (links and Ports of monitored hosts: differences of Devices alone are not counted), cells of 24 orders x 5 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) |   0/120 (  0) 
+P2        | 114/120 ( 73) |  24/120 ( 24) |  48/120 ( 36) |  48/120 ( 48) |  24/120 ( 24) |  24/120 ( 24) 
++mac      | 114/120 ( 73) |  24/120 ( 24) |  48/120 ( 36) |  48/120 ( 48) |  24/120 ( 24) |  24/120 ( 24) 
++join     | 114/120 ( 73) |  24/120 ( 24) |  48/120 ( 36) |  48/120 ( 48) |  24/120 ( 24) |  24/120 ( 24) 
++claim    | 114/120 ( 79) |  24/120 ( 24) |  48/120 ( 36) |  66/120 ( 50) |  24/120 ( 24) |  24/120 ( 24) 
++corr     | 108/120 ( 79) |  24/120 ( 24) |  48/120 ( 36) |  60/120 ( 50) |  24/120 ( 24) |  24/120 ( 24) 
++merge    | 108/120 ( 79) |  24/120 ( 24) |  48/120 ( 36) |  60/120 ( 50) |  24/120 ( 24) |  24/120 ( 24) 
++several  | 108/120 ( 76) |  24/120 ( 24) |  48/120 ( 36) |  84/120 ( 51) |  24/120 ( 24) |  24/120 ( 24) 
++repport  | 108/120 ( 80) |  22/120 ( 22) |  96/120 ( 54) |  84/120 ( 55) |  18/120 ( 18) |  24/120 ( 18) 
++obs      | 108/120 ( 83) |  22/120 ( 22) |  96/120 ( 54) |  60/120 ( 54) |  18/120 ( 18) |  24/120 ( 18) 
+(in brackets: equal after the first cycle of the step)
+
+metrics (means over orders and steps; wrongFP and osc are sums): cyc = cycles to converge, writes = cross-owner writes, reads = cross-rule reads, churn = objects deleted and made again,
+idchg = objects that kept their natural key and got another id between steps, prec = run links that the variant has at lower precision, runkeeps / varkeeps = lifecycle divergence,
+rules = rule runs per step
+variant    LT  mode            cyc  wrongFP      osc   writes    reads    churn    idchg     prec runkeeps varkeeps    rules
+P1         0   full            0.9      120        0      0.0      8.4      0.0      0.0      0.0      0.0      0.0     60.3
+P1         0   changed         1.0      120        0      0.0      8.3      0.0      0.0      0.0      0.0      0.0      7.2
+P1         0   dependency      0.9      120        0      0.0      8.4      0.0      0.0      0.0      0.0      0.0      8.1
+P1         1   full            1.2      120        0      0.0      8.4      0.0      0.0      0.0      0.0      0.4     69.9
+P1         1   changed         1.0      120        0      0.0      8.3      0.0      0.0      0.0      0.0      0.4      7.2
+P1         1   dependency      0.9      120        0      0.0      8.4      0.0      0.0      0.0      0.0      0.6      8.1
+P2         0   full            1.1        6        0      0.0     13.8      0.0      0.0      0.0      0.0      0.0     68.5
+P2         0   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.0      7.2
+P2         0   dependency      1.4       72        0      0.0     13.5      0.0      0.0      0.0      0.0      0.0     16.8
+P2         1   full            1.3       72        0      0.0     13.8      0.0      0.0      0.0      0.0      0.4     73.6
+P2         1   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.2      7.2
+P2         1   dependency      1.4       96        0      0.0     13.4      0.0      0.0      0.0      0.0      0.6     16.8
++mac       0   full            1.1        6        0      0.0     13.8      0.0      0.0      0.0      0.0      0.0     68.5
++mac       0   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.0      7.2
++mac       0   dependency      1.4       72        0      0.0     13.5      0.0      0.0      0.0      0.0      0.0     16.8
++mac       1   full            1.3       72        0      0.0     13.8      0.0      0.0      0.0      0.0      0.4     73.6
++mac       1   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.2      7.2
++mac       1   dependency      1.4       96        0      0.0     13.4      0.0      0.0      0.0      0.0      0.6     16.8
++join      0   full            1.1        6        0      0.0     13.8      0.0      0.0      0.0      0.0      0.0     68.5
++join      0   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.0      7.2
++join      0   dependency      1.4       72        0      0.0     13.5      0.0      0.0      0.0      0.0      0.0     16.8
++join      1   full            1.3       72        0      0.0     13.8      0.0      0.0      0.0      0.0      0.4     73.6
++join      1   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.2      7.2
++join      1   dependency      1.4       96        0      0.0     13.4      0.0      0.0      0.0      0.0      0.6     16.8
++claim     0   full            1.1        6        0      0.2     13.6      0.0      0.0      0.0      0.0      0.0     66.4
++claim     0   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.0      7.2
++claim     0   dependency      1.4       72        0      0.1     13.4      0.0      0.0      0.0      0.0      0.0     16.8
++claim     1   full            1.4       54        0      0.6     13.6      0.0      0.0      0.0      0.0      0.4     77.3
++claim     1   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.2      7.2
++claim     1   dependency      1.4       96        0      0.1     13.4      0.2      0.2      0.0      0.0      0.6     16.8
++corr      0   full            0.9       12        0      0.2     13.6      0.0      0.0      0.0      0.0      0.0     62.1
++corr      0   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.0      7.2
++corr      0   dependency      1.4       72        0      0.1     13.4      0.0      0.0      0.0      0.0      0.0     16.8
++corr      1   full            1.2       60        0      0.6     13.5      0.0      0.1      0.0      0.0      0.4     69.9
++corr      1   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.2      7.2
++corr      1   dependency      1.4       96        0      0.1     13.4      0.1      0.1      0.0      0.0      0.4     16.8
++merge     0   full            0.9       12        0      0.2     13.6      0.0      0.0      0.0      0.0      0.0     62.1
++merge     0   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.0      7.2
++merge     0   dependency      1.4       72        0      0.1     13.4      0.0      0.0      0.0      0.0      0.0     16.8
++merge     1   full            1.2       60        0      0.6     13.5      0.0      0.1      0.0      0.0      0.4     69.9
++merge     1   changed         1.0       96        0      0.0     13.1      0.0      0.0      0.0      0.0      0.2      7.2
++merge     1   dependency      1.4       96        0      0.1     13.4      0.1      0.1      0.0      0.0      0.4     16.8
++several   0   full            1.0       12        0      0.4     13.8      0.0      0.0      0.0      0.0      0.0     63.5
++several   0   changed         1.0       96        0      0.2     13.1      0.0      0.0      0.0      0.0      0.0      7.2
++several   0   dependency      1.4       72        0      0.4     13.6      0.0      0.0      0.0      0.0      0.0     16.8
++several   1   full            1.1       36        0      1.2     13.5      0.0      0.1      0.0      0.0      0.0     68.5
++several   1   changed         1.0       96        0      0.2     13.1      0.0      0.0      0.0      0.0      0.2      7.2
++several   1   dependency      1.4       96        0      0.4     13.4      0.1      0.1      0.0      0.0      0.0     16.8
++repport   0   full            1.0       12        0      0.2     13.9      0.0      0.0      0.0      0.0      0.0     63.5
++repport   0   changed         1.0       98        0      0.2     12.5      0.0      0.0      0.0      0.0      0.0      7.2
++repport   0   dependency      1.4       24        0      0.3     13.7      0.0      0.0      0.0      0.0      0.0     16.8
++repport   1   full            1.1       36        0      0.6     13.7      0.0      0.0      0.0      0.0      0.0     68.5
++repport   1   changed         1.0      102        0      0.2     12.5      0.0      0.0      0.0      0.0      0.2      7.2
++repport   1   dependency      1.4       96        0      0.3     13.4      0.0      0.0      0.0      0.0      0.0     16.8
++obs       0   full            0.9       12        0      0.0     13.8      0.0      0.0      0.0      0.0      0.0     62.1
++obs       0   changed         1.0       98        0      0.1     12.5      0.0      0.0      0.0      0.0      0.0      7.2
++obs       0   dependency      1.4       24        0      0.1     13.7      0.0      0.0      0.0      0.0      0.0     17.1
++obs       1   full            1.2       60        0      0.1     13.7      0.0      0.0      0.0      0.0      0.3     69.9
++obs       1   changed         1.0      102        0      0.1     12.5      0.0      0.0      0.0      0.0      0.2      7.2
++obs       1   dependency      1.4       96        0      0.1     13.4      0.0      0.0      0.0      0.0      0.2     17.1
+
+====================================================================================================
+scenario S14
+
+equal to the run (Devices, links, Ports of monitored hosts), cells of 24 orders x 3 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
+P2        |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++mac      |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++join     |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++claim    |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++corr     |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++merge    |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++several  |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++repport  |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++obs      |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
+(in brackets: equal after the first cycle of the step)
+
+equal to the run (links and Ports of monitored hosts: differences of Devices alone are not counted), cells of 24 orders x 3 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
+P2        |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++mac      |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++join     |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++claim    |  24/72  (  3) |   3/72  (  3) |  23/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++corr     |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++merge    |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++several  |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++repport  |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
++obs      |  24/72  (  3) |   3/72  (  3) |  24/72  (  3) |  27/72  ( 27) |   9/72  (  9) |  19/72  ( 19) 
+(in brackets: equal after the first cycle of the step)
+
+metrics (means over orders and steps; wrongFP and osc are sums): cyc = cycles to converge, writes = cross-owner writes, reads = cross-rule reads, churn = objects deleted and made again,
+idchg = objects that kept their natural key and got another id between steps, prec = run links that the variant has at lower precision, runkeeps / varkeeps = lifecycle divergence,
+rules = rule runs per step
+variant    LT  mode            cyc  wrongFP      osc   writes    reads    churn    idchg     prec runkeeps varkeeps    rules
+P1         0   full            1.0       72        0      0.0     10.0      0.0      3.0      3.0      2.0      0.0     39.2
+P1         0   changed         1.0       72        0      0.0      9.0      0.0      3.0      3.9      2.0      0.0      7.7
+P1         0   dependency      0.7       72        0      0.0      9.0      0.0      3.0      3.9      2.0      0.0      7.7
+P1         1   full            1.3       72        0      0.0     10.0      0.0      0.0      3.0      1.0      1.9     45.8
+P1         1   changed         1.0       72        0      0.0      9.0      0.0      0.0      4.9      1.0      2.8      7.7
+P1         1   dependency      0.7       72        0      0.0      9.0      0.0      0.0      4.9      1.0      2.8      7.7
+P2         0   full            1.0       48        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     39.2
+P2         0   changed         1.0       69        0      0.0     15.2      0.0      1.7      1.4      2.0      0.0      7.7
+P2         0   dependency      1.3       49        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     15.0
+P2         1   full            1.3       45        0      0.0     17.3      0.0      0.0      0.0      1.0      1.9     45.8
+P2         1   changed         1.0       63        0      0.0     16.4      0.0      0.0      2.3      1.0      2.8      7.7
+P2         1   dependency      1.3       53        0      0.0     17.3      0.0      0.0      0.0      0.0      2.7     15.0
++mac       0   full            1.0       48        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++mac       0   changed         1.0       69        0      0.0     15.2      0.0      1.7      1.4      2.0      0.0      7.7
++mac       0   dependency      1.3       49        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     15.0
++mac       1   full            1.3       45        0      0.0     17.3      0.0      0.0      0.0      1.0      1.9     45.8
++mac       1   changed         1.0       63        0      0.0     16.4      0.0      0.0      2.3      1.0      2.8      7.7
++mac       1   dependency      1.3       53        0      0.0     17.3      0.0      0.0      0.0      0.0      2.7     15.0
++join      0   full            1.0       48        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++join      0   changed         1.0       69        0      0.0     15.2      0.0      1.7      1.4      2.0      0.0      7.7
++join      0   dependency      1.3       49        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     15.0
++join      1   full            1.3       45        0      0.0     17.3      0.0      0.0      0.0      1.0      1.9     45.8
++join      1   changed         1.0       63        0      0.0     16.4      0.0      0.0      2.3      1.0      2.8      7.7
++join      1   dependency      1.3       53        0      0.0     17.3      0.0      0.0      0.0      0.0      2.7     15.0
++claim     0   full            1.0       48        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++claim     0   changed         1.0       69        0      0.0     15.2      0.0      1.7      1.4      2.0      0.0      7.7
++claim     0   dependency      1.3       49        0      0.0     16.2      0.0      1.7      0.0      2.0      0.0     15.0
++claim     1   full            1.3       45        0      0.0     17.3      0.0      0.0      0.0      1.0      1.9     45.8
++claim     1   changed         1.0       63        0      0.0     16.4      0.0      0.0      2.3      1.0      2.8      7.7
++claim     1   dependency      1.3       53        0      0.0     17.3      0.0      0.0      0.0      0.0      2.7     15.0
++corr      0   full            1.0       48        0      0.6     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++corr      0   changed         1.0       69        0      0.6     15.2      0.0      1.7      1.4      2.0      0.0      7.7
++corr      0   dependency      1.3       48        0      0.6     16.2      0.0      1.7      0.0      2.0      0.0     15.1
++corr      1   full            1.3       45        0      1.2     17.3      0.0      0.0      0.0      1.0      0.7     45.8
++corr      1   changed         1.0       63        0      0.9     16.4      0.0      0.0      2.3      1.0      1.5      7.7
++corr      1   dependency      1.3       53        0      1.2     17.3      0.0      0.0      0.0      0.0      1.0     15.1
++merge     0   full            1.0       48        0      0.6     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++merge     0   changed         1.0       69        0      0.6     15.2      0.0      1.7      1.4      2.0      0.0      7.7
++merge     0   dependency      1.3       48        0      0.6     16.2      0.0      1.7      0.0      2.0      0.0     15.1
++merge     1   full            1.3       45        0      1.2     17.3      0.0      0.0      0.0      1.0      0.7     45.8
++merge     1   changed         1.0       63        0      0.9     16.4      0.0      0.0      2.3      1.0      1.5      7.7
++merge     1   dependency      1.3       53        0      1.2     17.3      0.0      0.0      0.0      0.0      1.0     15.1
++several   0   full            1.0       48        0      0.6     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++several   0   changed         1.0       69        0      0.6     15.2      0.0      1.7      1.4      2.0      0.0      7.7
++several   0   dependency      1.3       48        0      0.6     16.2      0.0      1.7      0.0      2.0      0.0     15.1
++several   1   full            1.3       45        0      1.2     17.3      0.0      0.0      0.0      1.0      0.7     45.8
++several   1   changed         1.0       63        0      0.9     16.4      0.0      0.0      2.3      1.0      1.5      7.7
++several   1   dependency      1.3       53        0      1.2     17.3      0.0      0.0      0.0      0.0      1.0     15.1
++repport   0   full            1.0       48        0      0.3     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++repport   0   changed         1.0       69        0      0.3     15.0      0.0      1.7      1.6      2.0      0.0      7.7
++repport   0   dependency      1.4       48        0      0.3     16.2      0.0      1.7      0.0      2.0      0.0     15.2
++repport   1   full            1.3       45        0      0.8     17.3      0.0      0.0      0.0      1.0      0.7     45.8
++repport   1   changed         1.0       63        0      0.6     16.2      0.0      0.0      2.5      1.0      1.3      7.7
++repport   1   dependency      1.4       53        0      0.8     17.3      0.0      0.0      0.0      0.0      1.0     15.2
++obs       0   full            1.0       48        0      0.3     16.2      0.0      1.7      0.0      2.0      0.0     39.2
++obs       0   changed         1.0       69        0      0.3     15.0      0.0      1.7      1.6      2.0      0.0      7.7
++obs       0   dependency      1.7       48        0      0.3     16.2      0.0      1.7      0.0      2.0      0.0     16.4
++obs       1   full            1.3       45        0      0.8     17.3      0.0      0.0      0.0      1.0      0.7     45.8
++obs       1   changed         1.0       63        0      0.6     16.2      0.0      0.0      2.5      1.0      1.3      7.7
++obs       1   dependency      1.7       53        0      0.8     17.3      0.0      0.0      0.0      0.0      1.0     16.4
+
+====================================================================================================
+scenario S15
+
+equal to the run (Devices, links, Ports of monitored hosts), cells of 24 orders x 3 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
+P2        |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++mac      |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++join     |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++claim    |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++corr     |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++merge    |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++several  |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++repport  |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++obs      |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
+(in brackets: equal after the first cycle of the step)
+
+equal to the run (links and Ports of monitored hosts: differences of Devices alone are not counted), cells of 24 orders x 3 steps
+variant   | L0 full       | L0 changed    | L0 dependency | L1 full       | L1 changed    | L1 dependency 
+P1        |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
+P2        |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++mac      |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++join     |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++claim    |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++corr     |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++merge    |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++several  |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++repport  |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
++obs      |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) |   0/72  (  0) 
+(in brackets: equal after the first cycle of the step)
+
+metrics (means over orders and steps; wrongFP and osc are sums): cyc = cycles to converge, writes = cross-owner writes, reads = cross-rule reads, churn = objects deleted and made again,
+idchg = objects that kept their natural key and got another id between steps, prec = run links that the variant has at lower precision, runkeeps / varkeeps = lifecycle divergence,
+rules = rule runs per step
+variant    LT  mode            cyc  wrongFP      osc   writes    reads    churn    idchg     prec runkeeps varkeeps    rules
+P1         0   full            1.0       72        0      0.0     13.3      0.0      0.0      3.0      0.0      0.0     63.1
+P1         0   changed         1.0       72        0      0.0     11.2      0.0      0.0      4.8      0.0      0.0     11.7
+P1         0   dependency      1.0       72        0      0.0     11.2      0.0      0.0      4.8      0.0      0.0     11.7
+P1         1   full            1.3       72        0      0.0     13.3      0.0      0.0      3.0      0.0      2.3     72.9
+P1         1   changed         1.0       72        0      0.0     11.2      0.0      0.0      4.8      0.0      0.2     11.7
+P1         1   dependency      1.0       72        0      0.0     11.2      0.0      0.0      4.8      0.0      0.2     11.7
+P2         0   full            1.0       72        0      0.0     18.7      0.0      0.0      0.0      0.0      0.0     63.1
+P2         0   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.0     11.7
+P2         0   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      0.0     19.5
+P2         1   full            1.3       72        0      0.0     18.7      0.0      0.0      0.0      0.0      2.3     72.9
+P2         1   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.2     11.7
+P2         1   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      5.9     19.5
++mac       0   full            1.0       72        0      0.0     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++mac       0   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.0     11.7
++mac       0   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      0.0     19.5
++mac       1   full            1.3       72        0      0.0     18.7      0.0      0.0      0.0      0.0      2.3     72.9
++mac       1   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.2     11.7
++mac       1   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      5.9     19.5
++join      0   full            1.0       72        0      0.0     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++join      0   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.0     11.7
++join      0   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      0.0     19.5
++join      1   full            1.3       72        0      0.0     18.7      0.0      0.0      0.0      0.0      2.3     72.9
++join      1   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.2     11.7
++join      1   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      5.9     19.5
++claim     0   full            1.0       72        0      0.0     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++claim     0   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.0     11.7
++claim     0   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      0.0     19.5
++claim     1   full            1.3       72        0      0.0     18.7      0.0      0.0      0.0      0.0      2.3     72.9
++claim     1   changed         1.0       72        0      0.0     16.5      0.0      0.0      3.1      0.0      0.2     11.7
++claim     1   dependency      1.7       72        0      0.0     18.4      0.0      0.0      0.3      0.0      5.9     19.5
++corr      0   full            1.0       72        0      0.8     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++corr      0   changed         1.0       72        0      0.3     16.5      0.0      0.0      3.1      0.0      0.0     11.7
++corr      0   dependency      1.7       72        0      0.8     18.4      0.0      0.0      0.3      0.0      0.0     19.5
++corr      1   full            1.3       72        0      1.3     18.7      0.0      0.0      0.0      0.0      1.0     72.9
++corr      1   changed         1.0       72        0      0.3     16.5      0.0      0.0      3.1      0.0      0.2     11.7
++corr      1   dependency      1.7       72        0      1.3     18.4      0.0      0.0      0.3      0.0      2.0     19.5
++merge     0   full            1.0       72        0      0.8     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++merge     0   changed         1.0       72        0      0.3     16.5      0.0      0.0      3.1      0.0      0.0     11.7
++merge     0   dependency      1.7       72        0      0.8     18.4      0.0      0.0      0.3      0.0      0.0     19.5
++merge     1   full            1.3       72        0      1.3     18.7      0.0      0.0      0.0      0.0      1.0     72.9
++merge     1   changed         1.0       72        0      0.3     16.5      0.0      0.0      3.1      0.0      0.2     11.7
++merge     1   dependency      1.7       72        0      1.3     18.4      0.0      0.0      0.3      0.0      2.0     19.5
++several   0   full            1.0       72        0      0.8     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++several   0   changed         1.0       72        0      0.3     16.5      0.0      0.0      3.1      0.0      0.0     11.7
++several   0   dependency      1.7       72        0      0.8     18.4      0.0      0.0      0.3      0.0      0.0     19.5
++several   1   full            1.3       72        0      1.3     18.7      0.0      0.0      0.0      0.0      1.0     72.9
++several   1   changed         1.0       72        0      0.3     16.5      0.0      0.0      3.1      0.0      0.2     11.7
++several   1   dependency      1.7       72        0      1.3     18.4      0.0      0.0      0.3      0.0      2.0     19.5
++repport   0   full            1.0       72        0      0.5     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++repport   0   changed         1.0       72        0      0.3     15.9      0.0      0.0      3.6      0.0      0.0     11.7
++repport   0   dependency      1.7       72        0      0.5     18.4      0.0      0.0      0.3      0.0      0.0     19.6
++repport   1   full            1.3       72        0      0.9     18.7      0.0      0.0      0.0      0.0      1.0     72.9
++repport   1   changed         1.0       72        0      0.3     15.9      0.0      0.0      3.6      0.0      0.2     11.7
++repport   1   dependency      1.7       72        0      0.9     18.4      0.0      0.0      0.3      0.0      2.0     19.6
++obs       0   full            1.0       72        0      0.5     18.7      0.0      0.0      0.0      0.0      0.0     63.1
++obs       0   changed         1.0       72        0      0.3     15.9      0.0      0.0      3.6      0.0      0.0     11.7
++obs       0   dependency      2.0       72        0      0.5     18.4      0.0      0.0      0.3      0.0      0.0     20.3
++obs       1   full            1.3       72        0      0.9     18.7      0.0      0.0      0.0      0.0      1.0     72.9
++obs       1   changed         1.0       72        0      0.3     15.9      0.0      0.0      3.6      0.0      0.2     11.7
++obs       1   dependency      2.0       72        0      0.9     18.4      0.0      0.0      0.3      0.0      2.0     20.3
+

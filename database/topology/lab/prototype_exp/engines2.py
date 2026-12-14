@@ -24,13 +24,17 @@ R = E.R
 
 
 class World:
-    def __init__(self, flags):
+    def __init__(self, flags, lifetime=0):
         self.f = set(flags)
         self.dev, self.port, self.link = {}, {}, {}
         self.n = 0
         self.foreign = 0
+        self.reads = 0              # cross-rule reads: a rule takes an object that another rule owns (touch), or reads the observations of other rules (obs)
         self.host_dev = {}
         self.obs = {}
+        self.lifetime = lifetime    # lost resources: an owner that a rule no longer references is dropped when `step - first step it was lost >= lifetime` (0: at once)
+        self.step = 0
+        self.lost = {}              # (kind, object key, owner) -> the step in which the owner was first not referenced
 
     def nid(self):
         self.n += 1
@@ -63,7 +67,14 @@ def has_other_mac(dev, keys):
     return bool(macs_row and macs_dev and not (macs_row & macs_dev))
 
 
-def find_device(W, keys, port_devs=None, disp=None):
+def find_device(W, keys, port_devs=None, disp=None, owner=None):
+    if 'p1' in W.f:
+        # P1: rule-owned objects: a rule finds only the Devices it owns itself (the host's own Device is found through W.host_dev)
+        for kind, k in keys:
+            for i, d in W.dev.items():
+                if k in d['keys'] and owner in d['owners']:
+                    return i
+        return None
     if 'join' in W.f and port_devs and disp:
         names = {x for x in (disp.get('sysname'), disp.get('chassis')) if x}
         row_sn_only = [kd for kd, _ in keys] == ['sysname']
@@ -118,12 +129,14 @@ def merge_device_into(W, src, dst):
 
 def touch(W, kind, i, owner, T):
     obj = {'dev': W.dev, 'port': W.port}[kind][i]
+    if obj['owners'] and owner not in obj['owners']:
+        W.reads += 1
     obj['owners'].add(owner)
     T[kind].add(i)
 
 
 def upsert_device(W, keys, disp, owner, T, reporter=None, port_devs=None):
-    i = find_device(W, keys, port_devs, disp)
+    i = find_device(W, keys, port_devs, disp, owner)
     if i is None:
         i = W.nid()
         W.dev[i] = {'keys': {}, 'attrs': {}, 'owners': set(), 'reporter': None, 'name': None}
@@ -145,7 +158,21 @@ def upsert_device(W, keys, disp, owner, T, reporter=None, port_devs=None):
 def host_device(W, h, owner, T):
     keys = E.reporter_keys(h) or [('host', 'host:' + h['sysName'])]
     disp = {'sysname': h['sysName'], 'chassis': h['loc_chassis'].get('{#LOC_CHASSIS}')}
-    i = upsert_device(W, keys, disp, owner, T, reporter=h['sysName'])
+    if 'p1' in W.f:
+        # P1: the host is the common parent of its rules: they share the host's own Device (created by whichever rule runs first), nothing else
+        i = W.host_dev.get(h['sysName'])
+        if i is None or i not in W.dev:
+            i = W.nid()
+            W.dev[i] = {'keys': {}, 'attrs': {}, 'owners': set(), 'reporter': None, 'name': None}
+            for kd, k in keys:
+                W.dev[i]['keys'].setdefault(k, kd)
+            for a, v in disp.items():
+                if v:
+                    W.dev[i]['attrs'][a] = v
+            W.dev[i]['reporter'] = W.dev[i]['name'] = h['sysName']
+        touch(W, 'dev', i, owner, T)
+    else:
+        i = upsert_device(W, keys, disp, owner, T, reporter=h['sysName'])
     W.host_dev[h['sysName']] = i
     return i
 
@@ -302,6 +329,7 @@ def rule_neighbors(W, h, rule, owner, T):
             if 'obs' in W.f:
                 others = set().union(*[v for (p, o), v in W.obs.items() if p == lp and o != owner and p in W.port]) if W.obs else set()
                 others = {x for x in others if x in W.dev}
+                W.reads += sum(1 for (p, o) in W.obs if p == lp and o != owner)
             else:
                 others = {W.port[other_end(k, lp)]['device'] for k in links_on(W, lp) if not (W.link[k] <= {owner})}
             if len(devs) > 1 or (others - devs):
@@ -342,6 +370,41 @@ def rule_neighbors(W, h, rule, owner, T):
             T['link'].add(k)
 
 
+def release(W, owner, T):
+    # lost resources (lifetime W.lifetime steps; 0: at once, as the offline experiment): an object that the rule references again keeps its owner;
+    # an object it does not reference loses the owner when it has been lost for W.lifetime steps. The observations of a rule are not kept.
+    refs = {'dev': T['dev'], 'port': T['port'], 'link': T['link']}
+    for x in [x for x in W.lost if x[2] == owner and x[1] in refs[x[0]]]:
+        del W.lost[x]
+
+    def drop(kind, key):
+        first = W.lost.setdefault((kind, key, owner), W.step)
+        if W.step - first >= W.lifetime:
+            del W.lost[(kind, key, owner)]
+            return True
+        return False
+
+    for key in [k for k in W.obs if k[1] == owner and k not in T['obs']]:
+        del W.obs[key]
+    for k in list(W.link):
+        if owner in W.link.get(k, ()) and k not in T['link'] and drop('link', k):
+            W.link[k].discard(owner)
+            if not W.link[k]:
+                W.del_link(k)
+    for pid in list(W.port):
+        p = W.port.get(pid)
+        if p and owner in p['owners'] and pid not in T['port'] and drop('port', pid):
+            p['owners'].discard(owner)
+            if not p['owners']:
+                W.del_port(pid)
+    for did in list(W.dev):
+        dv = W.dev.get(did)
+        if dv and owner in dv['owners'] and did not in T['dev'] and drop('dev', did):
+            dv['owners'].discard(owner)
+            if not dv['owners']:
+                W.del_dev(did)
+
+
 def run_rule(W, h, kind):
     owner = (h['sysName'], kind)
     T = {'dev': set(), 'port': set(), 'link': set(), 'obs': set()}
@@ -351,26 +414,8 @@ def run_rule(W, h, kind):
         rule_ports(W, h, owner, T)
     else:
         rule_neighbors(W, h, kind, owner, T)
-    # lost resources, lifetime 0
-    for key in [k for k in W.obs if k[1] == owner and k not in T['obs']]:
-        del W.obs[key]
-    for k in list(W.link):
-        if owner in W.link.get(k, ()) and k not in T['link']:
-            W.link[k].discard(owner)
-            if not W.link[k]:
-                W.del_link(k)
-    for pid in list(W.port):
-        p = W.port.get(pid)
-        if p and owner in p['owners'] and pid not in T['port']:
-            p['owners'].discard(owner)
-            if not p['owners']:
-                W.del_port(pid)
-    for did in list(W.dev):
-        dv = W.dev.get(did)
-        if dv and owner in dv['owners'] and did not in T['dev']:
-            dv['owners'].discard(owner)
-            if not dv['owners']:
-                W.del_dev(did)
+    release(W, owner, T)
+    return T
 
 
 def state_sig(W):
