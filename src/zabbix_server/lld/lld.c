@@ -1215,7 +1215,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
 		lld_topology_snapshot_update(item->itemid, hostid, topology_type, &lld_rows, &topo_result,
-				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, has_proto ? &topo_proto : NULL);
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, has_proto ? &topo_proto : NULL, &lifetime);
 
 		if (NULL != topology_info)
 		{

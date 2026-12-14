@@ -150,8 +150,11 @@ void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t 
 /* a topology prototype (task 210): the kind of the evidence, the mapping of contract macros to texts with LLD macros */
 typedef struct
 {
+	zbx_uint64_t		protoid;	/* topology_prototype.topology_prototypeid */
 	int			kind;		/* a topology type: ports, neighbors, device */
 	int			discover;	/* 0 discover, 1 do not discover */
+	char			*key_template;	/* task 213 part 4: the raw key of an observation, with LLD macros ('' = the default of the kind) */
+	char			*name_template;	/* the name of an observation, with LLD macros ('' = the default of the kind) */
 	zbx_vector_str_t	macros;		/* contract macros that the prototype maps (e.g. {#REM_CHASSIS}) */
 	zbx_vector_str_t	values;		/* the text of each, with LLD macros, or a constant */
 }
@@ -161,7 +164,7 @@ int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto);
 void	lld_topology_proto_clear(zbx_lld_topo_proto_t *proto);
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
-		int server_time, char **info, const zbx_lld_topo_proto_t *proto);
+		int server_time, char **info, const zbx_lld_topo_proto_t *proto, const zbx_lld_lifetime_t *lifetime);
 
 typedef struct
 {
