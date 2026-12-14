@@ -1244,6 +1244,76 @@ class CConfigurationImport {
 		unset($discovery_rules);
 	}
 
+	/**
+	 * Topology prototypes of the imported discovery rules (task 210): a rule with a topology prototype in the file gets it (created or
+	 * updated). The prototype of a rule that is not in the file is kept: a rule has at most one and it has no identity apart from the rule.
+	 */
+	private function processTopologyPrototypes(): void {
+		$to_create = [];
+		$to_update = [];
+		$kinds = array_flip(CTopologyRulePrototype::getKindExportStrings());
+		$sources = array_flip(CTopologyRulePrototype::getSourceExportStrings());
+
+		$rules = [];
+
+		foreach ($this->topology_prototypes as $host => $by_key) {
+			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
+
+			foreach ($by_key as $key => $topology_prototype) {
+				$itemid = $this->referencer->findItemidByKey($hostid, $key);
+
+				if ($itemid !== null) {
+					$rules[$itemid] = $topology_prototype;
+				}
+			}
+		}
+
+		$this->topology_prototypes = [];
+
+		if (!$rules) {
+			return;
+		}
+
+		$db = API::TopologyPrototype()->get([
+			'output' => ['topology_prototypeid', 'itemid', 'templateid'],
+			'discoveryids' => array_keys($rules)
+		]);
+		$db = array_column($db, null, 'itemid');
+
+		foreach ($rules as $itemid => $tp) {
+			$kind = $tp['kind'];
+			$source = $tp['source'];
+
+			$values = [
+				'kind' => is_numeric($kind) ? (int) $kind : $kinds[$kind],
+				'source' => is_numeric($source) ? (int) $source : $sources[$source],
+				'source_macro' => $tp['source_macro'],
+				'discover' => (int) $tp['discover'],
+				'fields' => $tp['fields']
+			];
+
+			if (array_key_exists($itemid, $db)) {
+				// an inherited prototype follows its template: only the flag can differ
+				if (bccomp((string) $db[$itemid]['templateid'], '0') != 0) {
+					$values = ['discover' => $values['discover']];
+				}
+
+				$to_update[] = ['topology_prototypeid' => $db[$itemid]['topology_prototypeid']] + $values;
+			}
+			else {
+				$to_create[] = ['itemid' => $itemid] + $values;
+			}
+		}
+
+		if ($to_update) {
+			API::TopologyPrototype()->update($to_update);
+		}
+
+		if ($to_create) {
+			API::TopologyPrototype()->create($to_create);
+		}
+	}
+
 	private function processChildPrototypes(array $discovery_rules_by_hosts): void {
 		$order_tree = $this->getOrderedItemPrototypes($discovery_rules_by_hosts);
 
@@ -1509,6 +1579,8 @@ class CConfigurationImport {
 			API::HostPrototype()->create($host_prototypes_to_create);
 		}
 
+		$this->processTopologyPrototypes();
+
 		// Refresh prototypes because templated ones can be inherited to host and used in triggers prototypes or graph
 		//   prototypes.
 		$this->referencer->refreshItems();
@@ -1745,7 +1817,17 @@ class CConfigurationImport {
 		}
 	}
 
+	/**
+	 * Topology prototypes of the imported rules by host and rule key: the rule is passed to the API without them.
+	 */
+	private array $topology_prototypes = [];
+
 	private function prepareDiscoveryRuleForApi(string $host, array &$discovery_rule): void {
+		if (!array_key_exists('parent_discovery_rule', $discovery_rule) && !empty($discovery_rule['topology_prototypes'])) {
+			$this->topology_prototypes[$host][$discovery_rule['key_']] = $discovery_rule['topology_prototypes'][0];
+		}
+
+		unset($discovery_rule['topology_prototypes']);
 		unset($discovery_rule['item_prototypes'], $discovery_rule['trigger_prototypes'],
 			$discovery_rule['graph_prototypes'], $discovery_rule['host_prototypes'],
 			$discovery_rule['discovery_prototypes']

@@ -1427,6 +1427,20 @@ class C82ImportValidator extends CImportValidatorGeneral {
 									'discover' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::GRAPH_DISCOVER, 'in' => [CXmlConstantValue::GRAPH_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::GRAPH_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]]
 								]]
 							]],
+							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
+								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
+									'kind' =>					['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getKindExportStrings()],
+									'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
+									'source_macro' =>			['type' => XML_STRING, 'default' => ''],
+									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
+										'field' =>					['type' => XML_ARRAY, 'rules' => [
+											'name' =>					['type' => XML_STRING | XML_REQUIRED],
+											'value' =>					['type' => XML_STRING, 'default' => '']
+										]]
+									]]
+								]]
+							]],
 							'host_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'host_prototype', 'rules' => [
 								'host_prototype' =>			['type' => XML_ARRAY, 'rules' => [
 									'host' =>					['type' => XML_STRING | XML_REQUIRED],
@@ -2707,6 +2721,20 @@ class C82ImportValidator extends CImportValidatorGeneral {
 										]]
 									]],
 									'discover' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::GRAPH_DISCOVER, 'in' => [CXmlConstantValue::GRAPH_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::GRAPH_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]]
+								]]
+							]],
+							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
+								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
+									'kind' =>					['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getKindExportStrings()],
+									'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
+									'source_macro' =>			['type' => XML_STRING, 'default' => ''],
+									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
+										'field' =>					['type' => XML_ARRAY, 'rules' => [
+											'name' =>					['type' => XML_STRING | XML_REQUIRED],
+											'value' =>					['type' => XML_STRING, 'default' => '']
+										]]
+									]]
 								]]
 							]],
 							'host_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'host_prototype', 'rules' => [

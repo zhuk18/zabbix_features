@@ -751,6 +751,7 @@ class CConfigurationExportBuilder {
 				'item_prototypes' => $this->formatItems($discoveryRule['itemPrototypes'], $simple_trigger_prototypes),
 				'trigger_prototypes' => $this->formatTriggers($discoveryRule['triggerPrototypes']),
 				'graph_prototypes' => $this->formatGraphs($discoveryRule['graphPrototypes']),
+				'topology_prototypes' => $this->formatTopologyPrototypes($discoveryRule['topologyPrototypes']),
 				'host_prototypes' => $this->formatHostPrototypes($discoveryRule['hostPrototypes']),
 				'jmx_endpoint' => $discoveryRule['jmx_endpoint'],
 				'timeout' => $discoveryRule['timeout'],
@@ -1018,6 +1019,28 @@ class CConfigurationExportBuilder {
 			}
 
 			$result[] = $data;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Format topology prototypes (task 210): the kind, the source and the discover flag as strings, the fields as name/value.
+	 */
+	protected function formatTopologyPrototypes(array $topology_prototypes): array {
+		$result = [];
+
+		foreach ($topology_prototypes as $tp) {
+			$fields = $tp['fields'];
+			CArrayHelper::sort($fields, ['name']);
+
+			$result[] = [
+				'kind' => $tp['kind'],
+				'source' => $tp['source'],
+				'source_macro' => $tp['source_macro'],
+				'discover' => $tp['discover'],
+				'fields' => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields)
+			];
 		}
 
 		return $result;

@@ -922,6 +922,7 @@ class CDiscoveryRule extends CDiscoveryRuleGeneral {
 		API::GraphPrototype()->linkTemplateObjects($ruleids, $hostids);
 		API::HostPrototype()->linkTemplateObjects($ruleids, $hostids);
 		CDiscoveryRulePrototype::linkTemplateObjects($ruleids, $hostids);
+		CTopologyRulePrototype::linkTemplateObjects($ruleids, $hostids);
 	}
 
 	/**
@@ -1460,6 +1461,7 @@ class CDiscoveryRule extends CDiscoveryRuleGeneral {
 			CItemPrototype::unlinkTemplateObjects($ruleids);
 			API::HostPrototype()->unlinkTemplateObjects($ruleids);
 			CDiscoveryRulePrototype::unlinkTemplateObjects($ruleids);
+			CTopologyRulePrototype::unlinkTemplateObjects($ruleids);
 		}
 	}
 
