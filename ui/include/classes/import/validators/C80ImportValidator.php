@@ -2361,6 +2361,7 @@ class C80ImportValidator extends CImportValidatorGeneral {
 															]],
 															['else' => true, 'type' => XML_IGNORE_TAG]
 							]],
+							'topology_type' =>			['type' => XML_STRING, 'default' => (string) ZBX_TOPOLOGY_TYPE_NONE, 'in' => CTopologyType::getImportAcceptedStrings(), 'export_in' => CTopologyType::getExportAllStrings()],
 							'description' =>			['type' => XML_STRING, 'default' => ''],
 							'item_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'item_prototype', 'rules' => [
 								'item_prototype' =>			['type' => XML_ARRAY, 'rules' => [
