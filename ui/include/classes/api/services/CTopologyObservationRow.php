@@ -97,7 +97,7 @@ class CTopologyObservationRow extends CApiService {
 			($where ? ' WHERE '.implode(' AND ', $where) : '');
 		$rows = [];
 
-		$res = DBselect($sql, $options['limit'] === null || self::$userData['type'] != USER_TYPE_SUPER_ADMIN ? null : $options['limit']);
+		$res = DBselect($sql, $options['limit'] === null || $options['sortfield'] || self::$userData['type'] != USER_TYPE_SUPER_ADMIN ? null : $options['limit']);
 
 		while ($row = DBfetch($res)) {
 			$rows[$row['topo_lld_rowid']] = $row;
@@ -106,6 +106,37 @@ class CTopologyObservationRow extends CApiService {
 		if ($rows && self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
 			$hosts = API::Host()->get(['output' => ['hostid'], 'hostids' => array_unique(array_column($rows, 'hostid')), 'editable' => $options['editable'], 'preservekeys' => true]);
 			$rows = array_filter($rows, static fn(array $row): bool => array_key_exists($row['hostid'], $hosts));
+		}
+
+		if ($options['sortfield']) {
+			// last_seen is the clock of the header, so sorting is done here, before the limit
+			$keys = [];
+
+			foreach ($rows as $id => $row) {
+				$key = [];
+
+				foreach ($options['sortfield'] as $field) {
+					$value = $field === 'last_seen' && (int) $row['status'] === self::STATUS_CURRENT && $row['clock'] !== null
+						? $row['clock']
+						: $row[$field];
+					$key[] = in_array($field, ['name'], true) ? (string) $value : (int) $value;
+				}
+
+				$keys[$id] = $key;
+			}
+
+			$order = is_array($options['sortorder']) ? $options['sortorder'] : array_fill(0, count($options['sortfield']), $options['sortorder']);
+			uksort($rows, static function ($a, $b) use ($keys, $options, $order): int {
+				foreach ($options['sortfield'] as $i => $field) {
+					$cmp = $keys[$a][$i] <=> $keys[$b][$i];
+
+					if ($cmp != 0) {
+						return ($order[$i] ?? ZBX_SORT_UP) === ZBX_SORT_DOWN ? -$cmp : $cmp;
+					}
+				}
+
+				return $a <=> $b;
+			});
 		}
 
 		if ($options['limit'] !== null) {
@@ -125,10 +156,6 @@ class CTopologyObservationRow extends CApiService {
 			unset($row['clock']);
 		}
 		unset($row);
-
-		if ($options['sortfield']) {
-			$this->sortResult($rows, $options['sortfield'], $options['sortorder']);
-		}
 
 		if ($rows && $options['selectResult'] !== null) {
 			$results = [];
