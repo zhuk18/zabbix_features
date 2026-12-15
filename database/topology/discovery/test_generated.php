@@ -37,13 +37,15 @@ if (!is_executable($topo_step)) {
 }
 $pdo = new PDO($args[0], $args[1], $args[2] ?? '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'items', 'proxy', 'hosts'] as $table) {
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'items', 'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 $pdo->exec('CREATE TABLE hosts (hostid BIGINT UNSIGNED PRIMARY KEY, host VARCHAR(128) NOT NULL DEFAULT \'\')');
 $pdo->exec('CREATE TABLE proxy (proxyid BIGINT UNSIGNED PRIMARY KEY)');
 $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY)');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row next to the stand-in tables (topo_observations refers to it)
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 
 putenv('ZABBIX_API_URL=http://unused.invalid');

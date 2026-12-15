@@ -85,7 +85,7 @@ const topology_snapshot_rows = new class {
 		head.append(
 			this.line(this.text.host, snapshot.host),
 			this.line(this.text.rule, snapshot.rule),
-			this.line(this.text.type, answer.kind_label),
+			this.line(this.text.type, answer.topology_type_label),
 			this.line(this.text.clock, answer.clock_text),
 			this.line(this.text.state, this.states[snapshot.state] ?? snapshot.state),
 			this.line(this.text.received, this.number(snapshot.rows_received)),

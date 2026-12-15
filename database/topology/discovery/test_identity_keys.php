@@ -37,7 +37,7 @@ $password = $args[2] ?? '';
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'proxy', 'hosts'] as $table) {
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -50,6 +50,8 @@ $pdo->exec("CREATE TABLE host_inventory (hostid BIGINT UNSIGNED PRIMARY KEY, mac
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
 	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row and topology_prototype next to the stand-in tables
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 
 // hosts: A behind proxy 5, B in proxy group 3 (polled by proxy 9), S on the server
@@ -81,11 +83,11 @@ $port = $node('port', ['if_index' => 1, 'name' => 'Gi0/1']);
 $pdo->prepare('UPDATE topo_nodes SET device_id = ? WHERE id = ?')->execute([$d1, $port]);
 $pdo->exec('INSERT INTO items (itemid, hostid) VALUES (7001, 701), (7002, 703)');
 foreach ([[7002, 5], [7001, 9]] as [$item, $seen]) {          // the older observation by the server host, the later one by host A
-	$pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, 'ifindex:1', ?, ?, '{}', 'applied', ?, 1, ?)")
-		->execute([$item, $port, 'k'.$item, $d3, $seen]);
+	$pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, ?, 'ifindex:1', ?, ?, '{}', 'applied', ?, 1, ?)")
+		->execute([standin_row_id($pdo, $item, 'k'.$item), $item, $port, 'k'.$item, $d3, $seen]);
 }
-$pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (7001, 'ifindex:2', ?, 'k8', '{}', 'applied', ?, 1, 9)")
-	->execute([$port, $d8]);      // d8 is seen by host A: its segment is known
+$pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, 7001, 'ifindex:2', ?, 'k8', '{}', 'applied', ?, 1, 9)")
+	->execute([standin_row_id($pdo, 7001, 'k8'), $port, $d8]);      // d8 is seen by host A: its segment is known
 
 $tmp = sys_get_temp_dir().'/topology-identity-keys-test';
 @mkdir($tmp);

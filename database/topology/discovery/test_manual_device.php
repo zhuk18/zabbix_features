@@ -38,7 +38,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
 		'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -47,10 +47,13 @@ $pdo->exec("CREATE TABLE hosts (hostid BIGINT UNSIGNED PRIMARY KEY, host VARCHAR
 $pdo->exec('CREATE TABLE proxy (proxyid BIGINT UNSIGNED PRIMARY KEY)');
 $pdo->exec('CREATE TABLE globalmacro (globalmacroid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, macro VARCHAR(255) NOT NULL DEFAULT \'\', value VARCHAR(2048) NOT NULL DEFAULT \'\')');
 $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, name VARCHAR(255) NOT NULL DEFAULT \'\', status INT NOT NULL DEFAULT 0, topology_type INT NOT NULL DEFAULT 0, type INT NOT NULL DEFAULT 0)');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row and topology_prototype next to the stand-in tables
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
 	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+standin_create_row_triggers($pdo);      // the header exists now: the triggers that fill topo_lld_row from rows_json
 
 // ---- the Zabbix PHP layer against the test database ----
 $ui = realpath(__DIR__.'/../../../ui');
@@ -491,7 +494,7 @@ foreach ($view['devices'] as $dev) {
 check(!isset($node['device_class']) && $node['manual'] === true, 'class "other": no class (the generic icon)', $node);
 // the chosen class wins over rem_sys_cap
 $pdo->exec('INSERT INTO items (itemid, hostid, status, topology_type) VALUES (1, 1, 0, 2)');
-$pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, remote_key, outcome, device_id, remote_attrs, first_seen, last_seen) VALUES (1, '1', 'x', 'applied', ?, ?, 0, 0)")->execute([$MAN, json_encode(['rem_sys_cap' => 'wlanAccessPoint'])]);
+$pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, remote_key, outcome, device_id, remote_attrs, first_seen, last_seen) VALUES (?, 1, '1', 'x', 'applied', ?, ?, 0, 0)")->execute([standin_row_id($pdo, 1, 'x'), $MAN, json_encode(['rem_sys_cap' => 'wlanAccessPoint'])]);
 call(CControllerTopologyDevicesUpdate::class, ['id' => (string) $MAN, 'device_class' => 'router']);
 $node = null;
 foreach (CTopologyPrototype::getView([], '', null)['devices'] as $dev) {

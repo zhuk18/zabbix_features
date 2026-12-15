@@ -113,6 +113,8 @@ $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 $pdo->exec('CREATE TABLE hosts (hostid BIGINT UNSIGNED PRIMARY KEY, host VARCHAR(128) NOT NULL)');
 $pdo->exec('CREATE TABLE proxy (proxyid BIGINT UNSIGNED PRIMARY KEY)');
 $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY)');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 $insert = $pdo->prepare('INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES (?, ?, 1, 1)');
 foreach ([

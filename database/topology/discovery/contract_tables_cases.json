@@ -93,8 +93,8 @@
    "name": "SNMPINDEX fallback: the server also takes it for LAG",
    "kind": "SNMPINDEX fallback",
    "file": "c",
-   "search": "\t\t\t\tZBX_LLD_TOPO_TYPE_PORTS == topology_type)",
-   "replace": "(ZBX_LLD_TOPO_TYPE_PORTS == topology_type || ZBX_LLD_TOPO_TYPE_LAG == topology_type))",
+   "search": "\t\t\t\tZBX_LLD_TOPO_TYPE_PORTS == kind)",
+   "replace": "(ZBX_LLD_TOPO_TYPE_PORTS == kind || ZBX_LLD_TOPO_TYPE_LAG == kind))",
    "expect": "the {#SNMPINDEX} fallback for {#IFINDEX} differs"
   },
   {

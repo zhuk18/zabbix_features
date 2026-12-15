@@ -45,7 +45,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface', 'item_tag', 'item_discovery', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'host_inventory', 'interface', 'item_tag', 'item_discovery', 'items', 'globalmacro',
 		'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -56,10 +56,13 @@ $pdo->exec('CREATE TABLE globalmacro (globalmacroid BIGINT UNSIGNED PRIMARY KEY 
 $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, name VARCHAR(255) NOT NULL DEFAULT \'\', status INT NOT NULL DEFAULT 0, topology_type INT NOT NULL DEFAULT 0, type INT NOT NULL DEFAULT 0, key_ VARCHAR(2048) NOT NULL DEFAULT \'\', flags INT NOT NULL DEFAULT 0)');
 $pdo->exec('CREATE TABLE item_discovery (itemid BIGINT UNSIGNED PRIMARY KEY, key_ VARCHAR(2048) NOT NULL DEFAULT \'\')');
 $pdo->exec('CREATE TABLE item_tag (itemtagid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, itemid BIGINT UNSIGNED NOT NULL, tag VARCHAR(255) NOT NULL DEFAULT \'\', value VARCHAR(255) NOT NULL DEFAULT \'\')');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row and topology_prototype next to the stand-in tables
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
 	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+standin_create_row_triggers($pdo);      // the header exists now: the triggers that fill topo_lld_row from rows_json
 
 // task 103 (model §4.8, 2.88): the load is read from the history tables in one query for all the items
 $pdo->exec('DROP TABLE IF EXISTS history');
@@ -537,10 +540,10 @@ API::$visible = [101, 103];
 $M = edge($pdo, 'physical_link', min($Rp, $Up), max($Rp, $Up), ['discovered_via' => 'manual', 'last_seen' => time()]);
 $e_rp = edge($pdo, 'physical_link', min($Rp, $Pp), max($Rp, $Pp), ['discovered_via' => 'lldp', 'last_seen' => time() - 100, 'superseded_at' => time() - 50]);
 $e_su = edge($pdo, 'physical_link', min($Sp, $Up), max($Sp, $Up), ['discovered_via' => 'lldp', 'last_seen' => time() - 100, 'superseded_at' => time() - 50]);
-$observe = $pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen)".
-	" VALUES (?, 'ifindex:1', ?, ?, ?, 'shadowed', ?, ?, 1, 1)");
-$observe->execute([1002, $Rp, 'chassis:-:Printer1', '{"rem_port":"Gi0/1"}', $M, $Pd]);
-$observe->execute([3002, $Sp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);
+$observe = $pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen)".
+	" VALUES (?, ?, 'ifindex:1', ?, ?, ?, 'shadowed', ?, ?, 1, 1)");
+$observe->execute([standin_row_id($pdo, 1002, 'p1'), 1002, $Rp, 'chassis:-:Printer1', '{"rem_port":"Gi0/1"}', $M, $Pd]);
+$observe->execute([standin_row_id($pdo, 3002, 'u1'), 3002, $Sp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);
 
 $c = CTopologyPrototype::getContradictions();
 check(count($c) === 1 && $c[0]['contradicted'], 'M is contradicted');
@@ -609,7 +612,7 @@ check(isset($ids[$e_su]) && isset($ids[$e_rp]), 'both superseded edges are read 
 
 echo "\n  -- a far end of M seen at another precision is not a hidden neighbor\n";
 $pdo->exec('DELETE FROM topo_observations');
-$observe->execute([1002, $Rp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);       // Router1 sees UPS1 on Gi0/1: M's own far end
+$observe->execute([standin_row_id($pdo, 1002, 'p1'), 1002, $Rp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);       // Router1 sees UPS1 on Gi0/1: M's own far end
 $shadows = CTopologyPrototype::getContradictions()[0]['shadows'] ?? [];
 check($shadows === [], 'no shadow for it');
 
@@ -641,10 +644,10 @@ $L = edge($pdo, 'physical_link', min($Rp2, $Pp), max($Rp2, $Pp), ['discovered_vi
 	'last_seen_port' => $now - 500]);
 $D = edge($pdo, 'device_link', $Rp3, $Ad, ['discovered_via' => 'lldp', 'far_port_reason' => 'port_unmatched',
 	'far_port_hint' => ['kind' => 'port_id', 'value' => 'eth0'], 'last_seen' => $now - 20]);
-$observe = $pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen, precision_lower)".
-	" VALUES (1002, 'ifindex:1', ?, ?, '{}', ?, ?, ?, 1, 1, ?)");
-$observe->execute([$Rp1, 'chassis:-:Printer1', 'shadowed', $M, $Pd, 0]);
-$observe->execute([$Rp2, 'chassis:-:Printer1b', 'applied', $L, $Pd, 1]);
+$observe = $pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen, precision_lower)".
+	" VALUES (?, 1002, 'ifindex:1', ?, ?, '{}', ?, ?, ?, 1, 1, ?)");
+$observe->execute([standin_row_id($pdo, 1002, 'q1'), $Rp1, 'chassis:-:Printer1', 'shadowed', $M, $Pd, 0]);
+$observe->execute([standin_row_id($pdo, 1002, 'q2'), $Rp2, 'chassis:-:Printer1b', 'applied', $L, $Pd, 1]);
 
 $n = CTopologyPrototype::getNeighbors((string) $Rd);
 $u = neighbor($n, $Ud);

@@ -38,7 +38,7 @@ $password = $args[2] ?? '';
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface',
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'host_inventory', 'interface',
 		'items', 'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -51,6 +51,8 @@ $pdo->exec("CREATE TABLE host_inventory (hostid BIGINT UNSIGNED PRIMARY KEY, mac
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
 	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row and topology_prototype next to the stand-in tables
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 
 // ---- helpers ----
@@ -354,9 +356,11 @@ $c2 = nrow(1, 'cdp', ['rem_mgmt_ip' => '10.4.4.4', 'rem_sysname' => 'second-id']
 foreach (['first-id' => [$c1, $c2], 'second-id' => [$c2, $c1]] as $kept => $rows) {
 	reporter($pdo, [], $rows);
 	$r = run_ingest($dsn, $user, $password);
+	// task 214 part 3: every row has a result; the first row holds the claim, the second one has the outcome duplicate_claim (it was: one observation, the second row without a result)
 	$n = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE itemid = 1003");
-	$name = json_decode((string) scalar($pdo, 'SELECT remote_attrs FROM topo_observations WHERE itemid = 1003'), true)['rem_sysname'] ?? null;
-	check($n === 1 && $name === $kept, "two CDP rows, one claim key: one observation, from the first row of the snapshot ({$kept})");
+	$name = json_decode((string) scalar($pdo, "SELECT remote_attrs FROM topo_observations WHERE itemid = 1003 AND outcome <> 'duplicate_claim'"), true)['rem_sysname'] ?? null;
+	$dups = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_observations WHERE itemid = 1003 AND outcome = 'duplicate_claim'");
+	check($n === 2 && $dups === 1 && $name === $kept, "two CDP rows, one claim key: a result for each row, the first row of the snapshot holds the claim ({$kept}), the other is duplicate_claim");
 	check(($r['summary']['rows_duplicate_claim']['count'] ?? -1) === 1 && ($r['summary']['rows_duplicate_claim']['by_rule'][1003] ?? -1) === 1,
 		'rows_duplicate_claim counts it per rule: '.json_encode($r['summary']['rows_duplicate_claim'] ?? null));
 	check($non_reporter_devices() === 1, 'one Device for the neighbor');
@@ -430,8 +434,8 @@ $port3 = port_id($pdo, $rdev, 3);
 $port4 = port_id($pdo, $rdev, 4);
 $d_sys = $put('OldSys', '10.3.3.3', ['sysname:'.$port3.':OldSys' => 'sysname', 'ip:server:10.3.3.3' => 'ip']);          // scope_port from the sysname key
 $d_obs = $put('OldObs', '10.4.4.4', ['ip:server:10.4.4.4' => 'ip']);                                                     // scope_port from the latest observation
-$pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
-	." VALUES (1003, 'ifindex:1', ?, 'ip:server:10.4.4.4', '{}', 'applied', ?, 1, 1)")->execute([$port4, $d_obs]);
+$pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
+	." VALUES (?, 1003, 'ifindex:1', ?, 'ip:server:10.4.4.4', '{}', 'applied', ?, 1, 1)")->execute([standin_row_id($pdo, 1003, 'old-obs'), $port4, $d_obs]);
 $d_none = $put('OldNone', null, ['ip:server:10.5.5.5' => 'ip']);                                                         // neither: no scope_port
 $deleted_before = (int) scalar($pdo, "SELECT COUNT(*) FROM topo_identity_keys WHERE kind IN ('ip','sysname')");
 run_ingest($dsn, $user, $password);

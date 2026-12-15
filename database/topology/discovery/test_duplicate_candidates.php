@@ -50,7 +50,7 @@ $dbname = $dbm[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface',
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'host_inventory', 'interface',
 		'items', 'globalmacro', 'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -64,6 +64,8 @@ $pdo->exec("CREATE TABLE host_inventory (hostid BIGINT UNSIGNED PRIMARY KEY, mac
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
 	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row and topology_prototype next to the stand-in tables
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 
 // ---- helpers ----
@@ -378,8 +380,8 @@ $pdo->prepare("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) 
 	->execute([min($r_p2, $z_p), max($r_p2, $z_p), json_encode(['discovered_via' => 'manual', 'last_seen' => 1, 'shadow_ack' => $ack])]);
 $manual = (int) $pdo->lastInsertId();
 snapshot($pdo, 1002, 101, 2, CLOCK + 5, []);
-$pdo->prepare("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (1002, 'ifindex:1', ?, 'ip:10.5.5.5', '{}', 'applied', ?, 1, 1)")
-	->execute([$rp, $B]);
+$pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, 1002, 'ifindex:1', ?, 'ip:10.5.5.5', '{}', 'applied', ?, 1, 1)")
+	->execute([standin_row_id($pdo, 1002, 'obs'), $rp, $B]);
 $pdo->prepare('UPDATE topo_nodes SET attrs = ? WHERE id = ?')->execute([json_encode(['sysname' => 'N', 'chassis_id' => $X, 'mgmt_ip' => null, 'mac' => null, 'vendor' => 'unknown', 'last_seen' => 1,
 	'duplicate_candidates' => [['device_id' => $B, 'reason' => 'split_identity', 'key' => 'mgmt_ip', 'value' => $IP]]]), $A]);
 

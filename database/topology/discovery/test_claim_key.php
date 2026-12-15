@@ -33,7 +33,7 @@ $password = $args[2] ?? '';
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_snapshot', 'host_inventory', 'interface',
+foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topology_prototype', 'topo_lld_snapshot', 'host_inventory', 'interface',
 		'items', 'proxy', 'hosts', 'globalmacro'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -47,6 +47,8 @@ $pdo->exec("CREATE TABLE host_inventory (hostid BIGINT UNSIGNED PRIMARY KEY, mac
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
 	' rows_valid INT NOT NULL DEFAULT 0, unit VARCHAR(255) NOT NULL DEFAULT \'\')');
+require_once __DIR__.'/standin_rows.inc.php';
+standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row and topology_prototype next to the stand-in tables
 $pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
 
 // ---- helpers ----
@@ -148,7 +150,10 @@ check(obs($pdo) === $o1, 'a third run: the same two rows, the same ids and first
 reset_all($pdo);
 reporter($pdo, [row(['loc_port_num' => '91', 'rem_sysname' => 'A']), row(['loc_port_num' => '91', 'rem_sysname' => 'B'])], $NOW - OLD);
 $r = run_ingest($dsn, $user, $password);
-check(count(obs($pdo)) === 1 && ($r['summary']['rows_duplicate_claim']['by_rule'][1012] ?? 0) === 1, 'two rows with one claim key: one observation, the other counted in rows_duplicate_claim of the rule');
+// task 214 part 3: every row has a result; the second row of one claim has the outcome duplicate_claim (it was: one observation, the second row without a result)
+$o = obs($pdo);
+check(count($o) === 2 && array_count_values(array_column($o, 'outcome'))['duplicate_claim'] === 1 && ($r['summary']['rows_duplicate_claim']['by_rule'][1012] ?? 0) === 1,
+	'two rows with one claim key: a result for each row, the second one duplicate_claim, counted in rows_duplicate_claim of the rule');
 
 echo "\n=== 2. two rows with different local_port_ref that resolve to one Port: two observations of that Port ===\n";
 reset_all($pdo);

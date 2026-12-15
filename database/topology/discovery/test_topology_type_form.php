@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 /**
  * test_topology_type_form.php — release 1 offers four topology types and four step sources (model 2.105 §5.1, 2.121; LLD spec 2.22 §2.6, §4.2; task 138), checked in PHP, not in a browser:
- *   - the rule form (`makeTopologyTypeFormRows()`, the code of the form of a discovery rule) offers None, Ports, Neighbors and Device, and its hint lists the contracts of those;
+ *   - (task 214: the rule form with the select of the type is gone; the types are still the kinds of the prototypes) of those;
  *   - CTopologyType refuses the reserved types 3 and 4 (the list that the API validates against) and still names them for display and keeps their contract (the server and the contract table);
  *   - the step form (the partial of the preprocessing tab and its script) offers the sources ports, LLDP, CDP and Device, and has no MAC limit field.
  * No database.
@@ -49,19 +49,7 @@ check(CTopologyType::getContract(ZBX_TOPOLOGY_TYPE_LEARNED_MACS) !== null && CTo
 check(CTopologyType::getStepSources() === ['ports', 'lldp', 'cdp', 'device'], 'the step sources of release 1', CTopologyType::getStepSources());
 check(ZBX_TOPOLOGY_TYPE_LEARNED_MACS === 3 && ZBX_TOPOLOGY_TYPE_LAG === 4 && ZBX_PREPROC_TOPOLOGY_SOURCE_FDB === 'fdb' && ZBX_PREPROC_TOPOLOGY_SOURCE_LAG === 'lag', 'the constants stay: the numbers do not move later');
 
-echo "=== the rule form ===\n";
-$rows = makeTopologyTypeFormRows(ZBX_TOPOLOGY_TYPE_NONE, false);
-$html = '';
-foreach ($rows as $row) {
-	foreach ((array) $row as $part) {
-		$html .= is_object($part) ? $part->toString() : (string) $part;
-	}
-}
-preg_match('/data-options="([^"]*)"/', $html, $options);
-$offered = json_decode(html_entity_decode($options[1] ?? '[]'), true) ?: [];
-check(array_column($offered, 'value') === [0, 1, 2, 5] && array_column($offered, 'label') === ['None', 'Ports', 'Neighbors', 'Device'], 'the select of the topology type offers None, Ports, Neighbors and Device (0, 1, 2, 5) and no other', $offered);
-check(!str_contains($html, 'Learned MACs') && !str_contains($html, 'LAG membership') && !str_contains($html, 'LEARNED_MACS') && !str_contains($html, '{#MAC}') && !str_contains($html, '{#LAG_IFINDEX}'), 'the form and its hint name neither Learned MACs nor LAG');
-check(str_contains($html, '{#IFINDEX}') && str_contains($html, '{#LOC_CHASSIS}'), 'the hint has the contracts of Ports, Neighbors and Device');
+// task 214: the rule form has no Topology type any more (the kind of a rule is its topology prototype), the checks of its select and hint are gone with it
 
 echo "=== the step form ===\n";
 $partial = (string) file_get_contents($ui.'/app/partials/item.edit.preprocessing.tab.php');
