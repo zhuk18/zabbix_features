@@ -1041,7 +1041,7 @@ class IngestLinks {
 					$candidate['remote_key'], $candidate['remote_attrs'], $outcome, $result[$i]['edge_id'],
 					$candidate['remote_device_id'], $candidate['clock'], $precision,
 					// the reason of a `local_port_unresolved` row (§6.7.6) is kept in the column far_port_reason (there is no other reason for a row that made no link)
-					$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']), $candidate['row_id'] ?? null);
+					$candidate['pre_outcome'] === 'local_port_unresolved' ? ($candidate['unresolved_reason'] ?? null) : ($candidate['level'] === 'device' ? $candidate['far_port_reason'] : null), !empty($result[$i]['lower']), $candidate['row_id'] ?? null, $candidate['claim_row_id'] ?? null);
 			}
 			catch (PDOException|IngestDbException $exception) {
 				// task 160 (D45 item 2): a delete in Zabbix itself (a host, a discovery rule: ON DELETE CASCADE, no run lock) removed the rule while this run worked: the row of that reporter is dropped, the
@@ -1121,7 +1121,7 @@ class IngestLinks {
 		foreach ($pdo->query("SELECT o.edge_id, o.device_id, o.local_port_id, p.device_id AS local_device_id FROM topo_observations o".
 				" JOIN items i ON i.itemid = o.itemid AND i.status = 0".
 				" JOIN hosts h ON h.hostid = i.hostid AND h.status = 0".
-				" JOIN topo_lld_snapshot s ON s.itemid = o.itemid AND s.topology_type = COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0))".
+				" JOIN topo_lld_snapshot s ON s.itemid = o.itemid AND s.topology_type = (SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)".
 				" LEFT JOIN topo_nodes p ON p.id = o.local_port_id".
 				" WHERE o.outcome = 'shadowed' AND o.edge_id IS NOT NULL")->fetchAll(IngestDb::FETCH_ASSOC) as $observation) {
 			ingest_tick('closing: contradicted manual links');

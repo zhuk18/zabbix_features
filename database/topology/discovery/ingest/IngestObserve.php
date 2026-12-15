@@ -218,7 +218,7 @@ class IngestObserve {
 		// Devices and remote ports are resolved and created, but no link and no observation is written here: whether a candidate link may take its
 		// port depends on what EVERY reporter's latest snapshot says, so the decision is made once, after all reporters, by $snap_resolve_links().
 		$sorted_rows = [];
-		$unresolved_seen = [];      // claim key => true: the rows `local_port_unresolved` of this call (the same claim twice is a duplicate row)
+		$unresolved_seen = [];      // claim key => the row id of the first row (task 214): the rows `local_port_unresolved` of this call (the same claim twice is a duplicate row)
 		// the reporter's ports from its PORTS snapshots (pass A): rows of several rules join by if_index, the first value of a field wins
 		$ports = [];
 		$port_decision = $this->run->own->portSnapshots($snapshots[TOPO_TYPE_PORTS] ?? []);      // §6.6 (2.69): the same list of rows as the Ports of the host are made from
@@ -263,12 +263,19 @@ class IngestObserve {
 						$remote_key = $snap_remote_key($row, $segment);
 						if (($row['rem_chassis'] ?? '') !== '' || ($row['rem_mgmt_ip'] ?? '') !== '' || ($row['rem_man_addrs'] ?? '') !== '' || ($row['rem_sysname'] ?? '') !== '') {
 							$unresolved_key = $snapshot['itemid'].'|'.$port_ref.'|'.$remote_key;
-							if (isset($unresolved_seen[$unresolved_key])) {
+							if (array_key_exists($unresolved_key, $unresolved_seen)) {
 								$summary['rows_duplicate_claim']['count']++;
 								$summary['rows_duplicate_claim']['by_rule'][(int) $snapshot['itemid']] = ($summary['rows_duplicate_claim']['by_rule'][(int) $snapshot['itemid']] ?? 0) + 1;
+								// task 214: the second row of a claim has a result of its own: duplicate_claim, with the row that holds the claim
+								$link_candidates[] = ['hostid' => $reporter['hostid'], 'itemid' => (int) $snapshot['itemid'], 'clock' => (int) $snapshot['clock'], 'source' => (string) ($row['source'] ?? 'lldp') ?: 'lldp',
+									'row_id' => $row['_row'] ?? null, 'claim_row_id' => $unresolved_seen[$unresolved_key], 'local_port_ref' => $port_ref, 'local_port_id' => null, 'remote_device_id' => null, 'remote_key' => $remote_key,
+									'remote_attrs' => array_filter(array_intersect_key($row, array_flip(['rem_chassis', 'rem_chassis_type', 'rem_mgmt_ip', 'rem_man_addrs', 'rem_sysname', 'rem_port',
+										'rem_port_type', 'rem_port_desc', 'rem_sys_cap', 'source'])), static fn ($value): bool => $value !== '' && $value !== null),
+									'pre_outcome' => 'duplicate_claim', 'level' => 'port', 'far_port_reason' => null, 'remote_port_id' => null, 'port_label' => null, 'rem_port_desc' => '',
+									'pseudo_index' => null, 'pseudo_key' => null, 'rem_port' => '', 'rem_port_type' => '', 'far_port_hint' => [], 'pseudo_mac' => null];
 								continue;
 							}
-							$unresolved_seen[$unresolved_key] = true;
+							$unresolved_seen[$unresolved_key] = $row['_row'] ?? null;
 							$unresolved_attrs = array_filter(array_intersect_key($row, array_flip(['rem_chassis', 'rem_chassis_type', 'rem_mgmt_ip', 'rem_man_addrs', 'rem_sysname', 'rem_port',
 								'rem_port_type', 'rem_port_desc', 'rem_sys_cap', 'source'])), static fn ($value): bool => $value !== '' && $value !== null);
 							$link_candidates[] = ['hostid' => $reporter['hostid'], 'itemid' => (int) $snapshot['itemid'], 'clock' => (int) $snapshot['clock'], 'source' => (string) ($row['source'] ?? 'lldp') ?: 'lldp',
@@ -307,12 +314,19 @@ class IngestObserve {
 			if (isset($this->run->pass_b_done[$claim_key]) && $this->run->pass_b_done[$claim_key] !== $group) {
 				continue;      // decided in an earlier part (a duplicate row of this part is counted below)
 			}
-			if (isset($claims_seen[$claim_key])) {
+			if (array_key_exists($claim_key, $claims_seen)) {
 				$summary['rows_duplicate_claim']['count']++;
 				$summary['rows_duplicate_claim']['by_rule'][$itemid] = ($summary['rows_duplicate_claim']['by_rule'][$itemid] ?? 0) + 1;
+				// task 214: the second row of a claim has a result of its own: duplicate_claim, with the row that holds the claim
+				$link_candidates[] = ['hostid' => $reporter['hostid'], 'itemid' => $itemid, 'clock' => $clock, 'source' => (string) ($row['source'] ?? 'lldp') ?: 'lldp',
+					'row_id' => $row['_row'] ?? null, 'claim_row_id' => $claims_seen[$claim_key], 'local_port_ref' => $port_ref, 'local_port_id' => $local_port_id, 'remote_device_id' => null, 'remote_key' => $row_remote_key,
+					'remote_attrs' => array_filter(array_intersect_key($row, array_flip(['rem_chassis', 'rem_chassis_type', 'rem_mgmt_ip', 'rem_man_addrs', 'rem_sysname', 'rem_port',
+						'rem_port_type', 'rem_port_desc', 'rem_sys_cap', 'source'])), static fn ($value): bool => $value !== '' && $value !== null),
+					'pre_outcome' => 'duplicate_claim', 'level' => 'port', 'far_port_reason' => null, 'remote_port_id' => null, 'port_label' => null, 'rem_port_desc' => '',
+					'pseudo_index' => null, 'pseudo_key' => null, 'rem_port' => '', 'rem_port_type' => '', 'far_port_hint' => [], 'pseudo_mac' => null];
 				continue;
 			}
-			$claims_seen[$claim_key] = true;
+			$claims_seen[$claim_key] = $row['_row'] ?? null;
 			$port_limit_row = false;
 
 			if ($is_old) {

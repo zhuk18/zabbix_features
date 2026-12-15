@@ -33,7 +33,7 @@ class CTopologyGets {
 		'far_port_reason', 'precision_lower', 'first_seen', 'last_seen'
 	];
 	public const OBSERVATION_TEXT = ['observationid', 'hostid', 'itemid', 'local_port_ref', 'local_portid', 'remote_key', 'source', 'outcome', 'deviceid', 'linkid'];
-	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7'];
+	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7', 'duplicate_claim' => '8'];
 	public const SNAPSHOT_FIELDS = ['itemid', 'hostid', 'unit', 'topology_type', 'clock', 'rows_valid', 'state', 'allowed_age', 'ignored_clock', 'ignored_reason', 'rows_total',
 		'rows_received', 'rows_dropped', 'mib_state'];
 	public const SNAPSHOT_STATES = ['fresh' => '0', 'old' => '1', 'not_used' => '2', 'none' => '3'];

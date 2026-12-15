@@ -112,20 +112,24 @@ class IngestStore {
 		return $new_id;
 	}
 
-	// Observation upsert keyed by (rule, local port, remote identity). first_seen survives while the observation
-	// stays continuously present; last_seen is the snapshot clock. Nothing is written when nothing changed.
+	// Result upsert keyed by the observation row (task 214: every row has one result; the claim is no key). first_seen survives while the row
+	// stays continuously present; last_seen is the snapshot clock. Nothing is written when nothing changed. $claim_row_id: the row that holds
+	// the claim when this row is a duplicate of it (outcome duplicate_claim).
+
 	public function observation(int $itemid, string $local_port_ref, ?int $local_port_id, string $remote_key, array $remote_attrs,
 		string $outcome, ?int $edge_id, ?int $device_id, int $seen_at, ?string $precision = null,
-		?string $far_port_reason = null, bool $precision_lower = false, ?int $row_id = null): int {
+		?string $far_port_reason = null, bool $precision_lower = false, ?int $row_id = null, ?int $claim_row_id = null): int {
 		$pdo = $this->run->pdo;
 		// remote_attrs holds only what the remote device advertised. How precisely the far end was identified is ours:
 		// link_precision ('port' / 'device', NULL when no link was made), far_port_reason (for 'device') and
 		// precision_lower (the observation confirms a port-level link only at device level).
 		$attrs_json = json_encode($remote_attrs, JSON_THROW_ON_ERROR);
 		$lower = $precision_lower ? 1 : 0;
-		// the identity of an observation is the claim (itemid, local_port_ref, remote_key), model §7.1: a change of the resolution of the Port keeps the row and its first_seen
-		// task 154: the row of the claim comes from the structure (was one SELECT for each observation)
-		if (($row = $this->run->data->observationOf($itemid, $local_port_ref, $remote_key)) !== null) {
+		if ($row_id === null) {
+			throw new IngestDbException('a result without the row of its observation (rule #'.$itemid.')');
+		}
+		// task 154: the result of the row comes from the structure (was one SELECT for each observation)
+		if (($row = $this->run->data->observationOf($row_id)) !== null) {
 			if ($outcome === 'old_snapshot') {
 				// 2.128 (§7.2): the observation of a row of an old snapshot keeps the Device of its last verdict (NULL when it never had one); it decides nothing
 				$device_id = $row['device_id'] === null ? null : (int) $row['device_id'];
@@ -137,24 +141,26 @@ class IngestStore {
 				&& $row['link_precision'] === $precision && $row['far_port_reason'] === $far_port_reason
 				&& (int) $row['precision_lower'] === $lower
 				&& ($row['row_id'] === null ? null : (int) $row['row_id']) === $row_id
+				&& ($row['claim_row_id'] === null ? null : (int) $row['claim_row_id']) === $claim_row_id
+				&& $row['local_port_ref'] === $local_port_ref && $row['remote_key'] === $remote_key
 				&& (int) $row['last_seen'] === $seen_at;
 			if (!$same) {
-				$pdo->prepare('UPDATE topo_observations SET row_id = ?, local_port_id = ?, remote_attrs = ?, outcome = ?, edge_id = ?, device_id = ?,'.
+				$pdo->prepare('UPDATE topo_observations SET row_id = ?, claim_row_id = ?, local_port_ref = ?, remote_key = ?, local_port_id = ?, remote_attrs = ?, outcome = ?, edge_id = ?, device_id = ?,'.
 					' link_precision = ?, far_port_reason = ?, precision_lower = ?, last_seen = ? WHERE id = ?')
-					->execute([$row_id, $local_port_id, $attrs_json, $outcome, $edge_id, $device_id, $precision, $far_port_reason, $lower, $seen_at,
+					->execute([$row_id, $claim_row_id, $local_port_ref, $remote_key, $local_port_id, $attrs_json, $outcome, $edge_id, $device_id, $precision, $far_port_reason, $lower, $seen_at,
 						$row['id']]);
-				$this->run->data->noteObservation(['id' => (int) $row['id'], 'row_id' => $row_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
+				$this->run->data->noteObservation(['id' => (int) $row['id'], 'row_id' => $row_id, 'claim_row_id' => $claim_row_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
 					'outcome' => $outcome, 'edge_id' => $edge_id, 'device_id' => $device_id, 'link_precision' => $precision, 'far_port_reason' => $far_port_reason, 'precision_lower' => $lower, 'last_seen' => $seen_at]);
 			}
 			return (int) $row['id'];
 		}
-		$pdo->prepare('INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id,'.
+		$pdo->prepare('INSERT INTO topo_observations (row_id, claim_row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id,'.
 			' device_id, link_precision, far_port_reason, precision_lower, first_seen, last_seen)'.
-			' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-			->execute([$row_id, $itemid, $local_port_ref, $local_port_id, $remote_key, $attrs_json, $outcome, $edge_id, $device_id, $precision,
+			' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+			->execute([$row_id, $claim_row_id, $itemid, $local_port_ref, $local_port_id, $remote_key, $attrs_json, $outcome, $edge_id, $device_id, $precision,
 				$far_port_reason, $lower, $seen_at, $seen_at]);
 		$new_id = (int) $pdo->lastInsertId();
-		$this->run->data->noteObservation(['id' => $new_id, 'row_id' => $row_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
+		$this->run->data->noteObservation(['id' => $new_id, 'row_id' => $row_id, 'claim_row_id' => $claim_row_id, 'itemid' => $itemid, 'local_port_ref' => $local_port_ref, 'remote_key' => $remote_key, 'local_port_id' => $local_port_id, 'remote_attrs' => $attrs_json,
 			'outcome' => $outcome, 'edge_id' => $edge_id, 'device_id' => $device_id, 'link_precision' => $precision, 'far_port_reason' => $far_port_reason, 'precision_lower' => $lower, 'last_seen' => $seen_at]);
 		return $new_id;
 	}

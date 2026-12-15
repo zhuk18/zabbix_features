@@ -296,6 +296,7 @@ typedef struct
 	const char	*source;
 	const char	*local_port_ref;
 	zbx_uint64_t	row_id;		/* task 213: the observation row (topo_lld_row); 0 = none */
+	zbx_uint64_t	claim_row_id;	/* task 214: the row that holds the claim when this row is a duplicate of it (pre_outcome duplicate_claim); 0 = none */
 	zbx_uint64_t	local_port_id;
 	zbx_uint64_t	remote_device_id;
 	const char	*remote_key;
@@ -1465,6 +1466,7 @@ static int	tl_resolve_classify(tl_resolve_t *ctx)
 		c->source = zbx_jv_get_str(jv, "source", "");
 		c->local_port_ref = zbx_jv_get_str(jv, "local_port_ref", "");
 		c->row_id = (zbx_uint64_t)zbx_jv_get_int(jv, "row_id", 0);
+		c->claim_row_id = (zbx_uint64_t)zbx_jv_get_int(jv, "claim_row_id", 0);
 		c->local_port_id = (zbx_uint64_t)zbx_jv_get_int(jv, "local_port_id", 0);
 		c->remote_device_id = (zbx_uint64_t)zbx_jv_get_int(jv, "remote_device_id", 0);
 		c->remote_key = zbx_jv_get_str(jv, "remote_key", "");
@@ -2646,7 +2648,7 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 			reason = 0 != c->device_level ? c->far_port_reason : NULL;
 		oid = zbx_topology_store_observation(run, c->itemid, c->local_port_ref, c->local_port_id,
 				c->remote_key, c->remote_attrs, outcome, ctx->t.res[i].edge_id, c->remote_device_id,
-				(int)c->clock, precision, reason, ctx->t.res[i].lower, c->row_id);
+				(int)c->clock, precision, reason, ctx->t.res[i].lower, c->row_id, c->claim_row_id);
 		if (0 == oid)
 		{
 			/* task 160 (D45 item 2): the rule was deleted in Zabbix while the run worked */
@@ -2981,7 +2983,7 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 			"p.device_id from topo_observations o"
 			" join items i on i.itemid=o.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type=coalesce(nullif(i.topology_type,0),(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0))"
+			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type=(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)"
 			" left join topo_nodes p on p.id=o.local_port_id"
 			" where o.outcome='shadowed' and o.edge_id is not null")))
 		goto out;

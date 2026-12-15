@@ -900,7 +900,7 @@ class CTopologyPrototype {
 			$neighbors = ' AND '.CTopologyRunRow::RULE_TYPE.'='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
 			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
 				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.mib_state='.self::MIB_STATE_NOT_FOUND.')'.
-				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND i2.topology_type='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.
+				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND EXISTS (SELECT NULL FROM topology_prototype tp2 WHERE tp2.itemid=i2.itemid AND tp2.discover=0 AND tp2.kind='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.')'.
 				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.mib_state='.self::MIB_STATE_FOUND.')'), false)['c'];
 
 			return $no_mib > 0 ? $why('no_mib', $snapshots->getUrl(), $no_mib) : $why('no_neighbors', $snapshots->getUrl());
@@ -4841,7 +4841,7 @@ class CTopologyPrototype {
 		}
 	}
 
-	const OBSERVATION_OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
+	const OBSERVATION_OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
 
 	public const SNAPSHOT_STATES = ['fresh', 'old', 'not_used', 'none'];
 	/** the State filter of the Snapshots view (2.142; as the State filter of the item list): the rule is supported now, or it is not (a rule can be fresh or old and fail now) */

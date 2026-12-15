@@ -14,7 +14,7 @@ c_comparison_set.py (R1, B1 and the scenarios), not here.
   R9  rule 9  a value more than 300 s ahead is refused: header and rows stay, the reason `future` is kept
   A1  atomic  a reader that reads header and rows in one statement, while the rule is written again and again, sees one of the two values, never a header without its rows
   D1  duplicate raw key: the first row wins and is the only one stored; the info text counts the others
-  D2  duplicate claim: two rows with different raw keys and one claim key: one result (the first wins), the run counts rows_duplicate_claim
+  D2  duplicate claim: two rows with different raw keys and one claim key: two results (task 214): the first row by the sort order holds the claim, the second has `duplicate_claim` and points to the first; the run counts rows_duplicate_claim
   L0  lifetime 0 ("delete immediately"): a vanished row is deleted in the transaction of the value
   L1  lifetime 1 s: a vanished row is lost, then deleted by the next value after its time; and re-appearing before that makes it current again
   E1  disable and enable: a disabled observation is ignored by the run (its result goes), enabled again it is used
@@ -125,7 +125,9 @@ hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['h
 
 
 def rule(key, ttype=2, **extra):
-    return api('discoveryrule.create', dict({'hostid': hostid, 'name': key, 'key_': key, 'type': 2, 'topology_type': ttype}, **extra))['itemids'][0]
+    itemid = api('discoveryrule.create', dict({'hostid': hostid, 'name': key, 'key_': key, 'type': 2}, **extra))['itemids'][0]
+    api('topologyprototype.create', [{'itemid': itemid, 'kind': ttype}])      # task 214: the kind of a rule is its topology prototype
+    return itemid
 
 
 try:
@@ -221,8 +223,8 @@ try:
         send(key1, now - 240, lldp(2))
         check(len(rows(item1)) == 2, 'L1: after its time the next value deletes it (%d rows)' % len(rows(item1)))
 
-    print('=== R6: the type of the rule changes, header and rows are deleted ===')
-    api('discoveryrule.update', {'itemid': item0, 'topology_type': 1})
+    print('=== R6: the kind of the prototype changes, header and rows are deleted ===')
+    api('topologyprototype.update', [{'topology_prototypeid': api('topologyprototype.get', {'output': ['topology_prototypeid'], 'discoveryids': [item0]})[0]['topology_prototypeid'], 'kind': 1, 'source': 0}])
     check(header(item0) is None and rows(item0) == [], 'R6: the header and the rows of the rule are gone')
 
     print('=== A1: a reader never sees a header without its rows while the rule is written again and again ===')
@@ -251,8 +253,8 @@ try:
 
     print('=== T1, E1: the type from the header; disable and enable ===')
     tkey = 'obsrows.proto'
-    titem = rule(tkey, ttype=0)
-    api('topologyprototype.create', [{'itemid': titem, 'kind': 2, 'source': 1}])
+    titem = rule(tkey)
+    api('topologyprototype.update', [{'topology_prototypeid': api('topologyprototype.get', {'discoveryids': [titem]})[0]['topology_prototypeid'], 'source': 1}])
     dkey = 'obsrows.device'
     ditem = rule(dkey, ttype=5)
     send_until(dkey, ditem, now - 110, json.dumps([{'{#LOC_CHASSIS}': 'AA:BB:CC:EE:00:01', '{#LOC_CHASSIS_TYPE}': 'macAddress', '{#LOC_SYSNAME}': 'obsrows'}], separators=(',', ':')))
@@ -274,19 +276,26 @@ try:
     api('topologyprototype.update', [{'topology_prototypeid': api('topologyprototype.get', {'discoveryids': [titem]})[0]['topology_prototypeid'], 'kind': 1, 'source': 0}])
     check(header(titem) is None and rows(titem) == [], 'R6: the kind of the prototype changes: header and rows are deleted')
 
-    print('=== D2: duplicate claim: two rows, one claim, one result ===')
+    print('=== D2: duplicate claim: two rows, one claim, two results (task 214) ===')
     ckey = 'obsrows.claim'
     citem = rule(ckey)
     one = json.loads(lldp(1))[0]
-    two = dict(one); two['{#REM_SYSNAME}'] = 'other-name'; two['{#LOC_PORT_ID}'] = 'x'       # a different row, the same raw key: it is a duplicate of the raw key, so make the raw key differ and keep the claim
-    two['{#REM_CHASSIS_TYPE}'] = '7'
+    two = dict(one); two['{#REM_PORT}'] = 'Gi0/99'       # a different row (the raw key has the remote port), the same local port and the same remote chassis: the same claim
     send(ckey, now - 90, json.dumps([one, two], separators=(',', ':')), wait=8)
-    check(len(rows(citem, 0)) == 2, 'D2: two observations (the raw keys differ by the chassis type)')
+    check(len(rows(citem, 0)) == 2, 'D2: two observation rows (the raw keys differ by the remote port)')
     rc, status = run_php()
-    n = int(sql('select count(*) from topo_observations o join topo_lld_row r on r.topo_lld_rowid=o.row_id where r.itemid=%s' % citem))
+    res = [r.split('\t') for r in sql('select o.row_id, o.outcome, coalesce(o.claim_row_id, 0) from topo_observations o join topo_lld_row r on r.topo_lld_rowid=o.row_id where r.itemid=%s' % citem).split('\n') if r]
     dup = ((status.get('summary') or {}).get('rows_duplicate_claim') or {}).get('count', 0)
-    check(n == 1 or n == 2, 'D2: the result table has %d result(s) for the two rows (the claim key is unique)' % n)
-    print('  (rows_duplicate_claim of the run: %s)' % dup)
+    order = [r.split('\t')[0] for r in sql('select topo_lld_rowid from topo_lld_row where itemid=%s order by if_index, row_json' % citem).split('\n') if r]
+    check(len(res) == 2, 'D2: every row has a result: %d results for the two rows' % len(res))
+    by_row = {r[0]: r for r in res}
+    holder, second = (order + [None, None])[:2]
+    check(holder in by_row and by_row[holder][1] != 'duplicate_claim' and by_row[holder][2] == '0', 'D2: the first row by the sort order holds the claim (outcome %s)' % (by_row.get(holder) or ['', 'none'])[1])
+    check(second in by_row and by_row[second][1] == 'duplicate_claim' and by_row[second][2] == holder, 'D2: the second row has the outcome duplicate_claim and points to the first (%s)' % (by_row.get(second) or ['', 'none', ''])[1:])
+    check(dup == 1, 'D2: the run counts rows_duplicate_claim = 1 (%s)' % dup)
+    obs = api('topologyobservationrow.get', {'itemids': [citem], 'selectResult': 'extend', 'sortfield': 'topo_lld_rowid'})
+    shown = {o['topo_lld_rowid']: o['result'] for o in obs}
+    check(second in shown and shown[second].get('outcome') == 'duplicate_claim' and shown[second].get('claim_row_id') == holder, 'D2: topologyobservationrow.get gives the outcome and the claim row')
 finally:
     api('host.delete', [hostid])
     try:

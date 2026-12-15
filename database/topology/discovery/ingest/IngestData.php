@@ -105,7 +105,7 @@ class IngestData {
 				$this->addKey($device, (string) $row[1], (string) $row[2], (int) $row[3]);
 			}
 		}
-		$stmt = $pdo->query('SELECT id, itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower, last_seen FROM topo_observations');
+		$stmt = $pdo->query('SELECT id, itemid, row_id, claim_row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower, last_seen FROM topo_observations');
 		while ($row = $stmt->fetch(IngestDb::FETCH_ASSOC)) {
 			$this->putObservation($row);
 		}
@@ -462,17 +462,18 @@ class IngestData {
 
 	private function putObservation(array $row): void {
 		$id = (int) $row['id'];
-		$claim = $row['itemid']."\0".$row['local_port_ref']."\0".$row['remote_key'];
+		// task 214: the identity of a result is its row (every row has one result); the claim is no key
+		$claim = (int) $row['row_id'];
 		$this->obs[$claim] = $row;
 		$this->obs_claim[$id] = $claim;
 		$this->obs_of_item[(int) $row['itemid']][$id] = true;
 	}
 
-	/** The observation of a claim (itemid, local_port_ref, remote_key) as the statement of IngestStore::observation() read it, or null. */
-	public function observationOf(int $itemid, string $local_port_ref, string $remote_key): ?array {
+	/** The result of an observation row (topo_observations.row_id) as the statement of IngestStore::observation() read it, or null. */
+	public function observationOf(int $row_id): ?array {
 		$this->ensure();
 
-		return $this->obs[$itemid."\0".$local_port_ref."\0".$remote_key] ?? null;
+		return $this->obs[$row_id] ?? null;
 	}
 
 	/** The ids of the observations of a rule (`SELECT id FROM topo_observations WHERE itemid = ?`). */

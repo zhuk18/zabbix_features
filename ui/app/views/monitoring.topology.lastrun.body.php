@@ -52,7 +52,7 @@ if ($summary !== null) {
 
 	$outcome_labels = [
 		'applied' => _('applied'), 'device_only' => _('device only'), 'shadowed' => _('shadowed'),
-		'conflict' => _('conflict'), 'ambiguous' => _('ambiguous'), 'old_snapshot' => _('Old data'), 'port_limit' => _('Too many neighbors'), 'local_port_unresolved' => _('Local port unresolved')
+		'conflict' => _('conflict'), 'ambiguous' => _('ambiguous'), 'old_snapshot' => _('Old data'), 'port_limit' => _('Too many neighbors'), 'local_port_unresolved' => _('Local port unresolved'), 'duplicate_claim' => _('Duplicate claim')
 	];
 	$outcomes = [];
 	foreach (CTopologyRunSummary::OUTCOMES as $outcome) {
@@ -117,7 +117,7 @@ if ($summary !== null) {
 $filter = $data['filter'];
 $outcome_checkboxes = (new CCheckBoxList('filter_outcomes'))
 	->setOptions(array_map(static fn (string $outcome): array => [
-		'label' => $outcome === 'old_snapshot' ? _('Old data') : ($outcome === 'port_limit' ? _('Too many neighbors') : ($outcome === 'local_port_unresolved' ? _('Local port unresolved') : $outcome)), 'value' => $outcome, 'checked' => in_array($outcome, $filter['outcomes'], true)
+		'label' => $outcome === 'old_snapshot' ? _('Old data') : ($outcome === 'port_limit' ? _('Too many neighbors') : ($outcome === 'local_port_unresolved' ? _('Local port unresolved') : ($outcome === 'duplicate_claim' ? _('Duplicate claim') : $outcome))), 'value' => $outcome, 'checked' => in_array($outcome, $filter['outcomes'], true)
 	], CTopologyPrototype::OBSERVATION_OUTCOMES))
 	->setVertical(false)
 	->setColumns(2);
@@ -214,7 +214,7 @@ foreach ($data['rows'] as $row) {
 		(string) ($row['local_port']['name'] ?? ($row['outcome'] === 'local_port_unresolved' ? $row['local_port']['ref'] : '–')),
 		(string) ($attrs['source'] ?? '–'),
 		(string) $neighbor,
-		$row['outcome'] === 'old_snapshot' ? _('Old data') : ($row['outcome'] === 'port_limit' ? _('Too many neighbors') : ($row['outcome'] === 'local_port_unresolved' ? _('Local port unresolved') : $row['outcome'])),
+		$row['outcome'] === 'old_snapshot' ? _('Old data') : ($row['outcome'] === 'port_limit' ? _('Too many neighbors') : ($row['outcome'] === 'local_port_unresolved' ? _('Local port unresolved') : ($row['outcome'] === 'duplicate_claim' ? _('Duplicate claim') : $row['outcome']))),
 		$reason,
 		$time($row['last_seen'])
 	]);

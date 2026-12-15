@@ -54,8 +54,10 @@ $table = (new CTableInfo())->setHeader([
 ]);
 
 $outcomes = ['applied' => _('Applied'), 'device_only' => _('Device only'), 'shadowed' => _('Shadowed'), 'conflict' => _('Conflict'), 'ambiguous' => _('Ambiguous'),
-	'old_snapshot' => _('Old snapshot'), 'local_port_unresolved' => _('Local port unresolved'), 'port_limit' => _('Port limit')
+	'old_snapshot' => _('Old snapshot'), 'local_port_unresolved' => _('Local port unresolved'), 'port_limit' => _('Port limit'),
+	'duplicate_claim' => _('Duplicate claim')
 ];
+$row_names = array_column($data['observations'], 'name', 'topo_lld_rowid');
 $reasons = ['port_unmatched' => _('port not matched'), 'port_shared_id' => _('port id shared'), 'lag_ambiguous' => _('LAG ambiguous'), 'lldp_cdp_ports_differ' => _('LLDP and CDP ports differ'),
 	'manual' => _('manual'), 'fdb_mac_only' => _('MAC only')
 ];
@@ -74,6 +76,12 @@ foreach ($data['observations'] as $o) {
 
 	if (!empty($o['result']) && !$lost) {
 		$result = $outcomes[$o['result']['outcome']] ?? $o['result']['outcome'];
+
+		// task 214: the second row of a claim has a result of its own, with the row that holds the claim
+		if ($o['result']['outcome'] === 'duplicate_claim') {
+			$holder = $o['result']['claim_row_id'] ?? '';
+			$result = $holder !== '' ? _s('Duplicate of %1$s', $row_names[$holder] ?? '#'.$holder) : _('Duplicate claim');
+		}
 
 		if (($o['result']['link_precision'] ?? '') !== '') {
 			$result .= ', '._s('%1$s level', $o['result']['link_precision']);

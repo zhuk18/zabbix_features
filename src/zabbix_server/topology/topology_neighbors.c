@@ -1030,6 +1030,12 @@ static void	nb_candidate_row(zbx_jv_t *c, const zbx_jv_t *row)
 }
 
 /* the tail of a candidate that has no far port work: level port, no reason, no remote port, empty hint */
+/* task 214: a row with the claim of an earlier row of the rule (the same local port and remote key) has a result of its own: `duplicate_claim`, with the row that holds the claim */
+static void	nb_candidate_duplicate(zbx_jv_t *c, zbx_int64_t claim_row_id)
+{
+	zbx_jv_set(c, "claim_row_id", 0 != claim_row_id ? zbx_jv_int(claim_row_id) : zbx_jv_null());
+}
+
 static void	nb_candidate_tail_plain(zbx_jv_t *c, const char *pre_outcome, const char *unresolved_reason)
 {
 	zbx_jv_set(c, "pre_outcome", zbx_jv_str(pre_outcome));
@@ -1257,10 +1263,17 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 						if (zbx_jv_has(unresolved_seen, unresolved_key))
 						{
 							nb_summary_rule(run, "rows_duplicate_claim", snapshot->itemid);
+							c = nb_candidate_head(hostid, snapshot->itemid, snapshot->clock,
+									nb_source(row), port_ref, 0, 0, remote_key,
+									nb_pick(row, nb_claim_keys));
+							nb_candidate_row(c, row);
+							nb_candidate_tail_plain(c, "duplicate_claim", NULL);
+							nb_candidate_duplicate(c, zbx_jv_get_int(unresolved_seen, unresolved_key, 0));
+							zbx_jv_push(candidates, c);
 						}
 						else
 						{
-							zbx_jv_set(unresolved_seen, unresolved_key, zbx_jv_bool(1));
+							zbx_jv_set(unresolved_seen, unresolved_key, zbx_jv_int(zbx_jv_get_int(row, "_row", 0)));
 							c = nb_candidate_head(hostid, snapshot->itemid, snapshot->clock,
 									nb_source(row), port_ref, 0, 0, remote_key,
 									nb_pick(row, nb_claim_keys));
@@ -1374,11 +1387,19 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		}
 		if (zbx_jv_has(claims_seen, claim_key))
 		{
+			zbx_jv_t	*c;
+
 			nb_summary_rule(run, "rows_duplicate_claim", item->itemid);
+			c = nb_candidate_head(hostid, item->itemid, item->clock, nb_source(row), item->port_ref, local_port_id, 0,
+					item->remote_key, nb_pick(row, nb_claim_keys));
+			nb_candidate_row(c, row);
+			nb_candidate_tail_plain(c, "duplicate_claim", NULL);
+			nb_candidate_duplicate(c, zbx_jv_get_int(claims_seen, claim_key, 0));
+			zbx_jv_push(candidates, c);
 			zbx_free(claim_key);
 			continue;
 		}
-		zbx_jv_set(claims_seen, claim_key, zbx_jv_bool(1));
+		zbx_jv_set(claims_seen, claim_key, zbx_jv_int(zbx_jv_get_int(row, "_row", 0)));
 
 		source = nb_source(row);
 

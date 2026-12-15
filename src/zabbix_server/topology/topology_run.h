@@ -145,7 +145,7 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
 		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
-		const char *far_port_reason, int precision_lower, zbx_uint64_t row_id);
+		const char *far_port_reason, int precision_lower, zbx_uint64_t row_id, zbx_uint64_t claim_row_id);
 /* IngestStore::promote: 1 = promoted (PHP true), 0 = not promoted (PHP false: already represented / target taken), -1 = SQL failed */
 int		zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid,
 		const char *matched_by);
