@@ -20,7 +20,7 @@
  * this API reads them with the result that the run wrote next to each (topo_observations) and sets the flag "disabled" (a disabled observation is ignored by the run).
  *
  * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"); `topologyobservation.get`, the list of the evidence of the run,
- * stays Admin and Super admin. The result shows the outcome, the precision and the reason; the Device and the link of the result only to a user who sees them in the topology.
+ * stays Admin and Super admin. The result shows the outcome, the precision and the reason; the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
  */
 class CTopologyObservationRow extends CApiService {
 
@@ -176,13 +176,11 @@ class CTopologyObservationRow extends CApiService {
 					$row['result'] = array_intersect_key($results[$id], array_flip($wanted));
 					$row['result'] = array_map(static fn($v) => $v === null ? '' : $v, $row['result']);
 
-					// the Device and the link are objects of the topology: a user who is not Super admin gets them only as far as the topology shows them to the user
-					if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
-						unset($row['result']['device_id'], $row['result']['edge_id']);
-					}
 				}
 			}
 			unset($row);
+
+			$this->hideInvisible($rows);
 		}
 
 		if ($options['output'] !== API_OUTPUT_EXTEND) {
@@ -190,6 +188,52 @@ class CTopologyObservationRow extends CApiService {
 		}
 
 		return $options['preservekeys'] ? $rows : array_values($rows);
+	}
+
+	/**
+	 * The Device and the link of a result are objects of the topology: the user gets the id of one only when the topology shows that object to the user (CTopologyVisibility, the
+	 * rules of the access spec §3: a Device that the user has evidence for; a link with both ends visible and, for a discovered one, confirmed by a readable reporter), else the field
+	 * is empty (task 214 part 4). The row itself and its outcome are read by anyone who can read the host of the rule. A Super admin sees everything.
+	 */
+	private function hideInvisible(array &$rows): void {
+		$device_ids = [];
+		$link_ids = [];
+
+		foreach ($rows as $row) {
+			$device = $row['result']['device_id'] ?? '';
+			$link = $row['result']['edge_id'] ?? '';
+
+			if ($device !== '' && $device !== '0') {
+				$device_ids[$device] = true;
+			}
+
+			if ($link !== '' && $link !== '0') {
+				$link_ids[$link] = true;
+			}
+		}
+
+		if (!$device_ids && !$link_ids) {
+			return;
+		}
+
+		$reader = new CTopologyReader(new CTopologyVisibility(self::$userData));
+		$visible_devices = $reader->visibleDevices($device_ids ? array_map('strval', array_keys($device_ids)) : []);
+		$visible_links = $link_ids ? $reader->linkObjects(array_map('strval', array_keys($link_ids)), null, null, null, false) : [];
+
+		foreach ($rows as &$row) {
+			if (!array_key_exists('result', $row) || !$row['result']) {
+				continue;
+			}
+
+			if (array_key_exists('device_id', $row['result']) && !array_key_exists($row['result']['device_id'], $visible_devices)) {
+				$row['result']['device_id'] = '';
+			}
+
+			if (array_key_exists('edge_id', $row['result']) && !array_key_exists($row['result']['edge_id'], $visible_links)) {
+				$row['result']['edge_id'] = '';
+			}
+		}
+		unset($row);
 	}
 
 	/**
@@ -208,7 +252,7 @@ class CTopologyObservationRow extends CApiService {
 			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
 		}
 
-		$db = $this->get(['output' => ['topo_lld_rowid', 'itemid', 'disabled'], 'topo_lld_rowids' => array_column($rows, 'topo_lld_rowid'), 'editable' => true, 'preservekeys' => true]);
+		$db = $this->get(['output' => ['topo_lld_rowid', 'itemid', 'name', 'disabled'], 'topo_lld_rowids' => array_column($rows, 'topo_lld_rowid'), 'editable' => true, 'preservekeys' => true]);
 
 		foreach ($rows as $i => $row) {
 			if (!array_key_exists($row['topo_lld_rowid'], $db)) {
@@ -217,12 +261,24 @@ class CTopologyObservationRow extends CApiService {
 		}
 
 		$itemids = [];
+		$audit_new = [];
+		$audit_old = [];
 
 		foreach ($rows as $row) {
-			if ((int) $db[$row['topo_lld_rowid']]['disabled'] !== (int) $row['disabled']) {
-				DB::update('topo_lld_row', ['values' => ['disabled' => (int) $row['disabled']], 'where' => ['topo_lld_rowid' => $row['topo_lld_rowid']]]);
-				$itemids[$db[$row['topo_lld_rowid']]['itemid']] = true;
+			$id = $row['topo_lld_rowid'];
+
+			if ((int) $db[$id]['disabled'] !== (int) $row['disabled']) {
+				DB::update('topo_lld_row', ['values' => ['disabled' => (int) $row['disabled']], 'where' => ['topo_lld_rowid' => $id]]);
+				$itemids[$db[$id]['itemid']] = true;
+
+				// the audit record of a change (task 214 part 5): the resource "Topology observation", the id and the name of the row, the old and the new value of `disabled`
+				$audit_old[$id] = ['topo_lld_rowid' => $id, 'name' => $db[$id]['name'], 'disabled' => (string) (int) $db[$id]['disabled']];
+				$audit_new[$id] = ['topo_lld_rowid' => $id, 'name' => $db[$id]['name'], 'disabled' => (string) (int) $row['disabled']];
 			}
+		}
+
+		if ($audit_new) {
+			self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_OBSERVATION, $audit_new, $audit_old);
 		}
 
 		// the header of the rules: a value of the same data must not hide the change from the manager (the mark of a run compares rows_hash); the next value of the rule writes it again
