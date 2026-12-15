@@ -54,6 +54,7 @@ class ResetBySteps(unittest.TestCase):
                     'CREATE TABLE items (itemid BIGINT PRIMARY KEY, hostid BIGINT, key_ VARCHAR(255))',
                     'CREATE TABLE item_preproc (item_preprocid BIGINT PRIMARY KEY, itemid BIGINT, type INT)',
                     'CREATE TABLE topo_lld_snapshot (itemid BIGINT PRIMARY KEY, clock INT)',
+                    'CREATE TABLE topo_lld_row (topo_lld_rowid BIGINT PRIMARY KEY AUTO_INCREMENT, itemid BIGINT NOT NULL)',
                     'CREATE TABLE topo_identity_keys (id INT)', 'CREATE TABLE topo_observations (id INT)', 'CREATE TABLE topo_edges (id INT)', 'CREATE TABLE topo_nodes (id INT)',
                     table_from_schema('topo_decision')):      # reset_topo deletes from it (task 129; task 182: the fixture lacked it)
             cur.execute(sql)
