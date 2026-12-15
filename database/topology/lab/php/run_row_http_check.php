@@ -177,7 +177,7 @@ cli();
 $status = $admin->json('topology.ingest.status');
 check(($status['reporters_new_data'] ?? null) === 0, 'after a run and no change: reporters_new_data = 0', $status['reporters_new_data'] ?? null);
 check(is_int($status['summary']['stats']['heartbeat_gap_max_seconds'] ?? null), 'the summary of the run has stats.heartbeat_gap_max_seconds', $status['summary']['stats'] ?? null);
-$item = $pdo->query("SELECT s.itemid, s.rows_hash FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid AND i.status = 0 AND i.topology_type = s.topology_type ORDER BY s.itemid LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$item = $pdo->query("SELECT s.itemid, s.rows_hash FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid AND i.status = 0 AND s.topology_type = (SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0) ORDER BY s.itemid LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 $pdo->prepare("UPDATE topo_lld_snapshot SET rows_hash = 'zz-changed' WHERE itemid = ?")->execute([$item['itemid']]);
 check(($admin->json('topology.ingest.status')['reporters_new_data'] ?? null) === 1, 'one rule\'s rows change: reporters_new_data = 1');
 check(str_contains($admin->request('zabbix.php?action=topology.view'), 'topology-run-line'), 'the page has the place of the note');

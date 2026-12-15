@@ -119,7 +119,7 @@ def main():
             else:
                 M.wipe(conn)
             deleted = {1: lambda: api.call('host.delete', [hosts[late]]),
-                       2: lambda: api.call('discoveryrule.delete', [sql("SELECT i.itemid FROM items i WHERE i.hostid = %s AND i.topology_type <> 0 ORDER BY i.itemid LIMIT 1" % hosts[other])]),
+                       2: lambda: api.call('discoveryrule.delete', [sql("SELECT i.itemid FROM items i WHERE i.hostid = %s AND exists (select 1 from topology_prototype tp where tp.itemid = i.itemid) ORDER BY i.itemid LIMIT 1" % hosts[other])]),
                        3: lambda: api.call('host.delete', [extra_host])}[case]
             if case == 3:
                 pass        # a warm run (the topology is there with the association), the delete in its pass B

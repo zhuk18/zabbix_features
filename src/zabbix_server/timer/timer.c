@@ -28,6 +28,7 @@
 #include "zbxnum.h"
 #include "zbxtime.h"
 #include "zbx_host_constants.h"
+#include "zbx_item_constants.h"
 
 /* addition data for event maintenance calculations to pair with zbx_event_suppress_query_t */
 typedef struct
@@ -730,6 +731,35 @@ static int	update_host_maintenances(void)
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: tells whether an enabled host has an enabled topology rule        *
+ *                                                                            *
+ * Return value: SUCCEED - there is one; FAIL - there is none                 *
+ *                                                                            *
+ * Comments: a discovery rule that has a topology prototype that is not       *
+ *           disabled (task 214: the Topology type of the rule is gone, the   *
+ *           kind is on the prototype). One query once a topology run period *
+ *           (task 173, model 6.1, D55).                                      *
+ *                                                                            *
+ ******************************************************************************/
+static int	timer_topology_rules_enabled(void)
+{
+	zbx_db_result_t	result;
+	int		ret = FAIL;
+
+	result = zbx_db_select("select 1 from topology_prototype tp join items i on i.itemid=tp.itemid"
+			" join hosts h on h.hostid=i.hostid where tp.discover=0 and i.status=%d and h.status=%d"
+			" and i.flags=%d", ITEM_STATUS_ACTIVE, HOST_STATUS_MONITORED, ZBX_FLAG_DISCOVERY_RULE);
+
+	if (NULL != zbx_db_fetch(result))
+		ret = SUCCEED;
+
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: periodically processes maintenance                                *
  *                                                                            *
  ******************************************************************************/
@@ -778,9 +808,9 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 			{
 				topology_request_time = (time_t)sec;
 
-				/* D55: no request while no enabled host has an enabled topology rule (the answer is */
-				/* the configuration cache: one pass over its items once a period, no database query) */
-				if (SUCCEED == zbx_dc_topology_rules_enabled())
+				/* D55: no request while no enabled host has an enabled topology rule (a rule with a   */
+				/* topology prototype, task 214: the kind is no more a field of the rule: one query once a period) */
+				if (SUCCEED == timer_topology_rules_enabled())
 					zbx_topology_run_request("timer");
 			}
 

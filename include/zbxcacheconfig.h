@@ -1202,7 +1202,6 @@ void	zbx_proxy_discovery_get(char **data);
 void	zbx_proxy_group_discovery_get(char **data);
 int	zbx_proxy_proxy_list_discovery_get(const zbx_vector_uint64_t *proxyids, char **data, char **error);
 
-int		zbx_dc_topology_rules_enabled(void);
 
 /* the copy of the topology run row that timer #1 keeps every 5 seconds (model 2.160 section 6.1, D60 item 2) */
 #define ZBX_DC_TOPO_RUN_UNKNOWN		0	/* not read yet */

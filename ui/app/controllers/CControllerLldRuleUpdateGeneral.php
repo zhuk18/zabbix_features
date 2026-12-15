@@ -350,7 +350,6 @@ abstract class CControllerLldRuleUpdateGeneral extends CController {
 				]],
 				'when' => ['enabled_lifetime_type', 'in' => [ZBX_LLD_DISABLE_AFTER]]
 			],
-			'topology_type' => ['db items.topology_type', 'in' => CTopologyType::getTypes()],
 			'allow_traps' => ['db items.allow_traps', 'in' => [HTTPCHECK_ALLOW_TRAPS_OFF, HTTPCHECK_ALLOW_TRAPS_ON],
 				'when' => ['type', 'in' => [ITEM_TYPE_HTTPAGENT]]
 			],

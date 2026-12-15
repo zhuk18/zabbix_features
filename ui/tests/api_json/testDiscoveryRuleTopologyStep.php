@@ -87,15 +87,16 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 	/**
 	 * @dataProvider getSources
 	 */
-	public function testDiscoveryRuleTopologyStep_CreateForEverySource(string $source, int $topology_type): void {
+	public function testDiscoveryRuleTopologyStep_CreateForEverySource(string $source, int $kind): void {
 		$itemid = $this->call('discoveryrule.create', [
 			'hostid' => self::$ids['templateid'],
 			'name' => 'Rule '.$source,
 			'key_' => 'topo.step.'.$source,
 			'type' => ITEM_TYPE_TRAPPER,
-			'topology_type' => $topology_type,
 			'preprocessing' => self::step($source."\nempty\n20")
 		])['result']['itemids'][0];
+		// task 214: the kind of a rule is its topology prototype
+		$this->call('topologyprototype.create', [['itemid' => $itemid, 'kind' => $kind]]);
 
 		$this->assertSame($source."\nempty\n20", $this->getParams($itemid));
 	}
@@ -195,7 +196,6 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'name' => 'Rule prototype {#N}',
 			'key_' => 'topo.step.ruleproto[{#N}]',
 			'type' => ITEM_TYPE_TRAPPER,
-			'topology_type' => ZBX_TOPOLOGY_TYPE_NEIGHBORS,
 			'preprocessing' => self::step("lldp\nempty\n20")
 		])['result']['itemids'][0];
 
@@ -233,9 +233,9 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'name' => 'To update',
 			'key_' => 'topo.step.update',
 			'type' => ITEM_TYPE_TRAPPER,
-			'topology_type' => ZBX_TOPOLOGY_TYPE_PORTS,
 			'preprocessing' => self::step("ports\nempty\n20")
 		])['result']['itemids'][0];
+		$this->call('topologyprototype.create', [['itemid' => $itemid, 'kind' => ZBX_TOPOLOGY_TYPE_PORTS]]);
 
 		$this->call('discoveryrule.update', [
 			'itemid' => $itemid,
@@ -299,11 +299,15 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			$result = [];
 
 			foreach ($this->call('discoveryrule.get', [
-				'output' => ['key_', 'topology_type'],
+				'output' => ['itemid', 'key_'],
 				'hostids' => $templateid,
 				'selectPreprocessing' => ['type', 'params']
 			])['result'] as $rule) {
-				$result[$rule['key_']] = [$rule['topology_type'], $rule['preprocessing']];
+				$kinds = array_column($this->call('topologyprototype.get', [
+					'output' => ['itemid', 'kind'],
+					'discoveryids' => $rule['itemid']
+				])['result'], 'kind');
+				$result[$rule['key_']] = [$kinds ? $kinds[0] : '0', $rule['preprocessing']];
 			}
 
 			ksort($result);

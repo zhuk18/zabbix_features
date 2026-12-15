@@ -61,7 +61,7 @@ $rules = [
 
 $yaml = <<<YAML
 zabbix_export:
-  version: '8.0'
+  version: '8.2'
   template_groups:
     - uuid: {$uuid('group')}
       name: 'Templates/Network devices'
@@ -72,7 +72,7 @@ zabbix_export:
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). Two SNMP
         walk[] master items feed six dependent discovery rules, one per data set; each rule has one preprocessing
-        step "SNMP walk to topology rows" that turns the walk into the rows of its topology type. The master items
+        step "SNMP walk to topology rows" and one topology prototype (kind Device, Ports or Neighbors) that maps the rows to the evidence of that kind. The master items
         store no history and have no discard steps: every value is a confirmation that the links are alive.
 
         The rules for LLDP, CDP, learned MACs and LAG return an empty result when the device does not have that MIB,
@@ -124,10 +124,17 @@ foreach ($rules as $rule) {
 	$yaml .= "          name: '{$rule['name']}'\n";
 	$yaml .= "          type: DEPENDENT\n";
 	$yaml .= "          key: {$rule['key']}\n";
-	$yaml .= "          topology_type: {$rule['topology_type']}\n";
 	$yaml .= "          lifetime_type: DELETE_NEVER\n";
 	$yaml .= "          enabled_lifetime_type: DISABLE_NEVER\n";
 	$yaml .= "          description: '{$rule['description']}'\n";
+	// task 214: the kind of a rule is a topology prototype (no field is mapped: the contract macros of the step are used as they are);
+	// the source of a Neighbors prototype follows the step
+	$yaml .= "          topology_prototypes:\n            - kind: {$rule['topology_type']}\n";
+
+	if ($rule['topology_type'] === 'NEIGHBORS') {
+		$yaml .= "              source: ".strtoupper($rule['source'])."\n";
+	}
+
 	$yaml .= "          master_item:\n            key: {$rule['master']}\n";
 	$yaml .= "          preprocessing:\n";
 	$yaml .= "            - type: SNMP_WALK_TO_TOPOLOGY\n";

@@ -59,7 +59,7 @@ type ReporterKey string
 
 // LoadReporters reads the usable snapshots (§6.2): the reporters in the order of the statement.
 func (r *Run) LoadReporters() (map[ReporterKey]*Reporter, []ReporterKey) {
-	rows := r.query("SELECT s.itemid,s.hostid,s.unit,s.topology_type,s.clock,s.rows_hash,s.rows_json,i.topology_type AS rule_topology_type,i.type AS rule_type,"+
+	rows := r.query("SELECT s.itemid,s.hostid,s.unit,s.topology_type,s.clock,s.rows_hash,s.rows_json,COALESCE((SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0),0) AS rule_kind,i.type AS rule_type,"+
 		"i.status AS rule_status,h.status AS host_status,h.host,h.name AS host_name"+
 		" FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid JOIN hosts h ON h.hostid=s.hostid ORDER BY s.hostid,s.unit,s.topology_type,s.itemid", 13)
 	reporters := map[ReporterKey]*Reporter{}

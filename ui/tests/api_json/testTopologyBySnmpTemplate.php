@@ -158,7 +158,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	 */
 	public function testTopologyBySnmpTemplate_Rules(): void {
 		$rules = $this->call('discoveryrule.get', [
-			'output' => ['key_', 'type', 'topology_type', 'master_itemid', 'lifetime_type', 'enabled_lifetime_type'],
+			'output' => ['itemid', 'key_', 'type', 'master_itemid', 'lifetime_type', 'enabled_lifetime_type'],
 			'hostids' => self::$ids['templateid'],
 			'selectPreprocessing' => ['type', 'params', 'error_handler'],
 			'selectLLDMacroPaths' => ['lld_macro', 'path'],
@@ -174,9 +174,12 @@ class testTopologyBySnmpTemplate extends CAPITest {
 
 		foreach ($rules as $rule) {
 			[$topology_type, $master, $params] = self::RULES[$rule['key_']];
+			// task 214: the kind of a rule is its topology prototype
+			$prototypes = $this->call('topologyprototype.get', ['output' => ['kind'], 'discoveryids' => $rule['itemid']])['result'];
 
 			$this->assertEquals(ITEM_TYPE_DEPENDENT, $rule['type'], $rule['key_']);
-			$this->assertEquals($topology_type, $rule['topology_type'], $rule['key_'].' topology type');
+			$this->assertCount(1, $prototypes, $rule['key_']);
+			$this->assertEquals($topology_type, $prototypes[0]['kind'], $rule['key_'].' kind of the topology prototype');
 			$this->assertSame($master, $masters[$rule['master_itemid']], $rule['key_'].' master');
 
 			// exactly one step: the native one, with no custom on-fail, no JS and no LLD macro paths

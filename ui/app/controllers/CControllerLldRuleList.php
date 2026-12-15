@@ -122,7 +122,7 @@ class CControllerLldRuleList extends CController {
 	protected function getDiscoveries(array $filter): array {
 		$options = [
 			'output' => ['itemid', 'type', 'name', 'key_', 'delay', 'status', 'templateid', 'flags', 'master_itemid',
-				'state', 'error', 'topology_type'
+				'state', 'error'
 			],
 			'selectHosts' => ['hostid', 'name', 'status'],
 			'selectItems' => API_OUTPUT_COUNT,
@@ -218,15 +218,19 @@ class CControllerLldRuleList extends CController {
 
 		// task 210: the number of topology prototypes of each rule (the column "Topology prototypes")
 		$tp_counts = [];
+		$tp_kinds = [];
 
 		if ($discoveries) {
-			foreach (API::TopologyPrototype()->get(['output' => ['itemid'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
+			foreach (API::TopologyPrototype()->get(['output' => ['itemid', 'kind'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
 				$tp_counts[$tp['itemid']] = ($tp_counts[$tp['itemid']] ?? 0) + 1;
+				$tp_kinds[$tp['itemid']][] = CTopologyType::getLabel((int) $tp['kind']);
 			}
 		}
 
 		foreach ($discoveries as &$discovery) {
 			$discovery['topologyPrototypes'] = $tp_counts[$discovery['itemid']] ?? 0;
+			// task 214: the kind is on the topology prototype only
+			$discovery['topologyKinds'] = implode(', ', $tp_kinds[$discovery['itemid']] ?? []);
 		}
 		unset($discovery);
 

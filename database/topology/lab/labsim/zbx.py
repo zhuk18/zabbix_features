@@ -71,15 +71,15 @@ def stale_hosts(existing, stand, scenario, adopt=()):
 
 
 def _check_interface_rule(api, templateid, name):
-    """The interface discovery rule of the template (`net.if.discovery`) has no topology type (FR-B D-49, model §3.2, lab 2.31 §7): the view finds the items of a port from the items of the
-    host, so the interface rule is not a PORTS rule and a host that links it is no reporter because of it. The tool never sets a type on it. A template with no such rule, or one with
-    a topology type (an old import), is an error."""
-    rules = api.call('discoveryrule.get', {'hostids': [templateid], 'output': ['itemid', 'key_', 'topology_type'],
+    """The interface discovery rule of the template (`net.if.discovery`) has no topology prototype (FR-B D-49, model §3.2, lab 2.31 §7; task 214: the kind of a rule is its topology prototype): the view
+    finds the items of a port from the items of the host, so the interface rule is not a PORTS rule and a host that links it is no reporter because of it. The tool never makes a prototype on it. A template
+    with no such rule, or one with a topology prototype on it, is an error."""
+    rules = api.call('discoveryrule.get', {'hostids': [templateid], 'output': ['itemid', 'key_'],
                                            'filter': {'key_': 'net.if.discovery'}})
     if not rules:
         raise LabError('template %r has no interface discovery rule (net.if.discovery)' % name)
-    if str(rules[0]['topology_type']) != '0':
-        raise LabError('the interface discovery rule of template %r has a topology type; the official interface templates have none (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
+    if api.call('topologyprototype.get', {'output': ['itemid'], 'discoveryids': [rules[0]['itemid']]}):
+        raise LabError('the interface discovery rule of template %r has a topology prototype; the official interface templates have none (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
 
 
 def monitor_params(w, proxies, groups):
@@ -305,13 +305,13 @@ def masters(api, hostnames):
     hosts = api.call('host.get', {'filter': {'host': list(hostnames)}, 'output': ['hostid', 'host']})
     for h in hosts:
         items = api.call('item.get', {'hostids': h['hostid'], 'output': ['itemid', 'key_', 'state', 'error', 'status', 'lastclock']})
-        rules = api.call('discoveryrule.get', {'hostids': h['hostid'], 'output': ['itemid', 'key_', 'master_itemid', 'status', 'topology_type']})
+        rules = api.call('discoveryrule.get', {'hostids': h['hostid'], 'output': ['itemid', 'key_', 'master_itemid', 'status']})
         core = next((i for i in items if i['key_'] == 'topology.walk.core'), None)
         fdb = next((i for i in items if i['key_'] == 'topology.walk.fdb'), None)
         # "Topology by push": the trapper discovery rules (topology.push.ports, topology.push.lldp, ...), by key
         push = {i['key_']: i['itemid'] for i in rules if i['key_'].startswith(PUSH_RULE_PREFIX)}
         info = {i['itemid']: {'key': i['key_'], 'status': i['status']} for i in rules}
-        # the standard interface discovery rule (no topology type, 2.31): it makes the items of the ports; "check now" runs the rule itself
+        # the standard interface discovery rule (no topology prototype, 2.31): it makes the items of the ports; "check now" runs the rule itself
         ifdisc = next((i for i in rules if i['key_'] == 'net.if.discovery' and i['status'] == '0'), None)
         out[h['host']] = {'hostid': h['hostid'], 'core': core, 'fdb': fdb, 'push': push, 'rule_info': info,
                           'ifdisc': {'itemid': ifdisc['itemid']} if ifdisc else None,

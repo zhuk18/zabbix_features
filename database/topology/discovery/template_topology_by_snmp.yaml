@@ -1,5 +1,5 @@
 zabbix_export:
-  version: '8.0'
+  version: '8.2'
   template_groups:
     - uuid: c25cff1785c94fb9a09676d7a26d993f
       name: 'Templates/Network devices'
@@ -10,7 +10,7 @@ zabbix_export:
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). Two SNMP
         walk[] master items feed six dependent discovery rules, one per data set; each rule has one preprocessing
-        step "SNMP walk to topology rows" that turns the walk into the rows of its topology type. The master items
+        step "SNMP walk to topology rows" and one topology prototype (kind Device, Ports or Neighbors) that maps the rows to the evidence of that kind. The master items
         store no history and have no discard steps: every value is a confirmation that the links are alive.
 
         The rules for LLDP, CDP, learned MACs and LAG return an empty result when the device does not have that MIB,
@@ -52,10 +52,11 @@ zabbix_export:
           name: 'Topology device (own identity)'
           type: DEPENDENT
           key: topology.device
-          topology_type: DEVICE
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'The device itself: own chassis id, system name, CDP device ID and capabilities (LLDP-MIB local scalars, cdpGlobalDeviceId).'
+          topology_prototypes:
+            - kind: DEVICE
           master_item:
             key: topology.walk.core
           preprocessing:
@@ -68,10 +69,11 @@ zabbix_export:
           name: 'Topology ports'
           type: DEPENDENT
           key: topology.ports
-          topology_type: PORTS
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'One row per interface (IF-MIB ifTable / ifXTable).'
+          topology_prototypes:
+            - kind: PORTS
           master_item:
             key: topology.walk.core
           preprocessing:
@@ -84,10 +86,12 @@ zabbix_export:
           name: 'Topology neighbors (LLDP)'
           type: DEPENDENT
           key: topology.lldp
-          topology_type: NEIGHBORS
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'LLDP neighbors (LLDP-MIB lldpRemTable), joined to the local ifIndex.'
+          topology_prototypes:
+            - kind: NEIGHBORS
+              source: LLDP
           master_item:
             key: topology.walk.core
           preprocessing:
@@ -100,10 +104,12 @@ zabbix_export:
           name: 'Topology neighbors (CDP)'
           type: DEPENDENT
           key: topology.cdp
-          topology_type: NEIGHBORS
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'CDP neighbors (CISCO-CDP-MIB cdpCacheTable).'
+          topology_prototypes:
+            - kind: NEIGHBORS
+              source: CDP
           master_item:
             key: topology.walk.core
           preprocessing:

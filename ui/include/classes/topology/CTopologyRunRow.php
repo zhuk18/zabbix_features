@@ -10,10 +10,10 @@ require_once __DIR__.'/../../../../database/topology/topology_run.inc.php';
 class CTopologyRunRow {
 
 	/**
-	 * The topology type that a rule has for the run (task 210): its own Topology type or, when it is None, the kind of its topology prototype that is not
+	 * The kind that a rule has for the run (task 214: the Topology type of the rule is gone): the kind of its topology prototype that is not
 	 * switched off. SQL expression over the alias `i` of items; every query that joins a rule to its snapshot uses it.
 	 */
-	public const RULE_TYPE = 'COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0))';
+	public const RULE_TYPE = '(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)';
 
 	/** the lock this request holds, for the shutdown release */
 	private static ?string $held = null;

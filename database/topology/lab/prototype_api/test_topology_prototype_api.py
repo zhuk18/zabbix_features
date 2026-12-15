@@ -98,16 +98,12 @@ class TestApi(Base):
     def test_validation(self):
         h = self.host('val')
         r = self.rule(h, 'v.rule')
-        r2 = self.rule(h, 'v.rule2', topology_type=2)
         self.err('topologyprototype.create', [{'itemid': r, 'kind': 3}], 'kind')
         self.err('topologyprototype.create', [{'itemid': r, 'kind': 2, 'fields': [{'name': '{#NOPE}', 'value': 'x'}]}], 'contract')
         self.err('topologyprototype.create', [{'itemid': r, 'kind': 1, 'source': 1}], 'source')
-        self.err('topologyprototype.create', [{'itemid': r2, 'kind': 2}], 'Topology type')
         pid = self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2}])['topology_prototypeids'][0]
         self.err('topologyprototype.create', [{'itemid': r, 'kind': 1}], 'already')
-        self.err('discoveryrule.update', {'itemid': r, 'topology_type': 2}, 'topology')
         self.api.call('topologyprototype.delete', [pid])
-        self.api.call('discoveryrule.update', {'itemid': r, 'topology_type': 2})
 
     def test_audit(self):
         h = self.host('audit')
@@ -190,16 +186,27 @@ class TestExportImport(Base):
         self.assertEqual(self.protos(hostids=[t2])[0]['source'], '1')
 
     def test_template_file_has_prototypes(self):
-        path = os.path.join(HERE, '..', '..', 'discovery', 'template_topology_by_snmp_prototypes.yaml')
+        # task 214: the template of the repo is "Topology by SNMP" with prototypes; imported under a test name it has the four prototypes
+        path = os.path.join(HERE, '..', '..', 'discovery', 'template_topology_by_snmp.yaml')
         with open(path) as f:
             body = f.read()
+        self.assertNotIn('topology_type', body)
+        body = body.replace("template: 'Topology by SNMP'", "template: '" + PREFIX + "snmpfile'").replace("name: 'Topology by SNMP'", "name: '" + PREFIX + "snmpfile'")
         self.api.call('configuration.import', {'format': 'yaml', 'source': body, 'rules': dict(self.RULES, template_groups={'createMissing': True, 'updateExisting': False}, items={'createMissing': True, 'updateExisting': True, 'deleteMissing': False})})
-        t = self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': 'Topology by SNMP prototypes'}})[0]['templateid']
+        t = self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': PREFIX + 'snmpfile'}})[0]['templateid']
         kinds = sorted((p['discoveryRule']['key_'], p['kind'], p['source']) for p in
                        self.api.call('topologyprototype.get', {'output': 'extend', 'hostids': [t], 'selectDiscoveryRule': ['key_']}))
         self.assertEqual(kinds, [('topology.cdp', '2', '2'), ('topology.device', '5', '0'), ('topology.lldp', '2', '1'), ('topology.ports', '1', '0')])
-        for rule in self.api.call('discoveryrule.get', {'output': ['key_', 'topology_type'], 'hostids': [t]}):
-            self.assertEqual(rule['topology_type'], '0', rule['key_'])
+        self.api.call('template.delete', [t])
+
+    def test_no_topology_type_on_rules(self):
+        # task 214: the discovery rule has no Topology type; the API refuses the field and does not return it
+        h = self.host('notype')
+        r = self.rule(h, 'nt.rule')
+        rule = self.api.call('discoveryrule.get', {'output': 'extend', 'itemids': [r]})[0]
+        self.assertNotIn('topology_type', rule)
+        with self.assertRaises(Exception):
+            self.api.call('discoveryrule.update', {'itemid': r, 'topology_type': 2})
 
 
 class TestRights(Base):

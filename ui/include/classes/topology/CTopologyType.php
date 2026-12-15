@@ -124,12 +124,12 @@ class CTopologyType {
 	/**
 	 * Label of a topology type for display; a rule that still has a reserved type (data of an earlier build) is named.
 	 */
-	public static function getLabel(int $topology_type): string {
-		return self::getAllLabels()[$topology_type] ?? _('Unknown');
+	public static function getLabel(int $kind): string {
+		return self::getAllLabels()[$kind] ?? _('Unknown');
 	}
 
 	/**
-	 * The strings that the IMPORT accepts for `topology_type`, indexed by topology type value, NONE included: the types of release 1
+	 * The strings that the IMPORT accepts for `topology_type` of a discovery rule in an old export (the import converter makes a topology prototype of that kind, task 214), indexed by topology type value, NONE included: the types of release 1
 	 * (NONE, PORTS, NEIGHBORS, DEVICE). LEARNED_MACS and LAG are refused as an unknown value (LLD spec 2.29 §2.5). The export must not use
 	 * this list: see getExportAllStrings().
 	 */
@@ -138,7 +138,7 @@ class CTopologyType {
 	}
 
 	/**
-	 * The strings that the EXPORT writes for `topology_type`, indexed by topology type value, NONE included: all six values of model §5.1,
+	 * The strings of the topology types (the export of a rule writes topology prototypes since task 214, not a type), indexed by topology type value, NONE included: all six values of model §5.1,
 	 * the reserved LEARNED_MACS and LAG too, so that a stored value never makes the export fail (LLD spec 2.29 §2.5). The import must not
 	 * use this list: see getImportAcceptedStrings().
 	 */
@@ -159,17 +159,17 @@ class CTopologyType {
 	 *
 	 * @return array|null  ['required' => [], 'one_of' => [[]], 'optional' => [], 'numeric' => [], 'snmpindex_fallback' => bool]
 	 */
-	public static function getContract(int $topology_type): ?array {
-		if (!array_key_exists($topology_type, self::TYPES)) {
+	public static function getContract(int $kind): ?array {
+		if (!array_key_exists($kind, self::TYPES)) {
 			return null;
 		}
 
 		return [
-			'required' => self::TYPES[$topology_type]['required'],
-			'one_of' => self::TYPES[$topology_type]['one_of'],
-			'optional' => self::TYPES[$topology_type]['optional'],
-			'numeric' => self::TYPES[$topology_type]['numeric'],
-			'snmpindex_fallback' => in_array($topology_type, self::SNMPINDEX_FALLBACK)
+			'required' => self::TYPES[$kind]['required'],
+			'one_of' => self::TYPES[$kind]['one_of'],
+			'optional' => self::TYPES[$kind]['optional'],
+			'numeric' => self::TYPES[$kind]['numeric'],
+			'snmpindex_fallback' => in_array($kind, self::SNMPINDEX_FALLBACK)
 		];
 	}
 
@@ -234,15 +234,15 @@ class CTopologyType {
 	/**
 	 * Check LLD rows against the contract of a topology type.
 	 *
-	 * @param int   $topology_type
+	 * @param int   $kind
 	 * @param array $rows          Decoded LLD rows.
 	 * @param array $path_macros   Macros defined on the rule's LLD macros tab; treated as available, not evaluated.
 	 *
 	 * @return array  ['rows' => int, 'passed' => int, 'failed' => int, 'snmpindex_fallback_rows' => int,
 	 *                 'path_macros' => [], 'failures' => [<requirement> => [<row index>, ...]]]
 	 */
-	public static function checkRows(int $topology_type, array $rows, array $path_macros): array {
-		$contract = self::getContract($topology_type);
+	public static function checkRows(int $kind, array $rows, array $path_macros): array {
+		$contract = self::getContract($kind);
 
 		$result = [
 			'rows' => count($rows),
@@ -322,7 +322,7 @@ class CTopologyType {
 		}
 
 		// DEVICE (LLD spec 2.19 §3.5): one device has one identity; more than one valid row gives an empty snapshot, as the server does (lld_topology.c)
-		if ($topology_type === ZBX_TOPOLOGY_TYPE_DEVICE && $result['passed'] > 1) {
+		if ($kind === ZBX_TOPOLOGY_TYPE_DEVICE && $result['passed'] > 1) {
 			$result['failed'] += $result['passed'];
 			$result['failures']['one row expected, '.$result['passed'].' valid rows'] = $valid_indexes;
 			$result['passed'] = 0;

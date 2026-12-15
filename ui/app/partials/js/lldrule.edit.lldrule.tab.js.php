@@ -156,8 +156,7 @@ var LldRuleEditLldRuleTab = class {
 		new CViewSwitcher('type', 'change', this.#field_switches.for_type);
 
 		const input_selectors = ['[name="authtype"]', '[name="custom_timeout"]', '[name="lifetime_type"]',
-			'[name="enabled_lifetime_type"]', '[name="key"]', '[name="request_method"]', '[name="evaltype"]',
-			'[name="topology_type"]'
+			'[name="enabled_lifetime_type"]', '[name="key"]', '[name="request_method"]', '[name="evaltype"]'
 		];
 		const inputs = this.#container.querySelectorAll(input_selectors.join(','));
 
@@ -274,15 +273,6 @@ var LldRuleEditLldRuleTab = class {
 			[ipmi_sensor_required ? 'setAttribute' : 'removeAttribute']('aria-required', 'true');
 		this.#container.querySelector('label[for="ipmi_sensor"]').classList
 			.toggle('<?= ZBX_STYLE_FIELD_LABEL_ASTERISK ?>', ipmi_sensor_required);
-
-		const topology_type = this.#container.querySelector('[name="topology_type"]').value;
-
-		this.#container.querySelectorAll('.js-topology-type-hint').forEach(hint =>
-			hint.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', hint.dataset.topologyType != topology_type)
-		);
-		this.#container.querySelectorAll('.js-topology-type-note').forEach(note =>
-			note.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', topology_type == <?= ZBX_TOPOLOGY_TYPE_NONE ?>)
-		);
 
 		const lifetime_type = this.#container.querySelector('[name="lifetime_type"]:checked').value;
 		const enabled_lifetime_type = this.#container.querySelector('[name="enabled_lifetime_type"]:checked').value;

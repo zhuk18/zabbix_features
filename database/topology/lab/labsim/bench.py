@@ -24,7 +24,7 @@ from .model import HERE, LabError
 STAND = 'bench'
 GROUP = 'lab-bench'
 SENDER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender'))
-RULES = {      # kind -> (key, topology_type: 5 DEVICE, 1 PORTS, 2 NEIGHBORS)
+RULES = {      # kind -> (key, kind of the topology prototype: 5 DEVICE, 1 PORTS, 2 NEIGHBORS)
     'device': ('topology.bench.device', 5),
     'ports': ('topology.bench.ports', 1),
     'lldp': ('topology.bench.lldp', 2),
@@ -212,13 +212,16 @@ def provision(api, cfg, net, log=print):
                                 for r in batch])
         log('hosts: %d of %d' % (min(i + 100, len(todo)), len(todo)))
     ids = {h['host']: h['hostid'] for h in api.call('host.get', {'filter': {'host': hosts_of(net)}, 'output': ['hostid', 'host']})}
-    rules = [{'hostid': ids[r['host']], 'name': 'Bench ' + kind, 'key_': key, 'type': 2, 'topology_type': ttype}
+    rules = [{'hostid': ids[r['host']], 'name': 'Bench ' + kind, 'key_': key, 'type': 2, '_kind': ttype}
              for r in net['reporters'] for kind, (key, ttype) in RULES.items()
              if r['host'] in {h for h in ids} and (kind != 'cdp' or r['cdp'])]
     existing = {(x['hostid'], x['key_']) for x in api.call('discoveryrule.get', {'hostids': list(ids.values()), 'output': ['hostid', 'key_']})}
     rules = [x for x in rules if (x['hostid'], x['key_']) not in existing]
     for i in range(0, len(rules), 500):
-        api.call('discoveryrule.create', rules[i:i + 500])
+        batch = rules[i:i + 500]
+        made = api.call('discoveryrule.create', [{k: v for k, v in x.items() if k != '_kind'} for x in batch])['itemids']
+        # task 214: the kind of a rule is its topology prototype
+        api.call('topologyprototype.create', [{'itemid': itemid, 'kind': x['_kind']} for itemid, x in zip(made, batch)])
         log('rules: %d of %d' % (min(i + 500, len(rules)), len(rules)))
     return ids
 
@@ -329,11 +332,18 @@ def run(settings, api, conn, cfg, steps=(0, 1, 2), log=print, remove_after=False
         rows = net['rows_at'](0 if step < 2 else 2)
         clock = int(time.time())
         sent = send(rows, clock, log)
-        wait_snapshots(conn, sent, clock, log)
+        # task 214: a CDP list of a reporter that has no CDP rule (rules are made for the reporters with CDP at step 0) has no snapshot to wait for
+        with_rule = {x['host'] for x in net['reporters'] if x['cdp']}
+        expected = sum(1 for h, kinds in rows.items() for k, lst in kinds.items() if not (k == 'cdp' and (not lst or h not in with_rule)))
+        wait_snapshots(conn, expected, clock, log)
         r = one_run(settings, step)
         r['clock'] = clock
         if os.environ.get('BENCH_DUMP_DIR'):      # task 136: the duplicate candidates of the step (Device id, reason, other Device, value), to compare two builds of the code
             dump_candidates(conn, os.path.join(os.environ['BENCH_DUMP_DIR'], 'candidates-step%s.json' % step))
+        if os.environ.get('BENCH_FP_DIR'):        # task 214: the stored topology of the step by natural keys (topo_equal.py), to compare two builds of the code
+            import topo_equal
+            with open(os.path.join(os.environ['BENCH_FP_DIR'], 'b1-step%s.json' % step), 'w') as fp:
+                json.dump(topo_equal.fingerprint(conn), fp)
         report['steps'].append(r)
         log('step %s: %s s (%s), %s' % (step, r['wall_seconds'], (r.get('stats') or {}).get('seconds'), r['summary']))
     report['seconds'] = round(time.time() - t0, 1)

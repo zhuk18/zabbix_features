@@ -90,7 +90,7 @@ class CTopologyRulePrototype extends CApiService {
 			'output' =>					['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'countOutput' =>			['type' => API_FLAG, 'default' => false],
 			'selectFields' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_ALLOW_COUNT, 'in' => 'name,value', 'default' => null],
-			'selectDiscoveryRule' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid,topology_type', 'default' => null],
+			'selectDiscoveryRule' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid', 'default' => null],
 			// sort and limit
 			'sortfield' =>				['type' => API_STRINGS_UTF8, 'flags' => API_NORMALIZE, 'in' => implode(',', $this->sortColumns), 'uniq' => true, 'default' => []],
 			'sortorder' =>				['type' => API_SORTORDER, 'default' => []],
@@ -301,14 +301,14 @@ class CTopologyRulePrototype extends CApiService {
 	}
 
 	/**
-	 * The discovery rules: exist, can be edited, are discovery rules (not discovered, not rule prototypes in step a), have no Topology
-	 * type and no topology prototype.
+	 * The discovery rules: exist, can be edited, are discovery rules (not discovered, not rule prototypes in step a), have no topology
+	 * prototype yet (the kind lives on the prototype only, task 214).
 	 */
 	private static function checkRules(array $topology_prototypes, array $db_topology_prototypes = []): void {
 		$itemids = array_unique(array_column($topology_prototypes, 'itemid'));
 
 		$rules = API::DiscoveryRule()->get([
-			'output' => ['itemid', 'name', 'topology_type', 'flags', 'hostid'],
+			'output' => ['itemid', 'name', 'flags', 'hostid'],
 			'itemids' => $itemids,
 			'editable' => true,
 			'preservekeys' => true
@@ -329,12 +329,6 @@ class CTopologyRulePrototype extends CApiService {
 			if ($rule['flags'] != ZBX_FLAG_DISCOVERY_RULE) {
 				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
 					_('a topology prototype can be made on a discovery rule only')
-				));
-			}
-
-			if ($rule['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE) {
-				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
-					_s('discovery rule "%1$s" has a Topology type: set it to "None" first', $rule['name'])
 				));
 			}
 

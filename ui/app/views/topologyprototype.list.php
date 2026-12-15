@@ -96,18 +96,13 @@ $page = (new CHtmlPage())
 	->setTitle(_('Topology prototypes'))
 	->setNavigation(getHostNavigation('discoveries', $rule['hostid'], $rule['itemid']));
 
-if ($rule['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE) {
-	$page->addItem(makeMessageBox(ZBX_STYLE_MSG_WARNING, [[
-		'message' => _s('The discovery rule has the Topology type "%1$s": a topology prototype can be made only when the type is "None".',
-			CTopologyType::getLabel((int) $rule['topology_type'])
-		)
-	]]));
-}
-
 if ($data['can_create']) {
-	$page->setControls((new CTag('nav', true, (new CList())->addItem(new CRedirectButton(_('Create topology prototype'), $edit_url))))
-		->setAttribute('aria-label', _('Content controls'))
-	);
+	// task 214: the kind is chosen here and cannot be changed later (a different kind is a different prototype)
+	$page->setControls((new CTag('nav', true, (new CList())
+		->addItem(new CRedirectButton(_('Create device prototype'), (clone $edit_url)->setArgument('kind', ZBX_TOPOLOGY_TYPE_DEVICE)))
+		->addItem(new CRedirectButton(_('Create port prototype'), (clone $edit_url)->setArgument('kind', ZBX_TOPOLOGY_TYPE_PORTS)))
+		->addItem(new CRedirectButton(_('Create neighbor prototype'), (clone $edit_url)->setArgument('kind', ZBX_TOPOLOGY_TYPE_NEIGHBORS)))
+	))->setAttribute('aria-label', _('Content controls')));
 }
 
 $page->addItem($form)->show();

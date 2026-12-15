@@ -49,12 +49,14 @@ class CTopologyRows {
 	}
 
 	/**
-	 * A rule whose type or topology prototype changed (model §5.5 rule 6): its header and its rows go. The rows have no foreign key to the header, so both are deleted here.
+	 * A rule whose topology prototype (its kind, source or mapping) changed or was deleted (model §5.5 rule 6): its header and its rows go. The rows have no foreign key to the header, so both are deleted here.
 	 */
 	public static function drop(array $itemids): void {
 		if ($itemids) {
 			DB::delete('topo_lld_row', ['itemid' => $itemids]);
 			DB::delete('topo_lld_snapshot', ['itemid' => $itemids]);
+			// model 2.146 §6.1 (D44): a snapshot deleted by a change of the kind (§5.5 rule 6) asks for a run, with the reason `data`, as the server does when it writes one
+			CTopologyRunRow::requestData();
 		}
 	}
 }

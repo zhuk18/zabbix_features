@@ -34,29 +34,10 @@ if ($p['topology_prototypeid']) {
 	$form->addItem((new CVar('topology_prototypeid', $p['topology_prototypeid']))->removeId());
 }
 
-$kind_url = (new CUrl('zabbix.php'))
-	->setArgument('action', 'topologyprototype.edit')
-	->setArgument('context', $data['context'])
-	->setArgument('parent_discoveryid', $data['parent_discoveryid']);
-
-if ($p['topology_prototypeid']) {
-	$kind_url->setArgument('topology_prototypeid', $p['topology_prototypeid']);
-}
-
-$kind = (new CSelect('kind'))
-	->setValue($p['kind'])
-	->setId('kind')
-	->setDisabled($locked)
-	->addOptions(CSelect::createOptionsFromArray([
-		ZBX_TOPOLOGY_TYPE_NEIGHBORS => CTopologyType::getLabel(ZBX_TOPOLOGY_TYPE_NEIGHBORS),
-		ZBX_TOPOLOGY_TYPE_PORTS => CTopologyType::getLabel(ZBX_TOPOLOGY_TYPE_PORTS),
-		ZBX_TOPOLOGY_TYPE_DEVICE => CTopologyType::getLabel(ZBX_TOPOLOGY_TYPE_DEVICE)
-	]))
-	->setAttribute('onchange', "window.location.href = '".$kind_url->getUrl()."&kind=' + this.value;");
-
 $list = (new CFormList())
 	->addRow(_('Discovery rule'), $rule['name'])
-	->addRow(new CLabel(_('Kind'), 'kind'), $kind);
+	// task 214: the kind is chosen on creating and read-only after (a different kind is a different prototype)
+	->addRow(_('Kind'), [CTopologyType::getLabel((int) $p['kind']), (new CVar('kind', $p['kind']))->removeId()]);
 
 if ($p['kind'] == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
 	$list
@@ -125,13 +106,5 @@ $tab->setFooter(makeFormFooter(new CSubmitButton($p['topology_prototypeid'] ? _(
 $page = (new CHtmlPage())
 	->setTitle($p['topology_prototypeid'] ? _('Topology prototype') : _('New topology prototype'))
 	->setNavigation(getHostNavigation('discoveries', $rule['hostid'], $rule['itemid']));
-
-if ($data['blocked']) {
-	$page->addItem(makeMessageBox(ZBX_STYLE_MSG_WARNING, [[
-		'message' => _s('The discovery rule has the Topology type "%1$s": set it to "None" before saving a topology prototype.',
-			CTopologyType::getLabel((int) $rule['topology_type'])
-		)
-	]]));
-}
 
 $page->addItem($form->addItem($tab))->show();

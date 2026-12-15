@@ -199,7 +199,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 	result = zbx_dbconn_select(db, "select count(*) from topo_lld_snapshot s join items i on i.itemid=s.itemid"
 			" join hosts h on h.hostid=s.hostid where i.status=0 and h.status=0"
 			" and "
-			"coalesce(nullif(i.topology_type,0),(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0))<>s.topology_type");
+			"(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)<>s.topology_type");
 	if (NULL == result)
 		goto out;
 	if (NULL != (row = zbx_db_fetch(result)))
@@ -214,7 +214,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			"h.host,h.name,r.topo_lld_rowid,r.if_index from topo_lld_snapshot s join items i on i.itemid=s.itemid"
 			" join hosts h on h.hostid=s.hostid left join topo_lld_row r on r.itemid=s.itemid and r.status=0 and r.disabled=0"
 			" where i.status=0 and h.status=0"
-			" and coalesce(nullif(i.topology_type,0),(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0))=s.topology_type order by s.hostid,s.unit,s.topology_type,s.itemid,r.topo_lld_rowid");
+			" and (select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)=s.topology_type order by s.hostid,s.unit,s.topology_type,s.itemid,r.topo_lld_rowid");
 	if (NULL == result)
 		goto out;
 	{

@@ -992,10 +992,7 @@ $formgrid->addItem([
 
 $lld_lifetime_help_icons = makeHelpIcon(_('The value should be greater than LLD rule update interval.'));
 
-$topology_type_rows = makeTopologyTypeFormRows((int) $lldrule['topology_type'], $readonly);
-
 $formgrid
-	->addItem($topology_type_rows['type'])
 	->addItem([
 		(new CLabel([_('Delete lost resources'), $lld_lifetime_help_icons], 'lifetime'))->setAsteriskMark(),
 		new CFormField([
@@ -1028,7 +1025,6 @@ $formgrid
 				->setAriaRequired()
 		]))->addClass('js-item-disable-resources')
 	])
-	->addItem($topology_type_rows['note'])
 	->addItem([
 		(new CLabel(_('Enable trapping'), 'allow_traps'))->setId('js-item-allow-traps-label'),
 		(new CFormField((new CCheckBox('allow_traps', HTTPCHECK_ALLOW_TRAPS_ON))

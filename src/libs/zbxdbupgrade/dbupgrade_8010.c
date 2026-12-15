@@ -15,6 +15,10 @@
 #include "dbupgrade.h"
 
 #include "zbxdb.h"
+#include "zbxcrypto.h"
+#include "zbxnum.h"
+#include "zbx_host_constants.h"
+#include "zbx_item_constants.h"
 
 /*
  * 8.2 development database patches
@@ -243,6 +247,106 @@ static int	DBpatch_8010019(void)
 	return DBadd_field("topology_prototype", &field);
 }
 
+/* task 214 part 1: the Topology type of a discovery rule goes; the kind lives on the topology prototype only (reviews/topology-configuration-options-2026-12-14.md 11.1). */
+/* Every discovery rule (flags 1) with a Topology type and no prototype gets one prototype of the same kind, the one that the implicit prototype was (no field mappings, */
+/* the source of a Neighbors row stays the {#SOURCE} macro, discovered). A rule that has both keeps its prototype. A template rule gets a uuid from its own uuid, so that the */
+/* same template converts to the same prototype in every database. The prototype of a rule that inherits is linked to the prototype of the parent rule. */
+static int	DBpatch_8010020(void)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_db_insert_t		db_insert;
+	int			ret = SUCCEED, both = 0, other_flags = 0, inserted = 0;
+
+	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER) || SUCCEED != zbx_db_field_exists("items", "topology_type"))
+		return SUCCEED;
+
+	result = zbx_db_select("select count(*) from items i where i.topology_type<>0 and i.flags<>1");
+
+	if (NULL != (row = zbx_db_fetch(result)))
+		other_flags = atoi(row[0]);
+
+	zbx_db_free_result(result);
+
+	if (0 != other_flags)
+	{
+		zabbix_log(LOG_LEVEL_WARNING, "%d discovery rule prototypes or discovered rules had a Topology type; "
+				"it is dropped (they have no topology prototype)", other_flags);
+	}
+
+	result = zbx_db_select("select count(*) from items i where i.topology_type<>0 and i.flags=1 and exists"
+			" (select null from topology_prototype tp where tp.itemid=i.itemid)");
+
+	if (NULL != (row = zbx_db_fetch(result)))
+		both = atoi(row[0]);
+
+	zbx_db_free_result(result);
+
+	if (0 != both)
+		zabbix_log(LOG_LEVEL_WARNING, "%d discovery rules have a Topology type and a topology prototype: the prototype is kept", both);
+
+	result = zbx_db_select("select i.itemid,i.topology_type,i.uuid,h.status from items i join hosts h on h.hostid=i.hostid"
+			" where i.topology_type<>0 and i.flags=1 and not exists"
+			" (select null from topology_prototype tp where tp.itemid=i.itemid) order by i.itemid");
+
+	zbx_db_insert_prepare(&db_insert, "topology_prototype", "topology_prototypeid", "itemid", "kind", "source",
+			"source_macro", "discover", "uuid", "name_template", "key_template", (char *)NULL);
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	itemid, id;
+		char		*uuid = NULL;
+
+		ZBX_STR2UINT64(itemid, row[0]);
+		id = zbx_db_get_maxid_num("topology_prototype", 1);
+
+		if (HOST_STATUS_TEMPLATE == atoi(row[3]))
+			uuid = zbx_gen_uuid4(row[2]);
+
+		zbx_db_insert_add_values(&db_insert, id, itemid, atoi(row[1]), 0, "", 0, NULL != uuid ? uuid : "", "", "");
+		inserted++;
+		zbx_free(uuid);
+	}
+
+	zbx_db_free_result(result);
+
+	if (0 != inserted)
+		ret = zbx_db_insert_execute(&db_insert);
+
+	zbx_db_insert_clean(&db_insert);
+
+	if (SUCCEED != ret)
+		return FAIL;
+
+	zabbix_log(LOG_LEVEL_WARNING, "%d discovery rules got a topology prototype of their Topology type", inserted);
+
+	/* the templateid of an inheriting prototype: the prototype of the parent rule */
+	result = zbx_db_select("select c.topology_prototypeid,p.topology_prototypeid from topology_prototype c"
+			" join items ci on ci.itemid=c.itemid join topology_prototype p on p.itemid=ci.templateid"
+			" where c.templateid is null");
+
+	while (SUCCEED == ret && NULL != (row = zbx_db_fetch(result)))
+	{
+		if (ZBX_DB_OK > zbx_db_execute("update topology_prototype set templateid=%s where topology_prototypeid=%s",
+				row[1], row[0]))
+		{
+			ret = FAIL;
+		}
+	}
+
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+static int	DBpatch_8010021(void)
+{
+	if (SUCCEED != zbx_db_field_exists("items", "topology_type"))
+		return SUCCEED;
+
+	return DBdrop_field("items", "topology_type");
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -269,6 +373,8 @@ DBPATCH_ADD(8010016, 0, 1)
 DBPATCH_ADD(8010017, 0, 1)
 DBPATCH_ADD(8010018, 0, 1)
 DBPATCH_ADD(8010019, 0, 1)
+DBPATCH_ADD(8010020, 0, 1)
+DBPATCH_ADD(8010021, 0, 1)
 
 DBPATCH_END()
 

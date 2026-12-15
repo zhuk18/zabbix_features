@@ -1828,7 +1828,22 @@ class CConfigurationImport {
 		if (!array_key_exists('parent_discovery_rule', $discovery_rule) && !empty($discovery_rule['topology_prototypes'])) {
 			$this->topology_prototypes[$host][$discovery_rule['key_']] = $discovery_rule['topology_prototypes'][0];
 		}
+		// task 214, the import converter: a file of an earlier version has `topology_type` on the rule and no topology prototype; the type
+		// becomes one topology prototype of that kind (no field mappings, the source of Neighbors stays the {#SOURCE} macro, discovered)
+		elseif (!array_key_exists('parent_discovery_rule', $discovery_rule) && array_key_exists('topology_type', $discovery_rule)
+				&& (int) $discovery_rule['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE) {
+			$this->topology_prototypes[$host][$discovery_rule['key_']] = [
+				'kind' => (int) $discovery_rule['topology_type'],
+				'source' => CTopologyRulePrototype::SOURCE_MACRO,
+				'source_macro' => '',
+				'name_template' => '',
+				'key_template' => '',
+				'discover' => CTopologyRulePrototype::DISCOVER,
+				'fields' => []
+			];
+		}
 
+		unset($discovery_rule['topology_type']);
 		unset($discovery_rule['topology_prototypes']);
 		unset($discovery_rule['item_prototypes'], $discovery_rule['trigger_prototypes'],
 			$discovery_rule['graph_prototypes'], $discovery_rule['host_prototypes'],

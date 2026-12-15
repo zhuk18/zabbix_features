@@ -162,7 +162,7 @@ zbx_lld_topo_proto_t;
 
 int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto);
 void	lld_topology_proto_clear(zbx_lld_topo_proto_t *proto);
-void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int topology_type,
+void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int kind,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
 		int server_time, char **info, const zbx_lld_topo_proto_t *proto, const zbx_lld_lifetime_t *lifetime);
 
@@ -278,7 +278,6 @@ typedef struct
 	int					lifetime_type;
 	int					enabled_lifetime_type;
 	int					evaltype;
-	int					topology_type;
 	int					item_flags;
 
 #define ZBX_LLD_ITEM_PROTOTYPE_MACRO_PATH_COLS_NUM	2
@@ -354,7 +353,6 @@ struct zbx_lld_item_full_s
 #define ZBX_FLAG_LLD_ITEM_UPDATE_TIME_SHIFT		__UINT64_C(0x0008000000000000)
 #define ZBX_FLAG_LLD_ITEM_UPDATE_LOOKBACK_LIMIT		__UINT64_C(0x0010000000000000)
 #define ZBX_FLAG_LLD_ITEM_UPDATE_GRANULARITY		__UINT64_C(0x0020000000000000)
-#define ZBX_FLAG_LLD_ITEM_UPDATE_TOPOLOGY_TYPE		__UINT64_C(0x0040000000000000)
 #define ZBX_FLAG_LLD_ITEM_UPDATE			(~ZBX_FLAG_LLD_ITEM_DISCOVERED)
 	zbx_uint64_t				flags;
 	char					*key_proto;
@@ -454,7 +452,6 @@ struct zbx_lld_item_full_s
 	int					lifetime_type_orig;
 	int					enabled_lifetime_type_orig;
 	int					evaltype_orig;
-	int					topology_type_orig;
 	int					item_flags;		/* discovery flag - lld rule/prototype */
 
 	zbx_sync_rowset_t			macro_paths;

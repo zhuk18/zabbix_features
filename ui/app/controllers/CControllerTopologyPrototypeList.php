@@ -46,7 +46,7 @@ class CControllerTopologyPrototypeList extends CController {
 		}
 
 		$parent = API::DiscoveryRule()->get([
-			'output' => ['itemid', 'name', 'hostid', 'flags', 'topology_type'],
+			'output' => ['itemid', 'name', 'hostid', 'flags'],
 			'itemids' => $this->getInput('parent_discoveryid'),
 			'editable' => true
 		]);
@@ -73,8 +73,7 @@ class CControllerTopologyPrototypeList extends CController {
 			'discovery_rule' => $this->parent_discovery,
 			'context' => $this->getInput('context'),
 			'topology_prototypes' => $prototypes,
-			'can_create' => !$prototypes && $this->parent_discovery['topology_type'] == ZBX_TOPOLOGY_TYPE_NONE
-				&& $this->parent_discovery['flags'] == ZBX_FLAG_DISCOVERY_RULE,
+			'can_create' => !$prototypes && $this->parent_discovery['flags'] == ZBX_FLAG_DISCOVERY_RULE,
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);

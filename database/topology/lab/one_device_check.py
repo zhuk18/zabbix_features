@@ -93,12 +93,13 @@ try:
     subprocess.run([os.path.join(HERE, '..', '..', '..', 'sbin', 'zabbix_server'), '-c', os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'],
                    capture_output=True)
     time.sleep(5)
-    rules = api.call('discoveryrule.get', {'output': ['itemid', 'key_', 'topology_type'], 'hostids': [hostid]})
+    rules = api.call('discoveryrule.get', {'output': ['itemid', 'key_'], 'hostids': [hostid]})
+    typed = {p['itemid'] for p in api.call('topologyprototype.get', {'output': ['itemid'], 'discoveryids': [r['itemid'] for r in rules]})} if rules else set()
     snmp_items = [i['itemid'] for i in api.call('item.get', {'output': ['itemid'], 'hostids': [hostid], 'filter': {'type': 20}})]
     end = time.time() + 240
     snaps = []
     while time.time() < end:
-        api.try_call('task.create', [{'type': 6, 'request': {'itemid': i}} for i in snmp_items + [r['itemid'] for r in rules if r['topology_type'] != '0']])
+        api.try_call('task.create', [{'type': 6, 'request': {'itemid': i}} for i in snmp_items + [r['itemid'] for r in rules if r['itemid'] in typed]])
         time.sleep(15)
         snaps = [s for s in api.call('topologysnapshot.get', {'hostids': [hostid]}) if s['clock'] != '0']
         if len(snaps) >= 3:

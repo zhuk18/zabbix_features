@@ -487,7 +487,7 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 					"ssl_cert_file,ssl_key_file,ssl_key_password,verify_peer,verify_host,"
 					"allow_traps,status,lifetime,lifetime_type,enabled_lifetime,"
 					"enabled_lifetime_type,evaltype,flags,discover,query,time_shift,lookback_limit,"
-					"granularity,topology_type"
+					"granularity"
 				" from items"
 				" where");
 
@@ -746,12 +746,6 @@ static void	lld_items_get(const zbx_vector_lld_item_prototype_ptr_t *item_protot
 			{
 				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_EVALTYPE;
 				item->evaltype_orig = atoi(row[48]);
-			}
-
-			if (atoi(row[55]) != item_prototype->topology_type)
-			{
-				item->flags |= ZBX_FLAG_LLD_ITEM_UPDATE_TOPOLOGY_TYPE;
-				item->topology_type_orig = atoi(row[55]);
 			}
 
 			item->item_flags = atoi(row[49]);
@@ -3185,7 +3179,7 @@ static void	lld_item_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 				item_prototype->allow_traps, item_prototype->lifetime, item_prototype->lifetime_type,
 				item_prototype->enabled_lifetime, item_prototype->enabled_lifetime_type,
 				item_prototype->evaltype, item_prototype->discover, item->query, item->time_shift,
-				item->lookback_limit, item->granularity, item_prototype->topology_type);
+				item->lookback_limit, item->granularity);
 
 		/* In the case of prototype item discovery find the discovered LLD rule id */
 		if (NULL != rule_index)
@@ -3666,13 +3660,6 @@ static void	lld_item_prepare_update(const zbx_lld_item_prototype_t *item_prototy
 				item->item_flags, item->enabled_lifetime_type_orig,
 				item_prototype->enabled_lifetime_type);
 	}
-	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_TOPOLOGY_TYPE))
-	{
-		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%stopology_type=%d", d, item_prototype->topology_type);
-		d = ",";
-		zbx_audit_item_update_json_update_topology_type(ZBX_AUDIT_LLD_CONTEXT, item->itemid,
-				item->item_flags, item->topology_type_orig, item_prototype->topology_type);
-	}
 	if (0 != (item->flags & ZBX_FLAG_LLD_ITEM_UPDATE_EVALTYPE))
 	{
 		zbx_snprintf_alloc(sql, sql_alloc, sql_offset, "%sevaltype=%d", d, item_prototype->evaltype);
@@ -3901,7 +3888,7 @@ static int	lld_items_save(zbx_uint64_t hostid, const zbx_vector_lld_item_prototy
 				"ssl_key_password", "verify_peer", "verify_host", "allow_traps",
 				"lifetime", "lifetime_type", "enabled_lifetime", "enabled_lifetime_type",
 				"evaltype", "discover", "query", "time_shift", "lookback_limit", "granularity",
-				"topology_type", (char *)NULL);
+				(char *)NULL);
 
 		zbx_db_insert_prepare(&db_insert_idiscovery, "item_discovery", "itemdiscoveryid", "itemid",
 				"parent_itemid", "key_", "lastcheck", "lldruleid", (char *)NULL);
@@ -4638,7 +4625,7 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 				"i.retrieve_mode,i.request_method,i.output_format,i.ssl_cert_file,i.ssl_key_file,"
 				"i.ssl_key_password,i.verify_peer,i.verify_host,i.allow_traps,i.discover,"
 				"i.lifetime,i.lifetime_type,i.enabled_lifetime,i.enabled_lifetime_type,i.evaltype,"
-				"i.flags,i.query,i.time_shift,i.lookback_limit,i.granularity,i.topology_type"
+				"i.flags,i.query,i.time_shift,i.lookback_limit,i.granularity"
 			" from items i,item_discovery id"
 			" where i.itemid=id.itemid"
 				" and id.lldruleid=" ZBX_FS_UI64,
@@ -4704,7 +4691,6 @@ static void	lld_item_prototypes_get(zbx_uint64_t lld_ruleid, zbx_vector_lld_item
 		item_prototype->enabled_lifetime = zbx_strdup(NULL, row[47]);
 		item_prototype->enabled_lifetime_type = atoi(row[48]);
 		item_prototype->evaltype = atoi(row[49]);
-		item_prototype->topology_type = atoi(row[55]);
 
 		item_prototype->query = zbx_strdup(NULL, row[51]);
 		item_prototype->time_shift = zbx_strdup(NULL, row[52]);

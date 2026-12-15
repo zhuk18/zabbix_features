@@ -49,7 +49,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 		}
 
 		$parent = API::DiscoveryRule()->get([
-			'output' => ['itemid', 'name', 'hostid', 'flags', 'topology_type'],
+			'output' => ['itemid', 'name', 'hostid', 'flags'],
 			'itemids' => $this->getInput('parent_discoveryid'),
 			'editable' => true
 		]);
@@ -100,7 +100,6 @@ class CControllerTopologyPrototypeEdit extends CController {
 			'inherited' => bccomp((string) $p['templateid'], '0') != 0,
 			'contract_fields' => CTopologyRulePrototype::getContractFields((int) $p['kind']),
 			'values' => $values,
-			'blocked' => $this->parent_discovery['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE,
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);

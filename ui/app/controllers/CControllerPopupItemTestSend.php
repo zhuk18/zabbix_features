@@ -270,7 +270,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 				)
 			],
 			'timeout' => ['string'],
-			'topology_type' => ['integer', 'in' => CTopologyType::getTypes()],
+			'topology_kind' => ['integer', 'in' => CTopologyType::getTypes()],
 			'topology_macros' => ['array', 'field' => ['string']],
 			'username' => ['string'],
 			'url' => ['string'],
@@ -571,13 +571,13 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 	}
 
 	/**
-	 * Check the tested LLD rule value against the macro contract of the rule's topology type.
+	 * Check the tested LLD rule value against the macro contract of the kind of the rule's topology prototype.
 	 * Informational only; macros defined on the LLD macros tab are treated as available without evaluating paths.
 	 */
 	private function addTopologyCheck(string $value, array &$output): void {
-		$topology_type = (int) $this->getInput('topology_type', ZBX_TOPOLOGY_TYPE_NONE);
+		$kind = (int) $this->getInput('topology_kind', ZBX_TOPOLOGY_TYPE_NONE);
 
-		if ($topology_type == ZBX_TOPOLOGY_TYPE_NONE
+		if ($kind == ZBX_TOPOLOGY_TYPE_NONE
 				|| !in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])) {
 			return;
 		}
@@ -595,7 +595,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 			return;
 		}
 
-		$check = CTopologyType::checkRows($topology_type, $parsed['rows'], $this->getInput('topology_macros', []));
+		$check = CTopologyType::checkRows($kind, $parsed['rows'], $this->getInput('topology_macros', []));
 
 		$lines = [];
 

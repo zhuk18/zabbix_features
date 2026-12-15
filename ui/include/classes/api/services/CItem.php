@@ -468,7 +468,7 @@ class CItem extends CItemGeneral {
 		$items = $this->unsetExtraFields($items, ['hostid', 'interfaceid', 'value_type', 'valuemapid'],
 			$options['output']
 		);
-		$items = $this->unsetExtraFields($items, ['name_upper', 'topology_type']);
+		$items = $this->unsetExtraFields($items, ['name_upper']);
 
 		self::prepareItemsForApi($items, false);
 

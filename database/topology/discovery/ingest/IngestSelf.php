@@ -25,7 +25,7 @@ class IngestSelf {
 		// a rule is never seen with a header and without the rows of its value (LLD writes both in one transaction). The rows of a rule come back in LLD's own order (if_index, then the row
 		// text, byte order; PostgreSQL has to compare the text with COLLATE "C"), sorted here so that the order does not depend on the collation of the database.
 		$joined = $pdo->query(
-			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, r.topo_lld_rowid AS row_id, r.if_index AS row_if_index, r.row_json, COALESCE(NULLIF(i.topology_type,0),(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)) AS rule_topology_type, i.type AS rule_type,'.
+			'SELECT s.itemid, s.hostid, s.unit, s.topology_type, s.clock, s.rows_hash, r.topo_lld_rowid AS row_id, r.if_index AS row_if_index, r.row_json, (SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0) AS rule_topology_type, i.type AS rule_type,'.
 			' i.status AS rule_status, h.status AS host_status, h.host, h.name AS host_name'.
 			' FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid JOIN hosts h ON h.hostid = s.hostid'.
 			' LEFT JOIN topo_lld_row r ON r.itemid = s.itemid AND r.status = 0 AND r.disabled = 0'.

@@ -38,7 +38,6 @@ class CLldRuleHelper extends CItemGeneralHelper {
 		$item['lifetime'] = DB::getDefault('items', 'lifetime');
 		$item['enabled_lifetime_type'] = DB::getDefault('items', 'enabled_lifetime_type');
 		$item['enabled_lifetime'] = DB::getDefault('items', 'enabled_lifetime');
-		$item['topology_type'] = DB::getDefault('items', 'topology_type');
 
 		return $item;
 	}
@@ -169,6 +168,25 @@ class CLldRuleHelper extends CItemGeneralHelper {
 			}
 		}
 
+		// task 214: the kind of a rule is on its topology prototype, a copy of the rule gets a copy of the prototype
+		$src_topology_prototypes = API::TopologyPrototype()->get([
+			'output' => ['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
+			'selectFields' => ['name', 'value'],
+			'discoveryids' => array_keys($src_items)
+		]);
+		$dst_topology_prototypes = [];
+
+		foreach ($src_topology_prototypes as $tp) {
+			foreach ($dst_hosts as $dst_hostid => $foo) {
+				$dst_topology_prototypes[] = ['itemid' => $dst_itemids[$tp['itemid']][$dst_hostid]]
+					+ array_diff_key($tp, array_flip(['itemid']));
+			}
+		}
+
+		if ($dst_topology_prototypes && API::TopologyPrototype()->create($dst_topology_prototypes) === false) {
+			return false;
+		}
+
 		$src_options = ['discoveryids' => array_keys($src_items)];
 		$dst_options = reset($dst_hosts)['status'] == HOST_STATUS_TEMPLATE
 			? ['templateids' => array_keys($dst_hosts)]
@@ -188,7 +206,7 @@ class CLldRuleHelper extends CItemGeneralHelper {
 	 */
 	public static function getSourceLldRules(bool $is_lld_prototype, array $src_options): array {
 		$output_fields = ['itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-			'enabled_lifetime', 'description', 'status', 'topology_type',
+			'enabled_lifetime', 'description', 'status',
 
 			// Type fields.
 			// The fields used for multiple item types.
