@@ -239,9 +239,10 @@ class TestServerMapping(Base):
     def snapshot(self, itemid):
         """The stored rows of the snapshot (read only select, as snapshot_rows_check.py does), or None."""
         out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e',
-                              'select rows_json from topo_lld_snapshot where itemid=%d' % int(itemid)],
+                              'select concat(\'[\', coalesce(group_concat(row_json order by if_index, row_json separator \',\'), \'\'), \']\') from topo_lld_row '
+                              'where itemid=%d and status=0' % int(itemid)],
                              capture_output=True, text=True, check=True).stdout.strip()
-        return json.loads(out) if out else None
+        return json.loads(out) if out and out != '[]' else None      # task 213: the rows are in topo_lld_row
 
     def test_mapping(self):
         h = self.host('map')
