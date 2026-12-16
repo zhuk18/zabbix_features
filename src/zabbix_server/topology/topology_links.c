@@ -2722,6 +2722,101 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 	return 1;
 }
 
+/* 8a. discovered_via of a discovered link (model 4.2 2.172, D114): the first source, in the order lldp, cdp, then the others by name, of the link's current    */
+/* applied observations, so it follows the input and not the order of the rules or of the runs. This pass has the last word over the value that the writers of  */
+/* a link gave it above. A link with no current applied observation keeps its value; a manual link does not change.                                            */
+static int	tl_source_rank(const char *source)
+{
+	return 0 == strcmp(source, "lldp") ? 0 : (0 == strcmp(source, "cdp") ? 1 : 2);
+}
+
+static void	tl_str_free(void *p)
+{
+	zbx_free(p);
+}
+
+static int	tl_resolve_via(tl_resolve_t *ctx)
+{
+	zbx_topology_run_t	*run = ctx->run;
+	pmap_t			via;
+	zbx_vector_uint64_t	ids;
+	int			ret = 0;
+
+	/* "current" as for the read side of the observations (7.3): a usable snapshot of an enabled rule of an enabled host, the row neither lost nor disabled */
+	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.edge_id,r.row_json from topo_observations o"
+			" join items i on i.itemid=o.itemid and i.status=0"
+			" join hosts h on h.hostid=i.hostid and h.status=0"
+			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type="
+			"(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)"
+			" join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0 and r.disabled=0"
+			" where o.outcome='applied' and o.edge_id is not null order by o.edge_id")))
+		return 0;
+
+	pmap_create(&via, tl_str_free);
+	zbx_vector_uint64_create(&ids);
+
+	while (NULL != (ctx->row = zbx_db_fetch(ctx->result)))
+	{
+		zbx_jv_t	*row;
+		const char	*source;
+		zbx_uint64_t	edge_id;
+		pent_t		*e;
+		int		created, rank;
+
+		if (1 != zbx_topology_run_tick(run))
+		{
+			zbx_db_free_result(ctx->result);
+			ctx->ret = SUCCEED;
+			goto out;
+		}
+		ZBX_STR2UINT64(edge_id, ctx->row[0]);
+		row = zbx_jv_parse_obj(ctx->row[1]);
+		source = zbx_jv_get_str(row, "source", "lldp");
+		if ('\0' == *source)
+			source = "lldp";
+		rank = tl_source_rank(source);
+		e = pmap_put(&via, edge_id, &created);
+		if (1 == created)
+			zbx_vector_uint64_append(&ids, edge_id);
+		if (1 == created || rank < tl_source_rank((const char *)e->p) ||
+				(rank == tl_source_rank((const char *)e->p) && 0 > strcmp(source, (const char *)e->p)))
+		{
+			e->p = zbx_strdup((char *)e->p, source);
+		}
+		zbx_jv_free(row);
+	}
+	zbx_db_free_result(ctx->result);
+
+	for (int i = 0; i < ids.values_num; i++)
+	{
+		const char	*source = (const char *)pmap_get(&via, ids.values[i])->p, *stored;
+		zbx_jv_t	*attrs;
+		int		r = SUCCEED;
+
+		if (1 != zbx_topology_run_tick(run))
+		{
+			ctx->ret = SUCCEED;
+			goto out;
+		}
+		attrs = tl_edge_attrs(&ctx->t, ids.values[i]);
+		stored = zbx_jv_get_str(attrs, "discovered_via", "manual");
+		if (0 != strcmp(stored, "manual") && 0 != strcmp(stored, source))
+		{
+			zbx_jv_set(attrs, "discovered_via", zbx_jv_str(source));
+			r = tl_set_attrs(&ctx->t, ids.values[i], attrs);
+		}
+		zbx_jv_free(attrs);
+		if (SUCCEED != r || 0 != ctx->t.failed)
+			goto out;
+	}
+	ret = 1;
+out:
+	zbx_vector_uint64_destroy(&ids);
+	pmap_clear(&via);
+
+	return ret;
+}
+
 /* 9. diagnostics */
 static int	tl_resolve_diagnostics(tl_resolve_t *ctx)
 {
@@ -2819,6 +2914,9 @@ int	zbx_topology_links_resolve(zbx_topology_run_t *run, int full_run, const zbx_
 		goto out;
 
 	if (0 == tl_resolve_observations(ctx))
+		goto out;
+
+	if (0 == tl_resolve_via(ctx))
 		goto out;
 
 	if (0 == tl_resolve_diagnostics(ctx))
