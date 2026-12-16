@@ -1,0 +1,27 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "10-Gig Ethernet", "{#IFDESCR}": "1/1/1, 10-Gig Ethernet", "{#IFINDEX}": "35684352", "{#IFMAC}": "8c:f7:73:22:c1:0b", "{#IFNAME}": "1/1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig Ethernet", "{#IFDESCR}": "1/1/2, 10-Gig Ethernet", "{#IFINDEX}": "35717120", "{#IFMAC}": "8c:f7:73:22:c1:0c", "{#IFNAME}": "1/1/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig Ethernet", "{#IFDESCR}": "2/1/2, 10-Gig Ethernet", "{#IFINDEX}": "69271552", "{#IFMAC}": "8c:f7:73:19:1f:a2", "{#IFNAME}": "2/1/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig Ethernet", "{#IFDESCR}": "3/1/1, 10-Gig Ethernet", "{#IFINDEX}": "102793216", "{#IFMAC}": "8c:f7:73:57:9a:b5", "{#IFNAME}": "3/1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig Ethernet", "{#IFDESCR}": "3/1/2, 10-Gig Ethernet", "{#IFINDEX}": "102825984", "{#IFMAC}": "8c:f7:73:57:9a:b6", "{#IFNAME}": "3/1/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100 Ethernet TX", "{#IFDESCR}": "A/1, 10/100 Ethernet TX", "{#IFINDEX}": "234913792", "{#IFMAC}": "8c:f7:73:0c:0c:c8", "{#IFNAME}": "A/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100 Ethernet TX", "{#IFDESCR}": "B/1, 10/100 Ethernet TX", "{#IFINDEX}": "268468224", "{#IFMAC}": "8c:f7:73:0c:0c:a4", "{#IFNAME}": "B/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "to_bng-a, IP interface", "{#IFINDEX}": "4", "{#IFMAC}": "8c:f7:73:37:e0:93", "{#IFNAME}": "to_bng-a", "{#IFTYPE}": "142"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "to_nokia-sw-b, IP interface", "{#IFINDEX}": "3", "{#IFMAC}": "8c:f7:73:37:e0:94", "{#IFNAME}": "to_nokia-sw-b", "{#IFTYPE}": "142"},
+{"{#IFALIAS}": "Loopback IP interface", "{#IFDESCR}": "system, Loopback IP interface", "{#IFINDEX}": "1", "{#IFMAC}": "8c:f7:73:37:e0:77", "{#IFNAME}": "system", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "to_bng-a", "{#IFDESCR}": "lag-1, LAG Group, \\to_bng-a\\", "{#IFINDEX}": "1342177281", "{#IFMAC}": "8c:f7:73:37:e0:93", "{#IFNAME}": "lag-1", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "to_nokia-sw-b", "{#IFDESCR}": "lag-2, LAG Group, \\to_nokia-sw-b\\", "{#IFINDEX}": "1342177282", "{#IFMAC}": "8c:f7:73:37:e0:94", "{#IFNAME}": "lag-2", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "to_service-a", "{#IFDESCR}": "lag-3, LAG Group, \\to_service-a\\", "{#IFINDEX}": "1342177283", "{#IFMAC}": "8c:f7:73:37:e0:95", "{#IFNAME}": "lag-3", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "transit:", "{#IFDESCR}": "2/1/1, 10-Gig Ethernet, \\transit: \\", "{#IFINDEX}": "69238784", "{#IFMAC}": "8c:f7:73:19:1f:a1", "{#IFNAME}": "2/1/1", "{#IFTYPE}": "6"}
+]}
+}

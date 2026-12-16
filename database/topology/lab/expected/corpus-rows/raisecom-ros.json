@@ -1,0 +1,31 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "tengigabitethern\n65 74 31 2F 31 2F 31 00 ", "{#LOC_PORT_NUM}": "272637955", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:13:08:52:e4:65", "{#REM_MAN_ADDRS}": "lldp:1.10.49.55.50.46.49.55.46.48.46.56", "{#REM_PORT_DESC}": "1/6/10, 1-Gig/10-Gig Ethernet, \\to_goe-lab-rax-a\\", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1292566538", "{#REM_SYSNAME}": "goe-0-service-rt-a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "tengigabitethern\n65 74 31 2F 31 2F 32 00 ", "{#LOC_PORT_NUM}": "272637959", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:13:08:4b:c4:65", "{#REM_MAN_ADDRS}": "lldp:1.10.49.55.50.46.49.55.46.48.46.57", "{#REM_PORT_DESC}": "1/6/10, 1-Gig/10-Gig Ethernet, \\to_goe-lab-rax-a:TGE1/1/2\\", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1292566538", "{#REM_SYSNAME}": "goe-0-service-rt-b", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Outband MGMT", "{#IFDESCR}": "fastethernet1/0/1", "{#IFINDEX}": "268435456", "{#IFMAC}": "a8:6d:5f:0b:88:4d", "{#IFNAME}": "fastethernet1/0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "to_goe-0-service-rt-a:1/6/10", "{#IFDESCR}": "tengigabitethernet1/1/1", "{#IFINDEX}": "272637955", "{#IFMAC}": "a8:6d:5f:0b:88:4e", "{#IFNAME}": "tengigabitethernet1/1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "to_goe-0-service-rt-b:1/6/10", "{#IFDESCR}": "tengigabitethernet1/1/2", "{#IFINDEX}": "272637959", "{#IFMAC}": "a8:6d:5f:0b:88:4f", "{#IFNAME}": "tengigabitethernet1/1/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/1", "{#IFINDEX}": "272646147", "{#IFNAME}": "gigaethernet1/2/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/10", "{#IFINDEX}": "272646183", "{#IFNAME}": "gigaethernet1/2/10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/11", "{#IFINDEX}": "272646187", "{#IFNAME}": "gigaethernet1/2/11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/12", "{#IFINDEX}": "272646191", "{#IFNAME}": "gigaethernet1/2/12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/2", "{#IFINDEX}": "272646151", "{#IFNAME}": "gigaethernet1/2/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/3", "{#IFINDEX}": "272646155", "{#IFNAME}": "gigaethernet1/2/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/4", "{#IFINDEX}": "272646159", "{#IFNAME}": "gigaethernet1/2/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/5", "{#IFINDEX}": "272646163", "{#IFNAME}": "gigaethernet1/2/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/6", "{#IFINDEX}": "272646167", "{#IFNAME}": "gigaethernet1/2/6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/7", "{#IFINDEX}": "272646171", "{#IFNAME}": "gigaethernet1/2/7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/8", "{#IFINDEX}": "272646175", "{#IFNAME}": "gigaethernet1/2/8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigaethernet1/2/9", "{#IFINDEX}": "272646179", "{#IFNAME}": "gigaethernet1/2/9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "tengigabitethernet1/1/3", "{#IFINDEX}": "272637963", "{#IFNAME}": "tengigabitethernet1/1/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "tengigabitethernet1/1/4", "{#IFINDEX}": "272637967", "{#IFNAME}": "tengigabitethernet1/1/4", "{#IFTYPE}": "6"}
+]}
+}

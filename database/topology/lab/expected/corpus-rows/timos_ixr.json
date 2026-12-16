@@ -1,0 +1,55 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "10-Gig/25-Gig Ethernet", "{#IFDESCR}": "1/1/27, 10-Gig/25-Gig Ethernet", "{#IFINDEX}": "1610891480", "{#IFMAC}": "58:30:6e:bc:a5:a2", "{#IFNAME}": "1/1/27", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig/25-Gig Ethernet", "{#IFDESCR}": "1/1/28, 10-Gig/25-Gig Ethernet", "{#IFINDEX}": "1610891488", "{#IFMAC}": "58:30:6e:bc:a5:a3", "{#IFNAME}": "1/1/28", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig/25-Gig Ethernet", "{#IFDESCR}": "1/1/31, 10-Gig/25-Gig Ethernet", "{#IFINDEX}": "1610891512", "{#IFMAC}": "58:30:6e:bc:a5:a6", "{#IFNAME}": "1/1/31", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10-Gig/25-Gig Ethernet", "{#IFDESCR}": "1/1/32, 10-Gig/25-Gig Ethernet", "{#IFINDEX}": "1610891520", "{#IFMAC}": "58:30:6e:bc:a5:a7", "{#IFNAME}": "1/1/32", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet TX", "{#IFDESCR}": "A/1, 10/100/Gig Ethernet TX", "{#IFINDEX}": "1611137032", "{#IFMAC}": "58:30:6e:bc:9d:84", "{#IFNAME}": "A/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/10, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891344", "{#IFMAC}": "58:30:6e:bc:a5:91", "{#IFNAME}": "1/1/10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/14, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891376", "{#IFMAC}": "58:30:6e:bc:a5:95", "{#IFNAME}": "1/1/14", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/15, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891384", "{#IFMAC}": "58:30:6e:bc:a5:96", "{#IFNAME}": "1/1/15", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/17, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891400", "{#IFMAC}": "58:30:6e:bc:a5:98", "{#IFNAME}": "1/1/17", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/18, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891408", "{#IFMAC}": "58:30:6e:bc:a5:99", "{#IFNAME}": "1/1/18", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/20, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891424", "{#IFMAC}": "58:30:6e:bc:a5:9b", "{#IFNAME}": "1/1/20", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/21, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891432", "{#IFMAC}": "58:30:6e:bc:a5:9c", "{#IFNAME}": "1/1/21", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/22, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891440", "{#IFMAC}": "58:30:6e:bc:a5:9d", "{#IFNAME}": "1/1/22", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/23, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891448", "{#IFMAC}": "58:30:6e:bc:a5:9e", "{#IFNAME}": "1/1/23", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/24, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891456", "{#IFMAC}": "58:30:6e:bc:a5:9f", "{#IFNAME}": "1/1/24", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/4, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891296", "{#IFMAC}": "58:30:6e:bc:a5:8b", "{#IFNAME}": "1/1/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/5, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891304", "{#IFMAC}": "58:30:6e:bc:a5:8c", "{#IFNAME}": "1/1/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/6, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891312", "{#IFMAC}": "58:30:6e:bc:a5:8d", "{#IFNAME}": "1/1/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "100Mb/1-Gig/10-Gig Ethernet", "{#IFDESCR}": "1/1/9, 100Mb/1-Gig/10-Gig Ethernet", "{#IFINDEX}": "1610891336", "{#IFMAC}": "58:30:6e:bc:a5:90", "{#IFNAME}": "1/1/9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF-FWC-01/02; LAN", "{#IFDESCR}": "lag-2, LAG Group, \"HOUF-FWC-01/02; LAN\"", "{#IFINDEX}": "1342177282", "{#IFMAC}": "58:30:6e:bc:9d:8a", "{#IFNAME}": "lag-2", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "HOUF-FWC-01/02; WAN", "{#IFDESCR}": "lag-3, LAG Group, \"HOUF-FWC-01/02; WAN\"", "{#IFINDEX}": "1342177283", "{#IFMAC}": "58:30:6e:bc:9d:8b", "{#IFNAME}": "lag-3", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "HOUF-FWC-01; LAN; 1/21", "{#IFDESCR}": "1/1/30, 10-Gig/25-Gig Ethernet, \"HOUF-FWC-01; LAN; 1/21\"", "{#IFINDEX}": "1610891504", "{#IFMAC}": "58:30:6e:bc:a5:a5", "{#IFNAME}": "1/1/30", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF-FWC-01; WAN; 1/22", "{#IFDESCR}": "1/1/26, 10-Gig/25-Gig Ethernet, \"HOUF-FWC-01; WAN; 1/22\"", "{#IFINDEX}": "1610891472", "{#IFMAC}": "58:30:6e:bc:a5:a1", "{#IFNAME}": "1/1/26", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_IXR_01; 1/1/11; ;Loop Access", "{#IFDESCR}": "1/1/12, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_IXR_01; 1/1/11; ;Loop Access\"", "{#IFINDEX}": "1610891360", "{#IFMAC}": "58:30:6e:bc:a5:93", "{#IFNAME}": "1/1/12", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_IXR_01; 1/1/12; ;Loop Hydrid", "{#IFDESCR}": "1/1/11, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_IXR_01; 1/1/12; ;Loop Hydrid\"", "{#IFINDEX}": "1610891352", "{#IFMAC}": "58:30:6e:bc:a5:92", "{#IFNAME}": "1/1/11", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_IXR_02 1/1/2 LAG-1", "{#IFDESCR}": "1/1/2, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_IXR_02 1/1/2 LAG-1\"", "{#IFINDEX}": "1610891280", "{#IFMAC}": "58:30:6e:bc:a5:89", "{#IFNAME}": "1/1/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_IXR_02 1/1/3 LAG-1", "{#IFDESCR}": "1/1/3, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_IXR_02 1/1/3 LAG-1\"", "{#IFINDEX}": "1610891288", "{#IFMAC}": "58:30:6e:bc:a5:8a", "{#IFNAME}": "1/1/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_SH_01; LAN0_0", "{#IFDESCR}": "1/1/8, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_SH_01; LAN0_0\"", "{#IFINDEX}": "1610891328", "{#IFMAC}": "58:30:6e:bc:a5:8f", "{#IFNAME}": "1/1/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_SH_01; WAN0_0", "{#IFDESCR}": "1/1/7, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_SH_01; WAN0_0\"", "{#IFINDEX}": "1610891320", "{#IFMAC}": "58:30:6e:bc:a5:8e", "{#IFNAME}": "1/1/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_SR_01; 1/2/8; HOUF-HOUF 10G0001: SFP", "{#IFDESCR}": "1/1/1, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_SR_01; 1/2/8; HOUF-HOUF 10G0001: SFP\"", "{#IFINDEX}": "1610891272", "{#IFMAC}": "58:30:6e:bc:a5:88", "{#IFNAME}": "1/1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_VOS_02; MGMT", "{#IFDESCR}": "1/1/16, 100Mb/1-Gig/10-Gig Ethernet, \"HOUF_VOS_02; MGMT\"", "{#IFINDEX}": "1610891392", "{#IFMAC}": "58:30:6e:bc:a5:97", "{#IFNAME}": "1/1/16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_VOS_02; VNI0/4", "{#IFDESCR}": "1/1/25, 10-Gig/25-Gig Ethernet, \"HOUF_VOS_02; VNI0/4\"", "{#IFINDEX}": "1610891464", "{#IFMAC}": "58:30:6e:bc:a5:a0", "{#IFNAME}": "1/1/25", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HOUF_VOS_02; VNI0/5", "{#IFDESCR}": "1/1/29, 10-Gig/25-Gig Ethernet, \"HOUF_VOS_02; VNI0/5\"", "{#IFINDEX}": "1610891496", "{#IFMAC}": "58:30:6e:bc:a5:a4", "{#IFNAME}": "1/1/29", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "DCQ_WAG_01, IP interface", "{#IFINDEX}": "7", "{#IFMAC}": "58:30:6e:bc:a0:62", "{#IFNAME}": "DCQ_WAG_01", "{#IFTYPE}": "142"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "HOUF_IXR_02, IP interface", "{#IFINDEX}": "2", "{#IFMAC}": "58:30:6e:bc:a0:40", "{#IFNAME}": "HOUF_IXR_02", "{#IFTYPE}": "142"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "HOUF_SR_01, IP interface", "{#IFINDEX}": "3", "{#IFMAC}": "58:30:6e:bc:a0:62", "{#IFNAME}": "HOUF_SR_01", "{#IFTYPE}": "142"},
+{"{#IFALIAS}": "Loopback IP interface", "{#IFDESCR}": "system, Loopback IP interface", "{#IFINDEX}": "1", "{#IFMAC}": "58:30:6e:bc:9d:88", "{#IFNAME}": "system", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "MGMT; HOUF_FWC_01", "{#IFDESCR}": "1/1/13, 100Mb/1-Gig/10-Gig Ethernet, \"MGMT; HOUF_FWC_01\"", "{#IFINDEX}": "1610891368", "{#IFMAC}": "58:30:6e:bc:a5:94", "{#IFNAME}": "1/1/13", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "MGMT; HOUF_SH_01", "{#IFDESCR}": "1/1/19, 100Mb/1-Gig/10-Gig Ethernet, \"MGMT; HOUF_SH_01\"", "{#IFINDEX}": "1610891416", "{#IFMAC}": "58:30:6e:bc:a5:9a", "{#IFNAME}": "1/1/19", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "QSFP28 Connector", "{#IFDESCR}": "1/1/c33, IP interface, \"QSFP28 Connector\"", "{#IFINDEX}": "1610901568", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "1/1/c33", "{#IFTYPE}": "1"},
+{"{#IFALIAS}": "QSFP28 Connector", "{#IFDESCR}": "1/1/c34, IP interface, \"QSFP28 Connector\"", "{#IFINDEX}": "1610901632", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "1/1/c34", "{#IFTYPE}": "1"},
+{"{#IFALIAS}": "To HOUF_IXR_02", "{#IFDESCR}": "lag-1, LAG Group, \"To HOUF_IXR_02\"", "{#IFINDEX}": "1342177281", "{#IFMAC}": "58:30:6e:bc:9d:89", "{#IFNAME}": "lag-1", "{#IFTYPE}": "161"}
+]}
+}

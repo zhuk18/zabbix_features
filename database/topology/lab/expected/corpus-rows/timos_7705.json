@@ -1,0 +1,34 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "10/100 Ethernet TX", "{#IFDESCR}": "A/1, 10/100 Ethernet TX", "{#IFINDEX}": "67141632", "{#IFMAC}": "cc:66:b2:b4:09:cb", "{#IFNAME}": "A/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100 Ethernet TX", "{#IFDESCR}": "B/1, 10/100 Ethernet TX", "{#IFINDEX}": "100696064", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "B/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/3/1, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "39878656", "{#IFMAC}": "50:40:61:86:d6:79", "{#IFNAME}": "1/3/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/3/3, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "39944192", "{#IFMAC}": "50:40:61:86:d6:7b", "{#IFNAME}": "1/3/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/1, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "41975808", "{#IFMAC}": "0c:54:b9:ab:ae:81", "{#IFNAME}": "1/4/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/2, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42008576", "{#IFMAC}": "0c:54:b9:ab:ae:82", "{#IFNAME}": "1/4/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/3, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42041344", "{#IFMAC}": "0c:54:b9:ab:ae:83", "{#IFNAME}": "1/4/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/4, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42074112", "{#IFMAC}": "0c:54:b9:ab:ae:84", "{#IFNAME}": "1/4/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/5, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42106880", "{#IFMAC}": "0c:54:b9:ab:ae:85", "{#IFNAME}": "1/4/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/6, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42139648", "{#IFMAC}": "0c:54:b9:ab:ae:86", "{#IFNAME}": "1/4/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/7, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42172416", "{#IFMAC}": "0c:54:b9:ab:ae:87", "{#IFNAME}": "1/4/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "10/100/Gig Ethernet SFP", "{#IFDESCR}": "1/4/8, 10/100/Gig Ethernet SFP", "{#IFINDEX}": "42205184", "{#IFMAC}": "0c:54:b9:ab:ae:88", "{#IFNAME}": "1/4/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "PtP-OC-Loopback, Loopback IP interface, \\IP interface\\", "{#IFINDEX}": "2", "{#IFMAC}": "48:f7:f1:d0:30:f7", "{#IFNAME}": "PtP-OC-Loopback", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "IP interface", "{#IFDESCR}": "to-SITEA-7750-1-1-8, IP interface", "{#IFINDEX}": "5", "{#IFMAC}": "50:40:61:86:d6:80", "{#IFNAME}": "to-SITEA-7750-1-1-8", "{#IFTYPE}": "142"},
+{"{#IFALIAS}": "Loopback IP interface", "{#IFDESCR}": "system, Loopback IP interface", "{#IFINDEX}": "1", "{#IFMAC}": "48:f7:f1:d0:30:f7", "{#IFNAME}": "system", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "Mob: DPAC-GU-LTE [PakiPlaza-GLAPAKIPLZA-MRBTS-6123] (TEST)", "{#IFDESCR}": "1/3/6, 10/100/Gig Ethernet SFP, \\Mob: DPAC-GU-LTE [PakiPlaza-GLAPAKIPLZA-MRBTS-6123] (TEST)\\", "{#IFINDEX}": "40042496", "{#IFMAC}": "50:40:61:86:d6:7e", "{#IFNAME}": "1/3/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Mob: DPAC-GU-LTE [Tam-NOC-TOYCELL-GLTAM869-LTE-66869]", "{#IFDESCR}": "1/3/5, 10/100/Gig Ethernet SFP, \\Mob: DPAC-GU-LTE [Tam-NOC-TOYCELL-GLTAM869-LTE-66869]\\", "{#IFINDEX}": "40009728", "{#IFMAC}": "50:40:61:86:d6:7d", "{#IFNAME}": "1/3/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Mob: DPAC-GU-LTE [Tam-Noc-GLTAM010-LTE-66010]", "{#IFDESCR}": "1/3/2, 10/100/Gig Ethernet SFP, \\Mob: DPAC-GU-LTE [Tam-Noc-GLTAM010-LTE-66010]\\", "{#IFINDEX}": "39911424", "{#IFMAC}": "50:40:61:86:d6:7a", "{#IFNAME}": "1/3/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "SAR: to-SITEA-7750 1/1/8", "{#IFDESCR}": "1/3/8, 10/100/Gig Ethernet SFP, \\SAR: to-SITEA-7750 1/1/8\\", "{#IFINDEX}": "40108032", "{#IFMAC}": "50:40:61:86:d6:80", "{#IFNAME}": "1/3/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Temoprary-to-SITEB-7750 1/1/12", "{#IFDESCR}": "1/3/4, 10/100/Gig Ethernet SFP, \\Temoprary-to-SITEB-7750 1/1/12\\", "{#IFINDEX}": "39976960", "{#IFMAC}": "50:40:61:86:d6:7c", "{#IFNAME}": "1/3/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "to-TEST-CISCO-2911", "{#IFDESCR}": "1/3/7, 10/100/Gig Ethernet SFP, \\to-TEST-CISCO-2911\\", "{#IFINDEX}": "40075264", "{#IFMAC}": "50:40:61:86:d6:7f", "{#IFNAME}": "1/3/7", "{#IFTYPE}": "6"}
+]}
+}

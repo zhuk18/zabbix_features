@@ -1,0 +1,48 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:cc", "{#LOC_PORT_NUM}": "20", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:5b:6f:c7:7f", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "gi1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d2", "{#LOC_PORT_NUM}": "26", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:38:a2:7d:78", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.252", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:38:a2:7d:94", "{#REM_SYSNAME}": "SiteP2-Edge-CoreECS4150-28T", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d3", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:38:a2:7d:18", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.251", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:38:a2:7d:34", "{#REM_SYSNAME}": "SiteP3-Edge-CoreECS4150-28T", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d4", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:66:ed:a3:b9", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.254", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:66:ed:a3:ba", "{#REM_SYSNAME}": "SiteCore_ECS5520", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "Console port", "{#IFINDEX}": "85", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console85", "{#IFTYPE}": "33"},
+{"{#IFDESCR}": "Ethernet 1/1", "{#IFINDEX}": "1", "{#IFMAC}": "02:00:38:a2:7d:b9", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/10", "{#IFINDEX}": "10", "{#IFMAC}": "02:00:38:a2:7d:c2", "{#IFNAME}": "Port10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/11", "{#IFINDEX}": "11", "{#IFMAC}": "02:00:38:a2:7d:c3", "{#IFNAME}": "Port11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/12", "{#IFINDEX}": "12", "{#IFMAC}": "02:00:38:a2:7d:c4", "{#IFNAME}": "Port12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/13", "{#IFINDEX}": "13", "{#IFMAC}": "02:00:38:a2:7d:c5", "{#IFNAME}": "Port13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/14", "{#IFINDEX}": "14", "{#IFMAC}": "02:00:38:a2:7d:c6", "{#IFNAME}": "Port14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/15", "{#IFINDEX}": "15", "{#IFMAC}": "02:00:38:a2:7d:c7", "{#IFNAME}": "Port15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/16", "{#IFINDEX}": "16", "{#IFMAC}": "02:00:38:a2:7d:c8", "{#IFNAME}": "Port16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/17", "{#IFINDEX}": "17", "{#IFMAC}": "02:00:38:a2:7d:c9", "{#IFNAME}": "Port17", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/18", "{#IFINDEX}": "18", "{#IFMAC}": "02:00:38:a2:7d:ca", "{#IFNAME}": "Port18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/19", "{#IFINDEX}": "19", "{#IFMAC}": "02:00:38:a2:7d:cb", "{#IFNAME}": "Port19", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/2", "{#IFINDEX}": "2", "{#IFMAC}": "02:00:38:a2:7d:ba", "{#IFNAME}": "Port2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/20", "{#IFINDEX}": "20", "{#IFMAC}": "02:00:38:a2:7d:cc", "{#IFNAME}": "Port20", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/21", "{#IFINDEX}": "21", "{#IFMAC}": "02:00:38:a2:7d:cd", "{#IFNAME}": "Port21", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/22", "{#IFINDEX}": "22", "{#IFMAC}": "02:00:38:a2:7d:ce", "{#IFNAME}": "Port22", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/23", "{#IFINDEX}": "23", "{#IFMAC}": "02:00:38:a2:7d:cf", "{#IFNAME}": "Port23", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/24", "{#IFINDEX}": "24", "{#IFMAC}": "02:00:38:a2:7d:d0", "{#IFNAME}": "Port24", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/25", "{#IFINDEX}": "25", "{#IFMAC}": "02:00:38:a2:7d:d1", "{#IFNAME}": "Port25", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/26", "{#IFINDEX}": "26", "{#IFMAC}": "02:00:38:a2:7d:d2", "{#IFNAME}": "Port26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/27", "{#IFINDEX}": "27", "{#IFMAC}": "02:00:38:a2:7d:d3", "{#IFNAME}": "Port27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/28", "{#IFINDEX}": "28", "{#IFMAC}": "02:00:38:a2:7d:d4", "{#IFNAME}": "Port28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/3", "{#IFINDEX}": "3", "{#IFMAC}": "02:00:38:a2:7d:bb", "{#IFNAME}": "Port3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/4", "{#IFINDEX}": "4", "{#IFMAC}": "02:00:38:a2:7d:bc", "{#IFNAME}": "Port4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/5", "{#IFINDEX}": "5", "{#IFMAC}": "02:00:38:a2:7d:bd", "{#IFNAME}": "Port5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/6", "{#IFINDEX}": "6", "{#IFMAC}": "02:00:38:a2:7d:be", "{#IFNAME}": "Port6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/7", "{#IFINDEX}": "7", "{#IFMAC}": "02:00:38:a2:7d:bf", "{#IFNAME}": "Port7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/8", "{#IFINDEX}": "8", "{#IFMAC}": "02:00:38:a2:7d:c0", "{#IFNAME}": "Port8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet 1/9", "{#IFINDEX}": "9", "{#IFMAC}": "02:00:38:a2:7d:c1", "{#IFNAME}": "Port9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Loopback Interface 0", "{#IFINDEX}": "746", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Loopback0", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "VLAN ID 0001", "{#IFINDEX}": "1001", "{#IFMAC}": "02:00:38:a2:7d:b8", "{#IFNAME}": "VLAN1", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "VLAN ID 0201", "{#IFINDEX}": "1201", "{#IFMAC}": "02:00:38:a2:7d:b8", "{#IFNAME}": "VLAN201", "{#IFTYPE}": "136"}
+]}
+}

@@ -1,0 +1,34 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "24:71:21:a3:7f:03", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:18:65:7f:88:89", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.0.5", "{#REM_PORT_DESC}": "Uplink to C1200-home", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "g8", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Uplink to Netgear", "{#IFDESCR}": "GigabitEthernet8", "{#IFINDEX}": "8", "{#IFMAC}": "24:71:21:a3:7f:03", "{#IFNAME}": "gi8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "GigabitEthernet1", "{#IFINDEX}": "1", "{#IFMAC}": "24:71:21:a3:7e:fc", "{#IFNAME}": "gi1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet10", "{#IFINDEX}": "10", "{#IFMAC}": "24:71:21:a3:7f:05", "{#IFNAME}": "gi10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet2", "{#IFINDEX}": "2", "{#IFMAC}": "24:71:21:a3:7e:fd", "{#IFNAME}": "gi2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet3", "{#IFINDEX}": "3", "{#IFMAC}": "24:71:21:a3:7e:fe", "{#IFNAME}": "gi3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet4", "{#IFINDEX}": "4", "{#IFMAC}": "24:71:21:a3:7e:ff", "{#IFNAME}": "gi4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet5", "{#IFINDEX}": "5", "{#IFMAC}": "24:71:21:a3:7f:00", "{#IFNAME}": "gi5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet6", "{#IFINDEX}": "6", "{#IFMAC}": "24:71:21:a3:7f:01", "{#IFNAME}": "gi6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet7", "{#IFINDEX}": "7", "{#IFMAC}": "24:71:21:a3:7f:02", "{#IFNAME}": "gi7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet9", "{#IFINDEX}": "9", "{#IFMAC}": "24:71:21:a3:7f:04", "{#IFNAME}": "gi9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "MTPLAP point to point Port 1", "{#IFINDEX}": "8000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "MTPLAP point to point Port 1", "{#IFTYPE}": "22"},
+{"{#IFDESCR}": "Port-Channel1", "{#IFINDEX}": "1000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "Po1", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel2", "{#IFINDEX}": "1001", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "Po2", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel3", "{#IFINDEX}": "1002", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "Po3", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel4", "{#IFINDEX}": "1003", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "Po4", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "WBANAT-int 1", "{#IFINDEX}": "20000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "WBANAT-int 1", "{#IFTYPE}": "22"},
+{"{#IFDESCR}": "bluetooth 0", "{#IFINDEX}": "1800", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "bluetooth 0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "loopback1", "{#IFINDEX}": "7000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "loopback1", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "stack-port", "{#IFINDEX}": "9000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "stack-port", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "tunnel1", "{#IFINDEX}": "3000", "{#IFMAC}": "24:71:21:a3:7e:fb", "{#IFNAME}": "tunnel1", "{#IFTYPE}": "131"}
+]}
+}

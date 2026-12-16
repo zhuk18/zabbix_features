@@ -1,0 +1,52 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "Eth 1/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "90:6c:ac:b9:f3:1d", "{#REM_MAN_ADDRS}": "lldp:2.16.32.1.176.48.20.54.87.0.0.0.0.0.0.0.0.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "internal6", "{#REM_SYSNAME}": "IrvingNH.wyc.local", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/10", "{#LOC_PORT_NUM}": "10", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:c6:91:12:d2:77", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:c6:91:12:d2:77", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/12", "{#LOC_PORT_NUM}": "12", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "60:31:97:81:e8:64", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.248", "{#REM_PORT_DESC}": "Uplink to S3900 P12 vlan trunk", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "8", "{#REM_SYSNAME}": "GS1900-ModemSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:15:57:a4:7f:40", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.32.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge-LAN/vlan32", "{#REM_SYSNAME}": "RB450Gx4@Home", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "cc:2d:e0:f3:29:fd", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.254", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge-Home_19216820/ether1", "{#REM_SYSNAME}": "RB450Gx4@Home", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/25", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "04:bf:6d:23:90:6b", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.249", "{#REM_PORT_DESC}": "SFP fiber vlan trunk to S3900", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "10", "{#REM_SYSNAME}": "GS1900-TVSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:52:82:17:63:35", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "3c:52:82:17:63:35", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "To 60E WAN1", "{#IFDESCR}": "Ethernet Port on unit 1, port 21", "{#IFINDEX}": "21", "{#IFMAC}": "64:9d:99:11:92:3d", "{#IFNAME}": "Port21", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To 60E", "{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "64:9d:99:11:92:29", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To DS918 LAN2", "{#IFDESCR}": "Ethernet Port on unit 1, port 14", "{#IFINDEX}": "14", "{#IFMAC}": "64:9d:99:11:92:36", "{#IFNAME}": "Port14", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To MOD ModemSide", "{#IFDESCR}": "Ethernet Port on unit 1, port 22", "{#IFINDEX}": "22", "{#IFMAC}": "64:9d:99:11:92:3e", "{#IFNAME}": "Port22", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To MOD TVside", "{#IFDESCR}": "Ethernet Port on unit 1, port 23", "{#IFINDEX}": "23", "{#IFMAC}": "64:9d:99:11:92:3f", "{#IFNAME}": "Port23", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To ONU", "{#IFDESCR}": "Ethernet Port on unit 1, port 24", "{#IFINDEX}": "24", "{#IFMAC}": "64:9d:99:11:92:40", "{#IFNAME}": "Port24", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To RB450Gx4 eth01", "{#IFDESCR}": "Ethernet Port on unit 1, port 13", "{#IFINDEX}": "13", "{#IFMAC}": "64:9d:99:11:92:35", "{#IFNAME}": "Port13", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "To RB450Gx4 eth05", "{#IFDESCR}": "Ethernet Port on unit 1, port 20", "{#IFINDEX}": "20", "{#IFMAC}": "64:9d:99:11:92:3c", "{#IFNAME}": "Port20", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk to TV side", "{#IFDESCR}": "Ethernet Port on unit 1, port 25", "{#IFINDEX}": "25", "{#IFMAC}": "64:9d:99:11:92:41", "{#IFNAME}": "Port25", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "VLAN 30 backup", "{#IFDESCR}": "Ethernet Port on unit 1, port 19", "{#IFINDEX}": "19", "{#IFMAC}": "64:9d:99:11:92:3b", "{#IFNAME}": "Port19", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "VLAN 32", "{#IFDESCR}": "Ethernet Port on unit 1, port 15", "{#IFINDEX}": "15", "{#IFMAC}": "64:9d:99:11:92:37", "{#IFNAME}": "Port15", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "VLAN 32", "{#IFDESCR}": "Ethernet Port on unit 1, port 16", "{#IFINDEX}": "16", "{#IFMAC}": "64:9d:99:11:92:38", "{#IFNAME}": "Port16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "VLAN 32", "{#IFDESCR}": "Ethernet Port on unit 1, port 17", "{#IFINDEX}": "17", "{#IFMAC}": "64:9d:99:11:92:39", "{#IFNAME}": "Port17", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "VLAN 32", "{#IFDESCR}": "Ethernet Port on unit 1, port 18", "{#IFINDEX}": "18", "{#IFMAC}": "64:9d:99:11:92:3a", "{#IFNAME}": "Port18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Console port", "{#IFINDEX}": "363", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console363", "{#IFTYPE}": "33"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 10", "{#IFINDEX}": "10", "{#IFMAC}": "64:9d:99:11:92:32", "{#IFNAME}": "Port10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 11", "{#IFINDEX}": "11", "{#IFMAC}": "64:9d:99:11:92:33", "{#IFNAME}": "Port11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 12", "{#IFINDEX}": "12", "{#IFMAC}": "64:9d:99:11:92:34", "{#IFNAME}": "Port12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 2", "{#IFINDEX}": "2", "{#IFMAC}": "64:9d:99:11:92:2a", "{#IFNAME}": "Port2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 26", "{#IFINDEX}": "26", "{#IFMAC}": "64:9d:99:11:92:42", "{#IFNAME}": "Port26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 27", "{#IFINDEX}": "27", "{#IFMAC}": "64:9d:99:11:92:43", "{#IFNAME}": "Port27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 28", "{#IFINDEX}": "28", "{#IFMAC}": "64:9d:99:11:92:44", "{#IFNAME}": "Port28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 3", "{#IFINDEX}": "3", "{#IFMAC}": "64:9d:99:11:92:2b", "{#IFNAME}": "Port3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 4", "{#IFINDEX}": "4", "{#IFMAC}": "64:9d:99:11:92:2c", "{#IFNAME}": "Port4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 5", "{#IFINDEX}": "5", "{#IFMAC}": "64:9d:99:11:92:2d", "{#IFNAME}": "Port5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 6", "{#IFINDEX}": "6", "{#IFMAC}": "64:9d:99:11:92:2e", "{#IFNAME}": "Port6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 7", "{#IFINDEX}": "7", "{#IFMAC}": "64:9d:99:11:92:2f", "{#IFNAME}": "Port7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 8", "{#IFINDEX}": "8", "{#IFMAC}": "64:9d:99:11:92:30", "{#IFNAME}": "Port8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 9", "{#IFINDEX}": "9", "{#IFMAC}": "64:9d:99:11:92:31", "{#IFNAME}": "Port9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Loopback Interface 0", "{#IFINDEX}": "746", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Loopback0", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "VLAN ID 0001", "{#IFINDEX}": "1001", "{#IFMAC}": "64:9d:99:11:92:28", "{#IFNAME}": "VLAN1", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "VLAN ID 0030", "{#IFINDEX}": "1030", "{#IFMAC}": "64:9d:99:11:92:28", "{#IFNAME}": "VLAN30", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "VLAN ID 0032", "{#IFINDEX}": "1032", "{#IFMAC}": "64:9d:99:11:92:28", "{#IFNAME}": "VLAN32", "{#IFTYPE}": "136"}
+]}
+}

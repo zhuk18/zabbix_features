@@ -1,0 +1,44 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "port-001", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc4-xc216-1", "{#REM_MAN_ADDRS}": "lldp:1.4.172.30.99.120", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, Ethernet Port, X1 P16", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-016", "{#REM_SYSNAME}": "NWC0_XC216", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port-002", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc10-xm408", "{#REM_MAN_ADDRS}": "lldp:1.4.172.30.99.130", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, SCALANCE XM408-8C L3, 6GK5 408-8GR00-2AM2, HW: Version 4, FW: Version V06.03.01, SVPM1147244, Ethernet Port, R0/S1/X1 P8", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-008-00001", "{#REM_SYSNAME}": "NWC10", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port-003", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc10-ups1600", "{#REM_MAN_ADDRS}": "lldp:1.4.172.30.101.30", "{#REM_PORT_DESC}": "Siemens, SITOP Power, Ethernet Port, X1 P2", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-002", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port-005", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc4-xm408", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.10.24", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, SFP992-1LD, 6GK5 992-1AM00-8AA0, HW: Version 2, FW: Version -, S-, Ethernet Port, R0/S1/X1 P8", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-008-00001", "{#REM_SYSNAME}": "NWC4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port-006", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc1-xm408", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.10.21", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, SFP992-1LD, 6GK5 992-1AM00-8AA0, HW: Version 2, FW: Version -, S-, Ethernet Port, R0/S1/X1 P7", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-007-00001", "{#REM_SYSNAME}": "NWC1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "INT", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN1", "{#IFINDEX}": "450", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan1", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan10", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN10", "{#IFINDEX}": "430", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan10", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan12", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN12", "{#IFINDEX}": "431", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan12", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan18", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN18", "{#IFINDEX}": "432", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan18", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan23", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN23", "{#IFINDEX}": "433", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan23", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan25", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN25", "{#IFINDEX}": "434", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan25", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan29", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN29", "{#IFINDEX}": "435", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan29", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan300", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN300", "{#IFINDEX}": "436", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan300", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan301", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN301", "{#IFINDEX}": "437", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan301", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan305", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN305", "{#IFINDEX}": "461", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan305", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan306", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN306", "{#IFINDEX}": "460", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan306", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan307", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN307", "{#IFINDEX}": "454", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan307", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan308", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN308", "{#IFINDEX}": "455", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan308", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan309", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN309", "{#IFINDEX}": "456", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan309", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan310", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN310", "{#IFINDEX}": "457", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan310", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan311", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN311", "{#IFINDEX}": "451", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan311", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan399", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN399", "{#IFINDEX}": "452", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan399", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan400", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN400", "{#IFINDEX}": "458", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan400", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan401", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN401", "{#IFINDEX}": "459", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan401", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan93", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN93", "{#IFINDEX}": "453", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan93", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, Ethernet Port, X1 P1", "{#IFINDEX}": "1", "{#IFMAC}": "d4:f5:27:5f:e9:11", "{#IFNAME}": "P0.1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, Ethernet Port, X1 P2", "{#IFINDEX}": "2", "{#IFMAC}": "d4:f5:27:5f:e9:12", "{#IFNAME}": "P0.2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, Ethernet Port, X1 P3", "{#IFINDEX}": "3", "{#IFMAC}": "d4:f5:27:5f:e9:13", "{#IFNAME}": "P0.3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, Ethernet Port, X1 P4", "{#IFINDEX}": "4", "{#IFMAC}": "d4:f5:27:5f:e9:14", "{#IFNAME}": "P0.4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, Ethernet Port, X1 P5", "{#IFINDEX}": "5", "{#IFMAC}": "d4:f5:27:5f:e9:15", "{#IFNAME}": "P0.5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, Ethernet Port, X1 P6", "{#IFINDEX}": "6", "{#IFMAC}": "d4:f5:27:5f:e9:16", "{#IFNAME}": "P0.6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, loopback", "{#IFINDEX}": "482", "{#IFNAME}": "loopback0", "{#IFTYPE}": "24"}
+]}
+}

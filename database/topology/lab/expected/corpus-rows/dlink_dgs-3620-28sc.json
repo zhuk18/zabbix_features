@@ -1,0 +1,63 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "1c:af:f7:91:3c:d0", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.145.45", "{#REM_PORT_DESC}": "D-Link DES-3528 R3.00.012 Port 25 on Unit 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "1c:af:f7:91:3c:e9", "{#REM_SYSNAME}": "PCM H2 SW 145.45", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "58:69:6c:c6:75:e9", "{#REM_MAN_ADDRS}": "lldp:1.4.10.94.52.1", "{#REM_PORT_DESC}": "GigabitEthernet 0/12", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi0/12", "{#REM_SYSNAME}": "MK1-NAC-RTR1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/25", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:74:9c:3d:a8:eb", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.6.37", "{#REM_PORT_DESC}": "TenGigabitEthernet 0/19", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet 0/19", "{#REM_SYSNAME}": "MK2-USR-BB2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/27", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:22:b0:1e:2e:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B48 Port 26", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:22:b0:1e:2e:ff", "{#REM_SYSNAME}": "PCM Veritas H1-RTR1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/28", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:0f:76:0c:bc:40", "{#REM_PORT_DESC}": "D-Link DGS-1510-28XMP/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "18:0f:76:0c:bc:59", "{#REM_SYSNAME}": "PCM Dampad WLAN SW 145.60", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/3", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "1c:bd:b9:36:b7:b0", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.145.42", "{#REM_PORT_DESC}": "D-Link DES-3528 R3.00.012 Port 25 on Unit 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "1c:bd:b9:36:b7:c9", "{#REM_SYSNAME}": "PCM H2 SW 145.42", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "1c:bd:b9:37:53:80", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.145.39", "{#REM_PORT_DESC}": "D-Link DES-3528 R3.00.012 Port 26 on Unit 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "1c:bd:b9:37:53:9a", "{#REM_SYSNAME}": "PCM H2 SW 145.39", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/5", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "1c:bd:b9:36:b4:b0", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.145.36", "{#REM_PORT_DESC}": "D-Link DES-3528 R3.00.012 Port 25 on Unit 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "1c:bd:b9:36:b4:c9", "{#REM_SYSNAME}": "PCM H2 SW 145.36", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/6", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:15:e9:44:42:d4", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.145.34", "{#REM_PORT_DESC}": "RMON Port 25 on Unit 1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1/25", "{#REM_SYSNAME}": "PCM H2 SW 145.34", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/7", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:9b:cd:db:52:c0", "{#REM_PORT_DESC}": "D-Link DGS-1510-28XMP/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "40:9b:cd:db:52:d9", "{#REM_SYSNAME}": "PCM H2 SW 145.46", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 1002", "{#IFINDEX}": "2025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 1002", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 2002", "{#IFINDEX}": "3025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 2002", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 3166", "{#IFINDEX}": "4189", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 3166", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 3972", "{#IFINDEX}": "4995", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 3972", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 4002", "{#IFINDEX}": "5025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 4002", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 4003", "{#IFINDEX}": "5026", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 4003", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 1 on Unit 1", "{#IFINDEX}": "1", "{#IFMAC}": "1c:7e:e5:87:5d:00", "{#IFNAME}": "1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 10 on Unit 1", "{#IFINDEX}": "10", "{#IFMAC}": "1c:7e:e5:87:5d:09", "{#IFNAME}": "10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 11 on Unit 1", "{#IFINDEX}": "11", "{#IFMAC}": "1c:7e:e5:87:5d:0a", "{#IFNAME}": "11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 12 on Unit 1", "{#IFINDEX}": "12", "{#IFMAC}": "1c:7e:e5:87:5d:0b", "{#IFNAME}": "12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 13 on Unit 1", "{#IFINDEX}": "13", "{#IFMAC}": "1c:7e:e5:87:5d:0c", "{#IFNAME}": "13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 14 on Unit 1", "{#IFINDEX}": "14", "{#IFMAC}": "1c:7e:e5:87:5d:0d", "{#IFNAME}": "14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 15 on Unit 1", "{#IFINDEX}": "15", "{#IFMAC}": "1c:7e:e5:87:5d:0e", "{#IFNAME}": "15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 16 on Unit 1", "{#IFINDEX}": "16", "{#IFMAC}": "1c:7e:e5:87:5d:0f", "{#IFNAME}": "16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 17 on Unit 1", "{#IFINDEX}": "17", "{#IFMAC}": "1c:7e:e5:87:5d:10", "{#IFNAME}": "17", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 18 on Unit 1", "{#IFINDEX}": "18", "{#IFMAC}": "1c:7e:e5:87:5d:11", "{#IFNAME}": "18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 19 on Unit 1", "{#IFINDEX}": "19", "{#IFMAC}": "1c:7e:e5:87:5d:12", "{#IFNAME}": "19", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 2 on Unit 1", "{#IFINDEX}": "2", "{#IFMAC}": "1c:7e:e5:87:5d:01", "{#IFNAME}": "2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 20 on Unit 1", "{#IFINDEX}": "20", "{#IFMAC}": "1c:7e:e5:87:5d:13", "{#IFNAME}": "20", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 21 on Unit 1", "{#IFINDEX}": "21", "{#IFMAC}": "1c:7e:e5:87:5d:14", "{#IFNAME}": "21", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 22 on Unit 1", "{#IFINDEX}": "22", "{#IFMAC}": "1c:7e:e5:87:5d:15", "{#IFNAME}": "22", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 23 on Unit 1", "{#IFINDEX}": "23", "{#IFMAC}": "1c:7e:e5:87:5d:16", "{#IFNAME}": "23", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 24 on Unit 1", "{#IFINDEX}": "24", "{#IFMAC}": "1c:7e:e5:87:5d:17", "{#IFNAME}": "24", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 25 on Unit 1", "{#IFINDEX}": "25", "{#IFMAC}": "1c:7e:e5:87:5d:18", "{#IFNAME}": "25", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 26 on Unit 1", "{#IFINDEX}": "26", "{#IFMAC}": "1c:7e:e5:87:5d:19", "{#IFNAME}": "26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 27 on Unit 1", "{#IFINDEX}": "27", "{#IFMAC}": "1c:7e:e5:87:5d:1a", "{#IFNAME}": "27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 28 on Unit 1", "{#IFINDEX}": "28", "{#IFMAC}": "1c:7e:e5:87:5d:1b", "{#IFNAME}": "28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 3 on Unit 1", "{#IFINDEX}": "3", "{#IFMAC}": "1c:7e:e5:87:5d:02", "{#IFNAME}": "3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 4 on Unit 1", "{#IFINDEX}": "4", "{#IFMAC}": "1c:7e:e5:87:5d:03", "{#IFNAME}": "4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 5 on Unit 1", "{#IFINDEX}": "5", "{#IFMAC}": "1c:7e:e5:87:5d:04", "{#IFNAME}": "5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 6 on Unit 1", "{#IFINDEX}": "6", "{#IFMAC}": "1c:7e:e5:87:5d:05", "{#IFNAME}": "6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 7 on Unit 1", "{#IFINDEX}": "7", "{#IFMAC}": "1c:7e:e5:87:5d:06", "{#IFNAME}": "7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 8 on Unit 1", "{#IFINDEX}": "8", "{#IFMAC}": "1c:7e:e5:87:5d:07", "{#IFNAME}": "8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3620-28SC R3.00.004 Port 9 on Unit 1", "{#IFINDEX}": "9", "{#IFMAC}": "1c:7e:e5:87:5d:08", "{#IFNAME}": "9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Loopback0(143.160.135.246)", "{#IFINDEX}": "7169", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "lb0", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "rif0(196.252.166.1)", "{#IFINDEX}": "5121", "{#IFMAC}": "1c:7e:e5:87:5c:00", "{#IFNAME}": "System", "{#IFTYPE}": "142"},
+{"{#IFDESCR}": "rif1(143.160.145.62)", "{#IFINDEX}": "5122", "{#IFMAC}": "1c:7e:e5:87:5c:01", "{#IFNAME}": "1002", "{#IFTYPE}": "142"},
+{"{#IFDESCR}": "rif2(196.252.91.1)", "{#IFINDEX}": "5123", "{#IFMAC}": "1c:7e:e5:87:5c:02", "{#IFNAME}": "2002", "{#IFTYPE}": "142"},
+{"{#IFDESCR}": "rif3(143.160.6.36)", "{#IFINDEX}": "5124", "{#IFMAC}": "1c:7e:e5:87:5c:03", "{#IFNAME}": "4002", "{#IFTYPE}": "142"},
+{"{#IFDESCR}": "rif4(143.160.134.183)", "{#IFINDEX}": "5125", "{#IFMAC}": "1c:7e:e5:87:5c:04", "{#IFNAME}": "4003", "{#IFTYPE}": "142"}
+]}
+}

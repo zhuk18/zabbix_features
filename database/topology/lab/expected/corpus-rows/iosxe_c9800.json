@@ -1,0 +1,26 @@
+{
+"cdp": {"rows": [
+{"{#IFINDEX}": "5", "{#IFNAME}": "Te0/1/0", "{#REM_MAN_ADDRS}": "cdp:1:0a:b7:08:0b", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet2/0/9", "{#REM_SYSNAME}": "MAR-COR-SW-1.int.nutriasia.com.ph", "{#REM_SYS_CAP}": "router switch igmp", "{#SOURCE}": "cdp"},
+{"{#IFINDEX}": "6", "{#IFNAME}": "Te0/1/1", "{#REM_MAN_ADDRS}": "cdp:1:0a:b7:08:0b", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet1/0/9", "{#REM_SYSNAME}": "MAR-COR-SW-1.int.nutriasia.com.ph", "{#REM_SYS_CAP}": "router switch igmp", "{#SOURCE}": "cdp"}
+]},
+"device": {"rows": [
+{"{#LOC_CDP_DEVICE_ID}": "MAR-WLC-C9800.int.nutriasia.com.ph"}
+]},
+"lldp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "***TO MAR-COR-SW-1 Ten 1/0/9***", "{#IFDESCR}": "TenGigabitEthernet0/1/1", "{#IFINDEX}": "6", "{#IFMAC}": "8c:1e:80:6f:23:71", "{#IFNAME}": "Te0/1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "***TO MAR-COR-SW-1 Ten 2/0/9***", "{#IFDESCR}": "TenGigabitEthernet0/1/0", "{#IFINDEX}": "5", "{#IFMAC}": "8c:1e:80:6f:23:70", "{#IFNAME}": "Te0/1/0", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "***TO MAR-COR-SW-1***", "{#IFDESCR}": "Port-channel9", "{#IFINDEX}": "12", "{#IFMAC}": "8c:1e:80:6f:23:70", "{#IFNAME}": "Po9", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "GigabitEthernet0", "{#IFINDEX}": "7", "{#IFMAC}": "8c:1e:80:6f:23:61", "{#IFNAME}": "Gi0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Null0", "{#IFINDEX}": "9", "{#IFNAME}": "Nu0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "TwoGigabitEthernet0/0/0", "{#IFINDEX}": "1", "{#IFMAC}": "8c:1e:80:6f:23:6c", "{#IFNAME}": "Tw0/0/0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TwoGigabitEthernet0/0/1", "{#IFINDEX}": "2", "{#IFMAC}": "8c:1e:80:6f:23:6d", "{#IFNAME}": "Tw0/0/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TwoGigabitEthernet0/0/2", "{#IFINDEX}": "3", "{#IFMAC}": "8c:1e:80:6f:23:6e", "{#IFNAME}": "Tw0/0/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TwoGigabitEthernet0/0/3", "{#IFINDEX}": "4", "{#IFMAC}": "8c:1e:80:6f:23:6f", "{#IFNAME}": "Tw0/0/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Vlan1", "{#IFINDEX}": "10", "{#IFMAC}": "8c:1e:80:6f:23:6b", "{#IFNAME}": "Vl1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Vlan52", "{#IFINDEX}": "11", "{#IFMAC}": "8c:1e:80:6f:23:6b", "{#IFNAME}": "Vl52", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "VoIP-Null0", "{#IFINDEX}": "8", "{#IFNAME}": "Vo0", "{#IFTYPE}": "1"}
+]}
+}

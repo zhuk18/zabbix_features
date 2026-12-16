@@ -1,0 +1,26 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_NUM}": "0", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "74:4D:28:E3:17:31", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "eth1-kupeckeho_lan", "{#REM_SYSNAME}": "Jizak", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_NUM}": "0", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "B8:69:F4:7F:41:70", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge/wlan60-1", "{#REM_SYSNAME}": "Spoj Jizak-Kupeckeho-60G", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "WAN", "{#IFINDEX}": "3", "{#IFMAC}": "6c:3b:6b:a2:00:f6", "{#IFNAME}": "WAN", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "bridge-admin", "{#IFINDEX}": "12", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "bridge-admin", "{#IFTYPE}": "209"},
+{"{#IFDESCR}": "bridge-local", "{#IFINDEX}": "10", "{#IFMAC}": "6c:3b:6b:a2:00:fc", "{#IFNAME}": "bridge-local", "{#IFTYPE}": "209"},
+{"{#IFDESCR}": "ether2", "{#IFINDEX}": "4", "{#IFMAC}": "6c:3b:6b:a2:00:f7", "{#IFNAME}": "ether2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ether3", "{#IFINDEX}": "5", "{#IFMAC}": "6c:3b:6b:a2:00:f8", "{#IFNAME}": "ether3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ether4", "{#IFINDEX}": "6", "{#IFMAC}": "6c:3b:6b:a2:00:f9", "{#IFNAME}": "ether4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ether5", "{#IFINDEX}": "7", "{#IFMAC}": "6c:3b:6b:a2:00:fa", "{#IFNAME}": "ether5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "pppoe-out1", "{#IFINDEX}": "11", "{#IFNAME}": "pppoe-out1", "{#IFTYPE}": "23"},
+{"{#IFDESCR}": "wlan1", "{#IFINDEX}": "1", "{#IFMAC}": "6c:3b:6b:a2:00:fc", "{#IFNAME}": "wlan1", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "wlan2", "{#IFINDEX}": "2", "{#IFMAC}": "6c:3b:6b:a2:00:fb", "{#IFNAME}": "wlan2", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "wlan3", "{#IFINDEX}": "8", "{#IFMAC}": "6e:3b:6b:a2:00:fb", "{#IFNAME}": "wlan3", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "wlan4", "{#IFINDEX}": "9", "{#IFMAC}": "6e:3b:6b:a2:00:fc", "{#IFNAME}": "wlan4", "{#IFTYPE}": "71"}
+]}
+}

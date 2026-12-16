@@ -1,0 +1,44 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "gi14", "{#LOC_PORT_NUM}": "62", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "8c:3b:ad:b8:ba:90", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "g1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "gi16", "{#LOC_PORT_NUM}": "64", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "08:02:8e:a5:6c:d4", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "g1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Bastion Vlan5", "{#IFDESCR}": "gigabitethernet4", "{#IFINDEX}": "52", "{#IFMAC}": "58:ef:68:e1:ee:f6", "{#IFNAME}": "gi4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Camera Entrance", "{#IFDESCR}": "gigabitethernet8", "{#IFINDEX}": "56", "{#IFMAC}": "58:ef:68:e1:ee:fa", "{#IFNAME}": "gi8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "DHCP/DNS", "{#IFDESCR}": "gigabitethernet1", "{#IFINDEX}": "49", "{#IFMAC}": "58:ef:68:e1:ee:f3", "{#IFNAME}": "gi1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "DMZ", "{#IFDESCR}": "gigabitethernet17", "{#IFINDEX}": "65", "{#IFMAC}": "58:ef:68:e1:ef:03", "{#IFNAME}": "gi17", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HomeManager", "{#IFDESCR}": "gigabitethernet7", "{#IFINDEX}": "55", "{#IFMAC}": "58:ef:68:e1:ee:f9", "{#IFNAME}": "gi7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "JANE-DMZ", "{#IFDESCR}": "gigabitethernet11", "{#IFINDEX}": "59", "{#IFMAC}": "58:ef:68:e1:ee:fd", "{#IFNAME}": "gi11", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "JANE-MAIN", "{#IFDESCR}": "gigabitethernet9", "{#IFINDEX}": "57", "{#IFMAC}": "58:ef:68:e1:ee:fb", "{#IFNAME}": "gi9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "JANE-VLAN1VM", "{#IFDESCR}": "gigabitethernet10", "{#IFINDEX}": "58", "{#IFMAC}": "58:ef:68:e1:ee:fc", "{#IFNAME}": "gi10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "LAN Uplink", "{#IFDESCR}": "gigabitethernet18", "{#IFINDEX}": "66", "{#IFMAC}": "58:ef:68:e1:ef:04", "{#IFNAME}": "gi18", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "OpenHab", "{#IFDESCR}": "gigabitethernet12", "{#IFINDEX}": "60", "{#IFMAC}": "58:ef:68:e1:ee:fe", "{#IFNAME}": "gi12", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "WIFI1", "{#IFDESCR}": "gigabitethernet15", "{#IFINDEX}": "63", "{#IFMAC}": "58:ef:68:e1:ef:01", "{#IFNAME}": "gi15", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "WIFI2", "{#IFDESCR}": "gigabitethernet16", "{#IFINDEX}": "64", "{#IFMAC}": "58:ef:68:e1:ef:02", "{#IFNAME}": "gi16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "switch-lr-up", "{#IFDESCR}": "gigabitethernet14", "{#IFINDEX}": "62", "{#IFMAC}": "58:ef:68:e1:ef:00", "{#IFNAME}": "gi14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "1", "{#IFINDEX}": "300000", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "11", "{#IFINDEX}": "100010", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "11", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "20", "{#IFINDEX}": "100019", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "20", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "5", "{#IFINDEX}": "100004", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "5", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Logical-int 1", "{#IFINDEX}": "20000", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "Logical-int 1", "{#IFTYPE}": "22"},
+{"{#IFDESCR}": "Po1", "{#IFINDEX}": "1000", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "Po1", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Po2", "{#IFINDEX}": "1001", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "Po2", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Po3", "{#IFINDEX}": "1002", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "Po3", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Po4", "{#IFINDEX}": "1003", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "Po4", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "gigabitethernet13", "{#IFINDEX}": "61", "{#IFMAC}": "58:ef:68:e1:ee:ff", "{#IFNAME}": "gi13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitethernet2", "{#IFINDEX}": "50", "{#IFMAC}": "58:ef:68:e1:ee:f4", "{#IFNAME}": "gi2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitethernet3", "{#IFINDEX}": "51", "{#IFMAC}": "58:ef:68:e1:ee:f5", "{#IFNAME}": "gi3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitethernet5", "{#IFINDEX}": "53", "{#IFMAC}": "58:ef:68:e1:ee:f7", "{#IFNAME}": "gi5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitethernet6", "{#IFINDEX}": "54", "{#IFMAC}": "58:ef:68:e1:ee:f8", "{#IFNAME}": "gi6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "loopback1", "{#IFINDEX}": "7000", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "loopback1", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "tunnel1", "{#IFINDEX}": "3000", "{#IFMAC}": "58:ef:68:e1:ee:f2", "{#IFNAME}": "tunnel1", "{#IFTYPE}": "131"}
+]}
+}

@@ -1,0 +1,28 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "00:80:48:70:70:49", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "6C:3B:6B:AD:A2:29", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Switch (br1)/trunk: Silos (wifi1)", "{#REM_SYSNAME}": "mkt202.hemiko", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "D4:CA:6D:EA:FE:91", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "5C:62:8B:37:A5:87", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: mkt71", "{#REM_SYSNAME}": "sw72.hemiko", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Guest7", "{#IFDESCR}": "Vlan2", "{#IFINDEX}": "12", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan2", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Kam_brazda", "{#IFDESCR}": "Vlan7", "{#IFINDEX}": "11", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan7", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Kam_farma", "{#IFDESCR}": "Vlan4", "{#IFINDEX}": "16", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan4", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Lan7", "{#IFDESCR}": "Vlan200", "{#IFINDEX}": "15", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan200", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Mgmn", "{#IFDESCR}": "Vlan255", "{#IFINDEX}": "9", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan255", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Prn7", "{#IFDESCR}": "Vlan100", "{#IFINDEX}": "14", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan100", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Transit", "{#IFDESCR}": "Vlan210", "{#IFINDEX}": "10", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan210", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "lo", "{#IFINDEX}": "13", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "lo", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "trunk: Crkva (wifi1)", "{#IFINDEX}": "5", "{#IFMAC}": "00:80:48:70:70:49", "{#IFNAME}": "trunk: Crkva (wifi1)", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "trunk: Farma (wifi2)", "{#IFINDEX}": "4", "{#IFMAC}": "00:80:48:70:70:3f", "{#IFNAME}": "trunk: Farma (wifi2)", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "trunk: Switch (br0)", "{#IFINDEX}": "6", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "trunk: Switch (br0)", "{#IFTYPE}": "209"},
+{"{#IFDESCR}": "trunk: blank (eth1)", "{#IFINDEX}": "1", "{#IFMAC}": "d4:ca:6d:ea:fe:90", "{#IFNAME}": "trunk: blank (eth1)", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "trunk: blank (eth3)", "{#IFINDEX}": "3", "{#IFMAC}": "d4:ca:6d:ea:fe:92", "{#IFNAME}": "trunk: blank (eth3)", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "trunk: sw72 (eth2)", "{#IFINDEX}": "2", "{#IFMAC}": "d4:ca:6d:ea:fe:91", "{#IFNAME}": "trunk: sw72 (eth2)", "{#IFTYPE}": "6"}
+]}
+}

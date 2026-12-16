@@ -1,0 +1,53 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "41", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "41", "{#REM_SYSNAME}": "switch-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "42", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "42", "{#REM_SYSNAME}": "switch-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "DEFAULT_VLAN", "{#IFDESCR}": "DEFAULT_VLAN", "{#IFINDEX}": "174", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "DEFAULT_VLAN", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "lo0", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12461", "{#IFNAME}": "lo0", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo1", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12462", "{#IFNAME}": "lo1", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo2", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12463", "{#IFNAME}": "lo2", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo3", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12464", "{#IFNAME}": "lo3", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo4", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12465", "{#IFNAME}": "lo4", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo5", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12466", "{#IFNAME}": "lo5", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo6", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12467", "{#IFNAME}": "lo6", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "lo7", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12468", "{#IFNAME}": "lo7", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "vlana", "{#IFDESCR}": "vlana", "{#IFINDEX}": "185", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "vlana", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "vlanb", "{#IFDESCR}": "vlanb", "{#IFINDEX}": "195", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "vlanb", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "vlanc", "{#IFDESCR}": "vlanc", "{#IFINDEX}": "237", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "vlanc", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "vland", "{#IFDESCR}": "vland", "{#IFINDEX}": "245", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "vland", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "vlane", "{#IFDESCR}": "vlane", "{#IFINDEX}": "285", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "vlane", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "1", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "10", "{#IFINDEX}": "10", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "11", "{#IFINDEX}": "11", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "12", "{#IFINDEX}": "12", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "13", "{#IFINDEX}": "13", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "14", "{#IFINDEX}": "14", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "15", "{#IFINDEX}": "15", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "16", "{#IFINDEX}": "16", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "17", "{#IFINDEX}": "17", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "17", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "18", "{#IFINDEX}": "18", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "19", "{#IFINDEX}": "19", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "19", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "2", "{#IFINDEX}": "2", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "20", "{#IFINDEX}": "20", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "20", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "21", "{#IFINDEX}": "21", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "21", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "22", "{#IFINDEX}": "22", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "22", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "23", "{#IFINDEX}": "23", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "23", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "24", "{#IFINDEX}": "24", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "24", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "3", "{#IFINDEX}": "3", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "4", "{#IFINDEX}": "4", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "5", "{#IFINDEX}": "5", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "6", "{#IFINDEX}": "6", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "7", "{#IFINDEX}": "7", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "8", "{#IFINDEX}": "8", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "9", "{#IFINDEX}": "9", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Trk1", "{#IFINDEX}": "54", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Trk1", "{#IFTYPE}": "54"}
+]}
+}

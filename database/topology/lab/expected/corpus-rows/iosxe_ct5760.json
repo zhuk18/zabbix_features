@@ -1,0 +1,30 @@
+{
+"cdp": {"rows": [
+{"{#IFINDEX}": "5", "{#IFNAME}": "Te1/0/3", "{#REM_MAN_ADDRS}": "cdp:1:c0:a8:0a:02", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/28", "{#REM_SYSNAME}": "core.example.com(SSI18110EXV)", "{#REM_SYS_CAP}": "router switch igmp cvtaStpDispute", "{#SOURCE}": "cdp"}
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "Capwap0", "{#IFINDEX}": "17", "{#IFNAME}": "Ca0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "GigabitEthernet0/0", "{#IFINDEX}": "1", "{#IFMAC}": "20:bb:c0:a2:93:80", "{#IFNAME}": "Gi0/0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Null0", "{#IFINDEX}": "2", "{#IFNAME}": "Nu0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "Port-channel1", "{#IFINDEX}": "13", "{#IFMAC}": "20:bb:c0:a2:93:83", "{#IFNAME}": "Po1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "StackPort1", "{#IFINDEX}": "9", "{#IFNAME}": "StackPort1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "StackSub-St1-1", "{#IFINDEX}": "10", "{#IFNAME}": "StackSub-St1-1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "StackSub-St1-2", "{#IFINDEX}": "11", "{#IFNAME}": "StackSub-St1-2", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "TenGigabitEthernet1/0/1", "{#IFINDEX}": "3", "{#IFMAC}": "20:bb:c0:a2:93:81", "{#IFNAME}": "Te1/0/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TenGigabitEthernet1/0/2", "{#IFINDEX}": "4", "{#IFMAC}": "20:bb:c0:a2:93:82", "{#IFNAME}": "Te1/0/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TenGigabitEthernet1/0/3", "{#IFINDEX}": "5", "{#IFMAC}": "20:bb:c0:a2:93:83", "{#IFNAME}": "Te1/0/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TenGigabitEthernet1/0/4", "{#IFINDEX}": "6", "{#IFMAC}": "20:bb:c0:a2:93:84", "{#IFNAME}": "Te1/0/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TenGigabitEthernet1/0/5", "{#IFINDEX}": "7", "{#IFMAC}": "20:bb:c0:a2:93:85", "{#IFNAME}": "Te1/0/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "TenGigabitEthernet1/0/6", "{#IFINDEX}": "8", "{#IFMAC}": "20:bb:c0:a2:93:86", "{#IFNAME}": "Te1/0/6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Vlan1", "{#IFINDEX}": "12", "{#IFMAC}": "20:bb:c0:a2:93:c7", "{#IFNAME}": "Vl1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Vlan10", "{#IFINDEX}": "14", "{#IFMAC}": "20:bb:c0:a2:93:c6", "{#IFNAME}": "Vl10", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Vlan11", "{#IFINDEX}": "15", "{#IFMAC}": "20:bb:c0:a2:93:d4", "{#IFNAME}": "Vl11", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Vlan170", "{#IFINDEX}": "16", "{#IFMAC}": "20:bb:c0:a2:93:c0", "{#IFNAME}": "Vl170", "{#IFTYPE}": "53"}
+]}
+}

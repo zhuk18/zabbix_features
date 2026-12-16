@@ -1,0 +1,22 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:12:34", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:12:34", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:90:e8:a8:12:34", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "5", "{#REM_SYSNAME}": "device-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "(Management Loopback Port of EtherDevice Switch)", "{#IFINDEX}": "130", "{#IFMAC}": "00:00:00:00:00:00", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "Ethernet Port 1", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port 1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port 2", "{#IFINDEX}": "2", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port 2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port 3", "{#IFINDEX}": "3", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port 3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port 4", "{#IFINDEX}": "4", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port 4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G1", "{#IFINDEX}": "5", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G2", "{#IFINDEX}": "6", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Management Port of EtherDevice Server", "{#IFINDEX}": "129", "{#IFMAC}": "00:90:e8:aa:5e:9e", "{#IFTYPE}": "6"}
+]}
+}

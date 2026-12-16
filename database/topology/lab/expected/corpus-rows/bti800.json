@@ -1,0 +1,23 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "eth-0-1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:ea:6d:fd:d0", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_DESC}": "Neighbout Port Alias", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ACCESS PORT-1-1-1-5", "{#REM_SYSNAME}": "Neighbour Hostname", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "eth-0-1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:ea:6d:fd:d0", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_DESC}": "Neighbout Port Alias", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ACCESS PORT-1-1-1-5", "{#REM_SYSNAME}": "Neighbour Hostname", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "eth-0-4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:14:d0:52:a0:5d", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "Gig1/1/15", "{#REM_SYSNAME}": "Switch Name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "MANAGEMENT", "{#IFDESCR}": "vlan4093", "{#IFINDEX}": "8189", "{#IFMAC}": "00:14:d0:60:d4:be", "{#IFNAME}": "vlan4093", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "MANAGEMENT", "{#IFDESCR}": "vlan4094", "{#IFINDEX}": "8190", "{#IFMAC}": "00:14:d0:60:cf:5e", "{#IFNAME}": "vlan4094", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "MGMT", "{#IFDESCR}": "vlan4090", "{#IFINDEX}": "8186", "{#IFMAC}": "00:14:d0:60:d3:e6", "{#IFNAME}": "vlan4090", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "Port Alias", "{#IFDESCR}": "eth-0-1", "{#IFINDEX}": "1", "{#IFMAC}": "00:14:d0:60:cf:5f", "{#IFNAME}": "eth-0-1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port Alias", "{#IFDESCR}": "eth-0-4", "{#IFINDEX}": "4", "{#IFMAC}": "00:14:d0:60:cf:62", "{#IFNAME}": "eth-0-4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "eth-0-2", "{#IFDESCR}": "eth-0-2", "{#IFINDEX}": "2", "{#IFMAC}": "00:14:d0:60:cf:60", "{#IFNAME}": "eth-0-2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "eth-0-3", "{#IFDESCR}": "eth-0-3", "{#IFINDEX}": "3", "{#IFMAC}": "00:14:d0:60:cf:61", "{#IFNAME}": "eth-0-3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "vlan1", "{#IFDESCR}": "vlan1", "{#IFINDEX}": "4097", "{#IFMAC}": "00:14:d0:60:cf:5e", "{#IFNAME}": "vlan1", "{#IFTYPE}": "136"}
+]}
+}

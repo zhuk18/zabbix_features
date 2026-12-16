@@ -1,0 +1,28 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_NUM}": "10", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:E8:54:FB:7C:76", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: switch (br1)/trunk: MzMol (eoip1)", "{#REM_SYSNAME}": "r1.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "E8:28:C1:3C:1C:D8", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Up (p24)", "{#REM_SYSNAME}": "sw11.mzmol", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Guest", "{#IFDESCR}": "Vlan2", "{#IFINDEX}": "12", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "Vlan2", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Mgmn", "{#IFDESCR}": "Vlan255", "{#IFINDEX}": "14", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "Vlan255", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "MzMol", "{#IFDESCR}": "Vlan51", "{#IFINDEX}": "13", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "Vlan51", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "ether2", "{#IFINDEX}": "3", "{#IFMAC}": "64:d1:54:9a:51:3d", "{#IFNAME}": "ether2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ether3", "{#IFINDEX}": "4", "{#IFMAC}": "64:d1:54:9a:51:3e", "{#IFNAME}": "ether3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ether4", "{#IFINDEX}": "5", "{#IFMAC}": "64:d1:54:9a:51:3f", "{#IFNAME}": "ether4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "lo", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "lo", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "trunk: Down (eth5)", "{#IFINDEX}": "6", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "trunk: Down (eth5)", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "trunk: SoAda (eoip1)", "{#IFINDEX}": "10", "{#IFMAC}": "02:ed:ff:10:36:b6", "{#IFNAME}": "trunk: SoAda (eoip1)", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "trunk: Switch (br1)", "{#IFINDEX}": "11", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "trunk: Switch (br1)", "{#IFTYPE}": "209"},
+{"{#IFDESCR}": "wan: STCable (eth1)", "{#IFINDEX}": "2", "{#IFMAC}": "64:d1:54:9a:51:3c", "{#IFNAME}": "wan: STCable (eth1)", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "wan: rfc3068 (ipv6)", "{#IFINDEX}": "7", "{#IFNAME}": "wan: rfc3068 (ipv6)", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "wg: Hub (NMS)", "{#IFINDEX}": "8", "{#IFNAME}": "wg: Hub (NMS)", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "wg: Transit (SoAda)", "{#IFINDEX}": "9", "{#IFNAME}": "wg: Transit (SoAda)", "{#IFTYPE}": "1"}
+]}
+}

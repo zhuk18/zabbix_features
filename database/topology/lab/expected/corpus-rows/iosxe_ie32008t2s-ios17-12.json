@@ -1,0 +1,28 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "port-001", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "78:85:17:84:0b:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.46.101.110", "{#REM_PORT_DESC}": "### SW113 - Protamyl ###", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/25", "{#REM_SYSNAME}": "DE-XXX-XXX-FAC-MP-SW110", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port-003", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "pls", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.100.3", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, CP 443-1, 6GK7 443-1EX30-0XE0 , HW: V2.0.0, FW: V3.2.17, Ethernet Port, X1 P1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-001", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "### PLC ###", "{#IFDESCR}": "GigabitEthernet1/3", "{#IFINDEX}": "3", "{#IFMAC}": "48:a1:70:ad:7a:e3", "{#IFNAME}": "Gi1/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### PLC ###", "{#IFDESCR}": "GigabitEthernet1/4", "{#IFINDEX}": "4", "{#IFMAC}": "48:a1:70:ad:7a:e4", "{#IFNAME}": "Gi1/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### Shutdown ###", "{#IFDESCR}": "GigabitEthernet1/10", "{#IFINDEX}": "10", "{#IFMAC}": "48:a1:70:ad:7a:ea", "{#IFNAME}": "Gi1/10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### Shutdown ###", "{#IFDESCR}": "GigabitEthernet1/9", "{#IFINDEX}": "9", "{#IFMAC}": "48:a1:70:ad:7a:e9", "{#IFNAME}": "Gi1/9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### Thin client ###", "{#IFDESCR}": "GigabitEthernet1/5", "{#IFINDEX}": "5", "{#IFMAC}": "48:a1:70:ad:7a:e5", "{#IFNAME}": "Gi1/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### Thin client ###", "{#IFDESCR}": "GigabitEthernet1/6", "{#IFINDEX}": "6", "{#IFMAC}": "48:a1:70:ad:7a:e6", "{#IFNAME}": "Gi1/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### Thin client ###", "{#IFDESCR}": "GigabitEthernet1/7", "{#IFINDEX}": "7", "{#IFMAC}": "48:a1:70:ad:7a:e7", "{#IFNAME}": "Gi1/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "### Thin client ###", "{#IFDESCR}": "GigabitEthernet1/8", "{#IFINDEX}": "8", "{#IFMAC}": "48:a1:70:ad:7a:e8", "{#IFNAME}": "Gi1/8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "AppGigabitEthernet1/1", "{#IFINDEX}": "11", "{#IFMAC}": "48:a1:70:ad:7a:f3", "{#IFNAME}": "Ap1/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet1/1", "{#IFINDEX}": "1", "{#IFMAC}": "48:a1:70:ad:7a:e1", "{#IFNAME}": "Gi1/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "GigabitEthernet1/2", "{#IFINDEX}": "2", "{#IFMAC}": "48:a1:70:ad:7a:e2", "{#IFNAME}": "Gi1/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Null0", "{#IFINDEX}": "12", "{#IFNAME}": "Nu0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "Vlan1", "{#IFINDEX}": "13", "{#IFMAC}": "48:a1:70:ad:7a:eb", "{#IFNAME}": "Vl1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Vlan101", "{#IFINDEX}": "14", "{#IFMAC}": "48:a1:70:ad:7a:eb", "{#IFNAME}": "Vl101", "{#IFTYPE}": "53"}
+]}
+}

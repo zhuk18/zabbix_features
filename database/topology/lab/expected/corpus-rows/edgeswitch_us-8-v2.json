@@ -1,0 +1,38 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "Port 1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "20:4c:9e:6e:08:fe", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi1", "{#REM_SYSNAME}": "US8v2Location", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Port 1", "{#IFDESCR}": "Slot: 0 Port: 1 Gigabit - Level", "{#IFINDEX}": "1", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 2", "{#IFDESCR}": "Slot: 0 Port: 2 Gigabit - Level", "{#IFINDEX}": "2", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 3", "{#IFDESCR}": "Slot: 0 Port: 3 Gigabit - Level", "{#IFINDEX}": "3", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 4", "{#IFDESCR}": "Slot: 0 Port: 4 Gigabit - Level", "{#IFINDEX}": "4", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 5", "{#IFDESCR}": "Slot: 0 Port: 5 Gigabit - Level", "{#IFINDEX}": "5", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 6", "{#IFDESCR}": "Slot: 0 Port: 6 Gigabit - Level", "{#IFINDEX}": "6", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 7", "{#IFDESCR}": "Slot: 0 Port: 7 Gigabit - Level", "{#IFINDEX}": "7", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Port 8", "{#IFDESCR}": "Slot: 0 Port: 8 Gigabit - Level", "{#IFINDEX}": "8", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": " CPU Interface for Slot: 5 Port: 1", "{#IFINDEX}": "65", "{#IFMAC}": "f0:9f:c2:c7:ac:f2", "{#IFNAME}": "CPU Interface:  5/1", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 1", "{#IFINDEX}": "66", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/1", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 10", "{#IFINDEX}": "75", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/10", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 11", "{#IFINDEX}": "76", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/11", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 12", "{#IFINDEX}": "77", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/12", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 13", "{#IFINDEX}": "78", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/13", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 14", "{#IFINDEX}": "79", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/14", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 15", "{#IFINDEX}": "80", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/15", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 16", "{#IFINDEX}": "81", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/16", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 2", "{#IFINDEX}": "67", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/2", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 3", "{#IFINDEX}": "68", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/3", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 4", "{#IFINDEX}": "69", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/4", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 5", "{#IFINDEX}": "70", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/5", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 6", "{#IFINDEX}": "71", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/6", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 7", "{#IFINDEX}": "72", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/7", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 8", "{#IFINDEX}": "73", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/8", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": " Link Aggregate 9", "{#IFINDEX}": "74", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "3/9", "{#IFTYPE}": "1"}
+]}
+}

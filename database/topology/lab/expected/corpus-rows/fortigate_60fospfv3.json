@@ -1,0 +1,44 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "01:d7:01:cf:af:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.0.11.4", "{#REM_PORT_DESC}": "fw60f-wan1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1/38", "{#REM_SYSNAME}": "cx6300-a1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "01:60:01:1b:75:c0", "{#REM_PORT_DESC}": "Uplink Aggregatie", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1/50", "{#REM_SYSNAME}": "cx6100testp01a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "CCTV", "{#IFINDEX}": "23", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "CCTV", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Data", "{#IFINDEX}": "25", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Data", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Guest", "{#IFINDEX}": "24", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Guest", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Internet Backup", "{#IFINDEX}": "1", "{#IFMAC}": "ac:71:2e:f9:b3:e4", "{#IFNAME}": "wan1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "IoT", "{#IFINDEX}": "26", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "IoT", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Local Testing", "{#IFINDEX}": "3", "{#IFMAC}": "ac:71:2e:f9:b3:e6", "{#IFNAME}": "dmz", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Narrowcasting", "{#IFINDEX}": "28", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Narrowcasting", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "OSPF Link A", "{#IFDESCR}": "to DC A", "{#IFINDEX}": "17", "{#IFMAC}": "ac:71:2e:f9:b3:e5", "{#IFNAME}": "OSPF Link A", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "OSPF Link B", "{#IFDESCR}": "to DC B", "{#IFINDEX}": "18", "{#IFMAC}": "ac:71:2e:f9:b3:e5", "{#IFNAME}": "OSPF Link B", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "OSPF Links", "{#IFINDEX}": "2", "{#IFMAC}": "ac:71:2e:f9:b3:e5", "{#IFNAME}": "wan2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "OSPFLinkDCB66", "{#IFINDEX}": "31", "{#IFMAC}": "ac:71:2e:f9:b3:e5", "{#IFNAME}": "OSPFLinkDCB66", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Other", "{#IFINDEX}": "27", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Other", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Printers", "{#IFINDEX}": "20", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Printers", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Profiling", "{#IFINDEX}": "22", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Profiling", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "SSL VPN interface", "{#IFINDEX}": "14", "{#IFNAME}": "ssl.root", "{#IFTYPE}": "131"},
+{"{#IFALIAS}": "SwitchBond", "{#IFINDEX}": "15", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Bond", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "Teams", "{#IFINDEX}": "21", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Teams", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Telefonie", "{#IFINDEX}": "29", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Telefonie", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Testing", "{#IFINDEX}": "30", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Testing", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "WifiAP", "{#IFINDEX}": "19", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "WifiAP", "{#IFTYPE}": "135"},
+{"{#IFINDEX}": "10", "{#IFMAC}": "ac:71:2e:f9:b3:ed", "{#IFNAME}": "b", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "11", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "modem", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "12", "{#IFNAME}": "naf.root", "{#IFTYPE}": "131"},
+{"{#IFINDEX}": "13", "{#IFNAME}": "l2t.root", "{#IFTYPE}": "131"},
+{"{#IFINDEX}": "4", "{#IFMAC}": "ac:71:2e:f9:b3:e7", "{#IFNAME}": "internal1", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "5", "{#IFMAC}": "ac:71:2e:f9:b3:e8", "{#IFNAME}": "internal2", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "6", "{#IFMAC}": "ac:71:2e:f9:b3:e9", "{#IFNAME}": "internal3", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "7", "{#IFMAC}": "ac:71:2e:f9:b3:ea", "{#IFNAME}": "internal4", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "8", "{#IFMAC}": "ac:71:2e:f9:b3:eb", "{#IFNAME}": "internal5", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "9", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "a", "{#IFTYPE}": "6"}
+]}
+}

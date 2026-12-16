@@ -1,0 +1,61 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "te4", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "10:da:43:da:3c:41", "{#REM_PORT_DESC}": "<private>", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "<private>", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "te4", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "10:da:43:da:3c:41", "{#REM_PORT_DESC}": "TengigabitEthernet9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "xmg9", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "<private>", "{#IFDESCR}": "GigabitEthernet1", "{#IFINDEX}": "1", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "gi1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "<private>", "{#IFDESCR}": "TenGigabitEthernet1", "{#IFINDEX}": "2", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "te1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "<private>", "{#IFDESCR}": "TenGigabitEthernet2", "{#IFINDEX}": "3", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "te2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "<private>", "{#IFDESCR}": "TenGigabitEthernet3", "{#IFINDEX}": "4", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "te3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "<private>", "{#IFDESCR}": "TenGigabitEthernet4", "{#IFINDEX}": "5", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "te4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "100", "{#IFINDEX}": "100099", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "100", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "20", "{#IFINDEX}": "100019", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "20", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "30", "{#IFINDEX}": "100029", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "30", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "40", "{#IFINDEX}": "100039", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "40", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "Logical-int 1", "{#IFINDEX}": "20000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Logical-int 1", "{#IFTYPE}": "22"},
+{"{#IFDESCR}": "Port-Channel1", "{#IFINDEX}": "1000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po1", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel10", "{#IFINDEX}": "1009", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po10", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel11", "{#IFINDEX}": "1010", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po11", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel12", "{#IFINDEX}": "1011", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po12", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel13", "{#IFINDEX}": "1012", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po13", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel14", "{#IFINDEX}": "1013", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po14", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel15", "{#IFINDEX}": "1014", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po15", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel16", "{#IFINDEX}": "1015", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po16", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel17", "{#IFINDEX}": "1016", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po17", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel18", "{#IFINDEX}": "1017", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po18", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel19", "{#IFINDEX}": "1018", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po19", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel2", "{#IFINDEX}": "1001", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po2", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel20", "{#IFINDEX}": "1019", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po20", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel21", "{#IFINDEX}": "1020", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po21", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel22", "{#IFINDEX}": "1021", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po22", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel23", "{#IFINDEX}": "1022", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po23", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel24", "{#IFINDEX}": "1023", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po24", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel25", "{#IFINDEX}": "1024", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po25", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel26", "{#IFINDEX}": "1025", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po26", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel27", "{#IFINDEX}": "1026", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po27", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel28", "{#IFINDEX}": "1027", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po28", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel29", "{#IFINDEX}": "1028", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po29", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel3", "{#IFINDEX}": "1002", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po3", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel30", "{#IFINDEX}": "1029", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po30", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel31", "{#IFINDEX}": "1030", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po31", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel32", "{#IFINDEX}": "1031", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po32", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel4", "{#IFINDEX}": "1003", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po4", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel5", "{#IFINDEX}": "1004", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po5", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel6", "{#IFINDEX}": "1005", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po6", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel7", "{#IFINDEX}": "1006", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po7", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel8", "{#IFINDEX}": "1007", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po8", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "Port-Channel9", "{#IFINDEX}": "1008", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "Po9", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "User Defined Port 1", "{#IFINDEX}": "8000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "User Defined Port 1", "{#IFTYPE}": "22"},
+{"{#IFDESCR}": "loopback1", "{#IFINDEX}": "7000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "loopback1", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "stack-port", "{#IFINDEX}": "9000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "stack-port", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "tunnel1", "{#IFINDEX}": "3000", "{#IFMAC}": "24:5a:4c:19:bf:12", "{#IFNAME}": "tunnel1", "{#IFTYPE}": "131"}
+]}
+}

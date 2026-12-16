@@ -1,0 +1,55 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "ethernet0/8/0", "{#LOC_PORT_NUM}": "234946560", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:4c:7f:24:1a:f0", "{#REM_PORT_DESC}": "holt02-uz", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/17", "{#REM_SYSNAME}": "HW01-UZ", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "HUAWEI, SmartAX Series, InLoopBack0 Interface", "{#IFDESCR}": "InLoopBack0", "{#IFINDEX}": "128", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "InLoopBack0", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "HUAWEI, SmartAX Series, meth0 Interface", "{#IFDESCR}": "meth0", "{#IFINDEX}": "263", "{#IFMAC}": "04:f9:38:b2:d9:77", "{#IFNAME}": "meth0", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, SmartAX Series, null0 Interface", "{#IFDESCR}": "null0", "{#IFINDEX}": "262", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "null0", "{#IFTYPE}": "1"},
+{"{#IFALIAS}": "HUAWEI, SmartAX Series, vlanif2320 Interface", "{#IFDESCR}": "vlanif2320", "{#IFINDEX}": "264", "{#IFMAC}": "04:f9:38:b2:d9:78", "{#IFNAME}": "vlanif2320", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-ETHERNET", "{#IFINDEX}": "234938368", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ethernet0/7/0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-ETHERNET", "{#IFINDEX}": "234938432", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ethernet0/7/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-ETHERNET", "{#IFINDEX}": "234938496", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ethernet0/7/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-ETHERNET", "{#IFINDEX}": "234938560", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ethernet0/7/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-ETHERNET", "{#IFINDEX}": "234946560", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ethernet0/8/0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-ETHERNET", "{#IFINDEX}": "234946624", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ethernet0/8/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194304000", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/0", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194304256", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/1", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194304512", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/2", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194304768", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/3", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194305024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/4", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194305280", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/5", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194305536", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/6", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194305792", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/7", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194306048", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/8", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194306304", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/9", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194306560", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/10", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194306816", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/11", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194307072", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/12", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194307328", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/13", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194307584", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/14", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194307840", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/0/15", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194312192", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/0", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194312448", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/1", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194312704", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/2", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194312960", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/3", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194313216", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/4", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194313472", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/5", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194313728", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/6", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194313984", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/7", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194314240", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/8", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194314496", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/9", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194314752", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/10", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194315008", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/11", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194315264", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/12", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194315520", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/13", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194315776", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/14", "{#IFTYPE}": "250"},
+{"{#IFDESCR}": "Huawei-MA5600-V800R018-GPON_UNI", "{#IFINDEX}": "4194316032", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "GPON 0/1/15", "{#IFTYPE}": "250"}
+]}
+}

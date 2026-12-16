@@ -1,0 +1,16 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "None", "{#IFDESCR}": "Cambium 10/100 FEC", "{#IFINDEX}": "1", "{#IFMAC}": "0a:00:3e:a0:ac:df", "{#IFNAME}": "et1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "None", "{#IFDESCR}": "Canopy MultiPoint", "{#IFINDEX}": "2", "{#IFMAC}": "1a:00:3e:a0:ac:df", "{#IFNAME}": "rf1", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "255", "{#IFNAME}": "1"}
+]}
+}
