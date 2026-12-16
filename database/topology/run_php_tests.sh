@@ -216,9 +216,9 @@ skip() {   # skip <name> <reason>
 }
 
 # ---- 1. PHP tests with a database of their own ----
-for t in discovery/test_device_link_validation.php discovery/test_identity_normalization.php discovery/test_topology_model.php discovery/test_junction.php \
+for t in discovery/test_topology_model.php discovery/test_junction.php \
 		test_contradiction_rule.php test_lazy_host_nodes.php discovery/test_json_conditions.php discovery/test_run_reasons.php \
-		discovery/test_normalization.php discovery/test_addresses.php discovery/test_decision_keys.php; do
+		discovery/test_addresses.php discovery/test_decision_keys.php; do
 	selected "$t" || continue
 	db=topo_t_$(basename "$t" .php | cut -c6-40)
 	fresh "$db"
@@ -232,7 +232,6 @@ for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_no
 done
 
 exec_test "discovery/test_worker_decision.php" /tmp/topo_t_worker_decision.log php "$here/discovery/test_worker_decision.php"      # task 159 part 4: the worker starts or waits, for each reason and time (no database)
-exec_test "discovery/test_ingest_connection.php" /tmp/topo_t_ingest_connection.log php "$here/discovery/test_ingest_connection.php"      # task 157 part 1: the run connects as the frontend does (settings, TLS, schema, override, placeholders; no database)
 exec_test "discovery/test_clean_fast_path.php" /tmp/topo_t_clean_fast_path.log php "$here/discovery/test_clean_fast_path.php"      # task 154: clean() with its fast path = the loop of 4.5
 exec_test "discovery/test_closing_ticks.php" /tmp/topo_t_closing_ticks.log php "$here/discovery/test_closing_ticks.php"      # task 131: every loop of the closing stages has a tick (the source, no database, no timing)
 exec_test "discovery/test_zabbix_links.php" /tmp/topo_t_zabbix_links.log php "$here/discovery/test_zabbix_links.php"      # task 149 part 5: every link of the topology page names a page that this tree has (the source, no database)
@@ -267,14 +266,9 @@ if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2
 	fi
 	# the step's LLD object in the Test dialog: CTopologyType::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
 	exec_test discovery/test_dialog_value.php /tmp/topo_t_dialog_value.log php "$here/discovery/test_dialog_value.php"
-	# generated values through the native step, push.py and ingest (handoff 060)
-	fresh topo_t_generated
-	php_test topo_t_generated discovery/test_generated.php
-	[ $failed = 0 ] && mysql -u"$user" -e "DROP DATABASE topo_t_generated"
 else
 	skip discovery/step_golden/compare.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
 	skip discovery/step_golden/edge_cases.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
-	skip discovery/test_generated.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
 	skip discovery/test_dialog_value.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
 fi
 
@@ -345,11 +339,11 @@ fi
 
 # ---- 6. API tests of the frontend against the lab Zabbix (they create and remove their own hosts) ----
 if [ -f "$phpunit" ] && [ -f "$repo/ui/tests/bootstrap.php" ]; then
-	for t in testDiscoveryRuleTopologyType testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testTopologyTypeExportImport; do
+	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate; do
 		exec_test "ui/tests/api_json/$t.php" "/tmp/topo_t_$t.log" bash -c "cd '$repo/ui/tests' && php -d include_path='.:$repo/ui' '$phpunit' --configuration phpunit.xml api_json/$t.php"
 	done
 else
-	for t in testDiscoveryRuleTopologyType testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testTopologyTypeExportImport; do
+	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate; do
 		skip "ui/tests/api_json/$t.php" "no phpunit 8.5 phar at $phpunit (PHPUNIT) or no ui/tests/bootstrap.php"
 	done
 fi

@@ -6,12 +6,14 @@ user (the password of the test user is random, kept in memory only) and deletes 
 Never writes to the `zbx` database."""
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
 import time
 import unittest
 import urllib.request
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -192,6 +194,10 @@ class TestExportImport(Base):
             body = f.read()
         self.assertNotIn('topology_type', body)
         body = body.replace("template: 'Topology by SNMP'", "template: '" + PREFIX + "snmpfile'").replace("name: 'Topology by SNMP'", "name: '" + PREFIX + "snmpfile'")
+        # new uuids for the copy (the template group keeps its own): an import matches a template by uuid, so with the file's uuids it renames and rewrites the real "Topology by SNMP" of the lab
+        head, sep, rest = body.partition('\n  templates:\n')
+        self.assertTrue(sep)
+        body = head + sep + re.sub(r'\buuid: [0-9a-f]{32}\b', lambda m: 'uuid: ' + uuid.uuid4().hex, rest)
         self.api.call('configuration.import', {'format': 'yaml', 'source': body, 'rules': dict(self.RULES, template_groups={'createMissing': True, 'updateExisting': False}, items={'createMissing': True, 'updateExisting': True, 'deleteMissing': False})})
         t = self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': PREFIX + 'snmpfile'}})[0]['templateid']
         kinds = sorted((p['discoveryRule']['key_'], p['kind'], p['source']) for p in

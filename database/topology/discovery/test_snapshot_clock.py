@@ -87,7 +87,16 @@ for h in api('host.get', {'filter': {'host': HOST}, 'output': ['hostid']}):
     api('host.delete', [h['hostid']])
 groupid = api('hostgroup.create', {'name': 'SNAPCLOCK-CHECK-GROUP'})['groupids'][0] if not api('hostgroup.get', {'filter': {'name': ['SNAPCLOCK-CHECK-GROUP']}}) else api('hostgroup.get', {'filter': {'name': ['SNAPCLOCK-CHECK-GROUP']}})[0]['groupid']
 hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['hostids'][0]
-itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot clock', 'key_': KEY, 'type': 2, 'topology_type': 1})['itemids'][0]
+
+
+def ports_rule(name, key):
+    """A trapper rule with a topology prototype of the kind Ports (task 214: the kind of a rule is its topology prototype)."""
+    ruleid = api('discoveryrule.create', {'hostid': hostid, 'name': name, 'key_': key, 'type': 2})['itemids'][0]
+    api('topologyprototype.create', [{'itemid': ruleid, 'kind': 1}])
+    return ruleid
+
+
+itemid = ports_rule('Snapshot clock', KEY)
 try:
     now = int(time.time())
     t_old, t_first, t_same, t_new, t_newer = now - 5000, now - 1000, now - 700, now - 500, now - 300
@@ -128,7 +137,7 @@ try:
 
     print('=== model 2.107 §5.4: a value that is not used because of its time, while the rule has no snapshot row, is not recorded; the rule stays "none" ===')
     none_key = 'snapclock.none'
-    none_itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot clock, no snapshot', 'key_': none_key, 'type': 2, 'topology_type': 1})['itemids'][0]
+    none_itemid = ports_rule('Snapshot clock, no snapshot', none_key)
 
     def send_to_none(ts, value):
         for _ in range(40):

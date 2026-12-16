@@ -6,9 +6,8 @@ No other test is ported here.
 
 ## 1. Inventory: the PHP tests that run the ingest
 
-43 files, found by the call: `ingest.php` started as a process (`PHP_BINARY ... ingest.php`), or the classes of the run (`IngestRun`, `IngestWorker`) made in the test. The seven that only call functions
-of `ingest.php` without a run (`test_closing_ticks`, `test_device_link_validation`, `test_generated`, `test_identity_normalization`, `test_ingest_connection`, `test_json_conditions`, `test_normalization`) are not listed and
-stay in the level 1 run. "Cases" is the number of `check(` calls in the file (a count of assertions, not of scenarios; the catalog has one case per scenario). "Covered by part 2" means: a scenario with expected
+43 files, found by the call: `ingest.php` started as a process (`PHP_BINARY ... ingest.php`), or the classes of the run (`IngestRun`, `IngestWorker`) made in the test. Five more, which only load functions
+of `ingest.php` without a run, left the levels later (task 216, D113 item 4) and are the last five rows of the table. `test_closing_ticks` and `test_json_conditions` are not listed and stay in the level 1 run. "Cases" is the number of `check(` calls in the file (a count of assertions, not of scenarios; the catalog has one case per scenario). "Covered by part 2" means: a scenario with expected
 fingerprints (R1 steps 0 to 4, D1, B1 300, the corpus) exercises the area; it is a judgement from the title of the test, not a measurement (no case of a test was run against a scenario). Part 2 holds no
 operator decisions, no manual links, no old snapshots with a macro, and no failed run.
 
@@ -57,8 +56,13 @@ operator decisions, no manual links, no old snapshots with a macro, and no faile
 | `test_stable_ingest.php` | 39 | model 2.29: a key never makes a second Device, source priority of attributes, same-port join, same claim key rows, a port with an active link | rows over runs | partly |
 | `test_steps.php` | 32 | model §6.0: the steps of the reconciliation called alone (Normalize, Identify, Link ...): input -> output, no run | step inputs (PHP functions) | no (a unit test of PHP steps; the C steps are tested in C) |
 | `test_two_ports_rules.php` | 14 | model 2.93 §6.6 Two PORTS rules of one host: agree: join by if_index; disagree: the Ports of the host do not change | two ports snapshots | no |
+| `test_device_link_validation.php` | 15 | model "Relationships": a physical_link with a Device end, a device_link with a Port dst and an unknown far_port_reason are refused; fdb_mac_only is accepted | the write check of an edge (a PHP function) | partly: the edges of R1/D1 are valid ones; no refusal |
+| `test_identity_normalization.php` | 14 | model "Identity normalization": idempotent on the rows of the native step; other spellings normalized, what cannot be is refused | rows (step_golden/expected and other spellings) | partly: corpus rows; no other spelling, no refusal |
+| `test_normalization.php` | 6 | normalization §3-§4: the cases of `discovery/normalization_cases.json` | the case file | partly: the step and push.py run the same case file |
+| `test_generated.php` | 4 | normalization §3-§5: generated values give the same result everywhere, stable, no byte lost, classes, no crash | generated values (fixed seed) | no |
+| `test_ingest_connection.php` | 16 | task 157 (D43): the connection settings of the PHP run | settings file | no (PHP only; nothing to move) |
 
-Reading the table: four tests have nothing to move to a fixture: `test_profile` (a PHP option), `test_ingest_identity` (a property of the PHP process), `test_ingest_lock` (the lock and the fence of the C run have
+Reading the table: five tests have nothing to move to a fixture: `test_profile` (a PHP option), `test_ingest_identity` and `test_ingest_connection` (properties of the PHP process), `test_ingest_lock` (the lock and the fence of the C run have
 `c_fence_check.py` and `server_manager_check.py`) and `test_steps` (a unit test of PHP functions; the C steps have their own in C). The others have cases that a fixture can hold (rows in, expected graph out), some only
 with the additions of section 3 (decisions, manual links, a failed run). The tests with rows over several runs (`test_device_links`, `test_link_replacement`, `test_snapshot_ingest`, `test_stable_ingest`,
 `test_duplicate_candidates`) need steps (section 2). The 135 scenarios of `test_scenario_catalog` are the largest set: the catalog already has its expected results by natural key.

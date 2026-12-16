@@ -107,8 +107,9 @@ for h in api('host.get', {'filter': {'host': HOST}, 'output': ['hostid']}):
 groups = api('hostgroup.get', {'filter': {'name': [GROUP]}, 'output': ['groupid']})
 groupid = groups[0]['groupid'] if groups else api('hostgroup.create', {'name': GROUP})['groupids'][0]
 hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['hostids'][0]
-itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot result', 'key_': KEY, 'type': 2, 'topology_type': 1,
+itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot result', 'key_': KEY, 'type': 2,
                                       'filter': {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^keep', 'operator': 8}]}})['itemids'][0]
+api('topologyprototype.create', [{'itemid': itemid, 'kind': 1}])      # the kind of a rule is its topology prototype (task 214)
 saved_request = run_request()
 try:
     t = int(time.time()) - 1000
