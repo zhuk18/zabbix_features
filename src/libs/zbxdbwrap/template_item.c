@@ -3330,6 +3330,102 @@ static void	prepare_lld_items(const zbx_vector_template_item_ptr_t *items, zbx_v
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: gives the linked discovery rules the topology prototypes of the   *
+ *          template rules (without them a host linked by the server, e.g.    *
+ *          by a discovery action, collects no topology)                      *
+ *                                                                            *
+ * Parameters: items - [IN] the template items being copied                   *
+ *                                                                            *
+ * Comments: an existing prototype of a rule is updated in place, the rows    *
+ *           of the collected topology refer to its identifier                *
+ *                                                                            *
+ ******************************************************************************/
+static void	copy_template_topology_prototypes(const zbx_vector_template_item_ptr_t *items)
+{
+	for (int i = 0; i < items->values_num; i++)
+	{
+		const zbx_template_item_t	*item = items->values[i];
+		zbx_db_result_t			result;
+		zbx_db_row_t			row;
+		zbx_uint64_t			sourceid, prototypeid = 0;
+
+		if (0 == (ZBX_FLAG_DISCOVERY_RULE & item->flags))
+			continue;
+
+		result = zbx_db_select("select topology_prototypeid,kind,source,source_macro,discover,name_template,"
+				"key_template from topology_prototype where itemid=" ZBX_FS_UI64, item->templateid);
+
+		if (NULL != (row = zbx_db_fetch(result)))
+		{
+			zbx_db_result_t	result_host;
+			zbx_db_row_t	row_host;
+			char		*source_macro_esc, *name_esc, *key_esc;
+
+			ZBX_STR2UINT64(sourceid, row[0]);
+
+			result_host = zbx_db_select("select topology_prototypeid from topology_prototype where itemid="
+					ZBX_FS_UI64, item->itemid);
+
+			if (NULL != (row_host = zbx_db_fetch(result_host)))
+				ZBX_STR2UINT64(prototypeid, row_host[0]);
+
+			zbx_db_free_result(result_host);
+
+			source_macro_esc = zbx_db_dyn_escape_string(row[3]);
+			name_esc = zbx_db_dyn_escape_string(row[5]);
+			key_esc = zbx_db_dyn_escape_string(row[6]);
+
+			if (0 == prototypeid)
+			{
+				prototypeid = zbx_db_get_maxid("topology_prototype");
+
+				zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,"
+						"kind,source,source_macro,discover,uuid,name_template,key_template)"
+						" values (" ZBX_FS_UI64 "," ZBX_FS_UI64 "," ZBX_FS_UI64 ",%s,%s,'%s',%s,'',"
+						"'%s','%s')", prototypeid, item->itemid, sourceid, row[1], row[2],
+						source_macro_esc, row[4], name_esc, key_esc);
+			}
+			else
+			{
+				zbx_db_execute("update topology_prototype set templateid=" ZBX_FS_UI64 ",kind=%s,"
+						"source=%s,source_macro='%s',discover=%s,name_template='%s',"
+						"key_template='%s' where topology_prototypeid=" ZBX_FS_UI64, sourceid,
+						row[1], row[2], source_macro_esc, row[4], name_esc, key_esc,
+						prototypeid);
+				zbx_db_execute("delete from topology_prototype_field where topology_prototypeid="
+						ZBX_FS_UI64, prototypeid);
+			}
+
+			zbx_free(source_macro_esc);
+			zbx_free(name_esc);
+			zbx_free(key_esc);
+
+			result_host = zbx_db_select("select name,value from topology_prototype_field where"
+					" topology_prototypeid=" ZBX_FS_UI64 " order by topology_prototype_fieldid", sourceid);
+
+			while (NULL != (row_host = zbx_db_fetch(result_host)))
+			{
+				char	*field_esc = zbx_db_dyn_escape_string(row_host[0]),
+					*value_esc = zbx_db_dyn_escape_string(row_host[1]);
+
+				zbx_db_execute("insert into topology_prototype_field (topology_prototype_fieldid,"
+						"topology_prototypeid,name,value) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
+						",'%s','%s')", zbx_db_get_maxid("topology_prototype_field"),
+						prototypeid, field_esc, value_esc);
+
+				zbx_free(field_esc);
+				zbx_free(value_esc);
+			}
+
+			zbx_db_free_result(result_host);
+		}
+
+		zbx_db_free_result(result);
+	}
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: copies template items to host                                     *
  *                                                                            *
  * Parameters:                                                                *
@@ -3381,6 +3477,7 @@ void	DBcopy_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *templ
 		link_template_lld_macro_paths(templateids, &lld_itemids, &lld_items, &items);
 		copy_template_lld_macro_paths(&items, audit_context_mode);
 		copy_template_lld_overrides(templateids, &lld_itemids, &lld_items, audit_context_mode);
+		copy_template_topology_prototypes(&items);
 	}
 
 	zbx_hashset_destroy(&lld_items);
