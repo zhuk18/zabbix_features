@@ -55,11 +55,8 @@ def show(scenario, step, settings, api, conn, reset=False, timeout=None, log=pri
 
 
 def runner_ingest_status():
-    try:
-        with open(runner.STATUS_FILE) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {}
+    """The record of the last run of this process (runner.run_ingest; task 215: the C run, was the status file of the PHP run)."""
+    return dict(runner.LAST_INGEST)
 
 
 def ingest_only(settings, conn, log=print):

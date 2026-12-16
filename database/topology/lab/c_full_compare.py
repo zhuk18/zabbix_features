@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It runs the PHP run and the C run and compares them; the comparison ended at the freeze point (215 part 1), the one executor is the C run. Its helpers (wipe, seed, fingerprint, run_c) are still imported by the C tools. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/011 part 4: compare the whole stored topology of a PHP full run and a C full run on one provisioned stand.
 
 Usage: ZBX_TOKEN=... python3 database/topology/lab/c_full_compare.py NAME OUTDIR [--seed FILE.sql] [--steps]

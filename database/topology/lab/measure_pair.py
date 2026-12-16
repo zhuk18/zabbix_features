@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It times two builds of ingest.php; the PHP run is frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Task 154 part 7: BASE and NEW ingest on the bench hosts that are there (B1, `--keep` of equal_matrix.py), interleaved: wall time, statements, RSS, CPU user and system (time -f).
   measure_pair.py --base <ingest.php> --new <ingest.php> --out FILE.json [--cold 2] [--warm 3]
 cold: the topology tables are emptied before each run; warm: the topology of the run before is there. Only the `zabbix` database."""

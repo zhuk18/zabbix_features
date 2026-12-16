@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It runs B1 with the PHP run and the C run and compares them; ended at the freeze point (215 part 1). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Provision bench B1 (N reporters, snapshots only) and run c_full_compare.py on it.
 
 Usage: ZBX_TOKEN=... python3 c_passa_b1.py N OUTDIR   (needs a running server with StartTopologyManagers=1)

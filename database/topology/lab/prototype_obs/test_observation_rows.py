@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It runs ingest.php over the observation rows (task 214); the PHP run is frozen. Its cases move to C fixtures (215 part 5). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Task 213 part 6: the observations as rows (variant H), against a live server built from this tree. Needs ZBX_TOKEN, bin/zabbix_sender and the MySQL login of the lab (`mysql -uzabbix zabbix`, read only).
 Makes the host OBSROWS-CHECK with trapper discovery rules (and a topology prototype), removes it at the end. The PHP run is started with the ingest CLI on the lab database; the C run is compared by
 c_comparison_set.py (R1, B1 and the scenarios), not here.

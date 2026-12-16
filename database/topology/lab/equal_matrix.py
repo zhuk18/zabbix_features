@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It runs two builds of ingest.php (base and new) and compares them; the PHP run is frozen, no new build of it is made. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Task 154 part 1: the equality check on R1 or on B1: two codes (BASE and NEW), cold (empty topology) and warm (the topology is there), the stored topologies compared by natural keys (topo_equal.py).
 
   ~/work/labenv/bin/python equal_matrix.py --target r1|b1 --base <ingest.php> --new <ingest.php> --out DIR [--reporters 300] [--keep]

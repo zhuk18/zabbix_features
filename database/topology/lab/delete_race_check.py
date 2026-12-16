@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It starts ingest.php while Zabbix deletes hosts (the race of the PHP run); the PHP run is frozen. A race of the C run is a check of its own. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Task 160 part 3 (D45 item 2; model 2.147 §6.1 "Read once"): a delete made in Zabbix itself (a host, a discovery rule: `ON DELETE CASCADE` removes topology rows without the run lock) while a full
 run works on B1 at 300 reporters. For each case the bench is made again (300 reporters, their snapshots), a cold full run starts, and when pass B has begun (the run prints its first "OK: ingested LLD
 snapshots" line: pass A has read the tables) the delete is made through the API:

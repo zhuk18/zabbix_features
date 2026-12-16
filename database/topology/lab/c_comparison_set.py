@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. The comparison set runs the PHP run against the C run; it was run for the last time at the freeze point (215 part 1). The expected results of the C run are checked by expected_check.py. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/012: the comparison set of the task, one command. Each item is run on its own stand and compared PHP against C (c_full_compare.py,
 c_incremental.py, c_decision_compare.py, c_full_b1.py). One line of result per item; the details are in OUTDIR/<item>/.
 

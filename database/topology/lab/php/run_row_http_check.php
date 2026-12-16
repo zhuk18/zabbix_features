@@ -1,4 +1,5 @@
 <?php
+// D109 (task 215): a frozen tool of the PHP-run era. It starts `ingest.php --if-requested`, the PHP run; frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 
 declare(strict_types=1);
 

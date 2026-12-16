@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It compares the PHP run with the C run after operator decisions; ended at the freeze point (215 part 1). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/011 part 4 (operator decisions through C): the same seeded state, a PHP run and a C run, compared.
 
 Usage: ZBX_TOKEN=... python3 c_decision_compare.py CASE OUTDIR

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It compares the PHP pass A with the C pass A; ended at the freeze point (215 part 1). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Compare PHP full ingest with the server C executor through Pass A on one provisioned stand.
 
 Usage: ZBX_TOKEN=... python3 database/topology/lab/c_passa_compare.py R1 OUTDIR

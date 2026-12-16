@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It compares the PHP run with the C run on every walk of the corpus; the expected results of the C run are checked by expected_check.py corpus. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/012 part 1: the vendor corpus (128 walks of topology-specs/corpus/librenms) through the native step, then the PHP full run against the C full run.
 
 Usage: ZBX_TOKEN=... python3 c_corpus_compare.py OUTDIR [--files a,b] [--resume]

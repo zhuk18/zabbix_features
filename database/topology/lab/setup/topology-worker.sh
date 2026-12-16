@@ -1,4 +1,5 @@
 #!/bin/bash
+# D109 (task 215): a frozen tool of the PHP-run era. It starts the PHP worker (`ingest.php --worker`); the runs of the topology are the C run of the server. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 # topology-worker.sh — the worker of the topology reconciliation on this VM (task 159 part 6): start | stop | status. Not a service (as the lab's server and proxy: no systemd, no cron): start it
 # by hand, stop it by hand. The worker polls the run row, starts a run when a request waits (model 2.146 §6.1); Zabbix server makes the requests (TopologyRunPeriod, a snapshot with new rows).
 # Options of the worker for a short try on the lab: TOPOLOGY_WORKER_OPTS="--worker-poll 2 --worker-min-interval 20". Log: /tmp/topology-worker.log (tmpfs: gone after a reboot).

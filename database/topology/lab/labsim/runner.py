@@ -9,32 +9,50 @@ import time
 from . import ctl, db, gen, zbx
 from .model import HERE, LabError, OPERATOR_ACTIONS, operator_actions
 
-INGEST = os.path.abspath(os.path.join(HERE, '..', 'discovery', 'ingest.php'))
-INGEST = os.environ.get('LAB_INGEST_PHP') or INGEST      # task 136: another checkout of the code (the build before a change) for a comparison run
 SCHEDULE_FILE = os.path.join(ctl.RUN_DIR, 'schedule.json')
 FRESH_FILE = os.path.join(ctl.RUN_DIR, 'freshness.json')
 SOURCES_FILE = os.path.join(ctl.RUN_DIR, 'sources.json')
 DERIVED = os.path.join(HERE, 'php', 'derived.php')
-STATUS_FILE = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'topology-ingest-status.json')
+LAST_INGEST = {}      # the record of the last run_ingest of this process (`labsim show` prints it)
 
 
 def server_running():
     return subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode == 0
 
 
-def run_ingest(settings):
-    where = 'unix_socket=%s' % settings['db_socket'] if settings.get('db_socket') else 'host=%s' % settings.get('db_host', 'localhost')
-    dsn = 'mysql:%s;dbname=%s' % (where, settings['database'])
-    t0 = int(time.time())
-    p = subprocess.run(['php', INGEST, '--pdo-dsn', dsn, '--pdo-user', settings.get('db_user', 'zabbix')],
-                       capture_output=True, text=True, timeout=300)
-    if p.returncode not in (0, 3):          # 3 = done with warnings (the list "Needs attention" of the run summary is not empty, model 2.57 12.7)
-        raise LabError('ingest failed (%d): %s' % (p.returncode, (p.stderr or p.stdout).strip()[:500]))
-    with open(STATUS_FILE) as f:
-        st = json.load(f)
-    if st.get('started_at', 0) < t0 - 1:
-        raise LabError('ingest status file is older than this run (started_at %s < %s)' % (st.get('started_at'), t0))
-    return st
+def run_ingest(settings, timeout=3600):
+    """One run of the server (task 215, D109: the C run is the only executor; the name stays from the PHP ingest that it replaced). It is requested through the API as a user
+    request (`topologyrun.request`, reason `user`) and waited for. A user request is taken also while the automatic runs are stopped (topology-12 §7.1 item 4: the stop keeps out
+    every reason but `user`, the check is in the take of the manager). The manager must run (`StartTopologyManagers` >= 1): without it the request stays and this fails after the
+    wait. A run of the server itself that is active (its own `data` request) is waited for first; the run that ends after the request, was started by a user request and is not the run that was there before is ours.
+    Returns the record that the callers read, as the status file of the PHP run had it: `status` (`done`), `started_at`, `finished_at`, `summary`, `run_id`, `error`."""
+    api = zbx.Api(settings['zabbix']['url'])
+    conn = db.connect(settings)
+    try:
+        for _ in range(600):
+            before = api.call('topologyrun.get', {'output': 'extend'})
+            if before['status'] != '2':
+                break
+            time.sleep(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the manager keeps for its 300 s gate) is not waited for: ours replaces it
+        else:
+            raise LabError('a topology request or run stays active (is the server started with StartTopologyManagers=1?)')
+        start = int(time.time())
+        api.call('topologyrun.request', {})
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            state = api.call('topologyrun.get', {'output': 'extend', 'selectSummary': 'extend'})
+            if state['status'] in ('3', '4', '5') and int(state['finished_at']) >= start and state.get('started_reason') == 'user' and state['started_at'] != before['started_at']:
+                if state['status'] != '3':
+                    raise LabError('the run ended with status %s: %s' % (state['status'], (state.get('error') or '')[:500]))
+                row = db.run_row(conn) or {}
+                LAST_INGEST.clear()
+                LAST_INGEST.update({'status': 'done', 'started_at': int(state['started_at']), 'finished_at': int(state['finished_at']), 'summary': state.get('summary') or {},
+                        'run_id': row.get('run_id'), 'error': state.get('error', ''), 'started_by': state.get('started_by'), 'started_reason': state.get('started_reason')})
+                return dict(LAST_INGEST)
+            time.sleep(1)
+        raise LabError('the run did not finish in %s s (is the server started with StartTopologyManagers=1?)' % timeout)
+    finally:
+        conn.close()
 
 
 def run_derived(port_items=False):

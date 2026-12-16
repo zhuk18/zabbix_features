@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It keeps a PHP state and a C state over the steps and compares them; ended at the freeze point (215 part 1). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/011 part 4, incremental runs: a stand goes through steps; PHP and C each keep their OWN stored topology and run over it
 after every step; the two results are compared after each step (a repeated C run over the same step must change nothing: P1).
 

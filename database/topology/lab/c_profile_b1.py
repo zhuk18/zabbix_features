@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It profiles the PHP run against the C run on B1; ended at the freeze point (215 part 1). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/011 part 6 profile: the statements of the topology manager during a C run on B1 N, from a server log at DebugLevel=4
 ("query [txnlev:..] [...]" lines of the manager process), normalised (numbers and quoted values -> ?, IN lists and multi-row VALUES collapsed), counted.
 Usage: ZBX_TOKEN=... CF_SERVER_ROOT=... python3 c_profile_b1.py N OUTDIR"""

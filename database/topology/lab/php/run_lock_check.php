@@ -1,4 +1,5 @@
 <?php
+// D109 (task 215): a frozen tool of the PHP-run era. It checks the lock of the PHP run (ingest.php, the PHP executor); frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 // Task 168 part 3 (API spec §6 first rule, §8; model §6.1; FR-C O-14; cases C-241, C-242): the run lock that the write methods of stage 4 take through the executor, tested with a test-only
 // method (CTopologyLockProbe::probe), not with a stub of the API. Every run is started through the executor's `run()` (D23 item 3), not by `ingest.php` itself; to have a run that holds the lock
 // for more than the wait of 5 s the real run is stopped (SIGSTOP) while it holds it, as test_ingest_lock.php does. Changes the run row for the time of the check and puts it back.

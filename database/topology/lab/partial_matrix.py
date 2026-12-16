@@ -1,3 +1,4 @@
+# D109 (task 215): a frozen tool of the PHP-run era. It compares two builds of ingest.php on partial runs; the PHP run is frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 import sys, json, subprocess, time, os
 HERE = os.path.dirname(os.path.abspath(__file__))      # the paths come from this file's place (task 187)
 sys.path.insert(0, HERE)

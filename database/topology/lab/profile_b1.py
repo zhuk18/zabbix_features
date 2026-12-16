@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It profiles ingest.php (`--profile`) on B1; the PHP run is frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """Task 146: the profile of the ingest run on B1 (`ingest.php --profile`), warm and cold database cache said apart.
 
     ~/work/labenv/bin/python profile_b1.py --reporters 300 --out DIR [--runs full,partial] [--keep]

@@ -1,4 +1,5 @@
 <?php
+// D109 (task 215): a frozen tool of the PHP-run era. It runs the PHP executor of the frontend (CTopologyCliExecutor::run). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 // Task 169: one run through the executor of the frontend (CTopologyCliExecutor::run), for the lab checks (D23 item 3: no check starts ingest.php by itself).
 //   php executor_cli.php run [host ...]     a full run, or a run scoped to hosts (the ad-hoc scoping of the lab and the tests)
 // Prints one JSON line: {ok, code, seconds}.

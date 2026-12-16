@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It measures the PHP pass A (ingest.php); the PHP run is frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
 """server/009 parts 5B and 6, server/011 part 6 (the full run) on bench B1: time, statements, RSS and heartbeat gap of pass A (C run next to the PHP run), then SIGTERM during pass A.
 
 Usage: ZBX_TOKEN=... python3 c_passa_measure.py N OUTDIR [--sigterm]   (N=0: the data loaded now, e.g. R1)   (a running server with StartTopologyManagers=1, started as

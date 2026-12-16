@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. It compares the PHP run with the C run on four corpus walks (through c_corpus_compare.py); the C run is checked by expected_check.py corpus. It is not run any more.
 """task 195 (D103 item 18): the C run reads an IPv6 address in every build. The C normalization (zbx_topology_normalize_ip, topology_address_flags) once read IPv6 text only under HAVE_IPV6;
 a build without it dropped the IPv6 entries of rem_man_addrs that the PHP run keeps, so the stored mgmt_ip / rem_mgmt_ip differed. There is no C unit frame (README-tests.md), so the case is checked
 through the corpus comparison on the four walks of report 193 part 5, each with one kind of value:

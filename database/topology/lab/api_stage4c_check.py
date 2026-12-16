@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# D109 (task 215): a frozen tool of the PHP-run era. Its section on the run lock (C-241) holds a real run through the PHP executor (php/executor_cli.php, pgrep of ingest.php); the rest of the file is an API check and is kept as it is; whether the lock section moves to the C run is for Dima. The PHP part is not run any more and is not changed (README rule 8).
 """Task 170 (API stage 4, part 2; API spec 0.20 §6.1, §7.2, §8, §9; access spec 0.20 §2.4, §4, §5; model §6.7.5, §9.7, §10.3; FR-C O-5, O-6, O-11, O-12, O-13, O-15, A-9, A-10; cases C-271, C-272, C-278,
 C-280, C-241), on R1, by API token: the write methods of Devices as each kind of user.
 Users (the lab of task 165): A, A2 (Admin, the same group: read-write on A's three switches), B (Admin, B's three switches), AD (Admin, read-only on A's switches), AO (Admin with the role rule
