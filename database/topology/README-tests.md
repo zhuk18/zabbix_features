@@ -11,6 +11,70 @@ It prints `pass` / `FAIL` / `SKIP` per file and a table with the number of check
 the lab does not have at that moment; the reason is in the line. Environment: `LABPY` (python with PyYAML and mysql-connector, default `~/work/labenv/bin/python`), `PHPUNIT` (phpunit 8.5 phar,
 default `~/work/tools/phpunit-8.5.phar`: 8.5 because `ui/tests/include/CTest.php` calls `TestCase::getAnnotations()`, which PHPUnit 9 removed).
 
+## D109 (task 215): what left the levels
+
+The one executor of the run is the C run of the server (D109); the PHP run (`discovery/ingest.php` and `discovery/ingest/`) is frozen (README rule 8). Out of every level:
+
+1. **The PHP tests that run the ingest**: 43 files of `discovery/test_*.php` (an `ingest.php` process, or the classes of the run, over a stand-in database). They were in level 1 by area, and all of them in level 3.
+   They are no longer run by `run_php_tests.sh`; their cases move to C fixtures (task 215 part 5 gives the format; one test is ported as the example, `lab/fixtures_c/`). The scenarios of the C run are
+   checked by `lab/expected_check.py` (below). The files stay in the repository, unchanged.
+
+| test | area (level 1 filter) | level it was in |
+|---|---|---|
+| `discovery/test_accept_discovery.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_allowed_age.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_bind_interface.php` | bind | levels 1 (by area), 2 and 3 |
+| `discovery/test_cdp_device_key.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_chassis_subtypes.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_claim_key.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_decision_key_rule.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_decisions.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_device_last_seen.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_device_links.php` | links | levels 2 and 3 (slow), 1 by area |
+| `discovery/test_device_row.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_duplicate_candidates.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_far_device_lookup.php` | ingest | levels 2 and 3 (slow), 1 by area |
+| `discovery/test_far_port_identification.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_graph_endpoint.php` | view | levels 1 (by area), 2 and 3 |
+| `discovery/test_identity_keys.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_ifname_local_port.php` | other | levels 1 (by area), 2 and 3 |
+| `discovery/test_ingest_identity.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_ingest_lock.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_link_replacement.php` | links | levels 2 and 3 (slow), 1 by area |
+| `discovery/test_linked_port_claims.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_manual_contradiction.php` | links | levels 1 (by area), 2 and 3 |
+| `discovery/test_manual_device.php` | manual | levels 1 (by area), 2 and 3 |
+| `discovery/test_manual_link_busy_port.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_norm_version.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_old_snapshot.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_port_alias.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_port_follows_name.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_port_limit.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_port_mac_reporter.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_ports_differ.php` | other | levels 1 (by area), 2 and 3 |
+| `discovery/test_profile.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_pseudo_port_index.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_remote_attrs_cap.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_reporting_unit.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_run_input.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_run_summary.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_scenario_catalog.php` | ingest | levels 2 and 3 (slow), 1 by area |
+| `discovery/test_shared_identifier.php` | identity | levels 1 (by area), 2 and 3 |
+| `discovery/test_snapshot_ingest.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_stable_ingest.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_steps.php` | ingest | levels 1 (by area), 2 and 3 |
+| `discovery/test_two_ports_rules.php` | ingest | levels 1 (by area), 2 and 3 |
+
+   Kept, although they read the PHP run: `test_closing_ticks.php` (reads the source of the run), `test_ingest_connection.php` (the connection settings), `test_device_link_validation.php`,
+   `test_identity_normalization.php`, `test_normalization.php`, `test_generated.php` (call functions of `ingest.php`, no run), `test_json_conditions.php` (reads the test names). Whether they leave too is for Dima.
+   Areas that lost their PHP test: `bind` (`test_bind_interface`), `manual` (`test_manual_device`), `view` (`test_graph_endpoint`); the page checks of these areas stay.
+2. **The PHP-against-C comparisons**: `lab/c_comparison_set.py` and the `c_*_compare.py`, `c_full_b1.py`, `c_incremental.py`, `c_passa_*.py`, `c_profile_b1.py` tools (marked as frozen tools, task 215 part 3). They were
+   not in `run_php_tests.sh`; they were run by the tasks that changed the run (level 3 of those tasks, and the comparison set at every change of the C run). `lab/c_ipv6_check.py` (PHP = C on four walks of the corpus) is the same kind.
+
+Added: **`lab/expected_check.py <scenario> [--step N] [--run]`** (scenarios R1, D1, B1, corpus; `lab/expected/README.md`). In `run_php_tests.sh` (section 5a): R1 against its step 4 after `labsim run R1 --reset`
+(level 3); with `EXPECTED_STANDS=1` R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2), each stood up (level 2 for a task that changes the run, and before a release); the corpus
+(`expected_check.py corpus --run`, about 50 minutes) is the C1 part of level 3 for the topology of every walk; `C1-core` and the baseline compare below stay for the per-walk record of the collection.
+
 ## Run by area (task 119 section 0a)
 
 `run_php_tests.sh --only <areas> <user>` runs only the tests of the areas, comma separated; `--list` prints every test with its areas (`run_php_tests.sh --list`). With no `--only` the run is the full one. The areas are
@@ -43,7 +107,7 @@ Not in `run_php_tests.sh`: the corpus stand needs the office stand down and ends
 ### Lab checks of the C run that are not in `run_php_tests.sh` (they need the live server)
 
 - `lab/c_fence_check.py` (tasks 192, 194; D101, D103): the fence of the C run. Needs a server built with `-DZBX_TOPOLOGY_MANAGER_DEBUG` (the recipe is in its header); put the normal build back after it.
-- `lab/c_ipv6_check.py` (task 195; D103 item 18): the C run reads IPv6 addresses in every build. Four corpus walks through `c_corpus_compare.py`, PHP = C. `ZBX_TOKEN`, `CF_SERVER_CONF`; empties the `topo_*` tables, so R1 `--reset` afterwards.
+- (frozen, D109: left the levels) `lab/c_ipv6_check.py` (task 195; D103 item 18): the C run reads IPv6 addresses in every build. Four corpus walks through `c_corpus_compare.py`, PHP = C. `ZBX_TOKEN`, `CF_SERVER_CONF`; empties the `topo_*` tables, so R1 `--reset` afterwards.
 
 ### Times of the full run 502 (2026-11-24, start 12:38:26, 94 passed, 1680 s; code of task 118)
 

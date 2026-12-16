@@ -3,6 +3,8 @@
 # test_ingest_lock.php needs the stand-in schema that test_snapshot_ingest.php leaves, and most tests drop and recreate the tables they use; one shared database makes them fail for
 # reasons that are not in the code), then the Python tests, the JS rule tests, the step golden tests, the lab unit tests, the checks on the lab state and the API tests of the frontend.
 # The list of what is NOT in this run, and why, is in README-tests.md next to this file.
+# Task 215 (D109): the PHP tests that run the ingest (43 files of discovery/test_*.php) and the PHP-against-C comparisons are not in this run any more; the list is in README-tests.md. The C run is
+# checked by lab/expected_check.py (section 5a).
 #
 # Usage: run_php_tests.sh [--only <areas>] [--list] <database user> [password]     (MySQL on localhost; creates and drops topo_t_* databases)
 #   --only a,b   run only the tests of these areas (task 119 section 0a; the areas and what is in each are in README-tests.md, `--list` prints the area of every test); no --only: every test
@@ -214,32 +216,15 @@ skip() {   # skip <name> <reason>
 }
 
 # ---- 1. PHP tests with a database of their own ----
-for t in discovery/test_device_links.php discovery/test_device_link_validation.php discovery/test_identity_normalization.php \
-		discovery/test_link_replacement.php discovery/test_manual_contradiction.php \
-		discovery/test_topology_model.php discovery/test_manual_device.php discovery/test_bind_interface.php discovery/test_junction.php test_contradiction_rule.php test_lazy_host_nodes.php \
-		discovery/test_shared_identifier.php discovery/test_pseudo_port_index.php discovery/test_far_port_identification.php discovery/test_far_device_lookup.php discovery/test_port_mac_reporter.php discovery/test_cdp_device_key.php discovery/test_device_row.php discovery/test_ifname_local_port.php discovery/test_ports_differ.php discovery/test_json_conditions.php discovery/test_run_summary.php discovery/test_run_reasons.php discovery/test_decision_key_rule.php discovery/test_old_snapshot.php discovery/test_profile.php discovery/test_reporting_unit.php discovery/test_norm_version.php discovery/test_allowed_age.php discovery/test_port_limit.php discovery/test_port_follows_name.php discovery/test_port_alias.php discovery/test_run_input.php discovery/test_two_ports_rules.php discovery/test_remote_attrs_cap.php discovery/test_chassis_subtypes.php discovery/test_claim_key.php discovery/test_duplicate_candidates.php discovery/test_ingest_identity.php discovery/test_identity_keys.php discovery/test_normalization.php discovery/test_scenario_catalog.php discovery/test_stable_ingest.php discovery/test_linked_port_claims.php discovery/test_addresses.php discovery/test_device_last_seen.php discovery/test_decision_keys.php discovery/test_decisions.php discovery/test_steps.php discovery/test_graph_endpoint.php; do
+for t in discovery/test_device_link_validation.php discovery/test_identity_normalization.php discovery/test_topology_model.php discovery/test_junction.php \
+		test_contradiction_rule.php test_lazy_host_nodes.php discovery/test_json_conditions.php discovery/test_run_reasons.php \
+		discovery/test_normalization.php discovery/test_addresses.php discovery/test_decision_keys.php; do
 	selected "$t" || continue
 	db=topo_t_$(basename "$t" .php | cut -c6-40)
 	fresh "$db"
 	php_test "$db" "$t"
 	[ $failed = 0 ] && mysql -u"$user" -e "DROP DATABASE $db"
 done
-
-if selected discovery/test_snapshot_ingest.php || selected discovery/test_ingest_lock.php; then
-	fresh topo_t_ingest_lock
-	php_test topo_t_ingest_lock discovery/test_snapshot_ingest.php
-	php_test topo_t_ingest_lock discovery/test_ingest_lock.php
-fi
-
-if selected discovery/test_manual_link_busy_port.php; then
-	fresh topo_t_busy_port
-	php_test topo_t_busy_port discovery/test_manual_link_busy_port.php name
-fi
-
-if selected discovery/test_accept_discovery.php; then      # task 158 (D42): Accept discovery marks the manual link and requests a run; the full run deletes it (no partial run)
-	fresh topo_t_accept
-	php_test topo_t_accept discovery/test_accept_discovery.php name
-fi
 
 # ---- 2. PHP tests without a database ----
 for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_node_label.php test_hop_scope.php test_leaf_groups.php test_device_class.php; do
@@ -324,6 +309,24 @@ else
 fi
 else
 	skip lab/php/view_scope_check.php "R1 has manual data that no check made (INFRA above)"
+fi
+
+# ---- 5a. the expected results of the C run (task 215, D109): the stored topology of R1 now (the end of `labsim run R1 --reset`, step 4) against lab/expected/R1/step4.json; a difference is printed by natural key.
+# The other scenarios stand up their own stands and leave R1 down: EXPECTED_STANDS=1 adds R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2); restore R1 after it (`labsim run R1 --reset`). The
+# vendor corpus is `lab/expected_check.py corpus --run` (about 50 minutes; replaces the C1 baseline compare of C1-core / full C1 for the topology of every walk).
+if [ -z "$r1_dirty" ] && [ -x "$labpy" ]; then
+	exec_test "lab/expected_check.py R1 (stored topology against the expected, step 4)" /tmp/topo_t_expected_r1.log "$labpy" "$here/lab/expected_check.py" R1
+else
+	skip "lab/expected_check.py R1" "R1 has manual data that no check made (INFRA above), or no lab python at $labpy"
+fi
+if [ "${EXPECTED_STANDS:-}" = 1 ]; then
+	if [ -n "${ZBX_TOKEN:-}" ] && [ -x "$labpy" ]; then
+		for sc in R1 D1 B1; do
+			exec_test "lab/expected_check.py $sc --run (every step)" "/tmp/topo_t_expected_$sc.log" "$labpy" "$here/lab/expected_check.py" $sc --run
+		done
+	else
+		skip "lab/expected_check.py R1, D1, B1 --run" "needs ZBX_TOKEN in the environment and the lab python"
+	fi
 fi
 
 # task 150: the view script on the real answers of R1 (the superseded links of the selected SW15), in headless Chrome, no login (the harness of ui_check_037)
