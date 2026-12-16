@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Task 215 part 2 (D109): the expected results of the run, and the check against them.
+
+The expected files are the stored topology (`topo_equal.py` fingerprint, the 213 format) after the C run at the freeze point, with the raw ids masked (expected/README.md).
+One file per step: expected/<scenario>/step<N>.json (.json.gz when it is big), the corpus one per walk: expected/corpus/<walk>.json.
+
+    expected_check.py SCENARIO [--step N]            compare the topology that is stored now (the `zabbix` database) with the expected step (default: the last step)
+    expected_check.py SCENARIO [--step N] --run      bring the stand to each step (`labsim show ... --reset`, B1: `labsim bench run`, corpus: `labsim c1 run`), compare, take it down
+    expected_check.py SCENARIO ... --write           the same, but write the expected files (a change of an expected file is a commit of its own, naming the task and the reason)
+    expected_check.py SCENARIO ... --run --save DIR  the same, but write the masked fingerprints to DIR and compare nothing (to compare two executors: --diff DIR1 DIR2)
+    expected_check.py --diff DIR1 DIR2               compare two folders of masked fingerprints file by file
+Scenarios: R1 (steps 0 to 4), D1 (steps 0 to 10), B1 (the bench of 300 reporters, steps 0 to 2), corpus (the vendor corpus, one file per walk).
+Exit 0 when equal, 1 when a difference (printed by natural key: the Device, Port or link signature), 2 for a usage or stand error.
+Needs ZBX_TOKEN in the environment for `--run` (the stand and the C run use the API).
+"""
+import glob
+import gzip
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+EXPECTED = os.path.join(HERE, 'expected')
+PY = sys.executable
+OFFICE = os.path.join('stands', 'office', 'lab-office.yaml')
+BENCH = os.path.join('stands', 'bench', 'bench.yaml')
+SCENARIOS = {'R1': {'steps': 5, 'lab': OFFICE}, 'D1': {'steps': 11, 'lab': None}, 'B1': {'steps': 3, 'lab': OFFICE}, 'corpus': {}}
+GZ_OVER = 256 * 1024      # a fingerprint over 256 KiB is stored gzipped (R1, D1: 450 KB; B1: 12 MB)
+SECTIONS = ('devices', 'ports', 'edges', 'observations')
+
+# the mask of task 213/214: the raw ids that a stand gets from the database (a Host or Proxy id in a signature, the rule id of an observation, the ids that name the run and the reporter of
+# the cause of a replaced link). Everything else (the natural keys, the attributes, the counts) is compared as it is.
+def _hash(m):
+    """The masked id: `"#"` in the text of an entry (valid JSON); inside an escaped string (`\\"item\\": ...`) the same without quotes."""
+    return m.group(1) + ('#' if m.group(1).lstrip().startswith('\\') or '\\"' in m.group(1) else '"#"')
+
+
+MASKS = ((re.compile(r'\b(host|proxy):\d+'), r'\1:#'),
+         (re.compile(r'\bmanual:[0-9a-f]{32}'), 'manual:#'),      # the key of a manual Device is a random value made when the Device is created
+         (re.compile(r'(\\?"item\\?": )\d+'), _hash),
+         (re.compile(r'(\\?"superseded_(?:by|run|reporter)\\?": )(?:\d+|\\?"[^"\\]+\\?")'), _hash))
+HASHED = re.compile(r'(": )#(?=[,}])')      # an entry stored before the mask gave valid JSON: `"item": #` -> `"item": "#"`
+
+
+def mask_text(text):
+    for rx, sub in MASKS:
+        text = rx.sub(sub, text)
+    return text
+
+
+def mask(fp):
+    """A fingerprint with the raw ids masked and every list sorted again (the masked values sort differently from the raw ones)."""
+    out = {}
+    for key, value in fp.items():
+        if key in SECTIONS:
+            out[key] = sorted(mask_text(i) for i in value)
+        else:
+            out[key] = value
+    return out
+
+
+def natural_key(section, entry):
+    """The natural key of an entry of a fingerprint section, for the report of a difference."""
+    d = json.loads(entry)
+    if section == 'observations':
+        return 'obs(%s;%s;%s)' % (d.get('ref'), d.get('remote'), d.get('local_port'))
+    return d.get('sig')
+
+
+def differences(expected, current):
+    """Lines: the entries (by natural key) that are only in one side or differ, and the counts by outcome."""
+    lines = []
+    for section in SECTIONS:
+        e, c = expected.get(section, []), current.get(section, [])
+        if e == c:
+            continue
+        by_e, by_c = {}, {}
+        for i in e:
+            by_e.setdefault(natural_key(section, i), []).append(i)
+        for i in c:
+            by_c.setdefault(natural_key(section, i), []).append(i)
+        for key in sorted(set(by_e) | set(by_c), key=str):
+            a, b = sorted(by_e.get(key, [])), sorted(by_c.get(key, []))
+            if a == b:
+                continue
+            if not a:
+                lines.append('%s %s: only now (%d)' % (section, key, len(b)))
+            elif not b:
+                lines.append('%s %s: only expected (%d)' % (section, key, len(a)))
+            else:
+                da, db_ = json.loads(a[0]), json.loads(b[0])
+                what = sorted(k for k in set(da) | set(db_) if da.get(k) != db_.get(k)) if len(a) == len(b) == 1 else ['count %d expected, %d now' % (len(a), len(b))]
+                detail = '; '.join('%s: expected %s, now %s' % (k, json.dumps(da.get(k), sort_keys=True)[:200], json.dumps(db_.get(k), sort_keys=True)[:200]) for k in what if k in da or k in db_) if len(a) == len(b) == 1 else what[0]
+                lines.append('%s %s: %s' % (section, key, detail))
+    if expected.get('observations_by_outcome') != current.get('observations_by_outcome'):
+        lines.append('observations_by_outcome: expected %s, now %s' % (expected.get('observations_by_outcome'), current.get('observations_by_outcome')))
+    return lines
+
+
+def path_of_file(base):
+    """The stored file of an expected fingerprint (base without the extension): the gzipped one when it is there."""
+    return base + '.json.gz' if os.path.exists(base + '.json.gz') else base + '.json'
+
+
+def path_of(scenario, name):
+    base = os.path.join(EXPECTED, scenario, name)
+    return base + '.json.gz' if os.path.exists(base + '.json.gz') else base + '.json'
+
+
+def load(path):
+    opener = gzip.open if path.endswith('.gz') else open
+    with opener(path, 'rt', encoding='utf-8') as f:
+        data = json.load(f)
+    for key in SECTIONS:
+        if key in data:
+            data[key] = sorted(mask_text(HASHED.sub(r'\1"#"', i)) for i in data[key])      # idempotent: a file made with an older mask is masked again
+    return data
+
+
+def store(path_base, fp):
+    """The masked fingerprint as sorted, indented JSON (a readable diff in git); gzipped when it is big."""
+    text = json.dumps(fp, sort_keys=True, indent=0, ensure_ascii=False) + '\n'
+    for old in (path_base + '.json', path_base + '.json.gz'):
+        if os.path.exists(old):
+            os.unlink(old)
+    os.makedirs(os.path.dirname(path_base), exist_ok=True)
+    if len(text) > GZ_OVER:
+        with gzip.GzipFile(path_base + '.json.gz', 'wb', mtime=0) as f:      # mtime 0: the same bytes for the same content
+            f.write(text.encode('utf-8'))
+    else:
+        with open(path_base + '.json', 'w', encoding='utf-8') as f:
+            f.write(text)
+
+
+def current_fingerprint():
+    import topo_equal
+    conn = topo_equal._conn()
+    try:
+        return mask(topo_equal.fingerprint(conn))
+    finally:
+        conn.close()
+
+
+def labsim(lab, *args, check=True, env=None):
+    cmd = (os.environ.get('EXPECTED_LABSIM', '').split() or [PY, '-m', 'labsim']) + (['--lab', lab] if lab else []) + list(args)
+    p = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True, env=env)
+    if check and p.returncode != 0:
+        raise SystemExit('error: %s failed (%d): %s' % (' '.join(cmd[2:]), p.returncode, (p.stderr or p.stdout).strip()[-400:]))
+    return p
+
+
+class AutomaticRunsStopped:
+    """The automatic runs of the server kept out while a stand is read (D108, topology-12 §7.1 item 4: `topo_run.automatic_runs_stopped`; with it set the manager takes only a `user` request).
+    Without it the manager takes a `data` request on the first snapshots of a step and the run of the check then runs over a topology that a part-run began: the same data gives another
+    topology (R1 step 0: the direction of 13 links and the source of one link differ). The value that was there is put back, also after a failure. Task 205 does the same in `labsim`;
+    this is the tool's own until then (a write of the run row of the lab database `zabbix`)."""
+
+    def __enter__(self):
+        import topo_equal
+        self.conn = topo_equal._conn()
+        cur = self.conn.cursor()
+        cur.execute('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
+        row = cur.fetchone()
+        self.saved = row[0] if row else None
+        if row:
+            cur.execute('UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1')
+            self.conn.commit()
+        return self
+
+    def __exit__(self, *exc):
+        if self.saved is not None:
+            cur = self.conn.cursor()
+            cur.execute('UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1', (self.saved,))
+            self.conn.commit()
+        self.conn.close()
+
+
+def step_fingerprints(scenario, steps):
+    """Yield (name, masked fingerprint) of the C run for each step; a scenario of the stepped kind is stood up, read and put down at every step."""
+    spec = SCENARIOS[scenario]
+    if scenario in ('R1', 'D1'):
+        for n in steps:
+            labsim(spec['lab'], 'down', check=False)
+            with AutomaticRunsStopped():
+                labsim(spec['lab'], 'show', scenario, '--step', str(n), '--reset')
+                try:
+                    yield 'step%d' % n, current_fingerprint()
+                finally:
+                    labsim(spec['lab'], 'down', check=False)
+    elif scenario == 'B1':
+        with tempfile.TemporaryDirectory() as tmp:
+            labsim(spec['lab'], 'down', check=False)
+            env = dict(os.environ, BENCH_FP_DIR=tmp)
+            labsim(spec['lab'], 'bench', 'run', BENCH, '--reporters', '300', '--name', 'expected-check', env=env)
+            for n in steps:
+                with open(os.path.join(tmp, 'b1-step%d.json' % n)) as f:
+                    yield 'step%d' % n, mask(json.load(f))
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, C1_FP_DIR=tmp)
+            labsim(None, 'c1', 'run', '--result', os.path.join(tmp, 'C1.json'), *(['--files', ','.join(steps)] if steps else []), env=env)
+            for p in sorted(glob.glob(os.path.join(tmp, '*.fp.json'))):
+                with open(p) as f:
+                    yield os.path.basename(p)[:-len('.fp.json')], mask(json.load(f))
+
+
+def diff_dirs(a, b):
+    names = lambda d: {re.sub(r'\.json(\.gz)?$', '', os.path.basename(p)) for p in glob.glob(os.path.join(d, '*.json*'))}
+    bad, total = 0, 0
+    for name in sorted(names(a) | names(b)):
+        pa, pb = [next(iter(glob.glob(os.path.join(d, name + '.json*'))), None) for d in (a, b)]
+        total += 1
+        if not pa or not pb:
+            print('%s: only in %s' % (name, a if pa else b))
+            bad += 1
+            continue
+        lines = differences(load(pa), load(pb))
+        if lines:
+            bad += 1
+            print('%s: DIFFERENT' % name)
+            for l in lines[:10]:
+                print('   ', l)
+        else:
+            print('%s: equal' % name)
+    print('%d of %d equal' % (total - bad, total))
+    return 1 if bad else 0
+
+
+def main(argv):
+    if argv[:1] == ['--diff'] and len(argv) == 3:
+        return diff_dirs(argv[1], argv[2])
+    if not argv or argv[0] not in SCENARIOS:
+        print(__doc__)
+        return 2
+    scenario = argv[0]
+    step = int(argv[argv.index('--step') + 1]) if '--step' in argv else None
+    files = argv[argv.index('--files') + 1].split(',') if '--files' in argv else None
+    save = argv[argv.index('--save') + 1] if '--save' in argv else None
+    run, write = '--run' in argv or bool(save), '--write' in argv
+    if write:
+        run = True
+    if scenario == 'corpus':
+        names = files
+    else:
+        count = SCENARIOS[scenario]['steps']
+        names = list(range(count)) if step is None and run else [step if step is not None else count - 1]
+        if names and max(names) >= count:
+            print('%s has steps 0 to %d' % (scenario, count - 1))
+            return 2
+    if run:
+        if not os.environ.get('ZBX_TOKEN'):
+            print('ZBX_TOKEN is not set')
+            return 2
+        results = step_fingerprints(scenario, names)
+    else:
+        if scenario == 'corpus':
+            print('corpus is checked with --run (the walks are replayed one at a time)')
+            return 2
+        results = iter([('step%d' % names[0], current_fingerprint())])
+    bad, total = 0, 0
+    if save:
+        os.makedirs(save, exist_ok=True)
+    for name, fp in results:
+        total += 1
+        if save:
+            store(os.path.join(save, name), fp)
+            print('%s %s: saved' % (scenario, name))
+        elif write:
+            store(os.path.join(EXPECTED, scenario, name), fp)
+            print('%s %s: written (%s)' % (scenario, name, ', '.join('%s %d' % (k, v) for k, v in fp['counts'].items())))
+        else:
+            path = path_of(scenario, name)
+            if not os.path.exists(path):
+                print('%s %s: no expected file (%s)' % (scenario, name, os.path.relpath(path, HERE)))
+                bad += 1
+                continue
+            lines = differences(load(path), fp)
+            if lines:
+                bad += 1
+                print('%s %s: DIFFERENT (%d differences)' % (scenario, name, len(lines)))
+                for l in lines[:40]:
+                    print('   ', l)
+            else:
+                print('%s %s: equal (%s)' % (scenario, name, ', '.join('%s %d' % (k, v) for k, v in fp['counts'].items())))
+    if not save and not write:
+        print('%s: %d of %d equal' % (scenario, total - bad, total))
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

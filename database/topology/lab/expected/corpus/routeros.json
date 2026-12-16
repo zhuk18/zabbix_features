@@ -1,0 +1,33 @@
+{
+"counts": {
+"devices": 1,
+"edges": 0,
+"observations": 2,
+"ports": 12
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"routeros\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>\"}"
+],
+"edges": [],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"74:4d:28:e3:17:31\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"eth1-kupeckeho_lan\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint\", \"rem_sysname\": \"Jizak\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"if_index_missing\", \"ref\": \"num:0\", \"remote\": \"chassis:mac:74:4d:28:e3:17:31\"}",
+"{\"attrs\": {\"rem_chassis\": \"b8:69:f4:7f:41:70\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"bridge/wlan60-1\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint docsisCableDevice\", \"rem_sysname\": \"Spoj Jizak-Kupeckeho-60G\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"if_index_missing\", \"ref\": \"num:0\", \"remote\": \"chassis:mac:b8:69:f4:7f:41:70\"}"
+],
+"observations_by_outcome": {
+"local_port_unresolved": 2
+},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:fc\", \"name\": \"wlan1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;1;wlan1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 10, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:fc\", \"name\": \"bridge-local\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;10;bridge-local)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 11, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"pppoe-out1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;11;pppoe-out1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 12, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"00:00:00:00:00:00\", \"name\": \"bridge-admin\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;12;bridge-admin)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:fb\", \"name\": \"wlan2\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;2;wlan2)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 3, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:f6\", \"name\": \"WAN\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;3;WAN)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 4, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:f7\", \"name\": \"ether2\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;4;ether2)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 5, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:f8\", \"name\": \"ether3\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;5;ether3)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 6, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:f9\", \"name\": \"ether4\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;6;ether4)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 7, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6c:3b:6b:a2:00:fa\", \"name\": \"ether5\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;7;ether5)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 8, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6e:3b:6b:a2:00:fb\", \"name\": \"wlan3\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;8;wlan3)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 9, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"6e:3b:6b:a2:00:fc\", \"name\": \"wlan4\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros;WAN,bridge-admin,bridge-local,ether2,ether3,ether4,ether5,pppoe-out1,wlan1,wlan2,wlan3,wlan4>;9;wlan4)\"}"
+]
+}

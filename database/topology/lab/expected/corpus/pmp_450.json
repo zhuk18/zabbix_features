@@ -1,0 +1,19 @@
+{
+"counts": {
+"devices": 1,
+"edges": 0,
+"observations": 0,
+"ports": 3
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"pmp_450\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<pmp_450;1,et1,rf1>\"}"
+],
+"edges": [],
+"observations": [],
+"observations_by_outcome": {},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"alias\": \"None\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"0a:00:3e:a0:ac:df\", \"name\": \"et1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<pmp_450;1,et1,rf1>;1;et1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"alias\": \"None\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"1a:00:3e:a0:ac:df\", \"name\": \"rf1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<pmp_450;1,et1,rf1>;2;rf1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 255, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<pmp_450;1,et1,rf1>;255;1)\"}"
+]
+}

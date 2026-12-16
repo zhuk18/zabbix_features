@@ -1,0 +1,18 @@
+{
+"counts": {
+"devices": 1,
+"edges": 0,
+"observations": 0,
+"ports": 2
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"pmp_450i\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<pmp_450i;et0,rf1>\"}"
+],
+"edges": [],
+"observations": [],
+"observations_by_outcome": {},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"alias\": \"None\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"0a:00:3e:45:59:e4\", \"name\": \"et0\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<pmp_450i;et0,rf1>;1;et0)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"alias\": \"None\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"1a:00:3e:45:59:e4\", \"name\": \"rf1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<pmp_450i;et0,rf1>;2;rf1)\"}"
+]
+}

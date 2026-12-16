@@ -1,0 +1,27 @@
+{
+"counts": {
+"devices": 2,
+"edges": 1,
+"observations": 1,
+"ports": 4
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": \"f8:6b:d9:7d:0d:c0\", \"last_seen\": true, \"mac\": \"f8:6b:d9:7d:0d:c0\", \"mgmt_ip\": \"2.0.0.10\", \"sysname\": \"NAR90L\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:f8:6b:d9:7d:0d:c0\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:f8:6b:d9:7d:0d:c0]\"}",
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"moxa-awk_4131a\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<moxa-awk_4131a;ath00,ath01,eth0>\"}"
+],
+"edges": [
+"{\"attrs\": {\"discovered_via\": \"lldp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true}, \"sig\": \"physical_link(P(D<moxa-awk_4131a;ath00,ath01,eth0>;5;eth0)>P(D[chassis:mac:f8:6b:d9:7d:0d:c0];-99130;port-001))\", \"superseded\": false}"
+],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"f8:6b:d9:7d:0d:c0\", \"rem_chassis_type\": \"macAddress\", \"rem_man_addrs\": \"lldp:1.4.2.0.0.10\", \"rem_mgmt_ip\": \"2.0.0.10\", \"rem_port\": \"port-001\", \"rem_port_desc\": \"GigabitEthernet1/1\", \"rem_port_type\": \"local\", \"rem_sys_cap\": \"bridge wlanAccessPoint docsisCableDevice\", \"rem_sysname\": \"NAR90L\", \"source\": \"lldp\"}, \"device\": \"D[chassis:mac:f8:6b:d9:7d:0d:c0]\", \"edge\": \"physical_link(P(D<moxa-awk_4131a;ath00,ath01,eth0>;5;eth0)>P(D[chassis:mac:f8:6b:d9:7d:0d:c0];-99130;port-001))\", \"item\": \"#\", \"local_port\": \"P(D<moxa-awk_4131a;ath00,ath01,eth0>;5;eth0)\", \"lower\": 0, \"outcome\": \"applied\", \"precision\": \"port\", \"reason\": null, \"ref\": \"num:5\", \"remote\": \"chassis:mac:f8:6b:d9:7d:0d:c0\"}"
+],
+"observations_by_outcome": {
+"applied": 1
+},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": -99130, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"f8:6b:d9:7d:0d:c0\", \"name\": \"port-001\", \"oper_status\": \"up\", \"pseudo\": true, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:f8:6b:d9:7d:0d:c0];-99130;port-001)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 5, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"00:90:e8:a8:12:96\", \"name\": \"eth0\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<moxa-awk_4131a;ath00,ath01,eth0>;5;eth0)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 7, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"00:90:e8:a8:12:96\", \"name\": \"ath00\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<moxa-awk_4131a;ath00,ath01,eth0>;7;ath00)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 8, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"06:90:e8:a8:12:96\", \"name\": \"ath01\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<moxa-awk_4131a;ath00,ath01,eth0>;8;ath01)\"}"
+]
+}

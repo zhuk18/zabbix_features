@@ -1,0 +1,26 @@
+{
+"counts": {
+"devices": 2,
+"edges": 1,
+"observations": 1,
+"ports": 3
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.25.2.1\", \"scope_ports\": [\"P(D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>;1;GigabitEthernet0/0/1)\"], \"sysname\": \"switch\", \"value_source\": {\"mgmt_ip\": \"cdp\", \"sysname\": \"cdp\"}, \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": null, \"rb\": null, \"sig\": \"D<switch;GigabitEthernet1/0/1>\"}",
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"ciscowlc_cbw240ac\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>\"}"
+],
+"edges": [
+"{\"attrs\": {\"discovered_via\": \"cdp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true}, \"sig\": \"physical_link(P(D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>;1;GigabitEthernet0/0/1)>P(D<switch;GigabitEthernet1/0/1>;-323161;GigabitEthernet1/0/1))\", \"superseded\": false}"
+],
+"observations": [
+"{\"attrs\": {\"rem_man_addrs\": \"cdp:1:0a:19:02:01\", \"rem_mgmt_ip\": \"10.25.2.1\", \"rem_port\": \"GigabitEthernet1/0/1\", \"rem_port_type\": \"interfaceName\", \"rem_sysname\": \"switch\", \"source\": \"cdp\"}, \"device\": \"D<switch;GigabitEthernet1/0/1>\", \"edge\": \"physical_link(P(D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>;1;GigabitEthernet0/0/1)>P(D<switch;GigabitEthernet1/0/1>;-323161;GigabitEthernet1/0/1))\", \"item\": \"#\", \"local_port\": \"P(D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>;1;GigabitEthernet0/0/1)\", \"lower\": 0, \"outcome\": \"applied\", \"precision\": \"port\", \"reason\": null, \"ref\": \"ifindex:1\", \"remote\": \"ip:server:10.25.2.1\"}"
+],
+"observations_by_outcome": {
+"applied": 1
+},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": -323161, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"GigabitEthernet1/0/1\", \"oper_status\": \"up\", \"pseudo\": true, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<switch;GigabitEthernet1/0/1>;-323161;GigabitEthernet1/0/1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"70:f0:96:86:70:40\", \"name\": \"GigabitEthernet0/0/1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>;1;GigabitEthernet0/0/1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"70:f0:96:86:70:40\", \"name\": \"Virtual Interface\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<ciscowlc_cbw240ac;GigabitEthernet0/0/1,Virtual Interface>;2;Virtual Interface)\"}"
+]
+}

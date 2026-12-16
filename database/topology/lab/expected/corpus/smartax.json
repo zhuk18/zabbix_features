@@ -1,0 +1,19 @@
+{
+"counts": {
+"devices": 1,
+"edges": 0,
+"observations": 1,
+"ports": 0
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"smartax\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<smartax;>\"}"
+],
+"edges": [],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"f4:4c:7f:24:1a:f0\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"XGigabitEthernet0/0/17\", \"rem_port_desc\": \"holt02-uz\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint docsisCableDevice\", \"rem_sysname\": \"HW01-UZ\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"no_ports\", \"ref\": \"num:234946560\", \"remote\": \"chassis:mac:f4:4c:7f:24:1a:f0\"}"
+],
+"observations_by_outcome": {
+"local_port_unresolved": 1
+},
+"ports": []
+}

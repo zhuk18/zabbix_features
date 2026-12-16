@@ -305,6 +305,10 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
         ingest = runner.run_ingest(settings)
         state = db.natural_state(conn)
         run_reads.append(db.run_row(conn))          # read 3: after the read of the stored state
+        if os.environ.get('C1_FP_DIR') and len(names) == 1:      # task 215: the stored topology of the walk by natural keys (topo_equal.py), for expected_check.py
+            import topo_equal
+            with open(os.path.join(os.environ['C1_FP_DIR'], '%s.fp.json' % names[0]), 'w') as fp:
+                json.dump(topo_equal.fingerprint(conn), fp)
         result['run_reads'] = run_reads
         other = foreign_run(run_reads, ingest)
         if other is not None:
