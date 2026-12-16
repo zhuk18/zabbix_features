@@ -17,7 +17,7 @@ define('ZABBIX_VERSION',		'8.2.0alpha1');
 define('ZABBIX_API_VERSION',	'8.2.0');
 define('ZABBIX_EXPORT_VERSION',	'8.2');
 
-define('ZABBIX_DB_VERSION',		8010021);
+define('ZABBIX_DB_VERSION',		8010022);
 
 define('DB_VERSION_SUPPORTED',						0);
 define('DB_VERSION_LOWER_THAN_MINIMUM',				1);
@@ -1165,6 +1165,9 @@ define('ZBX_DISCOVERY_CHECKS_UNLIMITED',	0);
 define('ZBX_DISCOVERY_CHECKS_ONE',          1);
 define('ZBX_DISCOVERY_CHECKS_CUSTOM',       -1);
 define('ZBX_DISCOVERY_CHECKS_MAX',          999);
+
+define('ZBX_DRULE_TARGET_IPRANGE',	0);
+define('ZBX_DRULE_TARGET_TOPOLOGY',	1);	// iprange holds the allowed subnets; the targets come from the topology
 
 define('USER_TYPE_ZABBIX_USER',		1);
 define('USER_TYPE_ZABBIX_ADMIN',	2);

@@ -756,7 +756,8 @@ static int	drule_delay_get(const char *delay, char **delay_resolved, int *delay_
 
 static int	process_discovery(int *nextcheck, zbx_hashset_t *incomplete_druleids,
 		zbx_vector_discoverer_jobs_ptr_t *jobs, zbx_hashset_t *check_counts,
-		zbx_vector_discoverer_drule_error_t *drule_errors, zbx_vector_uint64_t *err_druleids)
+		zbx_vector_discoverer_drule_error_t *drule_errors, zbx_vector_uint64_t *err_druleids,
+		zbx_discovery_targets_func_t targets_cb)
 {
 	int				rule_count = 0, delay, i, tmt_simple = 0, tmt_agent = 0, tmt_snmp = 0;
 	char				*delay_str = NULL;
@@ -870,12 +871,15 @@ static int	process_discovery(int *nextcheck, zbx_hashset_t *incomplete_druleids,
 
 		zbx_hashset_create(&tasks, 1, discoverer_task_hash, discoverer_task_compare);
 
+		zbx_dc_drule_wake_clear(drule->druleid);
+
 		ds_dchecks_common = (zbx_vector_ds_dcheck_ptr_t *)zbx_malloc(NULL, sizeof(zbx_vector_dc_dcheck_ptr_t));
 		zbx_vector_ds_dcheck_ptr_create(ds_dchecks_common);
 		ipranges = (zbx_vector_iprange_t *)zbx_malloc(NULL, sizeof(zbx_vector_iprange_t));
 		zbx_vector_iprange_create(ipranges);
 
-		process_rule(drule, &tasks, check_counts, ds_dchecks_common, ipranges, drule_errors, err_druleids);
+		process_rule(drule, &tasks, check_counts, ds_dchecks_common, ipranges, drule_errors, err_druleids,
+				targets_cb);
 
 		if (0 != tasks.num_data)
 		{
@@ -1857,7 +1861,7 @@ ZBX_THREAD_ENTRY(zbx_discoverer_thread, args)
 					discoverer_check_count_compare);
 
 			rule_count = process_discovery(&nextcheck, &incomplete_druleids, &jobs, &check_counts,
-					&drule_errors, &del_jobs);
+					&drule_errors, &del_jobs, discoverer_args_in->discovery_targets_cb);
 
 			if (0 < rule_count)
 			{
@@ -1922,6 +1926,9 @@ ZBX_THREAD_ENTRY(zbx_discoverer_thread, args)
 					break;
 				case ZBX_IPC_DISCOVERER_USAGE_STATS:
 					discoverer_reply_usage_stats(&dmanager, client);
+					break;
+				case ZBX_IPC_DISCOVERER_WAKE:
+					nextcheck = 0;	/* a rule was woken in the configuration cache */
 					break;
 #ifdef HAVE_NETSNMP
 				case ZBX_RTC_SNMP_CACHE_RELOAD:

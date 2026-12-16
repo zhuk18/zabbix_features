@@ -39,6 +39,7 @@ typedef struct
 	zbx_discovery_update_service_func_t		discovery_update_service_cb;
 	zbx_discovery_update_service_down_func_t	discovery_update_service_down_cb;
 	zbx_discovery_update_drule_func_t		discovery_update_drule_cb;
+	zbx_discovery_targets_func_t			discovery_targets_cb;	/* NULL: no topology targets (proxy) */
 }
 zbx_thread_discoverer_args;
 

@@ -50,6 +50,7 @@ window.drule_edit_popup = new class {
 		ZABBIX.PopupManager.setReturnUrl(return_url.href);
 
 		document.getElementById('discovery_by').addEventListener('change', () => this.#updateForm());
+		document.getElementById('target_type').addEventListener('change', () => this.#updateForm());
 
 		// Append existing discovery checks to check table.
 		if (typeof dchecks === 'object') {
@@ -97,6 +98,11 @@ window.drule_edit_popup = new class {
 
 	#updateForm() {
 		const discovery_by = this.#form_element.querySelector('[name="discovery_by"]:checked').value;
+		const target_type = this.#form_element.querySelector('[name="target_type"]:checked').value;
+
+		document.getElementById('iprange-label').textContent = target_type == <?= ZBX_DRULE_TARGET_TOPOLOGY ?>
+			? <?= json_encode(_('Allowed subnets')) ?>
+			: <?= json_encode(_('IP range')) ?>;
 
 		this.#form_element.querySelector('.js-field-proxy').style.display = discovery_by == <?= ZBX_DISCOVERY_BY_PROXY ?>
 			? ''

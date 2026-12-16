@@ -339,6 +339,16 @@ static int	DBpatch_8010020(void)
 	return ret;
 }
 
+static int	DBpatch_8010022(void)
+{
+	const zbx_db_field_t	field = {"target_type", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	if (SUCCEED == zbx_db_field_exists("drules", "target_type"))
+		return SUCCEED;
+
+	return DBadd_field("drules", &field);
+}
+
 static int	DBpatch_8010021(void)
 {
 	if (SUCCEED != zbx_db_field_exists("items", "topology_type"))
@@ -375,6 +385,7 @@ DBPATCH_ADD(8010018, 0, 1)
 DBPATCH_ADD(8010019, 0, 1)
 DBPATCH_ADD(8010020, 0, 1)
 DBPATCH_ADD(8010021, 0, 1)
+DBPATCH_ADD(8010022, 0, 1)
 
 DBPATCH_END()
 

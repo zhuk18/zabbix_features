@@ -3997,9 +3997,9 @@ int	zbx_dbsync_prepare_drules(zbx_dbsync_t *sync)
 	zbx_dcsync_sql_start(sync);
 
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
-			"select druleid,proxyid,delay,name,iprange,status,concurrency_max from drules");
+			"select druleid,proxyid,delay,name,iprange,status,concurrency_max,target_type from drules");
 
-	dbsync_prepare(sync, 7, NULL);
+	dbsync_prepare(sync, 8, NULL);
 
 	if (ZBX_DBSYNC_INIT == sync->mode)
 	{

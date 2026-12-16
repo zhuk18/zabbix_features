@@ -199,7 +199,9 @@ class CDRule extends CApiService {
 		}
 
 		$ip_range_parser = new CIPRangeParser(['v6' => ZBX_HAVE_IPV6, 'dns' => false, 'max_ipv4_cidr' => 30]);
-		$allowed_fields = array_flip(['proxyid', 'name', 'iprange', 'delay', 'status', 'concurrency_max', 'dchecks']);
+		$allowed_fields = array_flip(['proxyid', 'name', 'iprange', 'delay', 'status', 'concurrency_max', 'dchecks',
+			'target_type'
+		]);
 
 		foreach ($drules as $drule) {
 			if (array_diff_key($drule, $allowed_fields)) {
@@ -217,6 +219,8 @@ class CDRule extends CApiService {
 					_s('Incorrect value for field "%1$s": %2$s.', 'name', _('cannot be empty'))
 				);
 			}
+
+			self::checkTargetType($drule, $drule + ['proxyid' => 0, 'target_type' => ZBX_DRULE_TARGET_IPRANGE]);
 
 			if (!array_key_exists('iprange', $drule) || $drule['iprange'] === '') {
 				self::exception(ZBX_API_ERROR_PARAMETERS,
@@ -317,7 +321,7 @@ class CDRule extends CApiService {
 		}
 
 		$db_drules = $this->get([
-			'output' => ['druleid', 'name', 'proxyid'],
+			'output' => ['druleid', 'name', 'proxyid', 'target_type'],
 			'druleids' => zbx_objectValues($drules, 'druleid'),
 			'preservekeys' => true
 		]);
@@ -326,7 +330,7 @@ class CDRule extends CApiService {
 
 		$ip_range_parser = new CIPRangeParser(['v6' => ZBX_HAVE_IPV6, 'dns' => false, 'max_ipv4_cidr' => 30]);
 		$allowed_fields = array_flip([
-			'druleid', 'proxyid', 'name', 'iprange', 'delay', 'status', 'concurrency_max', 'dchecks'
+			'druleid', 'proxyid', 'name', 'iprange', 'delay', 'status', 'concurrency_max', 'dchecks', 'target_type'
 		]);
 
 		foreach ($drules as $drule) {
@@ -352,6 +356,8 @@ class CDRule extends CApiService {
 					$drule_names_changed[] = $drule;
 				}
 			}
+
+			self::checkTargetType($drule, $drule + $db_drules[$drule['druleid']]);
 
 			if (array_key_exists('iprange', $drule)) {
 				if ($drule['iprange'] === '') {
@@ -437,6 +443,32 @@ class CDRule extends CApiService {
 		self::addAffectedObjects($drules, $db_drules);
 
 		self::checkDiscoveryChecksUsedInActions($drules, $db_drules);
+	}
+
+	/**
+	 * The target mode: IP range (the default) or topology neighbors, where `iprange` is the list of allowed subnets and the
+	 * targets come from the topology. A topology mode rule is run by the server only.
+	 *
+	 * @param array $drule   the input of the method
+	 * @param array $result  the rule as it will be (input over the stored values)
+	 *
+	 * @throws APIException
+	 */
+	private static function checkTargetType(array $drule, array $result): void {
+		if (array_key_exists('target_type', $drule) && $drule['target_type'] != ZBX_DRULE_TARGET_IPRANGE
+				&& $drule['target_type'] != ZBX_DRULE_TARGET_TOPOLOGY) {
+			self::exception(ZBX_API_ERROR_PARAMETERS,
+				_s('Incorrect value "%1$s" for "%2$s" field.', $drule['target_type'], 'target_type')
+			);
+		}
+
+		if ($result['target_type'] == ZBX_DRULE_TARGET_TOPOLOGY && $result['proxyid'] != 0) {
+			self::exception(ZBX_API_ERROR_PARAMETERS,
+				_s('Incorrect value for field "%1$s": %2$s.', 'proxyid',
+					_('a rule with topology targets is performed by the server')
+				)
+			);
+		}
 	}
 
 	/**
@@ -868,7 +900,7 @@ class CDRule extends CApiService {
 		$druleids = zbx_objectValues($drules, 'druleid');
 
 		$db_drules = API::DRule()->get([
-			'output' => ['druleid', 'proxyid', 'name', 'iprange', 'delay', 'status', 'concurrency_max'],
+			'output' => ['druleid', 'proxyid', 'name', 'iprange', 'delay', 'status', 'concurrency_max', 'target_type'],
 			'selectDChecks' => ['dcheckid', 'druleid', 'type', 'key_', 'snmp_community', 'ports', 'snmpv3_securityname',
 				'snmpv3_securitylevel', 'snmpv3_authpassphrase', 'snmpv3_privpassphrase', 'uniq', 'snmpv3_authprotocol',
 				'snmpv3_privprotocol', 'snmpv3_contextname', 'host_source', 'name_source', 'allow_redirect'

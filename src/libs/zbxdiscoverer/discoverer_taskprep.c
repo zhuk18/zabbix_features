@@ -199,7 +199,8 @@ static void	process_task_range_count(zbx_hashset_t *tasks, unsigned int ips_num)
  ******************************************************************************/
 void	process_rule(zbx_dc_drule_t *drule, zbx_hashset_t *tasks, zbx_hashset_t *check_counts,
 		zbx_vector_ds_dcheck_ptr_t *ds_dchecks_common, zbx_vector_iprange_t *ipranges,
-		zbx_vector_discoverer_drule_error_t *drule_errors, zbx_vector_uint64_t *err_druleids)
+		zbx_vector_discoverer_drule_error_t *drule_errors, zbx_vector_uint64_t *err_druleids,
+		zbx_discovery_targets_func_t targets_cb)
 {
 	zbx_uint64_t	checks_count = 0;
 	char		ip[ZBX_INTERFACE_IP_LEN_MAX], err[MAX_STRING_LEN];
@@ -212,6 +213,18 @@ void	process_rule(zbx_dc_drule_t *drule, zbx_hashset_t *tasks, zbx_hashset_t *ch
 		discoverer_queue_append_error(drule_errors, drule->druleid, err);
 		zbx_vector_uint64_append(err_druleids, drule->druleid);
 		goto out;
+	}
+
+	if (ZBX_DRULE_TARGET_TOPOLOGY == drule->target_type)
+	{
+		/* the parsed ranges are the allowed subnets; without a way to read the topology nothing is probed */
+		if (NULL != targets_cb)
+			targets_cb(drule->druleid, ipranges);
+		else
+			zbx_vector_iprange_clear(ipranges);
+
+		if (0 == ipranges->values_num)
+			goto out;
 	}
 
 	if (0 != drule->unique_dcheckid)

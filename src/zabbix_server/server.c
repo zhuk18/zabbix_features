@@ -44,6 +44,7 @@
 #include "autoreg/autoreg_server.h"
 #include "dbconfigworker/dbconfigworker.h"
 #include "topology/topology_manager.h"
+#include "topology/topology_targets.h"
 
 #include "zbxdiscovery.h"
 #include "zbxdiscoverer.h"
@@ -1817,6 +1818,7 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 			.discovery_open_cb = zbx_discovery_open_server,
 			.discovery_close_cb = zbx_discovery_close_server,
 			.discovery_find_host_cb = zbx_discovery_find_host_server,
+			.discovery_targets_cb = zbx_topology_targets_discovery,
 			.discovery_update_interface_cb = zbx_discovery_update_interface_server,
 			.discovery_update_host_cb = zbx_discovery_update_host_server,
 			.discovery_update_hosts_cb = zbx_discovery_update_hosts_server,

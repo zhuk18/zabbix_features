@@ -25,6 +25,10 @@
 #define ZBX_IPC_DISCOVERER_QUEUE		10001
 #define ZBX_IPC_DISCOVERER_USAGE_STATS		10002
 #define ZBX_IPC_DISCOVERER_USAGE_STATS_RESULT	10003
+#define ZBX_IPC_DISCOVERER_WAKE			10004
+
+#define ZBX_DRULE_TARGET_IPRANGE	0
+#define ZBX_DRULE_TARGET_TOPOLOGY	1
 
 typedef struct
 {
@@ -46,6 +50,9 @@ zbx_discoverer_drule_error_t;
 ZBX_PTR_VECTOR_DECL(discoverer_drule_error, zbx_discoverer_drule_error_t)
 
 ZBX_VECTOR_DECL(iprange, zbx_iprange_t)
+
+/* replaces the allowed subnets in ipranges by the targets of the cycle (the server: from the topology tables) */
+typedef void (*zbx_discovery_targets_func_t)(zbx_uint64_t druleid, zbx_vector_iprange_t *ipranges);
 
 void	zbx_discoverer_init(void);
 

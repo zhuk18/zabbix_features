@@ -5921,9 +5921,11 @@ static void	dc_sync_drules(zbx_dbsync_t *sync, zbx_uint64_t revision)
 
 		ZBX_STR2UCHAR(drule->status, row[5]);
 		drule->concurrency_max = atoi(row[6]);
+		ZBX_STR2UCHAR(drule->target_type, row[7]);
 
 		if (0 == found)
 		{
+			drule->wake = 0;
 			drule->location = ZBX_LOC_NOWHERE;
 			drule->nextcheck = 0;
 		}
@@ -16974,6 +16976,8 @@ void	zbx_dc_drules_get(time_t now, zbx_vector_dc_drule_ptr_t *drules, time_t *ne
 			drule_out->revision = drule->revision;
 			drule_out->unique_dcheckid = 0;
 			drule_out->concurrency_max = drule->concurrency_max;
+			drule_out->target_type = drule->target_type;
+			drule_out->wake = 0;
 
 			zbx_vector_dc_dcheck_ptr_create(&drule_out->dchecks);
 			zbx_hashset_iter_reset(&config->dchecks, &iter);
@@ -17042,9 +17046,49 @@ void	zbx_dc_drule_queue(time_t now, zbx_uint64_t druleid, int delay)
 	if (NULL != (drule = (zbx_dc_drule_t *)zbx_hashset_search(&config->drules, &druleid)))
 	{
 		drule->delay = delay;
-		drule->nextcheck = dc_calculate_nextcheck(drule->druleid, drule->delay, now);
+		/* a wake that came while the rule was out of the queue: take it again shortly */
+		drule->nextcheck = 0 != drule->wake ? now + 5 : dc_calculate_nextcheck(drule->druleid, drule->delay, now);
 		dc_drule_queue(drule);
 	}
+
+	UNLOCK_CACHE;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: process a discovery rule as soon as possible (topology targets:   *
+ *          a run of the topology reconciliation made a new target)           *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_dc_drule_wake(zbx_uint64_t druleid)
+{
+	zbx_dc_drule_t	*drule;
+
+	WRLOCK_CACHE;
+
+	if (NULL != (drule = (zbx_dc_drule_t *)zbx_hashset_search(&config->drules, &druleid)) &&
+			DRULE_STATUS_MONITORED == drule->status && 0 == drule->proxyid)
+	{
+		drule->wake = 1;
+
+		if (ZBX_LOC_QUEUE == drule->location)
+		{
+			drule->nextcheck = time(NULL);
+			dc_drule_queue(drule);
+		}
+	}
+
+	UNLOCK_CACHE;
+}
+
+void	zbx_dc_drule_wake_clear(zbx_uint64_t druleid)
+{
+	zbx_dc_drule_t	*drule;
+
+	WRLOCK_CACHE;
+
+	if (NULL != (drule = (zbx_dc_drule_t *)zbx_hashset_search(&config->drules, &druleid)))
+		drule->wake = 0;
 
 	UNLOCK_CACHE;
 }

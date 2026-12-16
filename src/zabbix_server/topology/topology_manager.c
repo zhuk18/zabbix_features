@@ -28,6 +28,7 @@
 #include "topology_model.h"
 #include "topology_self.h"
 #include "topology_run.h"
+#include "topology_targets.h"
 
 #include "zbxtime.h"
 #include <math.h>
@@ -1309,6 +1310,10 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 					" for details.", run.close_skipped);
 		status = topology_manager_finish(coord_db, owner, reason, 0 != run.close_ok ? "done" : "error", error,
 				run.summary);
+
+		/* a run that added a target of a topology-mode discovery rule starts that rule now */
+		if (0 != run.close_ok)
+			zbx_topology_targets_after_run();
 	}
 	if (0 != model_loaded)
 		zbx_topology_model_clear(&model);

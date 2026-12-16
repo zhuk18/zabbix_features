@@ -890,6 +890,8 @@ typedef struct
 	zbx_uint64_t			revision;
 	char				*name;
 	zbx_uint64_t			unique_dcheckid;
+	unsigned char			target_type;	/* ZBX_DRULE_TARGET_* */
+	unsigned char			wake;		/* run again as soon as possible (a topology run made a new target) */
 	zbx_vector_dc_dcheck_ptr_t	dchecks;
 	int				concurrency_max;
 }
@@ -1523,6 +1525,8 @@ int	zbx_dc_drule_get_values(zbx_dc_drule_t *dc_drule);
 int	zbx_dc_dcheck_get_uniq(const zbx_uint64_t dcheckid, unsigned char *uniq);
 void	zbx_dc_drules_get(time_t now, zbx_vector_dc_drule_ptr_t *drules, time_t *nextcheck);
 void	zbx_dc_drule_queue(time_t now, zbx_uint64_t druleid, int delay);
+void	zbx_dc_drule_wake(zbx_uint64_t druleid);
+void	zbx_dc_drule_wake_clear(zbx_uint64_t druleid);
 int	zbx_dc_drule_revisions_get(zbx_uint64_t *rev_last, zbx_vector_uint64_pair_t *revisions);
 
 int	zbx_dc_httptest_next(time_t now, zbx_uint64_t *httptestid, time_t *nextcheck);
