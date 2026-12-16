@@ -5,14 +5,14 @@ What is compared (everything that a run writes, without the ids and the times):
   - Devices: the sorted set of identity keys (and `replaced`) and the attributes without the times; a Device without a key by its sysname and its Ports;
     `represented_by` (the Host or Proxy by host_ref / proxy_ref, and matched_by); `duplicate_candidates` / `duplicate_dismissed` / `scope_ports` with the ids replaced by the natural signature;
   - Ports: the Device, if_index, name, the attributes without the times, the LAG (by the name of the aggregate);
-  - links (physical and device level): the type, the two ends by the signature of their Ports (or Device), the attributes without the times, superseded or not;
+  - links (physical and device level): the type, the two ends by the signature of their Ports (or Device; a physical link without its direction, D114), the attributes without the times, superseded or not;
   - observations: by claim (the rule `itemid`, the reporter port `local_port_ref`, `remote_key`): the outcome, the precision, the far port reason, the remote attributes, the Device and the link by signature;
   - the counts of each table and the observations by outcome.
 Usage:  topo_equal.py fingerprint OUT.json     (the `zabbix` database of the lab through the socket of settings)
         topo_equal.py compare A.json B.json [--apart-from-cause]    (exit 1 when they differ; prints the differences)
   --apart-from-cause: the links are compared without the cause of their last replacement (CAUSE: model §4.2 2.159, task 176 part 1), which code before task 176 does not write
 """
-import json, os, sys
+import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
@@ -41,6 +41,11 @@ def _clean(value, sig_of_node):
         except TypeError:
             return items
     return value
+
+
+def _order_key(signature):
+    """The signature as the order of two ends sees it: the key of a manual Device is random (expected_check masks it), so it does not decide the order."""
+    return re.sub(r'manual:[0-9a-f]{32}', 'manual:#', signature)
 
 
 def fingerprint(conn):
@@ -82,10 +87,18 @@ def fingerprint(conn):
     cur.execute('SELECT id, type, src_id, dst_id, attrs FROM topo_edges')
     edges, edge_sig = [], {}
     rows = cur.fetchall()
+    reversed_ = set()
     for i, t, s, d, a in rows:
-        edge_sig[i] = '%s(%s>%s)' % (t, sig.get(s, s), sig.get(d, d))
+        ends = [str(sig.get(s, s)), str(sig.get(d, d))]
+        # D114 (server/028): a physical link is compared without its direction: the ends in the order of their natural keys (the stored order follows the Port ids, so the order of creation)
+        if t == 'physical_link' and _order_key(ends[1]) < _order_key(ends[0]):
+            ends.reverse()
+            reversed_.add(i)
+        edge_sig[i] = '%s(%s>%s)' % (t, ends[0], ends[1])
     for i, t, s, d, a in rows:
         at = json.loads(a) if a else {}
+        if i in reversed_:      # the sides follow their ends
+            at = {{'last_seen_src': 'last_seen_dst', 'last_seen_dst': 'last_seen_src'}.get(k, k): v for k, v in at.items()}
         edges.append(json.dumps({'sig': edge_sig[i], 'superseded': 'superseded_at' in at, 'attrs': _clean(at, sig)}, sort_keys=True, default=str))
     edges.sort()
     cur.execute('SELECT itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower FROM topo_observations')
