@@ -1,0 +1,19 @@
+{
+"counts": {
+"devices": 1,
+"edges": 0,
+"observations": 1,
+"ports": 0
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.215.9.1\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}"
+],
+"edges": [],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:3\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}"
+],
+"observations_by_outcome": {
+"old_snapshot": 1
+},
+"ports": []
+}
