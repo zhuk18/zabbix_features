@@ -877,6 +877,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
             log('step %d: %s' % (i, step.get('note', '')))
             sr = {'step': i, 'note': step.get('note', ''), 'assertions': [], 'errors': []}
             report['steps'].append(sr)
+            run_reads = [db.run_row(conn)]          # lab spec 8.2: no other run in the step; read 1, before its first change
             try:
                 run_operator(scenario, i, history.get(i - 1), log, conn)          # lab spec 4.5 (2.21): after the ingest of the previous step, before this step's collection
             except LabError as e:
@@ -1059,6 +1060,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                 create_manual_links(conn, scenario, i, log)
             except LabError as e:
                 sr['errors'].append(str(e))
+            run_reads.append(db.run_row(conn))          # read 2: right before the run of the runner
             ingest = run_ingest(settings, keep_stopped=True)
             state = db.natural_state(conn)
             if wants_port_items:
@@ -1066,6 +1068,12 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                 found_items = run_derived(port_items=True).get('port_items') or {}
                 for port_node in state['port_nodes']:
                     port_node['itemids'] = sorted(found_items.get(str(port_node['id']), []))
+            run_reads.append(db.run_row(conn))          # read 3: after the read of the stored state
+            if None not in run_reads:                   # no run row before the first run of a database: nothing to compare
+                sr['run_reads'] = run_reads
+                other = db.foreign_run(run_reads, ingest, 'step')
+                if other is not None:
+                    sr['errors'].append(other)
             history[i] = state
             clocks_hist[i] = snapshot_ids(conn)
             sr['ingest_status'] = ingest
@@ -1225,7 +1233,7 @@ def compare_transports(a, b):
 
 _VOLATILE = {'failure_seen', 'id', 'edge_id', 'started_at', 'finished_at', 'run_id', 'snapshot_clocks', 'waited_for', 'last_seen', 'itemids',
              'hostid', 'itemid', 'at', 'device_id', 'end_devices', 'device_nodes', 'waited_seconds', 'wait_rounds', 'load_polls', 'node_ids', 'load_measured',
-             'command_line', 'topo_rows_after_reset', 'id_names'}
+             'command_line', 'topo_rows_after_reset', 'id_names', 'run_reads'}
 
 
 ITEM_ID_MAPS = ('by_rule',)                       # maps keyed by an item id
