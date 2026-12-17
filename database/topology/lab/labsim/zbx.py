@@ -299,7 +299,7 @@ PUSH_RULE_PREFIX = 'topology.push.'
 
 
 def masters(api, hostnames):
-    """host -> {'core': item, 'fdb': item} (the walk[] master items), the rule items depending on them, and for a push host
+    """host -> {'core': item} (the walk[] master item of the template; release 1 has one, FR-B D-31), the rule items depending on it, and for a push host
     {'push': {rule key: itemid}} (the trapper discovery rules; such a host has no master items)."""
     out = {}
     hosts = api.call('host.get', {'filter': {'host': list(hostnames)}, 'output': ['hostid', 'host']})
@@ -307,16 +307,14 @@ def masters(api, hostnames):
         items = api.call('item.get', {'hostids': h['hostid'], 'output': ['itemid', 'key_', 'state', 'error', 'status', 'lastclock']})
         rules = api.call('discoveryrule.get', {'hostids': h['hostid'], 'output': ['itemid', 'key_', 'master_itemid', 'status']})
         core = next((i for i in items if i['key_'] == 'topology.walk.core'), None)
-        fdb = next((i for i in items if i['key_'] == 'topology.walk.fdb'), None)
         # "Topology by push": the trapper discovery rules (topology.push.ports, topology.push.lldp, ...), by key
         push = {i['key_']: i['itemid'] for i in rules if i['key_'].startswith(PUSH_RULE_PREFIX)}
         info = {i['itemid']: {'key': i['key_'], 'status': i['status']} for i in rules}
         # the standard interface discovery rule (no topology prototype, 2.31): it makes the items of the ports; "check now" runs the rule itself
         ifdisc = next((i for i in rules if i['key_'] == 'net.if.discovery' and i['status'] == '0'), None)
-        out[h['host']] = {'hostid': h['hostid'], 'core': core, 'fdb': fdb, 'push': push, 'rule_info': info,
+        out[h['host']] = {'hostid': h['hostid'], 'core': core, 'push': push, 'rule_info': info,
                           'ifdisc': {'itemid': ifdisc['itemid']} if ifdisc else None,
                           'rules': {'core': [i['itemid'] for i in rules if core and i['master_itemid'] == core['itemid'] and i['status'] == '0'],
-                                    'fdb': [i['itemid'] for i in rules if fdb and i['master_itemid'] == fdb['itemid'] and i['status'] == '0'],
                                     'ifdisc': [ifdisc['itemid']] if ifdisc else []}}
     return out
 
@@ -333,8 +331,7 @@ def set_sources(api, masters_by_host, sources, state_file, log=print):
             source = i['key'][len('topology.'):] if i['key'].startswith('topology.') and not i['key'].startswith(PUSH_RULE_PREFIX) else None
             if source in ('ports', 'lldp', 'cdp', 'fdb', 'lag') and source not in sources and i['status'] == '0':
                 off.append(itemid)
-        for kind in ('core', 'fdb'):
-            m['rules'][kind] = [r for r in m['rules'][kind] if r not in off]
+        m['rules']['core'] = [r for r in m['rules']['core'] if r not in off]
     if not off:
         return
     os.makedirs(os.path.dirname(state_file), exist_ok=True)
@@ -409,9 +406,8 @@ def suspend_schedule(api, masters_by_host, state_file, log=print):
         restore_schedule(api, state_file, log)
     items = {}
     for host, m in masters_by_host.items():
-        for kind in ('core', 'fdb'):
-            if m.get(kind):
-                items[m[kind]['itemid']] = None
+        if m.get('core'):
+            items[m['core']['itemid']] = None
     if not items:
         return
     for it in api.call('item.get', {'itemids': list(items), 'output': ['itemid', 'delay']}):

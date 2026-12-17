@@ -71,7 +71,7 @@ def force_check_now():
     by_host = zbx_masters = zbx.masters(api, MOVED)
     items = []
     for m in by_host.values():
-        items += [m['core']['itemid'], m['fdb']['itemid']] if m['core'] and m['fdb'] else []
+        items += [m['core']['itemid']] if m['core'] else []
     zbx.check_now(api, items)
 
 

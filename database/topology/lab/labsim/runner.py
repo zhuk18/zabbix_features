@@ -946,7 +946,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
             # (the core rules), whether its data changed or not, so that a scenario with a short freshness threshold has no old snapshot but the one it wants
             polled = {}
             for dev in mon:
-                masters = ['core', 'fdb'] if i == 0 else manifest['devices'][dev]['step_masters'][i]
+                masters = ['core'] if i == 0 else manifest['devices'][dev]['step_masters'][i]
                 if step.get('poll_all') and not masters and dev not in scenario.states[i].faults:      # a device that stays faulted from an earlier step is not polled
                     masters = ['core']
                 if faults.get(dev) not in (None, 'none'):
@@ -995,8 +995,8 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
             for dev in sorted(polled):
                 if dev in want_unsupported:
                     continue
-                # A push host has one "poll": push.py walks the device and sends every rule. A LLD host has a master item per
-                # kind (core, fdb) that "check now" runs.
+                # A push host has one "poll": push.py walks the device and sends every rule. A LLD host has the master item of
+                # the template (core) that "check now" runs.
                 kinds = ['push'] if transport[dev] == 'push' else sorted(polled[dev])
                 for m in kinds:
                     if m != 'push' and not ms[dev].get(m):

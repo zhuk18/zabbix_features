@@ -245,7 +245,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                 ctl.fault(n, 'unreachable', settings, log)    # test hook (--stall): this device answers nothing during its batch, so its poll times out (a 'slow' one, ctl.SLOW_SECONDS, was still answered by the server's retries)
         before = db.snapshot_clocks(conn)
         started = int(time.time())
-        masters = [ms[n][k]['itemid'] for n in names if transport[n] == 'lld' for k in ('core', 'fdb') if ms[n].get(k)]
+        masters = [ms[n]['core']['itemid'] for n in names if transport[n] == 'lld' and ms[n].get('core')]
         ifdisc = [ms[n]['ifdisc']['itemid'] for n in names if transport[n] == 'lld' and ms[n].get('ifdisc')]
         zbx.check_now(api, masters + ifdisc)
         push = {}
@@ -261,10 +261,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             items = {i['itemid']: i for i in api.call('item.get', {'itemids': masters, 'output': ['itemid', 'state', 'error', 'lastclock']})} if masters else {}
             rs = {r['itemid']: r for r in api.call('discoveryrule.get', {'itemids': list(rules), 'output': ['itemid', 'state', 'error']})}
             for rid, (n, key) in rules.items():
-                master_of = None
-                for k in ('core', 'fdb'):
-                    if ms[n].get(k) and rid in ms[n]['rules'][k]:
-                        master_of = items.get(ms[n][k]['itemid'])
+                master_of = items.get(ms[n]['core']['itemid']) if ms[n].get('core') and rid in ms[n]['rules']['core'] else None
                 st = status.get(rid)
                 if st and st['settled']:
                     continue
