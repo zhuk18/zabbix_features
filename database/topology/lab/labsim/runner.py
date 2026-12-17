@@ -141,7 +141,7 @@ def run_ingest(settings, timeout=3600, keep_stopped=False):
             before = api.call('topologyrun.get', {'output': 'extend'})
             if before['status'] != '2':
                 break
-            pause(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the manager keeps for its 300 s gate) is not waited for: ours replaces it
+            pause(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the stop keeps waiting) is not waited for: ours replaces it
         else:
             raise LabError('a topology request or run stays active (is the server started with StartTopologyManagers=1?)')
         start = int(time.time())
