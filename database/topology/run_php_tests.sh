@@ -88,7 +88,7 @@ selected() {   # selected <test name>: 0 when the test is in the run
 	return 1
 }
 if [ $list_only = 1 ]; then
-	{ grep -oE '(discovery/(lld_js/|step_golden/)?|lab/php/|ui_check_040/|corpus/)[A-Za-z_0-9]*\.(php|py|js)' "$0"; grep -oE '"?(test_[a-z_]+\.(php|js))' "$0" | tr -d '"'; echo "lab/tests (unittest discover)"; echo "ui/tests/api_json/testDiscoveryRule*.php"; } | sed 's#^here/##' | sort -u | while read -r t; do printf '%-60s %s\n' "$t" "$(areas_of "$t")"; done
+	{ grep -oE '(discovery/(lld_js/|step_golden/)?|lab/php/|lab/prototype_api/|ui_check_040/|corpus/)[A-Za-z_0-9]*\.(php|py|js)' "$0"; grep -oE '"?(test_[a-z_]+\.(php|js))' "$0" | tr -d '"'; echo "lab/tests (unittest discover)"; echo "ui/tests/api_json/testDiscoveryRule*.php"; } | sed 's#^here/##' | sort -u | while read -r t; do printf '%-60s %s\n' "$t" "$(areas_of "$t")"; done
 	exit 0
 fi
 
@@ -367,6 +367,15 @@ if [ -n "${ZBX_TOKEN:-}" ] && [ -x "$repo/bin/zabbix_sender" ]; then
 	exec_test discovery/test_snapshot_result.py /tmp/topo_t_snapshot_result.log python3 "$here/discovery/test_snapshot_result.py"
 else
 	skip discovery/test_snapshot_result.py "needs ZBX_TOKEN in the environment and bin/zabbix_sender"
+fi
+
+# ---- 6d. the topology prototype on the running Zabbix: API, inheritance, export and import, the server's mapping, rights (task 210 part 6; in the harness by D117 item 6). Its template and hosts are its own
+# (prefix tp210-, its own uuids: the lab template "Topology by SNMP" is not touched) and are deleted at the end ----
+t=lab/prototype_api/test_topology_prototype_api.py
+if [ -n "${ZBX_TOKEN:-}" ] && [ -x "$repo/bin/zabbix_sender" ] && [ -x "$labpy" ]; then
+	exec_test "$t" /tmp/topo_t_prototype_api.log bash -c "cd '$here/lab' && '$labpy' -m unittest prototype_api.test_topology_prototype_api"
+else
+	skip "$t" "needs ZBX_TOKEN in the environment, bin/zabbix_sender and the lab python"
 fi
 
 # ---- 7. the real page: layout and escaping (headless Chrome, logged in; the login comes from the environment) ----
