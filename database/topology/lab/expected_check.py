@@ -11,6 +11,8 @@ One file per step: expected/<scenario>/step<N>.json (.json.gz when it is big), t
     expected_check.py --diff DIR1 DIR2               compare two folders of masked fingerprints file by file
 Scenarios: R1 (steps 0 to 4), D1 (steps 0 to 10), S8, S9, S10, S12, S13, S14, S15 (their steps), decisions (ten operator cases on D1 step 3), B1 (the bench of 300 reporters, steps 0 to 2), corpus (the vendor corpus, one file per walk).
 Exit 0 when equal, 1 when a difference (printed by natural key: the Device, Port or link signature), 2 for a usage or stand error.
+D1 with `--run` is checked in one pass (task 220, D117 item 5): one stand, the steps one after another as `labsim show` runs them, the topology read after the run of each step; only step 0 starts from an empty
+stand. Every other stepped scenario is stood up anew for each step.
 Needs ZBX_TOKEN in the environment for `--run` (the stand and the C run use the API).
 """
 import glob
@@ -33,6 +35,7 @@ BENCH = os.path.join('stands', 'bench', 'bench.yaml')
 # topology, so D1 steps 1 to 5 are the old item D1inc, and S14 and S15 are S14inc and S15inc
 STEPPED = {'R1': (5, OFFICE), 'D1': (11, None), 'S8': (5, None), 'S9': (2, None), 'S10': (4, None), 'S12': (5, None), 'S13': (2, None), 'S14': (3, None), 'S15': (3, None)}
 SCENARIOS = dict({k: {'steps': n, 'lab': lab} for k, (n, lab) in STEPPED.items()}, B1={'steps': 3, 'lab': OFFICE}, corpus={}, decisions={})
+ONE_PASS = ('D1',)
 NAMED = ('corpus', 'decisions')      # their files are named (a walk, a case), not numbered
 GZ_OVER = 256 * 1024      # a fingerprint over 256 KiB is stored gzipped (R1, D1: 450 KB; B1: 12 MB)
 SECTIONS = ('devices', 'ports', 'edges', 'observations')
@@ -219,11 +222,51 @@ def decision_fingerprints():
             labsim(None, 'down', check=False)
 
 
+def show_dump(directory, scenario, last):
+    """`labsim show SCENARIO --step LAST --reset` in this process, with the topology read after the run of every step: DIRECTORY/step<N>.json. `labsim` itself is not changed: its `run_ingest` (one user
+    request of the C run per step, waited for) is wrapped."""
+    from labsim import __main__ as cli, runner
+    real, done = runner.run_ingest, []
+
+    def dumping(*args, **kwargs):
+        result = real(*args, **kwargs)
+        with open(os.path.join(directory, 'step%d.json' % len(done)), 'w', encoding='utf-8') as f:
+            json.dump(current_fingerprint(), f)
+        done.append(1)
+        return result
+
+    runner.run_ingest = dumping
+    lab = SCENARIOS[scenario].get('lab')
+    code = cli.main((['--lab', lab] if lab else []) + ['show', scenario, '--step', str(last), '--reset'])
+    if not code and len(done) != last + 1:
+        print('error: %d runs for %d steps' % (len(done), last + 1), file=sys.stderr)
+        return 2
+    return code
+
+
+def one_pass_fingerprints(scenario, steps):
+    lab = SCENARIOS[scenario]['lab']
+    with tempfile.TemporaryDirectory() as tmp:
+        labsim(lab, 'down', check=False)
+        with AutomaticRunsStopped():
+            try:
+                p = subprocess.run([PY, os.path.abspath(__file__), '--show-dump', tmp, scenario, str(max(steps))], cwd=HERE, capture_output=True, text=True)
+                if p.returncode != 0:
+                    raise SystemExit('error: show %s failed (%d): %s' % (scenario, p.returncode, (p.stderr or p.stdout).strip()[-400:]))
+            finally:
+                labsim(lab, 'down', check=False)
+        for n in steps:
+            with open(os.path.join(tmp, 'step%d.json' % n), encoding='utf-8') as f:
+                yield 'step%d' % n, json.load(f)
+
+
 def step_fingerprints(scenario, steps):
     """Yield (name, masked fingerprint) of the C run for each step; a scenario of the stepped kind is stood up, read and put down at every step."""
     spec = SCENARIOS[scenario]
     if scenario == 'decisions':
         yield from decision_fingerprints()
+    elif scenario in ONE_PASS:
+        yield from one_pass_fingerprints(scenario, steps)
     elif scenario in STEPPED:
         for n in steps:
             labsim(spec['lab'], 'down', check=False)
@@ -274,6 +317,8 @@ def diff_dirs(a, b):
 
 
 def main(argv):
+    if argv[:1] == ['--show-dump'] and len(argv) == 4:      # the child process of one_pass_fingerprints()
+        return show_dump(argv[1], argv[2], int(argv[3]))
     if argv[:1] == ['--diff'] and len(argv) == 3:
         return diff_dirs(argv[1], argv[2])
     if not argv or argv[0] not in SCENARIOS:
