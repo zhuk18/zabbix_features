@@ -50,6 +50,11 @@ class CTopologyRun extends CTopologyApiService {
 			self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/', _('unexpected parameter')));
 		}
 
+		// D111 item 4 (topology-12 §7.1 item 4): while the automatic runs are stopped after a crash, the run can stop the server again, so only a Super admin requests the next one
+		if (self::$userData['type'] != USER_TYPE_SUPER_ADMIN && CTopologyRunRow::state()['automatic_runs_stopped']) {
+			self::exception(ZBX_API_ERROR_PERMISSIONS, _('Topology runs are stopped after a crash. Only a Super admin can request the next run.'));
+		}
+
 		$request = self::executor()->requestRun(self::$userData['userid']);
 
 		if ($request['changed']) {

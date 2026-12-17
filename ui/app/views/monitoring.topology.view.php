@@ -68,9 +68,11 @@ $html_page = (new CHtmlPage())
 						->setAttribute('data-state', $run_kind)
 						->addClass(ZBX_STYLE_GREY)
 				)
-				->addItem(
-					(new CSimpleButton(_('Run reconciliation')))
+				->addItem($data['runs_stopped'] && !$data['can_run_stopped']
+					? null
+					: (new CSimpleButton(_('Run reconciliation')))
 						->setId('topology-ingest-run')
+						->setAttribute('data-runs-stopped', $data['runs_stopped'] ? '1' : '0')
 						->setEnabled(!$run_busy)
 				)
 				->addItem($is_graph ? (new CSimpleButton(_('Create device')))->setId('topology-create-device') : null)
@@ -95,6 +97,12 @@ if (!$data['never_ran']) {
 }
 $html_page->addItem(new CTag('style', true, '#topology-never-ran[hidden]{display:none}'));
 $html_page->addItem($never_box);
+// D111 item 4: the automatic runs are stopped after a crash; a user who can't request the next run sees who does
+if ($data['runs_stopped'] && !$data['can_run_stopped']) {
+	$html_page->addItem(makeMessageBox(ZBX_STYLE_MSG_WARNING, [],
+		_('Topology runs are stopped after a crash. Only a Super admin can request the next run.'), false
+	)->setId('topology-runs-stopped'));
+}
 
 // the switch Graph | Last run | Snapshots under the header and the warnings (task 188, sheet 11); the filter button of the graph view is at the right of this row (part 2)
 // the graph view has the Filter button at the right of this row: it puts the row inside its filter (monitoring.topology.graph.php)

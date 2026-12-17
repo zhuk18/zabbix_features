@@ -3198,7 +3198,16 @@ class CTopologyPrototype {
 			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
 		}
 
-		return ['linkids' => $edge_ids, 'run' => ['status' => 'requested', 'requested_at' => CTopologyRunRow::request()]];
+		// D111 item 4: while the automatic runs are stopped after a crash, the request of a user who is not Super admin waits (reason `data`) until the stop ends
+		if (CWebUser::getType() != USER_TYPE_SUPER_ADMIN && CTopologyRunRow::state()['automatic_runs_stopped']) {
+			CTopologyRunRow::requestData();
+			$requested_at = (int) CTopologyRunRow::state()['requested_at'];
+		}
+		else {
+			$requested_at = CTopologyRunRow::request();
+		}
+
+		return ['linkids' => $edge_ids, 'run' => ['status' => 'requested', 'requested_at' => $requested_at]];
 	}
 
 	/**

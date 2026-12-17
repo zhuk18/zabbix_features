@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Task 217 (D111): the order of the locks of `topologyobservationrow.update`.
+"""Task 217 (D111): the order of the locks of `topologyobservationrow.update`; who requests a run after a crash.
 
-    python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender; makes its own host and removes it, puts the run row back
+    python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender and, for part 2, R1 loaded; makes its own host and tokens and removes them, puts the run row back.
+Part 2 leaves one accepted manual link that its cleanup runs away; restore R1 (`labsim run R1 --reset`) after it.
 
 The automatic runs are stopped while it runs, so the requests that it causes wait.
 """
@@ -16,9 +17,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import corpus_run_check as walk_check
 import expected_check
-from labsim import c1, db, model, zbx
+from labsim import c1, db, model, runner, zbx
 
 HOST = 'd111-test'
+ADMIN = 'R_admin'      # a user of the type Admin of the lab
 # one LLDP row as the native step gives it
 ROWS = json.dumps([{'{#LOC_PORT_ID}': 'e1', '{#LOC_PORT_NUM}': '1', '{#REM_CHASSIS_TYPE}': 'macAddress', '{#REM_CHASSIS}': 'aa:bb:cc:dd:11:01', '{#REM_PORT_TYPE}': 'macAddress',
                     '{#REM_PORT}': 'aa:bb:cc:dd:11:02', '{#SOURCE}': 'lldp'}])
@@ -37,6 +39,91 @@ def execute(conn, sql, params=()):
     cur = conn.cursor()
     cur.execute(sql, params)
     cur.close()
+
+
+def admin_api(case):
+    """An API client of ADMIN with a token that the test makes and removes."""
+    userid = api.call('user.get', {'filter': {'username': [ADMIN]}, 'output': ['userid']})[0]['userid']
+    tokenid = api.call('token.create', [{'name': 'd111-test', 'userid': userid}])['tokenids'][0]
+    case.addClassCleanup(api.call, 'token.delete', [tokenid])
+    return zbx.Api(settings['zabbix']['url'], api.call('token.generate', [tokenid])[0]['token'])
+
+
+def actions(ops, user_type=3):
+    """Operator actions through CTopologyPrototype under the run lock, as the controllers of the page call it (c_decision_actions.php)."""
+    with walk_check.tempfile.NamedTemporaryFile('w', suffix='.json') as f:
+        json.dump(ops, f)
+        f.flush()
+        p = walk_check.subprocess.run(['php', os.path.join(HERE, 'c_decision_actions.php'), 'mysql:unix_socket=%s;dbname=zabbix' % settings['db_socket'], settings.get('db_user', 'zabbix'), f.name],
+                                      capture_output=True, text=True, timeout=600, env=dict(os.environ, TOPOLOGY_ACTIONS_USER_TYPE=str(user_type), TOPOLOGY_ACTIONS_KEEP_REQUEST='1'))
+    out = [json.loads(l) for l in p.stdout.splitlines() if l.startswith('{')]
+    if p.returncode != 0 or not out or not all(r['ok'] for r in out):
+        raise RuntimeError('actions failed: %s %s' % (out, p.stderr[-500:]))
+    return out
+
+
+class RunRow(unittest.TestCase):
+    """The run row as the test found it, put back after each test."""
+
+    def setUp(self):
+        self.saved = {k: run_row(self.conn)[k] for k in RUN_FIELDS}
+        self.stop(1)
+
+    def tearDown(self):
+        execute(self.conn, 'UPDATE topo_run SET %s WHERE id = 1' % ', '.join('%s = %%s' % k for k in RUN_FIELDS), tuple(self.saved[k] for k in RUN_FIELDS))
+
+    def stop(self, value):
+        execute(self.conn, "UPDATE topo_run SET automatic_runs_stopped = %s, requested_at = 0, requested_by = '', requested_reason = '' WHERE id = 1", (value,))
+
+
+class RequestAfterCrash(RunRow):
+    """Part 2: while the automatic runs are stopped after a crash, only a Super admin requests the next run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.conn = db.connect(settings)
+        cls.addClassCleanup(cls.conn.close)
+        cls.admin = admin_api(cls)
+
+    def audits(self):
+        self.conn.commit()
+        return db.rows(self.conn, "SELECT COUNT(*) AS n FROM auditlog WHERE resourcename = 'Run request'")[0]['n']
+
+    def test_an_admin_is_refused_and_nothing_is_written(self):
+        before, audits = run_row(self.conn), self.audits()
+        with self.assertRaises(model.LabError) as caught:
+            self.admin.call('topologyrun.request', {})
+        self.assertIn('Only a Super admin can request the next run.', str(caught.exception))
+        after = run_row(self.conn)
+        self.assertEqual({k: after[k] for k in RUN_FIELDS}, {k: before[k] for k in RUN_FIELDS})
+        self.assertEqual(self.audits(), audits)
+
+    def test_a_super_admin_requests_as_user(self):
+        api.call('topologyrun.request', {})
+        self.assertEqual(run_row(self.conn)['requested_reason'], 'user')
+
+    def test_without_the_stop_an_admin_requests_as_user(self):
+        self.stop(0)
+        self.admin.call('topologyrun.request', {})
+        row = run_row(self.conn)
+        self.assertIn('user', (row['requested_reason'], row['started_reason']))      # the manager may have taken it already
+
+    def test_accept_discovery_of_an_admin_writes_data(self):
+        busy = db.rows(self.conn, "SELECT e.src_id FROM topo_edges e JOIN topo_nodes s ON s.id = e.src_id JOIN topo_nodes d ON d.id = s.device_id"
+                                  " WHERE e.type = 'physical_link' AND d.represented_by_node_id IS NOT NULL ORDER BY e.id LIMIT 1")[0]['src_id']
+        free = db.rows(self.conn, "SELECT MIN(p.id) AS id FROM topo_nodes p WHERE p.type = 'port' AND COALESCE(JSON_EXTRACT(p.attrs, '$.pseudo'), 'false') <> 'true'"
+                                  ' AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) GROUP BY p.device_id ORDER BY p.device_id LIMIT 5')[4]['id']
+        link = str(actions([{'op': 'linkports', 'src': busy, 'dst': free}])[0]['result'])
+        try:
+            runner.run_ingest(settings)
+            self.stop(1)      # a user's run that ends lifts the stop
+            actions([{'op': 'acceptdiscovery', 'edges': [link]}], user_type=2)
+            self.assertEqual(run_row(self.conn)['requested_reason'], 'data')
+        finally:
+            runner.run_ingest(settings)      # a Super admin's run deletes the accepted link (or the link stays, when the accept failed: it is removed)
+            self.conn.commit()
+            if db.rows(self.conn, 'SELECT id FROM topo_edges WHERE id = %s', (link,)):
+                actions([{'op': 'removelink', 'edge': link}])
 
 
 class HeaderLock(unittest.TestCase):

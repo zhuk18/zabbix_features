@@ -219,6 +219,11 @@ const view = new class {
 		if (this.ingest_polling) {
 			return;
 		}
+		// topology-12 §7.1 item 6: while the automatic runs are stopped after a crash, a request asks first
+		if (document.getElementById('topology-ingest-run')?.dataset.runsStopped === '1'
+				&& !confirm(<?= json_encode(_('The last run stopped the server, and this run can stop it again. Run reconciliation?')) ?>)) {
+			return;
+		}
 		await this.request('topology.ingest.run', {
 			method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
 		});
@@ -237,6 +242,10 @@ const view = new class {
 	// FR-C V-21: the time of the last run, and "<N> reporters have new data since the last run" (only the time when N is 0). Read with the status, so it is polled with the three states of
 	// the run (every 2 or 3 seconds while a run works or waits) and every 30 seconds otherwise.
 	renderRunInfo(status) {
+		const run_button = document.getElementById('topology-ingest-run');
+		if (run_button && 'automatic_runs_stopped' in status) {
+			run_button.dataset.runsStopped = status.automatic_runs_stopped ? '1' : '0';
+		}
 		const time = status.finished_at_text ?? '';
 		this.setRunInfo({text: TopologyGraph.runInfoText(status.reporters_new_data ?? 0, time, {
 			one: <?= json_encode(_('%1$s reporter has new data since the last run')) ?>,

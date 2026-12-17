@@ -109,6 +109,8 @@ class CControllerTopologyView extends CController {
 			'requested_by_user' => (bool) $state['requested_by_user'],      // 2.146 (FR-C V-21): "Run requested" only for a user's request
 			'executor_missing' => (bool) ($state['requested'] && $state['executor_missing']),
 			'never_ran' => CTopologyRunRow::neverRan(),
+			'runs_stopped' => (bool) $state['automatic_runs_stopped'],      // D111 item 4: after a crash only a Super admin requests the next run
+			'can_run_stopped' => CWebUser::getType() == USER_TYPE_SUPER_ADMIN,
 			'legend_collapsed' => (int) CProfile::get(self::PROFILE_LEGEND_COLLAPSED, 1)
 		];
 

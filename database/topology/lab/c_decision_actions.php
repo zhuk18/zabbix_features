@@ -60,7 +60,8 @@ if ($backend->getError()) {
 	exit(2);
 }
 $backend->init();
-CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => USER_TYPE_SUPER_ADMIN, 'roleid' => '3'];
+// task 217 (test_d111.py): the user type of the caller can be given, and the request of acceptDiscovery can be left as it is written
+CWebUser::$data = ['userid' => '1', 'username' => 'Admin', 'type' => (int) (getenv('TOPOLOGY_ACTIONS_USER_TYPE') ?: USER_TYPE_SUPER_ADMIN), 'roleid' => '3'];
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 API::$visible = array_map('intval', $pdo->query('SELECT hostid FROM hosts')->fetchAll(PDO::FETCH_COLUMN));
 API::$visible_proxies = array_map('intval', $pdo->query('SELECT proxyid FROM proxy')->fetchAll(PDO::FETCH_COLUMN));
@@ -82,7 +83,7 @@ foreach (json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON
 			default: throw new RuntimeException('unknown op '.$a['op']);
 		}
 		});
-		if ($a['op'] === 'acceptdiscovery') {
+		if ($a['op'] === 'acceptdiscovery' && !getenv('TOPOLOGY_ACTIONS_KEEP_REQUEST')) {
 			// the request for a run that the action makes is not wanted here: both runs are made by the comparison
 			// (after the guard: it holds the run row, and this is another connection)
 			$pdo->exec("UPDATE topo_run SET status = 'done', requested_at = 0 WHERE id = 1");
