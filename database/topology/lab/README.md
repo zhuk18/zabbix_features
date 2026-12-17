@@ -76,6 +76,8 @@ environment variable; it is never written to a file. Exit code 0 only if every n
   `show --step n` applies it when the step is <= n). The report has `freshness_macro: {before, during, after, from_step}`.
 - No topology code is changed by the tool.
 
+**The automatic runs (lab spec §8.2, D108; task 205).** `run`, `show` and `show --ingest-only` read `automatic_runs_stopped` of the run row, set it to 1 and put the read value back at their end, also after a failure, SIGINT or SIGTERM. A run that a user requested ends the stop, so the runner writes it again every 0.1 s while it waits for its own run. The read value is kept in `run/runs_stopped.json`; a killed command leaves the file, and `down`, `restore` or the next `run` / `show` puts the value back. When the server recorded a crashed run meanwhile (`crash_mark`), the stop stays. A step in whose window a run ran that the runner did not request fails.
+
 ## snmpsim: why `labmultiplex`
 
 snmpsim 1.2.2 `multiplex` has two bugs: step files are indexed in `os.listdir()` order, and SET on the control OID raises

@@ -1,6 +1,6 @@
 """Read-only access to topo_* state, by natural keys (topology-4-lab-simulator.md "Assertions").
 
-The only write in this module is the one the spec names: `reset_topo()` (topology-4-lab-simulator.md "Reset").
+The only writes in this module are the ones the spec names: `reset_topo()` (topology-4-lab-simulator.md "Reset") and `set_runs_stopped()` (8.2 "No other run in a scenario run").
 Manual links are created by php/manual_link.php through the UI code path, not here.
 Everything refuses to run unless the connected database is the configured one and that is `zabbix`.
 """
@@ -265,6 +265,30 @@ def run_row(conn):
     return {k: (int(v) if k in ('started_at', 'finished_at', 'requested_at', 'executor_seen_at', 'heartbeat', 'now') else v) for k, v in row[0].items()} if row else None
 
 
+def foreign_run_reason(where):
+    return 'a run not requested by the runner ran in the %s' % where
+
+
+def foreign_run(reads, own, where='walk'):
+    """Task 196 (D103 item 1), task 205 (lab spec 8.2). `reads` are three reads of the run row: before the first change of a walk (C1: after the reset) or of a scenario step, right before the run of
+    the runner, and after the read of the stored state. `own` is the record of the run of the runner (runner.run_ingest: `run_id`, `started_at`). Returns None when no other run ran, else the
+    reason with the values of that run. The executor writes `started_at` and `run_id` into the run row when it takes the lease, so the second read must equal the first in both (no run before the
+    run of the runner), no run may be in progress at the first read, and the third read must be the run of the runner (no run after it, before the state is read)."""
+    first, second, third = reads
+    reason = foreign_run_reason(where)
+    if first['status'] == 'running':
+        return '%s: in progress at its start; the run: %s' % (reason, _run_values(first))
+    if (second['started_at'], second['run_id']) != (first['started_at'], first['run_id']):
+        return '%s: between %s and the run of the runner; the run: %s' % (reason, 'the reset' if where == 'walk' else 'the start of the step', _run_values(second))
+    if (third['started_at'], third['run_id']) != (int(own.get('started_at') or 0), own.get('run_id')):
+        return '%s: after the run of the runner and before the state was read; the run: %s' % (reason, _run_values(third))
+    return None
+
+
+def _run_values(row):
+    return ', '.join('%s=%s' % (k, row.get(k)) for k in RUN_ROW_COLUMNS)
+
+
 def hosts_on_addresses(conn, addresses):
     """Task 198 (report server/016 part 3): the enabled hosts (`status = 0`, no templates) with an SNMP-polled interface (`useip = 1`) whose address is one of `addresses`: hostid, host, ip.
     `flags` 0 (a host) or 4 (a discovered host): a host prototype (flags 2) is not polled (task 199 part 4). The server polls such a host during a walk and writes a snapshot for it from the data of the walk's simulator."""
@@ -294,6 +318,22 @@ def wait_no_run(conn, timeout=RUN_WAIT_SECONDS, poll=1.0, sleep=None, now=None, 
         if now() >= deadline:
             raise LabError('a topology run is still in progress after %ss: the reset of topo_* is not made (wait for the run or stop it)' % timeout)
         sleep(poll)
+
+
+def runs_stopped(conn):
+    """`topo_run.automatic_runs_stopped` (topology-12 §7.1 item 4): 0 or 1; None without a run row."""
+    row = rows(conn, 'SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
+    return int(row[0]['automatic_runs_stopped']) if row else None
+
+
+def set_runs_stopped(conn, value):
+    conn.cursor().execute('UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1', (int(value),))
+
+
+def crash_marked(conn):
+    """The server found a crashed run and no run has been taken since (topology-12 §7.1 item 3): the stop is then the server's own."""
+    row = rows(conn, 'SELECT crash_mark FROM topo_run WHERE id = 1')
+    return bool(row and row[0]['crash_mark'])
 
 
 TOPO_TABLES = ('topo_nodes', 'topo_edges', 'topo_identity_keys', 'topo_observations', 'topo_lld_snapshot', 'topo_decision')

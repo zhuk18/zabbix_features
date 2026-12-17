@@ -200,24 +200,8 @@ class ForeignRun(LabError):
         self.reads = reads
 
 
-FOREIGN_RUN_REASON = 'a run not requested by the runner ran in the walk'
-
-
-def foreign_run(reads, own):
-    """Task 196 (D103 item 1). `reads` are the three reads of the run row (after the reset, right before the run of the runner, after the read of the stored state), `own` the status of the run of
-    the runner (the status file of ingest.php: `run_id`, `started_at`). Returns None when no other run ran, else the reason with the values of that run. The run of the runner is identified by its
-    run_id (and started_at): the executor writes both into the run row when it takes the lease. The second read must equal the first in `started_at` and `run_id` (no run between the reset and
-    the run of the runner); the third read must be the run of the runner (no run after it, before the state is read)."""
-    first, second, third = reads
-    if (second['started_at'], second['run_id']) != (first['started_at'], first['run_id']):
-        return '%s: between the reset and the run of the runner; the run: %s' % (FOREIGN_RUN_REASON, _run_values(second))
-    if (third['started_at'], third['run_id']) != (int(own.get('started_at') or 0), own.get('run_id')):
-        return '%s: after the run of the runner and before the state was read; the run: %s' % (FOREIGN_RUN_REASON, _run_values(third))
-    return None
-
-
-def _run_values(row):
-    return ', '.join('%s=%s' % (k, row.get(k)) for k in db.RUN_ROW_COLUMNS)
+FOREIGN_RUN_REASON = db.foreign_run_reason('walk')
+foreign_run = db.foreign_run      # task 196; shared with the steps of `run` and `show` (task 205)
 
 
 def run_batch(sc, settings, api, conn, timeout, log, stall=()):
