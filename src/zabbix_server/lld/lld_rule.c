@@ -19,6 +19,7 @@
 #include "audit/zbxaudit_item.h"
 #include "zbxdb.h"
 #include "zbxdbhigh.h"
+#include "zbxdbwrap.h"
 #include "zbx_item_constants.h"
 #include "zbxpreproc.h"
 #include "zbxeval.h"
@@ -2975,6 +2976,50 @@ static void	lld_rule_process_nested_rules(const zbx_vector_lld_item_full_ptr_t *
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: gives the rules made from rule prototypes the topology prototype  *
+ *          of their rule prototype (LLD spec section 2.4 item 6)             *
+ *                                                                            *
+ * Parameters: items - [IN] the items of the prototypes of the LLD rule,      *
+ *                          already saved                                     *
+ *                                                                            *
+ ******************************************************************************/
+static void	lld_rule_save_topology_prototypes(const zbx_vector_lld_item_full_ptr_t *items)
+{
+	int	begun = 0;
+
+	for (int i = 0; i < items->values_num; i++)
+	{
+		const zbx_lld_item_full_t	*item = items->values[i];
+		zbx_db_result_t			result;
+
+		if (0 == (item->flags & ZBX_FLAG_LLD_ITEM_DISCOVERED) ||
+				0 == (item->prototype->item_flags & ZBX_FLAG_DISCOVERY_RULE))
+		{
+			continue;
+		}
+
+		if (0 == begun)
+		{
+			zbx_db_begin();
+			begun = 1;
+		}
+
+		/* the rule can be removed by another process: it is locked before its prototype is written */
+		result = zbx_db_select("select itemid from items where itemid=" ZBX_FS_UI64 ZBX_FOR_UPDATE,
+				item->itemid);
+
+		if (NULL != zbx_db_fetch(result))
+			zbx_db_copy_topology_prototype(item->prototype->itemid, item->itemid, 0);
+
+		zbx_db_free_result(result);
+	}
+
+	if (0 != begun)
+		zbx_db_commit();
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: perform LLD rule discovery                                        *
  *                                                                            *
  * Parameters: hostid           - [IN] host identifier                        *
@@ -3011,6 +3056,7 @@ int	lld_rule_discover_prototypes(zbx_uint64_t hostid, const zbx_vector_lld_row_p
 			ZBX_DEFAULT_MEM_MALLOC_FUNC, ZBX_DEFAULT_MEM_REALLOC_FUNC, ZBX_DEFAULT_MEM_FREE_FUNC);
 
 	lld_rule_export_lld_macros(items);
+	lld_rule_save_topology_prototypes(items);	/* before the nested rules get their values */
 	lld_rule_process_nested_rules(items);
 
 	/* prepare remapping of prototype ids to lld rule ids for discovered item prototypes */
