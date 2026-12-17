@@ -263,6 +263,19 @@ class CTopologyObservationRow extends CApiService {
 		$itemids = [];
 		$audit_new = [];
 		$audit_old = [];
+		$locked = [];
+
+		foreach ($rows as $row) {
+			if ((int) $db[$row['topo_lld_rowid']]['disabled'] !== (int) $row['disabled']) {
+				$locked[$db[$row['topo_lld_rowid']]['itemid']] = true;
+			}
+		}
+
+		// LLD locks the header of its rule first and then writes the rows (lld_topology.c): the headers of the rules of the rows that change are locked first, in the order of itemid, so the two
+		// writers wait for each other and never deadlock (model §5.4 "Writers", D111 item 2)
+		if ($locked) {
+			DBselect('SELECT s.itemid FROM topo_lld_snapshot s WHERE '.dbConditionId('s.itemid', array_keys($locked)).' ORDER BY s.itemid FOR UPDATE');
+		}
 
 		foreach ($rows as $row) {
 			$id = $row['topo_lld_rowid'];
