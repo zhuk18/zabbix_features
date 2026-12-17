@@ -168,22 +168,7 @@ class CLldRuleHelper extends CItemGeneralHelper {
 			}
 		}
 
-		// task 214: the kind of a rule is on its topology prototype, a copy of the rule gets a copy of the prototype
-		$src_topology_prototypes = API::TopologyPrototype()->get([
-			'output' => ['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
-			'selectFields' => ['name', 'value'],
-			'discoveryids' => array_keys($src_items)
-		]);
-		$dst_topology_prototypes = [];
-
-		foreach ($src_topology_prototypes as $tp) {
-			foreach ($dst_hosts as $dst_hostid => $foo) {
-				$dst_topology_prototypes[] = ['itemid' => $dst_itemids[$tp['itemid']][$dst_hostid]]
-					+ array_diff_key($tp, array_flip(['itemid']));
-			}
-		}
-
-		if ($dst_topology_prototypes && API::TopologyPrototype()->create($dst_topology_prototypes) === false) {
+		if (!self::copyTopologyPrototypes(array_keys($src_items), $dst_itemids, $dst_hosts)) {
 			return false;
 		}
 
@@ -197,6 +182,33 @@ class CLldRuleHelper extends CItemGeneralHelper {
 			&& CGraphPrototypeHelper::copy($src_options, $dst_options)
 			&& CHostPrototypeHelper::copy($src_options, $dst_options, $dst_itemids)
 			&& CLldRulePrototypeHelper::copy($src_options, $dst_hosts, $dst_itemids);
+	}
+
+	/**
+	 * A copy of a rule or of a rule prototype gets a copy of its topology prototype (task 214: the kind of a rule is on it).
+	 *
+	 * @param array $src_itemids  the source rules or rule prototypes
+	 * @param array $dst_itemids  [source itemid][destination hostid] => destination itemid
+	 * @param array $dst_hosts
+	 *
+	 * @return bool
+	 */
+	public static function copyTopologyPrototypes(array $src_itemids, array $dst_itemids, array $dst_hosts): bool {
+		$src_topology_prototypes = API::TopologyPrototype()->get([
+			'output' => ['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
+			'selectFields' => ['name', 'value'],
+			'discoveryids' => $src_itemids
+		]);
+		$dst_topology_prototypes = [];
+
+		foreach ($src_topology_prototypes as $tp) {
+			foreach ($dst_hosts as $dst_hostid => $foo) {
+				$dst_topology_prototypes[] = ['itemid' => $dst_itemids[$tp['itemid']][$dst_hostid]]
+					+ array_diff_key($tp, array_flip(['topology_prototypeid', 'itemid']));
+			}
+		}
+
+		return !$dst_topology_prototypes || API::TopologyPrototype()->create($dst_topology_prototypes) !== false;
 	}
 
 	/**

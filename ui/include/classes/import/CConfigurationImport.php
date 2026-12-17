@@ -1245,7 +1245,7 @@ class CConfigurationImport {
 	}
 
 	/**
-	 * Topology prototypes of the imported discovery rules (task 210): a rule with a topology prototype in the file gets it (created or
+	 * Topology prototypes of the imported discovery rules and rule prototypes (task 210): a rule with a topology prototype in the file gets it (created or
 	 * updated). The prototype of a rule that is not in the file is kept: a rule has at most one and it has no identity apart from the rule.
 	 */
 	private function processTopologyPrototypes(): void {
@@ -1303,7 +1303,7 @@ class CConfigurationImport {
 				$to_update[] = ['topology_prototypeid' => $db[$itemid]['topology_prototypeid']] + $values;
 			}
 			else {
-				$to_create[] = ['itemid' => $itemid] + $values;
+				$to_create[] = ['itemid' => $itemid] + (array_key_exists('uuid', $tp) ? ['uuid' => $tp['uuid']] : []) + $values;
 			}
 		}
 
@@ -1825,12 +1825,12 @@ class CConfigurationImport {
 	private array $topology_prototypes = [];
 
 	private function prepareDiscoveryRuleForApi(string $host, array &$discovery_rule): void {
-		if (!array_key_exists('parent_discovery_rule', $discovery_rule) && !empty($discovery_rule['topology_prototypes'])) {
+		if (!empty($discovery_rule['topology_prototypes'])) {
 			$this->topology_prototypes[$host][$discovery_rule['key_']] = $discovery_rule['topology_prototypes'][0];
 		}
 		// task 214, the import converter: a file of an earlier version has `topology_type` on the rule and no topology prototype; the type
 		// becomes one topology prototype of that kind (no field mappings, the source of Neighbors stays the {#SOURCE} macro, discovered)
-		elseif (!array_key_exists('parent_discovery_rule', $discovery_rule) && array_key_exists('topology_type', $discovery_rule)
+		elseif (array_key_exists('topology_type', $discovery_rule)
 				&& (int) $discovery_rule['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE) {
 			$this->topology_prototypes[$host][$discovery_rule['key_']] = [
 				'kind' => (int) $discovery_rule['topology_type'],

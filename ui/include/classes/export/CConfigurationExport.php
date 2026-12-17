@@ -1215,21 +1215,19 @@ class CConfigurationExport {
 			$items[$parent_lld['itemid']]['hostPrototypes'][] = $host_prototype;
 		}
 
-		// gather topology prototypes (only of discovery rules; the rule prototypes have none)
-		if (!$is_lld_rule_prototype) {
-			$options = [
-				'discoveryids' => array_keys($items),
-				'output' => ['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
-				'selectFields' => ['name', 'value']
-			];
+		// gather topology prototypes of the rules or rule prototypes
+		$options = [
+			'discoveryids' => array_keys($items),
+			'output' => ['itemid', 'uuid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
+			'selectFields' => ['name', 'value']
+		];
 
-			if (!$this->unlink_templates_data) {
-				$options += ['inherited' => false];
-			}
+		if (!$this->unlink_templates_data) {
+			$options += ['inherited' => false];
+		}
 
-			foreach (API::TopologyPrototype()->get($options) as $topology_prototype) {
-				$items[$topology_prototype['itemid']]['topologyPrototypes'][] = $topology_prototype;
-			}
+		foreach (API::TopologyPrototype()->get($options) as $topology_prototype) {
+			$items[$topology_prototype['itemid']]['topologyPrototypes'][] = $topology_prototype;
 		}
 
 		$this->gatherDiscoveryRulePrototypes($items, $is_lld_rule_prototype);
