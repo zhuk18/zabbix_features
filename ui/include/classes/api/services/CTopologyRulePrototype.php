@@ -15,7 +15,8 @@
 
 
 /**
- * Topology prototypes (task 210; topology-configuration-options-2026-12-14.md section 5, step a): one prototype per discovery rule.
+ * Topology prototypes (task 210; topology-configuration-options-2026-12-14.md section 5, step a): one prototype per discovery rule or
+ * discovery rule prototype (LLD spec section 2.1). The one of a discovered rule is made by LLD from its rule prototype: read-only.
  * A prototype maps the rows of its rule to the evidence of one kind (Device, Ports, Neighbors): for each contract field of the kind
  * (CTopologyType) a text with LLD macros or a constant; a field that is not set keeps the contract macro. The rows become the snapshot of
  * the rule as with the Topology type, and the run reads them unchanged. A rule has either a Topology type or a topology prototype.
@@ -91,6 +92,7 @@ class CTopologyRulePrototype extends CApiService {
 			'countOutput' =>			['type' => API_FLAG, 'default' => false],
 			'selectFields' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_ALLOW_COUNT, 'in' => 'name,value', 'default' => null],
 			'selectDiscoveryRule' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid', 'default' => null],
+			'selectDiscoveryRulePrototype' => ['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid', 'default' => null],
 			// sort and limit
 			'sortfield' =>				['type' => API_STRINGS_UTF8, 'flags' => API_NORMALIZE, 'in' => implode(',', $this->sortColumns), 'uniq' => true, 'default' => []],
 			'sortorder' =>				['type' => API_SORTORDER, 'default' => []],
@@ -153,12 +155,7 @@ class CTopologyRulePrototype extends CApiService {
 				'filter' => ['topology_prototypeid' => array_keys($result)]
 			]), 'itemid'));
 
-			$rules = API::DiscoveryRule()->get([
-				'output' => ['itemid'],
-				'itemids' => $itemids,
-				'editable' => $options['editable'],
-				'preservekeys' => true
-			]);
+			$rules = self::getRules(array_values($itemids), $options['editable']);
 
 			$db_rows = DB::select('topology_prototype', [
 				'output' => self::OUTPUT_FIELDS,
@@ -222,15 +219,22 @@ class CTopologyRulePrototype extends CApiService {
 			}
 		}
 
-		if ($options['selectDiscoveryRule'] !== null) {
-			$rules = API::DiscoveryRule()->get([
-				'output' => $options['selectDiscoveryRule'],
+		// as with host prototypes: the parent is under one of the two keys, the other one is empty
+		foreach (['selectDiscoveryRule' => ['discoveryRule', API::DiscoveryRule()],
+				'selectDiscoveryRulePrototype' => ['discoveryRulePrototype', API::DiscoveryRulePrototype()]
+				] as $option => [$key, $api]) {
+			if ($options[$option] === null) {
+				continue;
+			}
+
+			$rules = $api->get([
+				'output' => $options[$option],
 				'itemids' => array_column($result, 'itemid'),
 				'preservekeys' => true
 			]);
 
 			foreach ($result as &$row) {
-				$row['discoveryRule'] = $rules[$row['itemid']] ?? [];
+				$row[$key] = $rules[$row['itemid']] ?? [];
 			}
 			unset($row);
 		}
@@ -301,18 +305,37 @@ class CTopologyRulePrototype extends CApiService {
 	}
 
 	/**
-	 * The discovery rules: exist, can be edited, are discovery rules (not discovered, not rule prototypes in step a), have no topology
+	 * The discovery rules and discovery rule prototypes of the given ids that the user can read (or edit): itemid => itemid, name,
+	 * flags. API::DiscoveryRule() gives the rules (also the discovered ones), API::DiscoveryRulePrototype() the rule prototypes (also
+	 * the discovered ones). The rights are those of the host or template.
+	 */
+	private static function getRules(array $itemids, bool $editable): array {
+		$options = [
+			'output' => ['itemid', 'name', 'flags'],
+			'itemids' => $itemids,
+			'editable' => $editable,
+			'preservekeys' => true
+		];
+
+		return API::DiscoveryRule()->get($options) + API::DiscoveryRulePrototype()->get($options);
+	}
+
+	/**
+	 * Is the rule one that LLD made (a discovered rule or a discovered rule prototype)? Its topology prototype follows the one of its
+	 * rule prototype and is not changed by a user.
+	 */
+	private static function isDiscovered(array $rule): bool {
+		return ($rule['flags'] & ZBX_FLAG_DISCOVERY_CREATED) != 0;
+	}
+
+	/**
+	 * The parents: exist, can be edited, are discovery rules or discovery rule prototypes (not discovered ones), have no topology
 	 * prototype yet (the kind lives on the prototype only, task 214).
 	 */
 	private static function checkRules(array $topology_prototypes, array $db_topology_prototypes = []): void {
-		$itemids = array_unique(array_column($topology_prototypes, 'itemid'));
+		$itemids = array_values(array_unique(array_column($topology_prototypes, 'itemid')));
 
-		$rules = API::DiscoveryRule()->get([
-			'output' => ['itemid', 'name', 'flags', 'hostid'],
-			'itemids' => $itemids,
-			'editable' => true,
-			'preservekeys' => true
-		]);
+		$rules = self::getRules($itemids, true);
 
 		if (count($rules) != count($itemids)) {
 			self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
@@ -326,9 +349,9 @@ class CTopologyRulePrototype extends CApiService {
 		foreach ($topology_prototypes as $i => $tp) {
 			$rule = $rules[$tp['itemid']];
 
-			if ($rule['flags'] != ZBX_FLAG_DISCOVERY_RULE) {
+			if (self::isDiscovered($rule)) {
 				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
-					_('a topology prototype can be made on a discovery rule only')
+					_('a topology prototype of a discovered rule cannot be changed')
 				));
 			}
 
@@ -526,16 +549,15 @@ class CTopologyRulePrototype extends CApiService {
 			self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
 		}
 
-		$rules = API::DiscoveryRule()->get([
-			'output' => ['itemid'],
-			'itemids' => array_column($db, 'itemid'),
-			'editable' => true,
-			'preservekeys' => true
-		]);
+		$rules = self::getRules(array_values(array_column($db, 'itemid')), true);
 
 		foreach ($db as $row) {
 			if (!array_key_exists($row['itemid'], $rules)) {
 				self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
+			}
+
+			if (self::isDiscovered($rules[$row['itemid']])) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _('Cannot delete a topology prototype of a discovered rule.'));
 			}
 
 			if (bccomp((string) $row['templateid'], '0') != 0) {
