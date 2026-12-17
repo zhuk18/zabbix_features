@@ -29,7 +29,8 @@ typedef enum
 	ZBX_TOPO_TARGET_NO_ADDRESS,
 	ZBX_TOPO_TARGET_OUTSIDE,
 	ZBX_TOPO_TARGET_NO_CAPABILITY,
-	ZBX_TOPO_TARGET_ADDRESS_USED
+	ZBX_TOPO_TARGET_ADDRESS_USED,
+	ZBX_TOPO_TARGET_NO_HOST
 }
 zbx_topo_target_reason_t;
 
@@ -40,13 +41,14 @@ typedef struct
 	int			stale;
 	int			duplicate;
 	int			capable;	/* a bridge or router capability was reported */
+	int			no_host;	/* the operator decision no_host finds the Device (D115) */
 	zbx_vector_str_t	addresses;	/* in the order of preference, without link-local ones */
 }
 zbx_topo_target_cand_t;
 
 /*
  * The targets of one cycle: for every candidate, in the order given, the first address inside the allowed
- * subnets, when the Device has no host, is current, is no duplicate candidate, has a capability, and the
+ * subnets, when the Device has no host and no operator decision no_host, is current, is no duplicate candidate, has a capability, and the
  * address is used by no host interface and taken by no Device before it. `reasons` (NULL or one int per
  * candidate) gets the reason. The addresses of `out` are not copied (they belong to the candidates).
  */
