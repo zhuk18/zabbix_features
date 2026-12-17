@@ -66,7 +66,8 @@ class CControllerTopologyPrototypeSave extends CController {
 		}
 
 		$kind = (int) $this->getInput('kind');
-		$tp = ['kind' => $kind, 'fields' => $fields, 'discover' => (int) $this->getInput('discover', 0)];
+		// the window sends the box "Discover" only when it is ticked
+		$tp = ['kind' => $kind, 'fields' => $fields, 'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)];
 
 		if ($kind == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
 			$tp['source'] = (int) $this->getInput('source', 0);
@@ -79,6 +80,15 @@ class CControllerTopologyPrototypeSave extends CController {
 
 		$tp['name_template'] = trim($this->getInput('name_template', ''));
 		$tp['key_template'] = trim($this->getInput('key_template', ''));
+
+		// of an inherited prototype only "discover" is changed: the window sends no other input of it, and the API refuses any other property
+		if ($this->hasInput('topology_prototypeid') && API::TopologyPrototype()->get([
+			'output' => [],
+			'topology_prototypeids' => $this->getInput('topology_prototypeid'),
+			'inherited' => true
+		])) {
+			$tp = ['discover' => $tp['discover']];
+		}
 
 		if ($this->hasInput('topology_prototypeid')) {
 			$tp['topology_prototypeid'] = $this->getInput('topology_prototypeid');

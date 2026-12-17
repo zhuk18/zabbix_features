@@ -67,7 +67,7 @@ foreach ($data['topology_prototypes'] as $p) {
 
 	$table->addRow([
 		(new CCheckBox('topology_prototypeids['.$p['topology_prototypeid'].']', $p['topology_prototypeid']))
-			->setEnabled(!$inherited),
+			->setEnabled(!$inherited && !$data['read_only']),
 		[$inherited ? [(new CSpan(_('Inherited')))->addClass(ZBX_STYLE_GREY), NAME_DELIMITER] : null, $link],
 		$source,
 		$fields ? implode(', ', $fields) : (new CSpan(_('contract macros')))->addClass(ZBX_STYLE_GREY),
@@ -77,14 +77,18 @@ foreach ($data['topology_prototypes'] as $p) {
 	]);
 }
 
-$form->addItem([$table, new CActionButtonList('action', 'topology_prototypeids', [
-	'topologyprototype.massdelete' => [
-		'content' => (new CSimpleButton(_('Delete')))
-			->addClass(ZBX_STYLE_BTN_ALT)
-			->addClass('js-no-chkbxrange')
-			->addClass('js-massdelete')
-	]
-], 'topology_prototypes_'.$data['parent_discoveryid'])]);
+$form->addItem($table);
+
+if (!$data['read_only']) {
+	$form->addItem(new CActionButtonList('action', 'topology_prototypeids', [
+		'topologyprototype.massdelete' => [
+			'content' => (new CSimpleButton(_('Delete')))
+				->addClass(ZBX_STYLE_BTN_ALT)
+				->addClass('js-no-chkbxrange')
+				->addClass('js-massdelete')
+		]
+	], 'topology_prototypes_'.$data['parent_discoveryid']));
+}
 
 $page = (new CHtmlPage())
 	->setTitle(_('Topology prototypes'))

@@ -15,7 +15,7 @@
 
 
 /**
- * The topology prototypes of a discovery rule (task 210): one prototype per rule in step (a).
+ * The topology prototypes of a discovery rule or discovery rule prototype (task 210, task 222): one prototype per rule in release 1. Those of a discovered rule are read only.
  */
 class CControllerTopologyPrototypeList extends CController {
 
@@ -45,17 +45,13 @@ class CControllerTopologyPrototypeList extends CController {
 			return false;
 		}
 
-		$parent = API::DiscoveryRule()->get([
-			'output' => ['itemid', 'name', 'hostid', 'flags'],
-			'itemids' => $this->getInput('parent_discoveryid'),
-			'editable' => true
-		]);
+		$parent = CTopologyPrototypeHelper::getParent($this->getInput('parent_discoveryid'));
 
-		if (!$parent) {
+		if ($parent === null) {
 			return false;
 		}
 
-		$this->parent_discovery = $parent[0];
+		$this->parent_discovery = $parent;
 
 		return true;
 	}
@@ -68,14 +64,17 @@ class CControllerTopologyPrototypeList extends CController {
 			'editable' => true
 		]);
 
+		$discovered = CTopologyPrototypeHelper::isDiscovered($this->parent_discovery);
+
 		$response = new CControllerResponseData([
 			'parent_discoveryid' => $this->parent_discovery['itemid'],
 			'discovery_rule' => $this->parent_discovery,
 			'context' => $this->getInput('context'),
 			'topology_prototypes' => $prototypes,
-			'can_create' => !$prototypes && $this->parent_discovery['flags'] == ZBX_FLAG_DISCOVERY_RULE,
+			'can_create' => !$prototypes && !$discovered,
 			// one prototype per rule: said in place of the button; a rule made by LLD shows neither
-			'has_the_one' => $prototypes && $this->parent_discovery['flags'] == ZBX_FLAG_DISCOVERY_RULE,
+			'has_the_one' => $prototypes && !$discovered,
+			'read_only' => $discovered,
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);

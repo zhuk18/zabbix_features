@@ -316,11 +316,6 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 
 		$db_discovery_rule = reset($db_discovery_rule);
 
-		// the tab of the topology prototypes: on a discovery rule (the page is not there for a rule prototype yet)
-		$topology_prototypes_num = $db_discovery_rule
-			? API::TopologyPrototype()->get(['countOutput' => true, 'discoveryids' => [$lld_ruleid]])
-			: false;
-
 		if (!$db_discovery_rule) {
 			// Collect the parents of the current discovery prototype
 			$db_discovery_rule = API::DiscoveryRulePrototype()->get([
@@ -697,23 +692,25 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 
 		$content_menu->addItem($item_prototypes);
 
-		if ($topology_prototypes_num !== false) {
-			$topology_prototypes = new CSpan([
-				new CLink(_('Topology prototypes'),
-					(new CUrl('zabbix.php'))
-						->setArgument('action', 'topologyprototype.list')
-						->setArgument('parent_discoveryid', $db_discovery_rule['itemid'])
-						->setArgument('context', $context)
-				),
-				CViewHelper::showNum($topology_prototypes_num)
-			]);
+		// topology prototypes: of a discovery rule and of a discovery rule prototype
+		$topology_prototypes = new CSpan([
+			new CLink(_('Topology prototypes'),
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'topologyprototype.list')
+					->setArgument('parent_discoveryid', $db_discovery_rule['itemid'])
+					->setArgument('context', $context)
+			),
+			CViewHelper::showNum(API::TopologyPrototype()->get([
+				'countOutput' => true,
+				'discoveryids' => [$db_discovery_rule['itemid']]
+			]))
+		]);
 
-			if ($current_element === 'topology_prototypes') {
-				$topology_prototypes->addClass(ZBX_STYLE_SELECTED);
-			}
-
-			$content_menu->addItem($topology_prototypes);
+		if ($current_element === 'topology_prototypes') {
+			$topology_prototypes->addClass(ZBX_STYLE_SELECTED);
 		}
+
+		$content_menu->addItem($topology_prototypes);
 	}
 
 	$list->addItem($content_menu);

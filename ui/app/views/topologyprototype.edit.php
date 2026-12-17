@@ -21,7 +21,8 @@
  */
 
 $p = $data['prototype'];
-$locked = $data['inherited'];
+// nothing of a prototype of a discovered rule is changed; of an inherited one only "discover"
+$locked = $data['inherited'] || $data['discovered'];
 $new = $p['topology_prototypeid'] == 0;
 $names = [
 	ZBX_TOPOLOGY_TYPE_DEVICE => _('Device'),
@@ -211,20 +212,23 @@ $grid
 		new CFormField((new CCheckBox('discover', CTopologyRulePrototype::DISCOVER))
 			->setUncheckedValue(CTopologyRulePrototype::NO_DISCOVER)
 			->setChecked($p['discover'] == CTopologyRulePrototype::DISCOVER)
+			->setEnabled(!$data['discovered'])
 		)
 	]);
 
 $form->addItem($grid);
 
-$buttons = [
-	[
+$buttons = [];
+
+if (!$data['discovered']) {
+	$buttons[] = [
 		'title' => $new ? _('Add') : _('Update'),
 		'class' => 'js-submit',
 		'keepOpen' => true,
 		'isSubmit' => true,
 		'action' => 'topology_prototype_edit_popup.submit();'
-	]
-];
+	];
+}
 
 if (!$new && !$locked) {
 	$buttons[] = [
