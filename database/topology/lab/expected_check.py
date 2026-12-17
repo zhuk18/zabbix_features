@@ -15,17 +15,16 @@ D1 with `--run` is checked in one pass (task 220, D117 item 5): one stand, the s
 stand. Every other stepped scenario is stood up anew for each step.
 Needs ZBX_TOKEN in the environment for `--run` (the stand and the C run use the API).
 """
+import contextlib
 import glob
 import gzip
 import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -164,64 +163,17 @@ def labsim(lab, *args, check=True, env=None):
     return p
 
 
-class AutomaticRunsStopped:
-    """The automatic runs of the server kept out while a stand is read (D108, topology-12 §7.1 item 4: `topo_run.automatic_runs_stopped`; with it set the manager takes only a `user` request).
-    Without it the manager takes a `data` or `timer` request in a step and the run of the check then runs over a topology that a part-run began, or writes over the run record that the check waits for.
-    A `user` run ends the stop (§7.1 item 4), so the check sets it again after each of its runs (D116 item 4): a thread reads the run row every KEEP seconds and sets the stop when it is gone. The manager
-    takes the next request no sooner than one second after a run ends (it sleeps 1 s between its polls), so the stop is back before an automatic run can start. The runs made inside a `labsim` process are
-    covered the same way; `labsim` is not changed (task 205). The value that was there is put back when the check ends, also after a failure, SIGINT or SIGTERM; after SIGKILL it stays 1
-    (lab/README.md). A write of the run row of the lab database `zabbix`."""
-
-    KEEP = 0.1
-
-    def __enter__(self):
-        import threading
-        import topo_equal
-        self.conn = topo_equal._conn()
-        cur = self.conn.cursor()
-        cur.execute('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
-        row = cur.fetchone()
-        self.conn.commit()
-        self.saved = row[0] if row else None
-        self.thread = None
-        if row:
-            self.term = signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))
-            self._set(self.conn, 1)
-            self.end = threading.Event()
-            self.thread = threading.Thread(target=self._keep, daemon=True)
-            self.thread.start()
-        return self
-
-    @staticmethod
-    def _set(conn, value):
-        cur = conn.cursor()
-        cur.execute('UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1', (value,))
-        conn.commit()
-
-    def _keep(self):
-        import topo_equal
-        conn = topo_equal._conn()      # a connection of its own: one is not shared between threads
-        while not self.end.wait(self.KEEP):
-            try:
-                cur = conn.cursor()
-                cur.execute('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')      # a read without a lock; the row is written only when the stop is gone
-                row = cur.fetchone()
-                conn.commit()
-                if row and not row[0]:
-                    self._set(conn, 1)
-            except Exception as exc:      # a lock wait or a lost connection: said, and tried again
-                print('warning: the stop of the automatic runs could not be checked: %s' % exc, file=sys.stderr, flush=True)
-                time.sleep(1)
-                conn = topo_equal._conn()
+@contextlib.contextmanager
+def runs_stopped():
+    """The stop of the automatic runs for the time of a check: that of the runner (`runner.automatic_runs_stopped`, lab spec 8.2). The runs requested inside it keep it
+    (`run_ingest(keep_stopped=True)`), also those of a `labsim` child (task 221 part 2)."""
+    from labsim import db, model, runner
+    conn = db.connect(model.load_lab(None).settings)
+    try:
+        with runner.automatic_runs_stopped(conn, lambda *a: print(*a, file=sys.stderr, flush=True)):
+            yield
+    finally:
         conn.close()
-
-    def __exit__(self, *exc):
-        if self.thread is not None:
-            self.end.set()
-            self.thread.join()
-            self._set(self.conn, self.saved)
-            signal.signal(signal.SIGTERM, self.term)
-        self.conn.close()
 
 
 def decision_fingerprints():
@@ -229,9 +181,11 @@ def decision_fingerprints():
     actions, a run; a second run must change nothing. Yields (case, masked fingerprint)."""
     import c_decision_compare as dc
     cf = dc.cf
-    cf.run_php = cf.run_c      # three cases run once between their actions
+    from labsim import model, runner
+    settings = model.load_lab(None).settings
+    cf.run_c = cf.run_php = lambda: runner.run_ingest(settings, keep_stopped=True)      # three cases run once between their actions
     labsim(None, 'down', check=False)
-    with AutomaticRunsStopped():
+    with runs_stopped():
         labsim(None, 'show', 'D1', '--step', '3', '--reset')
         try:
             with tempfile.TemporaryDirectory() as tmp:
@@ -284,7 +238,7 @@ def one_pass_fingerprints(scenario, steps):
     lab = SCENARIOS[scenario]['lab']
     with tempfile.TemporaryDirectory() as tmp:
         labsim(lab, 'down', check=False)
-        with AutomaticRunsStopped():
+        with runs_stopped():
             try:
                 p = subprocess.run([PY, os.path.abspath(__file__), '--show-dump', tmp, scenario, str(max(steps))], cwd=HERE, capture_output=True, text=True)
                 if p.returncode != 0:
@@ -306,7 +260,7 @@ def step_fingerprints(scenario, steps):
     elif scenario in STEPPED:
         for n in steps:
             labsim(spec['lab'], 'down', check=False)
-            with AutomaticRunsStopped():
+            with runs_stopped():
                 labsim(spec['lab'], 'show', scenario, '--step', str(n), '--reset')
                 try:
                     yield 'step%d' % n, current_fingerprint()
@@ -316,14 +270,15 @@ def step_fingerprints(scenario, steps):
         with tempfile.TemporaryDirectory() as tmp:
             labsim(spec['lab'], 'down', check=False)
             env = dict(os.environ, BENCH_FP_DIR=tmp)
-            labsim(spec['lab'], 'bench', 'run', BENCH, '--reporters', '300', '--name', 'expected-check', env=env)
+            with runs_stopped():
+                labsim(spec['lab'], 'bench', 'run', BENCH, '--reporters', '300', '--name', 'expected-check', env=env)
             for n in steps:
                 with open(os.path.join(tmp, 'b1-step%d.json' % n)) as f:
                     yield 'step%d' % n, mask(json.load(f))
     else:
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, C1_FP_DIR=tmp)
-            with AutomaticRunsStopped():      # task 216: a run of the server itself in a walk makes C1 refuse the walk
+            with runs_stopped():      # task 216: a run of the server itself in a walk makes C1 refuse the walk
                 labsim(None, 'c1', 'run', '--result', os.path.join(tmp, 'C1.json'), *(['--files', ','.join(steps)] if steps else []), env=env)
             for p in sorted(glob.glob(os.path.join(tmp, '*.fp.json'))):
                 with open(p) as f:

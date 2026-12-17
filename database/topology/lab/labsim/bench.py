@@ -290,7 +290,12 @@ def wait_snapshots(conn, expected, clock, log=print, wait=900):
 def one_run(settings, name):
     """One run of the ingest CLI; the time of the process and the run summary (status file)."""
     t0 = time.time()
-    st = runner.run_ingest(settings)
+    conn = db.connect(settings)
+    try:
+        held = db.runs_stopped(conn) == 1      # a stop held around the command is kept (lab spec 8.2)
+    finally:
+        conn.close()
+    st = runner.run_ingest(settings, keep_stopped=held)
     wall = time.time() - t0
     summary = st.get('summary') or {}
     keep = ('devices_created', 'devices_updated', 'ports_created', 'links_created', 'links_superseded', 'links_revived', 'ports_ambiguous', 'links_ports_differ', 'links_device_level',

@@ -219,6 +219,25 @@ class Down(Case):
         self.scenario(conn)
         self.assertEqual(conn.stopped, 0)
 
+    def test_a_stop_that_a_living_process_holds_is_left_to_it(self):
+        conn = FakeDb(stopped=1)
+        with open(self.stop_file, 'w') as f:
+            json.dump({'automatic_runs_stopped': 0, 'pid': os.getppid()}, f)      # a process that is alive: the holder outside
+        self.down(conn)
+        with runner.automatic_runs_stopped(conn, self.log.append):
+            conn.run('user')
+        self.assertTrue(os.path.exists(self.stop_file))
+        self.assertIsNone(runner.restore_runs_stopped(conn, self.log.append))
+
+    def test_a_block_inside_a_block_leaves_the_value_to_the_outer_one(self):
+        conn = FakeDb(stopped=0)
+        with runner.automatic_runs_stopped(conn, self.log.append):
+            with runner.automatic_runs_stopped(conn, self.log.append):
+                pass
+            self.assertEqual(conn.stopped, 1)
+        self.assertEqual(conn.stopped, 0)
+        self.assertFalse(os.path.exists(self.stop_file))
+
 
 class RunIngest(Case):
     def test_the_stop_is_written_again_while_the_run_is_waited_for_and_at_its_end(self):

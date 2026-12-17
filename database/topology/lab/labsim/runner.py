@@ -27,10 +27,25 @@ def server_running():
     return subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode == 0
 
 
+_stop_held = 0      # the blocks of automatic_runs_stopped that are open in this process
+
+
+def runs_stop_holder():
+    """The process id of another living process that holds the stop (STOP_FILE), else None. A block of this process counts as this process."""
+    try:
+        with open(STOP_FILE) as f:
+            pid = json.load(f).get('pid')
+    except FileNotFoundError:
+        return None
+    if pid == os.getpid():
+        return pid if _stop_held else None
+    return pid if pid and ctl.alive(pid) else None
+
+
 def restore_runs_stopped(conn, log=print):
     """Puts back the value of `automatic_runs_stopped` that STOP_FILE keeps and removes the file; the file is there while a `run` or `show` holds the stop, and stays when one is killed.
     Returns the value put back, None when there was nothing to do. A crash that the server recorded meanwhile keeps its own stop (topology-12 §7.1 item 4: a user ends it)."""
-    if not os.path.exists(STOP_FILE):
+    if not os.path.exists(STOP_FILE) or runs_stop_holder() is not None:      # a living holder puts its value back itself
         return None
     with open(STOP_FILE) as f:
         saved = json.load(f)['automatic_runs_stopped']
@@ -50,7 +65,13 @@ def _interrupt(signum, frame):
 @contextlib.contextmanager
 def automatic_runs_stopped(conn, log=print):
     """Lab spec 8.2 "No other run in a scenario run" (D108): the automatic runs of the server are stopped while the block runs, and the value that was there is put back at its end, also after a
-    failure, SIGINT or SIGTERM. The end of a run that a user requested ends the stop (topology-12 §7.1 item 4), so every run of the runner inside the block sets it again (run_ingest)."""
+    failure, SIGINT or SIGTERM. The end of a run that a user requested ends the stop (topology-12 §7.1 item 4), so every run of the runner inside the block sets it again (run_ingest).
+    A block inside another one (this process, or a `labsim` child of a lab tool that holds the stop) only sets the stop: the outer block puts the value back."""
+    global _stop_held
+    if runs_stop_holder() is not None:
+        db.set_runs_stopped(conn, 1)
+        yield
+        return
     restore_runs_stopped(conn, log)          # what a killed earlier run left
     saved = db.runs_stopped(conn)
     if saved is None:                        # no run row: no run was ever requested, there is nothing to stop yet
@@ -58,7 +79,8 @@ def automatic_runs_stopped(conn, log=print):
         return
     os.makedirs(os.path.dirname(STOP_FILE), exist_ok=True)
     with open(STOP_FILE, 'w') as f:
-        json.dump({'automatic_runs_stopped': saved}, f)
+        json.dump({'automatic_runs_stopped': saved, 'pid': os.getpid()}, f)
+    _stop_held += 1
     signals = (signal.SIGINT, signal.SIGTERM) if threading.current_thread() is threading.main_thread() else ()
     handlers = {s: signal.getsignal(s) for s in signals}
     try:
@@ -69,6 +91,7 @@ def automatic_runs_stopped(conn, log=print):
     finally:
         for s in signals:
             signal.signal(s, signal.SIG_IGN)          # a second Ctrl-C must not leave the stop set
+        _stop_held -= 1
         try:
             restore_runs_stopped(conn, log)
         finally:

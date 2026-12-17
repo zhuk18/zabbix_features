@@ -110,7 +110,7 @@ def one(path, api, conn, settings, groupid, parameters, roots, scratch, resends)
         clock = int(time.time())
         push(name, values, clock)
         wait_snapshots(conn, hostid, name, values, clock, resends)
-        runner.run_ingest(settings)
+        runner.run_ingest(settings, keep_stopped=True)
         conn.commit()
         return expected_check.current_fingerprint()
     finally:
@@ -141,7 +141,7 @@ def main(argv):
     t0 = time.time()
     bad = 0
     resends = {}
-    with tempfile.TemporaryDirectory() as scratch, expected_check.AutomaticRunsStopped():
+    with tempfile.TemporaryDirectory() as scratch, expected_check.runs_stopped():
         try:
             for i, path in enumerate(paths, 1):
                 name = corpus.host_name(path)

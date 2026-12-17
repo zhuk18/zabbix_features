@@ -286,7 +286,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             status.setdefault(rid, {'settled': False, 'state': 'no result', 'error': 'no snapshot and no error after %ss' % timeout})
         check_walk_hosts(conn, walk_addresses, names)          # task 198: and one enabled during the walk
         run_reads.append(db.run_row(conn))          # read 2: right before the run of the runner
-        ingest = runner.run_ingest(settings)
+        ingest = runner.run_ingest(settings, keep_stopped=db.runs_stopped(conn) == 1)      # a stop held around the command is kept (lab spec 8.2)
         state = db.natural_state(conn)
         run_reads.append(db.run_row(conn))          # read 3: after the read of the stored state
         if os.environ.get('C1_FP_DIR') and len(names) == 1:      # task 215: the stored topology of the walk by natural keys (topo_equal.py), for expected_check.py
