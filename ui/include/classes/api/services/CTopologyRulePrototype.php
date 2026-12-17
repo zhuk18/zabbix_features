@@ -519,7 +519,7 @@ class CTopologyRulePrototype extends CApiService {
 				));
 			}
 
-			$tp += array_intersect_key($db, array_flip(['kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template', 'fields']));
+			$tp += array_intersect_key($db, array_flip(['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template', 'fields']));
 			self::checkContent($tp, '/'.($i + 1));
 		}
 		unset($tp);
