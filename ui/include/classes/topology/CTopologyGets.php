@@ -912,6 +912,10 @@ class CTopologyGets {
 			$object['crash'] = $run['crash'];
 		}
 
+		if (!$visibility->isSuper()) {
+			$object = self::hideCrashReporter($object, $visibility);
+		}
+
 		if (is_array($options['output'])) {
 			foreach ($options['output'] as $field) {
 				if (!in_array($field, $fields, true)) {
@@ -928,6 +932,37 @@ class CTopologyGets {
 			}
 
 			$object['summary'] = $run['summary'];
+		}
+
+		return $object;
+	}
+
+	/**
+	 * D111 item 5 (access §3.10, API §4.6, topology-12 §7.1 item 5): after a crash the reporter host and the rules of the mark are for a user who can read that host. Another user gets the stage only, with
+	 * no host name, no host id and no placeholder for them. A crash in a global step names no host and does not change. An error that names a reporter and has no mark to check is hidden too.
+	 */
+	private static function hideCrashReporter(array $object, CTopologyVisibility $visibility): array {
+		$mark = $object['crash']['mark'] ?? null;
+		$hostid = is_array($mark) ? (string) ($mark['hostid'] ?? '') : '';
+		$prefix = 'The run stopped in or after reporter ';
+		$names_reporter = strncmp((string) ($object['error'] ?? ''), $prefix, strlen($prefix)) == 0;
+
+		if ($hostid === '' && !$names_reporter) {
+			return $object;
+		}
+
+		if ($hostid !== '' && array_key_exists($hostid, $visibility->readableHosts([$hostid]))) {
+			return $object;
+		}
+
+		$stage = is_array($mark) ? (string) ($mark['stage'] ?? '') : '';
+
+		if ($names_reporter) {
+			$object['error'] = 'The run stopped in or after a reporter step'.($stage === '' ? '' : ', '.$stage);
+		}
+
+		if (array_key_exists('crash', $object)) {
+			$object['crash'] = ['mark' => $stage === '' ? null : ['stage' => $stage]];
 		}
 
 		return $object;

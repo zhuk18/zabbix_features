@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 217 (D111): the order of the locks of `topologyobservationrow.update`; who requests a run after a crash.
+"""Task 217 (D111): the order of the locks of `topologyobservationrow.update`; who requests a run after a crash, and who sees its reporter.
 
     python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender and, for part 2, R1 loaded; makes its own host and tokens and removes them, puts the run row back.
 Part 2 leaves one accepted manual link that its cleanup runs away; restore R1 (`labsim run R1 --reset`) after it.
@@ -21,6 +21,7 @@ from labsim import c1, db, model, runner, zbx
 
 HOST = 'd111-test'
 ADMIN = 'R_admin'      # a user of the type Admin of the lab
+CANDIDATES = ('O_admin', 'OR_admin', 'support', 'L1 support')
 # one LLDP row as the native step gives it
 ROWS = json.dumps([{'{#LOC_PORT_ID}': 'e1', '{#LOC_PORT_NUM}': '1', '{#REM_CHASSIS_TYPE}': 'macAddress', '{#REM_CHASSIS}': 'aa:bb:cc:dd:11:01', '{#REM_PORT_TYPE}': 'macAddress',
                     '{#REM_PORT}': 'aa:bb:cc:dd:11:02', '{#SOURCE}': 'lldp'}])
@@ -41,9 +42,9 @@ def execute(conn, sql, params=()):
     cur.close()
 
 
-def admin_api(case):
-    """An API client of ADMIN with a token that the test makes and removes."""
-    userid = api.call('user.get', {'filter': {'username': [ADMIN]}, 'output': ['userid']})[0]['userid']
+def admin_api(case, username=ADMIN):
+    """An API client of a user of the type Admin with a token that the test makes and removes."""
+    userid = api.call('user.get', {'filter': {'username': [username]}, 'output': ['userid']})[0]['userid']
     tokenid = api.call('token.create', [{'name': 'd111-test', 'userid': userid}])['tokenids'][0]
     case.addClassCleanup(api.call, 'token.delete', [tokenid])
     return zbx.Api(settings['zabbix']['url'], api.call('token.generate', [tokenid])[0]['token'])
@@ -124,6 +125,69 @@ class RequestAfterCrash(RunRow):
             self.conn.commit()
             if db.rows(self.conn, 'SELECT id FROM topo_edges WHERE id = %s', (link,)):
                 actions([{'op': 'removelink', 'edge': link}])
+
+
+class CrashReporter(RunRow):
+    """Part 3: the reporter host of a crash is shown to a user who can read it."""
+
+    CRASH_FIELDS = ('status', 'error', 'crash_mark')
+
+    @classmethod
+    def setUpClass(cls):
+        cls.conn = db.connect(settings)
+        cls.addClassCleanup(cls.conn.close)
+        everything = api.call('host.get', {'output': ['hostid', 'host']})
+        for username in CANDIDATES:      # the first Admin of the lab that reads some hosts and not all
+            cls.admin = admin_api(cls, username)
+            seen = {h['hostid'] for h in cls.admin.call('host.get', {'output': ['hostid']})}
+            if 0 < len(seen) < len(everything):
+                break
+        else:
+            raise unittest.SkipTest('no user of %s reads some hosts and not all' % ', '.join(CANDIDATES))
+        cls.hidden = [h for h in everything if h['hostid'] not in seen][0]
+        cls.readable = [h for h in everything if h['hostid'] in seen][0]
+
+    def setUp(self):
+        super().setUp()
+        self.crash_saved = {k: run_row(self.conn)[k] for k in self.CRASH_FIELDS}
+
+    def tearDown(self):
+        execute(self.conn, 'UPDATE topo_run SET %s WHERE id = 1' % ', '.join('%s = %%s' % k for k in self.CRASH_FIELDS), tuple(self.crash_saved[k] for k in self.CRASH_FIELDS))
+        super().tearDown()
+
+    def crash(self, host):
+        mark = {'mark': {'stage': 'observe', 'hostid': int(host['hostid']), 'host': host['host'], 'snapshots': [{'itemid': 999999, 'name': 'd111 rule', 'rows_hash': 'x'}]},
+                'snapshot_states': [{'itemid': 999999, 'state': 'unavailable'}]}
+        execute(self.conn, "UPDATE topo_run SET status = 'error', error = %s, crash_mark = %s WHERE id = 1",
+                ('The run stopped in or after reporter %s, observe' % host['host'], json.dumps(mark)))
+
+    def test_a_user_who_cannot_read_the_host_gets_no_trace_of_it(self):
+        self.crash(self.hidden)
+        run = self.admin.call('topologyrun.get', {'output': 'extend'})
+        self.assertEqual(run['error'], 'The run stopped in or after a reporter step, observe')
+        self.assertEqual(run['crash'], {'mark': {'stage': 'observe'}})
+        text = json.dumps(run)
+        for secret in (self.hidden['host'], self.hidden['hostid'], '999999', 'd111 rule'):
+            self.assertNotIn(secret, text)
+
+    def test_a_user_who_reads_the_host_sees_it(self):
+        self.crash(self.readable)
+        run = self.admin.call('topologyrun.get', {'output': 'extend'})
+        self.assertIn(self.readable['host'], run['error'])
+        self.assertEqual(str(run['crash']['mark']['hostid']), self.readable['hostid'])
+
+    def test_a_super_admin_sees_all(self):
+        self.crash(self.hidden)
+        run = api.call('topologyrun.get', {'output': 'extend'})
+        self.assertIn(self.hidden['host'], run['error'])
+        self.assertEqual(str(run['crash']['mark']['hostid']), self.hidden['hostid'])
+
+    def test_a_crash_in_a_global_step_does_not_change(self):
+        execute(self.conn, "UPDATE topo_run SET status = 'error', error = 'The run stopped in or after step close', crash_mark = %s WHERE id = 1",
+                (json.dumps({'mark': {'step': 'close'}, 'snapshot_states': []}),))
+        run = self.admin.call('topologyrun.get', {'output': 'extend'})
+        self.assertEqual(run['error'], 'The run stopped in or after step close')
+        self.assertEqual(run['crash']['mark'], {'step': 'close'})
 
 
 class HeaderLock(unittest.TestCase):
