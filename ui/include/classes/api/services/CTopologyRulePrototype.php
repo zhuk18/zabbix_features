@@ -485,7 +485,10 @@ class CTopologyRulePrototype extends CApiService {
 			'filter' => ['topology_prototypeid' => array_keys($db_topology_prototypes)],
 			'sortfield' => ['topology_prototype_fieldid']
 		]) as $f) {
-			$db_topology_prototypes[$f['topology_prototypeid']]['fields'][] = ['name' => $f['name'], 'value' => $f['value']];
+			// with the id: the audit record names a mapped field by it
+			$db_topology_prototypes[$f['topology_prototypeid']]['fields'][] = ['topology_prototype_fieldid' => $f['topology_prototype_fieldid'],
+				'name' => $f['name'], 'value' => $f['value']
+			];
 		}
 
 		self::checkRules(array_map(static fn($tp) => ['itemid' => $db_topology_prototypes[$tp['topology_prototypeid']]['itemid']],
@@ -773,33 +776,43 @@ class CTopologyRulePrototype extends CApiService {
 	/**
 	 * Replace the stored fields of the prototypes by the given ones (the list is small).
 	 */
-	private static function updateFields(array $topology_prototypes, array $db_topology_prototypes = []): void {
+	private static function updateFields(array &$topology_prototypes, array $db_topology_prototypes = []): void {
 		$ins = [];
 		$del = [];
+		$content = static fn(array $fields): array => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields);
 
-		foreach ($topology_prototypes as $tp) {
+		foreach ($topology_prototypes as $i => &$tp) {
 			if (!array_key_exists('fields', $tp)) {
 				continue;
 			}
 
-			if (array_key_exists($tp['topology_prototypeid'], $db_topology_prototypes)
-					&& $db_topology_prototypes[$tp['topology_prototypeid']]['fields'] === $tp['fields']) {
-				continue;
+			if (array_key_exists($tp['topology_prototypeid'], $db_topology_prototypes)) {
+				$db_fields = $db_topology_prototypes[$tp['topology_prototypeid']]['fields'];
+
+				if ($content($db_fields) === $content($tp['fields'])) {
+					$tp['fields'] = $db_fields;
+					continue;
+				}
 			}
 
 			$del[] = $tp['topology_prototypeid'];
 
-			foreach ($tp['fields'] as $f) {
+			foreach ($tp['fields'] as $j => $f) {
 				$ins[] = ['topology_prototypeid' => $tp['topology_prototypeid'], 'name' => $f['name'], 'value' => $f['value']];
+				$positions[] = [$i, $j];
 			}
 		}
+		unset($tp);
 
 		if ($del) {
 			DB::delete('topology_prototype_field', ['topology_prototypeid' => $del]);
 		}
 
 		if ($ins) {
-			DB::insert('topology_prototype_field', $ins);
+			foreach (DB::insert('topology_prototype_field', $ins) as $k => $fieldid) {
+				[$i, $j] = $positions[$k];
+				$topology_prototypes[$i]['fields'][$j]['topology_prototype_fieldid'] = $fieldid;
+			}
 		}
 	}
 

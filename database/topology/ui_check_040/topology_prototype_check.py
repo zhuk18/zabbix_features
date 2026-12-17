@@ -250,6 +250,8 @@ def run(name, context, ruleid, cookie):
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Update')
     got = stored(ruleid)
     check(got[0]['fields'] == [{'name': '{#IFNAME}', 'value': '{#X}'}] and got[0]['name_template'] == '', '%s: Update stores the change' % name, got)
+    message = js("(document.querySelector('.msg-good') || {}).textContent || ''")
+    check(message != '' and 'Undefined' not in message, '%s: the message of Update carries no PHP warning' % name, message)
     off = api('topologyprototype.get', {'discoveryids': [ruleid], 'output': ['discover']})[0]['discover']
     check(off == '1', '%s: "Discover" unticked is stored' % name, off)
 
