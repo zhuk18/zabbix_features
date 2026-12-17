@@ -12,6 +12,8 @@ declare(strict_types=1);
  *   edge_cases.php [--topo-step=PATH]
  */
 
+require_once __DIR__.'/single_source.inc.php';
+
 $options = getopt('', ['topo-step::']);
 $topo_step = $options['topo-step'] ?? __DIR__.'/topo_step';
 
@@ -49,9 +51,7 @@ function step(string $walk, string $source, string $missing = 'error', string $l
 	$code = proc_close($process);
 	unlink($file);
 
-	$object = json_decode($out, true);
-	$rows = is_array($object) && isset($object['data']) && is_array($object['data']) ? $object['data'] : null;
-	$topology = is_array($object) && isset($object['topology']) && is_array($object['topology']) ? $object['topology'] : null;
+	[$rows, $topology] = single_source(json_decode($out, true), trim($source));
 
 	return ['ok' => $code === 0 && $rows !== null && $topology !== null, 'rows' => $rows, 'topology' => $topology, 'text' => $out];
 }
@@ -155,6 +155,34 @@ check($r['ok'] && $r['rows'] !== null && count($r['rows']) === 1 && $r['text'] =
 	'quotes, backslashes, control characters and invalid UTF-8 in lldpRemSysName / lldpRemPortDesc: valid JSON', $r['text']);
 check($r['rows'] !== null && isset($r['rows'][0]['{#REM_SYSNAME}']) && str_contains($r['rows'][0]['{#REM_SYSNAME}'], 'quoted')
 	&& mb_check_encoding($r['rows'][0]['{#REM_SYSNAME}'], 'UTF-8'), 'the decoded sysname is valid UTF-8 and keeps the readable text', $r['rows'][0] ?? null);
+
+echo "\n=== a list of sources (LLD spec 2.34 §4.2, §4.3) ===\n";
+/** The raw run of the step with a list: [exit ok, decoded object, text]. */
+$list = static function (string $walk, string $sources, string $missing) use ($topo_step): array {
+	$file = tempnam(sys_get_temp_dir(), 'walk');
+	file_put_contents($file, $walk);
+	$process = proc_open([$topo_step, $file, $sources, $missing], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+	$out = trim(stream_get_contents($pipes[1]));
+	stream_get_contents($pipes[2]);
+	$code = proc_close($process);
+	unlink($file);
+
+	return [$code === 0, json_decode($out, true), $out];
+};
+$lldp_row = line('1.0.8802.1.1.2.1.4.1.1.9.0.1.1', 'STRING', '"peer"');
+[$ok, $o, $text] = $list($if_mib.$lldp_row, 'device,ports,lldp,cdp', 'empty,error,empty,empty');
+check($ok && array_column($o['data'], '{#SECTION}') === ['port', 'neighbor'], 'the rows of the list, each with its section, in the order of the parameter', $text);
+check($ok && $o['topology'] === ['sources' => [['source' => 'device', 'mib' => 'not_found', 'dropped' => 0], ['source' => 'ports', 'mib' => 'found', 'dropped' => 0],
+	['source' => 'lldp', 'mib' => 'found', 'dropped' => 0], ['source' => 'cdp', 'mib' => 'not_found', 'dropped' => 0]]], 'one result per source', $text);
+[$ok, , $text] = $list($lldp_row, 'device,ports,lldp,cdp', 'empty,error,empty,empty');
+check(!$ok && str_contains($text, 'holds no ifType'), 'a source with "error" whose MIB is not in the walk fails the whole value', $text);
+[$ok, $o, $text] = $list($other_mib, 'ports, lldp', 'empty');
+check($ok && $o['data'] === [] && count($o['topology']['sources']) === 2, 'one missing action for all sources; blanks around the names are allowed', $text);
+foreach ([['ports,ports', 'empty', 'twice'], ['ports,', 'empty', 'invalid topology source'], ['ports,bogus', 'empty', 'bogus'],
+		['ports,lldp,cdp', 'empty,error', 'one per source'], ['ports', 'empty,error', 'one per source'], ['ports,lldp', 'empty,maybe', 'maybe']] as [$sources_in, $missing_in, $want]) {
+	[$ok, , $text] = $list($if_mib, $sources_in, $missing_in);
+	check(!$ok && str_contains($text, $want), "invalid parameters {$sources_in} / {$missing_in} -> error", $text);
+}
 
 echo "\n=== parameters ===\n";
 foreach ([['', 'error'], ['bogus', 'error'], ['ports', 'sometimes'], ['fdb', 'empty', '0'], ['fdb', 'empty', '-1'], ['fdb', 'empty', 'many']] as $args) {

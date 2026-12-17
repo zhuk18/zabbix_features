@@ -34,9 +34,9 @@
 /*
  * Topology type snapshots.
  *
- * A discovery rule with kind != NONE writes the rows that survived the LLD filter into
- * topo_lld_snapshot, as objects with normalized field names. The server never reads topology tables; matching
- * and reconciliation stay in ingest.php.
+ * A discovery rule with a topology prototype writes the rows that survived the LLD filter into topo_lld_row (the header of the rule in
+ * topo_lld_snapshot), as objects with normalized field names. The prototype has sections (model 2.177 section 5.1, D121): each row belongs
+ * to one of them ({#SECTION}) and is built by the field mapping of that section.
  *
  * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologyType.php (macros,
  * required fields and "one of" groups) and with the field names read by database/topology/discovery/ingest.php.
@@ -143,23 +143,39 @@ static const zbx_lld_topo_field_t	topo_device[] = {
 /* For other topology types it is a different table index (for NEIGHBORS - TimeMark.LocalPortNum.RemIndex).          */
 #define ZBX_LLD_TOPO_SNMPINDEX_MACRO	"{#SNMPINDEX}"
 
-static const char	*lld_topology_type_name(int kind)
+/* the name of a section in the Info lines (LLD spec 2.34 section 3.5) */
+static const char	*lld_topology_section_name(int kind)
 {
 	switch (kind)
 	{
 		case ZBX_LLD_TOPO_TYPE_PORTS:
-			return "PORTS";
+			return "Port";
 		case ZBX_LLD_TOPO_TYPE_NEIGHBORS:
-			return "NEIGHBORS";
+			return "Neighbor";
 		case ZBX_LLD_TOPO_TYPE_LEARNED_MACS:
-			return "LEARNED_MACS";
+			return "Learned MACs";
 		case ZBX_LLD_TOPO_TYPE_LAG:
 			return "LAG";
 		case ZBX_LLD_TOPO_TYPE_DEVICE:
-			return "DEVICE";
+			return "Device";
 		default:
-			return NULL;
+			return "";
 	}
+}
+
+/* the section that {#SECTION} names (model 2.177 section 5.1); 0: none of them */
+static int	lld_topology_section_by_value(const char *value)
+{
+	if (0 == strcmp(value, "port"))
+		return ZBX_LLD_TOPO_TYPE_PORTS;
+
+	if (0 == strcmp(value, "neighbor"))
+		return ZBX_LLD_TOPO_TYPE_NEIGHBORS;
+
+	if (0 == strcmp(value, "device"))
+		return ZBX_LLD_TOPO_TYPE_DEVICE;
+
+	return 0;
 }
 
 static const zbx_lld_topo_field_t	*lld_topology_contract(int kind)
@@ -183,6 +199,7 @@ static const zbx_lld_topo_field_t	*lld_topology_contract(int kind)
 
 typedef struct
 {
+	int		section;
 	zbx_uint64_t	if_index;
 	char		*json;
 	char		*key;		/* the raw key of the observation (task 213): stable across polls, from the row as LLD sees it */
@@ -195,9 +212,28 @@ static int	lld_topology_row_compare(const void *d1, const void *d2)
 	const zbx_lld_topo_row_t	*r1 = *(const zbx_lld_topo_row_t * const *)d1;
 	const zbx_lld_topo_row_t	*r2 = *(const zbx_lld_topo_row_t * const *)d2;
 
+	ZBX_RETURN_IF_NOT_EQUAL(r1->section, r2->section);
 	ZBX_RETURN_IF_NOT_EQUAL(r1->if_index, r2->if_index);
 
 	return strcmp(r1->json, r2->json);
+}
+
+/* rows are unique per (section, raw key): the hashsets below keep pointers to rows */
+static zbx_hash_t	lld_topology_row_key_hash(const void *data)
+{
+	const zbx_lld_topo_row_t	*row = *(const zbx_lld_topo_row_t * const *)data;
+
+	return ZBX_DEFAULT_STRING_HASH_ALGO(row->key, strlen(row->key), (zbx_hash_t)row->section);
+}
+
+static int	lld_topology_row_key_compare(const void *d1, const void *d2)
+{
+	const zbx_lld_topo_row_t	*r1 = *(const zbx_lld_topo_row_t * const *)d1;
+	const zbx_lld_topo_row_t	*r2 = *(const zbx_lld_topo_row_t * const *)d2;
+
+	ZBX_RETURN_IF_NOT_EQUAL(r1->section, r2->section);
+
+	return strcmp(r1->key, r2->key);
 }
 
 ZBX_PTR_VECTOR_DECL(lld_topo_row_ptr, zbx_lld_topo_row_t *)
@@ -331,11 +367,11 @@ static char	*lld_topology_name_default(int kind, const zbx_lld_topo_field_t *con
 }
 
 /* fetches macro value, an empty value counts as missing; returns allocated string or NULL */
-static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_topo_proto_t *proto, const char *macro)
+static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_topo_section_t *proto, const char *macro)
 {
 	char	*value = NULL;
 
-	/* a topology prototype (task 210) maps this contract macro to a text with LLD macros or to a constant; a macro that it does not map keeps the contract macro */
+	/* the section of a topology prototype maps this contract macro to a text with LLD macros or to a constant; a macro that it does not map keeps the contract macro */
 	if (NULL != proto)
 	{
 		for (int i = 0; i < proto->macros.values_num; i++)
@@ -377,7 +413,7 @@ static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_
  *                                                                            *
  ******************************************************************************/
 static int	lld_topology_row_build(int kind, const zbx_lld_topo_field_t *contract,
-		const zbx_lld_entry_t *entry, const zbx_lld_topo_proto_t *proto, int *reasons, zbx_lld_topo_row_t **row)
+		const zbx_lld_entry_t *entry, const zbx_lld_topo_section_t *proto, int *reasons, zbx_lld_topo_row_t **row)
 {
 	char		*values[ZBX_LLD_TOPO_MAX_FIELDS] = {NULL};
 	zbx_uint64_t	numbers[ZBX_LLD_TOPO_MAX_FIELDS] = {0}, if_index = 0;
@@ -451,6 +487,7 @@ static int	lld_topology_row_build(int kind, const zbx_lld_topo_field_t *contract
 		}
 
 		*row = (zbx_lld_topo_row_t *)zbx_malloc(NULL, sizeof(zbx_lld_topo_row_t));
+		(*row)->section = kind;
 		(*row)->if_index = if_index;
 		(*row)->json = zbx_strdup(NULL, j.buffer);
 		(*row)->key = lld_topology_key_default(kind, contract, values);
@@ -878,47 +915,99 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
  * Purpose: read the result of the native topology step from an LLD value    *
  *                                                                            *
  * Parameters: source - [IN] the parsed LLD value                             *
- *             result - [OUT] mib_state and rows_dropped; rows_received is    *
- *                            set to 0 (the caller counts the rows)           *
+ *             result - [OUT] mib_state and rows_dropped per source;          *
+ *                            rows_received is set to 0 (the caller counts)   *
  *                                                                            *
- * Comments: LLD spec 2.27 sections 3.3 and 4.3 (D56, D81): the step gives    *
- *           {"data":[...],"topology":{"mib":"found"|"not_found",             *
- *           "dropped":N}}. A bare array, an object without "topology" (a     *
- *           rule without the native step), a "topology" without a valid      *
- *           "mib" (also the old key "source": no release has it) or a value  *
- *           that is not one of these gives 0 not checked and 0 dropped:      *
- *           "dropped" means something only when the MIB was checked.        *
+ * Comments: LLD spec 2.34 sections 3.3 and 4.3 (D56, D121): the step gives   *
+ *           {"data":[...],"topology":{"sources":[{"source":"lldp",           *
+ *           "mib":"found"|"not_found","dropped":N},...]}}. A bare array, an  *
+ *           object without "topology" (a rule without the native step) or    *
+ *           without a list of sources gives no source. An entry without a    *
+ *           known source or a valid "mib", and a source that is there twice, *
+ *           is left out; "dropped" that is not a count is 0.                 *
  *                                                                            *
  ******************************************************************************/
 void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result)
 {
-	const zbx_jsonobj_t	*topology, *value;
+	static const char	*names[ZBX_LLD_TOPO_SOURCES_MAX] = {"device", "ports", "lldp", "cdp", "fdb", "lag"};
+	const zbx_jsonobj_t	*topology, *list;
 
 	memset(result, 0, sizeof(*result));
 
 	if (NULL == source || ZBX_JSON_TYPE_OBJECT != source->type ||
 			NULL == (topology = zbx_jsonobj_get_value(source, "topology")) ||
-			ZBX_JSON_TYPE_OBJECT != topology->type)
+			ZBX_JSON_TYPE_OBJECT != topology->type ||
+			NULL == (list = zbx_jsonobj_get_value(topology, "sources")) || ZBX_JSON_TYPE_ARRAY != list->type)
 	{
 		return;
 	}
 
-	if (NULL != (value = zbx_jsonobj_get_value(topology, "mib")) && ZBX_JSON_TYPE_STRING == value->type)
+	for (int i = 0; i < list->data.array.values_num && ZBX_LLD_TOPO_SOURCES_MAX > result->sources_num; i++)
 	{
-		if (0 == strcmp(value->data.string, "found"))
-			result->mib_state = ZBX_LLD_TOPO_MIB_FOUND;
-		else if (0 == strcmp(value->data.string, "not_found"))
-			result->mib_state = ZBX_LLD_TOPO_MIB_NOT_FOUND;
+		const zbx_jsonobj_t	*entry = list->data.array.values[i], *value;
+		const char		*name = NULL;
+		int			mib_state = 0, dropped = 0;
+
+		if (ZBX_JSON_TYPE_OBJECT != entry->type)
+			continue;
+
+		if (NULL != (value = zbx_jsonobj_get_value(entry, "source")) && ZBX_JSON_TYPE_STRING == value->type)
+		{
+			for (int n = 0; n < ZBX_LLD_TOPO_SOURCES_MAX; n++)
+			{
+				if (0 == strcmp(value->data.string, names[n]))
+					name = names[n];
+			}
+		}
+
+		if (NULL != (value = zbx_jsonobj_get_value(entry, "mib")) && ZBX_JSON_TYPE_STRING == value->type)
+		{
+			if (0 == strcmp(value->data.string, "found"))
+				mib_state = ZBX_LLD_TOPO_MIB_FOUND;
+			else if (0 == strcmp(value->data.string, "not_found"))
+				mib_state = ZBX_LLD_TOPO_MIB_NOT_FOUND;
+		}
+
+		if (NULL == name || 0 == mib_state)
+			continue;
+
+		for (int n = 0; n < result->sources_num; n++)
+		{
+			if (result->sources[n].source == name)
+				name = NULL;
+		}
+
+		if (NULL == name)
+			continue;
+
+		if (NULL != (value = zbx_jsonobj_get_value(entry, "dropped")) && ZBX_JSON_TYPE_NUMBER == value->type &&
+				0 <= value->data.number && INT_MAX >= value->data.number)
+		{
+			dropped = (int)value->data.number;
+		}
+
+		result->sources[result->sources_num].source = name;
+		result->sources[result->sources_num].mib_state = mib_state;
+		result->sources[result->sources_num].rows_dropped = dropped;
+		result->sources_num++;
+	}
+}
+
+int	lld_topology_result_equal(const zbx_lld_topo_result_t *r1, const zbx_lld_topo_result_t *r2)
+{
+	if (r1->sources_num != r2->sources_num)
+		return FAIL;
+
+	for (int i = 0; i < r1->sources_num; i++)
+	{
+		if (r1->sources[i].source != r2->sources[i].source || r1->sources[i].mib_state != r2->sources[i].mib_state ||
+				r1->sources[i].rows_dropped != r2->sources[i].rows_dropped)
+		{
+			return FAIL;
+		}
 	}
 
-	if (0 == result->mib_state)
-		return;
-
-	if (NULL != (value = zbx_jsonobj_get_value(topology, "dropped")) && ZBX_JSON_TYPE_NUMBER == value->type &&
-			0 <= value->data.number && INT_MAX >= value->data.number)
-	{
-		result->rows_dropped = (int)value->data.number;
-	}
+	return SUCCEED;
 }
 
 #define ZBX_LLD_TOPO_ROW_CURRENT	0
@@ -931,18 +1020,24 @@ typedef struct
 	char		*json;
 	char		*name;
 	zbx_uint64_t	rowid, if_index, protoid;	/* protoid 0 = NULL */
-	int		status, ts_delete, seen;
+	int		section, status, ts_delete, seen;
 }
 lld_topo_stored_t;
 
 static zbx_hash_t	lld_topo_stored_hash(const void *data)
 {
-	return ZBX_DEFAULT_STRING_HASH_FUNC(((const lld_topo_stored_t *)data)->key);
+	const lld_topo_stored_t	*stored = (const lld_topo_stored_t *)data;
+
+	return ZBX_DEFAULT_STRING_HASH_ALGO(stored->key, strlen(stored->key), (zbx_hash_t)stored->section);
 }
 
 static int	lld_topo_stored_compare(const void *d1, const void *d2)
 {
-	return strcmp(((const lld_topo_stored_t *)d1)->key, ((const lld_topo_stored_t *)d2)->key);
+	const lld_topo_stored_t	*s1 = (const lld_topo_stored_t *)d1, *s2 = (const lld_topo_stored_t *)d2;
+
+	ZBX_RETURN_IF_NOT_EQUAL(s1->section, s2->section);
+
+	return strcmp(s1->key, s2->key);
 }
 
 static void	lld_topo_stored_free(lld_topo_stored_t *stored)
@@ -964,6 +1059,68 @@ static void	lld_topo_stored_free(lld_topo_stored_t *stored)
  *           the run) or is deleted at once (lifetime "immediately").         *
  *                                                                            *
  ******************************************************************************/
+/******************************************************************************
+ *                                                                            *
+ * Purpose: keeps the result of each source of the step (model section 5.4    *
+ *          topo_lld_source); called under the lock of the header, which      *
+ *          exists. Nothing is written when the stored results are the same.  *
+ *                                                                            *
+ ******************************************************************************/
+static int	lld_topology_sources_store(zbx_uint64_t itemid, const zbx_lld_topo_result_t *topo_result)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	int		stored = 0, same = 1;
+
+	if (NULL == (result = zbx_db_select("select source,mib_state,rows_dropped from topo_lld_source where itemid="
+			ZBX_FS_UI64, itemid)))
+	{
+		return FAIL;
+	}
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		int	found = 0;
+
+		for (int i = 0; i < topo_result->sources_num; i++)
+		{
+			if (0 == strcmp(row[0], topo_result->sources[i].source) &&
+					atoi(row[1]) == topo_result->sources[i].mib_state &&
+					atoi(row[2]) == topo_result->sources[i].rows_dropped)
+			{
+				found = 1;
+				break;
+			}
+		}
+
+		if (0 == found)
+			same = 0;
+
+		stored++;
+	}
+
+	zbx_db_free_result(result);
+
+	if (0 != same && stored == topo_result->sources_num)
+		return SUCCEED;
+
+	if (0 != stored && ZBX_DB_OK > zbx_db_execute("delete from topo_lld_source where itemid=" ZBX_FS_UI64, itemid))
+		return FAIL;
+
+	for (int i = 0; i < topo_result->sources_num; i++)
+	{
+		/* the names are those of the list in lld_topology_result_get() */
+		if (ZBX_DB_OK > zbx_db_execute("insert into topo_lld_source (itemid,source,mib_state,rows_dropped) values ("
+				ZBX_FS_UI64 ",'%s',%d,%d)", itemid, topo_result->sources[i].source,
+				topo_result->sources[i].mib_state, topo_result->sources[i].rows_dropped))
+		{
+			return FAIL;
+		}
+	}
+
+	return SUCCEED;
+}
+
 typedef struct
 {
 	zbx_uint64_t	next;	/* the next id of the range */
@@ -972,13 +1129,13 @@ typedef struct
 }
 lld_topo_ids_t;
 
-static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid, int kind, int now, int server_time,
+static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid, int now, int server_time,
 		const zbx_vector_lld_topo_row_ptr_t *rows, const char *hash, int rows_total, const zbx_lld_topo_result_t *topo_result,
 		const zbx_lld_topo_proto_t *proto, const zbx_lld_lifetime_t *lifetime, lld_topo_ids_t ids_range)
 {
 	zbx_db_result_t		result;
 	zbx_db_row_t		db_row;
-	int			exists = 0, same = 0, ret = FAIL, stored_clock = 0, rows_lost = 0, type_changed = 0, lost_now = 0;
+	int			exists = 0, same = 0, ret = FAIL, stored_clock = 0, rows_lost = 0, lost_now = 0;
 	zbx_uint64_t		generation = 0, protoid = NULL != proto ? proto->protoid : 0;
 	zbx_hashset_t		stored_rows;
 	zbx_hashset_iter_t	iter;
@@ -1009,7 +1166,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 	}
 	else
 	{
-		result = zbx_db_select("select topology_type,rows_hash,clock,rows_lost,generation from topo_lld_snapshot where itemid="
+		result = zbx_db_select("select rows_hash,clock,rows_lost,generation from topo_lld_snapshot where itemid="
 				ZBX_FS_UI64 " for update", itemid);
 
 		if (NULL == result)
@@ -1018,7 +1175,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 
 	if (NULL != result && NULL != (db_row = zbx_db_fetch(result)))
 	{
-		stored_clock = atoi(db_row[2]);
+		stored_clock = atoi(db_row[1]);
 
 		/* the snapshot clock never goes back: a value older than the stored one (a delayed or replayed */
 		/* send) changes nothing; an equal clock is accepted. A stored clock that is itself too far in  */
@@ -1040,10 +1197,9 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 		}
 
 		exists = 1;
-		type_changed = kind != atoi(db_row[0]);
-		same = 0 == type_changed && 0 == strcmp(hash, db_row[1]);
-		rows_lost = atoi(db_row[3]);
-		ZBX_STR2UINT64(generation, db_row[4]);
+		same = 0 == strcmp(hash, db_row[0]);
+		rows_lost = atoi(db_row[2]);
+		ZBX_STR2UINT64(generation, db_row[3]);
 	}
 
 	if (NULL != result)
@@ -1074,9 +1230,9 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 		}
 
 		if (ZBX_DB_OK > zbx_db_execute("update topo_lld_snapshot set clock=%d,rows_total=%d,rows_valid=%d,"
-				"mib_state=%d,rows_dropped=%d,rows_received=%d,rows_lost=%d,"
-				"ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64, now, rows_total, rows->values_num,
-				topo_result->mib_state, topo_result->rows_dropped, topo_result->rows_received, rows_lost, itemid))
+				"rows_received=%d,rows_lost=%d,ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64,
+				now, rows_total, rows->values_num, topo_result->rows_received, rows_lost, itemid) ||
+				SUCCEED != lld_topology_sources_store(itemid, topo_result))
 		{
 			goto out;
 		}
@@ -1085,41 +1241,36 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 		goto out;
 	}
 
-	/* rule 6 (a changed kind): the rows of the old kind go */
-	if (1 == type_changed && ZBX_DB_OK > zbx_db_execute("delete from topo_lld_row where itemid=" ZBX_FS_UI64, itemid))
+	result = zbx_db_select("select topo_lld_rowid,raw_key,row_json,name,if_index,status,ts_delete,topology_prototypeid,section"
+			" from topo_lld_row where itemid=" ZBX_FS_UI64, itemid);
+
+	if (NULL == result)
 		goto out;
 
-	if (0 == type_changed)
+	while (NULL != (db_row = zbx_db_fetch(result)))
 	{
-		result = zbx_db_select("select topo_lld_rowid,raw_key,row_json,name,if_index,status,ts_delete,topology_prototypeid"
-				" from topo_lld_row where itemid=" ZBX_FS_UI64, itemid);
+		lld_topo_stored_t	entry;
 
-		if (NULL == result)
-			goto out;
+		memset(&entry, 0, sizeof(entry));
+		ZBX_STR2UINT64(entry.rowid, db_row[0]);
+		entry.key = zbx_strdup(NULL, db_row[1]);
+		entry.json = zbx_strdup(NULL, db_row[2]);
+		entry.name = zbx_strdup(NULL, db_row[3]);
+		ZBX_STR2UINT64(entry.if_index, db_row[4]);
+		entry.status = atoi(db_row[5]);
+		entry.ts_delete = atoi(db_row[6]);
 
-		while (NULL != (db_row = zbx_db_fetch(result)))
-		{
-			lld_topo_stored_t	entry;
+		if (SUCCEED != zbx_db_is_null(db_row[7]))
+			ZBX_STR2UINT64(entry.protoid, db_row[7]);
 
-			memset(&entry, 0, sizeof(entry));
-			ZBX_STR2UINT64(entry.rowid, db_row[0]);
-			entry.key = zbx_strdup(NULL, db_row[1]);
-			entry.json = zbx_strdup(NULL, db_row[2]);
-			entry.name = zbx_strdup(NULL, db_row[3]);
-			ZBX_STR2UINT64(entry.if_index, db_row[4]);
-			entry.status = atoi(db_row[5]);
-			entry.ts_delete = atoi(db_row[6]);
+		entry.section = atoi(db_row[8]);
 
-			if (SUCCEED != zbx_db_is_null(db_row[7]))
-				ZBX_STR2UINT64(entry.protoid, db_row[7]);
-
-			zbx_hashset_insert(&stored_rows, &entry, sizeof(entry));
-		}
-
-		zbx_db_free_result(result);
+		zbx_hashset_insert(&stored_rows, &entry, sizeof(entry));
 	}
 
-	zbx_db_insert_prepare(&db_insert, "topo_lld_row", "topo_lld_rowid", "itemid", "topology_prototypeid", "raw_key", "kind",
+	zbx_db_free_result(result);
+
+	zbx_db_insert_prepare(&db_insert, "topo_lld_row", "topo_lld_rowid", "itemid", "topology_prototypeid", "raw_key", "section",
 			"name", "row_json", "if_index", "status", "first_seen", "last_seen", "ts_delete", "disabled", (char *)NULL);
 
 	for (int i = 0; i < rows->values_num; i++)
@@ -1127,6 +1278,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 		const zbx_lld_topo_row_t	*row = rows->values[i];
 
 		probe.key = row->key;
+		probe.section = row->section;
 
 		if (NULL != (stored = (lld_topo_stored_t *)zbx_hashset_search(&stored_rows, &probe)))
 		{
@@ -1167,7 +1319,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 		}
 
 		zbx_db_insert_add_values(&db_insert, rowid, itemid, 0 != protoid ? protoid : (zbx_uint64_t)0, row->key,
-				kind, row->name, row->json, row->if_index, ZBX_LLD_TOPO_ROW_CURRENT, now, now, 0, 0);
+				row->section, row->name, row->json, row->if_index, ZBX_LLD_TOPO_ROW_CURRENT, now, now, 0, 0);
 		inserts++;
 	}
 
@@ -1244,11 +1396,11 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 
 	if (1 == exists)
 	{
-		if (ZBX_DB_OK > zbx_db_execute("update topo_lld_snapshot set hostid=" ZBX_FS_UI64 ",topology_type=%d,clock=%d,rows_hash='%s',"
-				"rows_total=%d,rows_valid=%d,mib_state=%d,rows_dropped=%d,rows_received=%d,rows_lost=%d,generation="
+		if (ZBX_DB_OK > zbx_db_execute("update topo_lld_snapshot set hostid=" ZBX_FS_UI64 ",clock=%d,rows_hash='%s',"
+				"rows_total=%d,rows_valid=%d,rows_received=%d,rows_lost=%d,generation="
 				ZBX_FS_UI64 ",ignored_clock=null,ignored_reason=null where itemid=" ZBX_FS_UI64,
-				hostid, kind, now, hash, rows_total, rows->values_num, topo_result->mib_state,
-				topo_result->rows_dropped, topo_result->rows_received, lost_now, generation + 1, itemid))
+				hostid, now, hash, rows_total, rows->values_num, topo_result->rows_received, lost_now,
+				generation + 1, itemid))
 		{
 			goto out;
 		}
@@ -1257,12 +1409,10 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 	{
 		zbx_db_insert_t	hdr;
 
-		zbx_db_insert_prepare(&hdr, "topo_lld_snapshot", "itemid", "hostid", "topology_type", "clock", "rows_hash",
-				"rows_json", "rows_total", "rows_valid", "mib_state", "rows_dropped", "rows_received", "rows_lost",
-				"generation", (char *)NULL);
-		zbx_db_insert_add_values(&hdr, itemid, hostid, kind, now, hash, "", rows_total, rows->values_num,
-				topo_result->mib_state, topo_result->rows_dropped, topo_result->rows_received, lost_now,
-				(zbx_uint64_t)1);
+		zbx_db_insert_prepare(&hdr, "topo_lld_snapshot", "itemid", "hostid", "clock", "rows_hash", "rows_json",
+				"rows_total", "rows_valid", "rows_received", "rows_lost", "generation", (char *)NULL);
+		zbx_db_insert_add_values(&hdr, itemid, hostid, now, hash, "", rows_total, rows->values_num,
+				topo_result->rows_received, lost_now, (zbx_uint64_t)1);
 
 		if (ZBX_DB_OK > zbx_db_insert_execute(&hdr))
 		{
@@ -1272,6 +1422,10 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 
 		zbx_db_insert_clean(&hdr);
 	}
+
+	/* after the header: the rows of the sources refer to it */
+	if (SUCCEED != lld_topology_sources_store(itemid, topo_result))
+		goto out;
 
 	ret = SUCCEED;
 out:
@@ -1302,47 +1456,39 @@ out:
 /* for the ids while another held the ids and waited for a row was the deadlock of 213). The count of new rows comes from a read without a lock: the header (the same data takes none) */
 /* and the raw keys that the rule has. A writer that changes the rows between the read and the lock (the API that drops them) is the only way to need more: that id is taken in the      */
 /* transaction. The retry of the whole transaction stays as the safety net and is logged.                                                                                              */
-static int	lld_topology_ids_reserve(zbx_uint64_t itemid, int kind, const char *hash, const zbx_vector_lld_topo_row_ptr_t *rows,
+static int	lld_topology_ids_reserve(zbx_uint64_t itemid, const char *hash, const zbx_vector_lld_topo_row_ptr_t *rows,
 		lld_topo_ids_t *range)
 {
 	zbx_db_result_t		result;
 	zbx_db_row_t		db_row;
 	zbx_vector_str_t	keys;
-	int			need = 0, stored_kind = -1;
-	char			*stored_hash = NULL;
+	int			need = 0, same = 0;
 
 	range->next = 0;
 	range->left = 0;
 	range->header_absent = 0;
 
-	result = zbx_db_select("select topology_type,rows_hash from topo_lld_snapshot where itemid=" ZBX_FS_UI64, itemid);
+	result = zbx_db_select("select rows_hash from topo_lld_snapshot where itemid=" ZBX_FS_UI64, itemid);
 
 	if (NULL == result)
 		return FAIL;
 
 	if (NULL != (db_row = zbx_db_fetch(result)))
-	{
-		stored_kind = atoi(db_row[0]);
-		stored_hash = zbx_strdup(NULL, db_row[1]);
-	}
+		same = 0 == strcmp(hash, db_row[0]);
 	else
 		range->header_absent = 1;
 
 	zbx_db_free_result(result);
 
 	/* the same data writes the header only */
-	if (kind == stored_kind && NULL != stored_hash && 0 == strcmp(hash, stored_hash))
-	{
-		zbx_free(stored_hash);
+	if (0 != same)
 		return SUCCEED;
-	}
 
-	zbx_free(stored_hash);
 	zbx_vector_str_create(&keys);
 
-	if (kind == stored_kind)
+	if (0 == range->header_absent)
 	{
-		result = zbx_db_select("select raw_key from topo_lld_row where itemid=" ZBX_FS_UI64, itemid);
+		result = zbx_db_select("select section,raw_key from topo_lld_row where itemid=" ZBX_FS_UI64, itemid);
 
 		if (NULL == result)
 		{
@@ -1351,7 +1497,7 @@ static int	lld_topology_ids_reserve(zbx_uint64_t itemid, int kind, const char *h
 		}
 
 		while (NULL != (db_row = zbx_db_fetch(result)))
-			zbx_vector_str_append(&keys, zbx_strdup(NULL, db_row[0]));
+			zbx_vector_str_append(&keys, zbx_dsprintf(NULL, "%s/%s", db_row[0], db_row[1]));
 
 		zbx_db_free_result(result);
 		zbx_vector_str_sort(&keys, ZBX_DEFAULT_STR_COMPARE_FUNC);
@@ -1359,8 +1505,12 @@ static int	lld_topology_ids_reserve(zbx_uint64_t itemid, int kind, const char *h
 
 	for (int i = 0; i < rows->values_num; i++)
 	{
-		if (FAIL == zbx_vector_str_bsearch(&keys, rows->values[i]->key, ZBX_DEFAULT_STR_COMPARE_FUNC))
+		char	*key = zbx_dsprintf(NULL, "%d/%s", rows->values[i]->section, rows->values[i]->key);
+
+		if (FAIL == zbx_vector_str_bsearch(&keys, key, ZBX_DEFAULT_STR_COMPARE_FUNC))
 			need++;
+
+		zbx_free(key);
 	}
 
 	zbx_vector_str_clear_ext(&keys, zbx_str_free);
@@ -1378,14 +1528,14 @@ static int	lld_topology_ids_reserve(zbx_uint64_t itemid, int kind, const char *h
 /* A deadlock that remains (the header of a rule and the rows of another) rolls the transaction back as a whole: the value is stored again, nothing of the first try is left. Each retry is logged (level 3). */
 #define ZBX_LLD_TOPO_STORE_TRIES	10
 
-static int	lld_topology_rows_store(zbx_uint64_t itemid, zbx_uint64_t hostid, int kind, int now, int server_time,
+static int	lld_topology_rows_store(zbx_uint64_t itemid, zbx_uint64_t hostid, int now, int server_time,
 		const zbx_vector_lld_topo_row_ptr_t *rows, const char *hash, int rows_total, const zbx_lld_topo_result_t *topo_result,
 		const zbx_lld_topo_proto_t *proto, const zbx_lld_lifetime_t *lifetime)
 {
 	int		i, ret = FAIL;
 	lld_topo_ids_t	range;
 
-	if (SUCCEED != lld_topology_ids_reserve(itemid, kind, hash, rows, &range))
+	if (SUCCEED != lld_topology_ids_reserve(itemid, hash, rows, &range))
 		return FAIL;
 
 	for (i = 0; i < ZBX_LLD_TOPO_STORE_TRIES && SUCCEED != ret; i++)
@@ -1399,98 +1549,45 @@ static int	lld_topology_rows_store(zbx_uint64_t itemid, zbx_uint64_t hostid, int
 		}
 
 		/* the range is used again by each try: a rolled back try left no row with those ids */
-		ret = lld_topology_rows_store_once(itemid, hostid, kind, now, server_time, rows, hash, rows_total,
+		ret = lld_topology_rows_store_once(itemid, hostid, now, server_time, rows, hash, rows_total,
 				topo_result, proto, lifetime, range);
 	}
 
 	return ret;
 }
 
-/******************************************************************************
- *                                                                            *
- * Purpose: load the topology prototype of a discovery rule (task 210)        *
- *                                                                            *
- * Return value: SUCCEED - the rule has a prototype, proto is filled          *
- *               FAIL    - no prototype (the Topology type of the rule rules) *
- *                                                                            *
- ******************************************************************************/
-int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
+static void	lld_topology_section_clear(zbx_lld_topo_section_t *section)
+{
+	zbx_free(section->key_template);
+	zbx_free(section->name_template);
+	zbx_vector_str_clear_ext(&section->macros, zbx_str_free);
+	zbx_vector_str_clear_ext(&section->values, zbx_str_free);
+	zbx_vector_str_destroy(&section->macros);
+	zbx_vector_str_destroy(&section->values);
+}
+
+/* the field mapping of a section: an empty field is not mapped; a field set in the prototype wins over the source of a Neighbor */
+static void	lld_topology_section_fields_load(zbx_uint64_t sectionid, zbx_lld_topo_section_t *section)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	zbx_uint64_t	protoid;
-	int		source;
-	char		*source_macro = NULL;
 
-	zbx_vector_str_create(&proto->macros);
-	zbx_vector_str_create(&proto->values);
-	proto->protoid = 0;
-	proto->key_template = NULL;
-	proto->name_template = NULL;
-	proto->kind = 0;
-	proto->discover = 0;
-
-	result = zbx_db_select("select topology_prototypeid,kind,source,source_macro,discover,key_template,name_template from topology_prototype"
-			" where itemid=" ZBX_FS_UI64, itemid);
-
-	if (NULL == (row = zbx_db_fetch(result)))
-	{
-		zbx_db_free_result(result);
-		lld_topology_proto_clear(proto);
-
-		return FAIL;
-	}
-
-	ZBX_STR2UINT64(protoid, row[0]);
-	proto->protoid = protoid;
-	proto->kind = atoi(row[1]);
-	source = atoi(row[2]);
-	source_macro = zbx_strdup(NULL, row[3]);
-	proto->discover = atoi(row[4]);
-	proto->key_template = zbx_strdup(NULL, row[5]);
-	proto->name_template = zbx_strdup(NULL, row[6]);
-	zbx_db_free_result(result);
-
-	/* the source of a Neighbor row: LLDP or CDP is a constant, "from a macro" is the text of the prototype; none keeps {#SOURCE} */
-	if (ZBX_LLD_TOPO_TYPE_NEIGHBORS == proto->kind)
-	{
-		if (1 == source)
-		{
-			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, "{#SOURCE}"));
-			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, "lldp"));
-		}
-		else if (2 == source)
-		{
-			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, "{#SOURCE}"));
-			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, "cdp"));
-		}
-		else if ('\0' != *source_macro)
-		{
-			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, "{#SOURCE}"));
-			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, source_macro));
-		}
-	}
-
-	zbx_free(source_macro);
-
-	result = zbx_db_select("select name,value from topology_prototype_field where topology_prototypeid=" ZBX_FS_UI64
-			" order by topology_prototype_fieldid", protoid);
+	result = zbx_db_select("select name,value from topology_prototype_field where topology_prototype_sectionid="
+			ZBX_FS_UI64 " order by topology_prototype_fieldid", sectionid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		/* an empty field is not mapped: the contract macro of the row stays */
+		int	found = 0;
+
 		if ('\0' == *row[1])
 			continue;
 
-		/* a field set in the prototype wins over the source of a Neighbor */
-		int	found = 0;
-
-		for (int i = 0; i < proto->macros.values_num; i++)
+		for (int i = 0; i < section->macros.values_num; i++)
 		{
-			if (0 == strcmp(proto->macros.values[i], row[0]))
+			if (0 == strcmp(section->macros.values[i], row[0]))
 			{
-				zbx_free(proto->values.values[i]);
-				proto->values.values[i] = zbx_strdup(NULL, row[1]);
+				zbx_free(section->values.values[i]);
+				section->values.values[i] = zbx_strdup(NULL, row[1]);
 				found = 1;
 				break;
 			}
@@ -1498,58 +1595,197 @@ int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
 
 		if (0 == found)
 		{
-			zbx_vector_str_append(&proto->macros, zbx_strdup(NULL, row[0]));
-			zbx_vector_str_append(&proto->values, zbx_strdup(NULL, row[1]));
+			zbx_vector_str_append(&section->macros, zbx_strdup(NULL, row[0]));
+			zbx_vector_str_append(&section->values, zbx_strdup(NULL, row[1]));
 		}
 	}
+
 	zbx_db_free_result(result);
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: load the topology prototype of a discovery rule with its sections *
+ *                                                                            *
+ * Return value: SUCCEED - the rule has a prototype, proto is filled          *
+ *               FAIL    - no prototype                                       *
+ *                                                                            *
+ ******************************************************************************/
+int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_uint64_t	sectionids[ZBX_LLD_TOPO_SECTIONS_MAX];
+
+	memset(proto, 0, sizeof(*proto));
+
+	result = zbx_db_select("select topology_prototypeid,discover from topology_prototype where itemid=" ZBX_FS_UI64,
+			itemid);
+
+	if (NULL == (row = zbx_db_fetch(result)))
+	{
+		zbx_db_free_result(result);
+
+		return FAIL;
+	}
+
+	ZBX_STR2UINT64(proto->protoid, row[0]);
+	proto->discover = atoi(row[1]);
+	zbx_db_free_result(result);
+
+	result = zbx_db_select("select topology_prototype_sectionid,section,source,source_macro,key_template,name_template"
+			" from topology_prototype_section where topology_prototypeid=" ZBX_FS_UI64 " order by section",
+			proto->protoid);
+
+	while (NULL != (row = zbx_db_fetch(result)) && ZBX_LLD_TOPO_SECTIONS_MAX > proto->sections_num)
+	{
+		zbx_lld_topo_section_t	*section = &proto->sections[proto->sections_num];
+		int			source;
+
+		section->section = atoi(row[1]);
+
+		if (NULL == lld_topology_contract(section->section))
+			continue;
+
+		ZBX_STR2UINT64(sectionids[proto->sections_num], row[0]);
+		source = atoi(row[2]);
+		section->key_template = zbx_strdup(NULL, row[4]);
+		section->name_template = zbx_strdup(NULL, row[5]);
+		zbx_vector_str_create(&section->macros);
+		zbx_vector_str_create(&section->values);
+
+		/* the source of a Neighbor row: LLDP or CDP is a constant, "from a macro" is the text of the section; none keeps {#SOURCE} */
+		if (ZBX_LLD_TOPO_TYPE_NEIGHBORS == section->section && (0 != source || '\0' != *row[3]))
+		{
+			zbx_vector_str_append(&section->macros, zbx_strdup(NULL, "{#SOURCE}"));
+			zbx_vector_str_append(&section->values, zbx_strdup(NULL, 1 == source ? "lldp" :
+					(2 == source ? "cdp" : row[3])));
+		}
+
+		proto->sections_num++;
+	}
+
+	zbx_db_free_result(result);
+
+	for (int i = 0; i < proto->sections_num; i++)
+		lld_topology_section_fields_load(sectionids[i], &proto->sections[i]);
 
 	return SUCCEED;
 }
 
 void	lld_topology_proto_clear(zbx_lld_topo_proto_t *proto)
 {
-	zbx_free(proto->key_template);
-	zbx_free(proto->name_template);
-	zbx_vector_str_clear_ext(&proto->macros, zbx_str_free);
-	zbx_vector_str_clear_ext(&proto->values, zbx_str_free);
-	zbx_vector_str_destroy(&proto->macros);
-	zbx_vector_str_destroy(&proto->values);
+	for (int i = 0; i < proto->sections_num; i++)
+		lld_topology_section_clear(&proto->sections[i]);
+
+	proto->sections_num = 0;
+}
+
+/* a value of {#SECTION} that the prototype does not have, and its rows */
+typedef struct
+{
+	char	name[64];
+	int	rows;
+}
+lld_topo_unknown_t;
+
+#define ZBX_LLD_TOPO_UNKNOWN_MAX	5	/* names that get a line of their own; further ones are counted together */
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: finds the section of an LLD row (model 2.177 section 5.1 rules    *
+ *          1 to 3)                                                           *
+ *                                                                            *
+ * Return value: the index of the section in the prototype, -1: the row is    *
+ *               skipped and counted                                          *
+ *                                                                            *
+ ******************************************************************************/
+static int	lld_topology_row_section(const zbx_lld_topo_proto_t *proto, const zbx_lld_entry_t *entry,
+		int *without, lld_topo_unknown_t *unknown, int *unknown_num, int *unknown_other)
+{
+	char	*value = lld_topology_macro_get(entry, NULL, "{#SECTION}"), name[64];
+	int	section;
+
+	if (NULL == value)
+	{
+		if (1 == proto->sections_num)
+			return 0;
+
+		(*without)++;
+
+		return -1;
+	}
+
+	section = lld_topology_section_by_value(value);
+
+	for (int i = 0; 0 != section && i < proto->sections_num; i++)
+	{
+		if (section == proto->sections[i].section)
+		{
+			zbx_free(value);
+			return i;
+		}
+	}
+
+	/* untrusted text of the device or the script: cut to a short name */
+	(void)zbx_strlcpy_utf8(name, value, sizeof(name));
+	zbx_free(value);
+
+	for (int i = 0; i < *unknown_num; i++)
+	{
+		if (0 == strcmp(unknown[i].name, name))
+		{
+			unknown[i].rows++;
+			return -1;
+		}
+	}
+
+	if (ZBX_LLD_TOPO_UNKNOWN_MAX > *unknown_num)
+	{
+		zbx_strlcpy(unknown[*unknown_num].name, name, sizeof(unknown[*unknown_num].name));
+		unknown[(*unknown_num)++].rows = 1;
+	}
+	else
+		(*unknown_other)++;
+
+	return -1;
 }
 
 /******************************************************************************
  *                                                                            *
- * Purpose: store the LLD rows of a rule with a topology type as a snapshot   *
+ * Purpose: store the LLD rows of a rule with a topology prototype            *
  *                                                                            *
  * Parameters: itemid   - [IN] discovery rule                                 *
  *             hostid   - [IN] host of the rule                               *
- *             kind - [IN] topology type of the rule                 *
  *             lld_rows - [IN] rows that passed the LLD filter                *
- *             topo_result - [IN] the result of the collection (source state, *
- *                           rows dropped by the step, rows before the filter)*
- *             value_clock - [IN] the timestamp of the value (or the server time  *
- *                           when it has none)                                *
+ *             topo_result - [IN] the result of the collection (per source,   *
+ *                           and the rows before the filter)                  *
+ *             value_clock - [IN] the timestamp of the value (or the server   *
+ *                           time when it has none)                           *
  *             server_time - [IN] the server time                             *
  *             info     - [OUT] problems to append to the rule's info text    *
+ *             proto    - [IN] the prototype with its sections                *
  *                                                                            *
  * Comments: Called only after successful processing, so an empty row set is  *
  *           a valid snapshot and a failed rule never overwrites the last     *
  *           good one. A failure here must not affect prototype processing.   *
  *                                                                            *
  ******************************************************************************/
-void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int kind,
+void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
 		int server_time, char **info, const zbx_lld_topo_proto_t *proto, const zbx_lld_lifetime_t *lifetime)
 {
-	const zbx_lld_topo_field_t	*contract = lld_topology_contract(kind);
 	zbx_vector_lld_topo_row_ptr_t	rows;
-	int				reasons[ZBX_LLD_TOPO_MAX_REASONS] = {0}, rows_total = lld_rows->values_num;
+	int				reasons[ZBX_LLD_TOPO_SECTIONS_MAX][ZBX_LLD_TOPO_MAX_REASONS],
+					total[ZBX_LLD_TOPO_SECTIONS_MAX] = {0}, valid[ZBX_LLD_TOPO_SECTIONS_MAX] = {0},
+					duplicates[ZBX_LLD_TOPO_SECTIONS_MAX] = {0}, rows_total = lld_rows->values_num,
+					without = 0, unknown_num = 0, unknown_other = 0, device_rows = 0;
+	lld_topo_unknown_t		unknown[ZBX_LLD_TOPO_UNKNOWN_MAX];
 	char				*rows_json = NULL, hash[2 * ZBX_SHA256_DIGEST_SIZE + 1];
 	unsigned char			digest[ZBX_SHA256_DIGEST_SIZE];
 	size_t				alloc = 0, offset = 0;
-	int				device_rows = 0, duplicates = 0;
 
-	if (NULL == contract)
+	if (0 == proto->sections_num)
 		return;
 
 	/* topology-1-model.md "Snapshot rules" rule 9: a value dated too far ahead changes nothing; the rule stays supported */
@@ -1564,43 +1800,78 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int 
 		return;
 	}
 
+	memset(reasons, 0, sizeof(reasons));
 	zbx_vector_lld_topo_row_ptr_create(&rows);
 
 	for (int i = 0; i < lld_rows->values_num; i++)
 	{
 		zbx_lld_topo_row_t	*row;
+		int			n;
 
-		if (SUCCEED == lld_topology_row_build(kind, contract, lld_rows->values[i]->data, proto, reasons, &row))
+		if (0 > (n = lld_topology_row_section(proto, lld_rows->values[i]->data, &without, unknown, &unknown_num,
+				&unknown_other)))
+		{
+			continue;
+		}
+
+		total[n]++;
+
+		if (SUCCEED == lld_topology_row_build(proto->sections[n].section,
+				lld_topology_contract(proto->sections[n].section), lld_rows->values[i]->data,
+				&proto->sections[n], reasons[n], &row))
+		{
 			zbx_vector_lld_topo_row_ptr_append(&rows, row);
+			valid[n]++;
+		}
 	}
 
-	/* DEVICE (LLD spec 2.19 section 3.5): one device has one identity, more than one valid row gives an empty snapshot */
-	if (ZBX_LLD_TOPO_TYPE_DEVICE == kind && 1 < rows.values_num)
+	/* DEVICE (LLD spec 2.34 section 3.5): one device has one identity; with more than one valid row no Device row is stored, the other */
+	/* sections are */
+	for (int n = 0; n < proto->sections_num; n++)
 	{
-		device_rows = rows.values_num;
-		zbx_vector_lld_topo_row_ptr_clear_ext(&rows, lld_topology_row_free);
+		int	kept = 0;
+
+		if (ZBX_LLD_TOPO_TYPE_DEVICE != proto->sections[n].section || 1 >= valid[n])
+			continue;
+
+		device_rows = valid[n];
+
+		for (int i = 0; i < rows.values_num; i++)
+		{
+			if (ZBX_LLD_TOPO_TYPE_DEVICE == rows.values[i]->section)
+				lld_topology_row_free(rows.values[i]);
+			else
+				rows.values[kept++] = rows.values[i];
+		}
+
+		rows.values_num = kept;
 	}
 
 	/* deterministic order: identical data always produces an identical hash */
 	zbx_vector_lld_topo_row_ptr_sort(&rows, lld_topology_row_compare);
 
-	/* one object per raw key: the first row in the order above wins, the others are counted (as LLD does for item keys that repeat) */
+	/* one object per (section, raw key): the first row in the order above wins, the others are counted (as LLD does for item keys that repeat) */
 	{
 		zbx_hashset_t	keys;
 		int		kept = 0;
 
-		zbx_hashset_create(&keys, 64, ZBX_DEFAULT_STRING_PTR_HASH_FUNC, ZBX_DEFAULT_STR_COMPARE_FUNC);
+		zbx_hashset_create(&keys, 64, lld_topology_row_key_hash, lld_topology_row_key_compare);
 
 		for (int i = 0; i < rows.values_num; i++)
 		{
-			if (NULL != zbx_hashset_search(&keys, &rows.values[i]->key))
+			if (NULL != zbx_hashset_search(&keys, &rows.values[i]))
 			{
+				for (int n = 0; n < proto->sections_num; n++)
+				{
+					if (proto->sections[n].section == rows.values[i]->section)
+						duplicates[n]++;
+				}
+
 				lld_topology_row_free(rows.values[i]);
-				duplicates++;
 				continue;
 			}
 
-			zbx_hashset_insert(&keys, &rows.values[i]->key, sizeof(char *));
+			zbx_hashset_insert(&keys, &rows.values[i], sizeof(zbx_lld_topo_row_t *));
 			rows.values[kept++] = rows.values[i];
 		}
 
@@ -1623,35 +1894,72 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid, int 
 	zbx_sha256_hash_len(rows_json, offset, (char *)digest);
 	zbx_bin2hex(digest, sizeof(digest), hash, sizeof(hash));
 
-	if (SUCCEED != lld_topology_rows_store(itemid, hostid, kind, value_clock, server_time, &rows, hash, rows_total,
+	if (SUCCEED != lld_topology_rows_store(itemid, hostid, value_clock, server_time, &rows, hash, rows_total,
 			topo_result, proto, lifetime))
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "cannot store topology snapshot of discovery rule " ZBX_FS_UI64,
 				itemid);
 	}
 
-	if (0 != device_rows)
+	/* LLD spec 2.34 section 3.5: the lines name the section */
+	for (int n = 0; n < proto->sections_num; n++)
 	{
-		*info = zbx_dsprintf(*info, "Topology (DEVICE): %d rows, one expected\n", device_rows);
+		int		kind = proto->sections[n].section;
+		const char	*name = lld_topology_section_name(kind);
+
+		if (ZBX_LLD_TOPO_TYPE_DEVICE == kind && 0 != device_rows)
+		{
+			char	*line = zbx_dsprintf(NULL, "Topology (%s): %d rows, one expected\n", name, device_rows);
+
+			*info = zbx_strdcat(*info, line);
+			zbx_free(line);
+		}
+		else if (valid[n] != total[n])
+		{
+			char	*text = NULL, *line;
+
+			lld_topology_reasons_format(lld_topology_contract(kind), reasons[n], &text);
+			line = zbx_dsprintf(NULL, "Topology (%s): %d of %d rows skipped: %s\n", name, total[n] - valid[n],
+					total[n], ZBX_NULL2EMPTY_STR(text));
+			*info = zbx_strdcat(*info, line);
+			zbx_free(line);
+			zbx_free(text);
+		}
+
+		if (0 != duplicates[n])
+		{
+			char	*line = zbx_dsprintf(NULL, "Topology (%s): %d rows with a key that another row has, the first one is"
+					" used\n", name, duplicates[n]);
+
+			*info = zbx_strdcat(*info, line);
+			zbx_free(line);
+		}
 	}
-	else if (rows.values_num + duplicates != rows_total)
+
+	if (0 != without)
 	{
-		char	*text = NULL;
+		char	*line = zbx_dsprintf(NULL, "Topology: %d rows without {#SECTION}\n", without);
 
-		lld_topology_reasons_format(contract, reasons, &text);
-
-		*info = zbx_dsprintf(*info, "Topology (%s): %d of %d rows skipped: %s\n", lld_topology_type_name(kind),
-				rows_total - rows.values_num - duplicates, rows_total, ZBX_NULL2EMPTY_STR(text));
-		zbx_free(text);
+		*info = zbx_strdcat(*info, line);
+		zbx_free(line);
 	}
 
-	if (0 != duplicates)
+	for (int i = 0; i < unknown_num; i++)
 	{
-		char	*dup_info = zbx_dsprintf(NULL, "Topology (%s): %d rows with a key that another row has, the first one is used\n",
-				lld_topology_type_name(kind), duplicates);
+		char	*line = zbx_dsprintf(NULL, "Topology: %d rows of section %s, which the prototype does not have\n",
+				unknown[i].rows, unknown[i].name);
 
-		*info = zbx_strdcat(*info, dup_info);
-		zbx_free(dup_info);
+		*info = zbx_strdcat(*info, line);
+		zbx_free(line);
+	}
+
+	if (0 != unknown_other)
+	{
+		char	*line = zbx_dsprintf(NULL, "Topology: %d rows of other sections that the prototype does not have\n",
+				unknown_other);
+
+		*info = zbx_strdcat(*info, line);
+		zbx_free(line);
 	}
 
 	zbx_free(rows_json);

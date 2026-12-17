@@ -20,10 +20,13 @@ declare(strict_types=1);
  * Rows are compared as sets: the JS and the C step order rows differently, and ingest sorts them again before
  * hashing (topology-1-model.md "Snapshot rules"). Every fixture is also compared live against the JS when zabbix_js is available.
  *
- * Since LLD spec 2.25 (D56) the step gives the LLD object {"data":[rows],"topology":{"source":…,"dropped":N}}: the rows are compared as above, the
+ * Since LLD spec 2.34 (D121) the step gives the LLD object {"data":[rows with {#SECTION}],"topology":{"sources":[{"source":…,"mib":…,"dropped":N}]}} (single_source.inc.php): here the step runs with one source at a
+ * time (multi_source.php runs it with a list). Since 2.25 (D56) the step gives a result next to the rows: the rows are compared as above, the
  * result of every walk and source with expected/results.json ("<walk> <source>" => {"source","dropped"}); --results rewrites that file from the step
  * (the diff of that rewrite is the review). Every drop path of LLD spec §4.5 has a fixture with its count there.
  */
+
+require_once __DIR__.'/single_source.inc.php';
 
 $root = dirname(__DIR__, 4);
 $options = getopt('', ['generate', 'from-step', 'results', 'topo-step::', 'zabbix-js::']);
@@ -87,14 +90,9 @@ function run_js(string $zabbix_js, string $js_dir, string $rule, string $walk_fi
 
 function run_c(string $topo_step, string $walk_file, string $source, string $missing = 'empty', string $limit = ''): array {
 	$result = run($limit === '' ? [$topo_step, $walk_file, $source, $missing] : [$topo_step, $walk_file, $source, $missing, $limit]);
-	$object = json_decode($result['out'], true);
-	$rows = is_array($object) && array_key_exists('data', $object) && is_array($object['data']) ? $object['data'] : null;
-	$topology = is_array($object) && array_key_exists('topology', $object) && is_array($object['topology']) ? $object['topology'] : null;
-
-	// the LLD object of LLD spec 2.27 §4.3 (D81): exactly the two keys, mib found or not_found, dropped an integer
-	$ok = $result['code'] === 0 && $rows !== null && $topology !== null && count($object) == 2
-		&& in_array($topology['mib'] ?? null, ['found', 'not_found'], true) && is_int($topology['dropped'] ?? null)
-		&& count($topology) == 2;
+	// the LLD object of LLD spec 2.34 §4.3 (D121): exactly the two keys, one result of the source, {#SECTION} on every row
+	[$rows, $topology] = single_source(json_decode($result['out'], true), $source);
+	$ok = $result['code'] === 0 && $rows !== null;
 
 	return ['ok' => $ok, 'rows' => $rows, 'topology' => $topology, 'text' => $result['out']];
 }

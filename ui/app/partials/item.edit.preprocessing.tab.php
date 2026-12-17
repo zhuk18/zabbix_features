@@ -291,23 +291,15 @@ foreach (get_preprocessing_types(null, true, $data['preprocessing_types']) as $g
 			])
 	]))->addClass('preprocessing-steps-parameters-snmp-get-value-tmpl'),
 	(new CTemplateTag('', [
-		(new CSelect('preprocessing[#{rowNum}][params_0]'))
-			->setValue('#{params[0]}')
-			->setAdaptiveWidth(202)
+		(new CTextBox('preprocessing[#{rowNum}][params_0]', '#{params[0]}'))
+			->setAttribute('placeholder', _s('sources: %1$s', implode(',', ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1)))
+			->setAttribute('title', _('Sources of the rows, separated by commas: device (own identity), ports (IF-MIB), lldp, cdp'))
 			->addClass('js-preproc-param-topology-source')
-			->addOptions([
-				new CSelectOption(ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS, _('Ports (IF-MIB)')),
-				new CSelectOption(ZBX_PREPROC_TOPOLOGY_SOURCE_LLDP, _('LLDP neighbors')),
-				new CSelectOption(ZBX_PREPROC_TOPOLOGY_SOURCE_CDP, _('CDP neighbors')),
-				new CSelectOption(ZBX_PREPROC_TOPOLOGY_SOURCE_DEVICE, _('Device (own identity)'))
-			]),
-		(new CSelect('preprocessing[#{rowNum}][params_1]'))
-			->setValue('#{params[1]}')
-			->setAdaptiveWidth(202)
-			->addOptions([
-				new CSelectOption(ZBX_PREPROC_TOPOLOGY_MISSING_ERROR, _('Missing MIB: error')),
-				new CSelectOption(ZBX_PREPROC_TOPOLOGY_MISSING_EMPTY, _('Missing MIB: empty result'))
-			])
+			->removeId(),
+		(new CTextBox('preprocessing[#{rowNum}][params_1]', '#{params[1]}'))
+			->setAttribute('placeholder', _('missing MIB: error or empty'))
+			->setAttribute('title', _('What to do when the MIB of a source is not in the walk: error or empty; one value for all sources, or one per source'))
+			->removeId()
 	]))->addClass('preprocessing-steps-parameters-snmp-walk-to-topology-tmpl'),
 	(new CTemplateTag('', [
 		(new CRow([

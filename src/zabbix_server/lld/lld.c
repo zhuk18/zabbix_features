@@ -1132,7 +1132,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
 	zbx_vector_lld_macro_t		exported_macros;
-	int				kind = 0, has_proto = 0;
+	int				has_proto = 0;
 	zbx_lld_topo_proto_t		topo_proto;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
@@ -1171,12 +1171,9 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		goto out;
 	}
 
-	/* task 214: the kind of a rule is the kind of its topology prototype (a rule has no Topology type) */
+	/* task 214: the topology of a rule is its topology prototype */
 	if (SUCCEED == lld_topology_proto_load(item->itemid, &topo_proto))
-	{
 		has_proto = 1;
-		kind = (0 == topo_proto.discover) ? topo_proto.kind : 0;
-	}
 
 	if (SUCCEED != lld_filter_load(&filter, item, error))
 	{
@@ -1202,7 +1199,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	now = time(NULL);
 
 	/* rows are stored only after successful processing; problems are reported, the rule stays supported */
-	if (0 != kind)
+	if (0 != has_proto && 0 == topo_proto.discover)
 	{
 		char			*topology_info = NULL;
 		zbx_lld_topo_result_t	topo_result;
@@ -1213,8 +1210,8 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
-		lld_topology_snapshot_update(item->itemid, hostid, kind, &lld_rows, &topo_result,
-				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, has_proto ? &topo_proto : NULL, &lifetime);
+		lld_topology_snapshot_update(item->itemid, hostid, &lld_rows, &topo_result,
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &topo_proto, &lifetime);
 
 		if (NULL != topology_info)
 		{

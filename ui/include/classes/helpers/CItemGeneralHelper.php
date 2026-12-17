@@ -416,7 +416,6 @@ JAVASCRIPT;
 					],
 					['db item_preproc.params', 'when' => ['type', 'in' => [ZBX_PREPROC_CSV_TO_JSON]]],
 					['db item_preproc.params', 'required', 'not_empty',
-						'in' => [ZBX_PREPROC_TOPOLOGY_MISSING_ERROR, ZBX_PREPROC_TOPOLOGY_MISSING_EMPTY],
 						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]]
 					]
 				],
@@ -448,7 +447,6 @@ JAVASCRIPT;
 						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_GET_VALUE]]
 					],
 					['db item_preproc.params', 'required', 'not_empty',
-						'in' => ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1,
 						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]]
 					],
 					['db item_preproc.params', 'required', 'not_empty',

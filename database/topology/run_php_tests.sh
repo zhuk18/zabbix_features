@@ -262,8 +262,10 @@ if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2
 	# the YAML cases of the step (tests/libs/zbxpreproc/zbx_item_preproc.yaml) through the driver: the C framework needs cmocka and libyaml (handoff 071)
 	if [ -x "$labpy" ]; then
 		exec_test discovery/step_golden/check_yaml_cases.py /tmp/topo_t_step_yaml.log "$labpy" "$here/discovery/step_golden/check_yaml_cases.py"
+		exec_test discovery/step_golden/multi_source.py /tmp/topo_t_step_multi.log "$labpy" "$here/discovery/step_golden/multi_source.py"      # task 223 part 2: the step with a list of sources on three corpus walks
 	else
 		skip discovery/step_golden/check_yaml_cases.py "no python with PyYAML at $labpy (LABPY)"
+		skip discovery/step_golden/multi_source.py "no python at $labpy (LABPY)"
 	fi
 	# the step's LLD object in the Test dialog: CTopologyType::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
 	exec_test discovery/test_dialog_value.php /tmp/topo_t_dialog_value.log php "$here/discovery/test_dialog_value.php"

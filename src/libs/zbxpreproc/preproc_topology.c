@@ -41,6 +41,8 @@
 #define TOPO_SOURCE_LAG		5
 #define TOPO_SOURCE_DEVICE	6
 
+#define TOPO_SOURCES_MAX	6	/* each source at most once in the list */
+
 #define TOPO_DEFAULT_MAC_LIMIT	20
 
 #define TOPO_ROW_FIELDS_MAX	20
@@ -128,13 +130,24 @@ topo_row_t;
 ZBX_PTR_VECTOR_DECL(topo_row_ptr, topo_row_t *)
 ZBX_PTR_VECTOR_IMPL(topo_row_ptr, topo_row_t *)
 
+/* LLD spec 2.34 §4.2: the step takes a list of sources, each with its own action for a missing MIB */
 typedef struct
 {
-	int		source;
-	int		missing_empty;
+	int		sources[TOPO_SOURCES_MAX];
+	int		missing_empty[TOPO_SOURCES_MAX];
+	int		sources_num;
 	zbx_uint64_t	mac_limit;
 }
 topo_params_t;
+
+/* the result of one source (LLD spec 2.34 §4.3) */
+typedef struct
+{
+	int	source;
+	int	found;
+	int	dropped;
+}
+topo_result_t;
 
 /******************************************************************************
  *                                                                            *
@@ -793,41 +806,84 @@ static int	topo_row_compare(const void *d1, const void *d2)
 	return 0;
 }
 
-/* the LLD object of LLD spec 2.27 §4.3 (D56, D81): the rows in "data", the result of the step in "topology" (mib "found" or
- * "not_found", "dropped" the rows of §4.5); Zabbix LLD takes the rows from "data" and ignores the other key */
-static char	*topo_rows_serialize(zbx_vector_topo_row_ptr_t *rows, const char *mib, int dropped)
+static const char	*topo_source_name(int source)
 {
-	struct zbx_json	json;
-	char		*out;
+	switch (source)
+	{
+		case TOPO_SOURCE_PORTS:
+			return "ports";
+		case TOPO_SOURCE_LLDP:
+			return "lldp";
+		case TOPO_SOURCE_CDP:
+			return "cdp";
+		case TOPO_SOURCE_FDB:
+			return "fdb";
+		case TOPO_SOURCE_LAG:
+			return "lag";
+		default:
+			return "device";
+	}
+}
 
+/* {#SECTION} of the rows of a source (model 2.177 §5.1); NULL: the sections of release 3 are not named yet */
+static const char	*topo_source_section(int source)
+{
+	switch (source)
+	{
+		case TOPO_SOURCE_PORTS:
+			return "port";
+		case TOPO_SOURCE_LLDP:
+		case TOPO_SOURCE_CDP:
+			return "neighbor";
+		case TOPO_SOURCE_DEVICE:
+			return "device";
+		default:
+			return NULL;
+	}
+}
+
+/* the rows of one source, in their order, added to the "data" array */
+static void	topo_rows_add(struct zbx_json *json, zbx_vector_topo_row_ptr_t *rows, const char *section)
+{
 	zbx_vector_topo_row_ptr_sort(rows, topo_row_compare);
-
-	zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);
-	zbx_json_addarray(&json, ZBX_PROTO_TAG_DATA);
 
 	for (int i = 0; i < rows->values_num; i++)
 	{
 		const topo_row_t	*row = rows->values[i];
 
-		zbx_json_addobject(&json, NULL);
+		zbx_json_addobject(json, NULL);
 
 		for (int j = 0; j < row->fields_num; j++)
-			zbx_json_addstring(&json, row->fields[j].key, row->fields[j].value, ZBX_JSON_TYPE_STRING);
+			zbx_json_addstring(json, row->fields[j].key, row->fields[j].value, ZBX_JSON_TYPE_STRING);
 
-		zbx_json_close(&json);
+		if (NULL != section)
+			zbx_json_addstring(json, "{#SECTION}", section, ZBX_JSON_TYPE_STRING);
+
+		zbx_json_close(json);
+	}
+}
+
+/* the end of the LLD object of LLD spec 2.34 §4.3 (D121): the rows are in "data", the result of each source in "topology" ("mib" "found" or "not_found", "dropped" the rows */
+/* of §4.5), in the order of the parameter; Zabbix LLD takes the rows from "data" and ignores the other key */
+static char	*topo_json_finish(struct zbx_json *json, const topo_result_t *results, int results_num)
+{
+	zbx_json_close(json);		/* data */
+	zbx_json_addobject(json, "topology");
+	zbx_json_addarray(json, "sources");
+
+	for (int i = 0; i < results_num; i++)
+	{
+		zbx_json_addobject(json, NULL);
+		zbx_json_addstring(json, "source", topo_source_name(results[i].source), ZBX_JSON_TYPE_STRING);
+		zbx_json_addstring(json, "mib", 0 != results[i].found ? "found" : "not_found", ZBX_JSON_TYPE_STRING);
+		zbx_json_addint64(json, "dropped", results[i].dropped);
+		zbx_json_close(json);
 	}
 
-	zbx_json_close(&json);
+	zbx_json_close(json);		/* sources */
+	zbx_json_close(json);		/* topology */
 
-	zbx_json_addobject(&json, "topology");
-	zbx_json_addstring(&json, "mib", mib, ZBX_JSON_TYPE_STRING);
-	zbx_json_addint64(&json, "dropped", dropped);
-	zbx_json_close(&json);
-
-	out = zbx_strdup(NULL, json.buffer);
-	zbx_json_free(&json);
-
-	return out;
+	return zbx_strdup(NULL, json->buffer);
 }
 
 /******************************************************************************
@@ -1493,13 +1549,42 @@ static void	topo_source_device(const zbx_snmp_value_cache_t *cache, const char *
  *                                                                            *
  ******************************************************************************/
 
-/* params: source \n missing_mib \n mac_limit, all but the first optional */
+/* takes the next item of a comma-separated list, trimmed; *list is NULL after the last one */
+static char	*topo_list_next(char **list)
+{
+	char	*item = *list, *comma;
+
+	if (NULL != (comma = strchr(item, ',')))
+	{
+		*comma = '\0';
+		*list = comma + 1;
+	}
+	else
+		*list = NULL;
+
+	topo_trim(item);
+
+	return item;
+}
+
+static int	topo_source_parse(const char *name)
+{
+	for (int source = TOPO_SOURCE_PORTS; source <= TOPO_SOURCE_DEVICE; source++)
+	{
+		if (0 == strcmp(name, topo_source_name(source)))
+			return source;
+	}
+
+	return 0;
+}
+
+/* params: source \n missing_mib \n mac_limit, all but the first optional; source is a list of different sources, missing_mib one value for all or one per source */
 static int	topo_params_parse(const char *params, topo_params_t *out, char **errmsg)
 {
-	char	*copy, *line, *next, *save_source, *save_missing, *save_limit;
+	char	*copy, *line, *next, *list, *save_source, *save_missing, *save_limit;
+	int	missing[TOPO_SOURCES_MAX], missing_num = 0;
 
-	out->source = 0;
-	out->missing_empty = 0;
+	memset(out, 0, sizeof(topo_params_t));
 	out->mac_limit = TOPO_DEFAULT_MAC_LIMIT;
 
 	if (NULL == params || '\0' == *params)
@@ -1520,42 +1605,60 @@ static int	topo_params_parse(const char *params, topo_params_t *out, char **errm
 		*next++ = '\0';
 
 	save_limit = next;
-	line = save_source;
-	topo_trim(line);
 
-	if (0 == strcmp(line, "ports"))
-		out->source = TOPO_SOURCE_PORTS;
-	else if (0 == strcmp(line, "lldp"))
-		out->source = TOPO_SOURCE_LLDP;
-	else if (0 == strcmp(line, "cdp"))
-		out->source = TOPO_SOURCE_CDP;
-	else if (0 == strcmp(line, "fdb"))
-		out->source = TOPO_SOURCE_FDB;
-	else if (0 == strcmp(line, "lag"))
-		out->source = TOPO_SOURCE_LAG;
-	else if (0 == strcmp(line, "device"))
-		out->source = TOPO_SOURCE_DEVICE;
-	else
+	for (list = save_source; NULL != list;)
 	{
-		*errmsg = zbx_dsprintf(*errmsg, "invalid topology source \"%s\"", line);
-		goto fail;
+		int	source;
+
+		line = topo_list_next(&list);
+
+		if (0 == (source = topo_source_parse(line)))
+		{
+			*errmsg = zbx_dsprintf(*errmsg, "invalid topology source \"%s\"", line);
+			goto fail;
+		}
+
+		for (int i = 0; i < out->sources_num; i++)
+		{
+			if (source == out->sources[i])
+			{
+				*errmsg = zbx_dsprintf(*errmsg, "invalid topology source list: \"%s\" is there twice", line);
+				goto fail;
+			}
+		}
+
+		out->sources[out->sources_num++] = source;
 	}
 
-	if (NULL != save_missing)
+	for (list = save_missing; NULL != list;)
 	{
-		line = save_missing;
-		topo_trim(line);
+		line = topo_list_next(&list);
+
+		if (TOPO_SOURCES_MAX == missing_num)
+		{
+			missing_num++;
+			break;
+		}
 
 		if ('\0' == *line || 0 == strcmp(line, "error"))
-			out->missing_empty = 0;
+			missing[missing_num++] = 0;
 		else if (0 == strcmp(line, "empty"))
-			out->missing_empty = 1;
+			missing[missing_num++] = 1;
 		else
 		{
 			*errmsg = zbx_dsprintf(*errmsg, "invalid missing MIB action \"%s\"", line);
 			goto fail;
 		}
 	}
+
+	if (1 < missing_num && missing_num != out->sources_num)
+	{
+		*errmsg = zbx_strdup(*errmsg, "invalid missing MIB actions: one for all sources, or one per source");
+		goto fail;
+	}
+
+	for (int i = 0; i < out->sources_num; i++)
+		out->missing_empty[i] = 0 == missing_num ? 0 : missing[1 == missing_num ? 0 : i];
 
 	if (NULL != save_limit)
 	{
@@ -1663,10 +1766,11 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 	topo_params_t			p;
 	zbx_snmp_value_cache_t		cache;
 	zbx_vector_topo_row_ptr_t	rows;
-	char				*parse_error = NULL, *copy, *result = NULL, *chassis;
+	topo_result_t			results[TOPO_SOURCES_MAX];
+	struct zbx_json			json;
+	char				*parse_error = NULL, *copy, *result, *chassis;
 	const char			*chassis_type;
 	const char			*missing, *text;
-	int				dropped = 0;
 
 	if (FAIL == item_preproc_convert_value(value, ZBX_VARIANT_STR, errmsg))
 		return FAIL;
@@ -1689,58 +1793,65 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 	zbx_free(copy);
 	zbx_free(parse_error);
 
-	if (NULL != (missing = topo_anchor_missing(p.source, &cache)))
+	/* a source whose MIB is not there and whose action is "error" fails the whole value, before any row is built (LLD spec 2.34 §4.2) */
+	for (int i = 0; i < p.sources_num; i++)
 	{
-		zbx_snmp_value_cache_clear(&cache);
+		results[i].source = p.sources[i];
+		results[i].dropped = 0;
+		results[i].found = NULL == (missing = topo_anchor_missing(p.sources[i], &cache));
 
-		if (0 == p.missing_empty)
+		if (0 == results[i].found && 0 == p.missing_empty[i])
 		{
+			zbx_snmp_value_cache_clear(&cache);
 			*errmsg = zbx_dsprintf(*errmsg, "the SNMP walk holds no %s (the device does not support the MIB,"
 					" or the walk[] item does not cover it)", missing);
+
 			return FAIL;
 		}
-
-		/* the source table is not in the walk: no rows, and the snapshot says why (LLD spec 2.25 §4.3, D56) */
-		zbx_vector_topo_row_ptr_create(&rows);
-		result = topo_rows_serialize(&rows, "not_found", 0);
-		zbx_vector_topo_row_ptr_destroy(&rows);
-
-		zbx_variant_clear(value);
-		zbx_variant_set_str(value, result);
-
-		return SUCCEED;
 	}
 
-	zbx_vector_topo_row_ptr_create(&rows);
+	zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);
+	zbx_json_addarray(&json, ZBX_PROTO_TAG_DATA);
 	chassis = topo_local_chassis(&cache, &chassis_type);
 
-	switch (p.source)
+	for (int i = 0; i < p.sources_num; i++)
 	{
-		case TOPO_SOURCE_PORTS:
-			topo_source_ports(&cache, chassis, chassis_type, &rows);
-			break;
-		case TOPO_SOURCE_LLDP:
-			topo_source_lldp(&cache, chassis, chassis_type, &rows, &dropped);
-			break;
-		case TOPO_SOURCE_CDP:
-			topo_source_cdp(&cache, chassis, chassis_type, &rows);
-			break;
-		case TOPO_SOURCE_FDB:
-			topo_source_fdb(&cache, p.mac_limit, &rows, &dropped);
-			break;
-		case TOPO_SOURCE_LAG:
-			topo_source_lag(&cache, &rows);
-			break;
-		case TOPO_SOURCE_DEVICE:
-			topo_source_device(&cache, chassis, chassis_type, &rows);
-			break;
+		if (0 == results[i].found)
+			continue;	/* no rows, and the result says why (LLD spec 2.25 §4.3, D56) */
+
+		zbx_vector_topo_row_ptr_create(&rows);
+
+		switch (p.sources[i])
+		{
+			case TOPO_SOURCE_PORTS:
+				topo_source_ports(&cache, chassis, chassis_type, &rows);
+				break;
+			case TOPO_SOURCE_LLDP:
+				topo_source_lldp(&cache, chassis, chassis_type, &rows, &results[i].dropped);
+				break;
+			case TOPO_SOURCE_CDP:
+				topo_source_cdp(&cache, chassis, chassis_type, &rows);
+				break;
+			case TOPO_SOURCE_FDB:
+				topo_source_fdb(&cache, p.mac_limit, &rows, &results[i].dropped);
+				break;
+			case TOPO_SOURCE_LAG:
+				topo_source_lag(&cache, &rows);
+				break;
+			case TOPO_SOURCE_DEVICE:
+				topo_source_device(&cache, chassis, chassis_type, &rows);
+				break;
+		}
+
+		topo_rows_add(&json, &rows, topo_source_section(p.sources[i]));
+		zbx_vector_topo_row_ptr_clear_ext(&rows, topo_row_free);
+		zbx_vector_topo_row_ptr_destroy(&rows);
 	}
 
-	result = topo_rows_serialize(&rows, "found", dropped);
+	result = topo_json_finish(&json, results, p.sources_num);
 
+	zbx_json_free(&json);
 	zbx_free(chassis);
-	zbx_vector_topo_row_ptr_clear_ext(&rows, topo_row_free);
-	zbx_vector_topo_row_ptr_destroy(&rows);
 	zbx_snmp_value_cache_clear(&cache);
 
 	zbx_variant_clear(value);

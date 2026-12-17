@@ -113,6 +113,18 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 		$this->assertSame("ports\nerror\n20", $this->getParams($itemid), 'missing_mib defaults to error, mac_limit to 20');
 	}
 
+	public function testDiscoveryRuleTopologyStep_ListOfSources(): void {
+		$itemid = $this->call('discoveryrule.create', [
+			'hostid' => self::$ids['templateid'],
+			'name' => 'Several sources',
+			'key_' => 'topo.step.list',
+			'type' => ITEM_TYPE_TRAPPER,
+			'preprocessing' => self::step("device, ports,lldp,cdp\nempty, error,empty,empty")
+		])['result']['itemids'][0];
+
+		$this->assertSame("device,ports,lldp,cdp\nempty,error,empty,empty\n20", $this->getParams($itemid));
+	}
+
 	public static function getInvalidParams(): array {
 		// release 1 (LLD spec 2.22 §4.2): the sources `fdb` and `lag` and the MAC limit are refused; the error is the one of an unknown value
 		$sources = 'value must be one of "ports", "lldp", "cdp", "device".';
@@ -133,6 +145,13 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			],
 			'MAC limit is not a number' => ["ports\nempty\nmany",
 				'Invalid parameter "/1/preprocessing/1/params/3": an integer is expected.'
+			],
+			'a source twice (LLD spec 2.34)' => ["ports,ports\nempty\n20",
+				'Invalid parameter "/1/preprocessing/1/params/1": each source can be listed once.'
+			],
+			'an unknown source in a list' => ["ports,routes\nempty\n20", 'Invalid parameter "/1/preprocessing/1/params/1": '.$sources],
+			'fewer missing MIB actions than sources' => ["ports,lldp,cdp\nerror,empty\n20",
+				'Invalid parameter "/1/preprocessing/1/params/2": one value for all sources or one per source is expected.'
 			],
 			'too many parameters' => ["ports\nempty\n20\nx",
 				'Invalid parameter "/1/preprocessing/1/params": unexpected parameter "4".'
