@@ -3330,98 +3330,198 @@ static void	prepare_lld_items(const zbx_vector_template_item_ptr_t *items, zbx_v
 
 /******************************************************************************
  *                                                                            *
- * Purpose: gives the linked discovery rules the topology prototypes of the   *
- *          template rules (without them a host linked by the server, e.g.    *
- *          by a discovery action, collects no topology)                      *
- *                                                                            *
- * Parameters: items - [IN] the template items being copied                   *
- *                                                                            *
- * Comments: an existing prototype of a rule is updated in place, the rows    *
- *           of the collected topology refer to its identifier                *
+ * Purpose: reads the fields of a topology prototype as one string, to see    *
+ *          whether two mappings differ                                       *
  *                                                                            *
  ******************************************************************************/
-static void	copy_template_topology_prototypes(const zbx_vector_template_item_ptr_t *items)
+static char	*topology_fields_text(zbx_uint64_t prototypeid)
 {
-	for (int i = 0; i < items->values_num; i++)
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	char		*text = NULL;
+	size_t		text_alloc = 0, text_offset = 0;
+
+	zbx_strcpy_alloc(&text, &text_alloc, &text_offset, "");
+
+	result = zbx_db_select("select name,value from topology_prototype_field where topology_prototypeid=" ZBX_FS_UI64
+			" order by topology_prototype_fieldid", prototypeid);
+
+	/* the lengths keep a name and a value apart from their neighbors */
+	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		const zbx_template_item_t	*item = items->values[i];
-		zbx_db_result_t			result;
-		zbx_db_row_t			row;
-		zbx_uint64_t			sourceid, prototypeid = 0;
+		zbx_snprintf_alloc(&text, &text_alloc, &text_offset, ZBX_FS_SIZE_T ":%s" ZBX_FS_SIZE_T ":%s",
+				(zbx_fs_size_t)strlen(row[0]), row[0], (zbx_fs_size_t)strlen(row[1]), row[1]);
+	}
 
-		if (0 == (ZBX_FLAG_DISCOVERY_RULE & item->flags))
-			continue;
+	zbx_db_free_result(result);
 
-		result = zbx_db_select("select topology_prototypeid,kind,source,source_macro,discover,name_template,"
-				"key_template from topology_prototype where itemid=" ZBX_FS_UI64, item->templateid);
+	return text;
+}
 
-		if (NULL != (row = zbx_db_fetch(result)))
+/******************************************************************************
+ *                                                                            *
+ * Purpose: removes what was collected by a mapping that is not there any     *
+ *          more (model section 5.5 rule 6) and asks for a topology run       *
+ *                                                                            *
+ * Comments: the header is locked first and then the rows are written, as LLD *
+ *           does (model section 5.4 "Writers"). The statement of the request *
+ *           is what zbx_topology_run_request("data") does: `data` is the    *
+ *           weakest reason, it changes nothing when a request waits.         *
+ *                                                                            *
+ ******************************************************************************/
+static void	drop_topology_rows(zbx_uint64_t itemid)
+{
+	zbx_db_result_t	result;
+	int		found;
+
+	result = zbx_db_select("select itemid from topo_lld_snapshot where itemid=" ZBX_FS_UI64 ZBX_FOR_UPDATE, itemid);
+	found = (NULL != zbx_db_fetch(result));
+	zbx_db_free_result(result);
+
+	zbx_db_execute("delete from topo_lld_row where itemid=" ZBX_FS_UI64, itemid);
+
+	if (0 == found)
+		return;
+
+	zbx_db_execute("delete from topo_lld_snapshot where itemid=" ZBX_FS_UI64, itemid);
+	zbx_db_execute("update topo_run set requested_by='',requested_reason='data',requested_at=%d"
+			" where id=1 and requested_at=0", (int)time(NULL));
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: gives a discovery rule the topology prototype of another rule     *
+ *                                                                            *
+ * Parameters: src_itemid - [IN] the template rule or the rule prototype      *
+ *             dst_itemid - [IN] the linked rule or the discovered rule       *
+ *             inherit    - [IN] 1: template link (LLD spec section 2.4 item  *
+ *                              5), the copy points at its parent as with the *
+ *                              API link; 0: a rule made from a rule          *
+ *                              prototype (item 6), a plain copy              *
+ *                                                                            *
+ * Comments: An existing prototype is updated in place, the collected rows    *
+ *           refer to its identifier. Nothing is written when nothing differs.*
+ *           As the API link does, a prototype inherited from another parent  *
+ *           is not touched, and a template rule without a prototype leaves   *
+ *           the rule as it is. A discovered rule follows its rule prototype, *
+ *           also when that has none any more.                                *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_db_copy_topology_prototype(zbx_uint64_t src_itemid, zbx_uint64_t dst_itemid, int inherit)
+{
+	zbx_db_result_t	result, result_dst;
+	zbx_db_row_t	row, row_dst;
+	zbx_uint64_t	sourceid, prototypeid = 0, parentid = 0;
+	char		*source_macro_esc, *name_esc, *key_esc, *src_fields, *dst_fields = NULL;
+	int		changed = 1, same_header = 0;
+
+	result = zbx_db_select("select topology_prototypeid,kind,source,source_macro,discover,name_template,"
+			"key_template from topology_prototype where itemid=" ZBX_FS_UI64, src_itemid);
+
+	result_dst = zbx_db_select("select topology_prototypeid,kind,source,source_macro,discover,name_template,"
+			"key_template,templateid from topology_prototype where itemid=" ZBX_FS_UI64, dst_itemid);
+
+	row = zbx_db_fetch(result);
+
+	if (NULL != (row_dst = zbx_db_fetch(result_dst)))
+	{
+		ZBX_STR2UINT64(prototypeid, row_dst[0]);
+		ZBX_DBROW2UINT64(parentid, row_dst[7]);
+	}
+
+	if (NULL == row)
+	{
+		if (0 == inherit && 0 != prototypeid)
 		{
-			zbx_db_result_t	result_host;
-			zbx_db_row_t	row_host;
-			char		*source_macro_esc, *name_esc, *key_esc;
-
-			ZBX_STR2UINT64(sourceid, row[0]);
-
-			result_host = zbx_db_select("select topology_prototypeid from topology_prototype where itemid="
-					ZBX_FS_UI64, item->itemid);
-
-			if (NULL != (row_host = zbx_db_fetch(result_host)))
-				ZBX_STR2UINT64(prototypeid, row_host[0]);
-
-			zbx_db_free_result(result_host);
-
-			source_macro_esc = zbx_db_dyn_escape_string(row[3]);
-			name_esc = zbx_db_dyn_escape_string(row[5]);
-			key_esc = zbx_db_dyn_escape_string(row[6]);
-
-			if (0 == prototypeid)
-			{
-				prototypeid = zbx_db_get_maxid("topology_prototype");
-
-				zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,"
-						"kind,source,source_macro,discover,uuid,name_template,key_template)"
-						" values (" ZBX_FS_UI64 "," ZBX_FS_UI64 "," ZBX_FS_UI64 ",%s,%s,'%s',%s,'',"
-						"'%s','%s')", prototypeid, item->itemid, sourceid, row[1], row[2],
-						source_macro_esc, row[4], name_esc, key_esc);
-			}
-			else
-			{
-				zbx_db_execute("update topology_prototype set templateid=" ZBX_FS_UI64 ",kind=%s,"
-						"source=%s,source_macro='%s',discover=%s,name_template='%s',"
-						"key_template='%s' where topology_prototypeid=" ZBX_FS_UI64, sourceid,
-						row[1], row[2], source_macro_esc, row[4], name_esc, key_esc,
-						prototypeid);
-				zbx_db_execute("delete from topology_prototype_field where topology_prototypeid="
-						ZBX_FS_UI64, prototypeid);
-			}
-
-			zbx_free(source_macro_esc);
-			zbx_free(name_esc);
-			zbx_free(key_esc);
-
-			result_host = zbx_db_select("select name,value from topology_prototype_field where"
-					" topology_prototypeid=" ZBX_FS_UI64 " order by topology_prototype_fieldid", sourceid);
-
-			while (NULL != (row_host = zbx_db_fetch(result_host)))
-			{
-				char	*field_esc = zbx_db_dyn_escape_string(row_host[0]),
-					*value_esc = zbx_db_dyn_escape_string(row_host[1]);
-
-				zbx_db_execute("insert into topology_prototype_field (topology_prototype_fieldid,"
-						"topology_prototypeid,name,value) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
-						",'%s','%s')", zbx_db_get_maxid("topology_prototype_field"),
-						prototypeid, field_esc, value_esc);
-
-				zbx_free(field_esc);
-				zbx_free(value_esc);
-			}
-
-			zbx_db_free_result(result_host);
+			drop_topology_rows(dst_itemid);
+			zbx_db_execute("delete from topology_prototype_field where topology_prototypeid=" ZBX_FS_UI64,
+					prototypeid);
+			zbx_db_execute("delete from topology_prototype where topology_prototypeid=" ZBX_FS_UI64,
+					prototypeid);
 		}
 
-		zbx_db_free_result(result);
+		goto out;
 	}
+
+	ZBX_STR2UINT64(sourceid, row[0]);
+
+	if (0 != inherit && 0 != parentid && parentid != sourceid)
+		goto out;
+
+	src_fields = topology_fields_text(sourceid);
+
+	if (0 != prototypeid)
+	{
+		dst_fields = topology_fields_text(prototypeid);
+		changed = (0 != strcmp(row[1], row_dst[1]) || 0 != strcmp(row[2], row_dst[2]) ||
+				0 != strcmp(row[3], row_dst[3]) || 0 != strcmp(row[5], row_dst[5]) ||
+				0 != strcmp(row[6], row_dst[6]) || 0 != strcmp(src_fields, dst_fields));
+		same_header = (0 == strcmp(row[4], row_dst[4]) && parentid == (0 != inherit ? sourceid : 0));
+	}
+
+	if (0 != changed || 0 == same_header)
+	{
+		source_macro_esc = zbx_db_dyn_escape_string(row[3]);
+		name_esc = zbx_db_dyn_escape_string(row[5]);
+		key_esc = zbx_db_dyn_escape_string(row[6]);
+
+		if (0 == prototypeid)
+		{
+			prototypeid = zbx_db_get_maxid("topology_prototype");
+
+			zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,kind,"
+					"source,source_macro,discover,uuid,name_template,key_template) values (" ZBX_FS_UI64
+					"," ZBX_FS_UI64 ",%s,%s,%s,'%s',%s,'','%s','%s')", prototypeid, dst_itemid,
+					zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], row[2],
+					source_macro_esc, row[4], name_esc, key_esc);
+		}
+		else
+		{
+			zbx_db_execute("update topology_prototype set templateid=%s,kind=%s,source=%s,source_macro='%s',"
+					"discover=%s,name_template='%s',key_template='%s' where topology_prototypeid="
+					ZBX_FS_UI64, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], row[2],
+					source_macro_esc, row[4], name_esc, key_esc, prototypeid);
+		}
+
+		zbx_free(source_macro_esc);
+		zbx_free(name_esc);
+		zbx_free(key_esc);
+	}
+
+	if (0 != changed)
+	{
+		zbx_db_result_t	result_field;
+		zbx_db_row_t	row_field;
+
+		drop_topology_rows(dst_itemid);
+		zbx_db_execute("delete from topology_prototype_field where topology_prototypeid=" ZBX_FS_UI64,
+				prototypeid);
+
+		result_field = zbx_db_select("select name,value from topology_prototype_field where"
+				" topology_prototypeid=" ZBX_FS_UI64 " order by topology_prototype_fieldid", sourceid);
+
+		while (NULL != (row_field = zbx_db_fetch(result_field)))
+		{
+			char	*field_esc = zbx_db_dyn_escape_string(row_field[0]),
+				*value_esc = zbx_db_dyn_escape_string(row_field[1]);
+
+			zbx_db_execute("insert into topology_prototype_field (topology_prototype_fieldid,"
+					"topology_prototypeid,name,value) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
+					",'%s','%s')", zbx_db_get_maxid("topology_prototype_field"), prototypeid,
+					field_esc, value_esc);
+
+			zbx_free(field_esc);
+			zbx_free(value_esc);
+		}
+
+		zbx_db_free_result(result_field);
+	}
+
+	zbx_free(src_fields);
+	zbx_free(dst_fields);
+out:
+	zbx_db_free_result(result_dst);
+	zbx_db_free_result(result);
 }
 
 /******************************************************************************
@@ -3477,7 +3577,17 @@ void	DBcopy_template_items(zbx_uint64_t hostid, const zbx_vector_uint64_t *templ
 		link_template_lld_macro_paths(templateids, &lld_itemids, &lld_items, &items);
 		copy_template_lld_macro_paths(&items, audit_context_mode);
 		copy_template_lld_overrides(templateids, &lld_itemids, &lld_items, audit_context_mode);
-		copy_template_topology_prototypes(&items);
+
+		/* LLD spec section 2.4 item 5: without its topology prototype a host linked by the server (discovery */
+		/* action, autoregistration, host prototype) collects no topology */
+		for (int i = 0; i < items.values_num; i++)
+		{
+			if (0 != (ZBX_FLAG_DISCOVERY_RULE & items.values[i]->flags))
+			{
+				zbx_db_copy_topology_prototype(items.values[i]->templateid, items.values[i]->itemid,
+						1);
+			}
+		}
 	}
 
 	zbx_hashset_destroy(&lld_items);
