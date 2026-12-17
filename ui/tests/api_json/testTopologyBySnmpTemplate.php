@@ -43,7 +43,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		'topology.ports' => [ZBX_TOPOLOGY_TYPE_PORTS, 'topology.walk.core', "ports\nerror\n20"],
 		'topology.lldp' => [ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'topology.walk.core', "lldp\nempty\n20"],
 		'topology.cdp' => [ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'topology.walk.core', "cdp\nempty\n20"]
-	];      // LLD spec 2.22 §5: no Learned MACs and no LAG rule in release 1; the master walks keep their tables
+	];      // LLD spec 2.31 §5: no Learned MACs and no LAG rule in release 1, and no table of theirs in the walk
 
 	public static function prepareTestData(): void {
 		self::$ids['groupid'] = CDataHelper::call('templategroup.create', ['name' => 'API topology by SNMP group'])
@@ -118,7 +118,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			'sortfield' => 'key_'
 		])['result'];
 
-		$this->assertSame(['topology.walk.core', 'topology.walk.fdb'], array_column($items, 'key_'));
+		$this->assertSame(['topology.walk.core'], array_column($items, 'key_'));
 
 		foreach ($items as $item) {
 			$this->assertEquals(ITEM_TYPE_SNMP, $item['type']);
@@ -126,16 +126,13 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			$this->assertSame('0', $item['history'], 'the master item stores no history');
 			$this->assertSame('0', $item['trends']);
 
-			// No discard / throttling step: it would stop values reaching the rules and freeze the snapshot clock.
-			$this->assertSame([], array_intersect(array_column($item['preprocessing'], 'type'),
-				[ZBX_PREPROC_THROTTLE_VALUE, ZBX_PREPROC_THROTTLE_TIMED_VALUE]
-			), $item['key_'].' has a discard step');
+			// No preprocessing step at all (LLD spec §7): a discard step would stop values reaching the rules and freeze the snapshot clock.
+			$this->assertSame([], $item['preprocessing'], $item['key_'].' has a preprocessing step');
 		}
 
 		$this->assertSame('30m', $items[0]['delay']);
-		$this->assertSame('10m', $items[1]['delay']);
 
-		// The core walk carries the OID set of the JavaScript template and CISCO-CDP-MIB.
+		// The walk carries the OID set of the JavaScript template without the LAG and FDB tables, CISCO-CDP-MIB and the local LLDP scalars.
 		$walked = explode(',', substr($items[0]['snmp_oid'], 5, -1));
 		$this->assertContains('1.3.6.1.4.1.9.9.23.1.2.1.1', $walked, 'cdpCacheTable');
 		$this->assertContains('1.3.6.1.4.1.9.9.23.1.3.1', $walked, 'cdpGlobalRun');
@@ -145,12 +142,11 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertContains('1.3.6.1.4.1.9.9.23.1.3.4', $walked, 'cdpGlobalDeviceId');
 		$this->assertContains('1.0.8802.1.1.2.1.3.1', $walked, 'lldpLocChassisIdSubtype');
 
-		$fdb = explode(',', substr($items[1]['snmp_oid'], 5, -1));
-		$this->assertSame(['1.3.6.1.2.1.17.1.4.1.2', '1.3.6.1.2.1.17.7.1.2.2.1', '1.3.6.1.2.1.17.4.3.1'], $fdb);
-
-		// The bridge master turns "no bridge tables" into the comment the step ignores; nothing else.
-		$this->assertSame([], array_column($items[0]['preprocessing'], 'type'));
-		$this->assertEquals([ZBX_PREPROC_VALIDATE_NOT_SUPPORTED], array_column($items[1]['preprocessing'], 'type'));
+		// release 1 (FR-B D-31): no bridge table (BRIDGE-MIB, Q-BRIDGE-MIB) and no 802.3ad aggregation table
+		foreach ($walked as $oid) {
+			$this->assertStringStartsNotWith('1.3.6.1.2.1.17.', $oid);
+			$this->assertStringStartsNotWith('1.2.840.10006.300.43.', $oid);
+		}
 	}
 
 	/**
@@ -235,7 +231,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertArrayHasKey('error', $response, 'both templates were linked to one host');
 		$this->assertStringContainsString('an item with the same key is already inherited from template', $response['error']['data']);
 
-		// and the host got the six rules from the native template
+		// and the host got the four rules from the native template
 		$keys = array_column($this->call('discoveryrule.get', [
 			'output' => ['key_'],
 			'hostids' => $hostid
