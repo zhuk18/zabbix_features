@@ -3,7 +3,7 @@
 "devices": 1,
 "edges": 0,
 "observations": 1,
-"ports": 0
+"ports": 1
 },
 "devices": [
 "{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.215.9.1\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}"
@@ -15,5 +15,7 @@
 "observations_by_outcome": {
 "old_snapshot": 1
 },
-"ports": []
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 9, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/9\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];9;Gi0/9)\"}"
+]
 }

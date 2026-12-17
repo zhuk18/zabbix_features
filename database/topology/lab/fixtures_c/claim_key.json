@@ -31,10 +31,7 @@
          "row_json": {
           "if_index": 1,
           "name": "Gi0/1",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           901
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -44,10 +41,7 @@
          "row_json": {
           "if_index": 2,
           "name": "Gi0/2",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           902
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -57,10 +51,7 @@
          "row_json": {
           "if_index": 3,
           "name": "Gi0/3",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           903
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -70,10 +61,7 @@
          "row_json": {
           "if_index": 4,
           "name": "Gi0/4",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           904
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         }
        ]
@@ -138,10 +126,7 @@
          "row_json": {
           "if_index": 1,
           "name": "Gi0/1",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           901
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -151,10 +136,7 @@
          "row_json": {
           "if_index": 2,
           "name": "Gi0/2",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           902
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -164,10 +146,7 @@
          "row_json": {
           "if_index": 3,
           "name": "Gi0/3",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           903
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -177,10 +156,7 @@
          "row_json": {
           "if_index": 4,
           "name": "Gi0/4",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           904
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         }
        ]
@@ -246,10 +222,7 @@
          "row_json": {
           "if_index": 1,
           "name": "Gi0/1",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           901
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -259,10 +232,7 @@
          "row_json": {
           "if_index": 2,
           "name": "Gi0/2",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           902
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -272,10 +242,7 @@
          "row_json": {
           "if_index": 3,
           "name": "Gi0/3",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           903
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -285,10 +252,7 @@
          "row_json": {
           "if_index": 4,
           "name": "Gi0/4",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           904
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         }
        ]
@@ -352,10 +316,7 @@
          "row_json": {
           "if_index": 9,
           "name": "Gi0/9",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           909
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         }
        ]
@@ -396,10 +357,7 @@
          "row_json": {
           "if_index": 1,
           "name": "Gi0/1",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           901
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -409,10 +367,7 @@
          "row_json": {
           "if_index": 2,
           "name": "Gi0/2",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           902
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -422,10 +377,7 @@
          "row_json": {
           "if_index": 3,
           "name": "Gi0/3",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           903
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -435,10 +387,7 @@
          "row_json": {
           "if_index": 4,
           "name": "Gi0/4",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           904
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         }
        ]
@@ -467,10 +416,7 @@
          "row_json": {
           "if_index": 1,
           "name": "Gi0/1",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           901
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -480,10 +426,7 @@
          "row_json": {
           "if_index": 2,
           "name": "Gi0/2",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           902
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -493,10 +436,7 @@
          "row_json": {
           "if_index": 3,
           "name": "Gi0/3",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           903
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         },
         {
@@ -506,10 +446,7 @@
          "row_json": {
           "if_index": 4,
           "name": "Gi0/4",
-          "loc_chassis": "a0:00:00:00:00:01",
-          "itemids": [
-           904
-          ]
+          "loc_chassis": "a0:00:00:00:00:01"
          }
         }
        ]
