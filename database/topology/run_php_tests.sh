@@ -458,6 +458,7 @@ else
 	page_test "page: a rule that is not supported (Last run, Snapshots, the filter, the error escaped)" /tmp/topo_t_not_supported.log python3 "$here/ui_check_040/not_supported_check.py"
 	page_test "page: the Snapshots view (three items of the switch, the list, the filters; nothing of it in Last run)" /tmp/topo_t_snapshots_view.log python3 "$here/ui_check_040/snapshots_view_check.py"
 	page_test "page: the filter row of the Snapshots view (fields, Apply, kept filter, link, Reset, width 1460 and 1432; C-255 C-256 C-257 C-283)" /tmp/topo_t_snapshots_filter.log python3 "$here/ui_check_040/snapshots_filter_check.py"
+	page_test "page: Topology observations of a host (columns and filter without the type; task 221)" /tmp/topo_t_topology_observation.log python3 "$here/ui_check_040/topology_observation_check.py"
 	page_test "page: the discovery rule link of a Snapshots row opens the rule" /tmp/topo_t_rule_link.log python3 "$here/ui_check_040/rule_link_check.py"
 	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)

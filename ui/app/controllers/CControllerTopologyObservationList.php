@@ -29,7 +29,6 @@ class CControllerTopologyObservationList extends CController {
 		$ret = $this->validateInput([
 			'hostid' =>			'required|db hosts.hostid',
 			'filter_name' =>	'string',
-			'filter_kind' =>	'in -1,'.implode(',', [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_DEVICE]),
 			'filter_status' =>	'in -1,0,1',
 			'filter_disabled' =>	'in -1,0,1'
 		]);
@@ -59,7 +58,6 @@ class CControllerTopologyObservationList extends CController {
 	protected function doAction(): void {
 		$filter = [
 			'name' => trim($this->getInput('filter_name', '')),
-			'kind' => (int) $this->getInput('filter_kind', -1),
 			'status' => (int) $this->getInput('filter_status', -1),
 			'disabled' => (int) $this->getInput('filter_disabled', -1)
 		];
@@ -73,10 +71,6 @@ class CControllerTopologyObservationList extends CController {
 
 		if ($filter['name'] !== '') {
 			$options['search'] = $filter['name'];
-		}
-
-		if ($filter['kind'] >= 0) {
-			$options['kinds'] = [$filter['kind']];
 		}
 
 		if ($filter['status'] >= 0) {

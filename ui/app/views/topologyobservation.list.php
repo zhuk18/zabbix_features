@@ -31,9 +31,6 @@ $filter_form = (new CFilter())
 	->addFilterTab(_('Filter'), [
 		(new CFormGrid())
 			->addItem([new CLabel(_('Name'), 'filter_name'), new CFormField((new CTextBox('filter_name', $filter['name']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))])
-			->addItem([new CLabel(_('Kind'), 'filter_kind'), new CFormField((new CSelect('filter_kind'))->setId('filter_kind')->setValue($filter['kind'])->addOptions(CSelect::createOptionsFromArray([
-				-1 => _('all'), ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbors'), ZBX_TOPOLOGY_TYPE_PORTS => _('Ports'), ZBX_TOPOLOGY_TYPE_DEVICE => _('Device')
-			])))])
 			->addItem([new CLabel(_('Status'), 'filter_status'), new CFormField((new CSelect('filter_status'))->setId('filter_status')->setValue($filter['status'])->addOptions(CSelect::createOptionsFromArray([
 				-1 => _('all'), CTopologyObservationRow::STATUS_CURRENT => _('Current'), CTopologyObservationRow::STATUS_LOST => _('Lost')
 			])))])
@@ -50,7 +47,7 @@ $form = (new CForm())
 
 $table = (new CTableInfo())->setHeader([
 	(new CColHeader((new CCheckBox('all_rows'))->onClick("checkAll('topology_observations', 'all_rows', 'rowids');")))->addClass(ZBX_STYLE_CELL_WIDTH),
-	_('Name'), _('Kind'), _('Discovery rule'), _('Status'), _('Last seen'), _('Result'), _('State')
+	_('Name'), _('Discovery rule'), _('Status'), _('Last seen'), _('Result'), _('State')
 ]);
 
 $outcomes = ['applied' => _('Applied'), 'device_only' => _('Device only'), 'shadowed' => _('Shadowed'), 'conflict' => _('Conflict'), 'ambiguous' => _('Ambiguous'),
@@ -98,7 +95,6 @@ foreach ($data['observations'] as $o) {
 	$table->addRow([
 		new CCheckBox('rowids['.$o['topo_lld_rowid'].']', $o['topo_lld_rowid']),
 		$o['name'],
-		CTopologyType::getLabel((int) $o['kind']),
 		$data['rules'][$o['itemid']]['name'] ?? $o['itemid'],
 		$status,
 		$o['last_seen'] > 0 ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $o['last_seen']) : '',
