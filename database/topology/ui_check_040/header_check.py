@@ -130,21 +130,31 @@ check(js("document.body.innerText.includes('Port: ')"), 'the item "Neighbor repo
 chrome.close()
 
 print('=== the executor does not run: a warning box in both views ===')
-saved = sql('select requested_at, requested_by from topo_run where id = 1').split('\t')
+saved_stop = sql('select automatic_runs_stopped from topo_run where id = 1')
+
+
+def waiting(open_page):
+    """The page opened while a request waits and the executor was not seen for 10 minutes. The request is a `timer` one with the automatic runs stopped: no server takes it. A running server writes
+    executor_seen_at every 10 s, so the state is seeded again right before each load, and a load that it got in between is done again."""
+    for attempt in range(4):
+        sql("update topo_run set automatic_runs_stopped = 1, requested_at = unix_timestamp() - 600, requested_by = '', requested_reason = 'timer', executor_seen_at = unix_timestamp() - 600 where id = 1")
+        chrome, ws, js = open_page()
+        state = js(HEADER)
+        text = js("(document.getElementById('topology-executor-missing') || {}).textContent")
+        chrome.close()
+        if state['box_visible']:
+            break
+    return state, text
+
+
 try:
-    # a user request waits and the executor was not seen for 2 minutes (2.146, 2.147): the warning box
-    sql("update topo_run set requested_at = unix_timestamp() - 600, requested_by = 'header_check', requested_reason = 'user', executor_seen_at = unix_timestamp() - 600 where id = 1")
-    chrome, ws, js = graph()
-    g = js(HEADER)
-    text = js("(document.getElementById('topology-executor-missing') || {}).textContent")
-    chrome.close()
-    chrome, ws, js = lastrun()
-    l = js(HEADER)
-    chrome.close()
+    # a request waits and the executor was not seen for 2 minutes (2.146, 2.147): the warning box
+    g, text = waiting(graph)
+    l = waiting(lastrun)[0]
     check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check the process that executes the runs.', 'a request waits and the executor was not seen for 2 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
     check(not any('does not run' in i['text'] for i in g['items'] + l['items']), 'the warning is not part of the header text', [g['items'], l['items']])
 finally:
-    sql("update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1")
+    sql("update topo_run set automatic_runs_stopped = %d, requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1" % int(saved_stop))
 
 print('=== the controls of the graph area (task 117 section 2) ===')
 chrome, ws, js = graph()

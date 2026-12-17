@@ -113,10 +113,10 @@ try:
         'own': (2, json.dumps([{'{#LOC_PORT_NUM}': '1', '{#SOURCE}': 'lldp'}, {'{#LOC_PORT_NUM}': '2', '{#SOURCE}': 'lldp'}], separators=(',', ':')), None)
     }
     for name, (topology_type, value, lld_filter) in rules.items():
-        params = {'hostid': host_id, 'name': 'Reason ' + name, 'key_': 'reason.' + name, 'type': 2, 'topology_type': topology_type}
+        params = {'hostid': host_id, 'name': 'Reason ' + name, 'key_': 'reason.' + name, 'type': 2}
         if lld_filter:
             params['filter'] = lld_filter
-        api('discoveryrule.create', params)
+        api('topologyprototype.create', [{'itemid': api('discoveryrule.create', params)['itemids'][0], 'kind': topology_type}])
     # task 176: the configuration cache must have the new rules before the values are sent; a run right after another one made the host of the same name again, and before the next sync
     # zabbix_sender answered "processed: 1" for the items of the deleted host, so the new rules got no value
     root = os.path.join(HERE, '..', '..', '..')

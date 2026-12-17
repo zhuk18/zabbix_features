@@ -584,12 +584,19 @@ class CTopologyRulePrototype extends CApiService {
 	}
 
 	/**
-	 * The strings of the kind in export/import, by the topology type value.
+	 * The strings of the kind that the export writes, by the topology type value: every stored value, the reserved kinds too (a
+	 * prototype that the DB upgrade made of such a rule), so that a stored value never makes the export fail (LLD spec §2.5). The
+	 * import must not use this list: see getKindImportStrings().
 	 */
 	public static function getKindExportStrings(): array {
-		$strings = CTopologyType::getExportAllStrings();
+		return array_diff_key(CTopologyType::getExportAllStrings(), [ZBX_TOPOLOGY_TYPE_NONE => null]);
+	}
 
-		return array_intersect_key($strings, array_flip(self::getKinds()));
+	/**
+	 * The strings of the kind that the import accepts: the reserved kinds are refused as an unknown value.
+	 */
+	public static function getKindImportStrings(): array {
+		return array_intersect_key(self::getKindExportStrings(), array_flip(self::getKinds()));
 	}
 
 	/**

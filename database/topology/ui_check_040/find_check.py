@@ -33,7 +33,7 @@ def check(condition, text, detail=None):
 
 
 def db(statement):
-    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip()
+    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def attrs_json(**values):
@@ -45,7 +45,9 @@ def make_data():
     device = out.split('\n')[-1]
     db("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (%s, 'chassis:mac:%s', 'chassis', 0, 0)" % (device, CHASSIS))
     # the observation of a neighbor row that reports another address for the Device (the observation needs an item: any one)
-    db("INSERT INTO topo_observations (itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) SELECT MIN(itemid), 'FIND-CHECK', 'find-check', '%s', 'linked', %s, 0, 0 FROM items"
+    # an observation belongs to a row of a rule (task 214): an own row, the observation goes with it
+    db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, row_json) SELECT 9000000000100, MIN(itemid), 'find-check', '{}' FROM items")
+    db("INSERT INTO topo_observations (row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) SELECT 9000000000100, MIN(itemid), 'FIND-CHECK', 'find-check', '%s', 'linked', %s, 0, 0 FROM items"
        % (attrs_json(rem_mgmt_ip=REPORTED_IP, rem_sysname=NAME), device))
     db("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES ('port', %s, '%s', 0, 0)" % (device, attrs_json(if_index=1, name='ge-0/0/9', mac=PORT_MAC, pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000')))
     db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0)" % attrs_json(sysname=MARKUP))
@@ -57,7 +59,7 @@ def make_data():
 
 
 def remove_data():
-    db("DELETE FROM topo_observations WHERE local_port_ref = 'FIND-CHECK' AND remote_key = 'find-check'")
+    db("DELETE FROM topo_lld_row WHERE topo_lld_rowid = 9000000000100")
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     db("DELETE FROM topo_identity_keys WHERE device_id IN (SELECT id FROM topo_nodes WHERE type = 'device' AND (attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%'))")
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value

@@ -24,15 +24,17 @@ def check(condition, text, detail=None):
 
 
 def db(statement):
-    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip()
+    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True, check=True).stdout.strip()
 
 
-itemid = db("SELECT o.itemid FROM topo_observations o JOIN items i ON i.itemid = o.itemid JOIN topo_lld_snapshot s ON s.itemid = i.itemid AND s.topology_type = i.topology_type WHERE i.topology_type = 2 AND i.status = 0 LIMIT 1")
+itemid = db("SELECT o.itemid FROM topo_observations o JOIN items i ON i.itemid = o.itemid JOIN topology_prototype tp ON tp.itemid = i.itemid JOIN topo_lld_snapshot s ON s.itemid = i.itemid AND s.topology_type = tp.kind WHERE tp.kind = 2 AND i.status = 0 LIMIT 1")
 chrome = None
 try:
     check(itemid != '', 'a NEIGHBORS rule with observations exists (R1)', itemid)
     for number, reason in enumerate(REASONS, 1):
-        db("INSERT INTO topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, far_port_reason, first_seen, last_seen) VALUES (%s, 'name:Gi9/%d', NULL, 'unresolved-check-%d', '{\"rem_sysname\":\"UNRESOLVED-CHECK-%d\"}', 'local_port_unresolved', '%s', 1, 2)" % (itemid, number, number, number, reason))
+        # an observation belongs to a row of the rule (task 214): own rows, the observations go with them
+        db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, row_json) VALUES (%d, %s, 'unresolved-check-%d', '{}')" % (9000000000000 + number, itemid, number))
+        db("INSERT INTO topo_observations (itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, far_port_reason, first_seen, last_seen) VALUES (%s, %d, 'name:Gi9/%d', NULL, 'unresolved-check-%d', '{\"rem_sysname\":\"UNRESOLVED-CHECK-%d\"}', 'local_port_unresolved', '%s', 1, 2)" % (itemid, 9000000000000 + number, number, number, number, reason))
     chrome, ws, js = P.open_page(cookie, 'unres', 9850, action='topology.view&view=lastrun&filter_set=1&filter_outcomes[]=local_port_unresolved',
                                  ready="document.readyState === 'complete' && !!document.getElementById('topology-lastrun-list')")
     rows = js("""Array.from(document.querySelectorAll('#topology-lastrun-list tbody tr')).map(r => Array.from(r.children).map(c => c.textContent.trim()))""")
@@ -50,7 +52,7 @@ try:
     link = js("""(() => { const a = Array.from(document.querySelectorAll('a')).find(e => /filter_outcomes/.test(decodeURIComponent(e.getAttribute('href') || '')) && /local_port_unresolved/.test(decodeURIComponent(e.getAttribute('href') || ''))); return a ? a.textContent.trim() : null; })()""")
     check(link is not None, 'the summary has the count of local_port_unresolved as a link that sets the filter', link)
 finally:
-    db("DELETE FROM topo_observations WHERE remote_key LIKE 'unresolved-check-%'")
+    db("DELETE FROM topo_lld_row WHERE raw_key LIKE 'unresolved-check-%'")
     if chrome is not None:
         try:
             js("location.href = 'zabbix.php?action=topology.view&view=lastrun&filter_rst=1'")

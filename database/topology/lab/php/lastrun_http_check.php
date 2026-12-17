@@ -1,5 +1,5 @@
 <?php
-// D109 (task 215): a frozen tool of the PHP-run era. It starts `ingest.php --if-requested`, the PHP run; frozen. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
+// task 221 (D118 item 7): the run that the page requests is made by the server (the C run; D109), the check waits for it. Before, it started the frozen PHP run, which raced the server for the request.
 
 declare(strict_types=1);
 
@@ -78,13 +78,13 @@ check(preg_match('/"_csrf_token"\]?:\s*"([0-9a-f]+)"/', $page, $m) === 1, 'the p
 $before = $admin->json('topology.ingest.status')['run_id'] ?? null;
 $started = json_decode($admin->request('zabbix.php?action=topology.ingest.run', null, json_encode(['_csrf_token' => $m[1] ?? ''])), true);
 check(($started['status'] ?? null) === 'requested', 'POST topology.ingest.run records a request (task 087: the CLI executes the run)', $started);
-// the scheduled job: `ingest.php --if-requested` (the CLI starts the run; the web server does not)
-$cli = proc_open([PHP_BINARY, dirname(__DIR__, 2).'/discovery/ingest.php', '--pdo-dsn', (string) (getenv('TOPOLOGY_PDO_DSN') ?: 'mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=zabbix'),
-	'--pdo-user', (string) (getenv('TOPOLOGY_PDO_USER') ?: 'zabbix'), '--if-requested'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $cli_pipes);
-stream_get_contents($cli_pipes[1]);
-stream_get_contents($cli_pipes[2]);
-proc_close($cli);
-$status = $admin->json('topology.ingest.status');
+// the server takes the request: wait for the run of this user that has ended (a run of another reason may come first: a user's request waits for it)
+$end = time() + 180;
+do {
+	usleep(200000);
+	$status = $admin->json('topology.ingest.status');
+}
+while (time() < $end && !(($status['run_id'] ?? $before) !== $before && ($status['started_by'] ?? null) === $user && !in_array($status['status'] ?? '', ['requested', 'running'], true)));
 check(($status['started_by'] ?? null) === $user, 'started_by is the user name of the page ('.$user.')', $status['started_by'] ?? null);
 check(in_array($status['result'] ?? null, ['done', 'done_with_warnings'], true) && is_array($status['summary']['attention'] ?? null), 'the status has the result and the list "Needs attention"', $status['result'] ?? null);
 

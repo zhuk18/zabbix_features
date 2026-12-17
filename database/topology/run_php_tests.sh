@@ -194,6 +194,7 @@ page_test() {
 		echo "infra $name   (attempt $attempt, exit $rc; see $log)"
 		[ $attempt = 1 ] && cp "$log" "$log.attempt1"
 	done
+	restore_legend   # a check may open or close the legend (it is kept for the user): the next one finds it as it was, an open legend covers nodes and lines from the real mouse (task 221)
 	if page_infra $rc "$log"; then
 		record "$name" INFRA $(( $(date +%s) - s )) "$log"
 	else
@@ -424,7 +425,7 @@ else
 		page_test "page: the four confirmation dialogs (Delete link, a manual link, Delete Device, Remove association; task 189 part 3)" /tmp/topo_t_confirm.log python3 "$here/ui_check_040/confirm_check.py"
 		# task 197 level 2: the frontend export and import of a template with a stored rule of type 3 (needs ZBX_TOKEN too; own data, removed at the end)
 		page_test "page: topology prototypes (tab, one button, the modal form, add, edit, delete; template and host; task 221)" /tmp/topo_t_topology_prototype.log python3 "$here/ui_check_040/topology_prototype_check.py"
-		page_test "page: export and import of a template with a stored type 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
+		page_test "page: export and import of a template with a stored prototype of kind 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"

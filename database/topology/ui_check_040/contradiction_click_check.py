@@ -44,8 +44,39 @@ def http(action, body=None):
     return json.loads(urllib.request.urlopen(urllib.request.Request(P.BASE + 'zabbix.php?action=' + action, body, headers)).read().decode())
 
 
+def run_row():
+    return sql('select requested_at, status, run_id, owner, executor_seen_at from topo_run where id = 1')[0]
+
+
+def wait_row(condition, what, seconds=180):
+    end = time.time() + seconds
+    while True:
+        row = run_row()
+        if condition(row):
+            return row
+        if time.time() > end:
+            raise RuntimeError('not reached: ' + what + ' ' + repr(row))
+        time.sleep(0.2)
+
+
+def stop_automatic():
+    """The end of a user's run clears the stop of the automatic runs: set again after each run of the check."""
+    sql('update topo_run set automatic_runs_stopped = 1 where id = 1')
+
+
 def ingest():
-    subprocess.run(['php', INGEST, '--pdo-dsn', DSN, '--pdo-user', 'zabbix'], capture_output=True, text=True, timeout=300)
+    """A run as the page asks for it, made by the server (the C run): asks, then waits for the state of the run row (no sleep of a fixed length)."""
+    before = wait_row(lambda r: r[1] != 'running', 'no run is running')[2]
+    check(http('topology.ingest.run', {}).get('status') in ('requested', 'running'), 'a run is requested')
+    row = wait_row(lambda r: r[0] == '0' and r[1] != 'running' and r[2] != before and r[3] == '', 'the server ran the request')
+    check(row[1] == 'done', 'the run is done', row)
+    stop_automatic()
+
+
+def hold_after_poll():
+    """Right after the manager's poll (it writes executor_seen_at): the next one is 10 s away, time to click and to take the lock of the run."""
+    seen = run_row()[4]
+    wait_row(lambda r: r[4] != seen and r[1] != 'running', 'the server polls', 60)
 
 
 def entry(edge_id):
@@ -113,7 +144,9 @@ def panel_button(ws, js, kind):
 
 manual = 0
 l_id = 0
+saved_stop = sql('select automatic_runs_stopped from topo_run where id = 1')[0][0]
 try:
+    stop_automatic()
     row = sql("select e.id, e.src_id from topo_edges e where e.type = 'physical_link' and " + tj.text('e.attrs', '$.discovered_via') + " <> 'manual' and " + tj.missing('e.attrs', '$.superseded_at') + " order by e.id limit 1")
     # the free port is on a Device that is neither end of L: the line of M is then long enough for its badge to lie clear of the node shapes (a badge at the middle of a short line lies under a node and cannot be clicked)
     free = sql("select p.id from topo_nodes p where p.type = 'port' and " + tj.is_false('p.attrs', '$.pseudo') + " and not exists (select 1 from topo_edges e where e.src_id = p.id or e.dst_id = p.id) "
@@ -170,9 +203,13 @@ try:
         c = counts(js)
         check(c['line'] >= 1 and c['hidden'] >= 1, 'after Revoke both badges are back', c)
         line_menu(ws, js)
+        # the request of Accept discovery must still wait while the page is checked: the check holds the lock of the run (as a run or an action does) from right after the click until the checks are done
+        hold_after_poll()
         panel_button(ws, js, 'accept')
         # task 158 (D42, model 2.145 §9.6): Accept discovery marks M as accepted and requests a run; nothing is deleted and nothing runs in the request. The page tells it and draws M as accepted.
         P.until(js, "window.__alerts && window.__alerts.length === 1", 'the page tells that a run is requested', 120)
+        sql("update topo_run set owner = 'contradiction_check', heartbeat = unix_timestamp() where id = 1 and owner = ''")
+        check(run_row()[3] == 'contradiction_check' and run_row()[0] != '0', 'the request waits (the check holds the lock of the run)', run_row())
         said = js('window.__alerts')[0]
         check('A run is requested' in said and 'replaced at the next run' in said, 'the message says that a run is requested and that M is replaced at the next run', said)
         P.idle(js)
@@ -194,6 +231,7 @@ try:
     req = sql("select requested_at from topo_run order by id desc limit 1")
     check(bool(req) and int(req[0][0] or 0) > 0, 'Accept discovery requested a run', req)
     print('=== the run: M is deleted at its start, L is active again with its old id ===')
+    sql("update topo_run set owner = '' where id = 1 and owner = 'contradiction_check'")
     ingest()
     gone = sql("select count(*) from topo_edges where id = %d" % manual)[0][0] == '0'
     check(gone, 'the run deleted M')
@@ -203,6 +241,8 @@ try:
     check(bool(req) and int(req[0][0] or 0) == 0, 'the run took the request', req)
     manual = 0
 finally:
+    sql("update topo_run set owner = '' where id = 1 and owner = 'contradiction_check'")
+    sql('update topo_run set automatic_runs_stopped = %d where id = 1' % int(saved_stop))
     if manual and sql("select count(*) from topo_edges where id = %d" % manual)[0][0] != '0':
         http('topology.link.remove', {'id': str(manual)})
 print('FAILED: %d' % failed if failed else 'OK: all checks passed')

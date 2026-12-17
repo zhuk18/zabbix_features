@@ -30,7 +30,7 @@ def db(statement):
 
 
 original = db("select hex(summary) from topo_run where id = 1")
-rule = db("select i.itemid, h.hostid, h.host, i.name from items i join hosts h on h.hostid = i.hostid where i.topology_type = 2 and h.host like 'SW1%' order by i.itemid limit 1").split('\t')
+rule = db("select i.itemid, h.hostid, h.host, i.name from items i join hosts h on h.hostid = i.hostid join topology_prototype tp on tp.itemid = i.itemid where tp.kind = 2 and h.host like 'SW1%' order by i.itemid limit 1").split('\t')
 chrome = None
 try:
     check(original != '' and len(rule) == 4, 'R1 has a last run and a NEIGHBORS rule', [bool(original), rule])

@@ -1429,7 +1429,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 							]],
 							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
 								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
-									'kind' =>					['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getKindExportStrings()],
+									'kind' =>					['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getKindImportStrings(), 'export_in' => CTopologyRulePrototype::getKindExportStrings()],
 									'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
 									'source_macro' =>			['type' => XML_STRING, 'default' => ''],
 									'name_template' =>			['type' => XML_STRING, 'default' => ''],
@@ -2728,7 +2728,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
 								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
 									'uuid' =>					['type' => XML_STRING, 'flags' => CImportDataNormalizer::LOWERCASE],
-									'kind' =>					['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getKindExportStrings()],
+									'kind' =>					['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getKindImportStrings(), 'export_in' => CTopologyRulePrototype::getKindExportStrings()],
 									'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
 									'source_macro' =>			['type' => XML_STRING, 'default' => ''],
 									'name_template' =>			['type' => XML_STRING, 'default' => ''],

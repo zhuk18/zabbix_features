@@ -28,7 +28,7 @@ def sql(statement):
     return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip()
 
 
-row = sql("SELECT i.itemid, i.name, h.name, h.hostid FROM items i JOIN hosts h ON h.hostid = i.hostid WHERE h.host LIKE 'SW14%' AND i.flags IN (1, 4) AND i.topology_type <> 0 AND i.status = 0 ORDER BY i.itemid LIMIT 1").split('\t')
+row = sql("SELECT i.itemid, i.name, h.name, h.hostid FROM items i JOIN hosts h ON h.hostid = i.hostid JOIN topology_prototype tp ON tp.itemid = i.itemid WHERE h.host LIKE 'SW14%' AND i.flags IN (1, 4) AND i.status = 0 ORDER BY i.itemid LIMIT 1").split('\t')
 itemid, rule, host, hostid = row
 old = (sql("SELECT state, error FROM item_rtdata WHERE itemid = %s" % itemid) + '\t').split('\t')[:2]
 check(old[0] == '0' and len(old) == 2, 'the rule %s of %s is supported now (state 0)' % (rule, host), old)
