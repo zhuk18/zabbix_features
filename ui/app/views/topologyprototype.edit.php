@@ -45,9 +45,10 @@ $grid = (new CFormGrid())->addItem([new CLabel(_('Discovery rule')), new CFormFi
 
 if ($new) {
 	$grid->addItem([
-		new CLabel(_('Type'), 'label-kind'),
+		(new CLabel(_('Type'), 'label-kind'))->setAsteriskMark(),
 		new CFormField((new CSelect('kind'))
 			->setId('kind')
+			->setAriaRequired()
 			->setFocusableElementId('label-kind')
 			->setValue($p['kind'])
 			->addOptions(CSelect::createOptionsFromArray($names))
@@ -59,7 +60,7 @@ else {
 }
 
 // a row of one type is shown, and its input sent, only while that type is chosen
-$add = static function (CFormGrid $grid, array $kinds, CTag $label, CTag $input) use ($p): void {
+$add = static function (array &$rows, array $kinds, CTag $label, CTag $input) use ($p): void {
 	$shown = in_array((int) $p['kind'], $kinds);
 	$field = new CFormField($input);
 
@@ -72,14 +73,19 @@ $add = static function (CFormGrid $grid, array $kinds, CTag $label, CTag $input)
 		}
 	}
 
-	$grid->addItem([$label, $field]);
+	$rows[] = [$label, $field];
 };
+
+// the macros that the row contract requires of the chosen type come first, right after the type, the other inputs below them; the rows of every type are in the window, so a change of the type shows
+// its own rows in both places
+$required = [];
+$other = [];
 
 $neighbors = [ZBX_TOPOLOGY_TYPE_NEIGHBORS];
 $is_neighbor = $p['kind'] == ZBX_TOPOLOGY_TYPE_NEIGHBORS;
 
 if ($new || $is_neighbor) {
-	$add($grid, $neighbors, new CLabel(_('Source'), 'label-source'),
+	$add($other, $neighbors, new CLabel(_('Source'), 'label-source'),
 		(new CSelect('source'))
 			->setId('source')
 			->setFocusableElementId('label-source')
@@ -91,7 +97,7 @@ if ($new || $is_neighbor) {
 				CTopologyRulePrototype::SOURCE_MACRO => _('From a macro')
 			]))
 	);
-	$add($grid, $neighbors, new CLabel(_('Source macro'), 'source_macro'),
+	$add($other, $neighbors, new CLabel(_('Source macro'), 'source_macro'),
 		(new CTextBox('source_macro', $p['source_macro']))
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', '{#SOURCE}')
@@ -104,23 +110,76 @@ foreach ($data['contract_fields'] as $kind => $macros) {
 		continue;
 	}
 
+	// the macros that the row contract requires of the type are marked, as the hint of the former "Topology type" field named them; the save checks none of them: an empty field takes the macro of
+	// the same name, the rows are checked when they arrive
+	$contract = CTopologyType::getContract((int) $kind);
+
 	foreach ($macros as $macro) {
 		$id = 'field_'.$kind.'_'.md5($macro);
+		$label = new CLabel($macro, $id);
+		$input = (new CTextBox('field['.$macro.']', $kind == $p['kind'] ? ($data['values'][$macro] ?? '') : ''))
+			->setId($id)
+			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+			->setAttribute('placeholder', $macro)
+			->setAttribute('maxlength', 2048)
+			->setEnabled(!$locked && $kind == $p['kind']);
+		$hint = null;
+		$is_required = false;
 
-		$add($grid, [(int) $kind], new CLabel($macro, $id),
-			(new CTextBox('field['.$macro.']', $kind == $p['kind'] ? ($data['values'][$macro] ?? '') : ''))
-				->setId($id)
-				->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-				->setAttribute('placeholder', $macro)
-				->setAttribute('maxlength', 2048)
-				->setEnabled(!$locked && $kind == $p['kind'])
-		);
+		if (in_array($macro, $contract['required'], true)) {
+			$label->setAsteriskMark();
+			$input->setAriaRequired();
+			$is_required = true;
+
+			if ($macro === '{#IFINDEX}' && $contract['snmpindex_fallback']) {
+				$hint = [$id, _s('(%1$s is accepted when %2$s is absent)', CTopologyType::SNMPINDEX_MACRO, $macro)];
+			}
+		}
+
+		foreach ($contract['one_of'] as $number => $group) {
+			if (in_array($macro, $group, true)) {
+				$group_id = 'group_'.$kind.'_'.$number;
+				$label->setAsteriskMark();
+				$input->setAriaRequired()->setAttribute('aria-describedby', $group_id);
+				$is_required = true;
+
+				if ($macro === end($group)) {
+					$hint = [$group_id, _s('At least one of these: %1$s', implode(', ', $group))];
+				}
+			}
+		}
+
+		if ($is_required) {
+			$rows = &$required;
+		}
+		else {
+			$rows = &$other;
+		}
+
+		$add($rows, [(int) $kind], $label, $input);
+
+		if ($hint !== null) {
+			$add($rows, [(int) $kind], (new CLabel(''))->addClass('js-hint'),
+				(new CDiv($hint[1]))
+					->setId($hint[0])
+					->addClass(ZBX_STYLE_GREY)
+					->addStyle('max-width: '.ZBX_TEXTAREA_STANDARD_WIDTH.'px; white-space: normal;')
+			);
+		}
+
+		unset($rows);
 	}
+}
+
+foreach (array_merge($required, $other) as $row) {
+	$grid->addItem($row);
 }
 
 $grid
 	->addItem([
-		new CLabel(_('Observation name'), 'name_template'),
+		new CLabel([_('Observation name'),
+			makeHelpIcon(_('Name of each observation row, shown in the list of topology observations of the host. Supports LLD macros. If empty, the default name of the type is used.'))
+		], 'name_template'),
 		new CFormField((new CTextBox('name_template', $p['name_template']))
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', _('Default of the type'))
@@ -129,7 +188,17 @@ $grid
 		)
 	])
 	->addItem([
-		new CLabel(_('Observation key'), 'key_template'),
+		new CLabel([_('Observation key'),
+			makeHelpIcon([
+				new CDiv(_('Tells Zabbix which observation from the previous value this row is. Rows with the same key are the same port or neighbor; a key that stops coming marks its row as lost. Use values that do not change between polls. Supports LLD macros. If empty, the default key is used:')),
+				// the defaults of every type, whatever type is chosen (lld_topology.c lld_topology_key_default())
+				new CDiv(_s('Port: %1$s', '{#IFINDEX}')),
+				new CDiv(_s('Neighbor, LLDP: %1$s', '{#LOC_PORT_NUM}/{#REM_CHASSIS_TYPE}/{#REM_CHASSIS}/{#REM_PORT}')),
+				new CDiv(_s('Neighbor, CDP: %1$s', '{#IFINDEX}/{#REM_SYSNAME}/{#REM_PORT}')),
+				new CDiv(_s('Device: %1$s', 'device')),
+				new CDiv(_('If the remote chassis (LLDP) or name (CDP) is missing, the default uses the management address, then the other identity.'))
+			])
+		], 'key_template'),
 		new CFormField((new CTextBox('key_template', $p['key_template']))
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', _('Default of the type'))

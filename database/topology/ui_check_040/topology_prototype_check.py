@@ -88,6 +88,67 @@ def shown(js):
     return js("Array.from(%s.querySelectorAll('.form-grid > label')).filter(l => l.offsetParent !== null).map(l => l.textContent.trim())" % FORM)
 
 
+def required(js):
+    """The required marks of the window: the labels with the asterisk and the inputs with aria-required, of the rows that are shown."""
+    return js("""(() => { const f = %s, shown = e => e.offsetParent !== null; return {
+        labels: Array.from(f.querySelectorAll('.form-grid > label.form-label-asterisk')).filter(shown).map(e => e.textContent.trim()),
+        inputs: Array.from(f.querySelectorAll('[aria-required="true"]')).filter(shown).map(e => e.getAttribute('name') || e.id),
+        hints: Array.from(f.querySelectorAll('.form-grid [id^="group_"], .form-grid [id^="field_"]:not(input)')).filter(shown).map(e => e.textContent.trim())}; })()""" % FORM)
+
+
+def marks(macros, hints, type_input=True):
+    """What required() gives for a type whose required or "one of" macros are `macros`."""
+    return {'labels': (['Type'] if type_input else []) + macros, 'inputs': (['kind'] if type_input else []) + ['field[%s]' % m for m in macros], 'hints': hints}
+
+
+LOCAL = ['{#IFINDEX}', '{#LOC_PORT_NUM}', '{#IFNAME}']
+REMOTE = ['{#REM_CHASSIS}', '{#REM_MGMT_IP}', '{#REM_MAN_ADDRS}', '{#REM_SYSNAME}']
+DEVICE = ['{#LOC_CHASSIS}', '{#LOC_CDP_DEVICE_ID}', '{#LOC_SYSNAME}']
+ONE_OF = 'At least one of these: %s'
+MARKS = {'neighbor': (LOCAL + REMOTE, [ONE_OF % ', '.join(LOCAL), ONE_OF % ', '.join(REMOTE)]), 'device': (DEVICE, [ONE_OF % ', '.join(DEVICE)]),
+         'port': (['{#IFINDEX}'], ['({#SNMPINDEX} is accepted when {#IFINDEX} is absent)'])}
+
+
+OTHER = {'neighbor': ['Source', 'Source macro', '{#LOC_PORT_ID}', '{#LOC_PORT_ID_TYPE}', '{#LOC_PORT_DESC}', '{#REM_CHASSIS_TYPE}', '{#REM_PORT}', '{#REM_PORT_TYPE}', '{#REM_PORT_DESC}',
+                      '{#REM_SYS_CAP}', '{#LOC_CHASSIS}', '{#LOC_CHASSIS_TYPE}', '{#SOURCE}'],
+         'device': ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}'],
+         'port': ['{#IFNAME}', '{#IFDESCR}', '{#IFALIAS}', '{#IFTYPE}', '{#IFMAC}', '{#IFADMINSTATUS}', '{#IFOPERSTATUS}', '{#IFSPEED}', '{#LOC_CHASSIS}', '{#LOC_CHASSIS_TYPE}']}
+TAIL = ['Observation name', 'Observation key', 'Discover']
+
+
+def hint(ws, js, label, name):
+    """A real click on the help icon that is shown in the label: the text of the opened hint; a screenshot; the hint is closed again."""
+    pos = js("""(() => { const l = Array.from(%s.querySelectorAll('.form-grid > label')).find(l => l.textContent.trim() === %s);
+        const b = Array.from(l.querySelectorAll('button')).filter(b => b.offsetParent !== null); if (b.length !== 1) { return null; }
+        b[0].scrollIntoView({block: 'center'}); const r = b[0].getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()""" % (FORM, json.dumps(label)))
+    if pos is None:
+        return None
+    for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
+        ws.call('Input.dispatchMouseEvent', type=kind, x=pos['x'], y=pos['y'], button='left', clickCount=1)
+    wait(js, "document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak')", 'the hint of ' + label)
+    text = js("document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak').textContent.trim()")
+    shot(ws, js, name)
+    js("document.querySelector('.btn-overlay-close, .overlay-close-btn') && Array.from(document.querySelectorAll('.overlay-dialogue.wordbreak .btn-overlay-close, .overlay-dialogue.wordbreak .overlay-close-btn')).forEach(b => b.click())")
+    wait(js, "!document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak')", 'the hint is closed')
+    return text
+
+
+KEY_HELP = ('Tells Zabbix which observation from the previous value this row is. Rows with the same key are the same port or neighbor; a key that stops coming marks its row as lost. '
+            'Use values that do not change between polls. Supports LLD macros. If empty, the default key is used:'
+            'Port: {#IFINDEX}'
+            'Neighbor, LLDP: {#LOC_PORT_NUM}/{#REM_CHASSIS_TYPE}/{#REM_CHASSIS}/{#REM_PORT}'
+            'Neighbor, CDP: {#IFINDEX}/{#REM_SYSNAME}/{#REM_PORT}'
+            'Device: device'
+            'If the remote chassis (LLDP) or name (CDP) is missing, the default uses the management address, then the other identity.')
+
+
+def hints(context, ws, js):
+    text = hint(ws, js, 'Observation name', context + '_hint_name')
+    check(text is not None and text.startswith('Name of each observation row') and text.endswith('the default name of the type is used.'), '%s: the help of the observation name' % context, text)
+    text = hint(ws, js, 'Observation key', context + '_hint_key')
+    check(text == KEY_HELP, '%s: the help of the observation key, with the defaults of every type' % context, text)      # the lines are blocks: textContent has no break between them
+
+
 def run(context, hostid, ruleid, cookie):
     action = 'topologyprototype.list&context=%s&parent_discoveryid=%s' % (context, ruleid)
     chrome, ws, js = P.open_page(cookie, 'tproto', 9300, action=action, ready=READY)
@@ -100,12 +161,20 @@ def run(context, hostid, ruleid, cookie):
     click(js, '#js-create')
     wait(js, FORM, 'the window of a new prototype')
     check('Source' in shown(js) and '{#REM_PORT}' in shown(js), '%s: a new form has the type to choose and the mapping of Neighbor' % context, shown(js))
+    for kind, name in (('2', 'neighbor'), ('5', 'device'), ('1', 'port')):
+        js("(() => { const s = %s.querySelector('z-select[name=kind]'); s.value = '%s'; s.dispatchEvent(new Event('change')); })()" % (FORM, kind))
+        got = required(js)
+        check(got == marks(*MARKS[name]), '%s, %s: the type and the macros the row contract requires are marked (label asterisk, aria-required), with the hint of each group' % (context, name), got)
+        got = [label for label in shown(js) if label]      # the row of a hint has an empty label
+        check(got == ['Discovery rule', 'Type'] + MARKS[name][0] + OTHER[name] + TAIL, '%s, %s: the required macros right after Type, the rest below in its order, no headers' % (context, name), got)
+        check(js("%s.querySelector('fieldset, legend') === null" % FORM), '%s, %s: no section header' % (context, name))
+        shot(ws, js, '%s_form_create_%s' % (context, name))
+    hints(context, ws, js)
     js("(() => { const s = %s.querySelector('z-select[name=kind]'); s.value = '5'; s.dispatchEvent(new Event('change')); })()" % FORM)
     labels = shown(js)
     check('Source' not in labels and '{#REM_PORT}' not in labels and '{#LOC_CHASSIS}' in labels, '%s: the type Device changes the mapping and hides the source' % context, labels)
     js("(() => { const s = %s.querySelector('z-select[name=kind]'); s.value = '1'; s.dispatchEvent(new Event('change')); })()" % FORM)
     check('{#IFNAME}' in shown(js), '%s: the type Port has its mapping' % context, shown(js))
-    shot(ws, js, context + '_form_create')
     js("%s.querySelector('[name=name_template]').value = 'port {#IFNAME}'" % FORM)
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list with the new prototype')
     got = stored(ruleid)
@@ -118,6 +187,8 @@ def run(context, hostid, ruleid, cookie):
     click(js, 'form[name=topology_prototype] tbody a')
     wait(js, FORM, 'the window of the prototype from its name')
     check(js("%s.querySelector('z-select[name=kind]') === null && %s.textContent.includes('Port')" % (FORM, FORM)), '%s: the type is read-only after the save' % context)
+    got = required(js)
+    check(got == marks(*MARKS['port'], type_input=False), '%s: the edit form marks the macro of Port; the type is text, not marked' % context, got)
     shot(ws, js, context + '_form_edit')
     js("%s.querySelector('[name=name_template]').value = ''; %s.querySelector('[name=\"field[{#IFNAME}]\"]').value = '{#X}'" % (FORM, FORM))
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Update')
