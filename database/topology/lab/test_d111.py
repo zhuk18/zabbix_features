@@ -326,6 +326,41 @@ class HeaderLock(unittest.TestCase):
         self.assertNotEqual(self.state()['rows_hash'], '')
         self.assertEqual(self.state()['disabled'], 1)
 
+    def test_z_no_deadlock_with_a_change_of_the_prototype(self):
+        """task 221 part 5 (D118 item 8): a change of the mapping drops the header and the rows of the rule; it locks the header first too."""
+        self.disable(0)
+        prototype = api.call('topologyprototype.get', {'discoveryids': self.itemid, 'output': ['topology_prototypeid']})[0]['topology_prototypeid']
+        a = db.connect(settings)
+        a.autocommit = False
+        errors = []
+
+        def b_change():
+            try:
+                api.call('topologyprototype.update', [{'topology_prototypeid': prototype, 'fields': [{'name': '{#REM_PORT}', 'value': '{#REM_PORT}'}]}])
+            except Exception as exc:
+                errors.append('B: %s' % exc)
+
+        try:
+            execute_a = a.cursor()
+            execute_a.execute('SELECT itemid FROM topo_lld_snapshot WHERE itemid = %s FOR UPDATE', (self.itemid,))
+            execute_a.fetchall()
+            b = threading.Thread(target=b_change)
+            b.start()
+            time.sleep(3)
+            self.assertTrue(b.is_alive(), 'B did not wait for the header: %s' % errors)
+            try:
+                execute_a.execute('UPDATE topo_lld_row SET disabled = disabled WHERE topo_lld_rowid = %s', (self.rowid,))
+                a.commit()
+            except Exception as exc:
+                errors.append('A: %s' % exc)
+                a.rollback()
+            b.join(60)
+        finally:
+            a.close()
+        self.assertEqual(errors, [])
+        self.conn.commit()
+        self.assertEqual(db.rows(self.conn, 'SELECT itemid FROM topo_lld_row WHERE itemid = %s UNION ALL SELECT itemid FROM topo_lld_snapshot WHERE itemid = %s', (self.itemid, self.itemid)), [])
+
 
 if __name__ == '__main__':
     unittest.main()

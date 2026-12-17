@@ -53,6 +53,9 @@ class CTopologyRows {
 	 */
 	public static function drop(array $itemids): void {
 		if ($itemids) {
+			// the headers first, in the order of itemid, as LLD and topologyobservationrow.update lock them (model §5.4 "Writers", D111 item 2, D118 item 8): a writer of a value of the rule and this
+			// change wait for each other and never deadlock
+			DBselect('SELECT s.itemid FROM topo_lld_snapshot s WHERE '.dbConditionId('s.itemid', $itemids).' ORDER BY s.itemid FOR UPDATE');
 			DB::delete('topo_lld_row', ['itemid' => $itemids]);
 			DB::delete('topo_lld_snapshot', ['itemid' => $itemids]);
 			// model 2.146 §6.1 (D44): a snapshot deleted by a change of the kind (§5.5 rule 6) asks for a run, with the reason `data`, as the server does when it writes one
