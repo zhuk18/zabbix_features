@@ -144,9 +144,9 @@ static const zbx_lld_topo_field_t	topo_device[] = {
 #define ZBX_LLD_TOPO_SNMPINDEX_MACRO	"{#SNMPINDEX}"
 
 /* the name of a section in the Info lines (LLD spec 2.34 section 3.5) */
-static const char	*lld_topology_section_name(int kind)
+static const char	*lld_topology_section_name(int section)
 {
-	switch (kind)
+	switch (section)
 	{
 		case ZBX_LLD_TOPO_TYPE_PORTS:
 			return "Port";
@@ -178,9 +178,9 @@ static int	lld_topology_section_by_value(const char *value)
 	return 0;
 }
 
-static const zbx_lld_topo_field_t	*lld_topology_contract(int kind)
+static const zbx_lld_topo_field_t	*lld_topology_contract(int section)
 {
-	switch (kind)
+	switch (section)
 	{
 		case ZBX_LLD_TOPO_TYPE_PORTS:
 			return topo_ports;
@@ -292,14 +292,14 @@ static char	*lld_topology_key_fit(char *key)
 	return zbx_dsprintf(NULL, "h:%s", hex);
 }
 
-/* The raw key of an observation per kind (reviews/observations-as-objects-2026-12-14.md section 10 item 1): LLDP the local port number, the remote chassis type and value, the remote */
+/* The raw key of an observation per section (reviews/observations-as-objects-2026-12-14.md section 10 item 1): LLDP the local port number, the remote chassis type and value, the remote */
 /* port; CDP the local if_index, the remote name, the remote port; where a row has no chassis the identity falls back to the address, then the name (the run's remote_key);        */
 /* Ports and LAG the if_index; learned MACs the if_index, the MAC and the VLAN; Device one constant. The values are those of the built row (after the mapping of the prototype). */
-static char	*lld_topology_key_default(int kind, const zbx_lld_topo_field_t *contract, char **values)
+static char	*lld_topology_key_default(int section, const zbx_lld_topo_field_t *contract, char **values)
 {
 	const char	*local, *ident, *port, *source, *ctype;
 
-	switch (kind)
+	switch (section)
 	{
 		case ZBX_LLD_TOPO_TYPE_PORTS:
 		case ZBX_LLD_TOPO_TYPE_LAG:
@@ -334,13 +334,13 @@ static char	*lld_topology_key_default(int kind, const zbx_lld_topo_field_t *cont
 			ZBX_NULL2EMPTY_STR(ident), port));
 }
 
-/* the default name of an observation per kind */
-static char	*lld_topology_name_default(int kind, const zbx_lld_topo_field_t *contract, char **values)
+/* the default name of an observation per section */
+static char	*lld_topology_name_default(int section, const zbx_lld_topo_field_t *contract, char **values)
 {
 	const char	*local, *ident;
 	char		*name;
 
-	switch (kind)
+	switch (section)
 	{
 		case ZBX_LLD_TOPO_TYPE_PORTS:
 			return zbx_dsprintf(NULL, "Port %s", ZBX_NULL2EMPTY_STR(lld_topology_first(contract, values, "name", "if_index", NULL, NULL)));
@@ -402,7 +402,7 @@ static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_
  *                                                                            *
  * Purpose: build one normalized snapshot row from an LLD entry               *
  *                                                                            *
- * Parameters: kind - [IN]                                           *
+ * Parameters: section - [IN]                                           *
  *             contract      - [IN] fields of the topology type               *
  *             entry    - [IN] LLD entry                                      *
  *             reasons  - [IN/OUT] per-reason counters of dropped rows        *
@@ -412,7 +412,7 @@ static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_
  *               FAIL    - row is invalid (reasons updated)                   *
  *                                                                            *
  ******************************************************************************/
-static int	lld_topology_row_build(int kind, const zbx_lld_topo_field_t *contract,
+static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contract,
 		const zbx_lld_entry_t *entry, const zbx_lld_topo_section_t *proto, int *reasons, zbx_lld_topo_row_t **row)
 {
 	char		*values[ZBX_LLD_TOPO_MAX_FIELDS] = {NULL};
@@ -425,7 +425,7 @@ static int	lld_topology_row_build(int kind, const zbx_lld_topo_field_t *contract
 		values[n] = lld_topology_macro_get(entry, proto, contract[n].macro);
 
 		if (NULL == values[n] && 0 == strcmp(contract[n].field, "if_index") &&
-				ZBX_LLD_TOPO_TYPE_PORTS == kind)
+				ZBX_LLD_TOPO_TYPE_PORTS == section)
 		{
 			values[n] = lld_topology_macro_get(entry, NULL, ZBX_LLD_TOPO_SNMPINDEX_MACRO);
 		}
@@ -487,11 +487,11 @@ static int	lld_topology_row_build(int kind, const zbx_lld_topo_field_t *contract
 		}
 
 		*row = (zbx_lld_topo_row_t *)zbx_malloc(NULL, sizeof(zbx_lld_topo_row_t));
-		(*row)->section = kind;
+		(*row)->section = section;
 		(*row)->if_index = if_index;
 		(*row)->json = zbx_strdup(NULL, j.buffer);
-		(*row)->key = lld_topology_key_default(kind, contract, values);
-		(*row)->name = lld_topology_name_default(kind, contract, values);
+		(*row)->key = lld_topology_key_default(section, contract, values);
+		(*row)->name = lld_topology_name_default(section, contract, values);
 
 		/* part 4: a key template or a name template of the prototype (LLD macros of the discovered row, as the key of an item prototype); an empty result keeps the default */
 		if (NULL != proto && NULL != proto->key_template && '\0' != *proto->key_template)
@@ -1904,10 +1904,10 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	/* LLD spec 2.34 section 3.5: the lines name the section */
 	for (int n = 0; n < proto->sections_num; n++)
 	{
-		int		kind = proto->sections[n].section;
-		const char	*name = lld_topology_section_name(kind);
+		int		section = proto->sections[n].section;
+		const char	*name = lld_topology_section_name(section);
 
-		if (ZBX_LLD_TOPO_TYPE_DEVICE == kind && 0 != device_rows)
+		if (ZBX_LLD_TOPO_TYPE_DEVICE == section && 0 != device_rows)
 		{
 			char	*line = zbx_dsprintf(NULL, "Topology (%s): %d rows, one expected\n", name, device_rows);
 
@@ -1918,7 +1918,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		{
 			char	*text = NULL, *line;
 
-			lld_topology_reasons_format(lld_topology_contract(kind), reasons[n], &text);
+			lld_topology_reasons_format(lld_topology_contract(section), reasons[n], &text);
 			line = zbx_dsprintf(NULL, "Topology (%s): %d of %d rows skipped: %s\n", name, total[n] - valid[n],
 					total[n], ZBX_NULL2EMPTY_STR(text));
 			*info = zbx_strdcat(*info, line);

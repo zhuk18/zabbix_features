@@ -329,8 +329,9 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                                          rows_received=snap['rows_received'] if snap else None,
                                          rows_identity_invalid=bad_ident.get(int(rid), bad_ident.get(str(rid), 0)))
             result['devices'][n] = row
-            for source in ('ports', 'lldp'):
-                r = row['rules'].get('topology.%s' % source) or row['rules'].get('topology.push.%s' % source)
+            # the one rule of "Topology by SNMP" fails only without IF-MIB (the Port source has missing_mib "error"); the push template has a rule per source
+            for source, key in (('ports', 'topology.discovery'), ('ports', 'topology.push.ports'), ('lldp', 'topology.push.lldp')):
+                r = row['rules'].get(key)
                 if r and anchors[source] and r['state'] in ('unsupported', 'master unsupported', 'push failed', 'no result') and 'walk holds no ' in r['error']:
                     # the corpus lacks an OID the template needs (for example ifType): not a defect, listed on its own
                     result.setdefault('template_oid_missing', []).append({'device': n, 'rule': source, 'error': r['error'][:200]})

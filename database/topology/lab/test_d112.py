@@ -310,9 +310,9 @@ class Discovery(Base):
             masters = api.call('item.get', {'hostids': hostid, 'output': ['itemid'], 'filter': {'type': 20}})
             api.call('task.create', [{'type': 6, 'request': {'itemid': m['itemid']}} for m in masters])
             time.sleep(10)
-            return collected(name, 'topology.lldp')
+            return collected(name, 'topology.discovery')
         reload()
-        wait('a header and rows of topology.lldp', poll)
+        wait('a header and rows of topology.discovery', poll)
 
         api.call('host.update', {'hostid': hostid, 'templates': []})
         kept = rules(name)

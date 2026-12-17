@@ -38,7 +38,7 @@ def key_kind(key):
 
 
 def core_walks(walks):
-    """`C1-core` (lab spec 2.42 §9 C1): for each OS family, the walk with the most neighbor rows (LLDP plus CDP; a family with no neighbor row has none; the first name on a tie), plus
+    """`C1-core` (lab spec 2.42 §9 C1): for each OS family, the walk with the most neighbor rows (LLDP plus CDP, from a baseline with a rule per source; a family with no neighbor row has none; the first name on a tie), plus
     CORE_EXTRA. `walks` is the `walks` of a baseline (name -> record with `rules`). Sorted. stands/corpus/core.txt is this list; test_c1.py checks that it is."""
     best = {}
     for name, rec in walks.items():

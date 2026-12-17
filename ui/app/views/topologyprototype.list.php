@@ -30,7 +30,7 @@ $table = (new CTableInfo())
 		(new CColHeader(
 			(new CCheckBox('all_prototypes'))->onClick("checkAll('".$form->getName()."', 'all_prototypes', 'topology_prototypeids');")
 		))->addClass(ZBX_STYLE_CELL_WIDTH),
-		_('Type'),
+		_('Sections'),
 		_('Source'),
 		_('Mapped fields'),
 		_('Discover')
@@ -43,7 +43,7 @@ $sources = [
 
 foreach ($data['topology_prototypes'] as $p) {
 	$inherited = bccomp((string) $p['templateid'], '0') != 0;
-	$link = new CLink(CTopologyType::getLabel((int) $p['kind']),
+	$link = new CLink(CTopologyType::sectionsLabel(array_column($p['sections'], 'section')),
 		(new CUrl('zabbix.php'))
 			->setArgument('action', 'popup')
 			->setArgument('popup', 'topologyprototype.edit')
@@ -53,16 +53,28 @@ foreach ($data['topology_prototypes'] as $p) {
 	);
 
 	$fields = [];
+	$source = '';
+	$sections = array_column($p['sections'], null, 'section');
 
-	foreach ($p['fields'] as $f) {
-		$fields[] = $f['name'].' = '.$f['value'];
+	// the mapped fields of every section; with several sections a line per section, named
+	foreach ([ZBX_TOPOLOGY_TYPE_DEVICE, ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS] as $section) {
+		if (!array_key_exists($section, $sections) || !$sections[$section]['fields']) {
+			continue;
+		}
+
+		$mapped = [];
+
+		foreach ($sections[$section]['fields'] as $f) {
+			$mapped[] = $f['name'].' = '.$f['value'];
+		}
+
+		$fields[] = new CDiv((count($sections) > 1 ? CTopologyType::getLabel($section).': ' : '').implode(', ', $mapped));
 	}
 
-	if ($p['kind'] == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
-		$source = array_key_exists($p['source'], $sources) ? $sources[$p['source']] : ($p['source_macro'] !== '' ? $p['source_macro'] : '{#SOURCE}');
-	}
-	else {
-		$source = '';
+	if (array_key_exists(ZBX_TOPOLOGY_TYPE_NEIGHBORS, $sections)) {
+		$neighbor = $sections[ZBX_TOPOLOGY_TYPE_NEIGHBORS];
+		$source = array_key_exists($neighbor['source'], $sources) ? $sources[$neighbor['source']]
+			: ($neighbor['source_macro'] !== '' ? $neighbor['source_macro'] : '{#SOURCE}');
 	}
 
 	$table->addRow([
@@ -70,7 +82,7 @@ foreach ($data['topology_prototypes'] as $p) {
 			->setEnabled(!$inherited && !$data['read_only']),
 		[$inherited ? [(new CSpan(_('Inherited')))->addClass(ZBX_STYLE_GREY), NAME_DELIMITER] : null, $link],
 		$source,
-		$fields ? implode(', ', $fields) : (new CSpan(_('contract macros')))->addClass(ZBX_STYLE_GREY),
+		$fields ?: (new CSpan(_('contract macros')))->addClass(ZBX_STYLE_GREY),
 		$p['discover'] == CTopologyRulePrototype::DISCOVER
 			? (new CSpan(_('Yes')))->addClass(ZBX_STYLE_GREEN)
 			: (new CSpan(_('No')))->addClass(ZBX_STYLE_RED)

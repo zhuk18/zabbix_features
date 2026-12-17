@@ -30,13 +30,21 @@ STEP = os.path.join(STEP_DIR, 'topo_step')
 TEMPLATE = os.path.join(HERE, '..', 'discovery', 'template_topology_by_snmp.yaml')
 EXPECTED = os.path.join(HERE, 'expected', 'corpus-rows')
 SHOWN = 5      # differing rows printed per walk and source
+SECTIONS = {'device': 'device', 'ports': 'port', 'lldp': 'neighbor', 'cdp': 'neighbor'}
 
 
 def step_parameters(path=TEMPLATE):
-    """[(source, missing_mib, mac_limit)] of the discovery rules of the template, in the order of the template."""
+    """[(source, missing_mib, mac_limit)] of each source of the steps of the template, in the order of the template (the lists of a step, LLD spec 2.34 §4.2, taken apart)."""
     with open(path, encoding='utf-8') as f:
         rules = yaml.safe_load(f)['zabbix_export']['templates'][0]['discovery_rules']
-    return [tuple(s['parameters']) for r in rules for s in r.get('preprocessing', []) if s['type'] == 'SNMP_WALK_TO_TOPOLOGY']
+    out = []
+    for r in rules:
+        for s in r.get('preprocessing', []):
+            if s['type'] != 'SNMP_WALK_TO_TOPOLOGY':
+                continue
+            sources, actions = s['parameters'][0].split(','), s['parameters'][1].split(',')
+            out += [(source, actions[i if len(actions) > 1 else 0], s['parameters'][2]) for i, source in enumerate(sources)]
+    return out
 
 
 def walk_roots(path=TEMPLATE):
@@ -66,7 +74,11 @@ def walk_rows(path, parameters, roots, scratch):
         if p.returncode == 1:
             out[params[0]] = {'rejected': p.stdout.strip()}
         elif p.returncode == 0:
-            out[params[0]] = {'rows': sorted(json.loads(p.stdout)['data'], key=canonical)}
+            rows = json.loads(p.stdout)['data']
+            for row in rows:      # D121: every row names its section; the expected rows are the ones without it
+                if row.pop('{#SECTION}', None) != SECTIONS[params[0]]:
+                    raise RuntimeError('topo_step gave a row of %s without its section %s: %s' % (path, params[0], canonical(row)))
+            out[params[0]] = {'rows': sorted(rows, key=canonical)}
         else:
             raise RuntimeError('topo_step failed on %s %s (status %d): %s' % (path, params[0], p.returncode, p.stderr.strip()[-300:]))
     return out

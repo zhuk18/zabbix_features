@@ -9,12 +9,10 @@ zabbix_export:
       name: 'Topology by SNMP'
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). One SNMP
-        walk[] master item feeds four dependent discovery rules (Device, Ports, LLDP, CDP); each rule has one preprocessing
-        step "SNMP walk to topology rows" and one topology prototype (kind Device, Ports or Neighbors) that maps the rows to the evidence of that kind. The master item
-        stores no history and has no preprocessing: every value is a confirmation that the links are alive.
+        walk[] master item feeds one dependent discovery rule, "Topology discovery": its preprocessing step "SNMP walk to topology rows" reads the sources device, ports, LLDP and CDP, and its topology
+        prototype maps the rows to the sections Device, Port and Neighbor. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
 
-        The rules for Device, LLDP and CDP return an empty result when the device does not have that MIB,
-        so the template can be applied to a mixed fleet. The ports rule fails when there is no IF-MIB.
+        The rule gives no Device, LLDP or CDP rows when the device does not have that MIB, so the template can be applied to a mixed fleet. It fails when there is no IF-MIB.
 
         Replaces "Topology by SNMP (temporary JS)"; the two cannot be linked to one host.
       groups:
@@ -31,73 +29,23 @@ zabbix_export:
           value_type: TEXT
           description: 'One walk of IF-MIB, LLDP-MIB and CISCO-CDP-MIB; feeds the device, ports, LLDP and CDP rules.'
       discovery_rules:
-        - uuid: 78efebf803cd4b86b5bf0445ab31480b
-          name: 'Topology device (own identity)'
+        - uuid: 06a0e14a1540455a8265d7f11508f2a8
+          name: 'Topology discovery'
           type: DEPENDENT
-          key: topology.device
+          key: topology.discovery
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
-          description: 'The device itself: own chassis id, system name, CDP device ID and capabilities (LLDP-MIB local scalars, cdpGlobalDeviceId).'
+          description: 'The device itself, its interfaces and its LLDP and CDP neighbors.'
           topology_prototypes:
-            - kind: DEVICE
+            - sections:
+                - section: DEVICE
+                - section: PORT
+                - section: NEIGHBOR
           master_item:
             key: topology.walk.core
           preprocessing:
             - type: SNMP_WALK_TO_TOPOLOGY
               parameters:
-                - device
-                - empty
-                - '20'
-        - uuid: 3ce75a14450f42eea1377e424f72249c
-          name: 'Topology ports'
-          type: DEPENDENT
-          key: topology.ports
-          lifetime_type: DELETE_NEVER
-          enabled_lifetime_type: DISABLE_NEVER
-          description: 'One row per interface (IF-MIB ifTable / ifXTable).'
-          topology_prototypes:
-            - kind: PORTS
-          master_item:
-            key: topology.walk.core
-          preprocessing:
-            - type: SNMP_WALK_TO_TOPOLOGY
-              parameters:
-                - ports
-                - error
-                - '20'
-        - uuid: 2814ec0930c04bceb1f43e8a6f6b7807
-          name: 'Topology neighbors (LLDP)'
-          type: DEPENDENT
-          key: topology.lldp
-          lifetime_type: DELETE_NEVER
-          enabled_lifetime_type: DISABLE_NEVER
-          description: 'LLDP neighbors (LLDP-MIB lldpRemTable), joined to the local ifIndex.'
-          topology_prototypes:
-            - kind: NEIGHBORS
-              source: LLDP
-          master_item:
-            key: topology.walk.core
-          preprocessing:
-            - type: SNMP_WALK_TO_TOPOLOGY
-              parameters:
-                - lldp
-                - empty
-                - '20'
-        - uuid: 31d5ee7a950149aba23991709b10ccce
-          name: 'Topology neighbors (CDP)'
-          type: DEPENDENT
-          key: topology.cdp
-          lifetime_type: DELETE_NEVER
-          enabled_lifetime_type: DISABLE_NEVER
-          description: 'CDP neighbors (CISCO-CDP-MIB cdpCacheTable).'
-          topology_prototypes:
-            - kind: NEIGHBORS
-              source: CDP
-          master_item:
-            key: topology.walk.core
-          preprocessing:
-            - type: SNMP_WALK_TO_TOPOLOGY
-              parameters:
-                - cdp
-                - empty
+                - 'device,ports,lldp,cdp'
+                - 'empty,error,empty,empty'
                 - '20'

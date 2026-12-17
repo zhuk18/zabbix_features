@@ -36,8 +36,8 @@ def sql(statement):
 
 
 atexit.register(lambda: sql("DELETE FROM topo_lld_row WHERE raw_key = '%s'" % UNPROCESSED))
-sql("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, kind, name, row_json) SELECT 9000000000200, i.itemid, '%s', 2, '%s', '{}' FROM items i JOIN topology_prototype p ON p.itemid = i.itemid "
-    "WHERE i.hostid = %s AND p.kind = 2 ORDER BY i.itemid LIMIT 1" % (UNPROCESSED, UNPROCESSED, hostid))
+sql("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, section, name, row_json) SELECT 9000000000200, i.itemid, '%s', 2, '%s', '{}' FROM items i JOIN topology_prototype p ON p.itemid = i.itemid JOIN topology_prototype_section ps ON ps.topology_prototypeid = p.topology_prototypeid "
+    "WHERE i.hostid = %s AND ps.section = 2 ORDER BY i.itemid LIMIT 1" % (UNPROCESSED, UNPROCESSED, hostid))
 cookie = P.login()
 action = 'topologyobservation.list&hostid=%s' % hostid
 chrome, ws, js = P.open_page(cookie, 'tobs', 9310, action=action, ready=READY)

@@ -39,10 +39,9 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	}
 
 	private const RULES = [
-		'topology.device' => [ZBX_TOPOLOGY_TYPE_DEVICE, 'topology.walk.core', "device\nempty\n20"],
-		'topology.ports' => [ZBX_TOPOLOGY_TYPE_PORTS, 'topology.walk.core', "ports\nerror\n20"],
-		'topology.lldp' => [ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'topology.walk.core', "lldp\nempty\n20"],
-		'topology.cdp' => [ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'topology.walk.core', "cdp\nempty\n20"]
+		'topology.discovery' => [[ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_DEVICE], 'topology.walk.core',
+			"device,ports,lldp,cdp\nempty,error,empty,empty\n20"
+		]
 	];      // LLD spec 2.31 §5: no Learned MACs and no LAG rule in release 1, and no table of theirs in the walk
 
 	public static function prepareTestData(): void {
@@ -169,7 +168,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertEqualsCanonicalizing(array_keys(self::RULES), array_column($rules, 'key_'));
 
 		foreach ($rules as $rule) {
-			[$section, $master, $params] = self::RULES[$rule['key_']];
+			[$sections, $master, $params] = self::RULES[$rule['key_']];
 			// the section of a rule's rows is in its topology prototype (task 223)
 			$prototypes = $this->call('topologyprototype.get', [
 				'output' => [], 'selectSections' => ['section'], 'discoveryids' => $rule['itemid']
@@ -177,7 +176,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 
 			$this->assertEquals(ITEM_TYPE_DEPENDENT, $rule['type'], $rule['key_']);
 			$this->assertCount(1, $prototypes, $rule['key_']);
-			$this->assertEquals([$section], array_column($prototypes[0]['sections'], 'section'),
+			$this->assertEqualsCanonicalizing($sections, array_column($prototypes[0]['sections'], 'section'),
 				$rule['key_'].' sections of the topology prototype'
 			);
 			$this->assertSame($master, $masters[$rule['master_itemid']], $rule['key_'].' master');

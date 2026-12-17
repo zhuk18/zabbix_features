@@ -86,19 +86,19 @@ try:
     rules = {}
     for name, key in keys.items():
         rules[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Snapshot check ' + name, 'key_': key, 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': rules[name], 'kind': 2}])
+        api('topologyprototype.create', [{'itemid': rules[name], 'sections': [{'section': 2}]}])
     # 2.107 (§12.7 part 3): `old` is shown for every topology type: a Ports rule and a Device rule (the other keys above are Neighbors rules)
     other_types = {'portsold': ('snap.check.portsold', 1, '[{"{#IFINDEX}":"1","{#IFNAME}":"eth0"}]'), 'deviceold': ('snap.check.deviceold', 5, '[{"{#LOC_CHASSIS}":"aa:bb:cc:00:00:09","{#LOC_CHASSIS_TYPE}":"macAddress"}]')}
     for name, (key, topology_type, value) in other_types.items():
         rules[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Snapshot check ' + name, 'key_': key, 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': rules[name], 'kind': topology_type}])
+        api('topologyprototype.create', [{'itemid': rules[name], 'sections': [{'section': topology_type}]}])
     now = int(time.time())
     chrome, ws, js = P.open_page(cookie, 'snap', 9840, action='topology.view&view=snapshots', ready="document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')")
 
     print('=== R1: the rules of the reporters ===')
     everything = fetch(js, 'page_size=1000')
     r1 = [r for r in everything['snapshots'] if r['host'].startswith('SW') or r['host'].startswith('zbx-office')]
-    check(len(r1) >= 14 * 4 and all(r['state'] == 'fresh' for r in r1 if r['clock'] is not None), '%d rules of the R1 hosts; each one that has a snapshot is fresh' % len(r1),
+    check(len(r1) >= 14 and all(r['state'] == 'fresh' for r in r1 if r['clock'] is not None), '%d rules of the R1 hosts; each one that has a snapshot is fresh' % len(r1),
           [r for r in r1 if r['state'] not in ('fresh',)][:3])
     check(everything['page_size'] == 1000 and everything['total'] >= len(r1), 'the answer has the total and the page size', {k: everything[k] for k in ('total', 'page_size', 'page')})
 
@@ -155,7 +155,7 @@ try:
     P.until(js, "document.readyState === 'complete' && location.search.includes('filter_snapshot_state=old') && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length > 0", 'the list of the snapshots is shown')
     table = js("""(() => { const t = document.getElementById('topology-snapshot-list'); return {head: Array.from(t.querySelectorAll('thead th')).map(e => e.textContent.trim()),
         rows: Array.from(t.querySelectorAll('tbody tr')).map(r => Array.from(r.children).map(c => c.textContent.trim())), links: Array.from(document.querySelectorAll('h4')).map(h => h.textContent.trim())}; })()""")
-    check(table['head'] == ['Host', 'Rule', 'Topology type', 'State', 'Snapshot time', 'Valid rows', 'Allowed age', 'Value not used'] and 'Snapshots' in table['links'], 'the section "Snapshots" has its columns', table['head'])
+    check(table['head'] == ['Host', 'Rule', 'Sections', 'State', 'Snapshot time', 'Valid rows', 'Allowed age', 'Value not used'] and 'Snapshots' in table['links'], 'the section "Snapshots" has its columns', table['head'])
     check(any(row[0] == HOST and row[1] == 'Snapshot check old' and row[3] == 'Old' for row in table['rows']) and all(row[3] == 'Old' for row in table['rows']), 'the filter "Old" shows only old rules, among them the rule of the check', table['rows'][:3])
     # the host filter of the list above (it is kept in the profile of the user: reset at the end)
     js("location.href = 'zabbix.php?action=topology.view&view=snapshots&filter_set=1&filter_hostids[]=%s'" % host_id)

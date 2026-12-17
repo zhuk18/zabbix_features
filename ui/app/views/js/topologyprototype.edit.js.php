@@ -26,20 +26,16 @@ window.topology_prototype_edit_popup = new class {
 		this.dialogue = this.overlay.$dialogue[0];
 		this.form_element = this.overlay.$dialogue.$body[0].querySelector('form');
 
-		const kind = this.form_element.querySelector('z-select[name="kind"]');
-
-		if (kind !== null) {
-			kind.addEventListener('change', () => this.#showKind(kind.value));
+		for (const box of this.form_element.querySelectorAll('.js-section-switch')) {
+			box.addEventListener('change', () => this.#showSection(box.dataset.section, box.checked));
 		}
 	}
 
 	/**
-	 * The rows of the chosen type: the source (Neighbor) and the contract macros of the type as the default mapping.
+	 * The rows of a block: the source (Neighbors), the contract macros of the section as the default mapping, the name and key templates.
 	 */
-	#showKind(kind) {
-		for (const element of this.form_element.querySelectorAll('.js-kind')) {
-			const shown = element.dataset.kinds.split(' ').includes(kind);
-
+	#showSection(section, shown) {
+		for (const element of this.form_element.querySelectorAll(`.js-section[data-section="${section}"]`)) {
 			element.classList.toggle(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>, !shown);
 
 			for (const input of element.querySelectorAll('input, z-select')) {

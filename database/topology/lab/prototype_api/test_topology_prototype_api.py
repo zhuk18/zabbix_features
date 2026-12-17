@@ -336,7 +336,7 @@ class TestExportImport(Base):
         self.assertEqual(mapping(self.protos(hostids=[self.templateid('old2')])[0]), [('1', '0', '', '', '', [])])
 
     def test_template_file_has_prototypes(self):
-        # task 214: the template of the repo is "Topology by SNMP" with prototypes; imported under a test name it has the four prototypes
+        # task 214: the template of the repo is "Topology by SNMP" with prototypes; imported under a test name it has one rule with one prototype of three sections (task 223)
         path = os.path.join(HERE, '..', '..', 'discovery', 'template_topology_by_snmp.yaml')
         with open(path) as f:
             body = f.read()
@@ -350,7 +350,7 @@ class TestExportImport(Base):
         t = self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': PREFIX + 'snmpfile'}})[0]['templateid']
         got = sorted((p['discoveryRule']['key_'], [(x['section'], x['source']) for x in p['sections']]) for p in
                      self.protos(hostids=[t], selectDiscoveryRule=['key_']))
-        self.assertEqual(got, [('topology.cdp', [('2', '2')]), ('topology.device', [('5', '0')]), ('topology.lldp', [('2', '1')]), ('topology.ports', [('1', '0')])])
+        self.assertEqual(got, [('topology.discovery', [('1', '0'), ('2', '0'), ('5', '0')])])
         self.api.call('template.delete', [t])
 
     def test_no_topology_type_on_rules(self):

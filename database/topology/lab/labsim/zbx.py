@@ -325,6 +325,8 @@ def set_sources(api, masters_by_host, sources, state_file, log=print):
     the rules the template defines (topology.push.*); they are not touched. Updates masters_by_host to the enabled rules."""
     if os.path.exists(state_file):
         restore_sources(api, state_file, log)
+    if any(i['key'] == 'topology.discovery' for m in masters_by_host.values() for i in m['rule_info'].values()):
+        raise LabError('the sources to collect cannot be chosen: "Topology by SNMP" has one discovery rule for all of them')
     off = []
     for m in masters_by_host.values():
         for itemid, i in m['rule_info'].items():
@@ -512,7 +514,8 @@ def reseed_interface_rule(api, template_name, log=print):
 def snapshot_rows(api):
     """'<host>/<rule>' -> the rows of the topology snapshot (normalized fields, as the server stored them): what ingest reads. Through the API (task 177; API spec 0.25 §5.5, §10, the row
     `snapshot_rows`): topologysnapshot.get with selectRows; was an SQL read of topo_lld_snapshot. Only the rules that have a snapshot (state not "none"), as the table had them.
-    <rule> is the discovery rule's key without its prefix (topology.lldp and topology.push.lldp are both 'lldp')."""
+    <rule> is the discovery rule's key without its prefix (topology.push.lldp is 'lldp'). The one rule of "Topology by SNMP" (task 223) is split by what a row is, into 'device', 'ports', 'lldp' and
+    'cdp', so that a report of an LLD run and of a push run compare."""
     snaps = [s for s in api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'state'], 'selectRows': 'extend'}) if s['state'] != SNAPSHOT_NONE]
     if not snaps:
         return {}
@@ -521,7 +524,13 @@ def snapshot_rows(api):
     out = {}
     for s in sorted(snaps, key=lambda s: (hosts.get(s['hostid'], ''), keys.get(s['itemid'], ''))):
         rule = keys.get(s['itemid'], 'item%s' % s['itemid']).replace('topology.push.', '').replace('topology.', '')
-        out['%s/%s' % (hosts.get(s['hostid'], 'host%s' % s['hostid']), rule)] = s['rows']
+        host = hosts.get(s['hostid'], 'host%s' % s['hostid'])
+        if rule != 'discovery':
+            out['%s/%s' % (host, rule)] = s['rows']
+            continue
+        for row in s['rows']:
+            part = row.get('source') if row.get('source') in ('lldp', 'cdp') else 'ports' if 'if_index' in row else 'device'
+            out.setdefault('%s/%s' % (host, part), []).append(row)
     return out
 
 
