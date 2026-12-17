@@ -101,7 +101,49 @@ def case_record(s):
     check('record: topologydecision.get gives it as kind 4', s.key(dev) in [r['key_a'] for r in kinds] and all(r['kind'] == '4' for r in kinds), kinds)
 
 
-CASES = {'record': case_record}
+def page_session():
+    sys.path.insert(0, os.path.join(HERE, 'access_probe'))
+    from zapi import Session
+    return Session(os.environ['ZABBIX_UI_USER'], os.environ.get('ZABBIX_UI_PASSWORD') or os.environ['ZABBIX_UI_PASS'])
+
+
+def node_of(answer, deviceid):
+    """The node of a Device in the answer of the graph, wherever it is in it."""
+    if isinstance(answer, dict):
+        if str(answer.get('id')) == str(deviceid) and answer.get('type') == 'device':
+            return answer
+        answer = list(answer.values())
+    if isinstance(answer, list):
+        for item in answer:
+            found = node_of(item, deviceid)
+            if found:
+                return found
+    return None
+
+
+def case_remove(s):
+    host, again, panel = s.host('d115-a'), s.host('d115-b'), s.host('d115-c')
+    dev, dev2 = s.device('d115-dev-a'), s.device('d115-dev-c')
+    s.associate(dev, host)
+    s.delete_host(host)
+    check('remove: the record is there after the deletion', len(s.records(dev)) == 1, s.records(dev))
+    s.associate(dev, again)
+    check('remove: an association (Create host and Associate take the same way) removes the record', s.records(dev) == [], s.records(dev))
+    audit = s.audit(dev)
+    check('remove: and writes an audit record', len(audit) == 2, audit)
+    s.associate(dev2, panel)
+    s.delete_host(panel)
+    web = page_session()
+    answer = web.json('topology.devices.get', **{'include[]': dev2})
+    node = node_of(answer, dev2)
+    check('remove: the panel data says who deleted the host and when', bool(node) and bool((node.get('no_host') or {}).get('at')) and bool(node['no_host'].get('by')), node and node.get('no_host'))
+    answer = web.post('topology.nohost.remove', {'id': dev2})
+    check('remove: the action of the panel removes the record without a host', s.records(dev2) == [] and answer.get('success') is True, (s.records(dev2), answer))
+    check('remove: and writes an audit record', len(s.audit(dev2)) == 2, s.audit(dev2))
+    check('remove: the Device has no host', rows(s.conn, 'SELECT represented_by_node_id FROM topo_nodes WHERE id = %s', (dev2,)) == [(None,)])
+
+
+CASES = {'record': case_record, 'remove': case_remove}
 
 
 def main(argv):
