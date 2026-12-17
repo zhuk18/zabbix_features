@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """task 221: the list "Topology observations" of a host (topologyobservation.list): its columns and its filter, neither with the type, on a host of R1.
-Reads only; the filter is in the URL. Needs ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin) and R1. `--shots DIR` writes the screenshots. Exit code 1 when a check fails."""
-import base64, json, os, subprocess, sys
+The result column (UI spec §12.11): nothing for a value that is not set, a dash for a Port and a Device row, "no result yet" for a Neighbor row that waits for a run.
+Writes one row of its own and removes it; the filter is in the URL. Needs ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin) and R1. `--shots DIR` writes the screenshots. Exit code 1 when a check fails."""
+import atexit, base64, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
 
@@ -24,7 +25,19 @@ hostid = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "SELECT host
 check(hostid != '', 'R1 has the host %s' % HOST)
 READY = "document.readyState === 'complete' && !!document.querySelector('form[name=topology_observations]')"
 TABLE = """(() => { const t = document.querySelector('form[name=topology_observations] table'); return {head: Array.from(t.querySelectorAll('thead th')).map(e => e.textContent.trim()),
-    cells: Array.from(t.querySelectorAll('tbody tr')).map(r => r.children.length), names: Array.from(t.querySelectorAll('tbody tr td:nth-child(2)')).map(e => e.textContent.trim())}; })()"""
+    cells: Array.from(t.querySelectorAll('tbody tr')).map(r => r.children.length), names: Array.from(t.querySelectorAll('tbody tr td:nth-child(2)')).map(e => e.textContent.trim()),
+    results: Array.from(t.querySelectorAll('tbody tr')).map(r => [r.children[1].textContent.trim(), r.children[5].textContent.trim()])}; })()"""
+# a Neighbor row that no run has processed (R1 has none): an own row of the neighbor rule, removed at the end
+UNPROCESSED = 'observation-check unprocessed'
+
+
+def sql(statement):
+    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True, check=True).stdout.strip()
+
+
+atexit.register(lambda: sql("DELETE FROM topo_lld_row WHERE raw_key = '%s'" % UNPROCESSED))
+sql("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, kind, name, row_json) SELECT 9000000000200, i.itemid, '%s', 2, '%s', '{}' FROM items i JOIN topology_prototype p ON p.itemid = i.itemid "
+    "WHERE i.hostid = %s AND p.kind = 2 ORDER BY i.itemid LIMIT 1" % (UNPROCESSED, UNPROCESSED, hostid))
 cookie = P.login()
 action = 'topologyobservation.list&hostid=%s' % hostid
 chrome, ws, js = P.open_page(cookie, 'tobs', 9310, action=action, ready=READY)
@@ -32,6 +45,13 @@ got = js(TABLE)
 head = ['', 'Name', 'Discovery rule', 'Status', 'Last seen', 'Result', 'State']
 check(got['head'] == head, 'the columns of the list, none of the type', got['head'])
 check(len(got['cells']) > 0 and set(got['cells']) == {len(head)}, 'every row has a cell for each column', got['cells'][:5])
+results = dict(got['results'])
+check(not any('(0)' in r or '0 level' in r for r in results.values()), 'a reason or a precision that is not set shows nothing', [r for r in results.items() if '(0' in r[1] or '0 level' in r[1]][:5])
+ports = [r for n, r in results.items() if n.startswith(('Port ', 'Device '))]
+check(len(ports) > 1 and set(ports) == {'—'}, 'a Port and a Device row have no result: a dash', sorted(set(ports)))
+neighbors = [r for n, r in results.items() if n.startswith('LLDP: ')]
+check(len(neighbors) > 0 and all(r.startswith('Applied') for r in neighbors), 'the Neighbor rows of the run have their result', neighbors[:5])
+check(results.get(UNPROCESSED) == 'no result yet', 'a Neighbor row that no run has processed: "no result yet"', results.get(UNPROCESSED))
 FILTER = """(() => { const f = document.querySelector('z-select[name=filter_status]').closest('form'); return {labels: Array.from(f.querySelectorAll('.form-grid > label')).map(e => e.textContent.trim()),
     inputs: Array.from(f.querySelectorAll('.form-grid input, .form-grid z-select')).map(e => e.getAttribute('name')).filter(n => n !== null)}; })()"""
 got_filter = js(FILTER)

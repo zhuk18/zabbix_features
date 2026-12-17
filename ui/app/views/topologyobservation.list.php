@@ -89,7 +89,8 @@ foreach ($data['observations'] as $o) {
 		}
 	}
 	elseif (!$lost) {
-		$result = (new CSpan(_('no result yet')))->addClass(ZBX_STYLE_GREY);
+		// only a Neighbor row has a result of a run (UI spec §12.11); a Port and a Device row have none to wait for
+		$result = $o['kind'] == ZBX_TOPOLOGY_TYPE_NEIGHBORS ? (new CSpan(_('no result yet')))->addClass(ZBX_STYLE_GREY) : '—';
 	}
 
 	$table->addRow([

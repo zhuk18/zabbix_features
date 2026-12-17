@@ -163,7 +163,8 @@ class CTopologyObservationRow extends CApiService {
 			foreach (array_chunk(array_keys($rows), 1000) as $chunk) {
 				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.edge_id,o.last_seen,o.claim_row_id FROM topo_observations o WHERE '.dbConditionId('o.row_id', $chunk));
 
-				while ($result = DBfetch($res)) {
+				// without the conversion of NULL to "0": a value that is not set is empty in the answer (model: a result without a link, a reason, a claim row)
+				while ($result = DBfetch($res, false)) {
 					$results[$result['row_id']] = $result;
 				}
 			}
