@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Task 217 (D111): the order of the locks of `topologyobservationrow.update`; who requests a run after a crash, and who sees its reporter.
 
-    python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender and, for part 2, R1 loaded; makes its own host and tokens and removes them, puts the run row back.
+    python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender and, for part 2, R1 loaded; makes its own host, users and tokens and removes them, puts the run row back.
+The page checks log in over HTTP: ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin; skipped without them) and temporary users with random passwords that are kept in memory only.
 Part 2 leaves one accepted manual link that its cleanup runs away; restore R1 (`labsim run R1 --reset`) after it.
 
 The automatic runs are stopped while it runs, so the requests that it causes wait.
 """
+import http.cookiejar
 import json
 import os
+import secrets
 import sys
 import threading
 import time
 import unittest
+import urllib.parse
+import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -23,12 +28,44 @@ HOST = 'd111-test'
 ADMIN = 'R_admin'      # a user of the type Admin of the lab
 CANDIDATES = ('O_admin', 'OR_admin', 'support', 'L1 support')
 # one LLDP row as the native step gives it
+BUTTON = 'id="topology-ingest-run"'
+LINE = 'id="topology-runs-stopped"'
+REFUSED = 'You have no permissions to access this page'
 ROWS = json.dumps([{'{#LOC_PORT_ID}': 'e1', '{#LOC_PORT_NUM}': '1', '{#REM_CHASSIS_TYPE}': 'macAddress', '{#REM_CHASSIS}': 'aa:bb:cc:dd:11:01', '{#REM_PORT_TYPE}': 'macAddress',
                     '{#REM_PORT}': 'aa:bb:cc:dd:11:02', '{#SOURCE}': 'lldp'}])
 RUN_FIELDS = ('requested_at', 'requested_by', 'requested_reason', 'automatic_runs_stopped')
 
 settings = model.load_lab(c1.STAND_FILE).settings
 api = zbx.Api(settings['zabbix']['url'])
+
+
+class Page:
+    """A logged-in session of the frontend: the pages as the server renders them."""
+
+    def __init__(self, name, password):
+        self.base = os.environ.get('ZBX_UI_URL', settings['zabbix']['url'].rsplit('/', 1)[0]).rstrip('/') + '/'
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.opener.open(self.base + 'index.php', urllib.parse.urlencode({'name': name, 'password': password, 'enter': 'Sign in'}).encode(), timeout=60).read()
+
+    def get(self, view=''):
+        html = self.opener.open(self.base + 'zabbix.php?action=topology.view' + ('&view=' + view if view else ''), timeout=120).read().decode('utf-8', 'replace')
+        return html
+
+
+def temp_page(case, like_username):
+    """A session of a user that the test makes with the role and the user groups of a user of the lab, and removes."""
+    like = api.call('user.get', {'filter': {'username': [like_username]}, 'output': ['roleid'], 'selectUsrgrps': ['usrgrpid']})[0]
+    name, password = 'd111-' + secrets.token_hex(3), secrets.token_urlsafe(24) + 'aA1!'
+    userid = api.call('user.create', {'username': name, 'passwd': password, 'roleid': like['roleid'],
+                                      'usrgrps': [{'usrgrpid': g['usrgrpid']} for g in like['usrgrps']]})['userids'][0]
+    case.addClassCleanup(api.call, 'user.delete', [userid])
+    return Page(name, password)
+
+
+def super_page():
+    if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
+        raise unittest.SkipTest('ZBX_UI_USER and ZBX_UI_PASSWORD are not set')
+    return Page(os.environ['ZBX_UI_USER'], os.environ['ZBX_UI_PASSWORD'])
 
 
 def run_row(conn):
@@ -85,6 +122,21 @@ class RequestAfterCrash(RunRow):
         cls.conn = db.connect(settings)
         cls.addClassCleanup(cls.conn.close)
         cls.admin = admin_api(cls)
+        cls.admin_page = temp_page(cls, ADMIN)
+
+    def test_the_page_is_refused_to_an_admin(self):
+        """Release 1: the topology page is for the Super admin only, so the line and the missing button of §7.1 item 6 are not reachable by another user."""
+        for view in ('', 'lastrun'):
+            html = self.admin_page.get(view)
+            self.assertIn(REFUSED, html, view)
+            self.assertNotIn(BUTTON, html, view)
+
+    def test_the_page_of_a_super_admin_keeps_the_button(self):
+        page = super_page()
+        html = page.get()
+        self.assertIn(BUTTON, html)
+        self.assertIn('data-runs-stopped="1"', html)
+        self.assertNotIn(LINE, html)
 
     def audits(self):
         self.conn.commit()
@@ -175,6 +227,10 @@ class CrashReporter(RunRow):
         run = self.admin.call('topologyrun.get', {'output': 'extend'})
         self.assertIn(self.readable['host'], run['error'])
         self.assertEqual(str(run['crash']['mark']['hostid']), self.readable['hostid'])
+
+    def test_the_last_run_page_shows_a_super_admin_the_host(self):
+        self.crash(self.hidden)
+        self.assertIn(self.hidden['host'], super_page().get('lastrun'))
 
     def test_a_super_admin_sees_all(self):
         self.crash(self.hidden)
