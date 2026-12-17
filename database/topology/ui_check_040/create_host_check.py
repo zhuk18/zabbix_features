@@ -5,7 +5,7 @@ Fixture (removed at the end): a proxy, a host group the Admin can write and one 
 Device, Devices with the observations that report addresses, a user group, three users (an Admin with Manage topology, one without it, read-write on the group only), a role.
 Needs ZBX_TOKEN (a Super admin). The users' passwords are random and stay in memory. Screenshots: 172-*.png in the folder given as argv[1] (default: the scratch folder of the run).
 Exit code 1 when a check fails."""
-import base64, http.cookiejar, json, os, secrets, subprocess, sys, urllib.parse, urllib.request
+import base64, itertools, json, os, secrets, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,7 +29,7 @@ def check(condition, text, detail=None):
 
 
 def db(statement):
-    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip()
+    return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def attrs_json(**values):
@@ -37,7 +37,7 @@ def attrs_json(**values):
 
 
 def cleanup():
-    db("DELETE FROM topo_observations WHERE remote_key LIKE 'lab172:%'")
+    db("DELETE FROM topo_lld_row WHERE raw_key LIKE 'lab172:%'")      # the observation of a row goes with it
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     ids = [r for r in db("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) LIKE 'CH172%'").split('\n') if r]
     if ids:
@@ -66,9 +66,15 @@ def device(sysname, ip, extra=None):
     return out.split('\n')[-1]
 
 
+ROWIDS = itertools.count(9000000000300)
+
+
 def observe(item, dev, **remote):
-    db("INSERT INTO topo_observations (itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%s, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
-       % (item, dev, attrs_json(**remote), dev))
+    """An observation belongs to a row of a rule (task 214): an own row for each."""
+    rowid = next(ROWIDS)
+    db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, kind, row_json) VALUES (%d, %s, 'lab172:%d', 2, '{}')" % (rowid, item, rowid))
+    db("INSERT INTO topo_observations (row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%d, %s, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
+       % (rowid, item, dev, attrs_json(**remote), dev))
 
 
 def shot(ws, name):
@@ -86,9 +92,10 @@ try:
     proxy = api.call('proxy.create', {'name': PREFIX + '-proxy', 'operating_mode': 0})['proxyids'][0]
     rep_s = api.call('host.create', {'host': PREFIX + '-rep-s', 'groups': [{'groupid': group_w}]})['hostids'][0]
     rep_p = api.call('host.create', {'host': PREFIX + '-rep-p', 'groups': [{'groupid': group_w}], 'monitored_by': 1, 'proxyid': proxy})['hostids'][0]
-    item = {r: api.call('item.create', {'name': PREFIX, 'key_': 'lab172.t', 'hostid': r, 'type': 2, 'value_type': 3})['itemids'][0] for r in (rep_s, rep_p)}
-    for r, i in item.items():      # a rule item with a current snapshot, as the reporters of R1 have (the observations of a rule without one are not shown)
-        db("UPDATE items SET topology_type = 2 WHERE itemid = %s; INSERT INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_json) VALUES (%s, %s, 2, UNIX_TIMESTAMP(), '[]')" % (i, i, r))
+    item = {r: api.call('discoveryrule.create', {'name': PREFIX, 'key_': 'lab172.t', 'hostid': r, 'type': 2})['itemids'][0] for r in (rep_s, rep_p)}
+    for r, i in item.items():      # a neighbor rule with a current snapshot, as the reporters of R1 have (the observations of a rule without one are not shown)
+        api.call('topologyprototype.create', [{'itemid': i, 'kind': 2}])
+        db("INSERT INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_json) VALUES (%s, %s, 2, UNIX_TIMESTAMP(), '[]')" % (i, r))
     has_host = api.call('host.create', {'host': PREFIX + '-has', 'groups': [{'groupid': group_w}], 'interfaces': [{'type': 2, 'main': 1, 'useip': 1, 'ip': '192.0.2.213', 'dns': '', 'port': '161', 'details': {'version': 2, 'bulk': 1, 'community': 'x'}}]})['hostids'][0]
     hid_host = api.call('host.create', {'host': PREFIX + '-hid', 'groups': [{'groupid': group_x}]})['hostids'][0]
     ug = api.call('usergroup.create', {'name': PREFIX + '-ug', 'hostgroup_rights': [{'id': group_w, 'permission': 3}]})['usrgrpids'][0]

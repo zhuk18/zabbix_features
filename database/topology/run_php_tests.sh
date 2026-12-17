@@ -423,6 +423,8 @@ else
 		page_test "page: link panel and the menu of a line (header, problems on the ports, Link details, Delete link; task 189 part 2)" /tmp/topo_t_link_panel.log python3 "$here/ui_check_040/link_panel_check.py"
 		page_test "page: pair panel (candidates, Keep radio, Merge into, consequence; task 189 part 4)" /tmp/topo_t_decision.log python3 "$here/ui_check_040/decision_panel_check.py"
 		page_test "page: the four confirmation dialogs (Delete link, a manual link, Delete Device, Remove association; task 189 part 3)" /tmp/topo_t_confirm.log python3 "$here/ui_check_040/confirm_check.py"
+		# task 172, repaired and added in task 222 (needs ZBX_TOKEN too; own data, removed at the end; screenshots in /tmp)
+		page_test "page: Create host and Associate on the topology page (C-288 to C-293)" /tmp/topo_t_create_host.log python3 "$here/ui_check_040/create_host_check.py" /tmp
 		# task 197 level 2: the frontend export and import of a template with a stored rule of type 3 (needs ZBX_TOKEN too; own data, removed at the end)
 		page_test "page: topology prototypes (tab, one button, the modal form, add, edit, delete; template and host; task 221)" /tmp/topo_t_topology_prototype.log python3 "$here/ui_check_040/topology_prototype_check.py"
 		page_test "page: export and import of a template with a stored prototype of kind 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
