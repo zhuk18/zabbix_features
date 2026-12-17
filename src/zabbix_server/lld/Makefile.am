@@ -15,6 +15,8 @@ libzbxlld_a_SOURCES = \
 	lld_manager.h \
 	lld_protocol.c \
 	lld_protocol.h \
+	lld_settle.c \
+	lld_settle.h \
 	lld_trigger.c \
 	lld_worker.c \
 	lld_worker.h \

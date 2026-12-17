@@ -338,6 +338,7 @@ ZBX_THREAD_ENTRY(lld_worker_thread, args)
 	char			*error = NULL;
 	zbx_ipc_socket_t	lld_socket;
 	zbx_ipc_message_t	message;
+	unsigned char		changed;
 	double			time_stat, time_idle = 0, time_now, time_read;
 	zbx_uint64_t		processed_num = 0;
 	zbx_thread_info_t	*info = &((zbx_thread_args_t *)args)->info;
@@ -439,7 +440,8 @@ ZBX_THREAD_ENTRY(lld_worker_thread, args)
 			case ZBX_IPC_LLD_PROCESS:
 				lld_process_value(&lld_value);
 				lld_value_clear(&lld_value);
-				zbx_ipc_socket_write(&lld_socket, ZBX_IPC_LLD_DONE, NULL, 0);
+				changed = (unsigned char)lld_topology_changed_take();
+				zbx_ipc_socket_write(&lld_socket, ZBX_IPC_LLD_DONE, &changed, sizeof(changed));
 				processed_num++;
 				break;
 			case ZBX_RTC_SHUTDOWN:

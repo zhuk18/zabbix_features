@@ -37,7 +37,6 @@
 
 #define ZBX_TOPOLOGY_MANAGER_POLL	10
 #define ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT	120
-#define ZBX_TOPOLOGY_MANAGER_MIN_INTERVAL	300
 
 extern char	*CONFIG_HA_NODE_NAME;
 
@@ -519,7 +518,6 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	*request_reason = zbx_strdup(NULL, row[1]);
 	*request_by = zbx_strdup(NULL, row[2]);
 	if (0 == *request_at || (0 != atoi(row[4]) && 0 != strcmp(row[1], "user")) ||
-			(0 == strcmp(row[1], "data") && 0 < atoi(row[3]) && now - atoi(row[3]) < ZBX_TOPOLOGY_MANAGER_MIN_INTERVAL) ||
 			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT))
 	{
 		zbx_db_free_result(result);
@@ -550,10 +548,8 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 			"run_id=left('%s',32),error=null,summary=null,crash_mark=null,"
 			"requested_at=0,requested_by='',requested_reason='' where id=1 and requested_at=%d"
 			" and requested_reason='%s' and requested_by='%s' and (owner='' or heartbeat<%d)"
-			" and (automatic_runs_stopped=0 or requested_reason='user')"
-			" and (requested_reason<>'data' or finished_at=0 or finished_at<=%d)",
-			owner_esc, now, now, owner, *request_at, reason_esc, by_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT,
-			now - ZBX_TOPOLOGY_MANAGER_MIN_INTERVAL);
+			" and (automatic_runs_stopped=0 or requested_reason='user')",
+			owner_esc, now, now, owner, *request_at, reason_esc, by_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT);
 	zbx_free(reason_esc);
 	zbx_free(by_esc);
 	zbx_free(owner_esc);
