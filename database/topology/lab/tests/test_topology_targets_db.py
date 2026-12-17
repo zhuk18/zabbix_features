@@ -1,6 +1,7 @@
 """The read of the targets of a topology-mode discovery rule against a database fixture (server/029 D115, D114 item 7): zbx_topology_targets_read() built from the tree and run
 against the lab database `zabbix`. The fixture rows are its own (subnet 10.215.0.0/24) and are removed by their ids. It needs a built tree, the database, and a stand in it: an
 observation needs an `topo_lld_row` row, and it borrows rows that have none (R1 up). Skipped without them."""
+import glob
 import json
 import os
 import shutil
@@ -15,17 +16,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 TOPO = os.path.join(ROOT, 'src/zabbix_server/topology')
 SOURCES = ['topology_targets_read.c', 'topology_targets_filter.c', 'topology_jv.c', 'topology_address.c', 'topology_normalize.c']
-LIBS = ['zbxdbhigh', 'zbxdb', 'zbxdbschema', 'zbxcomms', 'zbxip', 'zbxjson', 'zbxalgo', 'zbxnum', 'zbxstr', 'zbxtime', 'zbxvariant', 'zbxregexp', 'zbxhash', 'zbxcrypto', 'zbxmutexs', 'zbxprof',
-        'zbxthreads', 'zbxlog', 'zbxcompress', 'zbxshmem', 'zbxnix', 'zbxcommon']
-
-
 def build(exe):
-    libs = [os.path.join(ROOT, 'src/libs', name, 'lib%s.a' % name) for name in LIBS]
-    if shutil.which('gcc') is None or not all(os.path.exists(p) for p in libs):
+    # every static library of the tree in one group (which of them the sources need differs between builds) and the database library of the build's own Makefile (MySQL or MariaDB)
+    libs = sorted(glob.glob(os.path.join(ROOT, 'src/libs/*/lib*.a')))
+    makefile = os.path.join(ROOT, 'Makefile')
+    if shutil.which('gcc') is None or not libs or not os.path.exists(makefile):
         pytest.skip('the tree is not built')
+    with open(makefile) as f:
+        settings = dict(line.rstrip('\n').split(' = ', 1) for line in f if ' = ' in line)
     cmd = ['gcc', '-Wall', '-I' + os.path.join(ROOT, 'include'), '-I' + os.path.join(ROOT, 'include', 'common'), '-I' + ROOT, '-I' + TOPO, '-I/usr/include/libxml2', '-o', exe,
            os.path.join(HERE, 'c_targets', 'targets_db_test.c')] + [os.path.join(TOPO, s) for s in SOURCES]
-    cmd += ['-Wl,--start-group'] + libs + ['-Wl,--end-group', '-lmysqlclient', '-lz', '-lssl', '-lcrypto', '-lresolv', '-lm', '-lpcre2-8', '-levent', '-levent_pthreads', '-lpthread']
+    cmd += ['-Wl,--start-group'] + libs + ['-Wl,--end-group'] + settings.get('SERVER_LDFLAGS', '').split() + settings.get('DB_LIBS', '-lmysqlclient').split()
+    cmd += ['-lz', '-lssl', '-lcrypto', '-lresolv', '-lm', '-lpcre2-8', '-levent', '-levent_pthreads', '-lpthread']
     built = subprocess.run(cmd, capture_output=True, text=True)
     assert built.returncode == 0, built.stderr[-4000:]
 
