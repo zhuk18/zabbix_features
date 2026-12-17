@@ -218,19 +218,19 @@ class CControllerLldRuleList extends CController {
 
 		// task 210: the number of topology prototypes of each rule (the column "Topology prototypes")
 		$tp_counts = [];
-		$tp_kinds = [];
+		$tp_sections = [];
 
 		if ($discoveries) {
-			foreach (API::TopologyPrototype()->get(['output' => ['itemid', 'kind'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
+			foreach (API::TopologyPrototype()->get(['output' => ['itemid'], 'selectSections' => ['section'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
 				$tp_counts[$tp['itemid']] = ($tp_counts[$tp['itemid']] ?? 0) + 1;
-				$tp_kinds[$tp['itemid']][] = CTopologyType::getLabel((int) $tp['kind']);
+				$tp_sections[$tp['itemid']] = array_column($tp['sections'], 'section');
 			}
 		}
 
 		foreach ($discoveries as &$discovery) {
 			$discovery['topologyPrototypes'] = $tp_counts[$discovery['itemid']] ?? 0;
-			// task 214: the kind is on the topology prototype only
-			$discovery['topologyKinds'] = implode(', ', $tp_kinds[$discovery['itemid']] ?? []);
+			// task 223: the sections are on the topology prototype
+			$discovery['topologySections'] = CTopologyType::sectionsLabel($tp_sections[$discovery['itemid']] ?? []);
 		}
 		unset($discovery);
 

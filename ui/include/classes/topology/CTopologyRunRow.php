@@ -10,10 +10,14 @@ require_once __DIR__.'/../../../../database/topology/topology_run.inc.php';
 class CTopologyRunRow {
 
 	/**
-	 * The kind that a rule has for the run (task 214: the Topology type of the rule is gone): the kind of its topology prototype that is not
-	 * switched off. SQL expression over the alias `i` of items; every query that joins a rule to its snapshot uses it.
+	 * A topology rule: a rule with a topology prototype that is not switched off (task 223, D121: the prototype has the sections; a rule and a header have no type). SQL condition over the alias `i`
+	 * of items; every query that joins a rule to its header uses it.
 	 */
-	public const RULE_TYPE = '(SELECT tp.kind FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)';
+	public const RULE_IS_TOPOLOGY = 'EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)';
+
+	/** SQL condition over the alias `i`: the prototype of the rule has a section Neighbor (ZBX_TOPOLOGY_TYPE_NEIGHBORS = 2). */
+	public const RULE_HAS_NEIGHBORS = 'EXISTS (SELECT NULL FROM topology_prototype tp JOIN topology_prototype_section ps ON ps.topology_prototypeid=tp.topology_prototypeid'.
+		' WHERE tp.itemid=i.itemid AND tp.discover=0 AND ps.section=2)';
 
 	/** the lock this request holds, for the shutdown release */
 	private static ?string $held = null;
@@ -100,17 +104,17 @@ class CTopologyRunRow {
 			return false;
 		}
 
-		return (bool) DBfetch(DBselect('SELECT s.itemid FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid WHERE '.self::RULE_TYPE.'<>0', 1), false);
+		return (bool) DBfetch(DBselect('SELECT s.itemid FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid WHERE '.self::RULE_IS_TOPOLOGY, 1), false);
 	}
 
 	/**
-	 * The number of reporters with new data (model §12.7 "Behind the data", 2.67): the hosts with at least one usable snapshot (§6.2: an enabled rule of the current topology type on a
+	 * The number of reporters with new data (model §12.7 "Behind the data", 2.67): the hosts with at least one usable snapshot (§6.2: an enabled topology rule on a
 	 * monitored host) whose `rows_hash` is not the hash that the last runs read (table topo_run_input), or that no run read. The hash, not `clock`: the clock changes at every poll.
 	 */
 	public static function reportersNewData(): int {
 		$row = DBfetch(DBselect(
 			'SELECT COUNT(DISTINCT s.hostid) AS cnt FROM topo_lld_snapshot s'.
-			' JOIN items i ON i.itemid=s.itemid AND i.status='.ITEM_STATUS_ACTIVE.' AND '.self::RULE_TYPE.'=s.topology_type'.
+			' JOIN items i ON i.itemid=s.itemid AND i.status='.ITEM_STATUS_ACTIVE.' AND '.self::RULE_IS_TOPOLOGY.
 			' JOIN hosts h ON h.hostid=s.hostid AND h.status='.HOST_STATUS_MONITORED.
 			' LEFT JOIN topo_run_input r ON r.itemid=s.itemid'.
 			' WHERE r.itemid IS NULL OR r.rows_hash<>s.rows_hash'

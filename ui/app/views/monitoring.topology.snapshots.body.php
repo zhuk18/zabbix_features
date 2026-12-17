@@ -62,14 +62,14 @@ $html_page->addItem(new CTag('h4', true, _('Snapshots')));
 
 $snapshots = $data['snapshots'];
 // 2.156 (FR-C V-26, FR-B D-58): an empty or partial snapshot says why, one line for each reason that applies. A snapshot written before the upgrade has rows_received 0: no line about the filter.
-// 2.167 (D81): the lines of the MIB and of the dropped rows come only from a rule with the native step (mib_state not 0); the line of the MIB names the source of the step.
+// 2.167 (D81): the lines of the MIB and of the dropped rows come only from a rule with the native step; each line of the MIB names its source.
 $reasons = static fn (array $snapshot): array => array_map(
 	static fn (string $line): CDiv => (new CDiv($line))->addClass(ZBX_STYLE_GREY)->addClass('topology-snapshot-reason'),
 	CTopologyPrototype::snapshotReasons($snapshot)      // the lines are made in one place: the popup "Rows" (task 186) shows the same ones
 );
 $snapshot_list = (new CTableInfo())
 	->setId('topology-snapshot-list')
-	->setHeader([_('Host'), _('Rule'), _('Topology type'), _('State'), _('Snapshot time'), _('Valid rows'), _('Allowed age'), _('Value not used')]);
+	->setHeader([_('Host'), _('Rule'), _('Sections'), _('State'), _('Snapshot time'), _('Valid rows'), _('Allowed age'), _('Value not used')]);
 foreach ($snapshots['snapshots'] as $snapshot) {
 	$ignored = '';
 	if ($snapshot['ignored_clock'] !== null) {
@@ -79,7 +79,7 @@ foreach ($snapshots['snapshots'] as $snapshot) {
 		(new CLink($snapshot['host'], (new CUrl('zabbix.php'))->setArgument('action', 'popup')->setArgument('popup', 'host.edit')->setArgument('hostid', $snapshot['hostid']))),
 		// the discovery rule: the form of the rule as the list of discovery rules opens it (zabbix.php?action=popup&popup=lldrule.edit, as lldrule.list.php does); host_discovery.php no longer exists in this tree (task 149 part 5)
 		(new CLink($snapshot['rule'], (new CUrl('zabbix.php'))->setArgument('action', 'popup')->setArgument('popup', 'lldrule.edit')->setArgument('context', 'host')->setArgument('itemid', $snapshot['itemid']))),
-		CTopologyType::getLabel($snapshot['topology_type']),
+		CTopologyType::sectionsLabel($snapshot['sections']),
 		// 2.137: a rule that is not supported shows it with the error of the rule as Zabbix gives it (a text from the network or the server: escaped by the tag), in every state
 		$snapshot['not_supported']
 			? [$snapshot_state_names[$snapshot['state']], (new CDiv([_('Not supported'), ': ', $snapshot['error']]))->addClass(ZBX_STYLE_RED)]

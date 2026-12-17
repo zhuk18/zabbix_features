@@ -52,7 +52,7 @@ def reserve_ids(conn, count):
     return list(range(base + 1, base + count + 1))
 
 
-def load_rule(conn, itemid, hostid, kind, load, now):
+def load_rule(conn, itemid, hostid, section, load, now):
     """The header and the rows of one rule as the fixture gives them. A row with the same raw_key keeps its id (the result of a row stays with it); rows that are not listed any more are deleted."""
     clock = clock_of(load['clock'], now)
     rows = load['rows']
@@ -61,10 +61,11 @@ def load_rule(conn, itemid, hostid, kind, load, now):
     cur.execute('SELECT generation FROM topo_lld_snapshot WHERE itemid = %s', (itemid,))
     old = cur.fetchone()
     generation = (old[0] if old else 0) + 1
-    cur.execute('INSERT INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_hash, rows_json, rows_total, rows_valid, generation, rows_received) '
-                "VALUES (%s, %s, %s, %s, %s, '', %s, %s, %s, %s) ON DUPLICATE KEY UPDATE clock = VALUES(clock), rows_hash = VALUES(rows_hash), rows_total = VALUES(rows_total), "
+    cur.execute('INSERT INTO topo_lld_snapshot (itemid, hostid, clock, rows_hash, rows_json, rows_total, rows_valid, generation, rows_received) '
+                "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s) ON DUPLICATE KEY UPDATE clock = VALUES(clock), rows_hash = VALUES(rows_hash), rows_total = VALUES(rows_total), "
                 'rows_valid = VALUES(rows_valid), generation = VALUES(generation), rows_received = VALUES(rows_received)',
-                (itemid, hostid, kind, clock, hashlib.sha256(text.encode()).hexdigest(), len(rows), len(rows), generation, len(rows)))
+                (itemid, hostid, clock, hashlib.sha256(text.encode()).hexdigest(), len(rows), len(rows), generation, len(rows)))
+    # a row of a rule with several sections names its section; else it has that of the rule
     cur.execute('SELECT raw_key, topo_lld_rowid FROM topo_lld_row WHERE itemid = %s', (itemid,))
     have = dict(cur.fetchall())
     cur.execute('SELECT topology_prototypeid FROM topology_prototype WHERE itemid = %s', (itemid,))
@@ -74,12 +75,12 @@ def load_rule(conn, itemid, hostid, kind, load, now):
     for r in rows:
         row_json = json.dumps(r['row_json'], sort_keys=True, separators=(',', ':'))
         if r['raw_key'] in have:
-            cur.execute('UPDATE topo_lld_row SET kind = %s, name = %s, row_json = %s, if_index = %s, status = 0, last_seen = %s WHERE topo_lld_rowid = %s',
-                        (kind, r.get('name', ''), row_json, r.get('if_index', 0), clock, have[r['raw_key']]))
+            cur.execute('UPDATE topo_lld_row SET section = %s, name = %s, row_json = %s, if_index = %s, status = 0, last_seen = %s WHERE topo_lld_rowid = %s',
+                        (r.get('section', section), r.get('name', ''), row_json, r.get('if_index', 0), clock, have[r['raw_key']]))
         else:
-            cur.execute('INSERT INTO topo_lld_row (topo_lld_rowid, itemid, topology_prototypeid, raw_key, kind, name, row_json, if_index, status, first_seen, last_seen) '
+            cur.execute('INSERT INTO topo_lld_row (topo_lld_rowid, itemid, topology_prototypeid, raw_key, section, name, row_json, if_index, status, first_seen, last_seen) '
                         'VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s)',
-                        (next(ids), itemid, proto[0] if proto else None, r['raw_key'], kind, r.get('name', ''), row_json, r.get('if_index', 0), clock, clock))
+                        (next(ids), itemid, proto[0] if proto else None, r['raw_key'], r.get('section', section), r.get('name', ''), row_json, r.get('if_index', 0), clock, clock))
     listed = [r['raw_key'] for r in rows]
     if listed:
         cur.execute('DELETE FROM topo_lld_row WHERE itemid = %%s AND raw_key NOT IN (%s)' % ','.join(['%s'] * len(listed)), [itemid] + listed)
@@ -94,6 +95,11 @@ def observation_state(conn):
     return [list(r) for r in cur.fetchall()]
 
 
+def rule_sections(fx, name):
+    """The sections of a rule of a fixture: those of the bench rule of that name, or those that the fixture gives in "sections" {name: [section, ...]}."""
+    return [bench.RULES[name][1]] if name in bench.RULES else fx['sections'][name]
+
+
 def dotted(value, path):
     for part in path.split('.'):
         value = value.get(part) if isinstance(value, dict) else None
@@ -105,8 +111,8 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
     states = []
     for n, step in enumerate(case['steps']):
         for rule, load in step.get('load', {}).items():
-            host, kind = rule.split('/')
-            load_rule(conn, itemids[(host, kind)], hostids[host], bench.RULES[kind][1], load, now)
+            host, name = rule.split('/')
+            load_rule(conn, itemids[(host, name)], hostids[host], rule_sections(fx, name)[0], load, now)
         first_summary, after_first = None, None
         for k in range(step.get('runs', 1)):
             ingest = runner.run_ingest(settings)
@@ -173,6 +179,11 @@ def main(argv):
                 saved_macros[macro] = (api.call('usermacro.createglobal', {'macro': macro, 'value': value})['globalmacroids'][0], None)
         bench.remove(api, log=lambda *a: None)
         ids = bench.provision(api, None, net, log=lambda *a: None)
+        for host, spec in fx['hosts'].items():      # the rules of the fixture itself: several sections in one rule
+            for name in spec.get('rules', []):
+                if name not in bench.RULES:
+                    itemid = api.call('discoveryrule.create', {'hostid': ids[host], 'name': 'Fixture ' + name, 'key_': 'topology.fixture.' + name, 'type': 2})['itemids'][0]
+                    api.call('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': s} for s in rule_sections(fx, name)]}])
         time.sleep(3)
         rules = api.call('discoveryrule.get', {'hostids': list(ids.values()), 'output': ['itemid', 'hostid', 'key_']})
         itemids, hostids = {}, {h: int(i) for h, i in ids.items()}
@@ -181,6 +192,9 @@ def main(argv):
                 for r in rules:
                     if r['hostid'] == hid and r['key_'] == key:
                         itemids[(host, kind)] = int(r['itemid'])
+            for r in rules:
+                if r['hostid'] == hid and r['key_'].startswith('topology.fixture.'):
+                    itemids[(host, r['key_'][len('topology.fixture.'):])] = int(r['itemid'])
         for case in fx['cases']:
             if only and case['name'] != only:
                 continue

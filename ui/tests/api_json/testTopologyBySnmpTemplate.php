@@ -169,13 +169,17 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertEqualsCanonicalizing(array_keys(self::RULES), array_column($rules, 'key_'));
 
 		foreach ($rules as $rule) {
-			[$topology_type, $master, $params] = self::RULES[$rule['key_']];
-			// task 214: the kind of a rule is its topology prototype
-			$prototypes = $this->call('topologyprototype.get', ['output' => ['kind'], 'discoveryids' => $rule['itemid']])['result'];
+			[$section, $master, $params] = self::RULES[$rule['key_']];
+			// the section of a rule's rows is in its topology prototype (task 223)
+			$prototypes = $this->call('topologyprototype.get', [
+				'output' => [], 'selectSections' => ['section'], 'discoveryids' => $rule['itemid']
+			])['result'];
 
 			$this->assertEquals(ITEM_TYPE_DEPENDENT, $rule['type'], $rule['key_']);
 			$this->assertCount(1, $prototypes, $rule['key_']);
-			$this->assertEquals($topology_type, $prototypes[0]['kind'], $rule['key_'].' kind of the topology prototype');
+			$this->assertEquals([$section], array_column($prototypes[0]['sections'], 'section'),
+				$rule['key_'].' sections of the topology prototype'
+			);
 			$this->assertSame($master, $masters[$rule['master_itemid']], $rule['key_'].' master');
 
 			// exactly one step: the native one, with no custom on-fail, no JS and no LLD macro paths

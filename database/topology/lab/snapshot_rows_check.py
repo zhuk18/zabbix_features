@@ -30,7 +30,8 @@ def check(condition, text, detail=None):
 def stored():
     """itemid -> the stored rows (rows_json, decoded) of every snapshot. --raw: the batch output of mysql escapes a backslash."""
     # task 213: the rows are the current observation rows (topo_lld_row) in LLD's order (if_index, then the text of the row); the snapshot is the header
-    out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select s.itemid, s.topology_type, coalesce(r.if_index, \'\'), coalesce(r.row_json, \'\') from topo_lld_snapshot s'
+    out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select s.itemid, coalesce((select min(ps.section) from topology_prototype tp join topology_prototype_section ps on ps.topology_prototypeid = tp.topology_prototypeid'
+                          ' where tp.itemid = s.itemid), 0), coalesce(r.if_index, \'\'), coalesce(r.row_json, \'\') from topo_lld_snapshot s'
                           ' left join topo_lld_row r on r.itemid = s.itemid and r.status = 0'], capture_output=True, text=True, check=True).stdout
     found = {}
     for line in out.splitlines():
@@ -57,7 +58,7 @@ made = {'hosts': [], 'groups': [], 'users': [], 'usergroups': []}
 try:
     print('=== 1. the rows equal the stored rows (R1) ===')
     db = stored()
-    snaps = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'topology_type', 'rows_total'], 'selectRows': 'extend'})
+    snaps = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'rows_total'], 'selectRows': 'extend'})
     by_id = {s['itemid']: s for s in snaps}
     for topology_type, name in (('2', 'Neighbor'), ('1', 'Port'), ('5', 'Device')):
         itemid = next((i for i, (t, rows) in sorted(db.items()) if t == topology_type and len(rows) >= (1 if topology_type == '5' else 2)), None)      # a Device snapshot has one row
@@ -87,7 +88,7 @@ try:
     hostid = api.call('host.create', {'host': HOST, 'groups': [{'groupid': group}]})['hostids'][0]
     made['hosts'].append(hostid)
     ruleid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'Rows text', 'key_': 'rows.text', 'type': 2})['itemids'][0]
-    api.call('topologyprototype.create', [{'itemid': ruleid, 'kind': 2}])      # task 214: the kind of a rule is its topology prototype
+    api.call('topologyprototype.create', [{'itemid': ruleid, 'sections': [{'section': 2}]}])      # a topology rule: a rule with a topology prototype
     subprocess.run([os.path.join(ROOT, 'sbin', 'zabbix_server'), '-c', os.path.join(ROOT, 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'], capture_output=True)
     time.sleep(5)
     weird = 'He said "hi" <b>&amp;</b> \\ path; Ünïcødé — 拓扑 \'x\''

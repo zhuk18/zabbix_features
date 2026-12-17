@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * test_dialog_value.php — the value of the Test dialog of a rule with a topology type (task 174 part 4, task 179 part 3; LLD spec 2.27 §2.7, §4.3; D56, D81).
+ * test_dialog_value.php — the value of the Test dialog of a rule with a topology type (task 174 part 4, task 179 part 3, task 223 part 4; LLD spec §2.7, §4.3; D56, D81, D121).
  *
  * The real native step (step_golden/topo_step) on the walks of the golden fixtures, its LLD object through CTopologyType::parseValue() and checkRows(), the functions
  * that the Test dialog (CControllerPopupItemTestSend::addTopologyCheck) calls: the rows come from "data", the result of the step (the MIB found or not, the
@@ -65,47 +65,46 @@ foreach ($cases as [$walk, $source, $missing, $type, $want_mib, $want_dropped, $
 	$rows = json_decode($out, true)['data'] ?? null;
 	$check = $parsed !== null ? CTopologyType::checkRows($type, $parsed['rows'], []) : null;
 
-	check($parsed !== null && $parsed['mib'] === $want_mib && $parsed['dropped'] === $want_dropped
+	check($parsed !== null && $parsed['sources'] === [['source' => $source, 'mib' => $want_mib, 'dropped' => $want_dropped]]
 		&& $parsed['rows'] === $rows && ($want_rows === null || count($parsed['rows']) === $want_rows)
 		&& $check['rows'] === count($rows) && $check['failed'] === 0,
-		$what, ['parsed' => $parsed === null ? null : ['mib' => $parsed['mib'], 'dropped' => $parsed['dropped'], 'rows' => count($parsed['rows'])],
+		$what, ['parsed' => $parsed === null ? null : ['sources' => $parsed['sources'], 'rows' => count($parsed['rows'])],
 			'check' => $check === null ? null : ['rows' => $check['rows'], 'failed' => $check['failed']], 'step' => substr($out, 0, 200)]
 	);
 }
 
 echo "\n=== other values ===\n";
 $row = ['{#IFINDEX}' => '1', '{#IFNAME}' => 'Gi0/1'];
+$result = static fn (array $rows, array $sources = []): array => ['rows' => $rows, 'sources' => $sources];
+$source = static fn (string $name, string $mib, int $dropped): array => ['source' => $name, 'mib' => $mib, 'dropped' => $dropped];
 $values = [
-	[json_encode([$row]), ['rows' => [$row], 'mib' => null, 'dropped' => null], 'a bare array (a rule without the native step, or the JavaScript template): rows, no result'],
-	[json_encode(['data' => [$row]]), ['rows' => [$row], 'mib' => null, 'dropped' => null], 'an object with data and without topology: rows, no result'],
-	['[]', ['rows' => [], 'mib' => null, 'dropped' => null], 'an empty array'],
-	[json_encode(['data' => [], 'topology' => ['mib' => 'other', 'dropped' => -1]]), ['rows' => [], 'mib' => null, 'dropped' => null],
-		'an unknown mib and a negative count are not a result'],
-	[json_encode(['data' => [], 'topology' => ['source' => 'present', 'dropped' => 2]]), ['rows' => [], 'mib' => null, 'dropped' => null],
-		'the old key "source" is not read (D81: no release has it); nor is the count (as the server: 0 and 0)'],
-	[json_encode(['data' => [], 'topology' => ['mib' => 'not_found', 'dropped' => 0]]), ['rows' => [], 'mib' => 'not_found', 'dropped' => 0], 'the MIB is not found in the walk'],
-	[json_encode(['data' => [$row], 'topology' => ['mib' => 'found', 'dropped' => 3]]), ['rows' => [$row], 'mib' => 'found', 'dropped' => 3], 'the MIB is found, 3 rows dropped']
+	[json_encode([$row]), $result([$row]), 'a bare array (a rule without the native step, or the JavaScript template): rows, no result'],
+	[json_encode(['data' => [$row]]), $result([$row]), 'an object with data and without topology: rows, no result'],
+	['[]', $result([]), 'an empty array'],
+	[json_encode(['data' => [], 'topology' => ['sources' => [['source' => 'lldp', 'mib' => 'other', 'dropped' => 1]]]]), $result([]), 'a source with an unknown mib is not a result'],
+	[json_encode(['data' => [], 'topology' => ['mib' => 'found', 'dropped' => 2]]), $result([]), 'the form of one source without `sources` is not read (no release has it)'],
+	[json_encode(['data' => [], 'topology' => ['sources' => [['source' => 'lldp', 'mib' => 'not_found', 'dropped' => -1]]]]), $result([], [$source('lldp', 'not_found', 0)]),
+		'the MIB is not found in the walk; a negative count is 0'],
+	[json_encode(['data' => [$row], 'topology' => ['sources' => [['source' => 'ports', 'mib' => 'found', 'dropped' => 0], ['source' => 'cdp', 'mib' => 'found', 'dropped' => 3]]]]),
+		$result([$row], [$source('ports', 'found', 0), $source('cdp', 'found', 3)]), 'two sources, each with its result']
 ];
 
 foreach ($values as [$value, $want, $what]) {
 	check(CTopologyType::parseValue($value) === $want, $what, CTopologyType::parseValue($value));
 }
 
-echo "\n=== the source of the step, for \"The walk has no <source> MIB\" ===\n";
-$step = static fn ($params, int $type = ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY): array => ['type' => $type, 'params' => $params];
-$sources = [
-	[[$step("lldp\nempty\n1000")], 'lldp', 'a step with its parameters as the form saves them'],
-	[[$step(['LLDP', 'empty', '1000'])], 'lldp', 'the parameters as an array, the case ignored'],
-	[[['type' => ZBX_PREPROC_REGSUB, 'params' => "a\nb"], $step("cdp\nerror")], 'cdp', 'the step is found among others'],
-	[[$step("")], null, 'no source in the step'],
-	[[['type' => ZBX_PREPROC_REGSUB, 'params' => "lldp\nx"]], null, 'no step of the topology'],
-	[[], null, 'no steps']
-];
+echo "\n=== the rows of each section ===\n";
+$rows = [['{#SECTION}' => 'port', '{#IFINDEX}' => '1'], ['{#SECTION}' => 'neighbor'], ['{#IFINDEX}' => '2'], ['{#SECTION}' => 'lag'], ['{#SECTION}' => 'device']];
+$split = CTopologyType::splitBySection($rows, [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS]);
+check(array_map('array_keys', $split['sections']) === [ZBX_TOPOLOGY_TYPE_PORTS => [0], ZBX_TOPOLOGY_TYPE_NEIGHBORS => [1]] && $split['without'] === 1
+	&& $split['unknown'] === ['lag' => 1, 'device' => 1], 'several sections: rows by {#SECTION}, one without it, two of sections that the prototype does not have', $split);
+$split = CTopologyType::splitBySection($rows, [ZBX_TOPOLOGY_TYPE_PORTS]);
+check(array_keys($split['sections'][ZBX_TOPOLOGY_TYPE_PORTS]) === [0, 2] && $split['without'] === 0 && $split['unknown'] === ['neighbor' => 1, 'lag' => 1, 'device' => 1],
+	'one section: a row without {#SECTION} is its row', $split);
+$check = CTopologyType::checkRows(ZBX_TOPOLOGY_TYPE_PORTS, [3 => ['{#IFNAME}' => 'x']], []);
+check($check['failures'] === ['{#IFINDEX}' => [3]], 'a failure names the row by its index in the value', $check);
 
-foreach ($sources as [$steps, $want, $what]) {
-	check(CTopologyType::stepSource($steps) === $want, 'stepSource: '.$what, CTopologyType::stepSource($steps));
-}
-
+echo "\n=== not LLD JSON ===\n";
 foreach (['not json', '{"rows":[]}', '{"data":{"a":1}}', '"text"', '{"data":[],"topology":{}', '42'] as $value) {
 	check(CTopologyType::parseValue($value) === null, 'not LLD JSON: '.$value.' -> refused', CTopologyType::parseValue($value));
 }

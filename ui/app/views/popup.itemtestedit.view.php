@@ -26,10 +26,13 @@ $form = (new CForm())
 	->addVar('hostid', $data['hostid'])
 	->addVar('interfaceid', $data['interfaceid'])
 	->addVar('valuemapid', $data['valuemapid'])
-	->addVar('topology_kind', $data['topology_kind'])
 	->addVar('test_type', $data['test_type'])
 	->addVar('show_final_result', $data['show_final_result'])
 	->addStyle('display: none;');
+
+foreach ($data['topology_sections'] as $i => $section) {
+	$form->addItem((new CVar('topology_sections['.$i.']', $section))->removeId());
+}
 
 foreach ($data['topology_macros'] as $i => $macro) {
 	$form->addItem((new CVar('topology_macros['.$i.']', $macro))->removeId());
@@ -571,7 +574,7 @@ if ($data['show_final_result']) {
 	]);
 }
 
-if ($data['show_final_result'] && $data['topology_kind'] != ZBX_TOPOLOGY_TYPE_NONE) {
+if ($data['show_final_result'] && $data['topology_sections']) {
 	$form_grid->addItem([
 		(new CLabel(_('Topology contract')))->addClass('js-topology-check')->addStyle('display: none'),
 		(new CFormField())

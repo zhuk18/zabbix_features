@@ -21,7 +21,7 @@ grp = call('hostgroup.get', {'output': ['groupid'], 'limit': 1})[0]['groupid']
 hid = call('host.create', {'host': name, 'groups': [{'groupid': grp}]})['hostids'][0]
 rid = call('discoveryrule.create', {'hostid': hid, 'name': 'dev', 'key_': 'dev.rows', 'type': 2,
     'lifetime_type': 2, 'enabled_lifetime_type': 2})['itemids'][0]
-call('topologyprototype.create', [{'itemid': rid, 'kind': 5}])      # the kind of a rule is its topology prototype (task 214)
+call('topologyprototype.create', [{'itemid': rid, 'sections': [{'section': 5}]}])      # a topology rule is a rule with a topology prototype
 # task 213: the rows of a snapshot are observation rows (topo_lld_row), the header has the counters
 ROWS = "(select concat('[', coalesce(group_concat(r.row_json order by r.row_json separator ','), ''), ']') from topo_lld_row r where r.itemid=s.itemid and r.status=0)"
 def send(rows):
@@ -38,7 +38,7 @@ try:
     snap = sql("select rows_valid, rows_total, %s from topo_lld_snapshot s where itemid=%s" % (ROWS, rid))
     check(snap.startswith('0\t2\t[]'), 'two valid rows: empty snapshot (%s)' % snap[:60])
     err = call('discoveryrule.get', {'itemids': [rid], 'output': ['error', 'state']})[0]
-    check('Topology (DEVICE): 2 rows, one expected' in err['error'], 'the info text of the rule: %r' % err['error'])
+    check('Topology (Device): 2 rows, one expected' in err['error'], 'the info text of the rule: %r' % err['error'])
     send([{'{#LOC_SYSNAME}': 'a'}, {'{#IFINDEX}': '1'}])
     time.sleep(12)
     snap = sql("select rows_valid, rows_total from topo_lld_snapshot where itemid=%s" % rid)

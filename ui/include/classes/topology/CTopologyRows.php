@@ -49,7 +49,7 @@ class CTopologyRows {
 	}
 
 	/**
-	 * A rule whose topology prototype (its kind, source or mapping) changed or was deleted (model §5.5 rule 6): its header and its rows go. The rows have no foreign key to the header, so both are deleted here.
+	 * A rule whose topology prototype (a section, its source or mapping) changed or was deleted (model §5.5 rule 6): its header and its rows go. The rows have no foreign key to the header, so both are deleted here.
 	 */
 	public static function drop(array $itemids): void {
 		if ($itemids) {
@@ -57,8 +57,9 @@ class CTopologyRows {
 			// change wait for each other and never deadlock
 			DBselect('SELECT s.itemid FROM topo_lld_snapshot s WHERE '.dbConditionId('s.itemid', $itemids).' ORDER BY s.itemid FOR UPDATE');
 			DB::delete('topo_lld_row', ['itemid' => $itemids]);
+			DB::delete('topo_lld_source', ['itemid' => $itemids]);
 			DB::delete('topo_lld_snapshot', ['itemid' => $itemids]);
-			// model 2.146 §6.1 (D44): a snapshot deleted by a change of the kind (§5.5 rule 6) asks for a run, with the reason `data`, as the server does when it writes one
+			// model 2.146 §6.1 (D44): a snapshot deleted by a change of the sections (§5.5 rule 6) asks for a run, with the reason `data`, as the server does when it writes one
 			CTopologyRunRow::requestData();
 		}
 	}

@@ -115,6 +115,15 @@ class CTopologyType {
 	}
 
 	/**
+	 * The sections of a topology prototype as a list shows them: "Device, Port, Neighbor" (LLD spec §2.6).
+	 */
+	public static function sectionsLabel(array $sections): string {
+		$order = [ZBX_TOPOLOGY_TYPE_DEVICE, ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_LEARNED_MACS, ZBX_TOPOLOGY_TYPE_LAG];
+
+		return implode(', ', array_map([self::class, 'getLabel'], array_values(array_intersect($order, array_map('intval', $sections)))));
+	}
+
+	/**
 	 * Labels of the topology types that the rule form offers.
 	 */
 	public static function getLabels(): array {
@@ -173,42 +182,22 @@ class CTopologyType {
 		];
 	}
 
-	/**
-	 * The source of the step "SNMP walk to topology rows" among the preprocessing steps of a rule (its first parameter, lower case), for "The walk has no <source> MIB".
-	 *
-	 * @param array $steps  the steps as the form gives them: ['type' => .., 'params' => "source\nmissing MIB\nlimit" or ['source', ...]]
-	 *
-	 * @return string|null  null when there is no such step or it has no source
-	 */
-	public static function stepSource(array $steps): ?string {
-		foreach ($steps as $step) {
-			if ((int) ($step['type'] ?? 0) !== ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY) {
-				continue;
-			}
-
-			$params = $step['params'] ?? '';
-			$first = is_array($params) ? (string) ($params[0] ?? '') : (string) strtok((string) $params, "\n");
-			$first = strtolower(trim($first));
-
-			return $first === '' ? null : $first;
-		}
-
-		return null;
-	}
-
 	/** The name of a source of the step in the text "The walk has no <source> MIB" (FR-C V-26, 2.167): LLDP and CDP as they are written, the others as the step names them. */
 	public static function sourceLabel(string $source): string {
 		return in_array($source, ['lldp', 'cdp', 'fdb', 'lag'], true) ? strtoupper($source) : $source;
 	}
 
+	/** The values of {#SECTION} of a row (model §5.1), by section. */
+	private const SECTION_NAMES = [ZBX_TOPOLOGY_TYPE_PORTS => 'port', ZBX_TOPOLOGY_TYPE_NEIGHBORS => 'neighbor', ZBX_TOPOLOGY_TYPE_DEVICE => 'device'];
+
 	/**
-	 * Read a tested LLD value of a rule with a topology type (LLD spec 2.27 sections 2.7 and 4.3, D56, D81): a bare array of rows, or
-	 * an object with the rows in "data"; the native step adds its result in "topology" (mib "found" or "not_found", "dropped").
+	 * Read a tested LLD value of a topology rule (LLD spec sections 2.7 and 4.3, D56, D81, D121): a bare array of rows, or an object with the rows in "data"; the native step adds its result per
+	 * source in "topology": {"sources": [{"source", "mib": "found"|"not_found", "dropped"}]}.
 	 *
 	 * @param string $value  The value as the test gives it.
 	 *
-	 * @return array|null  null when the value is not LLD JSON; else ['rows' => [...], 'mib' => 'found'|'not_found'|null,
-	 *                     'dropped' => int|null] (null: the value has no such result, for example a rule without the native step).
+	 * @return array|null  null when the value is not LLD JSON; else ['rows' => [...], 'sources' => [['source' => .., 'mib' => .., 'dropped' => ..]]] (no source: the value has no such result, for
+	 *                     example a rule without the native step).
 	 */
 	public static function parseValue(string $value): ?array {
 		$value = json_decode($value, true);
@@ -219,16 +208,57 @@ class CTopologyType {
 			return null;
 		}
 
-		$result = $object && array_key_exists('topology', $value) && is_array($value['topology']) ? $value['topology'] : [];
-		$mib = $result['mib'] ?? null;
-		$dropped = $result['dropped'] ?? null;
+		$list = $object ? ($value['topology']['sources'] ?? null) : null;
+		$sources = [];
 
-		return [
-			'rows' => $rows,
-			'mib' => in_array($mib, ['found', 'not_found'], true) ? $mib : null,
-			// D81 item 2: "dropped" means something only when the MIB was checked (as the server: a result without a valid "mib" gives 0 and 0)
-			'dropped' => in_array($mib, ['found', 'not_found'], true) && is_int($dropped) && $dropped >= 0 ? $dropped : null
-		];
+		foreach (is_array($list) ? $list : [] as $source) {
+			// D81 item 2: the result of a source means something only when its MIB was checked (as the server does)
+			if (is_array($source) && is_string($source['source'] ?? null) && in_array($source['mib'] ?? null, ['found', 'not_found'], true)) {
+				$dropped = $source['dropped'] ?? null;
+				$sources[] = ['source' => $source['source'], 'mib' => $source['mib'], 'dropped' => is_int($dropped) && $dropped >= 0 ? $dropped : 0];
+			}
+		}
+
+		return ['rows' => $rows, 'sources' => $sources];
+	}
+
+	/**
+	 * The rows of each section of a prototype, as the server takes them (model §5.1 rules 1 to 3): by {#SECTION} of the row; a prototype with one section takes a row without it.
+	 *
+	 * @param array $rows      Decoded LLD rows.
+	 * @param array $sections  The sections of the prototype.
+	 *
+	 * @return array  ['sections' => [section => [row index => row]], 'without' => int, 'unknown' => [name of {#SECTION} => int]]
+	 */
+	public static function splitBySection(array $rows, array $sections): array {
+		$result = ['sections' => array_fill_keys($sections, []), 'without' => 0, 'unknown' => []];
+		$by_name = array_flip(self::SECTION_NAMES);
+
+		foreach (array_values($rows) as $index => $row) {
+			$name = is_array($row) && is_scalar($row['{#SECTION}'] ?? null) ? (string) $row['{#SECTION}'] : '';
+
+			if ($name === '') {
+				if (count($sections) == 1) {
+					$result['sections'][reset($sections)][$index] = $row;
+				}
+				else {
+					$result['without']++;
+				}
+
+				continue;
+			}
+
+			$section = $by_name[$name] ?? null;
+
+			if ($section !== null && array_key_exists($section, $result['sections'])) {
+				$result['sections'][$section][$index] = $row;
+			}
+			else {
+				$result['unknown'][$name] = ($result['unknown'][$name] ?? 0) + 1;
+			}
+		}
+
+		return $result;
 	}
 
 	/**
@@ -263,7 +293,8 @@ class CTopologyType {
 
 		$valid_indexes = [];
 
-		foreach (array_values($rows) as $index => $row) {
+		// the failures name a row by its key (its index in the value)
+		foreach ($rows as $index => $row) {
 			$row = is_array($row) ? $row : [];
 			$is_available = static fn(string $macro): bool => array_key_exists($macro, $path_macros)
 				|| (array_key_exists($macro, $row) && is_scalar($row[$macro]) && (string) $row[$macro] !== '');

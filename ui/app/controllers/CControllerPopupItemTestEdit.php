@@ -665,9 +665,9 @@ class CControllerPopupItemTestEdit extends CControllerPopupItemTest {
 			'show_final_result' => $this->getInput('show_final_result'),
 			'valuemapid' => $this->getInput('valuemapid', 0),
 			// task 214: the kind of the rule is the kind of its topology prototype (a rule has no Topology type)
-			'topology_kind' => $this->test_type == self::ZBX_TEST_TYPE_LLD && $this->hasInput('itemid')
-				? self::getRuleKind($this->getInput('itemid'))
-				: ZBX_TOPOLOGY_TYPE_NONE,
+			'topology_sections' => $this->test_type == self::ZBX_TEST_TYPE_LLD && $this->hasInput('itemid')
+				? self::getRuleSections($this->getInput('itemid'))
+				: [],
 			'topology_macros' => array_values(array_filter($this->getInput('topology_macros', []), 'is_string')),
 			'get_value' => array_key_exists('get_value', $data)
 				? $data['get_value']
@@ -699,15 +699,12 @@ class CControllerPopupItemTestEdit extends CControllerPopupItemTest {
 	}
 
 	/**
-	 * The kind of the topology prototype of a discovery rule that is not switched off; NONE when the rule has none.
+	 * The sections of the topology prototype of a discovery rule that is not switched off; [] when the rule has none.
 	 */
-	private static function getRuleKind(string $itemid): int {
-		$prototypes = DB::select('topology_prototype', [
-			'output' => ['kind'],
-			'filter' => ['itemid' => $itemid, 'discover' => CTopologyRulePrototype::DISCOVER],
-			'limit' => 1
-		]);
-
-		return $prototypes ? (int) $prototypes[0]['kind'] : ZBX_TOPOLOGY_TYPE_NONE;
+	private static function getRuleSections(string $itemid): array {
+		return array_map('intval', array_column(DBfetchArray(DBselect('SELECT ps.section FROM topology_prototype tp'.
+			' JOIN topology_prototype_section ps ON ps.topology_prototypeid=tp.topology_prototypeid'.
+			' WHERE tp.itemid='.zbx_dbstr($itemid).' AND tp.discover='.CTopologyRulePrototype::DISCOVER.' ORDER BY ps.section'
+		)), 'section'));
 	}
 }

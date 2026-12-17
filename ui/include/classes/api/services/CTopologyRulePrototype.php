@@ -17,10 +17,10 @@
 /**
  * Topology prototypes (task 210; topology-configuration-options-2026-12-14.md section 5, step a): one prototype per discovery rule or
  * discovery rule prototype (LLD spec section 2.1). The one of a discovered rule is made by LLD from its rule prototype: read-only.
- * A prototype maps the rows of its rule to the evidence of one kind (Device, Ports, Neighbors): for each contract field of the kind
- * (CTopologyType) a text with LLD macros or a constant; a field that is not set keeps the contract macro. The rows become the snapshot of
- * the rule as with the Topology type, and the run reads them unchanged. A rule has either a Topology type or a topology prototype.
- * The model of the API and of the inheritance is the item prototype, the child table (fields) is the host prototype's pattern.
+ * A prototype maps the rows of its rule to the evidence of its sections (task 223, D121: Device, Port, Neighbor; at least one): for each
+ * contract field of a section (CTopologyType) a text with LLD macros or a constant; a field that is not set keeps the contract macro.
+ * The model of the API and of the inheritance is the item prototype, the child tables (sections, their fields) are the host prototype's
+ * pattern.
  */
 class CTopologyRulePrototype extends CApiService {
 
@@ -33,11 +33,11 @@ class CTopologyRulePrototype extends CApiService {
 
 	protected $tableName = 'topology_prototype';
 	protected $tableAlias = 'tp';
-	protected $sortColumns = ['topology_prototypeid', 'itemid', 'kind'];
+	protected $sortColumns = ['topology_prototypeid', 'itemid'];
 
-	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover',
-		'name_template', 'key_template', 'uuid'
-	];
+	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'uuid'];
+
+	public const SECTION_FIELDS = ['section', 'source', 'source_macro', 'name_template', 'key_template', 'fields'];
 
 	public const SOURCE_MACRO = 0;
 	public const SOURCE_LLDP = 1;
@@ -47,17 +47,17 @@ class CTopologyRulePrototype extends CApiService {
 	public const NO_DISCOVER = 1;
 
 	/**
-	 * The kinds a prototype can have: the topology types Ports, Neighbors, Device (the reserved types are not offered).
+	 * The sections a prototype can have: Port, Neighbor, Device (model §5.1; 3 Learned MACs and 4 LAG are reserved for release 3).
 	 */
-	public static function getKinds(): array {
+	public static function getSections(): array {
 		return [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_DEVICE];
 	}
 
 	/**
-	 * The contract fields (LLD macros) of a kind that a prototype can map: required, one of, optional.
+	 * The contract fields (LLD macros) of a section that a prototype can map: required, one of, optional.
 	 */
-	public static function getContractFields(int $kind): array {
-		$contract = CTopologyType::getContract($kind);
+	public static function getContractFields(int $section): array {
+		$contract = CTopologyType::getContract($section);
 
 		if ($contract === null) {
 			return [];
@@ -86,11 +86,11 @@ class CTopologyRulePrototype extends CApiService {
 			'discoveryids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'hostids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'inherited' =>				['type' => API_BOOLEAN, 'flags' => API_ALLOW_NULL, 'default' => null],
-			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'discover']],
+			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'discover']],
 			// output
 			'output' =>					['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'countOutput' =>			['type' => API_FLAG, 'default' => false],
-			'selectFields' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL | API_ALLOW_COUNT, 'in' => 'name,value', 'default' => null],
+			'selectSections' =>			['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => implode(',', self::SECTION_FIELDS), 'default' => null],
 			'selectDiscoveryRule' =>	['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid', 'default' => null],
 			'selectDiscoveryRulePrototype' => ['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'itemid,name,key_,hostid', 'default' => null],
 			// sort and limit
@@ -183,9 +183,7 @@ class CTopologyRulePrototype extends CApiService {
 			$result = $this->addRelatedObjects($options, $result);
 
 			if ($options['output'] !== API_OUTPUT_EXTEND) {
-				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'kind', 'source', 'source_macro',
-					'discover', 'name_template', 'key_template', 'uuid'
-				], $options['output']);
+				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'discover', 'uuid'], $options['output']);
 			}
 		}
 
@@ -195,28 +193,19 @@ class CTopologyRulePrototype extends CApiService {
 	protected function addRelatedObjects(array $options, array $result): array {
 		$result = parent::addRelatedObjects($options, $result);
 
-		if ($options['selectFields'] !== null) {
-			foreach ($result as &$row) {
-				$row['fields'] = [];
+		if ($options['selectSections'] !== null) {
+			$sections = self::getStoredSections(array_keys($result));
+			$output = $options['selectSections'] === API_OUTPUT_EXTEND ? self::SECTION_FIELDS : $options['selectSections'];
+
+			foreach ($result as $id => &$row) {
+				$row['sections'] = [];
+
+				foreach ($sections[$id] ?? [] as $section) {
+					$section['fields'] = self::fieldValues($section['fields']);
+					$row['sections'][] = array_intersect_key($section, array_flip($output));
+				}
 			}
 			unset($row);
-
-			$db_fields = DB::select('topology_prototype_field', [
-				'output' => ['topology_prototypeid', 'name', 'value'],
-				'filter' => ['topology_prototypeid' => array_keys($result)],
-				'sortfield' => ['topology_prototype_fieldid']
-			]);
-
-			foreach ($db_fields as $f) {
-				$result[$f['topology_prototypeid']]['fields'][] = ['name' => $f['name'], 'value' => $f['value']];
-			}
-
-			if ($options['selectFields'] === API_OUTPUT_COUNT) {
-				foreach ($result as &$row) {
-					$row['fields'] = (string) count($row['fields']);
-				}
-				unset($row);
-			}
 		}
 
 		// as with host prototypes: the parent is under one of the two keys, the other one is empty
@@ -256,16 +245,32 @@ class CTopologyRulePrototype extends CApiService {
 
 		foreach ($topology_prototypes as $i => &$tp) {
 			$tp['topology_prototypeid'] = $ids[$i];
+			$tp['sections'] = self::saveSections($ids[$i], $tp['sections']);
 		}
 		unset($tp);
-
-		self::updateFields($topology_prototypes);
 
 		self::inherit($ids);
 
 		self::addAuditLog(CAudit::ACTION_ADD, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($topology_prototypes));
 
 		return ['topology_prototypeids' => $ids];
+	}
+
+	/**
+	 * The API rules of the `sections` array: each section once, at least one.
+	 */
+	private static function sectionsRules(): array {
+		return ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['section']], 'fields' => [
+			'section' =>		['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', self::getSections())],
+			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP]), 'default' => self::SOURCE_MACRO],
+			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype_section', 'source_macro'), 'default' => DB::getDefault('topology_prototype_section', 'source_macro')],
+			'name_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype_section', 'name_template'), 'default' => DB::getDefault('topology_prototype_section', 'name_template')],
+			'key_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype_section', 'key_template'), 'default' => DB::getDefault('topology_prototype_section', 'key_template')],
+			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'default' => [], 'fields' => [
+				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
+				'value' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('topology_prototype_field', 'value')]
+			]]
+		]];
 	}
 
 	/**
@@ -276,17 +281,9 @@ class CTopologyRulePrototype extends CApiService {
 	private static function validateCreate(array &$topology_prototypes): void {
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['itemid']], 'fields' => [
 			'itemid' =>			['type' => API_ID, 'flags' => API_REQUIRED],
-			'kind' =>			['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', self::getKinds())],
-			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP]), 'default' => self::SOURCE_MACRO],
-			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'source_macro'), 'default' => DB::getDefault('topology_prototype', 'source_macro')],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER]), 'default' => self::DISCOVER],
-			'name_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'name_template'), 'default' => DB::getDefault('topology_prototype', 'name_template')],
-			'key_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'key_template'), 'default' => DB::getDefault('topology_prototype', 'key_template')],
 			'uuid' =>			['type' => API_UUID],
-			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'default' => [], 'fields' => [
-				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
-				'value' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('topology_prototype_field', 'value')]
-			]]
+			'sections' =>		['flags' => API_REQUIRED | API_NOT_EMPTY] + self::sectionsRules()
 		]];
 
 		if (!CApiInputValidator::validate($api_input_rules, $topology_prototypes, '/', $error)) {
@@ -296,7 +293,7 @@ class CTopologyRulePrototype extends CApiService {
 		self::checkRules($topology_prototypes);
 
 		foreach ($topology_prototypes as $i => &$tp) {
-			self::checkContent($tp, '/'.($i + 1));
+			self::checkContent($tp['sections'], '/'.($i + 1));
 			$tp['templateid'] = null;
 		}
 		unset($tp);
@@ -330,7 +327,7 @@ class CTopologyRulePrototype extends CApiService {
 
 	/**
 	 * The parents: exist, can be edited, are discovery rules or discovery rule prototypes (not discovered ones), have no topology
-	 * prototype yet (the kind lives on the prototype only, task 214).
+	 * prototype yet (one per rule, D121).
 	 */
 	private static function checkRules(array $topology_prototypes, array $db_topology_prototypes = []): void {
 		$itemids = array_values(array_unique(array_column($topology_prototypes, 'itemid')));
@@ -364,31 +361,175 @@ class CTopologyRulePrototype extends CApiService {
 	}
 
 	/**
-	 * Kind, source and fields together: the field names are the contract macros of the kind; the source belongs to Neighbors only.
+	 * Source and fields of each section: the field names are the contract macros of the section; the source belongs to Neighbors only.
 	 */
-	private static function checkContent(array $tp, string $path): void {
-		$allowed = self::getContractFields((int) $tp['kind']);
+	private static function checkContent(array $sections, string $path): void {
+		foreach (array_values($sections) as $s => $section) {
+			$section_path = $path.'/sections/'.($s + 1);
+			$allowed = self::getContractFields((int) $section['section']);
 
-		foreach ($tp['fields'] as $i => $field) {
-			if (!in_array($field['name'], $allowed, true)) {
-				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $path.'/fields/'.($i + 1).'/name',
-					_s('field "%1$s" is not a contract macro of this kind', $field['name'])
+			foreach (array_values($section['fields']) as $i => $field) {
+				if (!in_array($field['name'], $allowed, true)) {
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $section_path.'/fields/'.($i + 1).'/name',
+						_s('field "%1$s" is not a contract macro of this section', $field['name'])
+					));
+				}
+			}
+
+			if ($section['section'] != ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+				if ($section['source'] != self::SOURCE_MACRO || $section['source_macro'] !== '') {
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $section_path.'/source',
+						_('a source belongs to the section Neighbor only')
+					));
+				}
+			}
+			elseif ($section['source'] != self::SOURCE_MACRO && $section['source_macro'] !== '') {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $section_path.'/source_macro',
+					_('a macro is given only with the source "from a macro"')
 				));
 			}
 		}
+	}
 
-		if ($tp['kind'] != ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
-			if ($tp['source'] != self::SOURCE_MACRO || $tp['source_macro'] !== '') {
-				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $path.'/source',
-					_('a source belongs to the kind Neighbors only')
-				));
+	/**
+	 * The stored sections of the prototypes with their fields (with the ids), in the order of the section.
+	 *
+	 * @return array  topology_prototypeid => [section rows with 'fields']
+	 */
+	private static function getStoredSections(array $topology_prototypeids): array {
+		$sections = DB::select('topology_prototype_section', [
+			'output' => ['topology_prototype_sectionid', 'topology_prototypeid', 'section', 'source', 'source_macro', 'name_template', 'key_template'],
+			'filter' => ['topology_prototypeid' => $topology_prototypeids],
+			'sortfield' => ['section'],
+			'preservekeys' => true
+		]);
+
+		foreach ($sections as &$section) {
+			$section['fields'] = [];
+		}
+		unset($section);
+
+		foreach (DB::select('topology_prototype_field', [
+			'output' => ['topology_prototype_fieldid', 'topology_prototype_sectionid', 'name', 'value'],
+			'filter' => ['topology_prototype_sectionid' => array_keys($sections)],
+			'sortfield' => ['topology_prototype_fieldid']
+		]) as $f) {
+			$sections[$f['topology_prototype_sectionid']]['fields'][] = ['topology_prototype_fieldid' => $f['topology_prototype_fieldid'],
+				'name' => $f['name'], 'value' => $f['value']
+			];
+		}
+
+		$result = [];
+
+		foreach ($sections as $section) {
+			$topology_prototypeid = $section['topology_prototypeid'];
+			unset($section['topology_prototypeid']);
+			$result[$topology_prototypeid][] = $section;
+		}
+
+		return $result;
+	}
+
+	private static function fieldValues(array $fields): array {
+		return array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], array_values($fields));
+	}
+
+	/**
+	 * The content of sections that makes the rows of the rule (LLD spec §3.6): a change of it deletes them; the name template does not.
+	 */
+	private static function mappingOf(array $sections): array {
+		$result = [];
+
+		foreach ($sections as $section) {
+			$fields = self::fieldValues($section['fields']);
+			usort($fields, static fn($a, $b) => strcmp($a['name'], $b['name']));
+			$result[(int) $section['section']] = [(int) $section['source'], (string) $section['source_macro'], (string) $section['key_template'], $fields];
+		}
+
+		ksort($result);
+
+		return $result;
+	}
+
+	/**
+	 * Store the sections of one prototype in place of the stored ones. A section that stays keeps its id and a field that stays keeps its id (the audit record names them by it).
+	 *
+	 * @param string $topology_prototypeid
+	 * @param array  $sections
+	 * @param array  $db_sections  as getStoredSections() gives them
+	 *
+	 * @return array  the sections with their ids
+	 */
+	private static function saveSections(string $topology_prototypeid, array $sections, array $db_sections = []): array {
+		$db_sections = array_column($db_sections, null, 'section');
+		$del_fields = [];
+		$result = [];
+
+		foreach ($sections as $section) {
+			$db = $db_sections[$section['section']] ?? null;
+			unset($db_sections[$section['section']]);
+
+			$values = array_intersect_key($section, array_flip(['section', 'source', 'source_macro', 'name_template', 'key_template']));
+
+			if ($db === null) {
+				[$sectionid] = DB::insert('topology_prototype_section', [['topology_prototypeid' => $topology_prototypeid] + $values]);
+				$db = ['fields' => []];
 			}
+			else {
+				$sectionid = $db['topology_prototype_sectionid'];
+				$upd = array_filter($values, static fn($v, $k) => (string) $v !== (string) $db[$k], ARRAY_FILTER_USE_BOTH);
+
+				if ($upd) {
+					DB::update('topology_prototype_section', ['values' => $upd, 'where' => ['topology_prototype_sectionid' => $sectionid]]);
+				}
+			}
+
+			$db_fields = array_column($db['fields'], null, 'name');
+			$fields = [];
+			$ins = [];
+
+			foreach (array_values($section['fields']) as $i => $field) {
+				$fields[$i] = ['name' => $field['name'], 'value' => $field['value']];
+
+				if (!array_key_exists($field['name'], $db_fields)) {
+					$ins[$i] = ['topology_prototype_sectionid' => $sectionid] + $fields[$i];
+					continue;
+				}
+
+				$db_field = $db_fields[$field['name']];
+				unset($db_fields[$field['name']]);
+				$fields[$i]['topology_prototype_fieldid'] = $db_field['topology_prototype_fieldid'];
+
+				if ($db_field['value'] !== $field['value']) {
+					DB::update('topology_prototype_field', ['values' => ['value' => $field['value']],
+						'where' => ['topology_prototype_fieldid' => $db_field['topology_prototype_fieldid']]
+					]);
+				}
+			}
+
+			if ($ins) {
+				foreach (array_combine(array_keys($ins), DB::insert('topology_prototype_field', array_values($ins))) as $i => $fieldid) {
+					$fields[$i]['topology_prototype_fieldid'] = $fieldid;
+				}
+			}
+
+			$del_fields = array_merge($del_fields, array_column($db_fields, 'topology_prototype_fieldid'));
+			$result[] = ['topology_prototype_sectionid' => $sectionid] + $values + ['fields' => $fields];
 		}
-		elseif ($tp['source'] != self::SOURCE_MACRO && $tp['source_macro'] !== '') {
-			self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $path.'/source_macro',
-				_('a macro is given only with the source "from a macro"')
-			));
+
+		foreach ($db_sections as $db) {
+			$del_fields = array_merge($del_fields, array_column($db['fields'], 'topology_prototype_fieldid'));
 		}
+
+		if ($del_fields) {
+			DB::delete('topology_prototype_field', ['topology_prototype_fieldid' => $del_fields]);
+		}
+
+		if ($db_sections) {
+			DB::delete('topology_prototype_section', ['topology_prototype_sectionid' => array_column($db_sections, 'topology_prototype_sectionid')]);
+		}
+
+		return $result;
 	}
 
 	/**
@@ -402,41 +543,29 @@ class CTopologyRulePrototype extends CApiService {
 		self::validateUpdate($topology_prototypes, $db_topology_prototypes);
 
 		$upd = [];
+		$changed = [];
 
-		foreach ($topology_prototypes as $tp) {
+		foreach ($topology_prototypes as &$tp) {
 			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
-			$values = array_intersect_key($tp, array_flip(['kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template']));
 
-			foreach ($values as $k => $v) {
-				if ((string) $v === (string) $db[$k]) {
-					unset($values[$k]);
-				}
+			if ((int) $tp['discover'] !== (int) $db['discover']) {
+				$upd[] = ['values' => ['discover' => $tp['discover']], 'where' => ['topology_prototypeid' => $tp['topology_prototypeid']]];
 			}
 
-			if ($values) {
-				$upd[] = ['values' => $values, 'where' => ['topology_prototypeid' => $tp['topology_prototypeid']]];
+			// a changed section changes the rows of its rule: the snapshot made from the old mapping must not be read
+			if (self::mappingOf($tp['sections']) !== self::mappingOf($db['sections'])) {
+				$changed[] = $db['itemid'];
 			}
+
+			$tp['sections'] = self::saveSections($tp['topology_prototypeid'], $tp['sections'], $db['sections']);
 		}
+		unset($tp);
 
 		if ($upd) {
 			DB::update('topology_prototype', $upd);
 		}
 
-		self::updateFields($topology_prototypes, $db_topology_prototypes);
-
 		self::inherit(array_column($topology_prototypes, 'topology_prototypeid'));
-
-		// a changed prototype changes the rows of its rule: the snapshot made from the old mapping must not be read
-		$changed = [];
-
-		foreach ($topology_prototypes as $tp) {
-			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
-
-			if ($tp['kind'] != $db['kind'] || $tp['source'] != $db['source'] || $tp['source_macro'] !== $db['source_macro']
-					|| $tp['fields'] !== $db['fields']) {
-				$changed[] = $db['itemid'];
-			}
-		}
 
 		if ($changed) {
 			CTopologyRows::drop($changed);
@@ -474,22 +603,12 @@ class CTopologyRulePrototype extends CApiService {
 			self::exception(ZBX_API_ERROR_PERMISSIONS, _('No permissions to referred object or it does not exist!'));
 		}
 
-		// the stored fields, to compare and to audit
-		foreach ($db_topology_prototypes as &$db) {
-			$db['fields'] = [];
+		$sections = self::getStoredSections(array_keys($db_topology_prototypes));
+
+		foreach ($db_topology_prototypes as $id => &$db) {
+			$db['sections'] = $sections[$id] ?? [];
 		}
 		unset($db);
-
-		foreach (DB::select('topology_prototype_field', [
-			'output' => ['topology_prototype_fieldid', 'topology_prototypeid', 'name', 'value'],
-			'filter' => ['topology_prototypeid' => array_keys($db_topology_prototypes)],
-			'sortfield' => ['topology_prototype_fieldid']
-		]) as $f) {
-			// with the id: the audit record names a mapped field by it
-			$db_topology_prototypes[$f['topology_prototypeid']]['fields'][] = ['topology_prototype_fieldid' => $f['topology_prototype_fieldid'],
-				'name' => $f['name'], 'value' => $f['value']
-			];
-		}
 
 		self::checkRules(array_map(static fn($tp) => ['itemid' => $db_topology_prototypes[$tp['topology_prototypeid']]['itemid']],
 			$topology_prototypes
@@ -497,16 +616,8 @@ class CTopologyRulePrototype extends CApiService {
 
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['topology_prototypeid']], 'fields' => [
 			'topology_prototypeid' => ['type' => API_ID, 'flags' => API_REQUIRED],
-			'kind' =>			['type' => API_INT32, 'in' => implode(',', self::getKinds())],
-			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP])],
-			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'source_macro')],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER])],
-			'name_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'name_template')],
-			'key_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'key_template')],
-			'fields' =>			['type' => API_OBJECTS, 'uniq' => [['name']], 'fields' => [
-				'name' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY, 'length' => DB::getFieldLength('topology_prototype_field', 'name')],
-				'value' =>			['type' => API_STRING_UTF8, 'flags' => API_REQUIRED, 'length' => DB::getFieldLength('topology_prototype_field', 'value')]
-			]]
+			'sections' =>		self::sectionsRules()
 		]];
 
 		if (!CApiInputValidator::validate($api_input_rules, $topology_prototypes, '/', $error)) {
@@ -522,8 +633,8 @@ class CTopologyRulePrototype extends CApiService {
 				));
 			}
 
-			$tp += array_intersect_key($db, array_flip(['itemid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template', 'fields']));
-			self::checkContent($tp, '/'.($i + 1));
+			$tp += array_intersect_key($db, array_flip(['itemid', 'discover', 'sections']));
+			self::checkContent($tp['sections'], '/'.($i + 1));
 		}
 		unset($tp);
 	}
@@ -575,31 +686,47 @@ class CTopologyRulePrototype extends CApiService {
 		]);
 		$all_ids = array_merge($topology_prototypeids, array_column($children, 'topology_prototypeid'));
 
-		DB::delete('topology_prototype_field', ['topology_prototypeid' => $all_ids]);
+		$audit = self::auditObjects($db);
+
+		foreach (self::getStoredSections($all_ids) as $topology_prototypeid => $sections) {
+			self::saveSections((string) $topology_prototypeid, [], $sections);
+		}
+
 		DB::delete('topology_prototype', ['topology_prototypeid' => $all_ids]);
 
 		// the rows of the rule are not mapped any more: the snapshot made from the mapping must not stay
 		CTopologyRows::drop(array_merge(array_column($db, 'itemid'), array_column($children, 'itemid')));
 
-		self::addAuditLog(CAudit::ACTION_DELETE, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, self::auditObjects($db));
+		self::addAuditLog(CAudit::ACTION_DELETE, CAudit::RESOURCE_TOPOLOGY_PROTOTYPE, $audit);
 
 		return ['topology_prototypeids' => $topology_prototypeids];
 	}
 
 	/**
-	 * The strings of the kind that the export writes, by the topology type value: every stored value, the reserved kinds too (a
-	 * prototype that the DB upgrade made of such a rule), so that a stored value never makes the export fail (LLD spec §2.5). The
-	 * import must not use this list: see getKindImportStrings().
+	 * The strings of a section in export/import (LLD spec §2.5), by the section value: also the reserved ones, so that a stored value never makes the export fail.
+	 */
+	public static function getSectionExportStrings(): array {
+		return [ZBX_TOPOLOGY_TYPE_PORTS => 'PORT', ZBX_TOPOLOGY_TYPE_NEIGHBORS => 'NEIGHBOR', ZBX_TOPOLOGY_TYPE_LEARNED_MACS => 'LEARNED_MACS',
+			ZBX_TOPOLOGY_TYPE_LAG => 'LAG', ZBX_TOPOLOGY_TYPE_DEVICE => 'DEVICE'
+		];
+	}
+
+	/**
+	 * The strings of a section that the import accepts: the reserved ones are refused as an unknown value.
+	 */
+	public static function getSectionImportStrings(): array {
+		return array_intersect_key(self::getSectionExportStrings(), array_flip(self::getSections()));
+	}
+
+	/**
+	 * The strings of `type` of a prototype of an older file (task 210, the strings of the topology types), and those that the import accepts.
 	 */
 	public static function getKindExportStrings(): array {
 		return array_diff_key(CTopologyType::getExportAllStrings(), [ZBX_TOPOLOGY_TYPE_NONE => null]);
 	}
 
-	/**
-	 * The strings of the kind that the import accepts: the reserved kinds are refused as an unknown value.
-	 */
 	public static function getKindImportStrings(): array {
-		return array_intersect_key(self::getKindExportStrings(), array_flip(self::getKinds()));
+		return array_intersect_key(self::getKindExportStrings(), array_flip(self::getSections()));
 	}
 
 	/**
@@ -629,15 +756,7 @@ class CTopologyRulePrototype extends CApiService {
 			return;
 		}
 
-		$fields = [];
-
-		foreach (DB::select('topology_prototype_field', [
-			'output' => ['topology_prototypeid', 'name', 'value'],
-			'filter' => ['topology_prototypeid' => array_keys($parents)],
-			'sortfield' => ['topology_prototype_fieldid']
-		]) as $f) {
-			$fields[$f['topology_prototypeid']][] = ['name' => $f['name'], 'value' => $f['value']];
-		}
+		$sections = self::getStoredSections(array_keys($parents));
 
 		$by_rule = [];
 
@@ -672,26 +791,14 @@ class CTopologyRulePrototype extends CApiService {
 			$existing[$child['itemid']] = $id;
 		}
 
-		$db_child_fields = [];
-
-		foreach (DB::select('topology_prototype_field', [
-			'output' => ['topology_prototypeid', 'name', 'value'],
-			'filter' => ['topology_prototypeid' => array_keys($db_children)],
-			'sortfield' => ['topology_prototype_fieldid']
-		]) as $f) {
-			$db_child_fields[$f['topology_prototypeid']][] = ['name' => $f['name'], 'value' => $f['value']];
-		}
-
+		$db_child_sections = self::getStoredSections(array_keys($db_children));
 		$ins = [];
-		$upd_fields = [];
+		$upd_sections = [];
 		$snapshots = [];
 
 		foreach ($children as $itemid => $parentid) {
 			$parent = $parents[$parentid];
-			$values = ['templateid' => $parentid, 'kind' => $parent['kind'], 'source' => $parent['source'],
-				'source_macro' => $parent['source_macro'], 'discover' => $parent['discover'],
-				'name_template' => $parent['name_template'], 'key_template' => $parent['key_template']
-			];
+			$values = ['templateid' => $parentid, 'discover' => $parent['discover']];
 
 			if (array_key_exists($itemid, $existing)) {
 				$child = $db_children[$existing[$itemid]];
@@ -701,22 +808,11 @@ class CTopologyRulePrototype extends CApiService {
 					continue;
 				}
 
-				// an inherited prototype keeps its own "discover" when the parent's is unchanged: here the parent's value rules, as for other prototypes at link time
-				$changed = false;
-
-				foreach (['kind', 'source', 'source_macro', 'name_template', 'key_template'] as $k) {
-					$changed = $changed || (string) $child[$k] !== (string) $parent[$k];
-				}
-
-				$fields_changed = ($db_child_fields[$child['topology_prototypeid']] ?? []) !== ($fields[$parentid] ?? []);
-
 				DB::update('topology_prototype', ['values' => $values, 'where' => ['topology_prototypeid' => $child['topology_prototypeid']]]);
 
-				if ($fields_changed) {
-					$upd_fields[$child['topology_prototypeid']] = $fields[$parentid] ?? [];
-				}
+				$upd_sections[$child['topology_prototypeid']] = $parentid;
 
-				if ($changed || $fields_changed) {
+				if (self::mappingOf($db_child_sections[$child['topology_prototypeid']] ?? []) !== self::mappingOf($sections[$parentid] ?? [])) {
 					$snapshots[] = $itemid;
 				}
 			}
@@ -729,16 +825,12 @@ class CTopologyRulePrototype extends CApiService {
 		$i = 0;
 
 		foreach ($ins as $itemid => $row) {
-			$upd_fields[$new_ids[$i++]] = $fields[$row['templateid']] ?? [];
+			$upd_sections[$new_ids[$i++]] = $row['templateid'];
 			$snapshots[] = $itemid;
 		}
 
-		foreach ($upd_fields as $id => $list) {
-			DB::delete('topology_prototype_field', ['topology_prototypeid' => $id]);
-
-			if ($list) {
-				DB::insert('topology_prototype_field', array_map(static fn($f) => ['topology_prototypeid' => $id] + $f, $list));
-			}
+		foreach ($upd_sections as $id => $parentid) {
+			self::saveSections((string) $id, $sections[$parentid] ?? [], $db_child_sections[$id] ?? []);
 		}
 
 		if ($snapshots) {
@@ -774,56 +866,14 @@ class CTopologyRulePrototype extends CApiService {
 	}
 
 	/**
-	 * Replace the stored fields of the prototypes by the given ones (the list is small).
-	 */
-	private static function updateFields(array &$topology_prototypes, array $db_topology_prototypes = []): void {
-		$ins = [];
-		$del = [];
-		$content = static fn(array $fields): array => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields);
-
-		foreach ($topology_prototypes as $i => &$tp) {
-			if (!array_key_exists('fields', $tp)) {
-				continue;
-			}
-
-			if (array_key_exists($tp['topology_prototypeid'], $db_topology_prototypes)) {
-				$db_fields = $db_topology_prototypes[$tp['topology_prototypeid']]['fields'];
-
-				if ($content($db_fields) === $content($tp['fields'])) {
-					$tp['fields'] = $db_fields;
-					continue;
-				}
-			}
-
-			$del[] = $tp['topology_prototypeid'];
-
-			foreach ($tp['fields'] as $j => $f) {
-				$ins[] = ['topology_prototypeid' => $tp['topology_prototypeid'], 'name' => $f['name'], 'value' => $f['value']];
-				$positions[] = [$i, $j];
-			}
-		}
-		unset($tp);
-
-		if ($del) {
-			DB::delete('topology_prototype_field', ['topology_prototypeid' => $del]);
-		}
-
-		if ($ins) {
-			foreach (DB::insert('topology_prototype_field', $ins) as $k => $fieldid) {
-				[$i, $j] = $positions[$k];
-				$topology_prototypes[$i]['fields'][$j]['topology_prototype_fieldid'] = $fieldid;
-			}
-		}
-	}
-
-	/**
-	 * The objects for the audit log: the table fields and a display name (the rule and the kind).
+	 * The objects for the audit log: the table fields and a display name (the sections and the rule).
 	 */
 	private static function auditObjects(array $objects): array {
 		$result = [];
 
 		foreach ($objects as $id => $o) {
-			$o['name'] = CTopologyType::getLabel((int) $o['kind']).' (rule '.$o['itemid'].')';
+			$sections = $o['sections'] ?? self::getStoredSections([$o['topology_prototypeid']])[$o['topology_prototypeid']] ?? [];
+			$o['name'] = implode(', ', array_map(static fn($s) => CTopologyType::getLabel((int) $s['section']), $sections)).' (rule '.$o['itemid'].')';
 			$result[$id] = $o;
 		}
 

@@ -85,13 +85,13 @@ const topology_snapshot_rows = new class {
 		head.append(
 			this.line(this.text.host, snapshot.host),
 			this.line(this.text.rule, snapshot.rule),
-			this.line(this.text.type, answer.topology_type_label),
+			this.line(this.text.type, answer.sections_label),
 			this.line(this.text.clock, answer.clock_text),
 			this.line(this.text.state, this.states[snapshot.state] ?? snapshot.state),
 			this.line(this.text.received, this.number(snapshot.rows_received)),
 			this.line(this.text.total, this.number(snapshot.rows_total)),
 			this.line(this.text.valid, this.number(snapshot.rows_valid)),
-			this.line(this.text.dropped, this.number(snapshot.rows_dropped))
+			this.line(this.text.dropped, this.number(answer.rows_dropped))
 		);
 
 		for (const reason of answer.reasons) {

@@ -270,7 +270,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 				)
 			],
 			'timeout' => ['string'],
-			'topology_kind' => ['integer', 'in' => CTopologyType::getTypes()],
+			'topology_sections' => ['array', 'field' => ['integer', 'in' => CTopologyRulePrototype::getSections()]],
 			'topology_macros' => ['array', 'field' => ['string']],
 			'username' => ['string'],
 			'url' => ['string'],
@@ -575,10 +575,9 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 	 * Informational only; macros defined on the LLD macros tab are treated as available without evaluating paths.
 	 */
 	private function addTopologyCheck(string $value, array &$output): void {
-		$kind = (int) $this->getInput('topology_kind', ZBX_TOPOLOGY_TYPE_NONE);
+		$sections = array_map('intval', $this->getInput('topology_sections', []));
 
-		if ($kind == ZBX_TOPOLOGY_TYPE_NONE
-				|| !in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])) {
+		if (!$sections || !in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])) {
 			return;
 		}
 
@@ -595,47 +594,60 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 			return;
 		}
 
-		$check = CTopologyType::checkRows($kind, $parsed['rows'], $this->getInput('topology_macros', []));
-
 		$lines = [];
 
-		// the result of the native step (LLD spec 2.27 sections 2.7 and 4.3, D56, D81): the MIB found or not, and the dropped rows
-		if ($parsed['mib'] === 'not_found') {
-			$source = CTopologyType::stepSource($this->getInput('steps', []));
-			$lines[] = new CDiv($source === null
-				? _('The walk has no MIB of the step.')
-				: _s('The walk has no %1$s MIB.', CTopologyType::sourceLabel($source))
+		// the result of the native step per source (LLD spec 2.27 sections 2.7 and 4.3, D56, D81, D121): the MIB found or not, and the dropped rows
+		foreach ($parsed['sources'] as $source) {
+			$label = CTopologyType::sourceLabel($source['source']);
+
+			$lines[] = new CDiv($source['mib'] === 'not_found'
+				? _s('The walk has no %1$s MIB.', $label)
+				: _s('The %1$s MIB is in the walk.', $label)
 			);
-		}
-		elseif ($parsed['mib'] === 'found') {
-			$lines[] = new CDiv(_('The MIB of the step is in the walk.'));
-		}
 
-		if ($parsed['dropped'] !== null && $parsed['dropped'] > 0) {
-			$lines[] = new CDiv(_n('%1$s row dropped by the step.', '%1$s rows dropped by the step.', $parsed['dropped']));
+			if ($source['dropped'] > 0) {
+				$lines[] = new CDiv(_n('%2$s: %1$s row dropped by the step.', '%2$s: %1$s rows dropped by the step.', $source['dropped'], $label));
+			}
 		}
 
-		$lines[] = new CDiv(_s('Rows: %1$s, passing: %2$s, failing: %3$s.', $check['rows'], $check['passed'],
-			$check['failed']
-		));
+		// per section, by {#SECTION} of each row (model §5.1 rules 1 to 3)
+		$split = CTopologyType::splitBySection($parsed['rows'], $sections);
 
-		foreach ($check['failures'] as $requirement => $row_indexes) {
-			$shown = implode(', ', array_slice($row_indexes, 0, 5)).(count($row_indexes) > 5 ? ', ...' : '');
-
-			$lines[] = (new CDiv(_n('Missing %1$s in %3$s row: %2$s', 'Missing %1$s in %3$s rows: %2$s',
-				$requirement, $shown, count($row_indexes)
-			)))->addClass(ZBX_STYLE_RED);
+		if ($split['without'] > 0) {
+			$lines[] = (new CDiv(_n('%1$s row without %2$s.', '%1$s rows without %2$s.', $split['without'], '{#SECTION}')))->addClass(ZBX_STYLE_RED);
 		}
 
-		if ($check['snmpindex_fallback_rows'] > 0) {
-			$lines[] = new CDiv(_n('%1$s used as %2$s in %3$s row.', '%1$s used as %2$s in %3$s rows.',
-				CTopologyType::SNMPINDEX_MACRO, '{#IFINDEX}', $check['snmpindex_fallback_rows']
+		foreach ($split['unknown'] as $name => $count) {
+			$lines[] = (new CDiv(_n('%1$s row of section %2$s, which the prototype does not have.', '%1$s rows of section %2$s, which the prototype does not have.', $count, $name)))
+				->addClass(ZBX_STYLE_RED);
+		}
+
+		foreach ($split['sections'] as $section => $rows) {
+			$check = CTopologyType::checkRows($section, $rows, $this->getInput('topology_macros', []));
+			$label = CTopologyType::getLabel($section);
+
+			$lines[] = new CDiv(_s('%1$s rows: %2$s, passing: %3$s, failing: %4$s.', $label, $check['rows'], $check['passed'],
+				$check['failed']
 			));
-		}
 
-		if ($check['path_macros']) {
-			$lines[] = (new CDiv(_s('Via LLD macro path (not evaluated): %1$s.', implode(', ', $check['path_macros']))))
-				->addClass(ZBX_STYLE_GREY);
+			foreach ($check['failures'] as $requirement => $row_indexes) {
+				$shown = implode(', ', array_slice($row_indexes, 0, 5)).(count($row_indexes) > 5 ? ', ...' : '');
+
+				$lines[] = (new CDiv(_n('%4$s: missing %1$s in %3$s row: %2$s', '%4$s: missing %1$s in %3$s rows: %2$s',
+					$requirement, $shown, count($row_indexes), $label
+				)))->addClass(ZBX_STYLE_RED);
+			}
+
+			if ($check['snmpindex_fallback_rows'] > 0) {
+				$lines[] = new CDiv(_n('%1$s used as %2$s in %3$s row.', '%1$s used as %2$s in %3$s rows.',
+					CTopologyType::SNMPINDEX_MACRO, '{#IFINDEX}', $check['snmpindex_fallback_rows']
+				));
+			}
+
+			if ($check['path_macros']) {
+				$lines[] = (new CDiv(_s('Via LLD macro path (not evaluated): %1$s.', implode(', ', $check['path_macros']))))
+					->addClass(ZBX_STYLE_GREY);
+			}
 		}
 
 		$output['topology_check'] = (new CDiv($lines))->toString();

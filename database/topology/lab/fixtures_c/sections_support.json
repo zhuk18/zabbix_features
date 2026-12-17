@@ -1,0 +1,265 @@
+{
+ "name": "sections_support",
+ "from": "task 223 part 3 (D121, model 2.177 \u00a78.4): the unit of support is (rule, source); LLDP contradicts a link that CDP still reports -> conflict, the link stays",
+ "hosts": {
+  "R101": {
+   "ip": "10.215.9.1",
+   "rules": [
+    "ports",
+    "lldp",
+    "cdp",
+    "all"
+   ]
+  }
+ },
+ "sections": {
+  "all": [
+   1,
+   2
+  ]
+ },
+ "cases": [
+  {
+   "name": "one_rule",
+   "note": "one rule with the sections Port and Neighbor; its Neighbor rows are of two sources",
+   "steps": [
+    {
+     "load": {
+      "R101/all": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "p1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         },
+         "section": 1
+        },
+        {
+         "raw_key": "l1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "b0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "rem_sysname": "sw-b",
+          "rem_mgmt_ip": "10.215.9.2",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "if_index": 1,
+          "loc_port_num": "1"
+         },
+         "section": 2
+        },
+        {
+         "raw_key": "c1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_sysname": "sw-b",
+          "rem_mgmt_ip": "10.215.9.2",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "cdp",
+          "if_index": 1
+         },
+         "section": 2
+        }
+       ]
+      }
+     },
+     "runs": 1
+    },
+    {
+     "load": {
+      "R101/all": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "p1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         },
+         "section": 1
+        },
+        {
+         "raw_key": "l1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "rem_sysname": "sw-c",
+          "rem_mgmt_ip": "10.215.9.3",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "if_index": 1,
+          "loc_port_num": "1"
+         },
+         "section": 2
+        },
+        {
+         "raw_key": "c1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_sysname": "sw-b",
+          "rem_mgmt_ip": "10.215.9.2",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "cdp",
+          "if_index": 1
+         },
+         "section": 2
+        }
+       ]
+      }
+     },
+     "runs": 2
+    }
+   ]
+  },
+  {
+   "name": "two_rules",
+   "note": "the same rows as two neighbor rules (the shape before D121): the result is the same",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "p1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "l1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "b0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "rem_sysname": "sw-b",
+          "rem_mgmt_ip": "10.215.9.2",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "if_index": 1,
+          "loc_port_num": "1"
+         }
+        }
+       ]
+      },
+      "R101/cdp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "c1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_sysname": "sw-b",
+          "rem_mgmt_ip": "10.215.9.2",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "cdp",
+          "if_index": 1
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1
+    },
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "p1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "l1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "rem_sysname": "sw-c",
+          "rem_mgmt_ip": "10.215.9.3",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "if_index": 1,
+          "loc_port_num": "1"
+         }
+        }
+       ]
+      },
+      "R101/cdp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "c1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_sysname": "sw-b",
+          "rem_mgmt_ip": "10.215.9.2",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "cdp",
+          "if_index": 1
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2
+    }
+   ]
+  }
+ ]
+}

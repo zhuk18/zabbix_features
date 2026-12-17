@@ -52,17 +52,20 @@ def port(index, name):
 ROWS = [port(1, 'keep1'), port(2, 'keep2'), port(3, 'drop3')]     # the filter keeps two
 
 
-def obj(data, source=None, dropped=0):
+def obj(data, mib=None, dropped=0):
     value = {'data': data}
-    if source is not None:
-        value['topology'] = {'mib': source, 'dropped': dropped}
+    if mib is not None:
+        value['topology'] = {'sources': [{'source': 'ports', 'mib': mib, 'dropped': dropped}]}
     return json.dumps(value, separators=(',', ':'))
 
 
 def snapshot():
-    """{clock, rows_hash, rows_total, rows_valid, mib_state, rows_dropped, rows_received} of the rule, or None."""
+    """{clock, rows_hash, rows_total, rows_valid, mib_state, rows_dropped, rows_received} of the rule, or None; the result of the step is in topo_lld_source
+    (no row: 0 and 0)."""
     names = ['clock', 'rows_hash', 'rows_total', 'rows_valid', 'mib_state', 'rows_dropped', 'rows_received']
-    out = sql('select %s from topo_lld_snapshot where itemid=%s' % (','.join(names), itemid))
+    columns = ['coalesce((select %s(%s) from topo_lld_source o where o.itemid=s.itemid),0)' % ('max' if n == 'mib_state' else 'sum', n)
+               if n in ('mib_state', 'rows_dropped') else n for n in names]
+    out = sql('select %s from topo_lld_snapshot s where itemid=%s' % (','.join(columns), itemid))
     return dict(zip(names, (int(v) if v.isdigit() and n != 'rows_hash' else v for n, v in zip(names, out.split('\t'))))) if out else None
 
 
@@ -109,7 +112,7 @@ groupid = groups[0]['groupid'] if groups else api('hostgroup.create', {'name': G
 hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['hostids'][0]
 itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot result', 'key_': KEY, 'type': 2,
                                       'filter': {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^keep', 'operator': 8}]}})['itemids'][0]
-api('topologyprototype.create', [{'itemid': itemid, 'kind': 1}])      # the kind of a rule is its topology prototype (task 214)
+api('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': 1}]}])      # a topology rule is a rule with a topology prototype
 saved_request = run_request()
 try:
     t = int(time.time()) - 1000
@@ -139,7 +142,7 @@ try:
     ok = send([(t, old_form)], lambda s: s['clock'] == t)
     check(ok and (snapshot()['mib_state'], snapshot()['rows_dropped']) == (0, 0), '"source":"present" gives mib_state 0 and rows_dropped 0 (the result is not read)', snapshot())
     t += 10
-    bad_value = json.dumps({'data': ROWS, 'topology': {'mib': 'present', 'dropped': 5}}, separators=(',', ':'))
+    bad_value = json.dumps({'data': ROWS, 'topology': {'sources': [{'source': 'ports', 'mib': 'present', 'dropped': 5}]}}, separators=(',', ':'))
     ok = send([(t, bad_value)], lambda s: s['clock'] == t)
     check(ok and (snapshot()['mib_state'], snapshot()['rows_dropped']) == (0, 0), '"mib":"present" (not found or not_found) gives 0 and 0', snapshot())
 

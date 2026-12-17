@@ -295,7 +295,10 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
         if other is not None:
             raise ForeignRun(other, run_reads)
         # task 174 (D56, model 2.156 §5.4): the result of the collection is recorded too
-        snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT itemid, rows_total, rows_valid, mib_state, rows_dropped, rows_received FROM topo_lld_snapshot')}
+        snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT s.itemid, s.rows_total, s.rows_valid, s.rows_received,'
+                                                      # the result of the native step is per source (topo_lld_source): the worst state and the sum of the dropped rows of the rule
+                                                      ' CAST(COALESCE(MAX(x.mib_state), 0) AS SIGNED) AS mib_state, CAST(COALESCE(SUM(x.rows_dropped), 0) AS SIGNED) AS rows_dropped'
+                                                      ' FROM topo_lld_snapshot s LEFT JOIN topo_lld_source x ON x.itemid = s.itemid GROUP BY s.itemid, s.rows_total, s.rows_valid, s.rows_received')}
         bad_ident = (ingest.get('summary') or {}).get('rows_identity_invalid') or {}
         host_of = {}
         for dname, hname in state['represented_by'].items():

@@ -423,7 +423,7 @@ foreach ($data['discoveries'] as $discovery) {
 		(new CDiv($discovery['key_']))->addClass(ZBX_STYLE_WORDWRAP),
 		$discovery['delay'],
 		item_type2str($discovery['type']),
-		$discovery['topologyKinds'],
+		$discovery['topologySections'],
 		[
 			$status,
 			$disabled_by_lld ? makeDescriptionIcon(_('Disabled automatically by an LLD rule.')) : null

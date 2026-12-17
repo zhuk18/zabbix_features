@@ -24,10 +24,15 @@ OUTER, INNER, DEEP = 'd118.outer', 'd118.inner[{#X}]', 'd118.deep[{#X},{#Y}]'
 TOP = 'd118.top'
 # the topology prototype of each rule prototype: each has its own content, so a copy of the wrong one is seen
 CONTENT = {
-    INNER: {'kind': 2, 'name_template': 'inner {#LOC_PORT_ID}', 'fields': [{'name': '{#REM_PORT}', 'value': 'p{#N}'}]},
-    DEEP: {'kind': 2, 'name_template': 'deep {#LOC_PORT_ID}', 'fields': [{'name': '{#REM_PORT}', 'value': 'q{#N}'}]},
+    INNER: {'sections': [{'section': 2, 'name_template': 'inner {#LOC_PORT_ID}', 'fields': [{'name': '{#REM_PORT}', 'value': 'p{#N}'}]}, {'section': 5, 'name_template': 'me'}]},
+    DEEP: {'sections': [{'section': 2, 'name_template': 'deep {#LOC_PORT_ID}', 'fields': [{'name': '{#REM_PORT}', 'value': 'q{#N}'}]}]},
 }
-COMPARED = ('kind', 'source', 'source_macro', 'name_template', 'key_template', 'fields')
+TOP_SECTIONS = [{'section': 1, 'name_template': 'top'}, {'section': 2, 'name_template': 'top n'}]
+
+
+def named(name_template):
+    """The content of the INNER prototype with another name template."""
+    return [dict(CONTENT[INNER]['sections'][0], name_template=name_template)]
 
 
 def outer_value(x='a'):
@@ -95,9 +100,7 @@ class Base(t.Base):
         for key in keys:
             self.assertIn(key, got)
             self.assertIsNotNone(got[key]['proto'], '%s of %s has no topology prototype' % (key, host))
-            want = CONTENT[key]
-            self.assertEqual((got[key]['kind'], got[key]['name_template'], got[key]['fields']),
-                             (want['kind'], want['name_template'], [(f['name'], f['value']) for f in want['fields']]), key)
+            self.assertEqual(got[key]['sections'], t.mapping(CONTENT[key]['sections']), key)
             if parent is not None:
                 self.assertEqual(got[key]['proto_parent'], t.rules(parent)[key]['proto'], key)
             else:
@@ -108,18 +111,19 @@ class Api(Base):
     """Part 1."""
 
     def get(self, **options):
-        return api.call('topologyprototype.get', dict({'output': 'extend', 'selectFields': ['name', 'value']}, **options))
+        return api.call('topologyprototype.get', dict({'output': 'extend', 'selectSections': 'extend'}, **options))
 
     def test_create_get_update_delete_on_a_rule_prototype_of_a_template(self):
         templateid, ids = self.make_template(protos=False)
         protoid = api.call('topologyprototype.create', [dict(CONTENT[INNER], itemid=ids[INNER])])['topology_prototypeids'][0]
         got = self.get(discoveryids=[ids[INNER]], selectDiscoveryRule=['key_'], selectDiscoveryRulePrototype=['key_'])
-        self.assertEqual([(p['topology_prototypeid'], p['fields']) for p in got], [(protoid, CONTENT[INNER]['fields'])])
+        self.assertEqual([(p['topology_prototypeid'], [(x['section'], x['fields']) for x in p['sections']]) for p in got],
+                         [(protoid, [('2', CONTENT[INNER]['sections'][0]['fields']), ('5', [])])])
         self.assertEqual((got[0]['discoveryRule'], got[0]['discoveryRulePrototype']['key_']), ([], INNER))
         self.assertEqual([p['topology_prototypeid'] for p in self.get(hostids=[templateid])], [protoid])
         self.assertEqual([p['topology_prototypeid'] for p in self.get(hostids=[templateid], editable=True)], [protoid])
-        api.call('topologyprototype.update', [{'topology_prototypeid': protoid, 'name_template': 'changed'}])
-        self.assertEqual(self.get(topology_prototypeids=[protoid])[0]['name_template'], 'changed')
+        api.call('topologyprototype.update', [{'topology_prototypeid': protoid, 'sections': named('changed')}])
+        self.assertEqual(self.get(topology_prototypeids=[protoid])[0]['sections'][0]['name_template'], 'changed')
         api.call('topologyprototype.delete', [protoid])
         self.assertEqual(self.get(discoveryids=[ids[INNER]]), [])
 
@@ -139,14 +143,14 @@ class Api(Base):
         for key in ('d118.inner[a]', 'd118.deep[a,{#Y}]'):
             r = t.rules(host)[key]
             with self.assertRaisesRegex(Exception, 'discovered rule', msg=key):
-                api.call('topologyprototype.update', [{'topology_prototypeid': str(r['proto']), 'name_template': 'mine'}])
+                api.call('topologyprototype.update', [{'topology_prototypeid': str(r['proto']), 'sections': named('mine')}])
             with self.assertRaisesRegex(Exception, 'discovered rule', msg=key):
                 api.call('topologyprototype.delete', [str(r['proto'])])
-            self.assertEqual(t.rules(host)[key]['name_template'], r['name_template'], key)
+            self.assertEqual(t.rules(host)[key]['sections'], r['sections'], key)
             t.CONN.commit()
             self.run_sql('DELETE FROM topology_prototype WHERE topology_prototypeid = %s', (r['proto'],))
             with self.assertRaisesRegex(Exception, 'discovered rule', msg=key):
-                api.call('topologyprototype.create', [{'itemid': str(r['itemid']), 'kind': 2}])
+                api.call('topologyprototype.create', [{'itemid': str(r['itemid']), 'sections': [{'section': 2}]}])
 
     def test_a_user_without_write_reads_and_cannot_change(self):
         templateid, ids = self.make_template(protos=False)
@@ -164,7 +168,7 @@ class Api(Base):
         reader = zbx.Api(t.settings['zabbix']['url'], api.call('token.generate', [tokenid])[0]['token'])
         self.assertEqual([p['topology_prototypeid'] for p in reader.call('topologyprototype.get', {'discoveryids': [ids[INNER]]})], [protoid])
         self.assertEqual(reader.call('topologyprototype.get', {'discoveryids': [ids[INNER]], 'editable': True}), [])
-        for method, params in (('create', [dict(CONTENT[DEEP], itemid=ids[DEEP])]), ('update', [{'topology_prototypeid': protoid, 'name_template': 'mine'}]),
+        for method, params in (('create', [dict(CONTENT[DEEP], itemid=ids[DEEP])]), ('update', [{'topology_prototypeid': protoid, 'sections': named('mine')}]),
                                ('delete', [protoid])):
             with self.assertRaisesRegex(Exception, 'No permissions', msg=method):
                 reader.call('topologyprototype.' + method, params)
@@ -208,11 +212,11 @@ class Copies(Base):
     def top_rule(self, hostid):
         """An ordinary rule (not a prototype) with a topology prototype."""
         itemid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'd118 top', 'key_': TOP, 'type': 2})['itemids'][0]
-        api.call('topologyprototype.create', [{'itemid': itemid, 'kind': 2, 'name_template': 'top'}])
+        api.call('topologyprototype.create', [{'itemid': itemid, 'sections': TOP_SECTIONS}])
 
     def assert_top(self, host):
         r = t.rules(host)[TOP]
-        self.assertEqual((r['kind'], r['name_template']), (2, 'top'), host)
+        self.assertEqual(r['sections'], t.mapping(TOP_SECTIONS), host)
 
     def ui(self):
         page = pages.super_page()
@@ -273,8 +277,7 @@ class Server(Base):
 
         def copy_of(key, of):
             r = t.rules(child).get(key)
-            want = CONTENT[of]
-            return r and r['proto'] and r['proto_parent'] is None and (r['name_template'], r['fields']) == (want['name_template'], [(f['name'], f['value']) for f in want['fields']])
+            return r and r['proto'] and r['proto_parent'] is None and r['sections'] == t.mapping(CONTENT[of]['sections'])
 
         t.send(child, OUTER, outer_value())
         t.wait('the first level', lambda: copy_of('d118.inner[a]', INNER) and copy_of('d118.deep[a,{#Y}]', DEEP))
@@ -290,8 +293,8 @@ class ExportImport(Base):
 
     def prototypes(self, name):
         templateid = api.call('template.get', {'filter': {'host': [name]}, 'output': ['templateid']})[0]['templateid']
-        got = api.call('topologyprototype.get', {'hostids': [templateid], 'output': list(COMPARED[:-1]) + ['uuid', 'discover'],
-                                                 'selectFields': ['name', 'value'], 'selectDiscoveryRule': ['key_'], 'selectDiscoveryRulePrototype': ['key_']})
+        got = api.call('topologyprototype.get', {'hostids': [templateid], 'output': ['uuid', 'discover'],
+                                                 'selectSections': 'extend', 'selectDiscoveryRule': ['key_'], 'selectDiscoveryRulePrototype': ['key_']})
         out = {}
         for p in got:
             parent = p.pop('discoveryRule') or p.pop('discoveryRulePrototype')
