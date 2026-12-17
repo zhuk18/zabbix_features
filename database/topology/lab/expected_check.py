@@ -21,9 +21,11 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -164,27 +166,61 @@ def labsim(lab, *args, check=True, env=None):
 
 class AutomaticRunsStopped:
     """The automatic runs of the server kept out while a stand is read (D108, topology-12 §7.1 item 4: `topo_run.automatic_runs_stopped`; with it set the manager takes only a `user` request).
-    Without it the manager takes a `data` request on the first snapshots of a step and the run of the check then runs over a topology that a part-run began: the same data gives another
-    topology (R1 step 0: the direction of 13 links and the source of one link differ). The value that was there is put back, also after a failure. Task 205 does the same in `labsim`;
-    this is the tool's own until then (a write of the run row of the lab database `zabbix`)."""
+    Without it the manager takes a `data` or `timer` request in a step and the run of the check then runs over a topology that a part-run began, or writes over the run record that the check waits for.
+    A `user` run ends the stop (§7.1 item 4), so the check sets it again after each of its runs (D116 item 4): a thread reads the run row every KEEP seconds and sets the stop when it is gone. The manager
+    takes the next request no sooner than one second after a run ends (it sleeps 1 s between its polls), so the stop is back before an automatic run can start. The runs made inside a `labsim` process are
+    covered the same way; `labsim` is not changed (task 205). The value that was there is put back when the check ends, also after a failure, SIGINT or SIGTERM; after SIGKILL it stays 1
+    (lab/README.md). A write of the run row of the lab database `zabbix`."""
+
+    KEEP = 0.1
 
     def __enter__(self):
+        import threading
         import topo_equal
         self.conn = topo_equal._conn()
         cur = self.conn.cursor()
         cur.execute('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
         row = cur.fetchone()
+        self.conn.commit()
         self.saved = row[0] if row else None
+        self.thread = None
         if row:
-            cur.execute('UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1')
-            self.conn.commit()
+            self.term = signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))
+            self._set(self.conn, 1)
+            self.end = threading.Event()
+            self.thread = threading.Thread(target=self._keep, daemon=True)
+            self.thread.start()
         return self
 
+    @staticmethod
+    def _set(conn, value):
+        cur = conn.cursor()
+        cur.execute('UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1', (value,))
+        conn.commit()
+
+    def _keep(self):
+        import topo_equal
+        conn = topo_equal._conn()      # a connection of its own: one is not shared between threads
+        while not self.end.wait(self.KEEP):
+            try:
+                cur = conn.cursor()
+                cur.execute('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')      # a read without a lock; the row is written only when the stop is gone
+                row = cur.fetchone()
+                conn.commit()
+                if row and not row[0]:
+                    self._set(conn, 1)
+            except Exception as exc:      # a lock wait or a lost connection: said, and tried again
+                print('warning: the stop of the automatic runs could not be checked: %s' % exc, file=sys.stderr, flush=True)
+                time.sleep(1)
+                conn = topo_equal._conn()
+        conn.close()
+
     def __exit__(self, *exc):
-        if self.saved is not None:
-            cur = self.conn.cursor()
-            cur.execute('UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1', (self.saved,))
-            self.conn.commit()
+        if self.thread is not None:
+            self.end.set()
+            self.thread.join()
+            self._set(self.conn, self.saved)
+            signal.signal(signal.SIGTERM, self.term)
         self.conn.close()
 
 

@@ -83,6 +83,8 @@ snmpsim 1.2.2 `multiplex` has two bugs: step files are indexed in `os.listdir()`
 The control OID of a subtree sits **inside** that subtree (`<root>.99999.0`); snmpsim routes a request to the module only
 for OIDs under the record's subtree, and the control OID is not in the step files, so walks never return it.
 
+**The stop of the automatic runs.** `expected_check.py` and `corpus_run_check.py` set `topo_run.automatic_runs_stopped` for the time of a check, set it again after each `user` run (which ends it) and put the old value back at the end, also after a failure, SIGINT or SIGTERM. A check that is killed with SIGKILL leaves it 1: `timer` and `data` runs then stay out until a run requested by a user ends (Last run view) or `UPDATE topo_run SET automatic_runs_stopped=0 WHERE id=1` in the `zabbix` database.
+
 ## Faults
 
 `unreachable` stops the process (SIGSTOP; SIGCONT clears it). The spec ("Faults") describes `delay` records, which cannot sit inside a
