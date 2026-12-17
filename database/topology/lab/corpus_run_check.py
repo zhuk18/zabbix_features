@@ -75,9 +75,9 @@ def push(name, values, clock, wait=60):
             time.sleep(0.5)
 
 
-def wait_snapshots(conn, hostid, name, values, clock, wait=120, again=10):
+def wait_snapshots(conn, hostid, name, values, clock, resends, wait=120, again=10):
     """Wait for one snapshot of each pushed source. A value that the server takes before its whole configuration is reloaded leaves no snapshot; what is missing after `again` seconds is sent once more,
-    and the walk says so."""
+    and the walk says so; resends[name] counts the values sent again (D117 item 7)."""
     started = time.time()
     resent = False
     while True:
@@ -88,6 +88,7 @@ def wait_snapshots(conn, hostid, name, values, clock, wait=120, again=10):
             return
         if not resent and time.time() > started + again:
             print('    %s: no snapshot %d s after the push, sent again: %s' % (name, again, ', '.join(missing)), flush=True)
+            resends[name] = len(missing)
             push(name, missing, int(time.time()))
             resent = True
         if time.time() > started + wait:
@@ -95,7 +96,7 @@ def wait_snapshots(conn, hostid, name, values, clock, wait=120, again=10):
         time.sleep(0.2)
 
 
-def one(path, api, conn, settings, groupid, parameters, roots, scratch):
+def one(path, api, conn, settings, groupid, parameters, roots, scratch, resends):
     """The masked fingerprint of one walk after one C run."""
     name = corpus.host_name(path)
     ip = corpus.batch_addresses([path])[name]
@@ -108,7 +109,7 @@ def one(path, api, conn, settings, groupid, parameters, roots, scratch):
         subprocess.run([SERVER, '-c', SERVER_CONF, '-R', 'config_cache_reload'], capture_output=True, timeout=60)
         clock = int(time.time())
         push(name, values, clock)
-        wait_snapshots(conn, hostid, name, values, clock)
+        wait_snapshots(conn, hostid, name, values, clock, resends)
         runner.run_ingest(settings)
         conn.commit()
         return expected_check.current_fingerprint()
@@ -139,13 +140,14 @@ def main(argv):
         os.makedirs(save, exist_ok=True)
     t0 = time.time()
     bad = 0
+    resends = {}
     with tempfile.TemporaryDirectory() as scratch, expected_check.AutomaticRunsStopped():
         try:
             for i, path in enumerate(paths, 1):
                 name = corpus.host_name(path)
                 t = time.time()
                 try:
-                    fp = one(path, api, conn, settings, groupid, parameters, roots, scratch)
+                    fp = one(path, api, conn, settings, groupid, parameters, roots, scratch, resends)
                     if save:
                         expected_check.store(os.path.join(save, name), fp)
                     lines = expected_check.differences(expected_check.load(expected_check.path_of('corpus', name)), fp)
@@ -157,6 +159,7 @@ def main(argv):
                     print('   ', line)
         finally:
             db.reset_topo(conn)
+    print('values sent again because they left no snapshot: %d in %d of %d walks%s' % (sum(resends.values()), len(resends), len(paths), ''.join('; %s %d' % r for r in sorted(resends.items()))))
     print('%d of %d equal, %.0f s' % (len(paths) - bad, len(paths), time.time() - t0))
     return 1 if bad else 0
 
