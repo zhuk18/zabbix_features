@@ -1,6 +1,6 @@
 """Read-only access to topo_* state, by natural keys (topology-4-lab-simulator.md "Assertions").
 
-The only write in this module is the one the spec names: `reset_topo()` (topology-4-lab-simulator.md "Reset").
+The only writes in this module are the ones the spec names: `reset_topo()` (topology-4-lab-simulator.md "Reset") and `set_runs_stopped()` (8.2 "No other run in a scenario run").
 Manual links are created by php/manual_link.php through the UI code path, not here.
 Everything refuses to run unless the connected database is the configured one and that is `zabbix`.
 """
@@ -294,6 +294,22 @@ def wait_no_run(conn, timeout=RUN_WAIT_SECONDS, poll=1.0, sleep=None, now=None, 
         if now() >= deadline:
             raise LabError('a topology run is still in progress after %ss: the reset of topo_* is not made (wait for the run or stop it)' % timeout)
         sleep(poll)
+
+
+def runs_stopped(conn):
+    """`topo_run.automatic_runs_stopped` (topology-12 §7.1 item 4): 0 or 1; None without a run row."""
+    row = rows(conn, 'SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
+    return int(row[0]['automatic_runs_stopped']) if row else None
+
+
+def set_runs_stopped(conn, value):
+    conn.cursor().execute('UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1', (int(value),))
+
+
+def crash_marked(conn):
+    """The server found a crashed run and no run has been taken since (topology-12 §7.1 item 3): the stop is then the server's own."""
+    row = rows(conn, 'SELECT crash_mark FROM topo_run WHERE id = 1')
+    return bool(row and row[0]['crash_mark'])
 
 
 TOPO_TABLES = ('topo_nodes', 'topo_edges', 'topo_identity_keys', 'topo_observations', 'topo_lld_snapshot', 'topo_decision')

@@ -1,9 +1,14 @@
 """Scenario runner (topology-4-lab-simulator.md "Scenario runner"): per step switch data -> poll -> wait -> ingest -> assert -> report."""
+import contextlib
+import functools
+import inspect
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
+import threading
 import time
 
 from . import ctl, db, gen, zbx
@@ -12,6 +17,8 @@ from .model import HERE, LabError, OPERATOR_ACTIONS, operator_actions
 SCHEDULE_FILE = os.path.join(ctl.RUN_DIR, 'schedule.json')
 FRESH_FILE = os.path.join(ctl.RUN_DIR, 'freshness.json')
 SOURCES_FILE = os.path.join(ctl.RUN_DIR, 'sources.json')
+STOP_FILE = os.path.join(ctl.RUN_DIR, 'runs_stopped.json')      # the value of automatic_runs_stopped before the run that stopped the automatic runs
+STOP_POLL = 0.1                  # seconds between two writes of the stop while a run of the runner is waited for
 DERIVED = os.path.join(HERE, 'php', 'derived.php')
 LAST_INGEST = {}      # the record of the last run_ingest of this process (`labsim show` prints it)
 
@@ -20,28 +27,108 @@ def server_running():
     return subprocess.run(['pgrep', '-x', 'zabbix_server'], capture_output=True).returncode == 0
 
 
-def run_ingest(settings, timeout=3600):
+def restore_runs_stopped(conn, log=print):
+    """Puts back the value of `automatic_runs_stopped` that STOP_FILE keeps and removes the file; the file is there while a `run` or `show` holds the stop, and stays when one is killed.
+    Returns the value put back, None when there was nothing to do. A crash that the server recorded meanwhile keeps its own stop (topology-12 §7.1 item 4: a user ends it)."""
+    if not os.path.exists(STOP_FILE):
+        return None
+    with open(STOP_FILE) as f:
+        saved = json.load(f)['automatic_runs_stopped']
+    if db.crash_marked(conn):
+        log('note: the server recorded a crashed run; the automatic runs stay stopped until a user requests a run')
+        saved = None
+    else:
+        db.set_runs_stopped(conn, saved)
+    os.remove(STOP_FILE)
+    return saved
+
+
+def _interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+@contextlib.contextmanager
+def automatic_runs_stopped(conn, log=print):
+    """Lab spec 8.2 "No other run in a scenario run" (D108): the automatic runs of the server are stopped while the block runs, and the value that was there is put back at its end, also after a
+    failure, SIGINT or SIGTERM. The end of a run that a user requested ends the stop (topology-12 §7.1 item 4), so every run of the runner inside the block sets it again (run_ingest)."""
+    restore_runs_stopped(conn, log)          # what a killed earlier run left
+    saved = db.runs_stopped(conn)
+    if saved is None:                        # no run row: no run was ever requested, there is nothing to stop yet
+        yield
+        return
+    os.makedirs(os.path.dirname(STOP_FILE), exist_ok=True)
+    with open(STOP_FILE, 'w') as f:
+        json.dump({'automatic_runs_stopped': saved}, f)
+    signals = (signal.SIGINT, signal.SIGTERM) if threading.current_thread() is threading.main_thread() else ()
+    handlers = {s: signal.getsignal(s) for s in signals}
+    try:
+        if signals:
+            signal.signal(signal.SIGTERM, _interrupt)
+        db.set_runs_stopped(conn, 1)
+        yield
+    finally:
+        for s in signals:
+            signal.signal(s, signal.SIG_IGN)          # a second Ctrl-C must not leave the stop set
+        try:
+            restore_runs_stopped(conn, log)
+        finally:
+            for s, handler in handlers.items():
+                signal.signal(s, handler)
+
+
+def _with_runs_stopped(run_scenario):
+    """`run` with the automatic runs of the server stopped from its start to its end (automatic_runs_stopped)."""
+    @functools.wraps(run_scenario)
+    def wrapper(*args, **kwargs):
+        given = inspect.signature(run_scenario).bind(*args, **kwargs)
+        given.apply_defaults()
+        with automatic_runs_stopped(given.arguments['conn'], given.arguments['log']):
+            return run_scenario(*args, **kwargs)
+    return wrapper
+
+
+def run_ingest(settings, timeout=3600, keep_stopped=False):
     """One run of the server (task 215, D109: the C run is the only executor; the name stays from the PHP ingest that it replaced). It is requested through the API as a user
     request (`topologyrun.request`, reason `user`) and waited for. A user request is taken also while the automatic runs are stopped (topology-12 §7.1 item 4: the stop keeps out
     every reason but `user`, the check is in the take of the manager). The manager must run (`StartTopologyManagers` >= 1): without it the request stays and this fails after the
     wait. A run of the server itself that is active (its own `data` request) is waited for first; the run that ends after the request, was started by a user request and is not the run that was there before is ours.
-    Returns the record that the callers read, as the status file of the PHP run had it: `status` (`done`), `started_at`, `finished_at`, `summary`, `run_id`, `error`."""
+    Returns the record that the callers read, as the status file of the PHP run had it: `status` (`done`), `started_at`, `finished_at`, `summary`, `run_id`, `error`.
+    `keep_stopped` (inside automatic_runs_stopped): the stop is written again every STOP_POLL while the run is waited for. The end of this run clears it, and the manager sleeps at least 1 s
+    after a run before it takes the next request, so no automatic run (an hourly `timer` request that came during this run) starts before the stop is back."""
     api = zbx.Api(settings['zabbix']['url'])
     conn = db.connect(settings)
+
+    def hold():
+        if keep_stopped:
+            db.set_runs_stopped(conn, 1)
+
+    def pause(seconds):
+        if not keep_stopped:
+            time.sleep(seconds)
+            return
+        end = time.time() + seconds
+        while True:
+            hold()
+            if time.time() >= end:
+                return
+            time.sleep(STOP_POLL)
+
     try:
         for _ in range(600):
             before = api.call('topologyrun.get', {'output': 'extend'})
             if before['status'] != '2':
                 break
-            time.sleep(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the manager keeps for its 300 s gate) is not waited for: ours replaces it
+            pause(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the manager keeps for its 300 s gate) is not waited for: ours replaces it
         else:
             raise LabError('a topology request or run stays active (is the server started with StartTopologyManagers=1?)')
         start = int(time.time())
         api.call('topologyrun.request', {})
         deadline = time.time() + timeout
         while time.time() < deadline:
+            hold()
             state = api.call('topologyrun.get', {'output': 'extend', 'selectSummary': 'extend'})
             if state['status'] in ('3', '4', '5') and int(state['finished_at']) >= start and state.get('started_reason') == 'user' and state['started_at'] != before['started_at']:
+                hold()
                 if state['status'] != '3':
                     raise LabError('the run ended with status %s: %s' % (state['status'], (state.get('error') or '')[:500]))
                 row = db.run_row(conn) or {}
@@ -49,7 +136,7 @@ def run_ingest(settings, timeout=3600):
                 LAST_INGEST.update({'status': 'done', 'started_at': int(state['started_at']), 'finished_at': int(state['finished_at']), 'summary': state.get('summary') or {},
                         'run_id': row.get('run_id'), 'error': state.get('error', ''), 'started_by': state.get('started_by'), 'started_reason': state.get('started_reason')})
                 return dict(LAST_INGEST)
-            time.sleep(1)
+            pause(1)
         raise LabError('the run did not finish in %s s (is the server started with StartTopologyManagers=1?)' % timeout)
     finally:
         conn.close()
@@ -741,6 +828,7 @@ def sys_exc_info_failed():
     return sys.exc_info()[0] is not None
 
 
+@_with_runs_stopped
 def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log=print, argv=None, show_step=None):
     """`show_step` (lab spec 6.4a, 2.26): steps 0 to n run as in a test, but no assertion is evaluated for the report, the stand is not stopped at the end, the item intervals of the hosts stay as the
     templates have them and the freshness macro of the scenario stays set (`labsim down` restores it)."""
@@ -971,7 +1059,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                 create_manual_links(conn, scenario, i, log)
             except LabError as e:
                 sr['errors'].append(str(e))
-            ingest = run_ingest(settings)
+            ingest = run_ingest(settings, keep_stopped=True)
             state = db.natural_state(conn)
             if wants_port_items:
                 # model §3.2 (2.93): the items of a port are not stored; the assertion `port` reads those that the view finds (lab spec 8.3)

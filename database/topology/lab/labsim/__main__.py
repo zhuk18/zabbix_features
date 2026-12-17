@@ -149,7 +149,9 @@ def main(argv=None):
             print('report: %s (%s s, load max %s, %d error(s))' % (path, rep.get('seconds'), rep.get('load_max'), len(rep['errors'])))
             return 1 if rep['errors'] else 0
         elif a.cmd == 'restore':
-            db.connect(settings).close()
+            conn = db.connect(settings)
+            stopped = runner.restore_runs_stopped(conn)
+            conn.close()
             api = zbx.Api(settings['zabbix']['url'])
             schedule = zbx.restore_schedule(api, runner.SCHEDULE_FILE)
             st = ctl.load_state()
@@ -159,7 +161,7 @@ def main(argv=None):
             else:
                 macro = zbx.restore_fresh_macro(api, runner.FRESH_FILE)
             sources = zbx.restore_sources(api, runner.SOURCES_FILE)
-            if not schedule and macro is None and not sources:
+            if not schedule and macro is None and not sources and stopped is None:
                 print('nothing to restore')
         elif a.cmd == 'compare-transports':
             diffs = runner.compare_transports(json.load(open(a.lld)), json.load(open(a.push)))

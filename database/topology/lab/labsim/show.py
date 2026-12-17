@@ -64,17 +64,26 @@ def ingest_only(settings, conn, log=print):
     st = ctl.load_state()
     if not st or not any(ctl.alive(d['pid']) for d in st['devices'].values()) or st.get('mode') != 'show':
         raise LabError('no show is up (labsim status); start one with: labsim show <scenario>')
-    ingest = runner.run_ingest(settings)
+    with runner.automatic_runs_stopped(conn, log):
+        ingest = runner.run_ingest(settings, keep_stopped=True)
     for line in summary(conn, ingest, settings):
         log(line)
     return 0
 
 
 def stop(settings, api_factory, log=print):
-    """`labsim down`: stop the processes of the stand; after a show also put back the freshness macro that the scenario set (6.4a). A missing token does not keep the processes up."""
+    """`labsim down`: stop the processes of the stand; after a show also put back the freshness macro that the scenario set (6.4a). The stop of the automatic runs that a killed run left is put back (8.2). A missing token does not keep the processes up."""
     st = ctl.load_state()
     was_show = bool(st) and st.get('mode') == 'show'
     ctl.down(log)
+    if os.path.exists(runner.STOP_FILE):          # a `run` or `show` that was killed left the automatic runs stopped
+        conn = db.connect(settings)
+        try:
+            after = runner.restore_runs_stopped(conn, log)
+        finally:
+            conn.close()
+        if after is not None:
+            log('automatic topology runs: automatic_runs_stopped put back to %s' % after)
     if was_show or os.path.exists(runner.FRESH_FILE):
         try:
             api = api_factory()
