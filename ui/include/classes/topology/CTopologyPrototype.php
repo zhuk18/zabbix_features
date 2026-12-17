@@ -3343,8 +3343,10 @@ class CTopologyPrototype {
 
 	/**
 	 * The operator decision "do not create a host for this Device" (§6.7.8 `no_host`, D115): one record for every Device that is represented by one of the hosts that a user deletes. It
-	 * is called by CHost before the hosts are deleted (the deletion clears represented_by), in the transaction of the deletion. Zabbix server deletes hosts by its own code and never
-	 * comes here. A Device without a natural key gets no record.
+	 * is called by CHost::delete() before the hosts are deleted (the deletion clears represented_by), in the transaction of the deletion, for the hosts that the user deletes itself, not for
+	 * those that go with a deleted host prototype, LLD rule, template or parent host (D118 item 2). Zabbix server deletes hosts by its own code and never comes here.
+	 * A Device without a natural key gets no record: that is a Device without an identity key (seen by name only) whose reporter Ports are on Devices that no Host represents any more
+	 * (the reporter's host was deleted or its association removed), so `port:<reporter hostid>:...` cannot be made; or such a Device, or its reporter Port, without a name.
 	 *
 	 * @param array $hostids
 	 * @param array $user     userid, userip, username

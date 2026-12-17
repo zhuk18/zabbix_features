@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task server/029 (D115): the operator decision `no_host`: written when a user deletes a host that represents a Device, removed only by the operator.
 
-    d115_check.py [record] [remove] [server]      (default: all); exit 0 when all checks hold
+    d115_check.py [nokey] [record] [remove] [server]      (default: all); exit 0 when all checks hold
 
 `server` (the server must run): a host that Zabbix server deletes writes none.
 
@@ -186,10 +186,24 @@ def case_server(s):
     check('server: the prototype makes another host', bool(again), again)
     s.associate(dev, again)
     s.api.call('discoveryrule.delete', [rule])
-    check('server: a user deletes the discovery rule: the record of its discovered host is written', s.api.call('host.get', {'hostids': [again], 'output': ['hostid']}) == [] and len(s.records(dev)) == 1, s.records(dev))
+    check('server: a user deletes the discovery rule: its discovered host goes with it and writes no record (D118 item 2)', s.api.call('host.get', {'hostids': [again], 'output': ['hostid']}) == [] and s.records(dev) == [], s.records(dev))
 
 
-CASES = {'record': case_record, 'remove': case_remove, 'server': case_server}
+def case_nokey(s):
+    host = s.host('d115-a')
+    dev = s.device('d115-dev-a')
+    s.associate(dev, host)
+    key = s.key(dev)
+    # a Device without a natural key: no identity key, and no reporter port of a Device with a Host (here: none at all)
+    rows(s.conn, 'DELETE FROM topo_identity_keys WHERE device_id = %s', (dev,))
+    before = rows(s.conn, "SELECT COUNT(*) FROM topo_decision WHERE kind = 'no_host'")
+    s.delete_host(host)
+    check('nokey: a Device without a natural key gets no record, and the host is deleted', rows(s.conn, "SELECT COUNT(*) FROM topo_decision WHERE kind = 'no_host'") == before
+          and s.api.call('host.get', {'hostids': [host], 'output': ['hostid']}) == [])
+    rows(s.conn, "DELETE FROM topo_decision WHERE key_a = %s", (key,))
+
+
+CASES = {'nokey': case_nokey, 'record': case_record, 'remove': case_remove, 'server': case_server}
 
 
 def main(argv):
