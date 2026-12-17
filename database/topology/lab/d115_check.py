@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Task server/029 (D115): the operator decision `no_host`: written when a user deletes a host that represents a Device, removed only by the operator.
 
-    d115_check.py [record] [remove]      (default: all); exit 0 when all checks hold
+    d115_check.py [record] [remove] [server]      (default: all); exit 0 when all checks hold
+
+`server` (the server must run): a host that Zabbix server deletes writes none.
 
 It makes its own manual Devices and hosts (names d115-*) and deletes them by id; it removes only the records and Devices that it made. Needs ZBX_TOKEN; `remove` also needs
 ZABBIX_UI_USER and ZABBIX_UI_PASS (the panel action is a page action).
 """
+import json
 import os
 import sys
 import time
@@ -143,7 +146,44 @@ def case_remove(s):
     check('remove: the Device has no host', rows(s.conn, 'SELECT represented_by_node_id FROM topo_nodes WHERE id = %s', (dev2,)) == [(None,)])
 
 
-CASES = {'record': case_record, 'remove': case_remove}
+def discovered(s, ruleid, name):
+    """Pushes one row to the trapper discovery rule and returns the hostid of the host that Zabbix server makes from the prototype."""
+    s.api.call('history.push', [{'itemid': ruleid, 'value': json.dumps([{'{#N}': name}])}])
+    for _ in range(60):
+        got = s.api.call('host.get', {'filter': {'host': [name]}, 'output': ['hostid']})
+        if got:
+            return got[0]['hostid']
+        time.sleep(2)
+    return None
+
+
+def case_server(s):
+    parent = s.host('d115-a')
+    rule = s.api.call('discoveryrule.create', {'hostid': parent, 'name': 'd115', 'key_': 'd115.lld', 'type': 2, 'lifetime_type': 2})['itemids'][0]
+    s.api.call('hostprototype.create', {'host': '{#N}', 'ruleid': rule, 'groupLinks': [{'groupid': s.groupid}]})
+    time.sleep(8)      # the configuration reaches the server's cache
+    found = discovered(s, rule, 'd115-b')
+    check('server: the prototype makes a host', bool(found), found)
+    dev = s.device('d115-dev-a')
+    s.associate(dev, found)
+    time.sleep(8)
+    s.api.call('history.push', [{'itemid': rule, 'value': '[]'}])
+    for _ in range(60):
+        if not s.api.call('host.get', {'hostids': [found], 'output': ['hostid']}):
+            break
+        time.sleep(2)
+    check('server: the lifetime of the host prototype deletes the host', s.api.call('host.get', {'hostids': [found], 'output': ['hostid']}) == [])
+    check('server: a host that Zabbix server deletes writes no record', s.records(dev) == [], s.records(dev))
+    check('server: the Device stays, without a host', rows(s.conn, 'SELECT represented_by_node_id FROM topo_nodes WHERE id = %s', (dev,)) == [(None,)])
+    # the other side: a user deletes the discovery rule, and with it the discovered host
+    again = discovered(s, rule, 'd115-c')
+    check('server: the prototype makes another host', bool(again), again)
+    s.associate(dev, again)
+    s.api.call('discoveryrule.delete', [rule])
+    check('server: a user deletes the discovery rule: the record of its discovered host is written', s.api.call('host.get', {'hostids': [again], 'output': ['hostid']}) == [] and len(s.records(dev)) == 1, s.records(dev))
+
+
+CASES = {'record': case_record, 'remove': case_remove, 'server': case_server}
 
 
 def main(argv):
