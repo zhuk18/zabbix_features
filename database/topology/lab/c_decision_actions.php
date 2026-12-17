@@ -81,11 +81,12 @@ foreach (json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON
 			case 'revokedismissal': $r = CTopologyPrototype::revokeDismissal((string) $a['a'], (string) $a['b']); break;
 			default: throw new RuntimeException('unknown op '.$a['op']);
 		}
+		});
 		if ($a['op'] === 'acceptdiscovery') {
 			// the request for a run that the action makes is not wanted here: both runs are made by the comparison
+			// (after the guard: it holds the run row, and this is another connection)
 			$pdo->exec("UPDATE topo_run SET status = 'done', requested_at = 0 WHERE id = 1");
 		}
-		});
 		echo json_encode(['op' => $a['op'], 'ok' => true, 'result' => $r ?? null], JSON_UNESCAPED_SLASHES), "\n";
 	}
 	catch (Throwable $e) {

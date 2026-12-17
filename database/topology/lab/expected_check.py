@@ -9,7 +9,7 @@ One file per step: expected/<scenario>/step<N>.json (.json.gz when it is big), t
     expected_check.py SCENARIO ... --write           the same, but write the expected files (a change of an expected file is a commit of its own, naming the task and the reason)
     expected_check.py SCENARIO ... --run --save DIR  the same, but write the masked fingerprints to DIR and compare nothing (to compare two executors: --diff DIR1 DIR2)
     expected_check.py --diff DIR1 DIR2               compare two folders of masked fingerprints file by file
-Scenarios: R1 (steps 0 to 4), D1 (steps 0 to 10), B1 (the bench of 300 reporters, steps 0 to 2), corpus (the vendor corpus, one file per walk).
+Scenarios: R1 (steps 0 to 4), D1 (steps 0 to 10), S8, S9, S10, S12, S13, S14, S15 (their steps), decisions (ten operator cases on D1 step 3), B1 (the bench of 300 reporters, steps 0 to 2), corpus (the vendor corpus, one file per walk).
 Exit 0 when equal, 1 when a difference (printed by natural key: the Device, Port or link signature), 2 for a usage or stand error.
 Needs ZBX_TOKEN in the environment for `--run` (the stand and the C run use the API).
 """
@@ -29,7 +29,11 @@ EXPECTED = os.path.join(HERE, 'expected')
 PY = sys.executable
 OFFICE = os.path.join('stands', 'office', 'lab-office.yaml')
 BENCH = os.path.join('stands', 'bench', 'bench.yaml')
-SCENARIOS = {'R1': {'steps': 5, 'lab': OFFICE}, 'D1': {'steps': 11, 'lab': None}, 'B1': {'steps': 3, 'lab': OFFICE}, 'corpus': {}}
+# the scenarios that the old comparison set compared PHP against C got their expected results in task 216 (decided by Dima 2026-12-16); `labsim show --step N` runs the steps 0 to N over its own stored
+# topology, so D1 steps 1 to 5 are the old item D1inc, and S14 and S15 are S14inc and S15inc
+STEPPED = {'R1': (5, OFFICE), 'D1': (11, None), 'S8': (5, None), 'S9': (2, None), 'S10': (4, None), 'S12': (5, None), 'S13': (2, None), 'S14': (3, None), 'S15': (3, None)}
+SCENARIOS = dict({k: {'steps': n, 'lab': lab} for k, (n, lab) in STEPPED.items()}, B1={'steps': 3, 'lab': OFFICE}, corpus={}, decisions={})
+NAMED = ('corpus', 'decisions')      # their files are named (a walk, a case), not numbered
 GZ_OVER = 256 * 1024      # a fingerprint over 256 KiB is stored gzipped (R1, D1: 450 KB; B1: 12 MB)
 SECTIONS = ('devices', 'ports', 'edges', 'observations')
 
@@ -43,6 +47,7 @@ def _hash(m):
 MASKS = ((re.compile(r'\b(host|proxy):\d+'), r'\1:#'),
          (re.compile(r'\bmanual:[0-9a-f]{32}'), 'manual:#'),      # the key of a manual Device is a random value made when the Device is created
          (re.compile(r'(\\?"item\\?": )\d+'), _hash),
+         (re.compile(r'(\\?"at\\?": )\d+'), _hash),      # the clock time of an operator decision (task 216: duplicate_dismissed, shadow_ack)
          (re.compile(r'(\\?"superseded_(?:by|run|reporter)\\?": )(?:\d+|\\?"[^"\\]+\\?")'), _hash))
 HASHED = re.compile(r'(": )#(?=[,}])')      # an entry stored before the mask gave valid JSON: `"item": #` -> `"item": "#"`
 
@@ -180,10 +185,46 @@ class AutomaticRunsStopped:
         self.conn.close()
 
 
+def decision_fingerprints():
+    """Task 216: the operator decisions of the old comparison set (c_decision_compare.py, its cases and its actions) with the C run only, on D1 step 3. Per case: empty topology and decisions, a run, the
+    actions, a run; a second run must change nothing. Yields (case, masked fingerprint)."""
+    import c_decision_compare as dc
+    cf = dc.cf
+    cf.run_php = cf.run_c      # three cases run once between their actions
+    labsim(None, 'down', check=False)
+    with AutomaticRunsStopped():
+        labsim(None, 'show', 'D1', '--step', '3', '--reset')
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                cf.OUT = tmp
+                for name, case in dc.CASES.items():
+                    cf.wipe()
+                    dc.ex('DELETE FROM topo_decision')
+                    cf.run_c()
+                    pre_sql, actions = case()
+                    for sql in pre_sql:
+                        dc.ex(sql)
+                    refused = [r for r in dc.actions_tool(actions) if not r['ok']]
+                    if refused:
+                        raise SystemExit('error: decisions %s: an action was refused: %s' % (name, refused))
+                    cf.run_c()
+                    fp = current_fingerprint()
+                    cf.run_c()
+                    again = differences(fp, current_fingerprint())
+                    if again:
+                        raise SystemExit('error: decisions %s: a second run changes the result: %s' % (name, again[:3]))
+                    yield name, fp
+        finally:
+            dc.ex('DELETE FROM topo_decision')
+            labsim(None, 'down', check=False)
+
+
 def step_fingerprints(scenario, steps):
     """Yield (name, masked fingerprint) of the C run for each step; a scenario of the stepped kind is stood up, read and put down at every step."""
     spec = SCENARIOS[scenario]
-    if scenario in ('R1', 'D1'):
+    if scenario == 'decisions':
+        yield from decision_fingerprints()
+    elif scenario in STEPPED:
         for n in steps:
             labsim(spec['lab'], 'down', check=False)
             with AutomaticRunsStopped():
@@ -203,7 +244,8 @@ def step_fingerprints(scenario, steps):
     else:
         with tempfile.TemporaryDirectory() as tmp:
             env = dict(os.environ, C1_FP_DIR=tmp)
-            labsim(None, 'c1', 'run', '--result', os.path.join(tmp, 'C1.json'), *(['--files', ','.join(steps)] if steps else []), env=env)
+            with AutomaticRunsStopped():      # task 216: a run of the server itself in a walk makes C1 refuse the walk
+                labsim(None, 'c1', 'run', '--result', os.path.join(tmp, 'C1.json'), *(['--files', ','.join(steps)] if steps else []), env=env)
             for p in sorted(glob.glob(os.path.join(tmp, '*.fp.json'))):
                 with open(p) as f:
                     yield os.path.basename(p)[:-len('.fp.json')], mask(json.load(f))
@@ -244,7 +286,7 @@ def main(argv):
     run, write = '--run' in argv or bool(save), '--write' in argv
     if write:
         run = True
-    if scenario == 'corpus':
+    if scenario in NAMED:
         names = files
     else:
         count = SCENARIOS[scenario]['steps']
@@ -258,8 +300,8 @@ def main(argv):
             return 2
         results = step_fingerprints(scenario, names)
     else:
-        if scenario == 'corpus':
-            print('corpus is checked with --run (the walks are replayed one at a time)')
+        if scenario in NAMED:
+            print('%s is checked with --run' % scenario)
             return 2
         results = iter([('step%d' % names[0], current_fingerprint())])
     bad, total = 0, 0

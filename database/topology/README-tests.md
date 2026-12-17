@@ -82,7 +82,19 @@ The one executor of the run is the C run of the server (D109); the PHP run (`dis
 
 Added: **`lab/expected_check.py <scenario> [--step N] [--run]`** (scenarios R1, D1, B1, corpus; `lab/expected/README.md`). In `run_php_tests.sh` (section 5a): R1 against its step 4 after `labsim run R1 --reset`
 (level 3); with `EXPECTED_STANDS=1` R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2), each stood up (level 2 for a task that changes the run, and before a release); the corpus
-(`expected_check.py corpus --run`, about 50 minutes) is the C1 part of level 3 for the topology of every walk; `C1-core` and the baseline compare below stay for the per-walk record of the collection.
+(`expected_check.py corpus --run`, every walk through SNMP, about 80 minutes) is for a task that changes the collection (see the levels below).
+
+## Levels after D109 (task 216 part 4)
+
+- **Level 1** (quick): `run_php_tests.sh --only <areas of the task>`, after each commit.
+- **Level 2** (a task): level 1, the page checks, and the scenarios that the task touches against their expected results (`lab/expected_check.py <scenario> --run [--step N]`).
+- **Level 3** (full): `lab/run_level3.sh <user>` (needs `ZBX_TOKEN`): R1 from `--reset`; `run_php_tests.sh` (with the R1 check); D1 (every step, the old D1inc), S8, S9, S10, S12, S13 (one step each), S14, S15 (every step);
+  the operator decisions (`expected_check.py decisions`); the rows of the corpus offline (`lab/corpus_rows_check.py`); the run over the corpus (`lab/corpus_run_check.py`); one SNMP walk of C1
+  (`moxa-awk_4131a`: walk, simulator, poller, native step, LLD, run). `WITH_B1=1` adds B1-300 (only when the task changes the run).
+- **Full C1 through SNMP** (`lab/run_c1_core.sh full`) stays for a task that changes the native step, the SNMP walk preprocessing, the storing of rows by LLD or the normalization, and before a release of the specs.
+  `C1-core` (below) is not part of level 3 any more.
+
+The expected results of S8, S9, S10, S12, S13, S14, S15 and of the decisions were made from the C run in task 216, not at the freeze commit, and were not compared with the PHP run.
 
 ## Run by area (task 119 section 0a)
 
@@ -108,7 +120,7 @@ Examples: level 1 of a task about Bind: `--only bind,view`. About the page: `--o
 
 ### C1, the corpus replay (task 135; lab spec 2.42 §9 C1)
 Not in `run_php_tests.sh`: the corpus stand needs the office stand down and ends with it down, so it runs after the common run, with `lab/run_c1_core.sh` (it restores R1 at the end).
-- **`C1-core`** (`lab/run_c1_core.sh`; 48 walks, about 30 minutes, baseline `lab/stands/corpus/baseline-core.json`): the C1 part of **level 3**. Run it once at the end of a level 3 run.
+- **`C1-core`** (`lab/run_c1_core.sh`; 48 walks, about 30 minutes, baseline `lab/stands/corpus/baseline-core.json`): no longer part of a level (task 216); it stays as a check of the collection of its walks.
 - **Full C1** (`lab/run_c1_core.sh full`; 128 walks, 72 minutes, baseline `lab/stands/corpus/baseline.json`): when a task changes the native step, the normalization (`TopologyNormalize.php`, normalization spec), or the
   local port and identity rules of ingest, and before a release of the specs; a night run. Only the differences from the baseline are printed; a difference is read, and the baseline is updated with the changes that
   the task makes on purpose (the report lists them).
