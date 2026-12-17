@@ -11257,12 +11257,6 @@ return [
 				'ref_table' => 'hosts',
 				'ref_field' => 'hostid'
 			],
-			'topology_type' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
-			],
 			'clock' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_INT,
@@ -11295,6 +11289,36 @@ return [
 			]
 		]
 	],
+	'topo_lld_source' => [      // task 223: the result of the native step per source
+		'key' => 'itemid,source',
+		'fields' => [
+			'itemid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_lld_snapshot',
+				'ref_field' => 'itemid'
+			],
+			'source' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 16,
+				'default' => ''
+			],
+			'mib_state' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'rows_dropped' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			]
+		]
+	],
 	'topo_lld_row' => [      // task 213: the rows of a topology rule (observations), written by LLD only; `disabled` by the API
 		'key' => 'topo_lld_rowid',
 		'fields' => [
@@ -11302,7 +11326,7 @@ return [
 			'itemid' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 20, 'ref_table' => 'items', 'ref_field' => 'itemid'],
 			'topology_prototypeid' => ['null' => true, 'type' => DB::FIELD_TYPE_ID, 'length' => 20, 'ref_table' => 'topology_prototype', 'ref_field' => 'topology_prototypeid'],
 			'raw_key' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 400, 'default' => ''],
-			'kind' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'section' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
 			'name' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
 			'row_json' => ['null' => false, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535, 'default' => ''],
 			'if_index' => ['null' => false, 'type' => DB::FIELD_TYPE_UINT, 'default' => '0'],
@@ -11356,7 +11380,36 @@ return [
 				'ref_table' => 'topology_prototype',
 				'ref_field' => 'topology_prototypeid'
 			],
-			'kind' => [
+			'discover' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'uuid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 32,
+				'default' => ''
+			]
+		]
+	],
+	'topology_prototype_section' => [
+		'key' => 'topology_prototype_sectionid',
+		'fields' => [
+			'topology_prototype_sectionid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20
+			],
+			'topology_prototypeid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topology_prototype',
+				'ref_field' => 'topology_prototypeid'
+			],
+			'section' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_INT,
 				'length' => 10,
@@ -11374,18 +11427,16 @@ return [
 				'length' => 255,
 				'default' => ''
 			],
-			'name_template' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
-			'key_template' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
-			'discover' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
-			],
-			'uuid' => [
+			'name_template' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 32,
+				'length' => 255,
+				'default' => ''
+			],
+			'key_template' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
 				'default' => ''
 			]
 		]
@@ -11398,12 +11449,12 @@ return [
 				'type' => DB::FIELD_TYPE_ID,
 				'length' => 20
 			],
-			'topology_prototypeid' => [
+			'topology_prototype_sectionid' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_ID,
 				'length' => 20,
-				'ref_table' => 'topology_prototype',
-				'ref_field' => 'topology_prototypeid'
+				'ref_table' => 'topology_prototype_section',
+				'ref_field' => 'topology_prototype_sectionid'
 			],
 			'name' => [
 				'null' => false,

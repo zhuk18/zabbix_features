@@ -357,6 +357,251 @@ static int	DBpatch_8010021(void)
 	return DBdrop_field("items", "topology_type");
 }
 
+/* task 223 part 1 (D121; model 2.177 §5.1, §5.4; LLD spec 2.34 §2.2): one topology prototype per rule, with sections. The kind, the source, the templates and the field mapping of a prototype */
+/* become those of its one section (the number of a section is that of the old kind); the rows keep their value in the renamed column; the result of the native step moves to topo_lld_source */
+/* (it is not converted: the next value writes it). It does not merge rules. */
+static int	DBpatch_8010023(void)
+{
+	const zbx_db_table_t	table =
+			{"topology_prototype_section", "topology_prototype_sectionid", 0,
+				{
+					{"topology_prototype_sectionid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"topology_prototypeid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"section", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"source", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"source_macro", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"name_template", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"key_template", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{0}
+				},
+				NULL
+			};
+
+	if (SUCCEED == zbx_db_table_exists("topology_prototype_section"))
+		return SUCCEED;
+
+	return DBcreate_table(&table);
+}
+
+static int	DBpatch_8010024(void)
+{
+	if (SUCCEED == zbx_db_index_exists("topology_prototype_section", "topology_prototype_section_1"))
+		return SUCCEED;
+
+	return DBcreate_index("topology_prototype_section", "topology_prototype_section_1",
+			"topology_prototypeid,section", 1);
+}
+
+static int	DBpatch_8010025(void)
+{
+	const zbx_db_field_t	field = {"topology_prototypeid", NULL, "topology_prototype", "topology_prototypeid", 0, 0,
+			0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topology_prototype_section", 1, &field);
+}
+
+/* one section per prototype, of its kind */
+static int	DBpatch_8010026(void)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_db_insert_t	db_insert;
+	int		ret = SUCCEED, inserted = 0;
+
+	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER) ||
+			SUCCEED != zbx_db_field_exists("topology_prototype", "kind"))
+	{
+		return SUCCEED;
+	}
+
+	result = zbx_db_select("select p.topology_prototypeid,p.kind,p.source,p.source_macro,p.name_template,"
+			"p.key_template from topology_prototype p where not exists (select null from"
+			" topology_prototype_section s where s.topology_prototypeid=p.topology_prototypeid)"
+			" order by p.topology_prototypeid");
+
+	zbx_db_insert_prepare(&db_insert, "topology_prototype_section", "topology_prototype_sectionid",
+			"topology_prototypeid", "section", "source", "source_macro", "name_template", "key_template",
+			(char *)NULL);
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	prototypeid;
+
+		ZBX_STR2UINT64(prototypeid, row[0]);
+		zbx_db_insert_add_values(&db_insert, __UINT64_C(0), prototypeid, atoi(row[1]), atoi(row[2]), row[3],
+				row[4], row[5]);
+		inserted++;
+	}
+
+	zbx_db_free_result(result);
+
+	if (0 != inserted)
+	{
+		zbx_db_insert_autoincrement(&db_insert, "topology_prototype_sectionid");
+		ret = zbx_db_insert_execute(&db_insert);
+	}
+
+	zbx_db_insert_clean(&db_insert);
+
+	if (SUCCEED == ret)
+		zabbix_log(LOG_LEVEL_WARNING, "%d topology prototypes got their section", inserted);
+
+	return ret;
+}
+
+static int	DBpatch_8010027(void)
+{
+	const zbx_db_field_t	field = {"topology_prototype_sectionid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0};
+
+	if (SUCCEED == zbx_db_field_exists("topology_prototype_field", "topology_prototype_sectionid"))
+		return SUCCEED;
+
+	return DBadd_field("topology_prototype_field", &field);
+}
+
+static int	DBpatch_8010028(void)
+{
+	if (SUCCEED != zbx_db_field_exists("topology_prototype_field", "topology_prototypeid"))
+		return SUCCEED;
+
+	if (ZBX_DB_OK > zbx_db_execute("update topology_prototype_field set topology_prototype_sectionid="
+			"(select s.topology_prototype_sectionid from topology_prototype_section s"
+			" where s.topology_prototypeid=topology_prototype_field.topology_prototypeid)"))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
+static int	DBpatch_8010029(void)
+{
+	if (SUCCEED != zbx_db_field_exists("topology_prototype_field", "topology_prototypeid"))
+		return SUCCEED;
+
+	if (SUCCEED != DBdrop_foreign_key("topology_prototype_field", 1) ||
+			SUCCEED != DBdrop_index("topology_prototype_field", "topology_prototype_field_1"))
+	{
+		return FAIL;
+	}
+
+	return DBdrop_field("topology_prototype_field", "topology_prototypeid");
+}
+
+static int	DBpatch_8010030(void)
+{
+	const zbx_db_field_t	field = {"topology_prototype_sectionid", NULL, NULL, NULL, 0, ZBX_TYPE_ID,
+			ZBX_NOTNULL, 0};
+
+	return DBset_not_null("topology_prototype_field", &field);
+}
+
+static int	DBpatch_8010031(void)
+{
+	if (SUCCEED == zbx_db_index_exists("topology_prototype_field", "topology_prototype_field_1"))
+		return SUCCEED;
+
+	return DBcreate_index("topology_prototype_field", "topology_prototype_field_1",
+			"topology_prototype_sectionid,name", 1);
+}
+
+static int	DBpatch_8010032(void)
+{
+	const zbx_db_field_t	field = {"topology_prototype_sectionid", NULL, "topology_prototype_section",
+			"topology_prototype_sectionid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topology_prototype_field", 1, &field);
+}
+
+static int	DBpatch_8010033(void)
+{
+	const char	*columns[] = {"kind", "source", "source_macro", "name_template", "key_template"};
+
+	for (size_t i = 0; i < ARRSIZE(columns); i++)
+	{
+		if (SUCCEED == zbx_db_field_exists("topology_prototype", columns[i]) &&
+				SUCCEED != DBdrop_field("topology_prototype", columns[i]))
+		{
+			return FAIL;
+		}
+	}
+
+	return SUCCEED;
+}
+
+static int	DBpatch_8010034(void)
+{
+	const zbx_db_field_t	field = {"section", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	if (SUCCEED != zbx_db_field_exists("topo_lld_row", "kind"))
+		return SUCCEED;
+
+	return DBrename_field("topo_lld_row", "kind", &field);
+}
+
+/* rows are unique per section; the new index is there before the old one goes (the foreign key of itemid needs one) */
+static int	DBpatch_8010035(void)
+{
+	if (SUCCEED == zbx_db_index_exists("topo_lld_row", "topo_lld_row_3"))
+		return SUCCEED;
+
+	return DBcreate_index("topo_lld_row", "topo_lld_row_3", "itemid,section,raw_key", 1);
+}
+
+static int	DBpatch_8010036(void)
+{
+	if (SUCCEED != zbx_db_index_exists("topo_lld_row", "topo_lld_row_3"))
+		return SUCCEED;
+
+	if (SUCCEED != DBdrop_index("topo_lld_row", "topo_lld_row_1"))
+		return FAIL;
+
+	return DBrename_index("topo_lld_row", "topo_lld_row_3", "topo_lld_row_1", "itemid,section,raw_key", 1);
+}
+
+static int	DBpatch_8010037(void)
+{
+	const char	*columns[] = {"topology_type", "mib_state", "rows_dropped"};
+
+	for (size_t i = 0; i < ARRSIZE(columns); i++)
+	{
+		if (SUCCEED == zbx_db_field_exists("topo_lld_snapshot", columns[i]) &&
+				SUCCEED != DBdrop_field("topo_lld_snapshot", columns[i]))
+		{
+			return FAIL;
+		}
+	}
+
+	return SUCCEED;
+}
+
+static int	DBpatch_8010038(void)
+{
+	const zbx_db_table_t	table =
+			{"topo_lld_source", "itemid,source", 0,
+				{
+					{"itemid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"source", "", NULL, NULL, 16, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"mib_state", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"rows_dropped", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{0}
+				},
+				NULL
+			};
+
+	if (SUCCEED == zbx_db_table_exists("topo_lld_source"))
+		return SUCCEED;
+
+	return DBcreate_table(&table);
+}
+
+static int	DBpatch_8010039(void)
+{
+	const zbx_db_field_t	field = {"itemid", NULL, "topo_lld_snapshot", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topo_lld_source", 1, &field);
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -386,6 +631,23 @@ DBPATCH_ADD(8010019, 0, 1)
 DBPATCH_ADD(8010020, 0, 1)
 DBPATCH_ADD(8010021, 0, 1)
 DBPATCH_ADD(8010022, 0, 1)
+DBPATCH_ADD(8010023, 0, 1)
+DBPATCH_ADD(8010024, 0, 1)
+DBPATCH_ADD(8010025, 0, 1)
+DBPATCH_ADD(8010026, 0, 1)
+DBPATCH_ADD(8010027, 0, 1)
+DBPATCH_ADD(8010028, 0, 1)
+DBPATCH_ADD(8010029, 0, 1)
+DBPATCH_ADD(8010030, 0, 1)
+DBPATCH_ADD(8010031, 0, 1)
+DBPATCH_ADD(8010032, 0, 1)
+DBPATCH_ADD(8010033, 0, 1)
+DBPATCH_ADD(8010034, 0, 1)
+DBPATCH_ADD(8010035, 0, 1)
+DBPATCH_ADD(8010036, 0, 1)
+DBPATCH_ADD(8010037, 0, 1)
+DBPATCH_ADD(8010038, 0, 1)
+DBPATCH_ADD(8010039, 0, 1)
 
 DBPATCH_END()
 
