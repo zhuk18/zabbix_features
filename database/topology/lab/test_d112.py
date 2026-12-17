@@ -215,17 +215,12 @@ class HostPrototype(Base):
 
 
 class NestedRule(Base):
-    """Part 2: a rule made from a rule prototype follows the topology prototype of the rule prototype. The API takes no topology prototype on a rule prototype yet (only on a rule), so the test
-    writes the one of the rule prototype with SQL."""
+    """Part 2: a rule made from a rule prototype follows the topology prototype of the rule prototype (made through the API, server/030)."""
 
     HOST, KEY = 'd112-nested', 'd112.inner[a]'
 
     def outer(self, note):
         send(self.HOST, 'd112.outer', json.dumps([{'{#X}': 'a', '{#NOTE}': note}]).encode())
-
-    def next_id(self, table):
-        self.run_sql('UPDATE ids SET nextid = LAST_INSERT_ID(nextid + 1) WHERE table_name = %s', (table,))
-        return query('SELECT nextid FROM ids WHERE table_name = %s', (table,))[0]['nextid']
 
     def test_the_discovered_rule_follows_the_rule_prototype(self):
         delete_hosts([self.HOST])
@@ -233,8 +228,7 @@ class NestedRule(Base):
         self.addCleanup(delete_hosts, [self.HOST])
         outer = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'd112 outer', 'key_': 'd112.outer', 'type': 2})['itemids'][0]
         inner = api.call('discoveryruleprototype.create', {'hostid': hostid, 'ruleid': outer, 'name': 'd112 inner {#X}', 'key_': 'd112.inner[{#X}]', 'type': 2})['itemids'][0]
-        protoid = self.next_id('topology_prototype')
-        self.run_sql('INSERT INTO topology_prototype (topology_prototypeid, itemid, kind) VALUES (%s, %s, 2)', (protoid, inner))
+        protoid = api.call('topologyprototype.create', [{'itemid': inner, 'kind': 2}])['topology_prototypeids'][0]
 
         self.outer('1')
         got = wait('the discovered rule', lambda: rules(self.HOST).get(self.KEY))
@@ -249,14 +243,13 @@ class NestedRule(Base):
         same = rules(self.HOST)[self.KEY]
         self.assertEqual((same['proto'], same['headers'], same['row_count']), (before['proto'], 1, before['row_count']))
 
-        self.run_sql('INSERT INTO topology_prototype_field (topology_prototype_fieldid, topology_prototypeid, name, value) VALUES (%s, %s, %s, %s)',
-                     (self.next_id('topology_prototype_field'), protoid, FIELDS[0]['name'], FIELDS[0]['value']))
+        api.call('topologyprototype.update', [{'topology_prototypeid': protoid, 'fields': FIELDS}])
         self.outer('3')
         changed = wait('the new mapping', lambda: rules(self.HOST)[self.KEY]['fields'] and rules(self.HOST)[self.KEY])
         self.assertEqual(changed['fields'], [('{#REM_PORT}', 'p{#N}')])
         self.assertEqual((changed['proto'], changed['headers'], changed['row_count']), (before['proto'], 0, 0))
 
-        self.run_sql('DELETE FROM topology_prototype WHERE topology_prototypeid = %s', (protoid,))
+        api.call('topologyprototype.delete', [protoid])
         self.outer('4')
         wait('the prototype of the discovered rule removed', lambda: rules(self.HOST)[self.KEY]['proto'] is None)
 
