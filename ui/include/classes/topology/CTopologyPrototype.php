@@ -285,6 +285,13 @@ class CTopologyPrototype {
 		// topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored": one batched host.get call for every Host node's live monitoring assignment —
 		// never one call per host (topology-1-model.md "Scaling notes (not required now)"). $host_rows maps topo_nodes.id => hostid.
 		$assignments = self::getMonitoringAssignments(array_values($host_rows));
+		// D115: the Devices with the decision `no_host`: the panel says who deleted the host and when (the name only of a user that the caller can see)
+		$no_host = self::noHostRecords();
+		$deleters = [];
+		if ($no_host) {
+			$userids = array_filter(array_map(static fn (array $records) => $records[0]['created_by'], $no_host));
+			$deleters = $userids ? API::User()->get(['output' => ['username', 'name', 'surname'], 'userids' => $userids, 'preservekeys' => true]) : [];
+		}
 		foreach ($nodes as &$node) {
 			if ($node['type'] === 'device') {
 				$node['represented'] = isset($represented_ids[$node['id']]);
@@ -294,6 +301,13 @@ class CTopologyPrototype {
 				$node['represented_hostid'] = $representing_hostids[$node['id']] ?? null;
 				// access spec §3.12 item 6: associated with a host that the caller can't read: the panel says so and offers neither Create host nor Associate
 				$node['host_hidden'] = $node['represented'] && $node['represented_hostid'] === null && !self::isRepresentedByProxy((string) $node['id']);
+				if (!$node['represented'] && array_key_exists($node['id'], $no_host)) {
+					$record = $no_host[$node['id']][0];
+					$node['no_host'] = [
+						'at' => zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $record['created_at']),
+						'by' => array_key_exists((string) $record['created_by'], $deleters) ? getUserFullname($deleters[$record['created_by']]) : ''
+					];
+				}
 			}
 			elseif ($node['type'] === 'host') {
 				$hostid = $host_rows[$node['id']];
@@ -2810,6 +2824,10 @@ class CTopologyPrototype {
 		if ($matched_by === 'manual' && ($natural = self::deviceNaturalKey($deviceid)) !== null) {
 			self::writeDecision(CTopologyDecisionRules::KIND_ASSOCIATE, $natural, null, $target_type === 'host' ? $target_id : null, $target_type === 'proxy' ? $target_id : null);
 		}
+		// D115: the operator gives the Device a host again (Create host, Associate, topologydevice.update with hostid or proxyid)
+		if ($matched_by === 'manual') {
+			self::removeNoHost($deviceid);
+		}
 	}
 
 	// topology-1-model.md "Nodes: Storage", invariant 3: all three represented_by_* columns clear together, never just
@@ -3323,12 +3341,92 @@ class CTopologyPrototype {
 		return CTopologyDecisionRules::naturalKey($keys, $attrs, $ports);
 	}
 
-	/** Writes one record of topo_decision (the same record is not written twice). */
-	private static function writeDecision(string $kind, string $key_a, ?string $key_b, ?string $hostid = null, ?string $proxyid = null, ?array $keys_b = null): void {
+	/**
+	 * The operator decision "do not create a host for this Device" (§6.7.8 `no_host`, D115): one record for every Device that is represented by one of the hosts that a user deletes. It
+	 * is called by CHost before the hosts are deleted (the deletion clears represented_by), in the transaction of the deletion. Zabbix server deletes hosts by its own code and never
+	 * comes here. A Device without a natural key gets no record.
+	 *
+	 * @param array $hostids
+	 * @param array $user     userid, userip, username
+	 */
+	public static function recordNoHost(array $hostids, array $user): void {
+		global $DB;
+
+		// the topo_* tables are not part of the Zabbix schema yet (§18): without them there is nothing to record
+		if ($DB['TYPE'] !== ZBX_DB_MYSQL || !DBfetch(DBselect("SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='topo_decision'"))) {
+			return;
+		}
+
+		$rows = DBfetchArray(DBselect('SELECT d.id,d.attrs,h.name FROM topo_nodes d JOIN topo_nodes n ON n.id=d.represented_by_node_id AND n.type='.zbx_dbstr('host').
+			' JOIN hosts h ON h.hostid=n.host_ref WHERE d.type='.zbx_dbstr('device').' AND '.dbConditionId('n.host_ref', $hostids).' ORDER BY d.id'
+		));
+
+		foreach ($rows as $row) {
+			$natural = self::deviceNaturalKey((string) $row['id']);
+
+			if ($natural !== null && self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
+				self::auditNoHost($user, (string) $row['id'], (string) (self::attrs($row)['sysname'] ?? $natural), '', (string) $row['name']);
+			}
+		}
+	}
+
+	/**
+	 * The `no_host` records that find a Device now (the rule of the run: CTopologyGets::devicesOfKeys, current keys only; a record that finds several Devices is of none).
+	 *
+	 * @return array  deviceid => the records (decisionid, created_at, created_by)
+	 */
+	public static function noHostRecords(): array {
+		$records = [];
+		$result = DBselect('SELECT decisionid,key_a,created_at,created_by FROM topo_decision WHERE kind='.zbx_dbstr(CTopologyDecisionRules::KIND_NO_HOST).' ORDER BY decisionid');
+
+		while ($row = DBfetch($result, false)) {
+			$records[] = $row + ['key_b' => null, 'keys_b' => null];
+		}
+
+		$found = $records ? CTopologyGets::devicesOfKeys($records) : [];
+		$of = [];
+
+		foreach ($records as $record) {
+			$devices = array_keys($found[$record['key_a']] ?? []);
+
+			if (count($devices) == 1) {
+				$of[(string) $devices[0]][] = $record;
+			}
+		}
+
+		return $of;
+	}
+
+	/** Removes the `no_host` record of a Device, with an audit record: only the operator does that (Create host, Associate, the action of the Device panel). False when there is none. */
+	public static function removeNoHost(string $deviceid): bool {
+		$records = self::noHostRecords()[$deviceid] ?? [];
+
+		if (!$records) {
+			return false;
+		}
+
+		DBexecute('DELETE FROM topo_decision WHERE '.dbConditionId('decisionid', array_column($records, 'decisionid')));
+		$name = (string) (self::attrs(self::getDeviceRow($deviceid))['sysname'] ?? $deviceid);
+		// the page has a web session; an API call has the user of the call
+		$user = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? CWebUser::$data : CApiService::$userData;
+		self::auditNoHost($user, $deviceid, $name, date(DATE_TIME_FORMAT_SECONDS, (int) $records[0]['created_at']), '');
+
+		return true;
+	}
+
+	/** The audit record of a `no_host` record that is written or removed (resource "Topology"): the Device and the deleted host; the user and the time are those of the record. */
+	private static function auditNoHost(array $user, string $deviceid, string $name, string $before, string $after): void {
+		CAudit::log($user['userid'], (string) ($user['userip'] ?? ''), (string) $user['username'], CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_DEVICE,
+			[['deviceid' => $deviceid, 'name' => $name, 'no_host' => $after]], [$deviceid => ['deviceid' => $deviceid, 'name' => $name, 'no_host' => $before]]
+		);
+	}
+
+	/** Writes one record of topo_decision (the same record is not written twice); true when it was written now. */
+	private static function writeDecision(string $kind, string $key_a, ?string $key_b, ?string $hostid = null, ?string $proxyid = null, ?array $keys_b = null): bool {
 		$where = 'kind='.zbx_dbstr($kind).' AND key_a='.zbx_dbstr($key_a).' AND '.($key_b === null ? 'key_b IS NULL' : 'key_b='.zbx_dbstr($key_b)).
 			' AND '.($hostid === null ? 'hostid IS NULL' : 'hostid='.zbx_dbstr($hostid)).' AND '.($proxyid === null ? 'proxyid IS NULL' : 'proxyid='.zbx_dbstr($proxyid));
 		if (DBfetch(DBselect('SELECT decisionid FROM topo_decision WHERE '.$where, 1), false)) {
-			return;
+			return false;
 		}
 		// the page has a web session; an API call (task 170) has the user of the call
 		$userid = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? (string) CWebUser::$data['userid']
@@ -3337,11 +3435,13 @@ class CTopologyPrototype {
 			zbx_dbstr($kind).','.zbx_dbstr($key_a).','.($key_b === null ? 'NULL' : zbx_dbstr($key_b)).','.($hostid === null ? 'NULL' : zbx_dbstr($hostid)).','.
 			($proxyid === null ? 'NULL' : zbx_dbstr($proxyid)).','.($keys_b === null ? 'NULL' : zbx_dbstr(json_encode(array_values($keys_b)))).','.time().','.
 			($userid === null ? 'NULL' : zbx_dbstr($userid)).')');
+
+		return true;
 	}
 
 	/**
 	 * "Delete Device" forgets the Device (§6.7.8): every record that names it by one of its keys (as key_a, key_b or in keys_b) goes with it, as the entries of `duplicate_dismissed` did.
-	 * A record that stayed would apply to the Device that a later row makes again.
+	 * A record that stayed would apply to the Device that a later row makes again. `no_host` is the exception: it stays.
 	 */
 	private static function deleteDecisionsOf(string $device_id): void {
 		$keys = array_keys(self::deviceKeyRows($device_id));
@@ -3351,7 +3451,8 @@ class CTopologyPrototype {
 		if (!$keys) {
 			return;
 		}
-		$result = DBselect('SELECT decisionid,key_a,key_b,keys_b FROM topo_decision');
+		// `no_host` stays (D115): it is about the hardware, which comes back when it is seen again
+		$result = DBselect('SELECT decisionid,key_a,key_b,keys_b FROM topo_decision WHERE kind<>'.zbx_dbstr(CTopologyDecisionRules::KIND_NO_HOST));
 		$delete = [];
 		while ($row = DBfetch($result, false)) {
 			$named = array_merge([$row['key_a'], $row['key_b']], json_decode((string) $row['keys_b'], true) ?: []);

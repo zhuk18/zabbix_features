@@ -55,6 +55,7 @@ int	main(void)
 	zbx_vector_ptr_append(&cands, cand(8, NULL, NULL));				/* 7: no address */
 	zbx_vector_ptr_append(&cands, cand(9, "203.0.113.2", "198.51.100.15"));	/* 8: the second address is inside */
 	zbx_vector_ptr_append(&cands, cand(10, "192.0.2.1", NULL));			/* 9: the address is taken by Device 1 */
+	c = cand(11, "192.0.2.11", NULL); c->no_host = 1; zbx_vector_ptr_append(&cands, c);	/* 10: the decision no_host */
 
 	zbx_topology_targets_filter(&cands, &used, allowed, 2, &out, reasons);
 	n = out.values_num;
@@ -69,6 +70,7 @@ int	main(void)
 	check("no address", ZBX_TOPO_TARGET_NO_ADDRESS == reasons[7]);
 	check("the second address", ZBX_TOPO_TARGET_OK == reasons[8]);
 	check("one address once", ZBX_TOPO_TARGET_ADDRESS_USED == reasons[9]);
+	check("the decision no_host", ZBX_TOPO_TARGET_NO_HOST == reasons[10]);
 	check("the targets", 2 == n && 0 == strcmp(out.values[0], "192.0.2.1") &&
 			0 == strcmp(out.values[1], "198.51.100.15"));
 

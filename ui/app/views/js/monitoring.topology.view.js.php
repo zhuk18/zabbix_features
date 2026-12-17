@@ -1798,6 +1798,24 @@ const view = new class {
 		$anchor.menuPopup(sections, jQuery.Event(native_event), {position: {of: where, my: 'left top', at: 'left bottom', collision: 'fit flip'}});
 	}
 
+	// D115: the operator decision `no_host` of a Device: who deleted its host and when, and the removal without a host. The words are here only (the UI spec decides them later).
+	noHostFragment(device) {
+		if (!device?.no_host) {
+			return '';
+		}
+		const who = device.no_host.by === '' ? <?= json_encode(_('a user')) ?> : device.no_host.by;
+		const text = <?= json_encode(_('Host deleted by %1$s at %2$s. Network discovery does not create a host for this device.')) ?>
+			.replace('%1$s', () => who).replace('%2$s', () => device.no_host.at);
+		return `<div class="topology-nohost">${this.escape(text)} <button type="button" class="btn-alt topology-nohost-remove">${this.escape(<?= json_encode(_('Allow creating the host again')) ?>)}</button></div>`;
+	}
+
+	wireNoHost(device) {
+		this.details.querySelector('.topology-nohost-remove')?.addEventListener('click', () => this.guard(async () => {
+			await this.request('topology.nohost.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
+			await this.loadDevices();
+		}));
+	}
+
 	// Create host (task 172; model §10.3, FR-C O-17): the standard host form of Data collection > Hosts, opened filled from the Device: the host name from the system name, an SNMP interface on a
 	// chosen address when one is available, the proxy or proxy group of the reporter of that address; groups and templates stay empty. After the save the page associates the Device with the new host (the path of
 	// Associate). When a host that the user can read already has the address, the menu offers "Associate with <host>" instead. A Device with a host, also one the user can't read, has neither.
@@ -2400,8 +2418,9 @@ const view = new class {
 		const hidden_host = device?.host_hidden ? `<div class="topology-host-hidden">${this.escape(<?= json_encode(_('Associated with a host you can\'t see')) ?>)}</div>` : '';
 		const duplicates = device ? `<div class="topology-duplicates-block" hidden>${this.duplicatesFragment(device)}</div>` : '';
 		const hidden_by = device ? this.hiddenByFragment(device.id) : '';
-		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
+		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + this.noHostFragment(device) + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
 		this.wireNodePanel(node, device);
+		this.wireNoHost(device);
 		if (this.host_note && device && String(device.id) !== this.host_note.device) {
 			this.host_note = null;
 		}

@@ -48,6 +48,8 @@ void	zbx_topology_targets_filter(const zbx_vector_ptr_t *cands, const zbx_vector
 
 		if (0 != c->has_host)
 			reason = ZBX_TOPO_TARGET_HAS_HOST;
+		else if (0 != c->no_host)
+			reason = ZBX_TOPO_TARGET_NO_HOST;
 		else if (0 != c->stale)
 			reason = ZBX_TOPO_TARGET_STALE;
 		else if (0 != c->duplicate)

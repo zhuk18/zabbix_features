@@ -1377,6 +1377,9 @@ class CHost extends CHostGeneral {
 
 		$hostids = array_keys($db_hosts);
 
+		// a user deletes hosts: the Devices that they represent get the decision `no_host` while represented_by is still set (D115)
+		CTopologyPrototype::recordNoHost($hostids, self::$userData);
+
 		// delete the discovery rules first
 		$db_lld_rules = DB::select('items', [
 			'output' => ['itemid', 'name', 'flags'],

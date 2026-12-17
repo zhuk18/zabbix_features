@@ -1,0 +1,106 @@
+"""The read of the targets of a topology-mode discovery rule against a database fixture (server/029 D115, D114 item 7): zbx_topology_targets_read() built from the tree and run
+against the lab database `zabbix`. The fixture rows are its own (subnet 10.215.0.0/24) and are removed by their ids. It needs a built tree, the database, and a stand in it: an
+observation needs an `topo_lld_row` row, and it borrows rows that have none (R1 up). Skipped without them."""
+import json
+import os
+import shutil
+import subprocess
+import time
+
+import pytest
+
+from labsim import db, model
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
+TOPO = os.path.join(ROOT, 'src/zabbix_server/topology')
+SOURCES = ['topology_targets_read.c', 'topology_targets_filter.c', 'topology_jv.c', 'topology_address.c', 'topology_normalize.c']
+LIBS = ['zbxdbhigh', 'zbxdb', 'zbxdbschema', 'zbxcomms', 'zbxip', 'zbxjson', 'zbxalgo', 'zbxnum', 'zbxstr', 'zbxtime', 'zbxvariant', 'zbxregexp', 'zbxhash', 'zbxcrypto', 'zbxmutexs', 'zbxprof',
+        'zbxthreads', 'zbxlog', 'zbxcompress', 'zbxshmem', 'zbxnix', 'zbxcommon']
+
+
+def build(exe):
+    libs = [os.path.join(ROOT, 'src/libs', name, 'lib%s.a' % name) for name in LIBS]
+    if shutil.which('gcc') is None or not all(os.path.exists(p) for p in libs):
+        pytest.skip('the tree is not built')
+    cmd = ['gcc', '-Wall', '-I' + os.path.join(ROOT, 'include'), '-I' + os.path.join(ROOT, 'include', 'common'), '-I' + ROOT, '-I' + TOPO, '-I/usr/include/libxml2', '-o', exe,
+           os.path.join(HERE, 'c_targets', 'targets_db_test.c')] + [os.path.join(TOPO, s) for s in SOURCES]
+    cmd += ['-Wl,--start-group'] + libs + ['-Wl,--end-group', '-lmysqlclient', '-lz', '-lssl', '-lcrypto', '-lresolv', '-lm', '-lpcre2-8', '-levent', '-levent_pthreads', '-lpthread']
+    built = subprocess.run(cmd, capture_output=True, text=True)
+    assert built.returncode == 0, built.stderr[-4000:]
+
+
+class Fixture:
+    def __init__(self, conn):
+        self.conn, self.nodes, self.observations, self.decisions = conn, [], [], []
+        self.now = int(time.time())
+        self.spare = self.sql('SELECT topo_lld_rowid, itemid FROM topo_lld_row WHERE topo_lld_rowid NOT IN (SELECT row_id FROM topo_observations) ORDER BY topo_lld_rowid LIMIT 20')
+
+    def sql(self, text, args=()):
+        cur = self.conn.cursor()
+        cur.execute(text, args)
+        return cur.fetchall() if cur.with_rows else cur.lastrowid
+
+    def node(self, kind, attrs, **columns):
+        names = ['type', 'attrs'] + list(columns)
+        nodeid = self.sql('INSERT INTO topo_nodes (%s) VALUES (%s)' % (', '.join(names), ', '.join(['%s'] * len(names))), [kind, json.dumps(attrs)] + list(columns.values()))
+        self.nodes.append(nodeid)
+        return nodeid
+
+    def device(self, octet, sysname, keys=(), **more):
+        """A current Device with the management address 10.215.0.<octet> that reported the capability bridge; keys: (key, replaced)."""
+        columns = {k: v for k, v in more.items() if k == 'represented_by_node_id'}
+        nodeid = self.node('device', dict({'sysname': sysname, 'mgmt_ip': '10.215.0.%d' % octet, 'last_seen': self.now}, **more.get('attrs', {})), **columns)
+        for key, replaced in keys:
+            self.sql("INSERT INTO topo_identity_keys (device_id, `key`, kind, replaced) VALUES (%s, %s, 'chassis', %s)", (nodeid, key, replaced))
+        rowid, itemid = self.spare.pop()
+        self.observations.append(self.sql("INSERT INTO topo_observations (itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
+                                          " VALUES (%s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
+                                          (itemid, rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': 'bridge'}), nodeid, self.now, self.now)))
+        return nodeid
+
+    def no_host(self, key):
+        self.decisions.append(self.sql("INSERT INTO topo_decision (kind, key_a, created_at) VALUES ('no_host', %s, %s)", (key, self.now)))
+
+    def close(self):
+        for table, column, ids in (('topo_decision', 'decisionid', self.decisions), ('topo_observations', 'id', self.observations), ('topo_nodes', 'id', self.nodes[::-1])):
+            for i in ids:
+                self.sql('DELETE FROM %s WHERE %s = %%s' % (table, column), (i,))
+
+
+def test_targets_read(tmp_path):
+    exe = str(tmp_path / 'targets_db_test')
+    build(exe)
+    settings = model.load_lab(None).settings
+    try:
+        conn = db.connect(settings)
+    except Exception as e:      # no database on this machine
+        pytest.skip('no lab database: %s' % type(e).__name__)
+    conn.autocommit = True
+    f = Fixture(conn)
+    if len(f.spare) < 9:
+        pytest.skip('no stand in the database (no free topo_lld_row rows)')
+    try:
+        hostid = f.sql("SELECT hostid FROM hosts WHERE status IN (0, 1) AND hostid NOT IN (SELECT host_ref FROM topo_nodes WHERE host_ref IS NOT NULL) ORDER BY hostid LIMIT 1")[0][0]
+        host_node = f.node('host', {}, host_ref=hostid)
+        mac = 'chassis:mac:a2:d1:15:00:00:%02x'
+        f.device(1, 'd115-plain', [(mac % 1, 0)])
+        hosted = f.device(2, 'd115-hosted', [(mac % 2, 0)], represented_by_node_id=host_node)
+        f.device(3, 'd115-deleted', [(mac % 3, 0)])
+        f.no_host(mac % 3)
+        f.no_host(mac % 99)      # finds no Device
+        f.device(4, 'd115-replaced', [(mac % 4, 0), (mac % 5, 1)])
+        f.no_host(mac % 5)      # a replaced key finds nothing
+        port = f.node('port', {'name': 'p1'}, device_id=hosted)
+        f.device(5, 'e5', attrs={'scope_ports': [port]})      # no identity key: the record names the reporter port
+        f.no_host('port:%d:p1:e5' % hostid)
+        f.device(6, 'd115-twin-a', [(mac % 6, 0)])
+        f.device(7, 'd115-twin-b', [(mac % 6, 0)])
+        f.no_host(mac % 6)      # finds two Devices: nothing
+        env = dict(os.environ, TARGETS_DB_PASSWORD=str(settings.get('db_password', '')))
+        run = subprocess.run([exe, settings.get('db_user', 'zabbix'), settings['db_socket'], '10.215.0.0/24'], capture_output=True, text=True, env=env, timeout=60)
+        assert run.returncode == 0, run.stderr[-2000:]
+        got = sorted(run.stdout.split())
+        assert got == ['10.215.0.%d' % i for i in (1, 4, 6, 7)]
+    finally:
+        f.close()

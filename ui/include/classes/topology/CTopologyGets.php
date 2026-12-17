@@ -38,7 +38,7 @@ class CTopologyGets {
 		'rows_received', 'rows_dropped', 'mib_state'];
 	public const SNAPSHOT_STATES = ['fresh' => '0', 'old' => '1', 'not_used' => '2', 'none' => '3'];
 	public const DECISION_FIELDS = ['decisionid', 'kind', 'key_a', 'key_b', 'keys_b', 'hostid', 'proxyid', 'created_at', 'created_by'];
-	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3'];
+	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3', 'no_host' => '4'];
 	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid', 'type'];
 
 	private static function notImplemented(): void {
