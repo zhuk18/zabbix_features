@@ -486,7 +486,7 @@ static void	nb_snapshots_of(zbx_topology_run_t *run, const zbx_topology_model_re
 								reporter->snapshots.values[i];
 		nb_snapshot_t				*snapshot;
 
-		if (type != source->topology_type)
+		if (!ZBX_TOPOLOGY_HAS_SECTION(source, type))
 			continue;
 		snapshot = (nb_snapshot_t *)zbx_calloc(NULL, 1, sizeof(*snapshot));
 		snapshot->itemid = source->itemid;
@@ -500,7 +500,12 @@ static void	nb_snapshots_of(zbx_topology_run_t *run, const zbx_topology_model_re
 		}
 		for (int r = 0; r < source->rows.values_num; r++)
 		{
-			zbx_jv_t	*row = zbx_jv_parse(source->rows.values[r]);
+			zbx_jv_t	*row;
+
+			if ((zbx_uint64_t)type != source->row_sections.values[r])
+				continue;
+
+			row = zbx_jv_parse(source->rows.values[r]);
 
 			if (NULL == row || ZBX_JV_OBJ != zbx_jv_type(row))
 			{
@@ -962,7 +967,9 @@ static void	nb_sorted_free(nb_sorted_t *item)
 	zbx_free(item);
 }
 
-/* usort by [if_index, rank, remote_key, itemid]; PHP 8 usort is stable: ties keep the order of insertion */
+/* sorted by [if_index, rank, remote_key, itemid, source]; ties keep the order of insertion */
+static const char	*nb_source(const zbx_jv_t *row);
+
 static int	nb_sorted_cmp(const void *a, const void *b)
 {
 	const nb_sorted_t	*one = *(const nb_sorted_t * const *)a, *two = *(const nb_sorted_t * const *)b;
@@ -976,6 +983,8 @@ static int	nb_sorted_cmp(const void *a, const void *b)
 		return c < 0 ? -1 : 1;
 	if (one->itemid != two->itemid)
 		return one->itemid < two->itemid ? -1 : 1;
+	if (0 != (c = strcmp(nb_source(one->row), nb_source(two->row))))
+		return c < 0 ? -1 : 1;
 	return one->seq < two->seq ? -1 : (one->seq > two->seq ? 1 : 0);
 }
 
@@ -1256,8 +1265,8 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 					if (!nb_empty(row, "rem_chassis") || !nb_empty(row, "rem_mgmt_ip") ||
 							!nb_empty(row, "rem_man_addrs") || !nb_empty(row, "rem_sysname"))
 					{
-						char		*unresolved_key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s|%s",
-								snapshot->itemid, port_ref, remote_key);
+						char		*unresolved_key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s|%s|%s",
+								snapshot->itemid, nb_source(row), port_ref, remote_key);
 						zbx_jv_t	*c;
 
 						if (zbx_jv_has(unresolved_seen, unresolved_key))
@@ -1377,9 +1386,10 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				goto out;
 		}
 
-		/* rows of one snapshot with the same claim key (rule, local port, remote key): the first row makes the
+		/* rows of one snapshot with the same claim key (rule, source, local port, remote key): the first row makes the
 		 * observation, the others are counted per rule (7.1) */
-		claim_key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s|%s", item->itemid, item->port_ref, item->remote_key);
+		claim_key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s|%s|%s", item->itemid, nb_source(row), item->port_ref,
+				item->remote_key);
 		if (zbx_jv_has(done, claim_key) && zbx_jv_get_int(done, claim_key, 0) != group)
 		{
 			zbx_free(claim_key);

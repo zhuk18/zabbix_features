@@ -40,22 +40,98 @@ def copy_database():
             raise SystemExit('mysqldump failed')
 
 
-def upgrade():
+def request_run():
+    """One user request of a run, written into the run row as the API writes it; waits until the manager of the second server has done it."""
+    before = sql(COPY, 'select started_at from topo_run where id=1')[0][0]
+    sql(COPY, "update topo_run set requested_at=unix_timestamp(),requested_by='Admin',requested_reason='user' where id=1")
+    end = time.time() + 600
+    while time.time() < end:
+        status, started, reason = sql(COPY, 'select status,started_at,started_reason from topo_run where id=1')[0]
+        if status in ('done', 'error') and started != before and reason == 'user':
+            check(status == 'done', 'the run of the upgraded copy ended with status done', status)
+            return
+        time.sleep(2)
+    check(False, 'the run of the upgraded copy finished in 600 s')
+
+
+def fingerprint():
+    import mysql.connector
+    import expected_check
+    import topo_equal
+    conn = mysql.connector.connect(user='zabbix', database=COPY, autocommit=True, unix_socket=sql(COPY, 'select @@socket')[0][0])
+    try:
+        return expected_check.mask(topo_equal.fingerprint(conn))
+    finally:
+        conn.close()
+
+
+def merge_rules():
+    """The rules of each host of the copy become one rule with sections (the shape of the new template): the rows, the observations and the sections move to the lowest rule that has
+    neighbor rows, the other rules lose their header and their prototype. Returns the number of hosts and of rules merged away."""
+    hosts = {}
+    for hostid, itemid in sql(COPY, 'select s.hostid,s.itemid from topo_lld_snapshot s join topology_prototype tp on tp.itemid=s.itemid and tp.discover=0 order by s.hostid,s.itemid'):
+        hosts.setdefault(hostid, []).append(itemid)
+    merged = gone = 0
+    for hostid, items in hosts.items():
+        if len(items) < 2:
+            continue
+        neighbor = sql(COPY, 'select min(tp.itemid) from topology_prototype tp join topology_prototype_section s on s.topology_prototypeid=tp.topology_prototypeid'
+                ' where s.section=2 and tp.discover=0 and tp.itemid in (%s)' % ','.join(items))[0][0]
+        target = neighbor if neighbor != 'NULL' else items[0]
+        proto = sql(COPY, 'select topology_prototypeid from topology_prototype where itemid=%s and discover=0' % target)[0][0]
+        for itemid in items:
+            if itemid == target:
+                continue
+            sql(COPY, 'update ignore topology_prototype_section s join topology_prototype tp on tp.topology_prototypeid=s.topology_prototypeid'
+                    ' set s.topology_prototypeid=%s where tp.itemid=%s' % (proto, itemid))
+            sql(COPY, 'update topo_lld_row set itemid=%s,topology_prototypeid=%s where itemid=%s' % (target, proto, itemid))
+            sql(COPY, 'update topo_observations set itemid=%s where itemid=%s' % (target, itemid))
+            sql(COPY, 'delete from topo_lld_snapshot where itemid=%s' % itemid)
+            sql(COPY, 'delete from topology_prototype where itemid=%s' % itemid)
+            gone += 1
+        merged += 1
+    return merged, gone
+
+
+def graph():
+    """--graph: the copy as it is (no rows disabled, no mappings added), upgraded; the stored graph before and after one run of the new server is the same."""
+    import expected_check
+    copy_database()
+    sql(COPY, 'delete from ha_node')
+    upgrade()
+    before = fingerprint()
+    if '--merge' in sys.argv:
+        print('merged: the rules of %d hosts into one each, %d rules gone' % merge_rules())
+    upgrade(managers=1)
+    differences = expected_check.differences(before, fingerprint())
+    print('graph: %s' % ', '.join('%s %d' % (k, len(v)) for k, v in before.items() if isinstance(v, (list, dict))))
+    print(sql(COPY, 'select started_at,finished_at,started_reason,status from topo_run where id=1'))
+    check(not differences, 'the graph after one run equals the graph before the upgrade', '\n'.join(differences[:40]))
+    if '--keep' not in sys.argv:
+        subprocess.run(['mysql', '-uzabbix', '-e', 'drop database ' + COPY], check=True)
+    print('All checks passed' if not failed else '%d check(s) FAILED' % failed)
+    return 1 if failed else 0
+
+
+def upgrade(managers=0):
     work = tempfile.mkdtemp(prefix='t223.')
     conf, log = os.path.join(work, 'server.conf'), os.path.join(work, 'server.log')
     with open(conf, 'w') as f:
         f.write('\n'.join(['DBName=' + COPY, 'DBUser=zabbix', 'ListenPort=10098', 'LogFile=' + log, 'PidFile=' + os.path.join(work, 'server.pid'), 'SocketDir=' + work,
                 'StartPollers=0', 'StartPollersUnreachable=0', 'StartHTTPPollers=0', 'StartDiscoverers=0', 'StartPingers=0', 'StartAgentPollers=0', 'StartSNMPPollers=0',
-                'StartHTTPAgentPollers=0', 'StartTopologyManagers=0', '']))
+                'StartHTTPAgentPollers=0', 'StartTopologyManagers=%d' % managers, '']))
     server = subprocess.Popen([SERVER, '-c', conf, '-f'], stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     text = ''
     try:
         end = time.time() + 120
         while time.time() < end and server.poll() is None:
             text = open(log, errors='replace').read() if os.path.exists(log) else ''
-            if 'database upgrade fully completed' in text or 'database upgrade failed' in text:
+            if 'database upgrade failed' in text or ('server #0 started' in text if managers else 'database upgrade fully completed' in text):
                 break
             time.sleep(1)
+        if managers:
+            check('server #0 started' in text and server.poll() is None, 'the second server started', text[-1500:])
+            request_run()
     finally:
         if server.poll() is None:
             server.terminate()
@@ -68,6 +144,8 @@ def upgrade():
 def main():
     if not sql(SOURCE, "show columns from topology_prototype like 'kind'"):
         raise SystemExit('the database %s is upgraded already: the check needs one before the upgrade' % SOURCE)
+    if '--graph' in sys.argv:
+        return graph()
     copy_database()
     sql(COPY, 'delete from ha_node')
     sql(COPY, 'update topo_lld_row set disabled=1 where mod(topo_lld_rowid,50)=0')

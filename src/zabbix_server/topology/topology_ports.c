@@ -234,11 +234,16 @@ static void	port_snapshot_free(void *data)
 	zbx_free(snapshot);
 }
 
-static void	rows_parse(const zbx_topology_model_snapshot_t *source, zbx_vector_ptr_t *rows)
+static void	rows_parse(const zbx_topology_model_snapshot_t *source, int section, zbx_vector_ptr_t *rows)
 {
 	for (int i = 0; i < source->rows.values_num; i++)
 	{
-		zbx_jv_t	*row = zbx_jv_parse(source->rows.values[i]);
+		zbx_jv_t	*row;
+
+		if ((zbx_uint64_t)section != source->row_sections.values[i])
+			continue;
+
+		row = zbx_jv_parse(source->rows.values[i]);
 
 		if (NULL == row || ZBX_JV_OBJ != zbx_jv_type(row))
 		{
@@ -797,11 +802,11 @@ static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_t
 				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
 		zbx_vector_ptr_t			rows;
 
-		if (TOPOLOGY_TYPE_LAG != source->topology_type)
+		if (!ZBX_TOPOLOGY_HAS_SECTION(source, TOPOLOGY_TYPE_LAG))
 			continue;
 
 		zbx_vector_ptr_create(&rows);
-		rows_parse(source, &rows);
+		rows_parse(source, TOPOLOGY_TYPE_LAG, &rows);
 
 		for (int r = 0; r < rows.values_num; r++)
 		{
@@ -912,11 +917,11 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
 		zbx_vector_ptr_t			rows;
 
-		if (TOPOLOGY_TYPE_LEARNED_MACS != source->topology_type)
+		if (!ZBX_TOPOLOGY_HAS_SECTION(source, TOPOLOGY_TYPE_LEARNED_MACS))
 			continue;
 
 		zbx_vector_ptr_create(&rows);
-		rows_parse(source, &rows);
+		rows_parse(source, TOPOLOGY_TYPE_LEARNED_MACS, &rows);
 
 		for (int r = 0; r < rows.values_num; r++)
 		{
@@ -1086,17 +1091,19 @@ int	zbx_topology_self_ports(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topol
 		const zbx_topology_model_snapshot_t	*source =
 				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
 
-		if (TOPOLOGY_TYPE_PORTS == source->topology_type)
+		if (ZBX_TOPOLOGY_HAS_SECTION(source, TOPOLOGY_TYPE_PORTS))
 		{
 			port_snapshot_t	*snapshot = (port_snapshot_t *)zbx_malloc(NULL, sizeof(*snapshot));
 
 			zbx_vector_ptr_create(&snapshot->rows);
-			rows_parse(source, &snapshot->rows);
+			rows_parse(source, TOPOLOGY_TYPE_PORTS, &snapshot->rows);
 			zbx_vector_ptr_append(&port_snapshots, snapshot);
 		}
-		else if (TOPOLOGY_TYPE_LAG == source->topology_type)
+
+		if (ZBX_TOPOLOGY_HAS_SECTION(source, TOPOLOGY_TYPE_LAG))
 			have_lag = 1;
-		else if (TOPOLOGY_TYPE_LEARNED_MACS == source->topology_type)
+
+		if (ZBX_TOPOLOGY_HAS_SECTION(source, TOPOLOGY_TYPE_LEARNED_MACS))
 			have_macs = 1;
 	}
 

@@ -15,11 +15,13 @@
 typedef struct
 {
 	zbx_uint64_t	itemid;
-	int		topology_type;
+	unsigned int	sections;	/* model 2.177 §5.1: bit (1 << section) of each section of the rule's topology prototype */
 	int		clock;
 	char		*rows_hash;
 	char		*rows_json;
 	zbx_vector_str_t	rows;
+	zbx_vector_uint64_t	row_sections;	/* the section of each element of rows */
+	zbx_vector_uint64_t	element_sections;	/* the section of each element of rows_json */
 	zbx_vector_uint64_t	row_ids;	/* task 213: the observation row (topo_lld_row) of each element of rows_json, in the same order */
 	char		*item_name;
 	int		rule_type;
@@ -49,9 +51,12 @@ typedef struct
 	zbx_uint64_t	load_snapshots;
 	zbx_uint64_t	load_snapshot_rows;
 	zbx_uint64_t	load_snapshot_bytes;
-	zbx_uint64_t	load_type_mismatch;	/* snapshots written for a topology type the rule no longer has */
+	zbx_uint64_t	load_type_mismatch;	/* always 0 since model 2.177: a header has no type (a change of the prototype deletes it) */
 	int		initialized;
 }	zbx_topology_model_t;
+
+/* 1 when the rule of the snapshot has the section */
+#define ZBX_TOPOLOGY_HAS_SECTION(snapshot, section)	(0 != ((snapshot)->sections & (1u << (section))))
 
 /* tick returns 1 while the run may continue, 0 when it was stopped, and -1 on lock loss. */
 typedef int	(*zbx_topology_model_tick_f)(void *data);

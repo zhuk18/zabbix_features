@@ -252,12 +252,17 @@ static int	self_own_build(zbx_topology_run_t *run, const zbx_topology_model_repo
 		if (snapshot->clock > seen)
 			seen = snapshot->clock;
 
-		if (TOPOLOGY_TYPE_DEVICE != snapshot->topology_type)
+		if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_TYPE_DEVICE))
 			continue;
 
 		for (int j = 0; j < snapshot->rows.values_num; j++)
 		{
-			zbx_jv_t	*jrow = zbx_jv_parse(snapshot->rows.values[j]);
+			zbx_jv_t	*jrow;
+
+			if (TOPOLOGY_TYPE_DEVICE != snapshot->row_sections.values[j])
+				continue;
+
+			jrow = zbx_jv_parse(snapshot->rows.values[j]);
 			const char	*loc, *loc_type, *cdp_id;
 			char		*row_chassis = NULL, *row_type = NULL, *key;
 
@@ -494,8 +499,8 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 						(zbx_int64_t)snapshot->rows_chassis_invalid);
 			}
 
-			/* 2.59, 2.96: a NEIGHBORS snapshot older than the age its rule allows */
-			if (TOPOLOGY_TYPE_NEIGHBORS == snapshot->topology_type)
+			/* 2.59, 2.96: a snapshot with neighbor rows older than the age its rule allows */
+			if (ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_TYPE_NEIGHBORS))
 			{
 				int	allowed = zbx_topology_neighbors_allowed_age(run, snapshot->itemid);
 
@@ -511,47 +516,62 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 				}
 			}
 
-			/* the transports of one topology type (and protocol): the same data from two transports */
-			zbx_vector_str_create(&sources);
-			if (TOPOLOGY_TYPE_NEIGHBORS == snapshot->topology_type)
+			/* the transports of one section (and protocol): the same data from two transports */
+			for (int section = TOPOLOGY_TYPE_PORTS; section <= TOPOLOGY_TYPE_DEVICE; section++)
 			{
-				for (int r = 0; r < snapshot->rows.values_num; r++)
+				if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, section))
+					continue;
+
+				zbx_vector_str_create(&sources);
+
+				if (TOPOLOGY_TYPE_NEIGHBORS == section)
 				{
-					zbx_jv_t	*jrow = zbx_jv_parse(snapshot->rows.values[r]);
-					const zbx_jv_t	*src;
-					const char	*text = "lldp";
-					int		known = 0;
-
-					if (NULL == jrow)
-						continue;
-					src = zbx_jv_get(jrow, "source");
-					if (NULL != src && ZBX_JV_NULL != zbx_jv_type(src))
-						text = zbx_jv_as_str(src, "");
-					for (int k = 0; k < sources.values_num; k++)
+					for (int r = 0; r < snapshot->rows.values_num; r++)
 					{
-						if (0 == strcmp(sources.values[k], text))
-							known = 1;
+						zbx_jv_t	*jrow;
+						const zbx_jv_t	*src;
+						const char	*text = "lldp";
+						int		known = 0;
+
+						if ((zbx_uint64_t)section != snapshot->row_sections.values[r] ||
+								NULL == (jrow = zbx_jv_parse(snapshot->rows.values[r])))
+						{
+							continue;
+						}
+
+						src = zbx_jv_get(jrow, "source");
+						if (NULL != src && ZBX_JV_NULL != zbx_jv_type(src))
+							text = zbx_jv_as_str(src, "");
+
+						for (int k = 0; k < sources.values_num; k++)
+						{
+							if (0 == strcmp(sources.values[k], text))
+								known = 1;
+						}
+
+						if (0 == known)
+							zbx_vector_str_append(&sources, zbx_strdup(NULL, text));
+
+						zbx_jv_free(jrow);
 					}
-					if (0 == known)
-						zbx_vector_str_append(&sources, zbx_strdup(NULL, text));
-					zbx_jv_free(jrow);
 				}
-			}
-			else
-				zbx_vector_str_append(&sources, zbx_strdup(NULL, ""));
+				else
+					zbx_vector_str_append(&sources, zbx_strdup(NULL, ""));
 
-			for (int s = 0; s < sources.values_num; s++)
-			{
-				self_transport_t	*t = (self_transport_t *)zbx_malloc(NULL, sizeof(*t));
+				for (int src_index = 0; src_index < sources.values_num; src_index++)
+				{
+					self_transport_t	*t = (self_transport_t *)zbx_malloc(NULL, sizeof(*t));
 
-				t->itemid = snapshot->itemid;
-				t->topology_type = snapshot->topology_type;
-				t->source = zbx_strdup(NULL, sources.values[s]);
-				t->trapper = 2 == snapshot->rule_type;
-				zbx_vector_ptr_append(&transports, t);
+					t->itemid = snapshot->itemid;
+					t->topology_type = section;
+					t->source = zbx_strdup(NULL, sources.values[src_index]);
+					t->trapper = 2 == snapshot->rule_type;
+					zbx_vector_ptr_append(&transports, t);
+				}
+
+				zbx_vector_str_clear_ext(&sources, zbx_str_free);
+				zbx_vector_str_destroy(&sources);
 			}
-			zbx_vector_str_clear_ext(&sources, zbx_str_free);
-			zbx_vector_str_destroy(&sources);
 		}
 
 		/* the entries (type, source) in the order of the first snapshot that has them */
@@ -1258,7 +1278,7 @@ void	zbx_topology_self_note_failed(zbx_topology_run_t *run, zbx_topology_model_t
 		const zbx_topology_model_snapshot_t	*snapshot =
 				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
 
-		if (TOPOLOGY_TYPE_NEIGHBORS != snapshot->topology_type)
+		if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_TYPE_NEIGHBORS))
 			continue;
 
 		zbx_snprintf(key, sizeof(key), ZBX_FS_UI64, snapshot->itemid);
