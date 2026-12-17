@@ -15,7 +15,8 @@
 
 
 /**
- * Form of a topology prototype (task 210): the kind decides which contract fields are offered; a field left empty keeps the contract macro.
+ * Form of a topology prototype (task 210), a modal window (task 221): the type decides which contract fields are offered; a field left empty keeps the contract macro. The type is chosen
+ * when the prototype is created and cannot be changed after.
  */
 class CControllerTopologyPrototypeEdit extends CController {
 
@@ -35,7 +36,11 @@ class CControllerTopologyPrototypeEdit extends CController {
 		]);
 
 		if (!$ret) {
-			$this->setResponse(new CControllerResponseFatal());
+			$this->setResponse(new CControllerResponseData(['main_block' => json_encode([
+				'error' => [
+					'messages' => array_column(get_and_clear_messages(), 'message')
+				]
+			])]));
 		}
 
 		return $ret;
@@ -98,12 +103,13 @@ class CControllerTopologyPrototypeEdit extends CController {
 			'context' => $this->getInput('context'),
 			'prototype' => $p,
 			'inherited' => bccomp((string) $p['templateid'], '0') != 0,
-			'contract_fields' => CTopologyRulePrototype::getContractFields((int) $p['kind']),
+			'contract_fields' => array_combine(CTopologyRulePrototype::getKinds(),
+				array_map([CTopologyRulePrototype::class, 'getContractFields'], CTopologyRulePrototype::getKinds())
+			),
 			'values' => $values,
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);
-		$response->setTitle($p['topology_prototypeid'] ? _('Topology prototype') : _('New topology prototype'));
 		$this->setResponse($response);
 	}
 }

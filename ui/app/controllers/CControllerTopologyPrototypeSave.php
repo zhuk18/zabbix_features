@@ -15,9 +15,13 @@
 
 
 /**
- * Create or update a topology prototype (task 210): the API does the validation; a failure goes back to the form with the input.
+ * Create or update a topology prototype (task 210) from its modal window (task 221): the API does the validation; a failure is shown in the window, which keeps the input.
  */
 class CControllerTopologyPrototypeSave extends CController {
+
+	protected function init(): void {
+		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
+	}
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
@@ -36,7 +40,11 @@ class CControllerTopologyPrototypeSave extends CController {
 		]);
 
 		if (!$ret) {
-			$this->setResponse(new CControllerResponseFatal());
+			$this->setResponse(new CControllerResponseData(['main_block' => json_encode([
+				'error' => [
+					'messages' => array_column(get_and_clear_messages(), 'message')
+				]
+			])]));
 		}
 
 		return $ret;
@@ -72,11 +80,6 @@ class CControllerTopologyPrototypeSave extends CController {
 		$tp['name_template'] = trim($this->getInput('name_template', ''));
 		$tp['key_template'] = trim($this->getInput('key_template', ''));
 
-		$list = (new CUrl('zabbix.php'))
-			->setArgument('action', 'topologyprototype.list')
-			->setArgument('context', $this->getInput('context'))
-			->setArgument('parent_discoveryid', $this->getInput('parent_discoveryid'));
-
 		if ($this->hasInput('topology_prototypeid')) {
 			$tp['topology_prototypeid'] = $this->getInput('topology_prototypeid');
 			$result = API::TopologyPrototype()->update([$tp]);
@@ -91,20 +94,16 @@ class CControllerTopologyPrototypeSave extends CController {
 		}
 
 		if ($result) {
-			$response = new CControllerResponseRedirect($list);
-			CMessageHelper::setSuccessTitle($ok);
+			$output = ['success' => ['title' => $ok]];
+
+			if ($messages = get_and_clear_messages()) {
+				$output['success']['messages'] = array_column($messages, 'message');
+			}
 		}
 		else {
-			$response = new CControllerResponseRedirect((new CUrl('zabbix.php'))
-				->setArgument('action', 'topologyprototype.edit')
-				->setArgument('context', $this->getInput('context'))
-				->setArgument('parent_discoveryid', $this->getInput('parent_discoveryid'))
-				->setArgument('topology_prototypeid', $this->getInput('topology_prototypeid', null))
-				->setArgument('kind', $kind)
-			);
-			CMessageHelper::setErrorTitle($fail);
+			$output = ['error' => ['title' => $fail, 'messages' => array_column(get_and_clear_messages(), 'message')]];
 		}
 
-		$this->setResponse($response);
+		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
 	}
 }

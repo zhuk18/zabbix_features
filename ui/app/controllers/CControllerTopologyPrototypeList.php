@@ -74,6 +74,8 @@ class CControllerTopologyPrototypeList extends CController {
 			'context' => $this->getInput('context'),
 			'topology_prototypes' => $prototypes,
 			'can_create' => !$prototypes && $this->parent_discovery['flags'] == ZBX_FLAG_DISCOVERY_RULE,
+			// one prototype per rule: said in place of the button; a rule made by LLD shows neither
+			'has_the_one' => $prototypes && $this->parent_discovery['flags'] == ZBX_FLAG_DISCOVERY_RULE,
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);

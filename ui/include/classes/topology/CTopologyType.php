@@ -106,8 +106,8 @@ class CTopologyType {
 	private static function getAllLabels(): array {
 		return [
 			ZBX_TOPOLOGY_TYPE_NONE => _('None'),
-			ZBX_TOPOLOGY_TYPE_PORTS => _('Ports'),
-			ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbors'),
+			ZBX_TOPOLOGY_TYPE_PORTS => _('Port'),
+			ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbor'),
 			ZBX_TOPOLOGY_TYPE_LEARNED_MACS => _('Learned MACs'),
 			ZBX_TOPOLOGY_TYPE_LAG => _('LAG membership'),
 			ZBX_TOPOLOGY_TYPE_DEVICE => _('Device')

@@ -59,7 +59,7 @@ try:
     db = stored()
     snaps = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'topology_type', 'rows_total'], 'selectRows': 'extend'})
     by_id = {s['itemid']: s for s in snaps}
-    for topology_type, name in (('2', 'Neighbors'), ('1', 'Ports'), ('5', 'Device')):
+    for topology_type, name in (('2', 'Neighbor'), ('1', 'Port'), ('5', 'Device')):
         itemid = next((i for i, (t, rows) in sorted(db.items()) if t == topology_type and len(rows) >= (1 if topology_type == '5' else 2)), None)      # a Device snapshot has one row
         got = by_id.get(itemid, {}).get('rows')
         check(itemid is not None and got == db[itemid][1], '%s rule %s: %d rows, the same order and values as rows_json' % (name, itemid, len(got or [])), [got, db.get(itemid)])

@@ -19,15 +19,22 @@
  */
 class CControllerTopologyPrototypeDelete extends CController {
 
+	protected function init(): void {
+		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
+	}
+
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
 			'context' =>				'required|in '.implode(',', ['host', 'template']),
-			'parent_discoveryid' =>		'required|db items.itemid',
 			'topology_prototypeids' =>	'required|array_db topology_prototype.topology_prototypeid'
 		]);
 
 		if (!$ret) {
-			$this->setResponse(new CControllerResponseFatal());
+			$this->setResponse(new CControllerResponseData(['main_block' => json_encode([
+				'error' => [
+					'messages' => array_column(get_and_clear_messages(), 'message')
+				]
+			])]));
 		}
 
 		return $ret;
@@ -42,19 +49,17 @@ class CControllerTopologyPrototypeDelete extends CController {
 	protected function doAction(): void {
 		$result = API::TopologyPrototype()->delete($this->getInput('topology_prototypeids'));
 
-		$response = new CControllerResponseRedirect((new CUrl('zabbix.php'))
-			->setArgument('action', 'topologyprototype.list')
-			->setArgument('context', $this->getInput('context'))
-			->setArgument('parent_discoveryid', $this->getInput('parent_discoveryid'))
-		);
-
 		if ($result) {
-			CMessageHelper::setSuccessTitle(_('Topology prototype deleted'));
+			$output = ['success' => ['title' => _('Topology prototype deleted'), 'action' => 'delete']];
+
+			if ($messages = get_and_clear_messages()) {
+				$output['success']['messages'] = array_column($messages, 'message');
+			}
 		}
 		else {
-			CMessageHelper::setErrorTitle(_('Cannot delete topology prototype'));
+			$output = ['error' => ['title' => _('Cannot delete topology prototype'), 'messages' => array_column(get_and_clear_messages(), 'message')]];
 		}
 
-		$this->setResponse($response);
+		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($output)]));
 	}
 }

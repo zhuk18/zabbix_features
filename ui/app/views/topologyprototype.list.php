@@ -21,24 +21,16 @@
 
 $rule = $data['discovery_rule'];
 
-$edit_url = (new CUrl('zabbix.php'))
-	->setArgument('action', 'topologyprototype.edit')
-	->setArgument('context', $data['context'])
-	->setArgument('parent_discoveryid', $data['parent_discoveryid']);
+$this->includeJsFile('topologyprototype.list.js.php');
 
-$form = (new CForm())
-	->setName('topology_prototype')
-	->setAction((new CUrl('zabbix.php'))->setArgument('action', 'topologyprototype.delete')->getUrl())
-	->addItem((new CVar(CSRF_TOKEN_NAME, $data['csrf_token']))->removeId())
-	->addItem((new CVar('context', $data['context']))->removeId())
-	->addItem((new CVar('parent_discoveryid', $data['parent_discoveryid']))->removeId());
+$form = (new CForm())->setName('topology_prototype');
 
 $table = (new CTableInfo())
 	->setHeader([
 		(new CColHeader(
 			(new CCheckBox('all_prototypes'))->onClick("checkAll('".$form->getName()."', 'all_prototypes', 'topology_prototypeids');")
 		))->addClass(ZBX_STYLE_CELL_WIDTH),
-		_('Kind'),
+		_('Type'),
 		_('Source'),
 		_('Mapped fields'),
 		_('Discover')
@@ -52,7 +44,12 @@ $sources = [
 foreach ($data['topology_prototypes'] as $p) {
 	$inherited = bccomp((string) $p['templateid'], '0') != 0;
 	$link = new CLink(CTopologyType::getLabel((int) $p['kind']),
-		(clone $edit_url)->setArgument('topology_prototypeid', $p['topology_prototypeid'])
+		(new CUrl('zabbix.php'))
+			->setArgument('action', 'popup')
+			->setArgument('popup', 'topologyprototype.edit')
+			->setArgument('context', $data['context'])
+			->setArgument('parent_discoveryid', $data['parent_discoveryid'])
+			->setArgument('topology_prototypeid', $p['topology_prototypeid'])
 	);
 
 	$fields = [];
@@ -80,29 +77,35 @@ foreach ($data['topology_prototypes'] as $p) {
 	]);
 }
 
-$buttons = ['topologyprototype.delete' => [
-	'name' => 'delete',
-	'value' => _('Delete'),
-	'confirm_singular' => _('Delete selected topology prototype?'),
-	'confirm_plural' => _('Delete selected topology prototypes?'),
-	'csrf_token' => $data['csrf_token']
-]];
-
 $form->addItem([$table, new CActionButtonList('action', 'topology_prototypeids', [
-	'topologyprototype.delete' => ['name' => _('Delete'), 'confirm_singular' => _('Delete selected topology prototype?'), 'csrf_token' => $data['csrf_token']]
-], 'topology_prototype')]);
+	'topologyprototype.massdelete' => [
+		'content' => (new CSimpleButton(_('Delete')))
+			->addClass(ZBX_STYLE_BTN_ALT)
+			->addClass('js-no-chkbxrange')
+			->addClass('js-massdelete')
+	]
+], 'topology_prototypes_'.$data['parent_discoveryid'])]);
 
 $page = (new CHtmlPage())
 	->setTitle(_('Topology prototypes'))
-	->setNavigation(getHostNavigation('discoveries', $rule['hostid'], $rule['itemid']));
+	->setNavigation(getHostNavigation('topology_prototypes', $rule['hostid'], $rule['itemid']));
 
 if ($data['can_create']) {
-	// task 214: the kind is chosen here and cannot be changed later (a different kind is a different prototype)
 	$page->setControls((new CTag('nav', true, (new CList())
-		->addItem(new CRedirectButton(_('Create device prototype'), (clone $edit_url)->setArgument('kind', ZBX_TOPOLOGY_TYPE_DEVICE)))
-		->addItem(new CRedirectButton(_('Create port prototype'), (clone $edit_url)->setArgument('kind', ZBX_TOPOLOGY_TYPE_PORTS)))
-		->addItem(new CRedirectButton(_('Create neighbor prototype'), (clone $edit_url)->setArgument('kind', ZBX_TOPOLOGY_TYPE_NEIGHBORS)))
+		->addItem((new CSimpleButton(_('Create topology prototype')))->setId('js-create'))
 	))->setAttribute('aria-label', _('Content controls')));
 }
 
+if ($data['has_the_one']) {
+	$page->addItem((new CDiv(_('A discovery rule has one topology prototype.')))->addClass(ZBX_STYLE_GREY));
+}
+
 $page->addItem($form)->show();
+
+(new CScriptTag('view.init('.json_encode([
+	'context' => $data['context'],
+	'parent_discoveryid' => $data['parent_discoveryid'],
+	'csrf_token' => $data['csrf_token']
+]).');'))
+	->setOnDocumentReady()
+	->show();
