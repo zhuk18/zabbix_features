@@ -644,6 +644,10 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 			if (0 == topology_blank(value) && 0 != topology_blank(zbx_jv_get(before, key)))
 				zbx_jv_set(attrs, key, zbx_jv_clone(value));
 		}
+		/* model 6.7.3 (2.172, D114): a real Port keeps none of the pseudo-Port attributes; `pseudo` is false, as on */
+		/* every real Port, and `local_ifindex` (the pseudo Port was numbered by a numeric local port id) goes       */
+		if (NULL != zbx_jv_get(overlay, "pseudo") && 0 == zbx_jv_as_bool(zbx_jv_get(overlay, "pseudo"), 0))
+			zbx_jv_del(attrs, "local_ifindex");
 		ret = zbx_topology_store_write_attrs(run, existing_id, attrs, before, NULL);
 		zbx_jv_free(attrs);
 		zbx_jv_free(before);
