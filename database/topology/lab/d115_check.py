@@ -102,6 +102,12 @@ def case_record(s):
     check('record: and then no audit record', s.audit(dev2) == [], s.audit(dev2))
     kinds = s.api.call('topologydecision.get', {'output': ['kind', 'key_a'], 'kinds': [4]})
     check('record: topologydecision.get gives it as kind 4', s.key(dev) in [r['key_a'] for r in kinds] and all(r['kind'] == '4' for r in kinds), kinds)
+    key = s.key(dev)
+    s.api.call('topologydevice.delete', [dev])
+    left = rows(s.conn, "SELECT kind FROM topo_decision WHERE key_a = %s", (key,))
+    check('record: Delete Device keeps the record', left == [('no_host',)], left)
+    rows(s.conn, "DELETE FROM topo_decision WHERE kind = 'no_host' AND key_a = %s", (key,))
+    s.devices.remove(dev)
 
 
 def page_session():

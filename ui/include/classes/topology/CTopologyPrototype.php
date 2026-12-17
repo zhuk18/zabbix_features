@@ -3432,7 +3432,7 @@ class CTopologyPrototype {
 
 	/**
 	 * "Delete Device" forgets the Device (§6.7.8): every record that names it by one of its keys (as key_a, key_b or in keys_b) goes with it, as the entries of `duplicate_dismissed` did.
-	 * A record that stayed would apply to the Device that a later row makes again.
+	 * A record that stayed would apply to the Device that a later row makes again. `no_host` is the exception: it stays.
 	 */
 	private static function deleteDecisionsOf(string $device_id): void {
 		$keys = array_keys(self::deviceKeyRows($device_id));
@@ -3442,7 +3442,8 @@ class CTopologyPrototype {
 		if (!$keys) {
 			return;
 		}
-		$result = DBselect('SELECT decisionid,key_a,key_b,keys_b FROM topo_decision');
+		// `no_host` stays (D115): it is about the hardware, which comes back when it is seen again
+		$result = DBselect('SELECT decisionid,key_a,key_b,keys_b FROM topo_decision WHERE kind<>'.zbx_dbstr(CTopologyDecisionRules::KIND_NO_HOST));
 		$delete = [];
 		while ($row = DBfetch($result, false)) {
 			$named = array_merge([$row['key_a'], $row['key_b']], json_decode((string) $row['keys_b'], true) ?: []);
