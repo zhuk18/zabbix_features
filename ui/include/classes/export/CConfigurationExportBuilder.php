@@ -1033,7 +1033,8 @@ class CConfigurationExportBuilder {
 			$fields = $tp['fields'];
 			CArrayHelper::sort($fields, ['name']);
 
-			$result[] = [
+			// a prototype of a template has a UUID, one of a host has none
+			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
 				'kind' => $tp['kind'],
 				'source' => $tp['source'],
 				'source_macro' => $tp['source_macro'],
