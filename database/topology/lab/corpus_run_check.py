@@ -75,7 +75,7 @@ def push(name, values, clock, wait=60):
             time.sleep(0.5)
 
 
-def wait_snapshots(conn, hostid, name, values, clock, resends, wait=120, again=10):
+def wait_snapshots(conn, hostid, name, values, clock, resends=None, wait=120, again=10):
     """Wait for one snapshot of each pushed source. A value that the server takes before its whole configuration is reloaded leaves no snapshot; what is missing after `again` seconds is sent once more,
     and the walk says so; resends[name] counts the values sent again (D117 item 7)."""
     started = time.time()
@@ -88,7 +88,8 @@ def wait_snapshots(conn, hostid, name, values, clock, resends, wait=120, again=1
             return
         if not resent and time.time() > started + again:
             print('    %s: no snapshot %d s after the push, sent again: %s' % (name, again, ', '.join(missing)), flush=True)
-            resends[name] = len(missing)
+            if resends is not None:
+                resends[name] = len(missing)
             push(name, missing, int(time.time()))
             resent = True
         if time.time() > started + wait:
