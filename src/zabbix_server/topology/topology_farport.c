@@ -946,6 +946,23 @@ out_edges_fail:
 		}
 		if (0 < zbx_jv_len(kept_manual) || 0 < zbx_jv_len(failed))
 		{
+			/* model 2.180 (D128, 9.7): the Device is a reporter now; the kept pseudo Port loses its binding */
+			if (NULL != zbx_jv_get(pport->attrs, "bind_if_index") || NULL != zbx_jv_get(pport->attrs, "interface_name"))
+			{
+				zbx_jv_t	*unbound = zbx_jv_clone(pport->attrs);
+
+				zbx_jv_del(unbound, "bind_if_index");
+				zbx_jv_del(unbound, "interface_name");
+				if (SUCCEED != zbx_topology_store_write_attrs(run, port_id, unbound, pport->attrs, NULL))
+				{
+					zbx_jv_free(unbound);
+					zbx_free(name);
+					zbx_jv_free(kept_manual);
+					zbx_jv_free(failed);
+					goto out;
+				}
+				zbx_jv_free(unbound);
+			}
 			zbx_free(name);
 			zbx_jv_free(kept_manual);
 			zbx_jv_free(failed);

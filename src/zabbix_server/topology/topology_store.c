@@ -647,7 +647,16 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 		/* model 6.7.3 (2.172, D114): a real Port keeps none of the pseudo-Port attributes; `pseudo` is false, as on */
 		/* every real Port, and `local_ifindex` (the pseudo Port was numbered by a numeric local port id) goes       */
 		if (NULL != zbx_jv_get(overlay, "pseudo") && 0 == zbx_jv_as_bool(zbx_jv_get(overlay, "pseudo"), 0))
+		{
 			zbx_jv_del(attrs, "local_ifindex");
+
+			/* model 2.180 (D128, 9.7): a pseudo Port that becomes a real one (the Device is a reporter now) loses its binding */
+			if (0 != zbx_jv_as_bool(zbx_jv_get(before, "pseudo"), 0))
+			{
+				zbx_jv_del(attrs, "bind_if_index");
+				zbx_jv_del(attrs, "interface_name");
+			}
+		}
 		ret = zbx_topology_store_write_attrs(run, existing_id, attrs, before, NULL);
 		zbx_jv_free(attrs);
 		zbx_jv_free(before);
@@ -995,6 +1004,48 @@ out:
 	return id;
 }
 
+/* model 2.180 (D128, 9.7 item 5): the pseudo Ports of a Device lose their bindings; the bound interface belongs to the host that the Device had */
+static int	store_clear_pseudo_bindings(zbx_topology_run_t *run, zbx_uint64_t device_id)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_vector_uint64_t	ids;
+	int			ret = SUCCEED;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select id from topo_nodes where type='port' and device_id="
+			ZBX_FS_UI64, device_id)))
+		return FAIL;
+
+	zbx_vector_uint64_create(&ids);
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	id;
+
+		ZBX_STR2UINT64(id, row[0]);
+		zbx_vector_uint64_append(&ids, id);
+	}
+	zbx_db_free_result(result);
+
+	for (int i = 0; i < ids.values_num && SUCCEED == ret; i++)
+	{
+		zbx_jv_t	*before = zbx_topology_store_node_attrs(run, ids.values[i]), *attrs;
+
+		if (0 != zbx_jv_as_bool(zbx_jv_get(before, "pseudo"), 0) &&
+				(NULL != zbx_jv_get(before, "bind_if_index") || NULL != zbx_jv_get(before, "interface_name")))
+		{
+			attrs = zbx_jv_clone(before);
+			zbx_jv_del(attrs, "bind_if_index");
+			zbx_jv_del(attrs, "interface_name");
+			ret = zbx_topology_store_write_attrs(run, ids.values[i], attrs, before, NULL);
+			zbx_jv_free(attrs);
+		}
+		zbx_jv_free(before);
+	}
+	zbx_vector_uint64_destroy(&ids);
+
+	return ret;
+}
+
 /* IngestStore::promote: 1 = promoted, 0 = not (the Device is already represented, or the target is taken), -1 = SQL failed */
 int	zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid,
 		const char *matched_by)
@@ -1020,7 +1071,10 @@ int	zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id, 
 			" and type='device'", target_nodeid, escaped, run->now, device_id);
 	zbx_free(escaped);
 
-	return ZBX_DB_OK > ret ? -1 : 1;
+	if (ZBX_DB_OK > ret || SUCCEED != store_clear_pseudo_bindings(run, device_id))
+		return -1;
+
+	return 1;
 }
 
 /* IngestStore::findOrCreateHostNode */

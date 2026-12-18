@@ -2838,6 +2838,7 @@ class CTopologyPrototype {
 		DBexecute('UPDATE topo_nodes SET represented_by_node_id='.zbx_dbstr($target_nodeid).
 			',represented_by_matched_by='.zbx_dbstr($matched_by).',represented_by_at='.time().
 			' WHERE id='.zbx_dbstr($deviceid).' AND type='.zbx_dbstr('device'));
+		self::clearPseudoBindings((string) $deviceid);   // 2.180 (D128, §10.3): the interface that a pseudo port was bound to belonged to the former host
 		// §6.7.8: a manual association is a record (the Device by its natural key, the host or the proxy)
 		if ($matched_by === 'manual' && ($natural = self::deviceNaturalKey($deviceid)) !== null) {
 			self::writeDecision(CTopologyDecisionRules::KIND_ASSOCIATE, $natural, null, $target_type === 'host' ? $target_id : null, $target_type === 'proxy' ? $target_id : null);
@@ -2870,6 +2871,7 @@ class CTopologyPrototype {
 
 		DBexecute('UPDATE topo_nodes SET represented_by_node_id=NULL,represented_by_matched_by=NULL,'.
 			'represented_by_at=NULL WHERE id='.zbx_dbstr($deviceid));
+		self::clearPseudoBindings($deviceid);   // 2.180 (D128, §10.3)
 
 		if ($target_nodeid !== null && !self::isRepresentedTarget($target_nodeid)) {
 			DBexecute('DELETE FROM topo_nodes WHERE id='.zbx_dbstr($target_nodeid).
