@@ -429,7 +429,7 @@ else
 		page_test "page: Create host and Associate on the topology page (C-288 to C-293)" /tmp/topo_t_create_host.log python3 "$here/ui_check_040/create_host_check.py" /tmp
 		# task 197 level 2: the frontend export and import of a template with a stored rule of type 3 (needs ZBX_TOKEN too; own data, removed at the end)
 		page_test "page: topology prototypes (tab, one button, the modal form, add, edit, delete; template and host; task 221)" /tmp/topo_t_topology_prototype.log python3 "$here/ui_check_040/topology_prototype_check.py"
-		page_test "page: export and import of a template with a stored prototype of kind 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
+		page_test "page: export and import of a template with a stored prototype of section 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"

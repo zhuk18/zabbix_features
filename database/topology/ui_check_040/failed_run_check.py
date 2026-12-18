@@ -3,11 +3,11 @@
 
 On R1, with the worker stopped. The page is opened with a counter of window.alert / confirm / prompt put in before its own script (Page.addScriptToEvaluateOnNewDocument: a call is counted and
 returns at once, so a dialog cannot block the check). Then:
-  1. the page polls a run: a run is requested in the run row, the page sees it (its poll loop runs), and a run that fails is made while it polls: one reporter is left monitored and
-     `ingest.php --fail-pass-b <hostid>` (the failure hook of the tests of the run) ends the run with the status error, as in lab/api_stage4b_check.py;
+  1. the page polls a run: a run is requested in the run row while the automatic runs are stopped (the server leaves the request, the page sees it and polls), a database trigger that refuses the
+     run's writes to topo_identity_keys is made, and the stop is taken off: the run of the server ends with the status error (task 223: the PHP ingest of before does not read the schema);
   2. no dialog was opened; the run row says error; the Last run view says the run failed;
   3. the page opened again with the last run `error`: no dialog, no error box (page_shot raises on one), the graph is drawn;
-  4. a normal run (lab/php/executor_cli.php) puts the run row back to done; the hosts and the run request are as they were.
+  4. with the trigger gone a normal run of the server puts the run row back to done; the stop of the automatic runs and the run request are as they were.
 Screenshot 175-failed-run.png (the graph page with the last run failed) in --shots. Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome and R1. Exit code 1 when a check fails."""
 import argparse, base64, json, os, subprocess, sys, tempfile, time
 
@@ -21,8 +21,7 @@ if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
 ap = argparse.ArgumentParser()
 ap.add_argument('--shots', default=tempfile.gettempdir())
 args = ap.parse_args()
-INGEST = os.path.join(HERE, '..', 'discovery', 'ingest.php')
-EXECUTOR = os.path.join(HERE, '..', 'lab', 'php', 'executor_cli.php')
+TRIGGER = 'topo_t_failed_run'
 COUNTER = """window.__dialogs = []; for (const name of ['alert', 'confirm', 'prompt']) { window[name] = (text) => { window.__dialogs.push(name + ': ' + text); return name === 'confirm' ? false : null; }; }"""
 failed = 0
 
@@ -58,31 +57,34 @@ def open_counted(cookie, action, ready):
     return chrome, ws, js
 
 
+def wait_status(status, timeout=600):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if sql("select status from topo_run where id = 1") == status:
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def failed_run():
-    """A run that ends with the status error (lab/api_stage4b_check.py 1d): one reporter is left monitored, its pass B fails by the test hook."""
-    hosts = rows("select h.hostid, h.status from hosts h join topo_lld_snapshot s on s.hostid = h.hostid group by h.hostid, h.status order by h.hostid")
-    keep, others = hosts[0][0], [h for h in hosts[1:]]
-    sql("update hosts set status = 1 where hostid in (%s)" % ','.join(h[0] for h in others))
-    try:
-        out = subprocess.run(['php', INGEST, '--fail-pass-b', keep], capture_output=True, text=True, timeout=600)
-    finally:
-        for status in {h[1] for h in others}:
-            sql("update hosts set status = %s where hostid in (%s)" % (status, ','.join(h[0] for h in others if h[1] == status)))
-    return out.returncode
+    """The waiting request is let through to a run that cannot write: it ends with the status error."""
+    sql("create trigger %s before update on topo_identity_keys for each row signal sqlstate '45000' set message_text = 'test: the run fails'" % TRIGGER)
+    sql("update topo_run set automatic_runs_stopped = 0 where id = 1")
+    return wait_status('error')
 
 
 cookie = P.login()
-saved = rows("select requested_at, requested_by, requested_reason from topo_run where id = 1")[0] + ['', '']
+saved = rows("select requested_at, automatic_runs_stopped, requested_by, requested_reason from topo_run where id = 1")[0] + ['', '']
 graph_ready = "!!document.querySelector('.topology-graph svg, svg')"
 try:
     print('=== 1. the page polls a run that fails ===')
     chrome, ws, js = open_counted(cookie, 'topology.view' + P.r1_filter(), graph_ready)
-    sql("update topo_run set requested_at = unix_timestamp(), requested_by = '', requested_reason = 'timer' where id = 1")
+    sql("update topo_run set automatic_runs_stopped = 1, requested_at = unix_timestamp(), requested_by = '', requested_reason = 'timer' where id = 1")
     P.until(js, 'view.ingest_polling === true', 'the page sees the waiting request and polls the run (within its 30 s refresh)', timeout=60)
-    code = failed_run()
+    failed_status = failed_run()
     # a request that waits keeps the page polling (the server's timer can make one at any time): none may wait, so that the poll ends on the status error, the path that showed the alert
     sql("update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1")
-    check(code == 1 and sql("select status from topo_run where id = 1") == 'error', 'the run failed (exit code %d) and the run row says error' % code)
+    check(failed_status, 'the run failed and the run row says error', sql("select status from topo_run where id = 1"))
     P.until(js, 'view.ingest_polling === false', 'the page has seen the end of the run', timeout=60)
     time.sleep(2)
     dialogs = js('window.__dialogs')
@@ -105,8 +107,10 @@ try:
     check(js("document.querySelectorAll('svg g.node, svg .topology-node, svg circle, svg rect').length") > 0, 'the graph is drawn')
     chrome.close()
 finally:
-    out = subprocess.run(['php', EXECUTOR, 'run'], capture_output=True, text=True, timeout=600)
-    sql("update topo_run set requested_at = %s, requested_by = '%s', requested_reason = '%s' where id = 1" % (saved[0] or '0', saved[1], saved[2]))
-check(sql("select status from topo_run where id = 1") == 'done', 'a normal run puts the run row back to done')
+    sql("drop trigger if exists %s" % TRIGGER)
+    sql("update topo_run set automatic_runs_stopped = 0, requested_at = unix_timestamp(), requested_by = 'Admin', requested_reason = 'user' where id = 1")
+    normal = wait_status('done')
+    sql("update topo_run set automatic_runs_stopped = %s, requested_at = %s, requested_by = '%s', requested_reason = '%s' where id = 1" % (saved[1] or '0', saved[0] or '0', saved[2], saved[3]))
+check(normal, 'a normal run puts the run row back to done', sql("select status from topo_run where id = 1"))
 print('\n%s' % ('All checks passed.' if not failed else '%d FAILED' % failed))
 sys.exit(1 if failed else 0)

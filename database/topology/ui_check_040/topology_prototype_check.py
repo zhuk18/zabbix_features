@@ -133,14 +133,23 @@ BLOCKS = ((5, 'This device', 'device'), (1, 'Ports', 'port'), (2, 'Neighbors', '
 
 def hint(ws, js, label, name):
     """A real click on the help icon that is shown in the label: the text of the opened hint; a screenshot; the hint is closed again."""
-    pos = js("""(() => { const l = Array.from(%s.querySelectorAll('.form-grid > label')).find(l => l.offsetParent !== null && l.textContent.trim() === %s);
+    find = """(() => { const l = Array.from(%s.querySelectorAll('.form-grid > label')).find(l => l.offsetParent !== null && l.textContent.trim() === %s);
         const b = Array.from(l.querySelectorAll('button')).filter(b => b.offsetParent !== null); if (b.length !== 1) { return null; }
-        b[0].scrollIntoView({block: 'center'}); const r = b[0].getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()""" % (FORM, json.dumps(label)))
-    if pos is None:
-        return None
-    for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
-        ws.call('Input.dispatchMouseEvent', type=kind, x=pos['x'], y=pos['y'], button='left', clickCount=1)
-    wait(js, "document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak')", 'the hint of ' + label)
+        b[0].scrollIntoView({block: 'center'}); const r = b[0].getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()""" % (FORM, json.dumps(label))
+    opened = "document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak')"
+    for attempt in (1, 2, 3):      # a click that lands before the scrolled form has settled opens nothing: measured again and clicked again
+        if js(find) is None:
+            return None
+        time.sleep(0.3)
+        pos = js(find)
+        for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
+            ws.call('Input.dispatchMouseEvent', type=kind, x=pos['x'], y=pos['y'], button='left', clickCount=1)
+        try:
+            wait(js, opened, 'the hint of ' + label, seconds=10)
+            break
+        except RuntimeError:
+            if attempt == 3:
+                raise
     text = js("document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak').textContent.trim()")
     shot(ws, js, name)
     js("document.querySelector('.btn-overlay-close, .overlay-close-btn') && Array.from(document.querySelectorAll('.overlay-dialogue.wordbreak .btn-overlay-close, .overlay-dialogue.wordbreak .overlay-close-btn')).forEach(b => b.click())")
