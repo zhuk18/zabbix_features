@@ -1163,7 +1163,7 @@ int	zbx_topology_store_validate_edge(zbx_topology_run_t *run, const char *type, 
 		zbx_uint64_t dst_id, const zbx_jv_t *attrs, char **error)
 {
 	static const char *const	reasons[] = {"port_unmatched", "port_shared_id", "lag_ambiguous", "manual",
-			"fdb_mac_only", "lldp_cdp_ports_differ", NULL};
+			"fdb_mac_only", "lldp_cdp_ports_differ", "port_not_advertised", NULL};
 	char				src_type[32] = "", dst_type[32] = "";
 	const char			*want_src, *want_dst;
 

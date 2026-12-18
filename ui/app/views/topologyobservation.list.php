@@ -56,7 +56,7 @@ $outcomes = ['applied' => _('Applied'), 'device_only' => _('Device only'), 'shad
 ];
 $row_names = array_column($data['observations'], 'name', 'topo_lld_rowid');
 $reasons = ['port_unmatched' => _('port not matched'), 'port_shared_id' => _('port id shared'), 'lag_ambiguous' => _('LAG ambiguous'), 'lldp_cdp_ports_differ' => _('LLDP and CDP ports differ'),
-	'manual' => _('manual'), 'fdb_mac_only' => _('MAC only')
+	'manual' => _('manual'), 'fdb_mac_only' => _('MAC only'), 'port_not_advertised' => _('port not advertised')
 ];
 
 foreach ($data['observations'] as $o) {

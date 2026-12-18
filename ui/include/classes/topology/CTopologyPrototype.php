@@ -9,7 +9,7 @@ class CTopologyPrototype {
 
 	// topology-1-model.md "`device_link` (Port → Device)": why a device_link ends at a Device and not at a Port. fdb_mac_only is
 	// reserved (accepted, never produced); manual is what an operator-made device_link carries.
-	public const FAR_PORT_REASONS = ['port_unmatched', 'port_shared_id', 'lag_ambiguous', 'manual', 'fdb_mac_only', 'lldp_cdp_ports_differ'];
+	public const FAR_PORT_REASONS = ['port_unmatched', 'port_shared_id', 'lag_ambiguous', 'manual', 'fdb_mac_only', 'lldp_cdp_ports_differ', 'port_not_advertised'];
 	public const LINK_TYPES = ['physical_link', 'device_link'];
 
 

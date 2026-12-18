@@ -708,7 +708,7 @@ class CTopologyGets {
 				'source' => (string) ($remote['source'] ?? ''), 'outcome' => self::OBSERVATION_OUTCOMES[(string) $row['outcome']] ?? '0',
 				'deviceid' => $row['device_id'] === null ? '0' : (string) $row['device_id'], 'linkid' => $row['edge_id'] === null ? '0' : (string) $row['edge_id'],
 				'link_precision' => $row['link_precision'] === 'port' ? '1' : ($row['link_precision'] === 'device' ? '2' : '0'),
-				'far_port_reason' => ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6'][(string) $row['far_port_reason']] ?? '0',
+				'far_port_reason' => ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6', 'port_not_advertised' => '7'][(string) $row['far_port_reason']] ?? '0',
 				'precision_lower' => (string) (int) $row['precision_lower'], 'first_seen' => (string) (int) $row['first_seen'], 'last_seen' => (string) (int) $row['last_seen'],
 				'_device' => $row['device_id'] === null ? null : (string) $row['device_id'], '_link' => $row['edge_id'] === null ? null : (string) $row['edge_id'], '_port' => $row['local_port_id'] === null ? null : (string) $row['local_port_id']
 			];

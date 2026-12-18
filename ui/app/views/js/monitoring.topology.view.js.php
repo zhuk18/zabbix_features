@@ -1438,6 +1438,9 @@ const view = new class {
 			case 'lldp_cdp_ports_differ':
 				return `${<?= json_encode(_('LLDP and CDP of')) ?>} ${near_name} ${<?= json_encode(_('report different ports of')) ?>} ${far_name}: ` +
 					`${item.far_port_hint?.lldp ?? '?'} ${<?= json_encode(_('and')) ?>} ${item.far_port_hint?.cdp ?? '?'}. ${<?= json_encode(_('Set the port with a manual link.')) ?>}`;
+			case 'port_not_advertised':
+				// 2.181 (D129, §4): the neighbor tells no port; there is nothing to check in the Ports rule
+				return `${far_name} ${<?= json_encode(_('does not advertise its port to')) ?>} ${near_name}. ${<?= json_encode(_('The link is drawn to the device.')) ?>}`;
 			case 'fdb_mac_only':
 				return <?= json_encode(_('Found by a learned MAC address (FDB) only; FDB doesn\'t tell which port of the device it is.')) ?>;
 			default:

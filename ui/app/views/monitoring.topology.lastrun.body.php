@@ -204,6 +204,10 @@ foreach ($data['rows'] as $row) {
 	elseif ($row['outcome'] === 'port_limit') {
 		$reason = _('The reporter port has more neighbors than the limit: the row finds no Device, so none is made and no link');
 	}
+	elseif (($row['far_port_reason'] ?? null) === 'port_not_advertised') {
+		// 2.181 (D129, §4)
+		$reason = _s('%1$s does not advertise its port to %2$s. The link is drawn to the device.', $neighbor, $row['reporter']['name']);
+	}
 	elseif ($row['outcome'] === 'device_only') {
 		$reason = _('No far port in the claim: no link');
 	}

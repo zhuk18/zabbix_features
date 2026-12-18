@@ -15,7 +15,7 @@ class CTopologyReader {
 	private const ASSOCIATION_TYPES = ['mac' => '1', 'reporter_self' => '2', 'manual' => '3', 'fdb' => '4'];
 	private const PORT_TYPES = ['physical' => '0', 'lag' => '1', 'mgmt' => '2', 'virtual' => '3'];
 	private const STATUSES = ['up' => '1', 'down' => '2', 'testing' => '3'];
-	private const FAR_PORT_REASONS = ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6'];
+	private const FAR_PORT_REASONS = ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6', 'port_not_advertised' => '7'];
 
 	private CTopologyVisibility $visibility;
 	private array $devices_cache = [];
