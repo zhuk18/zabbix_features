@@ -2247,6 +2247,19 @@ class CTopologyPrototype {
 			}
 		}
 		$items_of_port = self::portItems($wanted);
+		// 2.180 (D128): the pseudo ports of this Device can be bound when a host (not a proxy) represents it and it is not a reporter
+		$pseudo_bindable = false;
+		foreach ($rows as $row) {
+			if (self::isBindablePseudo(self::attrs($row))) {
+				try {
+					self::bindablePort((string) $row['id']);
+					$pseudo_bindable = true;
+				}
+				catch (Exception $e) {
+				}
+				break;
+			}
+		}
 		$itemids_by_port = [];
 		foreach ($rows as $row) {
 			if ($row['linkid'] !== null || isset($device_level[$row['id']])) {
@@ -2278,6 +2291,7 @@ class CTopologyPrototype {
 				'binding' => ($binding = self::bindingOf($attrs)) !== null
 					? $binding + ['missing' => !($items_of_port[(string) $row['id']]['itemids'] ?? [])] : null,
 				'pseudo' => self::isBindablePseudo($attrs),
+				'bindable' => self::isBindablePseudo($attrs) && $pseudo_bindable,
 				'status' => $attrs['oper_status'] ?? null, 'admin_status' => $attrs['admin_status'] ?? null,
 				// a LAG member shows the name of its LAG (§12.5)
 				'lag' => $row['lag_id'] !== null ? ($lag_names[$row['lag_id']] ?? null) : null,

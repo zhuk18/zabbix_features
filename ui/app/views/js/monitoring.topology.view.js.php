@@ -1599,7 +1599,7 @@ const view = new class {
 		return {
 			not_monitored: <?= json_encode(_('no data: the Device is not a monitored host')) ?>,
 			not_reported: <?= json_encode(_('no data: not a port that the host reports')) ?>,
-			no_binding: <?= json_encode(_('no data: the port is not bound to an interface')) ?>,
+			no_binding: <?= json_encode(_('no data: the port is not bound to an interface; a binding gives the load')) ?>,
 			no_items: <?= json_encode(_('no data: the host has no interface items; it needs a template with interface discovery (for example the official SNMP interface template) next to "Topology by SNMP"')) ?>,
 			no_match: <?= json_encode(_('no data: no interface of the host matches this port')) ?>
 		}[reason] ?? <?= json_encode(_('no data')) ?>;
@@ -2585,8 +2585,9 @@ const view = new class {
 	}
 
 	// The menu items of a manual port of an associated Device: "Bind to interface" (also for a stale binding, whose items are gone) and "Unbind" when it is bound. A Device without an association has neither.
-	bindItems(port_id, port_name, binding) {
-		if (!this.panel_device || !this.panel_device.represented || !this.panel_device.manual) {
+	// 2.180 (D128): the pseudo port of an associated Device that is not a reporter (`bindable`, from the server) has the same two items, and nothing else (no Rename, no Delete).
+	bindItems(port_id, port_name, binding, bindable = false) {
+		if (!this.panel_device || !this.panel_device.represented || !(this.panel_device.manual || bindable)) {
 			return [];
 		}
 		const attrs = `data-port-id="${this.escape(port_id)}" data-name="${this.escape(port_name)}"`;
@@ -2644,7 +2645,7 @@ const view = new class {
 					{label: <?= json_encode(_('Rename')) ?>, cls: 'topology-port-rename', attrs: `data-port-id="${this.escape(port.id)}" data-name="${this.escape(port.port)}" data-description="${this.escape(port.description ?? '')}"`},
 					...this.bindItems(port.id, port.port, port.binding),
 					{label: <?= json_encode(_('Delete')) ?>, cls: 'topology-port-delete', attrs: `data-port-id="${this.escape(port.id)}" data-name="${this.escape(port.port)}"`}
-				], <?= json_encode(_('Port actions')) ?>) : ''}</td>
+				], <?= json_encode(_('Port actions')) ?>) : (port.bindable ? this.menuHtml(this.bindItems(port.id, port.port, port.binding, true), <?= json_encode(_('Port actions')) ?>) : '')}</td>
 			</tr>`).join('')}
 			</tbody></table></details>`).join('');
 		return sections === '' ? '' : `<details class="topology-section topology-ports" ${open ? 'open' : ''}><summary>${this.escape(<?= json_encode(_('Ports')) ?>)}</summary>${sections}</details>`;
