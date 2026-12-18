@@ -17,6 +17,8 @@
 
 #include <string.h>
 
+#include "zbxcommon.h"
+
 /* The settle timer of the topology data (server/033, D112 item 5): the LLD manager asks for a topology run when no rule has stored changed topology rows for `settle` seconds, */
 /* or `max` seconds after the first change, whichever comes first. */
 typedef struct
@@ -38,6 +40,13 @@ static inline int	zbx_topology_data_run_wait(const char *reason, int finished_at
 		return 0;
 
 	return finished_at + ZBX_TOPOLOGY_DATA_RUN_FLOOR - now;
+}
+
+/* Wake at the end of the floor (server/036, D130 item 3): the run manager looks at the run row every `poll` seconds, and at once when the floor of a waiting `data` request ends (`wake_at`, */
+/* the time written by the take that found the floor holding, 0: none), so a `data` run starts 60 s after the end of the last run and not at the next poll. */
+static inline int	zbx_topology_manager_poll_due(int now, int last_poll, int poll, int wake_at)
+{
+	return now - last_poll >= poll || (0 != wake_at && now >= wake_at) ? SUCCEED : FAIL;
 }
 
 void	zbx_lld_settle_change(zbx_lld_settle_t *st, int now);
