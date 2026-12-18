@@ -1144,7 +1144,20 @@ class CTopologyPrototype {
 		// "Possible duplicates only" draws no projection.
 		$junctions = $duplicates ? [] : self::getJunctions($node_ids);
 		if ($node_ids !== null && $junctions) {
-			$node_ids = array_values(array_unique(array_merge($node_ids, ...array_map(static fn (array $junction): array => array_column($junction['devices'], 'id'), $junctions))));
+			$junction_device_ids = array_values(array_unique(array_merge(...array_map(static fn (array $junction): array => array_column($junction['devices'], 'id'), $junctions))));
+			$node_ids = array_values(array_unique(array_merge($node_ids, $junction_device_ids)));
+
+			// the two ends of an association are in a view together (§12.1): a Device behind a projection that has a Host or a Proxy brings it, as `$include` does, else the page
+			// has no node to draw the Device as and shows it as a Device after the operator associated it
+			if ($junction_device_ids) {
+				$result = DBselect('SELECT represented_by_node_id FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id IS NOT NULL AND '.
+					dbConditionId('id', $junction_device_ids)
+				);
+				while ($row = DBfetch($result, false)) {
+					$node_ids[] = (string) $row['represented_by_node_id'];
+				}
+				$node_ids = array_values(array_unique($node_ids));
+			}
 		}
 		// 2.136: the scope is counted before the graph data is built (getGraph() answers with the count when it is over the limit)
 		if ($limited && $node_ids !== null && ($count = self::scopeNodeCount($node_ids, $duplicates ? [] : $transient_hostids, $junctions)) > self::VIEW_NODE_LIMIT) {

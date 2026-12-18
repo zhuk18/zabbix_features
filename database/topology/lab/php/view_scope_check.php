@@ -218,6 +218,39 @@ check(array_filter($all['relations'], static fn (array $relation): bool => ($rel
 $context = CTopologyPrototype::getRelations(null, true);
 check(count(array_filter($context, static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null)) >= 1, 'the superseded links of R1 can be read for the context of a selected node (at least the one of the old NA12501003431)');
 
+// 2026-12-18: a Device behind a Junction projection that has a Host is drawn as that Host (§12.1: the two ends of an association are in a view together). The Devices of a projection were added to the
+// scope without their Host, so the page had no node to draw them as and showed a Device that the operator had just associated. In a transaction that is rolled back: two other observations of the rule
+// of a Port of SW13 are moved to that Port and given the Devices of SW12 and SW15 (each has a Host), which makes them the members of its projection; the view of SW13 with no hop has them, drawn as their Hosts.
+DBstart();
+try {
+	$a = device_of_host($sw13);
+	$obs = DBfetch(DBselect('SELECT o.id,o.itemid,o.local_port_id FROM topo_observations o JOIN topo_nodes p ON p.id=o.local_port_id WHERE p.device_id='.zbx_dbstr($a).
+		' AND o.device_id IS NOT NULL AND o.outcome='.zbx_dbstr('applied').' ORDER BY o.id', 1));
+	$others = $obs === false ? [] : array_column(DBfetchArray(DBselect('SELECT id FROM topo_observations WHERE itemid='.zbx_dbstr($obs['itemid']).' AND id<>'.zbx_dbstr($obs['id']).
+		' AND local_port_id<>'.zbx_dbstr($obs['local_port_id']).' ORDER BY id', 2)), 'id');
+	check($obs !== false && count($others) === 2, 'a Port of SW13 with an observation, and two more rows of its rule, to build the projection on');
+	if ($obs !== false && count($others) === 2) {
+		$members = [device_of_host($sw12), device_of_host($sw15)];
+		foreach ($members as $n => $member) {
+			DBexecute('UPDATE topo_observations SET local_port_id='.zbx_dbstr($obs['local_port_id']).',device_id='.zbx_dbstr($member).',outcome='.zbx_dbstr('applied').' WHERE id='.zbx_dbstr($others[$n]));
+		}
+		$behind = junction_members([$a]);
+		check(count(array_intersect($members, $behind)) === 2, 'the projection of the Port has the Devices of SW12 and SW15 (the case is built)', json_encode($behind));
+		$view = CTopologyPrototype::getView([], $sw13, 0);
+		$host_nodes = array_column(array_filter($view['devices'], static fn (array $node): bool => $node['type'] === 'host'), 'label');
+		check(count(array_filter($host_nodes, static fn (string $label): bool => strpos($label, 'SW12') === 0)) === 1
+				&& count(array_filter($host_nodes, static fn (string $label): bool => strpos($label, 'SW15') === 0)) === 1,
+			'SW13, no hop: the Hosts of the Devices behind the projection are in the view', json_encode($host_nodes));
+		$nodes = drawn($view)['nodes'];
+		check(array_filter($nodes, static fn (string $name): bool => strpos($name, 'Device SW12') === 0 || strpos($name, 'Device SW15') === 0) === [],
+			'and the Devices are drawn as their Hosts, not as Devices', json_encode($nodes));
+		check(count(array_filter($view['relations'], static fn (array $relation): bool => $relation['type'] === 'represented_by' && in_array((string) $relation['source'], $members, true))) === 2,
+			'and the view has their represented_by relations');
+	}
+}
+finally {
+	DBend(false);
+}
 $after_state = $state();
 check($before_state === $after_state, 'the reads wrote nothing to topo_*: the row counts of all '.count($tables).' tables are the same before and after');
 echo $failed ? "\n{$failed} FAILED\n" : "\nALL OK\n";
