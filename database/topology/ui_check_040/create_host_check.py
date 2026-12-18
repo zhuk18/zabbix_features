@@ -72,7 +72,7 @@ ROWIDS = itertools.count(9000000000300)
 def observe(item, dev, **remote):
     """An observation belongs to a row of a rule (task 214): an own row for each."""
     rowid = next(ROWIDS)
-    db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, kind, row_json) VALUES (%d, %s, 'lab172:%d', 2, '{}')" % (rowid, item, rowid))
+    db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, section, row_json) VALUES (%d, %s, 'lab172:%d', 2, '{}')" % (rowid, item, rowid))
     db("INSERT INTO topo_observations (row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%d, %s, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
        % (rowid, item, dev, attrs_json(**remote), dev))
 
@@ -94,8 +94,8 @@ try:
     rep_p = api.call('host.create', {'host': PREFIX + '-rep-p', 'groups': [{'groupid': group_w}], 'monitored_by': 1, 'proxyid': proxy})['hostids'][0]
     item = {r: api.call('discoveryrule.create', {'name': PREFIX, 'key_': 'lab172.t', 'hostid': r, 'type': 2})['itemids'][0] for r in (rep_s, rep_p)}
     for r, i in item.items():      # a neighbor rule with a current snapshot, as the reporters of R1 have (the observations of a rule without one are not shown)
-        api.call('topologyprototype.create', [{'itemid': i, 'kind': 2}])
-        db("INSERT INTO topo_lld_snapshot (itemid, hostid, topology_type, clock, rows_json) VALUES (%s, %s, 2, UNIX_TIMESTAMP(), '[]')" % (i, r))
+        api.call('topologyprototype.create', [{'itemid': i, 'sections': [{'section': 2}]}])
+        db("INSERT INTO topo_lld_snapshot (itemid, hostid, clock, rows_json) VALUES (%s, %s, UNIX_TIMESTAMP(), '[]')" % (i, r))
     has_host = api.call('host.create', {'host': PREFIX + '-has', 'groups': [{'groupid': group_w}], 'interfaces': [{'type': 2, 'main': 1, 'useip': 1, 'ip': '192.0.2.213', 'dns': '', 'port': '161', 'details': {'version': 2, 'bulk': 1, 'community': 'x'}}]})['hostids'][0]
     hid_host = api.call('host.create', {'host': PREFIX + '-hid', 'groups': [{'groupid': group_x}]})['hostids'][0]
     ug = api.call('usergroup.create', {'name': PREFIX + '-ug', 'hostgroup_rights': [{'id': group_w, 'permission': 3}]})['usrgrpids'][0]

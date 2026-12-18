@@ -4,7 +4,7 @@
 On R1, with the worker stopped. The page is opened with a counter of window.alert / confirm / prompt put in before its own script (Page.addScriptToEvaluateOnNewDocument: a call is counted and
 returns at once, so a dialog cannot block the check). Then:
   1. the page polls a run: a run is requested in the run row while the automatic runs are stopped (the server leaves the request, the page sees it and polls), a database trigger that refuses the
-     run's writes to topo_identity_keys is made, and the stop is taken off: the run of the server ends with the status error (task 223: the PHP ingest of before does not read the schema);
+     run's write to a device node is made, and the stop is taken off: the run of the server ends with the status error (task 223: the PHP ingest of before does not read the schema);
   2. no dialog was opened; the run row says error; the Last run view says the run failed;
   3. the page opened again with the last run `error`: no dialog, no error box (page_shot raises on one), the graph is drawn;
   4. with the trigger gone a normal run of the server puts the run row back to done; the stop of the automatic runs and the run request are as they were.
@@ -57,7 +57,7 @@ def open_counted(cookie, action, ready):
     return chrome, ws, js
 
 
-def wait_status(status, timeout=600):
+def wait_status(status, timeout=240):
     deadline = time.time() + timeout
     while time.time() < deadline:
         if sql("select status from topo_run where id = 1") == status:
@@ -68,7 +68,9 @@ def wait_status(status, timeout=600):
 
 def failed_run():
     """The waiting request is let through to a run that cannot write: it ends with the status error."""
-    sql("create trigger %s before update on topo_identity_keys for each row signal sqlstate '45000' set message_text = 'test: the run fails'" % TRIGGER)
+    # a device node with empty attributes: the run has to write them back, and the trigger refuses the write (the normal run at the end writes them)
+    sql("update topo_nodes set attrs = '{}' where type = 'device' and host_ref is not null limit 1")
+    sql("create trigger %s before update on topo_nodes for each row signal sqlstate '45000' set message_text = 'test: the run fails'" % TRIGGER)
     sql("update topo_run set automatic_runs_stopped = 0 where id = 1")
     return wait_status('error')
 
@@ -77,6 +79,12 @@ cookie = P.login()
 saved = rows("select requested_at, automatic_runs_stopped, requested_by, requested_reason from topo_run where id = 1")[0] + ['', '']
 graph_ready = "!!document.querySelector('.topology-graph svg, svg')"
 try:
+    # no run of the server may be on its way when the check starts (it would end with the alert of a run that is done): the automatic runs are stopped, and a run that is active is waited for
+    sql("update topo_run set automatic_runs_stopped = 1 where id = 1")
+    deadline = time.time() + 600
+    while time.time() < deadline and sql("select status from topo_run where id = 1") == 'running':
+        time.sleep(1)
+    sql("update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1")
     print('=== 1. the page polls a run that fails ===')
     chrome, ws, js = open_counted(cookie, 'topology.view' + P.r1_filter(), graph_ready)
     sql("update topo_run set automatic_runs_stopped = 1, requested_at = unix_timestamp(), requested_by = '', requested_reason = 'timer' where id = 1")

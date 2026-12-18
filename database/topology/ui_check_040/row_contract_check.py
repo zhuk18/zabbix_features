@@ -74,7 +74,7 @@ try:
     rules = {}
     for case in server_table:
         rules[case['name']] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Row contract ' + case['name'], 'key_': 'rowcon.' + case['name'], 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': rules[case['name']], 'kind': case['type']}])
+        api('topologyprototype.create', [{'itemid': rules[case['name']], 'sections': [{'section': case['type']}]}])
     now = int(time.time())
     print('=== the server: %d cases, one trapper rule each ===' % len(server_table))
     check(send(['%s\trowcon.%s\t%d\t%s\n' % (HOST, c['name'], now, json.dumps(c['rows'], separators=(',', ':'))) for c in server_table]), 'the values are sent')
