@@ -97,6 +97,29 @@ try:
         else:
             check('rows skipped' not in info['error'] and 'expected' not in info['error'], '%s: no skipped rows in the info text' % case['name'], info['error'])
 
+    print('=== LLD spec 2.35 section 3.5: one Info line per source of the native step (task 224) ===')
+    row = {'{#IFINDEX}': '1'}
+    values = {'steps': {'data': [dict(row, **{'{#SECTION}': 'port'})], 'topology': {'sources': [{'source': 'cdp', 'mib': 'not_found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 2},
+                                                                                              {'source': 'ports', 'mib': 'found', 'dropped': 0}]}},
+              'plain': [row]}
+    extra = {}
+    for name in values:
+        extra[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Source lines ' + name, 'key_': 'rowcon.sources.' + name, 'type': 2})['itemids'][0]
+        api('topologyprototype.create', [{'itemid': extra[name], 'sections': [{'section': 1}]}])
+    now = int(time.time())
+    check(send(['%s\trowcon.sources.%s\t%d\t%s\n' % (HOST, n, now, json.dumps(v, separators=(',', ':'))) for n, v in values.items()]), 'the two values are sent')
+    end = time.time() + 120
+    errors = {}
+    while time.time() < end:
+        errors = {r['itemid']: r['error'] for r in api('discoveryrule.get', {'itemids': list(extra.values()), 'output': ['itemid', 'error']})}
+        if errors.get(extra['steps']):
+            break
+        time.sleep(2)
+    lines = [l for l in errors.get(extra['steps'], '').split('\n') if l.startswith('Topology source')]
+    check(lines == ['Topology source cdp: MIB not found', 'Topology source lldp: MIB found, 2 rows dropped', 'Topology source ports: MIB found, 0 rows dropped'],
+          'a rule with the native step: one line per source, in the order of the step parameter', errors.get(extra['steps']))
+    check('Topology source' not in errors.get(extra['plain'], ''), 'a rule without the native step has no such line', errors.get(extra['plain']))
+
     print('=== the frontend: the same table through CTopologySection::checkRows() ===')
     differences = []
     for case in table:
