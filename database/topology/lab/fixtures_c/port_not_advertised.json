@@ -169,7 +169,7 @@
      "expect": {
       "summary": {
        "observations.device_only": 0,
-       "device_level_reasons.port_not_advertised": 0
+       "links_device_level": 0
       }
      }
     }
@@ -257,7 +257,7 @@
      "expect": {
       "summary": {
        "observations.device_only": 0,
-       "device_level_reasons.port_not_advertised": 0
+       "links_device_level": 0
       }
      }
     }
