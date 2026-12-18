@@ -1,5 +1,5 @@
 zabbix_export:
-  version: '8.0'
+  version: '8.2'
   template_groups:
     - uuid: c25cff1785c94fb9a09676d7a26d993f
       name: 'Templates/Network devices'
@@ -10,11 +10,12 @@ zabbix_export:
       description: |
         Receives the network topology from push.py (topology-3-push-delivery.md). push.py walks the device near
         the segment and sends the rows of each rule with zabbix_sender; every rule is a Zabbix trapper
-        discovery rule with a topology_type, so the server stores the same topo_lld_snapshot rows as the "Topology by
+        discovery rule with a topology prototype, so the server stores the same topo_lld_snapshot rows as the "Topology by
         SNMP" template and ingest.php reconciles both on one path.
 
-        One rule per topology type, LLDP and CDP separately, as in "Topology by SNMP": the rules are what "support from
-        another NEIGHBORS rule" counts. push.py sends a rule only when it was collected: a failed walk sends nothing
+        One rule per source (a prototype with one section), LLDP and CDP separately; "Topology by SNMP" has one rule with the three sections.
+        Support from another source is counted per rule and source.
+        push.py sends a rule only when it was collected: a failed walk sends nothing
         and the last snapshot stays; "[]" means the table was read and has no rows.
 
         Do not link this template together with "Topology by SNMP" for the same topology type and protocol (two rules would
@@ -42,7 +43,9 @@ zabbix_export:
           type: TRAP
           key: topology.push.ports
           allowed_hosts: '{$TOPOLOGY.PUSH.ALLOWED_HOSTS}'
-          topology_type: PORTS
+          topology_prototypes:
+            - sections:
+                - section: PORT
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'One row per interface, sent by push.py.'
@@ -51,7 +54,9 @@ zabbix_export:
           type: TRAP
           key: topology.push.lldp
           allowed_hosts: '{$TOPOLOGY.PUSH.ALLOWED_HOSTS}'
-          topology_type: NEIGHBORS
+          topology_prototypes:
+            - sections:
+                - section: NEIGHBOR
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'LLDP neighbors, sent by push.py with {#SOURCE} = lldp.'
