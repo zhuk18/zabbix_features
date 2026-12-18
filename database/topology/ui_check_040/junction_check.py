@@ -95,11 +95,37 @@ try:
     js("document.querySelector('#topology-details .topology-back-button').click()")
     P.after_input(js)
     check(js(TITLE_ID) == title and js("document.querySelectorAll('#topology-details tr.topology-group-row').length") == len(rows) and js(BACK) is None, 'Back: the Junction panel again, same list', js(TITLE_ID))
-    print('=== a click on a line of the projection opens the same panel ===')
+    print('=== a click on a line of the projection opens the menu of a line, as a link does (2026-12-18) ===')
+    MEMBER = "view.line_entries.find(e => e.link && e.link.type === 'junction_member')"
+    REPORTER = "view.line_entries.find(e => e.link && e.link.type === 'junction_link')"
     js("view.panel_from = null; document.getElementById('topology-details').innerHTML = ''")
-    js("""(() => { const e = view.line_entries.find(e => e.link && e.link.type === 'junction_member'); e.open(); })()""")
+    text = P.line_menu(js, MEMBER)
+    check('Junction details' in text and 'Device details' in text and 'Neighbor reports' in text and 'Delete link' not in text and 'Unlink' not in text,
+          'a line to a Device: the menu has Junction details, Device details and Neighbor reports, no Delete link', text)
+    js("document.body.click()")
     P.after_input(js)
-    check(js(TITLE_ID) == title, 'a click on a line to a Device opens the Junction panel', js(TITLE_ID))
+    P.line_menu(js, MEMBER, choose='Junction details')
+    P.after_input(js)
+    check(js(TITLE_ID) == title, '"Junction details" opens the Junction panel', js(TITLE_ID))
+    js("view.panel_from = null; document.getElementById('topology-details').innerHTML = ''")
+    member_label = js("(%s).member.label" % MEMBER)
+    P.line_menu(js, MEMBER, choose='Device details')
+    P.after_input(js)
+    check(member_label is not None and member_label in (js(TITLE_ID) or '') + js("document.getElementById('topology-details').textContent"), '"Device details" opens the panel of the Device at the end of the line', [member_label, js(TITLE_ID)])
+    js("view.panel_from = null; document.getElementById('topology-details').innerHTML = ''")
+    text = P.line_menu(js, REPORTER)
+    check('Junction details' in text and 'Device details' not in text and 'Neighbor reports' in text, 'the line of the reporter: Junction details and Neighbor reports, no Device details', text)
+    js("document.body.click()")
+    P.after_input(js)
+    print('=== every line of the projection has its own tooltip ===')
+    pairs = js("""view.line_entries.filter(e => e.link && ['junction_link', 'junction_member'].includes(e.link.type)).map(e => [e.member ? [e.member.label, e.member.mgmt_ip, e.member.chassis_id === e.member.label ? null : e.member.chassis_id].join('|') : 'reporter', e.tooltip()])""")
+    keys = {k for k, _ in pairs}
+    tips = [t for _, t in pairs]
+    # two Devices that show the same name, address and chassis cannot be told apart by any text (R1 has three "MikroTik" behind SW18 port 6, two of them with no chassis): their lines may say the same
+    check(len(pairs) >= 3 and len(set(tips)) == len(keys) and all(len({t for k2, t in pairs if k2 == k}) == 1 for k in keys),
+          'the tooltips of the lines of the projection differ: the reporter\'s line and every Device that shows another name, address or chassis', pairs)
+    check(sum('devices behind the port' in t for t in tips) == 1 and sum(' \u2194 ' in t for t in tips) == len(tips) - 1,
+          'the line of the reporter says how many Devices are behind the port, each line to a Device names the Port and the Device', tips)
 finally:
     chrome.kill()
 print('\n%s' % ('%d check(s) FAILED' % failed if failed else 'All Junction checks passed.'))

@@ -1994,6 +1994,24 @@ const view = new class {
 		const items = [];
 		const item = (label, callback) => items.push({label, clickCallback: callback});
 		const link = entry.link ?? null;
+		if (entry.junction_node) {
+			// a line of a Junction projection (2026-12-18): the menu of a line, as a link has. "Junction details" is the panel that a click opened before; "Device details" the panel of the Device at
+			// the end of a member line; "Neighbor reports" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
+			const junction = entry.junction_node.junction;
+			item(<?= json_encode(_('Junction details')) ?>, () => entry.open());
+			if (entry.member) {
+				item(<?= json_encode(_('Device details')) ?>, () => this.guard(() => {
+					this.panel_from = null;
+					return this.selectNode(entry.member);
+				}));
+			}
+			if (junction.port_id) {
+				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${this.junctionPlace(entry.junction_node)})`, () => {
+					window.location.href = `zabbix.php?action=topology.view&view=lastrun&port_id=${encodeURIComponent(junction.port_id)}`;
+				});
+			}
+			return items;
+		}
 		if (entry.ghost) {
 			item(<?= json_encode(_('Link details')) ?>, () => entry.open());
 			if (entry.ghost.entry.accepted_at !== null && entry.ghost.entry.accepted_at !== undefined) {
@@ -2903,6 +2921,36 @@ const view = new class {
 	junctionTitle(junction_node) {
 		const reporter = this.nodes.get(String(junction_node.junction.device_id));
 		return <?= json_encode(_('Junction at %1$s, port %2$s')) ?>.replace('%1$s', reporter?.label ?? junction_node.junction.device_name ?? '').replace('%2$s', junction_node.junction.port_name ?? '');
+	}
+
+	// "<reporter> <port>" of a Junction, as its label
+	junctionPlace(junction_node) {
+		const reporter = this.nodes.get(String(junction_node.junction.device_id));
+		return `${reporter?.label ?? junction_node.junction.device_name ?? ''} ${junction_node.junction.port_name ?? ''}`.trim();
+	}
+
+	// The tooltip of a line of a Junction projection (2026-12-18): each line says what it is. The line of the reporter: the Junction and how many Devices are behind the port; the line of a Device:
+	// which Device is seen on which Port, and why it is drawn through a Junction. A stale projection says so, as a stale link does.
+	junctionLineTooltip(link, junction_node) {
+		const lines = [];
+		if (link.type === 'junction_member') {
+			const device = link.source.type === 'junction' ? link.target : link.source;
+			lines.push(`${this.junctionPlace(junction_node)} ↔ ${device.label ?? device.name ?? ''}`);
+			// two Devices behind one port can have the same name: the address and the chassis tell them apart
+			const identity = [device.mgmt_ip, device.chassis_id].filter(value => value !== null && value !== undefined && String(value) !== '' && String(value) !== String(device.label ?? device.name ?? ''));
+			if (identity.length > 0) {
+				lines.push(identity.join(' · '));
+			}
+			lines.push(<?= json_encode(_('Seen on a port with other devices: a switch or a hub that is not monitored sits between them.')) ?>);
+		}
+		else {
+			lines.push(this.junctionTitle(junction_node));
+			lines.push(<?= json_encode(_('%1$s devices behind the port')) ?>.replace('%1$s', String(junction_node.junction.devices.length)));
+		}
+		if (link.stale) {
+			lines.push(<?= json_encode(_('Not recently reconfirmed.')) ?>);
+		}
+		return lines.join('\n');
 	}
 
 	// The side panel of a Junction projection (§12.6): the anchor Port and the Devices behind it, read only. A click on a line opens the panel of that Device. It has no id, no name of its own and no action.
@@ -3987,10 +4035,12 @@ const view = new class {
 			const junction_node = ['junction_link', 'junction_member'].includes(link.type) ? (link.source.type === 'junction' ? link.source : link.target) : null;
 			line_entries.push({
 				link,
-				menu: ['physical_link', 'device_link', 'lag_bundle'].includes(link.type),      // a click opens the menu of the line (task 117 section 3); a group line and a Junction line open their panel
+				menu: ['physical_link', 'device_link', 'lag_bundle', 'junction_link', 'junction_member'].includes(link.type),      // a click opens the menu of the line (task 117 section 3; a Junction line too, 2026-12-18); a group line opens its panel
+				junction_node,
+				member: junction_node && link.type === 'junction_member' ? (link.source === junction_node ? link.target : link.source) : null,
 				d: () => G.curve(link.source, link.target, link.parallel.index, link.parallel.count).d,
 				glow: () => glows.nodes()[i],
-				tooltip: () => group_node ? describeSubject(group_node) : (junction_node ? describeSubject(junction_node) : link_tooltip(link)),
+				tooltip: () => group_node ? describeSubject(group_node) : (junction_node ? this.junctionLineTooltip(link, junction_node) : link_tooltip(link)),
 				open: () => {
 					this.panel_from = null;
 					if (junction_node) {
