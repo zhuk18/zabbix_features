@@ -18,6 +18,7 @@
 #include "zbxdb.h"
 #include "zbxstr.h"
 #include "zbxalgo.h"
+#include "zbxdiscovery.h"
 
 static zbx_db_result_t	discovery_get_dhost_by_value(zbx_uint64_t dcheckid, const char *value)
 {
@@ -575,15 +576,17 @@ void	zbx_discovery_update_host_server(zbx_db_dhost *dhost, int status, time_t no
  * Purpose: update status of discovered hosts for specified drule             *
  *                                                                            *
  ******************************************************************************/
-void	zbx_discovery_update_hosts_server(const zbx_uint64_t druleid, const time_t now,
+static void	discovery_update_hosts(const zbx_uint64_t druleid, const zbx_vector_uint64_t *dhostids, const time_t now,
 		zbx_add_event_func_t add_event_cb)
 {
+	char		*sql = NULL;
+	size_t		sql_alloc = 0, sql_offset = 0;
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() druleid: " ZBX_FS_UI64, __func__, druleid);
 
-	result = zbx_db_select(
+	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset,
 			"select dh1.dhostid,dh1.status,dh1.lastup,dh1.lastdown,dhd.new_status,dhd.max_lastdown"
 			" from dhosts dh1"
 			" left join ("
@@ -602,6 +605,16 @@ void	zbx_discovery_update_hosts_server(const zbx_uint64_t druleid, const time_t 
 			" where dh1.druleid=" ZBX_FS_UI64,
 			DOBJECT_STATUS_DOWN, druleid, DOBJECT_STATUS_UP, DOBJECT_STATUS_UP, druleid);
 
+	if (NULL != dhostids)
+	{
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, " and");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "dh1.dhostid", dhostids->values,
+				dhostids->values_num);
+	}
+
+	result = zbx_db_select("%s", sql);
+	zbx_free(sql);
+
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		zbx_db_dhost	dhost;
@@ -619,6 +632,12 @@ void	zbx_discovery_update_hosts_server(const zbx_uint64_t druleid, const time_t 
 	zbx_db_free_result(result);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
+}
+
+void	zbx_discovery_update_hosts_server(const zbx_uint64_t druleid, const time_t now,
+		zbx_add_event_func_t add_event_cb)
+{
+	discovery_update_hosts(druleid, NULL, now, add_event_cb);
 }
 
 /******************************************************************************
@@ -775,6 +794,94 @@ void	zbx_discovery_update_drule_server(void *handle, zbx_uint64_t druleid, const
 	zbx_free(sql);
 
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
+}
+
+/*
+ * The callbacks of the discovery manager (server/034). A rule in topology mode probes only the targets of a cycle, so
+ * only the hosts that it probed get a status and its events; the other ones keep their state. The hosts that were probed
+ * are remembered as pairs (druleid, dhostid) until the next zbx_discovery_update_hosts_discoverer() of their rule. The
+ * proxy data path keeps the functions above: a rule in topology mode is never on a proxy.
+ */
+static zbx_hashset_t	discovery_probed;
+static int		discovery_probed_created = 0;
+
+static void	discovery_probed_add(zbx_uint64_t druleid, zbx_uint64_t dhostid)
+{
+	zbx_uint64_pair_t	pair = {druleid, dhostid};
+
+	if (0 == discovery_probed_created)
+	{
+		zbx_hashset_create(&discovery_probed, 100, ZBX_DEFAULT_UINT64_PAIR_HASH_FUNC,
+				ZBX_DEFAULT_UINT64_PAIR_COMPARE_FUNC);
+		discovery_probed_created = 1;
+	}
+
+	zbx_hashset_insert(&discovery_probed, &pair, sizeof(pair));
+}
+
+/* moves the dhostids of the rule out of the remembered ones */
+static void	discovery_probed_take(zbx_uint64_t druleid, zbx_vector_uint64_t *dhostids)
+{
+	zbx_hashset_iter_t	iter;
+	zbx_uint64_pair_t	*pair;
+
+	if (0 == discovery_probed_created)
+		return;
+
+	zbx_hashset_iter_reset(&discovery_probed, &iter);
+
+	while (NULL != (pair = (zbx_uint64_pair_t *)zbx_hashset_iter_next(&iter)))
+	{
+		if (pair->first != druleid)
+			continue;
+
+		zbx_vector_uint64_append(dhostids, pair->second);
+		zbx_hashset_iter_remove(&iter);
+	}
+}
+
+static int	discovery_rule_is_topology(zbx_uint64_t druleid)
+{
+	zbx_db_result_t	result;
+	int		ret;
+
+	result = zbx_db_select("select null from drules where druleid=" ZBX_FS_UI64 " and target_type=%d", druleid,
+			ZBX_DRULE_TARGET_TOPOLOGY);
+	ret = (NULL != zbx_db_fetch(result) ? SUCCEED : FAIL);
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+void	zbx_discovery_update_service_discoverer(void *handle, zbx_uint64_t druleid, zbx_uint64_t dcheckid,
+		zbx_uint64_t unique_dcheckid, zbx_db_dhost *dhost, const char *ip, const char *dns, int port,
+		int status, const char *value, time_t now, zbx_vector_uint64_t *dserviceids,
+		zbx_add_event_func_t add_event_cb)
+{
+	zbx_discovery_update_service_server(handle, druleid, dcheckid, unique_dcheckid, dhost, ip, dns, port, status,
+			value, now, dserviceids, add_event_cb);
+
+	if (0 != dhost->dhostid)
+		discovery_probed_add(druleid, dhost->dhostid);
+}
+
+void	zbx_discovery_update_hosts_discoverer(const zbx_uint64_t druleid, const time_t now,
+		zbx_add_event_func_t add_event_cb)
+{
+	zbx_vector_uint64_t	dhostids;
+
+	zbx_vector_uint64_create(&dhostids);
+	discovery_probed_take(druleid, &dhostids);
+
+	if (SUCCEED != discovery_rule_is_topology(druleid))
+		discovery_update_hosts(druleid, NULL, now, add_event_cb);
+	else if (0 != dhostids.values_num)
+	{
+		zbx_vector_uint64_sort(&dhostids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+		discovery_update_hosts(druleid, &dhostids, now, add_event_cb);
+	}
+
+	zbx_vector_uint64_destroy(&dhostids);
 }
 
 void	*zbx_discovery_open_server(void)
