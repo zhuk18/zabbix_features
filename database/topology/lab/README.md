@@ -115,6 +115,33 @@ python3 -m labsim run S0 --reset              # back to the normal lab state aft
 Files that share a chassis id (local or remote) never run in one batch; the topo_* state is reset between batches and the corpus hosts are deleted after each one
 (only hosts with the lab tag and the batch's names). Fails only on a PORTS/LLDP rule that is unsupported while its anchor is in the walk, an ingest error or a crash.
 
+## Crawl setup (server/026; server/034)
+
+A network discovery rule in topology mode makes hosts for the neighbors of the monitored switch, then for their neighbors. It is set up by hand in the lab's Zabbix, once:
+
+| Object | Settings |
+|---|---|
+| Global macro | `{$CRAWL_COMMUNITY}` = the community of the stand (`zbxlab`) |
+| Host group | `Topology crawl` (empty before a crawl) |
+| Discovery rule `Topology crawl s026` | targets from the topology; IP range (the allowed subnets) `192.0.2.0/24`; one check: SNMPv2 agent, port `1611`, community `{$CRAWL_COMMUNITY}`, OID `1.3.6.1.2.1.1.5.0` (sysName), used as the uniqueness criterion, the host name and the visible name; delay `1h` and disabled when not in use (`1m` for a measurement) |
+| Discovery action `Topology crawl s026` | conditions: discovery rule equals that rule, discovery status equals Up; operations: add host, add to host group `Topology crawl`, link the templates `Topology by SNMP` and `Generic by SNMP`, add the host tag `topology.crawl: s026` |
+
+`Generic by SNMP` gives a crawl host what discovery does not (server/032 part 5, D120 item 4): a crawl address whose Device has a host is not probed again, so `down` and `lost` events never come; the template has
+`zabbix[host,snmp,available]` with the trigger "No SNMP data collection" (and `icmpping`; without `fping` on the server those items are not supported).
+
+**Before a crawl** (from this directory, `ZBX_TOKEN` set). The order matters: `show` of the seed lab rewrites `data/R1` with SW12 only, so `gen` of the office lab comes after it and before the extra simulators.
+
+1. Delete the hosts that an earlier crawl made (the group `Topology crawl`), and the rule's old discovered hosts, which would otherwise be in its events with status Up
+   (in the lab database: `delete s from dservices s join dhosts h on h.dhostid=s.dhostid where h.druleid=<the rule>; delete from dhosts where druleid=<the rule>;`).
+2. `python -m labsim down`, then `python -m labsim --lab crawl_proto/lab-seed-only.yaml show R1 --step 0 --reset`: SW12 is the only host, the topology knows its neighbors.
+3. `python -m labsim --lab stands/office/lab-office.yaml gen R1`
+4. `python3 crawl_proto/serve_others.py start`: the simulators of the 13 devices that are not hosts.
+5. Enable the rule.
+
+**After it:** disable the rule, `python3 crawl_proto/serve_others.py stop`, delete the crawl hosts and the rule's discovered hosts, `python -m labsim down`, and bring the stand back (`up R1` or `show`).
+
+A crawl host that is deleted is not made again: the deletion writes a `no_host` record (model §6.7.8). `d115_crawl.py crawl_proto/lab-seed-only.yaml <switch> two <switch2>` checks that with two hosts.
+
 ## Stands (replay devices)
 
 `stands/<name>/` holds a lab file, scenarios, tools and a README for a set of **replay devices** (lab spec §4.1a): devices whose SNMP data is a snmprec file.
