@@ -150,9 +150,10 @@ def run_ingest(settings, timeout=3600, keep_stopped=False):
         while time.time() < deadline:
             hold()
             state = api.call('topologyrun.get', {'output': 'extend', 'selectSummary': 'extend'})
-            if state['status'] in ('3', '4', '5') and int(state['finished_at']) >= start and state.get('started_reason') == 'user' and state['started_at'] != before['started_at']:
+            # status 1: a request that came after our run was taken waits (the API reports it instead of done or error); it is a `data` request of the server, which the stop keeps waiting
+            if state['status'] in ('1', '3', '4', '5') and int(state['finished_at']) >= start and state.get('started_reason') == 'user' and state['started_at'] != before['started_at']:
                 hold()
-                if state['status'] != '3':
+                if state['status'] in ('4', '5') or (state['status'] == '1' and state.get('error')):
                     raise LabError('the run ended with status %s: %s' % (state['status'], (state.get('error') or '')[:500]))
                 row = db.run_row(conn) or {}
                 LAST_INGEST.clear()
