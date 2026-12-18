@@ -68,8 +68,8 @@ def wait_status(status, timeout=240):
 
 def failed_run():
     """The waiting request is let through to a run that cannot write: it ends with the status error."""
-    # a device node with empty attributes: the run has to write them back, and the trigger refuses the write (the normal run at the end writes them)
-    sql("update topo_nodes set attrs = '{}' where type = 'device' and host_ref is not null limit 1")
+    # the device nodes with empty attributes: the run has to write them back, and the trigger refuses the write (the normal run at the end writes them)
+    sql("update topo_nodes set attrs = '{}' where type = 'device'")
     sql("create trigger %s before update on topo_nodes for each row signal sqlstate '45000' set message_text = 'test: the run fails'" % TRIGGER)
     sql("update topo_run set automatic_runs_stopped = 0 where id = 1")
     return wait_status('error')
