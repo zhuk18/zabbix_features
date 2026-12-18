@@ -308,6 +308,16 @@ else
 	skip lab/php/view_scope_check.php "R1 has manual data that no check made (INFRA above)"
 fi
 
+# task 226: the bind to interface of a pseudo port (a rolled-back transaction; needs a host with two interfaces)
+s=$(date +%s)
+php "$here/lab/php/pseudo_bind_check.php" >/tmp/topo_t_pseudo_bind.log 2>&1
+rc=$?
+if [ $rc = 2 ]; then
+	skip lab/php/pseudo_bind_check.php "no host with two interfaces that have an index and no Device"
+else
+	record lab/php/pseudo_bind_check.php $([ $rc = 0 ] && echo PASS || echo FAIL) $(( $(date +%s) - s )) /tmp/topo_t_pseudo_bind.log
+fi
+
 # ---- 5a. the expected results of the C run (task 215, D109): the stored topology of R1 now (the end of `labsim run R1 --reset`, step 4) against lab/expected/R1/step4.json; a difference is printed by natural key.
 # The other scenarios stand up their own stands and leave R1 down: EXPECTED_STANDS=1 adds R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2); restore R1 after it (`labsim run R1 --reset`). The
 # vendor corpus is `lab/expected_check.py corpus --run` (about 50 minutes; replaces the C1 baseline compare of C1-core / full C1 for the topology of every walk).
