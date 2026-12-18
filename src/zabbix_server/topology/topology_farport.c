@@ -1323,6 +1323,14 @@ int	zbx_topology_farport_classify_candidates(zbx_topology_run_t *run, zbx_jv_t *
 		if (!zbx_jv_is_null(pre))
 			continue;
 
+		/* model 2.181 (D129, 8.1): no rem_port and no rem_port_desc: the neighbor does not advertise its port; a device-level candidate, no pseudo Port */
+		if ('\0' == *zbx_jv_get_str(candidate, "rem_port", "") && '\0' == *zbx_jv_get_str(candidate, "rem_port_desc", ""))
+		{
+			fp_set_str(candidate, "level", "device");
+			fp_set_str(candidate, "far_port_reason", "port_not_advertised");
+			continue;
+		}
+
 		device_id = (zbx_uint64_t)zbx_jv_get_int(candidate, "remote_device_id", 0);
 		zbx_snprintf(key, sizeof(key), ZBX_FS_UI64, device_id);
 		cached = zbx_jv_get(authoritative, key);

@@ -1643,9 +1643,9 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				remote_device_id, item->remote_key, remote_attrs);
 		nb_candidate_row(candidate, row);
 		remote_attrs = NULL;
+		/* model 2.181 (D129, 8.1): a row with no far port is not a pre outcome any more: it is a device-level candidate (far_port_reason port_not_advertised, set in classify) */
 		zbx_jv_set(candidate, "pre_outcome", 0 != port_limit_row ? zbx_jv_str("port_limit") :
-				(0 == remote_device_id ? zbx_jv_str("ambiguous") : (0 != has_remote_port ? zbx_jv_null() :
-				zbx_jv_str("device_only"))));
+				(0 == remote_device_id ? zbx_jv_str("ambiguous") : zbx_jv_null()));
 		zbx_jv_set(candidate, "level", zbx_jv_str("port"));
 		zbx_jv_set(candidate, "far_port_reason", zbx_jv_null());
 		zbx_jv_set(candidate, "remote_port_id", zbx_jv_null());
