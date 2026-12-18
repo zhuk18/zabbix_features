@@ -24,9 +24,9 @@ $p = $data['prototype'];
 // nothing of a prototype of a discovered rule is changed; of an inherited one only "discover"
 $locked = $data['inherited'] || $data['discovered'];
 $new = $p['topology_prototypeid'] == 0;
-// the blocks in their order (LLD spec 2.34 §2.6)
+// the sections in the order of their tabs (LLD spec 2.36 §2.6): Device, Ports, Neighbors
 $titles = [
-	ZBX_TOPOLOGY_SECTION_DEVICE => _('This device'),
+	ZBX_TOPOLOGY_SECTION_DEVICE => _('Device'),
 	ZBX_TOPOLOGY_SECTION_PORT => _('Ports'),
 	ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbors')
 ];
@@ -43,7 +43,9 @@ if (!$new) {
 	$form->addItem((new CVar('topology_prototypeid', $p['topology_prototypeid']))->removeId());
 }
 
+// the first tab: the rule, a box for each section, Discover (D124); each section has a tab of its own
 $grid = (new CFormGrid())->addItem([new CLabel(_('Discovery rule')), new CFormField($data['discovery_rule']['name'])]);
+$grids = [];
 
 foreach ($titles as $section => $title) {
 	// LLD spec 2.35 section 2.6: a new prototype opens with all three sections on
@@ -53,6 +55,7 @@ foreach ($titles as $section => $title) {
 	$values = array_column($stored['fields'], 'value', 'name');
 	$prefix = 'sections['.$section.']';
 	$editable = !$locked && $on;
+	$grids[$section] = new CFormGrid();
 
 	$grid->addItem([
 		(new CLabel($title, 'section_'.$section))->addClass(ZBX_STYLE_WORDBREAK),
@@ -65,21 +68,18 @@ foreach ($titles as $section => $title) {
 		)
 	]);
 
-	// a row of a block is shown, and its input sent, only while the box of the block is ticked
-	$row = static function (CTag $label, CTag $input) use ($section, $on): array {
-		$field = new CFormField($input);
+	// the tab of a section that is off stays: its inputs are not sent and not editable, and it says so
+	$off_label = (new CLabel(''))->addClass('js-section-off');
+	$off_field = (new CFormField(_('This section is off.')))->addClass(ZBX_STYLE_GREY)->addClass('js-section-off');
 
-		foreach ([$label, $field] as $element) {
-			$element->setAttribute('data-section', $section);
-			$element->addClass('js-section');
+	if ($on) {
+		$off_label->addClass(ZBX_STYLE_DISPLAY_NONE);
+		$off_field->addClass(ZBX_STYLE_DISPLAY_NONE);
+	}
 
-			if (!$on) {
-				$element->addClass(ZBX_STYLE_DISPLAY_NONE);
-			}
-		}
+	$grids[$section]->addItem([$off_label, $off_field]);
 
-		return [$label, $field];
-	};
+	$row = static fn (CTag $label, CTag $input): array => [$label, new CFormField($input)];
 
 	// the macros that the row contract requires of the section are marked and come first in the block (D119); the save checks none of them: an empty field takes the macro of the same name, the
 	// rows are checked when they arrive
@@ -195,7 +195,7 @@ foreach ($titles as $section => $title) {
 	);
 
 	foreach (array_merge($required, $other) as $item) {
-		$grid->addItem($item);
+		$grids[$section]->addItem($item);
 	}
 }
 
@@ -208,7 +208,25 @@ $grid->addItem([
 	)
 ]);
 
-$form->addItem($grid);
+// D127: as the description of an item prototype; read-only on an inherited prototype (it follows its template)
+$grid->addItem([
+	new CLabel(_('Description'), 'description'),
+	new CFormField((new CTextArea('description', $p['description']))
+		->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+		->setMaxlength(DB::getFieldLength('topology_prototype', 'description'))
+		->setReadonly($locked)
+	)
+]);
+
+$tabs = (new CTabView(['id' => 'topology-prototype-tabs']))
+	->setSelected(0)
+	->addTab('topology-prototype-tab', _('Topology prototype'), $grid);
+
+foreach ($titles as $section => $title) {
+	$tabs->addTab('topology-section-tab-'.$section, $title, $grids[$section]);
+}
+
+$form->addItem($tabs);
 
 $buttons = [];
 

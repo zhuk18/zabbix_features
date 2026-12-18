@@ -218,19 +218,15 @@ class CControllerLldRuleList extends CController {
 
 		// task 210: the number of topology prototypes of each rule (the column "Topology prototypes")
 		$tp_counts = [];
-		$tp_sections = [];
 
 		if ($discoveries) {
-			foreach (API::TopologyPrototype()->get(['output' => ['itemid'], 'selectSections' => ['section'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
+			foreach (API::TopologyPrototype()->get(['output' => ['itemid'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
 				$tp_counts[$tp['itemid']] = ($tp_counts[$tp['itemid']] ?? 0) + 1;
-				$tp_sections[$tp['itemid']] = array_column($tp['sections'], 'section');
 			}
 		}
 
 		foreach ($discoveries as &$discovery) {
 			$discovery['topologyPrototypes'] = $tp_counts[$discovery['itemid']] ?? 0;
-			// task 223: the sections are on the topology prototype
-			$discovery['topologySections'] = CTopologySection::sectionsLabel($tp_sections[$discovery['itemid']] ?? []);
 		}
 		unset($discovery);
 

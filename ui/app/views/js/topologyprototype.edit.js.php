@@ -32,16 +32,40 @@ window.topology_prototype_edit_popup = new class {
 	}
 
 	/**
-	 * The rows of a block: the source (Neighbors), the contract macros of the section as the default mapping, the name and key templates.
+	 * A section that is turned off keeps its tab: the inputs of the tab are disabled (and so not sent) and the tab says that it is off (LLD spec 2.36 section 2.6).
 	 */
-	#showSection(section, shown) {
-		for (const element of this.form_element.querySelectorAll(`.js-section[data-section="${section}"]`)) {
-			element.classList.toggle(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>, !shown);
+	#showSection(section, on) {
+		const tab = this.form_element.querySelector(`#topology-section-tab-${section}`);
 
-			for (const input of element.querySelectorAll('input, z-select')) {
-				input.disabled = !shown;
+		for (const element of tab.querySelectorAll('.js-section-off')) {
+			element.classList.toggle(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>, on);
+		}
+
+		for (const input of tab.querySelectorAll('input, z-select')) {
+			input.disabled = !on;
+		}
+	}
+
+	/**
+	 * The tab to open after a failed save, by the path of the message ("/1/sections/2/name_template": the second section that the window sent); null: no tab of its own.
+	 */
+	#failedTab(messages, fields) {
+		const tabs = [<?= json_encode(ZBX_TOPOLOGY_SECTION_DEVICE) ?>, <?= json_encode(ZBX_TOPOLOGY_SECTION_PORT) ?>, <?= json_encode(ZBX_TOPOLOGY_SECTION_NEIGHBOR) ?>];
+		const sent = Object.keys(fields.sections ?? {}).map(Number).sort((a, b) => a - b);
+
+		for (const message of messages) {
+			const match = /\/sections\/(\d+)/.exec(message);
+
+			if (match !== null) {
+				return sent[Number(match[1]) - 1] !== undefined ? 1 + tabs.indexOf(sent[Number(match[1]) - 1]) : 0;
+			}
+
+			if (message.includes('sections')) {
+				return 0;
 			}
 		}
+
+		return null;
 	}
 
 	submit() {
@@ -59,6 +83,8 @@ window.topology_prototype_edit_popup = new class {
 	}
 
 	#post(action, data) {
+		this.sent = data;
+
 		const url = new URL('zabbix.php', location.href);
 
 		url.searchParams.set('action', action);
@@ -89,6 +115,13 @@ window.topology_prototype_edit_popup = new class {
 				const message_box = makeMessageBox('bad', messages, title)[0];
 
 				this.form_element.parentNode.insertBefore(message_box, this.form_element);
+
+				const tab = typeof exception === 'object' && 'error' in exception
+					? this.#failedTab(exception.error.messages ?? [], this.sent) : null;
+
+				if (tab !== null) {
+					jQuery('#topology-prototype-tabs').tabs({active: tab});
+				}
 			})
 			.finally(() => this.overlay.unsetLoading());
 	}
