@@ -1,0 +1,267 @@
+{
+ "name": "port_not_advertised",
+ "from": "model 2.181 \u00a78.1, \u00a78.5 and the tests list \"Device-level\", no port advertised (D129); case C-310; task 227 part 3",
+ "note": "The expected graphs are written by `fixture_run.py port_not_advertised.json --write` at the level 3 run of task 227 (a commit of its own); the `expect` values below are the rules, not a copy of a run.",
+ "hosts": {
+  "R101": {
+   "ip": "10.227.9.1",
+   "rules": [
+    "ports",
+    "lldp"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "alone_on_port",
+   "note": "a row with a chassis and no rem_port and no rem_port_desc, alone on R101:Gi0/1: a device_link port_not_advertised, no pseudo port on the far Device, the observation applied (precision device); a second run changes nothing",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "summary": {
+       "observations.applied": 1,
+       "observations.device_only": 0,
+       "device_level_reasons.port_not_advertised": 1
+      },
+      "observations_stable": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "busy_port",
+   "note": "step 0: Gi0/1 has a port-level link to neighbor A (p1). Step 1: neighbor B with a chassis only appears on the same port: B is ambiguous (8.5), the link to A stays, no device_link of B, no pseudo port",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.applied": 1
+      }
+     }
+    },
+    {
+     "load": {
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:04",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "summary": {
+       "observations.device_only": 0,
+       "device_level_reasons.port_not_advertised": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "stops_advertising",
+   "note": "8.3: a port-level link to A (p1); then A's row has no port any more: the link keeps its port (precision_lower on the observation), no device_link is made next to it",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.applied": 1
+      }
+     }
+    },
+    {
+     "load": {
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "summary": {
+       "observations.device_only": 0,
+       "device_level_reasons.port_not_advertised": 0
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
