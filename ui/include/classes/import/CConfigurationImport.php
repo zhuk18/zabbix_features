@@ -1836,7 +1836,7 @@ class CConfigurationImport {
 		// task 214, the import converter: a file of an earlier version has `topology_type` on the rule and no topology prototype; the type
 		// becomes one topology prototype with one section of that type (no field mappings, the source of Neighbors stays the {#SOURCE} macro, discovered)
 		elseif (array_key_exists('topology_type', $discovery_rule)
-				&& (int) $discovery_rule['topology_type'] != ZBX_TOPOLOGY_TYPE_NONE) {
+				&& (int) $discovery_rule['topology_type'] != ZBX_TOPOLOGY_SECTION_NONE) {
 			$this->topology_prototypes[$host][$discovery_rule['key_']] = [
 				'discover' => CTopologyRulePrototype::DISCOVER,
 				'sections' => [['section' => (int) $discovery_rule['topology_type'], 'source' => CTopologyRulePrototype::SOURCE_MACRO,

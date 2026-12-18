@@ -875,12 +875,12 @@ define('ZBX_LLD_STATUS_LOST',			1);
 
 define('ZBX_LLD_RULE_ENABLED_LIFETIME',	'1h');
 
-define('ZBX_TOPOLOGY_TYPE_NONE',			0);
-define('ZBX_TOPOLOGY_TYPE_PORTS',			1);
-define('ZBX_TOPOLOGY_TYPE_NEIGHBORS',		2);
-define('ZBX_TOPOLOGY_TYPE_LEARNED_MACS',	3);
-define('ZBX_TOPOLOGY_TYPE_LAG',				4);
-define('ZBX_TOPOLOGY_TYPE_DEVICE',			5);
+define('ZBX_TOPOLOGY_SECTION_NONE',			0);
+define('ZBX_TOPOLOGY_SECTION_PORT',			1);
+define('ZBX_TOPOLOGY_SECTION_NEIGHBOR',		2);
+define('ZBX_TOPOLOGY_SECTION_LEARNED_MACS',	3);
+define('ZBX_TOPOLOGY_SECTION_LAG',				4);
+define('ZBX_TOPOLOGY_SECTION_DEVICE',			5);
 
 // "SNMP walk to topology rows" preprocessing step: source table set and what to do when its MIB is absent.
 define('ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS',	'ports');

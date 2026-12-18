@@ -15,7 +15,7 @@ class CTopologyRunRow {
 	 */
 	public const RULE_IS_TOPOLOGY = 'EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)';
 
-	/** SQL condition over the alias `i`: the prototype of the rule has a section Neighbor (ZBX_TOPOLOGY_TYPE_NEIGHBORS = 2). */
+	/** SQL condition over the alias `i`: the prototype of the rule has a section Neighbor (ZBX_TOPOLOGY_SECTION_NEIGHBOR = 2). */
 	public const RULE_HAS_NEIGHBORS = 'EXISTS (SELECT NULL FROM topology_prototype tp JOIN topology_prototype_section ps ON ps.topology_prototypeid=tp.topology_prototypeid'.
 		' WHERE tp.itemid=i.itemid AND tp.discover=0 AND ps.section=2)';
 

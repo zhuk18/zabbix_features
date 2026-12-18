@@ -237,7 +237,7 @@ exec_test "discovery/test_clean_fast_path.php" /tmp/topo_t_clean_fast_path.log p
 exec_test "discovery/test_closing_ticks.php" /tmp/topo_t_closing_ticks.log php "$here/discovery/test_closing_ticks.php"      # task 131: every loop of the closing stages has a tick (the source, no database, no timing)
 exec_test "discovery/test_zabbix_links.php" /tmp/topo_t_zabbix_links.log php "$here/discovery/test_zabbix_links.php"      # task 149 part 5: every link of the topology page names a page that this tree has (the source, no database)
 exec_test "discovery/test_topology_type_form.php" /tmp/topo_t_type_form.log php "$here/discovery/test_topology_type_form.php"      # task 138: release 1 offers four topology types and four step sources (the form code in PHP, no browser, no database)
-exec_test "discovery/test_contract_tables.php" /tmp/topo_t_contract_tables.log php "$here/discovery/test_contract_tables.php"      # task 141: the two copies of the row contract (lld_topology.c, CTopologyType.php) say the same, and the comparison fails for each kind of difference (no server, no database, no login)
+exec_test "discovery/test_contract_tables.php" /tmp/topo_t_contract_tables.log php "$here/discovery/test_contract_tables.php"      # task 141: the two copies of the row contract (lld_topology.c, CTopologySection.php) say the same, and the comparison fails for each kind of difference (no server, no database, no login)
 exec_test "discovery/test_host_name.php" /tmp/topo_t_host_name.log php "$here/discovery/test_host_name.php"      # task 175: the host name of Create host from the system name, page and create_hosts.py (no server, no database, no login)
 exec_test "discovery/test_json_compare.php" /tmp/topo_t_json_compare.log php "$here/discovery/test_json_compare.php"      # task 182: json_same(), JSON from a column compared without the order of its keys (MySQL 8.4)
 
@@ -267,7 +267,7 @@ if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2
 		skip discovery/step_golden/check_yaml_cases.py "no python with PyYAML at $labpy (LABPY)"
 		skip discovery/step_golden/multi_source.py "no python at $labpy (LABPY)"
 	fi
-	# the step's LLD object in the Test dialog: CTopologyType::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
+	# the step's LLD object in the Test dialog: CTopologySection::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
 	exec_test discovery/test_dialog_value.php /tmp/topo_t_dialog_value.log php "$here/discovery/test_dialog_value.php"
 else
 	skip discovery/step_golden/compare.php "build.sh failed (make the server first): /tmp/topo_t_step_build.log"
@@ -453,8 +453,8 @@ else
 		page_test "page: Last run, part Snapshots (the states fresh, old, not_used, none, the ignored value; the API and the page, own host)" /tmp/topo_t_snapshots.log python3 "$here/ui_check_040/snapshots_check.py"
 		page_test "page: Snapshots, the reasons of an empty or partial snapshot (D56, C-298, C-299; own host and R1)" /tmp/topo_t_snapshots_reasons.log python3 "$here/ui_check_040/snapshots_reasons_check.py" --shots /tmp
 		page_test "page: a failed run opens no dialog (D57 item 2; the page polls a run that fails, the page opened with the last run error)" /tmp/topo_t_failed_run.log python3 "$here/ui_check_040/failed_run_check.py" --shots /tmp
-		# the row contract on the server and on the frontend side, the same table (task 128 part 1, model §5.2): trapper rules, zabbix_sender, snapshots.get and the info text; CTopologyType::checkRows
-		page_test "page: row contract (28 cases through trapper rules and CTopologyType::checkRows, own host)" /tmp/topo_t_row_contract.log python3 "$here/ui_check_040/row_contract_check.py"
+		# the row contract on the server and on the frontend side, the same table (task 128 part 1, model §5.2): trapper rules, zabbix_sender, snapshots.get and the info text; CTopologySection::checkRows
+		page_test "page: row contract (28 cases through trapper rules and CTopologySection::checkRows, own host)" /tmp/topo_t_row_contract.log python3 "$here/ui_check_040/row_contract_check.py"
 		page_test "page: Last run, observations local_port_unresolved (the row, its port reference and reason, the filter by the result)" /tmp/topo_t_unresolved.log python3 "$here/ui_check_040/unresolved_check.py"
 		page_test "page: Bind to interface by name (a host of the agent template: no index, load, refusal, Unbind)" /tmp/topo_t_bind_name_page.log python3 "$here/ui_check_040/bind_check.py" --by-name
 	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)

@@ -18,7 +18,7 @@
  * Topology prototypes (task 210; topology-configuration-options-2026-12-14.md section 5, step a): one prototype per discovery rule or
  * discovery rule prototype (LLD spec section 2.1). The one of a discovered rule is made by LLD from its rule prototype: read-only.
  * A prototype maps the rows of its rule to the evidence of its sections (task 223, D121: Device, Port, Neighbor; at least one): for each
- * contract field of a section (CTopologyType) a text with LLD macros or a constant; a field that is not set keeps the contract macro.
+ * contract field of a section (CTopologySection) a text with LLD macros or a constant; a field that is not set keeps the contract macro.
  * The model of the API and of the inheritance is the item prototype, the child tables (sections, their fields) are the host prototype's
  * pattern.
  */
@@ -50,14 +50,14 @@ class CTopologyRulePrototype extends CApiService {
 	 * The sections a prototype can have: Port, Neighbor, Device (model §5.1; 3 Learned MACs and 4 LAG are reserved for release 3).
 	 */
 	public static function getSections(): array {
-		return [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_DEVICE];
+		return [ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE];
 	}
 
 	/**
 	 * The contract fields (LLD macros) of a section that a prototype can map: required, one of, optional.
 	 */
 	public static function getContractFields(int $section): array {
-		$contract = CTopologyType::getContract($section);
+		$contract = CTopologySection::getContract($section);
 
 		if ($contract === null) {
 			return [];
@@ -376,7 +376,7 @@ class CTopologyRulePrototype extends CApiService {
 				}
 			}
 
-			if ($section['section'] != ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+			if ($section['section'] != ZBX_TOPOLOGY_SECTION_NEIGHBOR) {
 				if ($section['source'] != self::SOURCE_MACRO || $section['source_macro'] !== '') {
 					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $section_path.'/source',
 						_('a source belongs to the section Neighbor only')
@@ -706,8 +706,8 @@ class CTopologyRulePrototype extends CApiService {
 	 * The strings of a section in export/import (LLD spec §2.5), by the section value: also the reserved ones, so that a stored value never makes the export fail.
 	 */
 	public static function getSectionExportStrings(): array {
-		return [ZBX_TOPOLOGY_TYPE_PORTS => 'PORT', ZBX_TOPOLOGY_TYPE_NEIGHBORS => 'NEIGHBOR', ZBX_TOPOLOGY_TYPE_LEARNED_MACS => 'LEARNED_MACS',
-			ZBX_TOPOLOGY_TYPE_LAG => 'LAG', ZBX_TOPOLOGY_TYPE_DEVICE => 'DEVICE'
+		return [ZBX_TOPOLOGY_SECTION_PORT => 'PORT', ZBX_TOPOLOGY_SECTION_NEIGHBOR => 'NEIGHBOR', ZBX_TOPOLOGY_SECTION_LEARNED_MACS => 'LEARNED_MACS',
+			ZBX_TOPOLOGY_SECTION_LAG => 'LAG', ZBX_TOPOLOGY_SECTION_DEVICE => 'DEVICE'
 		];
 	}
 
@@ -722,7 +722,7 @@ class CTopologyRulePrototype extends CApiService {
 	 * The strings of `type` of a prototype of an older file (task 210, the strings of the topology types), and those that the import accepts.
 	 */
 	public static function getKindExportStrings(): array {
-		return array_diff_key(CTopologyType::getExportAllStrings(), [ZBX_TOPOLOGY_TYPE_NONE => null]);
+		return array_diff_key(CTopologySection::getExportAllStrings(), [ZBX_TOPOLOGY_SECTION_NONE => null]);
 	}
 
 	public static function getKindImportStrings(): array {
@@ -873,7 +873,7 @@ class CTopologyRulePrototype extends CApiService {
 
 		foreach ($objects as $id => $o) {
 			$sections = $o['sections'] ?? self::getStoredSections([$o['topology_prototypeid']])[$o['topology_prototypeid']] ?? [];
-			$o['name'] = implode(', ', array_map(static fn($s) => CTopologyType::getLabel((int) $s['section']), $sections)).' (rule '.$o['itemid'].')';
+			$o['name'] = implode(', ', array_map(static fn($s) => CTopologySection::getLabel((int) $s['section']), $sections)).' (rule '.$o['itemid'].')';
 			$result[$id] = $o;
 		}
 

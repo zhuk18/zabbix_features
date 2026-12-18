@@ -38,18 +38,18 @@
  * topo_lld_snapshot), as objects with normalized field names. The prototype has sections (model 2.177 section 5.1, D121): each row belongs
  * to one of them ({#SECTION}) and is built by the field mapping of that section.
  *
- * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologyType.php (macros,
+ * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologySection.php (macros,
  * required fields and "one of" groups) and with the field names read by database/topology/discovery/ingest.php.
  *
- * A change here needs the same change in ui/include/classes/topology/CTopologyType.php, a case in
+ * A change here needs the same change in ui/include/classes/topology/CTopologySection.php, a case in
  * database/topology/discovery/row_contract_cases.json, and the level 1 test test_contract_tables.php green.
  */
 
-#define ZBX_LLD_TOPO_TYPE_PORTS		1
-#define ZBX_LLD_TOPO_TYPE_NEIGHBORS	2
-#define ZBX_LLD_TOPO_TYPE_LEARNED_MACS	3
-#define ZBX_LLD_TOPO_TYPE_LAG		4
-#define ZBX_LLD_TOPO_TYPE_DEVICE	5
+#define ZBX_TOPOLOGY_SECTION_PORT		1
+#define ZBX_TOPOLOGY_SECTION_NEIGHBOR	2
+#define ZBX_TOPOLOGY_SECTION_LEARNED_MACS	3
+#define ZBX_TOPOLOGY_SECTION_LAG		4
+#define ZBX_TOPOLOGY_SECTION_DEVICE	5
 
 #define ZBX_LLD_TOPO_STR	0	/* emitted as JSON string */
 #define ZBX_LLD_TOPO_UINT	1	/* emitted as JSON number; a non-numeric value invalidates the row */
@@ -148,15 +148,15 @@ static const char	*lld_topology_section_name(int section)
 {
 	switch (section)
 	{
-		case ZBX_LLD_TOPO_TYPE_PORTS:
+		case ZBX_TOPOLOGY_SECTION_PORT:
 			return "Port";
-		case ZBX_LLD_TOPO_TYPE_NEIGHBORS:
+		case ZBX_TOPOLOGY_SECTION_NEIGHBOR:
 			return "Neighbor";
-		case ZBX_LLD_TOPO_TYPE_LEARNED_MACS:
+		case ZBX_TOPOLOGY_SECTION_LEARNED_MACS:
 			return "Learned MACs";
-		case ZBX_LLD_TOPO_TYPE_LAG:
+		case ZBX_TOPOLOGY_SECTION_LAG:
 			return "LAG";
-		case ZBX_LLD_TOPO_TYPE_DEVICE:
+		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return "Device";
 		default:
 			return "";
@@ -167,13 +167,13 @@ static const char	*lld_topology_section_name(int section)
 static int	lld_topology_section_by_value(const char *value)
 {
 	if (0 == strcmp(value, "port"))
-		return ZBX_LLD_TOPO_TYPE_PORTS;
+		return ZBX_TOPOLOGY_SECTION_PORT;
 
 	if (0 == strcmp(value, "neighbor"))
-		return ZBX_LLD_TOPO_TYPE_NEIGHBORS;
+		return ZBX_TOPOLOGY_SECTION_NEIGHBOR;
 
 	if (0 == strcmp(value, "device"))
-		return ZBX_LLD_TOPO_TYPE_DEVICE;
+		return ZBX_TOPOLOGY_SECTION_DEVICE;
 
 	return 0;
 }
@@ -182,15 +182,15 @@ static const zbx_lld_topo_field_t	*lld_topology_contract(int section)
 {
 	switch (section)
 	{
-		case ZBX_LLD_TOPO_TYPE_PORTS:
+		case ZBX_TOPOLOGY_SECTION_PORT:
 			return topo_ports;
-		case ZBX_LLD_TOPO_TYPE_NEIGHBORS:
+		case ZBX_TOPOLOGY_SECTION_NEIGHBOR:
 			return topo_neighbors;
-		case ZBX_LLD_TOPO_TYPE_LEARNED_MACS:
+		case ZBX_TOPOLOGY_SECTION_LEARNED_MACS:
 			return topo_learned_macs;
-		case ZBX_LLD_TOPO_TYPE_LAG:
+		case ZBX_TOPOLOGY_SECTION_LAG:
 			return topo_lag;
-		case ZBX_LLD_TOPO_TYPE_DEVICE:
+		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return topo_device;
 		default:
 			return NULL;
@@ -301,14 +301,14 @@ static char	*lld_topology_key_default(int section, const zbx_lld_topo_field_t *c
 
 	switch (section)
 	{
-		case ZBX_LLD_TOPO_TYPE_PORTS:
-		case ZBX_LLD_TOPO_TYPE_LAG:
+		case ZBX_TOPOLOGY_SECTION_PORT:
+		case ZBX_TOPOLOGY_SECTION_LAG:
 			return zbx_dsprintf(NULL, "%s", ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "if_index")));
-		case ZBX_LLD_TOPO_TYPE_LEARNED_MACS:
+		case ZBX_TOPOLOGY_SECTION_LEARNED_MACS:
 			return zbx_dsprintf(NULL, "%s/%s/%s", ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "if_index")),
 					ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "mac")),
 					ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "vlan")));
-		case ZBX_LLD_TOPO_TYPE_DEVICE:
+		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return zbx_strdup(NULL, "device");
 		default:
 			break;
@@ -342,15 +342,15 @@ static char	*lld_topology_name_default(int section, const zbx_lld_topo_field_t *
 
 	switch (section)
 	{
-		case ZBX_LLD_TOPO_TYPE_PORTS:
+		case ZBX_TOPOLOGY_SECTION_PORT:
 			return zbx_dsprintf(NULL, "Port %s", ZBX_NULL2EMPTY_STR(lld_topology_first(contract, values, "name", "if_index", NULL, NULL)));
-		case ZBX_LLD_TOPO_TYPE_LAG:
+		case ZBX_TOPOLOGY_SECTION_LAG:
 			return zbx_dsprintf(NULL, "LAG member %s of %s", ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "if_index")),
 					ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "lag_if_index")));
-		case ZBX_LLD_TOPO_TYPE_LEARNED_MACS:
+		case ZBX_TOPOLOGY_SECTION_LEARNED_MACS:
 			return zbx_dsprintf(NULL, "MAC %s on port %s", ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "mac")),
 					ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "if_index")));
-		case ZBX_LLD_TOPO_TYPE_DEVICE:
+		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return zbx_dsprintf(NULL, "Device %s", ZBX_NULL2EMPTY_STR(lld_topology_first(contract, values, "loc_sysname",
 					"loc_chassis", "loc_cdp_device_id", NULL)));
 		default:
@@ -425,7 +425,7 @@ static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contr
 		values[n] = lld_topology_macro_get(entry, proto, contract[n].macro);
 
 		if (NULL == values[n] && 0 == strcmp(contract[n].field, "if_index") &&
-				ZBX_LLD_TOPO_TYPE_PORTS == section)
+				ZBX_TOPOLOGY_SECTION_PORT == section)
 		{
 			values[n] = lld_topology_macro_get(entry, NULL, ZBX_LLD_TOPO_SNMPINDEX_MACRO);
 		}
@@ -1655,7 +1655,7 @@ int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
 		zbx_vector_str_create(&section->values);
 
 		/* the source of a Neighbor row: LLDP or CDP is a constant, "from a macro" is the text of the section; none keeps {#SOURCE} */
-		if (ZBX_LLD_TOPO_TYPE_NEIGHBORS == section->section && (0 != source || '\0' != *row[3]))
+		if (ZBX_TOPOLOGY_SECTION_NEIGHBOR == section->section && (0 != source || '\0' != *row[3]))
 		{
 			zbx_vector_str_append(&section->macros, zbx_strdup(NULL, "{#SOURCE}"));
 			zbx_vector_str_append(&section->values, zbx_strdup(NULL, 1 == source ? "lldp" :
@@ -1831,14 +1831,14 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	{
 		int	kept = 0;
 
-		if (ZBX_LLD_TOPO_TYPE_DEVICE != proto->sections[n].section || 1 >= valid[n])
+		if (ZBX_TOPOLOGY_SECTION_DEVICE != proto->sections[n].section || 1 >= valid[n])
 			continue;
 
 		device_rows = valid[n];
 
 		for (int i = 0; i < rows.values_num; i++)
 		{
-			if (ZBX_LLD_TOPO_TYPE_DEVICE == rows.values[i]->section)
+			if (ZBX_TOPOLOGY_SECTION_DEVICE == rows.values[i]->section)
 				lld_topology_row_free(rows.values[i]);
 			else
 				rows.values[kept++] = rows.values[i];
@@ -1907,7 +1907,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		int		section = proto->sections[n].section;
 		const char	*name = lld_topology_section_name(section);
 
-		if (ZBX_LLD_TOPO_TYPE_DEVICE == section && 0 != device_rows)
+		if (ZBX_TOPOLOGY_SECTION_DEVICE == section && 0 != device_rows)
 		{
 			char	*line = zbx_dsprintf(NULL, "Topology (%s): %d rows, one expected\n", name, device_rows);
 

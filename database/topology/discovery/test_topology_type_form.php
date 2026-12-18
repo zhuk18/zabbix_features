@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * test_topology_type_form.php — release 1 offers four topology types and four step sources (model 2.105 §5.1, 2.121; LLD spec 2.22 §2.6, §4.2; task 138), checked in PHP, not in a browser:
  *   - (task 214: the rule form with the select of the type is gone; the types are still the kinds of the prototypes) of those;
- *   - CTopologyType refuses the reserved types 3 and 4 (the list that the API validates against) and still names them for display and keeps their contract (the server and the contract table);
+ *   - CTopologySection refuses the reserved types 3 and 4 (the list that the API validates against) and still names them for display and keeps their contract (the server and the contract table);
  *   - the step form (the partial of the preprocessing tab and its script) offers the sources ports, LLDP, CDP and Device, and has no MAC limit field.
  * No database.
  *
@@ -39,15 +39,15 @@ $loader->addNamespace('', array_map(static fn (string $path): string => "{$ui}/i
 ]));
 $loader->register();
 
-echo "=== CTopologyType ===\n";
-check(CTopologyType::getTypes() === [0, 1, 2, 5], 'the types of release 1: 0, 1, 2, 5', CTopologyType::getTypes());
-check(array_values(CTopologyType::getLabels()) === ['None', 'Port', 'Neighbor', 'Device'], 'the labels of the types: None, Port, Neighbor, Device', CTopologyType::getLabels());
-check(array_values(CTopologyType::getImportAcceptedStrings()) === ['NONE', 'PORTS', 'NEIGHBORS', 'DEVICE'], 'the import accepts NONE, PORTS, NEIGHBORS, DEVICE only', CTopologyType::getImportAcceptedStrings());
-check(array_values(CTopologyType::getExportAllStrings()) === ['NONE', 'PORTS', 'NEIGHBORS', 'LEARNED_MACS', 'LAG', 'DEVICE'] && array_keys(CTopologyType::getExportAllStrings()) === [0, 1, 2, 3, 4, 5], 'the export writes all six values of model 5.1', CTopologyType::getExportAllStrings());
-check(CTopologyType::getLabel(ZBX_TOPOLOGY_TYPE_LEARNED_MACS) === 'Learned MACs' && CTopologyType::getLabel(ZBX_TOPOLOGY_TYPE_LAG) === 'LAG membership', 'a rule that still has a reserved type (data of an earlier build) is named in the list');
-check(CTopologyType::getContract(ZBX_TOPOLOGY_TYPE_LEARNED_MACS) !== null && CTopologyType::getContract(ZBX_TOPOLOGY_TYPE_LAG) !== null, 'the contract of the reserved types stays (the server table is compared with it)');
-check(CTopologyType::getStepSources() === ['ports', 'lldp', 'cdp', 'device'], 'the step sources of release 1', CTopologyType::getStepSources());
-check(ZBX_TOPOLOGY_TYPE_LEARNED_MACS === 3 && ZBX_TOPOLOGY_TYPE_LAG === 4 && ZBX_PREPROC_TOPOLOGY_SOURCE_FDB === 'fdb' && ZBX_PREPROC_TOPOLOGY_SOURCE_LAG === 'lag', 'the constants stay: the numbers do not move later');
+echo "=== CTopologySection ===\n";
+check(CTopologySection::getTypes() === [0, 1, 2, 5], 'the types of release 1: 0, 1, 2, 5', CTopologySection::getTypes());
+check(array_values(CTopologySection::getLabels()) === ['None', 'Port', 'Neighbor', 'Device'], 'the labels of the types: None, Port, Neighbor, Device', CTopologySection::getLabels());
+check(array_values(CTopologySection::getImportAcceptedStrings()) === ['NONE', 'PORTS', 'NEIGHBORS', 'DEVICE'], 'the import accepts NONE, PORTS, NEIGHBORS, DEVICE only', CTopologySection::getImportAcceptedStrings());
+check(array_values(CTopologySection::getExportAllStrings()) === ['NONE', 'PORTS', 'NEIGHBORS', 'LEARNED_MACS', 'LAG', 'DEVICE'] && array_keys(CTopologySection::getExportAllStrings()) === [0, 1, 2, 3, 4, 5], 'the export writes all six values of model 5.1', CTopologySection::getExportAllStrings());
+check(CTopologySection::getLabel(ZBX_TOPOLOGY_SECTION_LEARNED_MACS) === 'Learned MACs' && CTopologySection::getLabel(ZBX_TOPOLOGY_SECTION_LAG) === 'LAG membership', 'a rule that still has a reserved type (data of an earlier build) is named in the list');
+check(CTopologySection::getContract(ZBX_TOPOLOGY_SECTION_LEARNED_MACS) !== null && CTopologySection::getContract(ZBX_TOPOLOGY_SECTION_LAG) !== null, 'the contract of the reserved types stays (the server table is compared with it)');
+check(CTopologySection::getStepSources() === ['ports', 'lldp', 'cdp', 'device'], 'the step sources of release 1', CTopologySection::getStepSources());
+check(ZBX_TOPOLOGY_SECTION_LEARNED_MACS === 3 && ZBX_TOPOLOGY_SECTION_LAG === 4 && ZBX_PREPROC_TOPOLOGY_SOURCE_FDB === 'fdb' && ZBX_PREPROC_TOPOLOGY_SOURCE_LAG === 'lag', 'the constants stay: the numbers do not move later');
 
 // task 214: the rule form has no Topology type any more (the kind of a rule is its topology prototype), the checks of its select and hint are gone with it
 

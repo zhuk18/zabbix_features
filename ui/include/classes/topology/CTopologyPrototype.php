@@ -4985,7 +4985,7 @@ class CTopologyPrototype {
 
 		foreach ($snapshot['sources'] as $source) {
 			if ($source['mib_state'] === self::MIB_STATE_NOT_FOUND) {
-				$lines[] = _s('The walk has no %1$s MIB', CTopologyType::sourceLabel($source['source']));
+				$lines[] = _s('The walk has no %1$s MIB', CTopologySection::sourceLabel($source['source']));
 			}
 
 			if ($source['mib_state'] !== self::MIB_STATE_NOT_CHECKED) {

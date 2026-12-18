@@ -39,7 +39,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	}
 
 	private const RULES = [
-		'topology.discovery' => [[ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_DEVICE], 'topology.walk.core',
+		'topology.discovery' => [[ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE], 'topology.walk.core',
 			"device,ports,lldp,cdp\nempty,error,empty,empty\n20"
 		]
 	];      // LLD spec 2.31 §5: no Learned MACs and no LAG rule in release 1, and no table of theirs in the walk

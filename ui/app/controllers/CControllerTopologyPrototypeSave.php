@@ -69,7 +69,7 @@ class CControllerTopologyPrototypeSave extends CController {
 			$source = CTopologyRulePrototype::SOURCE_MACRO;
 			$source_macro = '';
 
-			if ($section == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+			if ($section == ZBX_TOPOLOGY_SECTION_NEIGHBOR) {
 				$source = (int) ($input['source'] ?? CTopologyRulePrototype::SOURCE_MACRO);
 
 				if ($source == CTopologyRulePrototype::SOURCE_MACRO) {

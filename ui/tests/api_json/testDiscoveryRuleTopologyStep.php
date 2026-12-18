@@ -77,10 +77,10 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 
 	public static function getSources(): array {
 		return [
-			'ports' => ['ports', ZBX_TOPOLOGY_TYPE_PORTS],
-			'lldp' => ['lldp', ZBX_TOPOLOGY_TYPE_NEIGHBORS],
-			'cdp' => ['cdp', ZBX_TOPOLOGY_TYPE_NEIGHBORS],
-			'device' => ['device', ZBX_TOPOLOGY_TYPE_DEVICE]
+			'ports' => ['ports', ZBX_TOPOLOGY_SECTION_PORT],
+			'lldp' => ['lldp', ZBX_TOPOLOGY_SECTION_NEIGHBOR],
+			'cdp' => ['cdp', ZBX_TOPOLOGY_SECTION_NEIGHBOR],
+			'device' => ['device', ZBX_TOPOLOGY_SECTION_DEVICE]
 		];
 	}
 
@@ -257,7 +257,7 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'preprocessing' => self::step("ports\nempty\n20")
 		])['result']['itemids'][0];
 		$this->call('topologyprototype.create', [
-			['itemid' => $itemid, 'sections' => [['section' => ZBX_TOPOLOGY_TYPE_PORTS]]]
+			['itemid' => $itemid, 'sections' => [['section' => ZBX_TOPOLOGY_SECTION_PORT]]]
 		]);
 
 		$this->call('discoveryrule.update', [

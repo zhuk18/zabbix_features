@@ -72,7 +72,7 @@ class CControllerTopologySnapshotsRows extends CController {
 			return null;
 		}
 
-		return ['snapshot' => $snapshot, 'sections_label' => CTopologyType::sectionsLabel($snapshot['sections']),
+		return ['snapshot' => $snapshot, 'sections_label' => CTopologySection::sectionsLabel($snapshot['sections']),
 			'rows_dropped' => array_sum(array_column($snapshot['sources'], 'rows_dropped')), 'clock_text' => zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $snapshot['clock']), 'reasons' => CTopologyPrototype::snapshotReasons($snapshot),
 			'rows' => $rows[0]['rows'], 'rows_count' => (int) $count[0]['rows'], 'rows_limit' => self::ROWS_LIMIT];
 	}

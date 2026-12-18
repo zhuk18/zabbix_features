@@ -1,5 +1,5 @@
 {
- "note": "Task 141 part 2 (model 2.130 5.2): each case changes one copy in a scratch copy of the source (the repository is not touched) and the comparison must fail with this message. `file`: c = lld_topology.c, php = CTopologyType.php.",
+ "note": "Task 141 part 2 (model 2.130 5.2): each case changes one copy in a scratch copy of the source (the repository is not touched) and the comparison must fail with this message. `file`: c = lld_topology.c, php = CTopologySection.php.",
  "cases": [
   {
    "name": "control: nothing changed",
@@ -23,18 +23,18 @@
    "file": "c",
    "search": "{\"{#IFALIAS}\",\t\t\"alias\",",
    "replace": "{\"{#NEWMAC}\",\t\t\"new\",\t\t\tZBX_LLD_TOPO_STR,\t0, 0, NULL},\n\t{\"{#IFALIAS}\",\t\t\"alias\",",
-   "expect": "PORTS {#NEWMAC}: in the server table, not in CTopologyType"
+   "expect": "PORT {#NEWMAC}: in the server table, not in CTopologySection"
   },
   {
-   "name": "macro only in CTopologyType (DEVICE)",
+   "name": "macro only in CTopologySection (DEVICE)",
    "kind": "macro",
    "file": "php",
    "search": "'optional' => ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}']",
    "replace": "'optional' => ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}', '{#NEWMAC}']",
-   "expect": "DEVICE {#NEWMAC}: in CTopologyType, not in the server table"
+   "expect": "DEVICE {#NEWMAC}: in CTopologySection, not in the server table"
   },
   {
-   "name": "required: LEARNED_MACS {#IFINDEX} is not required in CTopologyType",
+   "name": "required: LEARNED_MACS {#IFINDEX} is not required in CTopologySection",
    "kind": "required",
    "file": "php",
    "search": "'required' => ['{#IFINDEX}'],\n\t\t\t'one_of' => [['{#MAC}'",
@@ -50,7 +50,7 @@
    "expect": "LAG: required macros differ"
   },
   {
-   "name": "one of: the two macros of the LEARNED_MACS group are two groups in CTopologyType",
+   "name": "one of: the two macros of the LEARNED_MACS group are two groups in CTopologySection",
    "kind": "\"one of\" group",
    "file": "php",
    "search": "[['{#MAC}', '{#PORT_MAC_COUNT}']]",
@@ -63,10 +63,10 @@
    "file": "c",
    "search": "{\"{#REM_SYSNAME}\",\t\"rem_sysname\",\t\tZBX_LLD_TOPO_STR,\t0, 1,",
    "replace": "{\"{#REM_SYSNAME}\",\t\"rem_sysname\",\t\tZBX_LLD_TOPO_STR,\t0, 0,",
-   "expect": "NEIGHBORS: \"one of\" groups differ"
+   "expect": "NEIGHBOR: \"one of\" groups differ"
   },
   {
-   "name": "numeric: {#LAG_IFINDEX} is not a number in CTopologyType",
+   "name": "numeric: {#LAG_IFINDEX} is not a number in CTopologySection",
    "kind": "numeric flag",
    "file": "php",
    "search": "'numeric' => ['{#IFINDEX}', '{#LAG_IFINDEX}']",
@@ -79,22 +79,22 @@
    "file": "c",
    "search": "{\"{#LOC_PORT_NUM}\",\t\"loc_port_num\",\t\tZBX_LLD_TOPO_UINT,",
    "replace": "{\"{#LOC_PORT_NUM}\",\t\"loc_port_num\",\t\tZBX_LLD_TOPO_STR,",
-   "expect": "NEIGHBORS: numeric macros differ"
+   "expect": "NEIGHBOR: numeric macros differ"
   },
   {
-   "name": "SNMPINDEX fallback: CTopologyType also takes it for NEIGHBORS",
+   "name": "SNMPINDEX fallback: CTopologySection also takes it for NEIGHBORS",
    "kind": "SNMPINDEX fallback",
    "file": "php",
-   "search": "SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_TYPE_PORTS];",
-   "replace": "SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS];",
+   "search": "SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_SECTION_PORT];",
+   "replace": "SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR];",
    "expect": "the {#SNMPINDEX} fallback for {#IFINDEX} differs"
   },
   {
    "name": "SNMPINDEX fallback: the server also takes it for LAG",
    "kind": "SNMPINDEX fallback",
    "file": "c",
-   "search": "\t\t\t\tZBX_LLD_TOPO_TYPE_PORTS == section)",
-   "replace": "(ZBX_LLD_TOPO_TYPE_PORTS == section || ZBX_LLD_TOPO_TYPE_LAG == section))",
+   "search": "\t\t\t\tZBX_TOPOLOGY_SECTION_PORT == section)",
+   "replace": "(ZBX_TOPOLOGY_SECTION_PORT == section || ZBX_TOPOLOGY_SECTION_LAG == section))",
    "expect": "the {#SNMPINDEX} fallback for {#IFINDEX} differs"
   },
   {
@@ -106,7 +106,7 @@
    "expect": "the {#SNMPINDEX} macro differs"
   },
   {
-   "name": "topology type: a type that only CTopologyType has (type 9)",
+   "name": "topology type: a type that only CTopologySection has (type 9)",
    "kind": "topology type",
    "edits": [
     {
@@ -115,7 +115,7 @@
      "replace": "\tprivate const TYPES = [\n\t\t9 => ['export' => 'FOO', 'required' => [], 'one_of' => [], 'optional' => ['{#FOO}'], 'numeric' => []],\n"
     }
    ],
-   "expect": "topology type 9: in CTopologyType, not in the server table"
+   "expect": "topology type 9: in CTopologySection, not in the server table"
   },
   {
    "name": "topology type: a type that only the server has (type 9, FOO)",
@@ -123,8 +123,8 @@
    "edits": [
     {
      "file": "c",
-     "search": "#define ZBX_LLD_TOPO_TYPE_DEVICE\t5",
-     "replace": "#define ZBX_LLD_TOPO_TYPE_DEVICE\t5\n#define ZBX_LLD_TOPO_TYPE_FOO\t\t9"
+     "search": "#define ZBX_TOPOLOGY_SECTION_DEVICE\t5",
+     "replace": "#define ZBX_TOPOLOGY_SECTION_DEVICE\t5\n#define ZBX_TOPOLOGY_SECTION_FOO\t\t9"
     },
     {
      "file": "c",
@@ -133,11 +133,11 @@
     },
     {
      "file": "c",
-     "search": "\t\tcase ZBX_LLD_TOPO_TYPE_DEVICE:\n\t\t\treturn topo_device;",
-     "replace": "\t\tcase ZBX_LLD_TOPO_TYPE_FOO:\n\t\t\treturn topo_foo;\n\t\tcase ZBX_LLD_TOPO_TYPE_DEVICE:\n\t\t\treturn topo_device;"
+     "search": "\t\tcase ZBX_TOPOLOGY_SECTION_DEVICE:\n\t\t\treturn topo_device;",
+     "replace": "\t\tcase ZBX_TOPOLOGY_SECTION_FOO:\n\t\t\treturn topo_foo;\n\t\tcase ZBX_TOPOLOGY_SECTION_DEVICE:\n\t\t\treturn topo_device;"
     }
    ],
-   "expect": "topology type 9 (FOO): in the server table, not in CTopologyType"
+   "expect": "topology type 9 (FOO): in the server table, not in CTopologySection"
   }
  ]
 }

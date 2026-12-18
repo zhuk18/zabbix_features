@@ -26,9 +26,9 @@ $locked = $data['inherited'] || $data['discovered'];
 $new = $p['topology_prototypeid'] == 0;
 // the blocks in their order (LLD spec 2.34 §2.6)
 $titles = [
-	ZBX_TOPOLOGY_TYPE_DEVICE => _('This device'),
-	ZBX_TOPOLOGY_TYPE_PORTS => _('Ports'),
-	ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbors')
+	ZBX_TOPOLOGY_SECTION_DEVICE => _('This device'),
+	ZBX_TOPOLOGY_SECTION_PORT => _('Ports'),
+	ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbors')
 ];
 
 $form = (new CForm())
@@ -84,9 +84,9 @@ foreach ($titles as $section => $title) {
 	// rows are checked when they arrive
 	$required = [];
 	$other = [];
-	$contract = CTopologyType::getContract($section);
+	$contract = CTopologySection::getContract($section);
 
-	if ($section == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+	if ($section == ZBX_TOPOLOGY_SECTION_NEIGHBOR) {
 		$other[] = $row(new CLabel(_('Source'), 'label-source'),
 			(new CSelect($prefix.'[source]'))
 				->setId('source')
@@ -126,7 +126,7 @@ foreach ($titles as $section => $title) {
 			$is_required = true;
 
 			if ($macro === '{#IFINDEX}' && $contract['snmpindex_fallback']) {
-				$hint = [$id, _s('(%1$s is accepted when %2$s is absent)', CTopologyType::SNMPINDEX_MACRO, $macro)];
+				$hint = [$id, _s('(%1$s is accepted when %2$s is absent)', CTopologySection::SNMPINDEX_MACRO, $macro)];
 			}
 		}
 

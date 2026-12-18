@@ -23,7 +23,7 @@
  * A change here needs the same change in src/zabbix_server/lld/lld_topology.c, a case in
  * database/topology/discovery/row_contract_cases.json, and the level 1 test test_contract_tables.php green.
  */
-class CTopologyType {
+class CTopologySection {
 
 	/**
 	 * Macro that may stand in for {#IFINDEX}, only for topology types listed in $snmpindex_fallback.
@@ -39,7 +39,7 @@ class CTopologyType {
 	 *   numeric  - macros whose value must be an unsigned integer (`ZBX_LLD_TOPO_UINT` of lld_topology.c): a row with another value is invalid (model §5.2, FR-B D-14).
 	 */
 	private const TYPES = [
-		ZBX_TOPOLOGY_TYPE_PORTS => [
+		ZBX_TOPOLOGY_SECTION_PORT => [
 			'export' => 'PORTS',
 			'required' => ['{#IFINDEX}'],
 			'one_of' => [],
@@ -48,7 +48,7 @@ class CTopologyType {
 			],
 			'numeric' => ['{#IFINDEX}']
 		],
-		ZBX_TOPOLOGY_TYPE_NEIGHBORS => [
+		ZBX_TOPOLOGY_SECTION_NEIGHBOR => [
 			'export' => 'NEIGHBORS',
 			'required' => [],
 			'one_of' => [['{#IFINDEX}', '{#LOC_PORT_NUM}', '{#IFNAME}'],
@@ -60,21 +60,21 @@ class CTopologyType {
 			],
 			'numeric' => ['{#IFINDEX}', '{#LOC_PORT_NUM}']
 		],
-		ZBX_TOPOLOGY_TYPE_LEARNED_MACS => [
+		ZBX_TOPOLOGY_SECTION_LEARNED_MACS => [
 			'export' => 'LEARNED_MACS',
 			'required' => ['{#IFINDEX}'],
 			'one_of' => [['{#MAC}', '{#PORT_MAC_COUNT}']],
 			'optional' => ['{#VLAN}'],
 			'numeric' => ['{#IFINDEX}', '{#PORT_MAC_COUNT}']
 		],
-		ZBX_TOPOLOGY_TYPE_LAG => [
+		ZBX_TOPOLOGY_SECTION_LAG => [
 			'export' => 'LAG',
 			'required' => ['{#IFINDEX}', '{#LAG_IFINDEX}'],
 			'one_of' => [],
 			'optional' => [],
 			'numeric' => ['{#IFINDEX}', '{#LAG_IFINDEX}']
 		],
-		ZBX_TOPOLOGY_TYPE_DEVICE => [
+		ZBX_TOPOLOGY_SECTION_DEVICE => [
 			'export' => 'DEVICE',
 			'required' => [],
 			'one_of' => [['{#LOC_CHASSIS}', '{#LOC_CDP_DEVICE_ID}', '{#LOC_SYSNAME}']],
@@ -87,30 +87,30 @@ class CTopologyType {
 	 * Topology types for which {#SNMPINDEX} is accepted in place of a missing {#IFINDEX}. Stock IF-MIB interface discovery
 	 * rules emit {#SNMPINDEX} = ifIndex; for other topology types {#SNMPINDEX} is a different table index.
 	 */
-	private const SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_TYPE_PORTS];
+	private const SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_SECTION_PORT];
 
 	/**
 	 * Topology types that are reserved for release 3 (model 2.105 §5.1, 2.121; FR-B D-9, D-31; LLD spec 2.22): LEARNED_MACS and LAG. Their contract stays in TYPES (the server processes them and the
 	 * contract tables are compared with the server's), their constants stay, but in release 1 the API refuses them on create, update and import with the error of an unknown value, and the
 	 * rule form does not offer them.
 	 */
-	private const RESERVED = [ZBX_TOPOLOGY_TYPE_LEARNED_MACS, ZBX_TOPOLOGY_TYPE_LAG];
+	private const RESERVED = [ZBX_TOPOLOGY_SECTION_LEARNED_MACS, ZBX_TOPOLOGY_SECTION_LAG];
 
 	/**
 	 * The topology types that a rule may have in release 1: NONE, PORTS, NEIGHBORS, DEVICE.
 	 */
 	public static function getTypes(): array {
-		return array_merge([ZBX_TOPOLOGY_TYPE_NONE], array_values(array_diff(array_keys(self::TYPES), self::RESERVED)));
+		return array_merge([ZBX_TOPOLOGY_SECTION_NONE], array_values(array_diff(array_keys(self::TYPES), self::RESERVED)));
 	}
 
 	private static function getAllLabels(): array {
 		return [
-			ZBX_TOPOLOGY_TYPE_NONE => _('None'),
-			ZBX_TOPOLOGY_TYPE_PORTS => _('Port'),
-			ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbor'),
-			ZBX_TOPOLOGY_TYPE_LEARNED_MACS => _('Learned MACs'),
-			ZBX_TOPOLOGY_TYPE_LAG => _('LAG membership'),
-			ZBX_TOPOLOGY_TYPE_DEVICE => _('Device')
+			ZBX_TOPOLOGY_SECTION_NONE => _('None'),
+			ZBX_TOPOLOGY_SECTION_PORT => _('Port'),
+			ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbor'),
+			ZBX_TOPOLOGY_SECTION_LEARNED_MACS => _('Learned MACs'),
+			ZBX_TOPOLOGY_SECTION_LAG => _('LAG membership'),
+			ZBX_TOPOLOGY_SECTION_DEVICE => _('Device')
 		];
 	}
 
@@ -118,7 +118,7 @@ class CTopologyType {
 	 * The sections of a topology prototype as a list shows them: "Device, Port, Neighbor" (LLD spec §2.6).
 	 */
 	public static function sectionsLabel(array $sections): string {
-		$order = [ZBX_TOPOLOGY_TYPE_DEVICE, ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS, ZBX_TOPOLOGY_TYPE_LEARNED_MACS, ZBX_TOPOLOGY_TYPE_LAG];
+		$order = [ZBX_TOPOLOGY_SECTION_DEVICE, ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_LEARNED_MACS, ZBX_TOPOLOGY_SECTION_LAG];
 
 		return implode(', ', array_map([self::class, 'getLabel'], array_values(array_intersect($order, array_map('intval', $sections)))));
 	}
@@ -152,7 +152,7 @@ class CTopologyType {
 	 * use this list: see getImportAcceptedStrings().
 	 */
 	public static function getExportAllStrings(): array {
-		return [ZBX_TOPOLOGY_TYPE_NONE => 'NONE'] + array_map(static fn(array $definition) => $definition['export'], self::TYPES);
+		return [ZBX_TOPOLOGY_SECTION_NONE => 'NONE'] + array_map(static fn(array $definition) => $definition['export'], self::TYPES);
 	}
 
 	/**
@@ -188,7 +188,7 @@ class CTopologyType {
 	}
 
 	/** The values of {#SECTION} of a row (model §5.1), by section. */
-	private const SECTION_NAMES = [ZBX_TOPOLOGY_TYPE_PORTS => 'port', ZBX_TOPOLOGY_TYPE_NEIGHBORS => 'neighbor', ZBX_TOPOLOGY_TYPE_DEVICE => 'device'];
+	private const SECTION_NAMES = [ZBX_TOPOLOGY_SECTION_PORT => 'port', ZBX_TOPOLOGY_SECTION_NEIGHBOR => 'neighbor', ZBX_TOPOLOGY_SECTION_DEVICE => 'device'];
 
 	/**
 	 * Read a tested LLD value of a topology rule (LLD spec sections 2.7 and 4.3, D56, D81, D121): a bare array of rows, or an object with the rows in "data"; the native step adds its result per
@@ -353,7 +353,7 @@ class CTopologyType {
 		}
 
 		// DEVICE (LLD spec 2.19 §3.5): one device has one identity; more than one valid row gives an empty snapshot, as the server does (lld_topology.c)
-		if ($kind === ZBX_TOPOLOGY_TYPE_DEVICE && $result['passed'] > 1) {
+		if ($kind === ZBX_TOPOLOGY_SECTION_DEVICE && $result['passed'] > 1) {
 			$result['failed'] += $result['passed'];
 			$result['failures']['one row expected, '.$result['passed'].' valid rows'] = $valid_indexes;
 			$result['passed'] = 0;

@@ -230,7 +230,7 @@ class CControllerLldRuleList extends CController {
 		foreach ($discoveries as &$discovery) {
 			$discovery['topologyPrototypes'] = $tp_counts[$discovery['itemid']] ?? 0;
 			// task 223: the sections are on the topology prototype
-			$discovery['topologySections'] = CTopologyType::sectionsLabel($tp_sections[$discovery['itemid']] ?? []);
+			$discovery['topologySections'] = CTopologySection::sectionsLabel($tp_sections[$discovery['itemid']] ?? []);
 		}
 		unset($discovery);
 

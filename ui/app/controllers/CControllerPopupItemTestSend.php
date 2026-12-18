@@ -582,7 +582,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 		}
 
 		// LLD spec 2.25 section 2.7: an array of rows, or an object with the rows in "data" (the native step adds its result in "topology")
-		$parsed = CTopologyType::parseValue($value);
+		$parsed = CTopologySection::parseValue($value);
 
 		if ($parsed === null) {
 			$output['topology_check'] = (new CDiv(
@@ -598,7 +598,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 
 		// the result of the native step per source (LLD spec 2.27 sections 2.7 and 4.3, D56, D81, D121): the MIB found or not, and the dropped rows
 		foreach ($parsed['sources'] as $source) {
-			$label = CTopologyType::sourceLabel($source['source']);
+			$label = CTopologySection::sourceLabel($source['source']);
 
 			$lines[] = new CDiv($source['mib'] === 'not_found'
 				? _s('The walk has no %1$s MIB.', $label)
@@ -611,7 +611,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 		}
 
 		// per section, by {#SECTION} of each row (model §5.1 rules 1 to 3)
-		$split = CTopologyType::splitBySection($parsed['rows'], $sections);
+		$split = CTopologySection::splitBySection($parsed['rows'], $sections);
 
 		if ($split['without'] > 0) {
 			$lines[] = (new CDiv(_n('%1$s row without %2$s.', '%1$s rows without %2$s.', $split['without'], '{#SECTION}')))->addClass(ZBX_STYLE_RED);
@@ -623,8 +623,8 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 		}
 
 		foreach ($split['sections'] as $section => $rows) {
-			$check = CTopologyType::checkRows($section, $rows, $this->getInput('topology_macros', []));
-			$label = CTopologyType::getLabel($section);
+			$check = CTopologySection::checkRows($section, $rows, $this->getInput('topology_macros', []));
+			$label = CTopologySection::getLabel($section);
 
 			$lines[] = new CDiv(_s('%1$s rows: %2$s, passing: %3$s, failing: %4$s.', $label, $check['rows'], $check['passed'],
 				$check['failed']
@@ -640,7 +640,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 
 			if ($check['snmpindex_fallback_rows'] > 0) {
 				$lines[] = new CDiv(_n('%1$s used as %2$s in %3$s row.', '%1$s used as %2$s in %3$s rows.',
-					CTopologyType::SNMPINDEX_MACRO, '{#IFINDEX}', $check['snmpindex_fallback_rows']
+					CTopologySection::SNMPINDEX_MACRO, '{#IFINDEX}', $check['snmpindex_fallback_rows']
 				));
 			}
 

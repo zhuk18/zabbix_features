@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * test_dialog_value.php — the value of the Test dialog of a rule with a topology type (task 174 part 4, task 179 part 3, task 223 part 4; LLD spec §2.7, §4.3; D56, D81, D121).
  *
- * The real native step (step_golden/topo_step) on the walks of the golden fixtures, its LLD object through CTopologyType::parseValue() and checkRows(), the functions
+ * The real native step (step_golden/topo_step) on the walks of the golden fixtures, its LLD object through CTopologySection::parseValue() and checkRows(), the functions
  * that the Test dialog (CControllerPopupItemTestSend::addTopologyCheck) calls: the rows come from "data", the result of the step (the MIB found or not, the
  * dropped rows) from "topology"; a bare array and an object without "topology" have rows and no result; a value that is not LLD JSON is refused. It needs no database
  * and writes nothing.
@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 $root = realpath(__DIR__.'/../../..');
 require_once $root.'/ui/include/defines.inc.php';
-require_once $root.'/ui/include/classes/topology/CTopologyType.php';
+require_once $root.'/ui/include/classes/topology/CTopologySection.php';
 
 $options = getopt('', ['topo-step::']);
 $topo_step = $options['topo-step'] ?? __DIR__.'/step_golden/topo_step';
@@ -52,18 +52,18 @@ $lab = __DIR__.'/lld_js/fixtures/';
 echo "=== the step's LLD object in the Test dialog ===\n";
 $cases = [
 	// walk, source, missing_mib, topology type, expected mib, expected dropped, expected rows, what
-	[$lab.'lab-switch1.walk', 'ports', 'error', ZBX_TOPOLOGY_TYPE_PORTS, 'found', 0, null, 'ports of a lab switch: the MIB is found, nothing dropped'],
-	[$fixtures.'synthetic-lldp-badindex.walk', 'lldp', 'error', ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'found', 1, 2, 'an lldpRemTable row with a 1-part index (F14): 1 dropped, 2 rows'],
-	[$fixtures.'synthetic-lldp-nolldp.walk', 'lldp', 'empty', ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'not_found', 0, 0, 'no LLDP-MIB, Missing MIB = Empty result: the MIB is not found, no rows'],
-	[$fixtures.'synthetic-lldp-empty.walk', 'lldp', 'error', ZBX_TOPOLOGY_TYPE_NEIGHBORS, 'found', 0, 0, 'LLDP-MIB without neighbors: the MIB is found, no rows'],
-	[$fixtures.'synthetic-fdb-unmapped.walk', 'fdb', 'error', ZBX_TOPOLOGY_TYPE_LEARNED_MACS, 'found', 2, 1, 'two FDB entries on a bridge port without an ifIndex: 2 dropped, 1 row']
+	[$lab.'lab-switch1.walk', 'ports', 'error', ZBX_TOPOLOGY_SECTION_PORT, 'found', 0, null, 'ports of a lab switch: the MIB is found, nothing dropped'],
+	[$fixtures.'synthetic-lldp-badindex.walk', 'lldp', 'error', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 1, 2, 'an lldpRemTable row with a 1-part index (F14): 1 dropped, 2 rows'],
+	[$fixtures.'synthetic-lldp-nolldp.walk', 'lldp', 'empty', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'not_found', 0, 0, 'no LLDP-MIB, Missing MIB = Empty result: the MIB is not found, no rows'],
+	[$fixtures.'synthetic-lldp-empty.walk', 'lldp', 'error', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 0, 0, 'LLDP-MIB without neighbors: the MIB is found, no rows'],
+	[$fixtures.'synthetic-fdb-unmapped.walk', 'fdb', 'error', ZBX_TOPOLOGY_SECTION_LEARNED_MACS, 'found', 2, 1, 'two FDB entries on a bridge port without an ifIndex: 2 dropped, 1 row']
 ];
 
 foreach ($cases as [$walk, $source, $missing, $type, $want_mib, $want_dropped, $want_rows, $what]) {
 	$out = step($topo_step, $walk, $source, $missing);
-	$parsed = CTopologyType::parseValue($out);
+	$parsed = CTopologySection::parseValue($out);
 	$rows = json_decode($out, true)['data'] ?? null;
-	$check = $parsed !== null ? CTopologyType::checkRows($type, $parsed['rows'], []) : null;
+	$check = $parsed !== null ? CTopologySection::checkRows($type, $parsed['rows'], []) : null;
 
 	check($parsed !== null && $parsed['sources'] === [['source' => $source, 'mib' => $want_mib, 'dropped' => $want_dropped]]
 		&& $parsed['rows'] === $rows && ($want_rows === null || count($parsed['rows']) === $want_rows)
@@ -90,23 +90,23 @@ $values = [
 ];
 
 foreach ($values as [$value, $want, $what]) {
-	check(CTopologyType::parseValue($value) === $want, $what, CTopologyType::parseValue($value));
+	check(CTopologySection::parseValue($value) === $want, $what, CTopologySection::parseValue($value));
 }
 
 echo "\n=== the rows of each section ===\n";
 $rows = [['{#SECTION}' => 'port', '{#IFINDEX}' => '1'], ['{#SECTION}' => 'neighbor'], ['{#IFINDEX}' => '2'], ['{#SECTION}' => 'lag'], ['{#SECTION}' => 'device']];
-$split = CTopologyType::splitBySection($rows, [ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS]);
-check(array_map('array_keys', $split['sections']) === [ZBX_TOPOLOGY_TYPE_PORTS => [0], ZBX_TOPOLOGY_TYPE_NEIGHBORS => [1]] && $split['without'] === 1
+$split = CTopologySection::splitBySection($rows, [ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR]);
+check(array_map('array_keys', $split['sections']) === [ZBX_TOPOLOGY_SECTION_PORT => [0], ZBX_TOPOLOGY_SECTION_NEIGHBOR => [1]] && $split['without'] === 1
 	&& $split['unknown'] === ['lag' => 1, 'device' => 1], 'several sections: rows by {#SECTION}, one without it, two of sections that the prototype does not have', $split);
-$split = CTopologyType::splitBySection($rows, [ZBX_TOPOLOGY_TYPE_PORTS]);
-check(array_keys($split['sections'][ZBX_TOPOLOGY_TYPE_PORTS]) === [0, 2] && $split['without'] === 0 && $split['unknown'] === ['neighbor' => 1, 'lag' => 1, 'device' => 1],
+$split = CTopologySection::splitBySection($rows, [ZBX_TOPOLOGY_SECTION_PORT]);
+check(array_keys($split['sections'][ZBX_TOPOLOGY_SECTION_PORT]) === [0, 2] && $split['without'] === 0 && $split['unknown'] === ['neighbor' => 1, 'lag' => 1, 'device' => 1],
 	'one section: a row without {#SECTION} is its row', $split);
-$check = CTopologyType::checkRows(ZBX_TOPOLOGY_TYPE_PORTS, [3 => ['{#IFNAME}' => 'x']], []);
+$check = CTopologySection::checkRows(ZBX_TOPOLOGY_SECTION_PORT, [3 => ['{#IFNAME}' => 'x']], []);
 check($check['failures'] === ['{#IFINDEX}' => [3]], 'a failure names the row by its index in the value', $check);
 
 echo "\n=== not LLD JSON ===\n";
 foreach (['not json', '{"rows":[]}', '{"data":{"a":1}}', '"text"', '{"data":[],"topology":{}', '42'] as $value) {
-	check(CTopologyType::parseValue($value) === null, 'not LLD JSON: '.$value.' -> refused', CTopologyType::parseValue($value));
+	check(CTopologySection::parseValue($value) === null, 'not LLD JSON: '.$value.' -> refused', CTopologySection::parseValue($value));
 }
 
 echo "\n".($failures === 0 ? "OK: {$checks} checks\n" : "FAILED: {$failures} of {$checks} checks\n");

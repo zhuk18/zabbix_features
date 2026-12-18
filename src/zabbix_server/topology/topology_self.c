@@ -24,9 +24,9 @@
 
 #include <string.h>
 
-#define TOPOLOGY_TYPE_PORTS		1
-#define TOPOLOGY_TYPE_NEIGHBORS		2
-#define TOPOLOGY_TYPE_DEVICE		5
+#define TOPOLOGY_SECTION_PORT		1
+#define TOPOLOGY_SECTION_NEIGHBOR		2
+#define TOPOLOGY_SECTION_DEVICE		5
 
 #define SELF_SKIP_NONE		0
 #define SELF_SKIP_AMBIGUOUS	1
@@ -252,14 +252,14 @@ static int	self_own_build(zbx_topology_run_t *run, const zbx_topology_model_repo
 		if (snapshot->clock > seen)
 			seen = snapshot->clock;
 
-		if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_TYPE_DEVICE))
+		if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_SECTION_DEVICE))
 			continue;
 
 		for (int j = 0; j < snapshot->rows.values_num; j++)
 		{
 			zbx_jv_t	*jrow;
 
-			if (TOPOLOGY_TYPE_DEVICE != snapshot->row_sections.values[j])
+			if (TOPOLOGY_SECTION_DEVICE != snapshot->row_sections.values[j])
 				continue;
 
 			jrow = zbx_jv_parse(snapshot->rows.values[j]);
@@ -500,7 +500,7 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 			}
 
 			/* 2.59, 2.96: a snapshot with neighbor rows older than the age its rule allows */
-			if (ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_TYPE_NEIGHBORS))
+			if (ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_SECTION_NEIGHBOR))
 			{
 				int	allowed = zbx_topology_neighbors_allowed_age(run, snapshot->itemid);
 
@@ -517,14 +517,14 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 			}
 
 			/* the transports of one section (and protocol): the same data from two transports */
-			for (int section = TOPOLOGY_TYPE_PORTS; section <= TOPOLOGY_TYPE_DEVICE; section++)
+			for (int section = TOPOLOGY_SECTION_PORT; section <= TOPOLOGY_SECTION_DEVICE; section++)
 			{
 				if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, section))
 					continue;
 
 				zbx_vector_str_create(&sources);
 
-				if (TOPOLOGY_TYPE_NEIGHBORS == section)
+				if (TOPOLOGY_SECTION_NEIGHBOR == section)
 				{
 					for (int r = 0; r < snapshot->rows.values_num; r++)
 					{
@@ -1278,7 +1278,7 @@ void	zbx_topology_self_note_failed(zbx_topology_run_t *run, zbx_topology_model_t
 		const zbx_topology_model_snapshot_t	*snapshot =
 				(const zbx_topology_model_snapshot_t *)reporter->snapshots.values[i];
 
-		if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_TYPE_NEIGHBORS))
+		if (!ZBX_TOPOLOGY_HAS_SECTION(snapshot, TOPOLOGY_SECTION_NEIGHBOR))
 			continue;
 
 		zbx_snprintf(key, sizeof(key), ZBX_FS_UI64, snapshot->itemid);

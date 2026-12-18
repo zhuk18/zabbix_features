@@ -43,7 +43,7 @@ $sources = [
 
 foreach ($data['topology_prototypes'] as $p) {
 	$inherited = bccomp((string) $p['templateid'], '0') != 0;
-	$link = new CLink(CTopologyType::sectionsLabel(array_column($p['sections'], 'section')),
+	$link = new CLink(CTopologySection::sectionsLabel(array_column($p['sections'], 'section')),
 		(new CUrl('zabbix.php'))
 			->setArgument('action', 'popup')
 			->setArgument('popup', 'topologyprototype.edit')
@@ -57,7 +57,7 @@ foreach ($data['topology_prototypes'] as $p) {
 	$sections = array_column($p['sections'], null, 'section');
 
 	// the mapped fields of every section; with several sections a line per section, named
-	foreach ([ZBX_TOPOLOGY_TYPE_DEVICE, ZBX_TOPOLOGY_TYPE_PORTS, ZBX_TOPOLOGY_TYPE_NEIGHBORS] as $section) {
+	foreach ([ZBX_TOPOLOGY_SECTION_DEVICE, ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR] as $section) {
 		if (!array_key_exists($section, $sections) || !$sections[$section]['fields']) {
 			continue;
 		}
@@ -68,11 +68,11 @@ foreach ($data['topology_prototypes'] as $p) {
 			$mapped[] = $f['name'].' = '.$f['value'];
 		}
 
-		$fields[] = new CDiv((count($sections) > 1 ? CTopologyType::getLabel($section).': ' : '').implode(', ', $mapped));
+		$fields[] = new CDiv((count($sections) > 1 ? CTopologySection::getLabel($section).': ' : '').implode(', ', $mapped));
 	}
 
-	if (array_key_exists(ZBX_TOPOLOGY_TYPE_NEIGHBORS, $sections)) {
-		$neighbor = $sections[ZBX_TOPOLOGY_TYPE_NEIGHBORS];
+	if (array_key_exists(ZBX_TOPOLOGY_SECTION_NEIGHBOR, $sections)) {
+		$neighbor = $sections[ZBX_TOPOLOGY_SECTION_NEIGHBOR];
 		$source = array_key_exists($neighbor['source'], $sources) ? $sources[$neighbor['source']]
 			: ($neighbor['source_macro'] !== '' ? $neighbor['source_macro'] : '{#SOURCE}');
 	}

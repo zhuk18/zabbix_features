@@ -4,9 +4,9 @@
 The table is discovery/row_contract_cases.json (a row of macros for each case, the topology type, whether the server keeps it). For each case the check makes one Zabbix trapper discovery rule of the type of
 the case on the host ROWCON-CHECK (its own host group), sends the row with `zabbix_sender -T`, and reads the result only through the interfaces of Zabbix, no database: `rows_valid` of the snapshot
 (GET zabbix.php?action=topology.snapshots.get), and the state and the info text of the rule (`discoveryrule.get`: the rule stays supported, the skipped rows are counted: "Topology (PORTS): 1 of 1 rows
-skipped: missing {#IFINDEX} (1)"). The same table goes through CTopologyType::checkRows() (the check of the Test dialog, the only place of the frontend that validates rows; lab/php/row_contract_frontend.php): the same
+skipped: missing {#IFINDEX} (1)"). The same table goes through CTopologySection::checkRows() (the check of the Test dialog, the only place of the frontend that validates rows; lab/php/row_contract_frontend.php): the same
 row must be valid or invalid on both sides (FR-B D-14). A difference is a finding: the cases that differ say so in the table (`frontend`, `reason`), the check pins them (a difference that is not in the table fails;
-so does a pinned difference that is gone), and it prints them. The two contract tables (src/zabbix_server/lld/lld_topology.c and CTopologyType.php) are compared from the sources; the pinned difference is KNOWN_TABLE_DIFFERENCES.
+so does a pinned difference that is gone), and it prints them. The two contract tables (src/zabbix_server/lld/lld_topology.c and CTopologySection.php) are compared from the sources; the pinned difference is KNOWN_TABLE_DIFFERENCES.
 Needs ZBX_TOKEN, ZBX_UI_USER, ZBX_UI_PASSWORD, bin/zabbix_sender, php and the lab Zabbix. Removes its host and group in a `finally`. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time, urllib.request
 
@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 SENDER = os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender')
 HOST = 'ROWCON-CHECK'
-KNOWN_TABLE_DIFFERENCES = []      # task 138: the four differences that task 128 found are fixed in CTopologyType (the server was right); the two sides agree
+KNOWN_TABLE_DIFFERENCES = []      # task 138: the four differences that task 128 found are fixed in CTopologySection (the server was right); the two sides agree
 failed = 0
 
 
@@ -97,7 +97,7 @@ try:
         else:
             check('rows skipped' not in info['error'] and 'expected' not in info['error'], '%s: no skipped rows in the info text' % case['name'], info['error'])
 
-    print('=== the frontend: the same table through CTopologyType::checkRows() ===')
+    print('=== the frontend: the same table through CTopologySection::checkRows() ===')
     differences = []
     for case in table:
         passed = frontend['cases'][case['name']]['passed']
@@ -114,7 +114,7 @@ try:
         print('    ' + line)
 
     print('=== the two contract tables from the sources ===')
-    check(frontend['tables'] == KNOWN_TABLE_DIFFERENCES, 'the server table (lld_topology.c) and CTopologyType name the same macros, required and "one of" groups, (and the macros that must be numbers)', frontend['tables'])
+    check(frontend['tables'] == KNOWN_TABLE_DIFFERENCES, 'the server table (lld_topology.c) and CTopologySection name the same macros, required and "one of" groups, (and the macros that must be numbers)', frontend['tables'])
 finally:
     if host_id is not None:
         api('host.delete', [host_id])

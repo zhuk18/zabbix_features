@@ -8,7 +8,7 @@ require_once __DIR__.'/contract_tables.inc.php';
 /**
  * test_contract_tables.php — task 141 (model 2.130 §5.2 "Two copies, one check"; LLD §3.2; FR-B D-14; cases C-117, C-120 to C-126).
  *
- * The row contract is in two copies, the table of src/zabbix_server/lld/lld_topology.c and CTopologyType.php. This test reads both from the sources and fails on any difference of: the topology
+ * The row contract is in two copies, the table of src/zabbix_server/lld/lld_topology.c and CTopologySection.php. This test reads both from the sources and fails on any difference of: the topology
  * type, a macro, its required flag, its "one of" group, its numeric flag, the {#SNMPINDEX} fallback of {#IFINDEX} for PORTS. No server, no database, no UI login, no API token. It is in level 1.
  *
  * (1) The two real sources must say the same.
@@ -34,12 +34,12 @@ function check(bool $condition, string $description, $detail = null): void {
 
 $root = realpath(__DIR__.'/../../..');
 $c_path = $root.'/src/zabbix_server/lld/lld_topology.c';
-$php_path = $root.'/ui/include/classes/topology/CTopologyType.php';
+$php_path = $root.'/ui/include/classes/topology/CTopologySection.php';
 $defines = $root.'/ui/include/defines.inc.php';
 
 echo "== (1) the two sources ==\n";
 $differences = contract_tables_differences($c_path, $php_path, $defines);
-check($differences === [], 'lld_topology.c and CTopologyType.php have the same topology types and say the same for every macro, required flag, "one of" group, numeric flag and the {#SNMPINDEX} fallback', $differences);
+check($differences === [], 'lld_topology.c and CTopologySection.php have the same topology types and say the same for every macro, required flag, "one of" group, numeric flag and the {#SNMPINDEX} fallback', $differences);
 
 echo "== (2) it fails when it must ==\n";
 $cases = json_decode((string) file_get_contents(__DIR__.'/contract_tables_cases.json'), true, 512, JSON_THROW_ON_ERROR)['cases'];
@@ -49,7 +49,7 @@ $kinds = [];
 
 try {
 	foreach ($cases as $case) {
-		$copy = ['c' => $scratch.'/lld_topology.c', 'php' => $scratch.'/CTopologyType.php'];
+		$copy = ['c' => $scratch.'/lld_topology.c', 'php' => $scratch.'/CTopologySection.php'];
 		copy($c_path, $copy['c']);
 		copy($php_path, $copy['php']);
 
@@ -77,7 +77,7 @@ try {
 	}
 }
 finally {
-	foreach (['/lld_topology.c', '/CTopologyType.php'] as $file) {
+	foreach (['/lld_topology.c', '/CTopologySection.php'] as $file) {
 		@unlink($scratch.$file);
 	}
 	@rmdir($scratch);
@@ -93,7 +93,7 @@ try {
 	$search = "\t{\"{#IFALIAS}\",";
 	check(substr_count($text, $search) === 1, 'the text to change is in the source exactly once: a macro added to the PORTS table');
 	file_put_contents($scratch_c, str_replace($search, "\t{\"{#NEWMAC}\",\t\t\"new\",\t\t\t\tZBX_LLD_TOPO_STR,\t0, 0, NULL},\n".$search, $text));
-	check(contract_macros_without_case($scratch_c, $row_cases) === ['PORTS {#NEWMAC}'], 'fixture: a macro added to the PORTS table has no case -> "PORTS {#NEWMAC}"', contract_macros_without_case($scratch_c, $row_cases));
+	check(contract_macros_without_case($scratch_c, $row_cases) === ['PORT {#NEWMAC}'], 'fixture: a macro added to the PORT table has no case -> "PORT {#NEWMAC}"', contract_macros_without_case($scratch_c, $row_cases));
 	$without_device = array_values(array_filter($row_cases, static fn (array $case): bool => (int) $case['type'] !== 5));
 	check(count(contract_macros_without_case($c_path, $without_device)) === 5, 'fixture: the cases of the DEVICE type removed -> its 5 macros have no case', contract_macros_without_case($c_path, $without_device));
 }
