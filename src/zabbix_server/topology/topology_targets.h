@@ -58,6 +58,9 @@ void	zbx_topology_targets_filter(const zbx_vector_ptr_t *cands, const zbx_vector
 /* the targets (addresses, allocated) of the current database state for the allowed subnets; uses the zbx_db_* connection */
 void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out);
 
+/* SUCCEED when the address belongs to a Device that the operator decision no_host finds (model §6.7.8, server/034) */
+int	zbx_topology_targets_address_no_host(const char *ip);
+
 /* discovery callback: replaces the allowed subnets in `ipranges` by one range per target */
 void	zbx_topology_targets_discovery(zbx_uint64_t druleid, zbx_vector_iprange_t *ipranges);
 

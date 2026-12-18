@@ -2,6 +2,7 @@
 """Task server/029 (D115), the crawl case on R1 (the setup of server/026 part 2).
 
     d115_crawl.py SEED_LAB [SWITCH [chassis]]      `chassis`: after the first case, the same switch with another chassis
+    d115_crawl.py SEED_LAB SWITCH two SWITCH2      two crawl hosts deleted, the record of SWITCH2 removed: only SWITCH2 comes back (server/034); no page login needed
     d115_crawl.py SEED_LAB [SWITCH]      SEED_LAB: the lab file of the stand office with only SW12 monitored; SWITCH: default SW23-07-POE-6000-24G
 
 Before: the stand is up from SEED_LAB (`labsim --lab SEED_LAB show R1 --step 0 --reset`), the discovery rule "Topology crawl s026" exists and is disabled, its action is enabled.
@@ -112,6 +113,40 @@ def other_chassis(api, conn, settings, lab, switch, address, rule):
     check('chassis: the new Device is a target: the crawl makes its host', bool(got), got)
 
 
+def two_deleted(api, conn, lab, switches, rule):
+    """server/032 part 5 (the defect fixed by server/034): a deleted crawl host stays deleted also while the rule probes another address. SWITCH and SWITCH2 get their crawl hosts
+    and are deleted; the record of SWITCH2 is removed (in the database: the page's action needs a page login), so that the rule has a target again."""
+    addresses = [str(lab.devices[w]['address'] if 'address' in lab.devices[w] else lab.devices[w]['ip']) for w in switches]
+
+    def hosted():
+        found = [crawl_host(api, conn, a) for a in addresses]
+        return all(f and device_of(conn, f[0][0]) for f in found) and [(f[0][0], device_of(conn, f[0][0])) for f in found]
+
+    try:
+        api.call('drule.update', {'druleid': rule['druleid'], 'status': 0, 'delay': '1m'})
+        print('%s rule enabled' % stamp(), flush=True)
+        got = wait('the crawl made both hosts and runs gave them their Devices', 1800, hosted)
+        check('two: the hosts are made and represent Devices', bool(got), got)
+        if not got:
+            return
+        api.call('host.delete', [str(h) for h, _ in got])
+        print('%s both hosts deleted by the API' % stamp(), flush=True)
+        check('two: both records are written', all(len(records(conn, d)) == 1 for _, d in got), [records(conn, d) for _, d in got])
+        time.sleep(CYCLES)
+        check('two: neither is made again after %d s' % CYCLES, [crawl_host(api, conn, a) for a in addresses] == [[], []], [crawl_host(api, conn, a) for a in addresses])
+        cur = conn.cursor()
+        cur.execute("DELETE r FROM topo_decision r JOIN topo_identity_keys k ON k.`key` = r.key_a AND k.replaced = 0 WHERE r.kind = 'no_host' AND k.device_id = %s", (got[1][1],))
+        print('%s the record of %s removed (%d row)' % (stamp(), switches[1], cur.rowcount), flush=True)
+        back = wait('the crawl made the host of %s again' % switches[1], 600, lambda: crawl_host(api, conn, addresses[1]))
+        check('two: the host without the record is made again', bool(back), back)
+        time.sleep(CYCLES)
+        check('two: the other one is not, and keeps its record', crawl_host(api, conn, addresses[0]) == [] and len(records(conn, got[0][1])) == 1,
+              (crawl_host(api, conn, addresses[0]), records(conn, got[0][1])))
+    finally:
+        api.call('drule.update', {'druleid': rule['druleid'], 'status': 1, 'delay': '1h'})
+        print('%s rule disabled' % stamp(), flush=True)
+
+
 def main(argv):
     if not argv:
         print(__doc__)
@@ -124,6 +159,10 @@ def main(argv):
     conn.autocommit = True
     rule = api.call('drule.get', {'filter': {'name': [RULE]}, 'output': ['druleid', 'status', 'delay']})[0]
     address = str(lab.devices[switch]['address'] if 'address' in lab.devices[switch] else lab.devices[switch]['ip'])
+    if argv[2:3] == ['two'] and len(argv) == 4:
+        two_deleted(api, conn, lab, [switch, argv[3]], rule)
+        print('%d failed' % len(failures))
+        return 1 if failures else 0
     if argv[2:] == ['chassis']:
         try:
             other_chassis(api, conn, settings, lab, switch, address, rule)

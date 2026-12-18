@@ -1834,8 +1834,8 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 			.discovery_targets_cb = zbx_topology_targets_discovery,
 			.discovery_update_interface_cb = zbx_discovery_update_interface_server,
 			.discovery_update_host_cb = zbx_discovery_update_host_server,
-			.discovery_update_hosts_cb = zbx_discovery_update_hosts_server,
-			.discovery_update_service_cb = zbx_discovery_update_service_server,
+			.discovery_update_hosts_cb = zbx_discovery_update_hosts_discoverer,
+			.discovery_update_service_cb = zbx_discovery_update_service_discoverer,
 			.discovery_update_service_down_cb = zbx_discovery_update_service_down_server,
 			.discovery_update_drule_cb = zbx_discovery_update_drule_server
 		};
