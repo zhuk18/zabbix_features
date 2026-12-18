@@ -1218,7 +1218,7 @@ class CConfigurationExport {
 		// gather topology prototypes of the rules or rule prototypes
 		$options = [
 			'discoveryids' => array_keys($items),
-			'output' => ['itemid', 'uuid', 'discover'],
+			'output' => ['itemid', 'uuid', 'discover', 'description'],
 			'selectSections' => API_OUTPUT_EXTEND
 		];
 

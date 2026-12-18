@@ -602,6 +602,17 @@ static int	DBpatch_8010039(void)
 	return DBadd_foreign_key("topo_lld_source", 1, &field);
 }
 
+/* task 226 (D127): the description of a topology prototype, as of an item prototype */
+static int	DBpatch_8010040(void)
+{
+	const zbx_db_field_t	field = {"description", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0};
+
+	if (SUCCEED == zbx_db_field_exists("topology_prototype", "description"))
+		return SUCCEED;
+
+	return DBadd_field("topology_prototype", &field);
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -648,6 +659,7 @@ DBPATCH_ADD(8010036, 0, 1)
 DBPATCH_ADD(8010037, 0, 1)
 DBPATCH_ADD(8010038, 0, 1)
 DBPATCH_ADD(8010039, 0, 1)
+DBPATCH_ADD(8010040, 0, 1)
 
 DBPATCH_END()
 

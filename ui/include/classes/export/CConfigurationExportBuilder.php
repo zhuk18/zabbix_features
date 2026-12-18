@@ -1049,6 +1049,7 @@ class CConfigurationExportBuilder {
 			// a prototype of a template has a UUID, one of a host has none
 			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
 				'discover' => $tp['discover'],
+				'description' => $tp['description'],
 				'sections' => $sections
 			];
 		}

@@ -35,7 +35,7 @@ class CTopologyRulePrototype extends CApiService {
 	protected $tableAlias = 'tp';
 	protected $sortColumns = ['topology_prototypeid', 'itemid'];
 
-	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'uuid'];
+	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'uuid', 'description'];
 
 	public const SECTION_FIELDS = ['section', 'source', 'source_macro', 'name_template', 'key_template', 'fields'];
 
@@ -183,7 +183,7 @@ class CTopologyRulePrototype extends CApiService {
 			$result = $this->addRelatedObjects($options, $result);
 
 			if ($options['output'] !== API_OUTPUT_EXTEND) {
-				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'discover', 'uuid'], $options['output']);
+				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'discover', 'uuid', 'description'], $options['output']);
 			}
 		}
 
@@ -283,6 +283,7 @@ class CTopologyRulePrototype extends CApiService {
 			'itemid' =>			['type' => API_ID, 'flags' => API_REQUIRED],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER]), 'default' => self::DISCOVER],
 			'uuid' =>			['type' => API_UUID],
+			'description' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'description'), 'default' => ''],
 			'sections' =>		['flags' => API_REQUIRED | API_NOT_EMPTY] + self::sectionsRules()
 		]];
 
@@ -548,8 +549,16 @@ class CTopologyRulePrototype extends CApiService {
 		foreach ($topology_prototypes as &$tp) {
 			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
 
-			if ((int) $tp['discover'] !== (int) $db['discover']) {
-				$upd[] = ['values' => ['discover' => $tp['discover']], 'where' => ['topology_prototypeid' => $tp['topology_prototypeid']]];
+			$values = [];
+
+			foreach (['discover', 'description'] as $field) {
+				if ((string) $tp[$field] !== (string) $db[$field]) {
+					$values[$field] = $tp[$field];
+				}
+			}
+
+			if ($values) {
+				$upd[] = ['values' => $values, 'where' => ['topology_prototypeid' => $tp['topology_prototypeid']]];
 			}
 
 			// a changed section changes the rows of its rule: the snapshot made from the old mapping must not be read
@@ -617,6 +626,7 @@ class CTopologyRulePrototype extends CApiService {
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['topology_prototypeid']], 'fields' => [
 			'topology_prototypeid' => ['type' => API_ID, 'flags' => API_REQUIRED],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER])],
+			'description' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'description')],
 			'sections' =>		self::sectionsRules()
 		]];
 
@@ -633,7 +643,7 @@ class CTopologyRulePrototype extends CApiService {
 				));
 			}
 
-			$tp += array_intersect_key($db, array_flip(['itemid', 'discover', 'sections']));
+			$tp += array_intersect_key($db, array_flip(['itemid', 'discover', 'description', 'sections']));
 			self::checkContent($tp['sections'], '/'.($i + 1));
 		}
 		unset($tp);
@@ -798,7 +808,7 @@ class CTopologyRulePrototype extends CApiService {
 
 		foreach ($children as $itemid => $parentid) {
 			$parent = $parents[$parentid];
-			$values = ['templateid' => $parentid, 'discover' => $parent['discover']];
+			$values = ['templateid' => $parentid, 'discover' => $parent['discover'], 'description' => $parent['description']];
 
 			if (array_key_exists($itemid, $existing)) {
 				$child = $db_children[$existing[$itemid]];

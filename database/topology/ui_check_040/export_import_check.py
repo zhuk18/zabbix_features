@@ -129,6 +129,30 @@ try:
     check(list(rules_of(tid)) == ['pageexp.keep'] and list(rules_of(hid)) == ['pageexp.keep'], 'the rule of section 3 is gone from the template and the linked host', [rules_of(tid), rules_of(hid)])
     check(sql('SELECT COUNT(*) FROM topo_lld_snapshot WHERE itemid IN (%s, %s)' % (macs, host_macs)) == '0', 'and its snapshot rows are gone')
     check(sql('SELECT COUNT(*) FROM topology_prototype WHERE itemid IN (%s, %s)' % (macs, host_macs)) == '0', 'and its topology prototypes are gone')
+
+    print('=== D127: the description of a topology prototype goes through export and import and is inherited ===')
+    text_wanted = 'Page topology description: line 1\nline 2, ü and "quotes"'
+    host_keep = sql("SELECT itemid FROM items WHERE hostid=%s AND key_='pageexp.keep'" % hid)
+    api('topologyprototype.create', [{'itemid': keep, 'description': text_wanted, 'sections': [{'section': 1}]}])
+
+    def descriptions():
+        # the form and the import store a line break as CRLF, the export gives LF (as for the description of an item): compared as text
+        return [api('topologyprototype.get', {'discoveryids': [item], 'output': ['description']})[0]['description'].replace('\r\n', '\n') for item in (keep, host_keep)]
+
+    check(descriptions() == [text_wanted, text_wanted], 'the template prototype has the description, the linked host has the same (inherited)', descriptions())
+    exported = page.export(tid)
+    check('Page topology description: line 1' in exported and 'line 2' in exported and 'Export failed' not in exported, 'the export file has the description', exported[-600:])
+    api('topologyprototype.update', [{'topology_prototypeid': api('topologyprototype.get', {'discoveryids': [keep], 'output': []})[0]['topology_prototypeid'], 'description': 'changed'}])
+    check(descriptions() == ['changed', 'changed'], 'a change of the template description reaches the host', descriptions())
+    answer = page.import_file(exported, RULES)
+    check('error' not in answer and 'success' in answer, 'the import of the export file is accepted', answer)
+    check(descriptions() == [text_wanted, text_wanted], 'the import restores the description on the template and on the host (the round trip keeps the text)', descriptions())
+    host_tp = api('topologyprototype.get', {'discoveryids': [host_keep], 'output': []})[0]['topology_prototypeid']
+    try:
+        api('topologyprototype.update', [{'topology_prototypeid': host_tp, 'description': 'own'}])
+        check(False, 'the description of an inherited prototype cannot be changed on the host')
+    except SystemExit as e:
+        check('inherited' in str(e), 'the description of an inherited prototype cannot be changed on the host', str(e))
 finally:
     cleanup()
 print('FAILED %d' % failed if failed else 'ALL OK')

@@ -1451,6 +1451,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 									'name_template' =>			['type' => XML_STRING, 'default' => ''],
 									'key_template' =>			['type' => XML_STRING, 'default' => ''],
 									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'description' =>			['type' => XML_STRING, 'default' => ''],
 									'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
 										'field' =>					['type' => XML_ARRAY, 'rules' => [
 											'name' =>					['type' => XML_STRING | XML_REQUIRED],
@@ -2766,6 +2767,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 									'name_template' =>			['type' => XML_STRING, 'default' => ''],
 									'key_template' =>			['type' => XML_STRING, 'default' => ''],
 									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'description' =>			['type' => XML_STRING, 'default' => ''],
 									'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
 										'field' =>					['type' => XML_ARRAY, 'rules' => [
 											'name' =>					['type' => XML_STRING | XML_REQUIRED],

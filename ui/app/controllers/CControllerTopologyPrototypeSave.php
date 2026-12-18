@@ -29,6 +29,7 @@ class CControllerTopologyPrototypeSave extends CController {
 			'parent_discoveryid' =>		'required|db items.itemid',
 			'topology_prototypeid' =>	'db topology_prototype.topology_prototypeid',
 			'discover' =>				'in '.implode(',', [CTopologyRulePrototype::DISCOVER, CTopologyRulePrototype::NO_DISCOVER]),
+			'description' =>			'db topology_prototype.description',
 			'sections' =>				'array'
 		]);
 
@@ -88,7 +89,9 @@ class CControllerTopologyPrototypeSave extends CController {
 		}
 
 		// the window sends the box "Discover" only when it is ticked
-		$tp = ['sections' => $sections, 'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)];
+		$tp = ['sections' => $sections, 'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER),
+			'description' => $this->getInput('description', '')
+		];
 
 		// of an inherited prototype only "discover" is changed: the window sends no other input of it, and the API refuses any other property
 		if ($this->hasInput('topology_prototypeid') && API::TopologyPrototype()->get([

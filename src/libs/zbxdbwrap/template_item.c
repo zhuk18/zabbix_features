@@ -3500,14 +3500,15 @@ void	zbx_db_copy_topology_prototype(zbx_uint64_t src_itemid, zbx_uint64_t dst_it
 	zbx_db_result_t	result, result_dst;
 	zbx_db_row_t	row, row_dst;
 	zbx_uint64_t	sourceid, prototypeid = 0, parentid = 0;
-	char		*src_mapping = NULL, *src_names = NULL, *dst_mapping = NULL, *dst_names = NULL;
+	char		*src_mapping = NULL, *src_names = NULL, *dst_mapping = NULL, *dst_names = NULL,
+			*description_esc = NULL;
 	int		changed = 1, renamed = 1, same_header = 0;
 
-	result = zbx_db_select("select topology_prototypeid,discover from topology_prototype where itemid="
-			ZBX_FS_UI64, src_itemid);
+	result = zbx_db_select("select topology_prototypeid,discover,description from topology_prototype where"
+			" itemid=" ZBX_FS_UI64, src_itemid);
 
-	result_dst = zbx_db_select("select topology_prototypeid,discover,templateid from topology_prototype where"
-			" itemid=" ZBX_FS_UI64, dst_itemid);
+	result_dst = zbx_db_select("select topology_prototypeid,discover,templateid,description from topology_prototype"
+			" where itemid=" ZBX_FS_UI64, dst_itemid);
 
 	row = zbx_db_fetch(result);
 
@@ -3541,21 +3542,25 @@ void	zbx_db_copy_topology_prototype(zbx_uint64_t src_itemid, zbx_uint64_t dst_it
 		topology_sections_text(prototypeid, &dst_mapping, &dst_names);
 		changed = (0 != strcmp(src_mapping, dst_mapping));
 		renamed = (0 != strcmp(src_names, dst_names));
-		same_header = (0 == strcmp(row[1], row_dst[1]) && parentid == (0 != inherit ? sourceid : 0));
+		same_header = (0 == strcmp(row[1], row_dst[1]) && 0 == strcmp(row[2], row_dst[3]) && parentid == (0 != inherit ? sourceid : 0));
 	}
 
 	if (0 == prototypeid)
 	{
 		prototypeid = zbx_db_get_maxid("topology_prototype");
+		description_esc = zbx_db_dyn_escape_string(row[2]);
 
-		zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,discover,uuid)"
-				" values (" ZBX_FS_UI64 "," ZBX_FS_UI64 ",%s,%s,'')", prototypeid, dst_itemid,
-				zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1]);
+		zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,discover,uuid,"
+				"description) values (" ZBX_FS_UI64 "," ZBX_FS_UI64 ",%s,%s,'','%s')", prototypeid,
+				dst_itemid, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], description_esc);
 	}
 	else if (0 == same_header)
 	{
-		zbx_db_execute("update topology_prototype set templateid=%s,discover=%s where topology_prototypeid="
-				ZBX_FS_UI64, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], prototypeid);
+		description_esc = zbx_db_dyn_escape_string(row[2]);
+
+		zbx_db_execute("update topology_prototype set templateid=%s,discover=%s,description='%s' where"
+				" topology_prototypeid=" ZBX_FS_UI64, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0),
+				row[1], description_esc, prototypeid);
 	}
 
 	if (0 != changed)
@@ -3564,6 +3569,7 @@ void	zbx_db_copy_topology_prototype(zbx_uint64_t src_itemid, zbx_uint64_t dst_it
 	if (0 != changed || 0 != renamed)
 		copy_topology_sections(sourceid, prototypeid);
 out:
+	zbx_free(description_esc);
 	zbx_free(src_mapping);
 	zbx_free(src_names);
 	zbx_free(dst_mapping);

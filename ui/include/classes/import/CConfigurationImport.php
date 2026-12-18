@@ -1289,6 +1289,7 @@ class CConfigurationImport {
 
 			$values = [
 				'discover' => (int) $tp['discover'],
+				'description' => $tp['description'] ?? '',
 				'sections' => array_map(static fn(array $section): array => [
 					'section' => is_numeric($section['section']) ? (int) $section['section'] : $sections[$section['section']],
 					'source' => is_numeric($section['source']) ? (int) $section['source'] : $sources[$section['source']],
