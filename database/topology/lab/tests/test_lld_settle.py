@@ -24,6 +24,19 @@ def test_settle_timer(tmp_path):
     assert '0 failures' in run.stdout
 
 
+def test_data_run_floor(tmp_path):
+    if shutil.which('gcc') is None or not os.path.exists(os.path.join(ROOT, 'include/common/config.h')):
+        pytest.skip('the tree is not configured')
+    exe = str(tmp_path / 'floor_test')
+    cmd = ['gcc', '-Wall', '-I' + os.path.join(ROOT, 'include'), '-I' + os.path.join(ROOT, 'include', 'common'), '-I' + ROOT, '-I' + LLD, '-o', exe,
+           os.path.join(ROOT, 'database/topology/lab/tests/c_targets/floor_test.c')]
+    built = subprocess.run(cmd, capture_output=True, text=True)
+    assert built.returncode == 0, built.stderr[-3000:]
+    run = subprocess.run([exe], capture_output=True, text=True)
+    assert run.returncode == 0, run.stdout
+    assert '0 failures' in run.stdout
+
+
 def test_settle_limits(tmp_path):
     if not os.path.exists(SERVER):
         pytest.skip('the server is not built')

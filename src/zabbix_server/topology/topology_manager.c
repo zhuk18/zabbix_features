@@ -22,6 +22,7 @@
 #include "zbxnum.h"
 #include "zbxstr.h"
 #include "zbxself.h"
+#include "../lld/lld_settle.h"
 #include "zbxthreads.h"
 #include "zbxnix.h"
 #include "zbxtimekeeper.h"
@@ -518,7 +519,8 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	*request_reason = zbx_strdup(NULL, row[1]);
 	*request_by = zbx_strdup(NULL, row[2]);
 	if (0 == *request_at || (0 != atoi(row[4]) && 0 != strcmp(row[1], "user")) ||
-			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT))
+			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT) ||
+			0 != zbx_topology_data_run_wait(row[1], atoi(row[3]), now))
 	{
 		zbx_db_free_result(result);
 		return SUCCEED;
