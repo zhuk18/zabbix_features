@@ -46,8 +46,9 @@ if (!$new) {
 $grid = (new CFormGrid())->addItem([new CLabel(_('Discovery rule')), new CFormField($data['discovery_rule']['name'])]);
 
 foreach ($titles as $section => $title) {
-	$on = array_key_exists($section, $data['sections']);
-	$stored = $on ? $data['sections'][$section]
+	// LLD spec 2.35 section 2.6: a new prototype opens with all three sections on
+	$on = $new || array_key_exists($section, $data['sections']);
+	$stored = array_key_exists($section, $data['sections']) ? $data['sections'][$section]
 		: ['source' => CTopologyRulePrototype::SOURCE_MACRO, 'source_macro' => '', 'name_template' => '', 'key_template' => '', 'fields' => []];
 	$values = array_column($stored['fields'], 'value', 'name');
 	$prefix = 'sections['.$section.']';
@@ -169,7 +170,7 @@ foreach ($titles as $section => $title) {
 		(new CTextBox($prefix.'[name_template]', $stored['name_template']))
 			->setId('name_template_'.$section)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-			->setAttribute('placeholder', _('Default of the type'))
+			->setAttribute('placeholder', _('Default of the section'))
 			->setAttribute('maxlength', 255)
 			->setEnabled($editable)
 	);
@@ -188,7 +189,7 @@ foreach ($titles as $section => $title) {
 		(new CTextBox($prefix.'[key_template]', $stored['key_template']))
 			->setId('key_template_'.$section)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-			->setAttribute('placeholder', _('Default of the type'))
+			->setAttribute('placeholder', _('Default of the section'))
 			->setAttribute('maxlength', 255)
 			->setEnabled($editable)
 	);

@@ -236,9 +236,16 @@ def run(name, context, ruleid, cookie):
 
     click(js, '#js-create')
     wait(js, FORM, 'the window of a new prototype')
-    got = [label for label in shown(js) if label]
-    check(got == ['Discovery rule', 'This device', 'Ports', 'Neighbors', 'Discover'], '%s: a new form has no type, three blocks without a mapping, then "Discover"' % name, got)
+    state = js("[1, 2, 5].map(n => %s.querySelector('#section_' + n).checked)" % FORM)
+    check(state == [True, True, True], '%s: a new prototype opens with the three sections on (LLD spec 2.35 section 2.6)' % name, state)
+    holders = js("Array.from(%s.querySelectorAll('[name$=\"[name_template]\"], [name$=\"[key_template]\"]')).map(e => e.getAttribute('placeholder'))" % FORM)
+    check(len(holders) == 6 and set(holders) == {'Default of the section'}, '%s: the placeholder of Observation name and Observation key is "Default of the section"' % name, holders)
     check(js("%s.querySelector('z-select[name=kind]') === null" % FORM), '%s: no Type' % name)
+    shot(ws, js, name + '_form_create_default')
+    for section in (1, 2, 5):
+        tick(js, section)
+    got = [label for label in shown(js) if label]
+    check(got == ['Discovery rule', 'This device', 'Ports', 'Neighbors', 'Discover'], '%s: with the three boxes off the form has three blocks without a mapping, then "Discover"' % name, got)
     shot(ws, js, name + '_form_create_empty')
     click(js, '.overlay-dialogue .js-submit')
     wait(js, "document.querySelector('.overlay-dialogue .msg-bad')", 'the refusal of a prototype without a block')
