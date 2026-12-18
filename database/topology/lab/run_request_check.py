@@ -87,6 +87,34 @@ def wait_request(reason, seconds=SETTLE + 45):
 
 
 saved = sql("SELECT requested_at, requested_by, requested_reason FROM topo_run WHERE id = 1").split('\t')
+
+
+def server_run_period():
+    """TopologyRunPeriod of the running zabbix_server: its config file is the -c of its command line (ZBX_SERVER_CONF names it when there is none); the default is 3600. None: no server or no file."""
+    conf = os.environ.get('ZBX_SERVER_CONF')
+    if not conf:
+        for pid in os.listdir('/proc'):
+            if not pid.isdigit():
+                continue
+            try:
+                args = open('/proc/%s/cmdline' % pid, 'rb').read().split(b'\0')
+            except OSError:
+                continue
+            if args and os.path.basename(args[0].decode(errors='replace')) == 'zabbix_server' and b'-c' in args:
+                conf = args[args.index(b'-c') + 1].decode()
+                break
+    if not conf or not os.path.exists(conf):
+        return None
+    period = 3600
+    for line in open(conf):
+        if line.strip().startswith('TopologyRunPeriod='):
+            period = int(line.split('=', 1)[1].strip())
+    return period
+
+
+if server_run_period() not in (None, PERIOD):
+    print('the server runs with TopologyRunPeriod=%s; this check needs TopologyRunPeriod=%d (part 5 waits for the timer): set it in the server config, restart the server, run again' % (server_run_period(), PERIOD))
+    sys.exit(2)
 group_id = host_id = rule_id = None
 stopped = sql('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
 sql('UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1')
