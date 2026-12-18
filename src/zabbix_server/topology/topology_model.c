@@ -25,13 +25,14 @@ static int topology_model_tick(zbx_topology_model_tick_f tick, void *tick_data)
 typedef struct
 {
 	zbx_uint64_t	id, if_index;
+	int		section;
 	char		*json;
 }
 topology_prow_t;
 
 typedef struct
 {
-	char		*cols[11];	/* itemid, hostid, unit, topology_type, clock, rows_hash, (the rows as one JSON array), name, type, host, host name */
+	char		*cols[11];	/* itemid, hostid, unit, sections, clock, rows_hash, (the rows as one JSON array), name, type, host, host name */
 	zbx_vector_ptr_t	rows;	/* topology_prow_t */
 }
 topology_pending_t;
@@ -55,10 +56,23 @@ static void	topology_pending_free(void *data)
 	zbx_free(pe);
 }
 
-/* LLD's order of the rows of a rule: if_index, then the text of the row (byte order) */
+/* the source of a row as the text of the row names it: the rows of a neighbor section are taken source by source (cdp, then lldp), as the rules of one source each were */
+static const char	*topology_prow_source(const char *json)
+{
+	return NULL != strstr(json, "\"source\":\"cdp\"") ? "cdp" : "lldp";
+}
+
+/* the order of the rows of a rule: section (ports, neighbors, device: the order the snapshots of one host had by type), source, if_index, then the text of the row (byte order) */
 static int	topology_prow_compare(const void *d1, const void *d2)
 {
 	const topology_prow_t	*r1 = *(const topology_prow_t * const *)d1, *r2 = *(const topology_prow_t * const *)d2;
+
+	int			c;
+
+	ZBX_RETURN_IF_NOT_EQUAL(r1->section, r2->section);
+
+	if (0 != (c = strcmp(topology_prow_source(r1->json), topology_prow_source(r2->json))))
+		return c;
 
 	ZBX_RETURN_IF_NOT_EQUAL(r1->if_index, r2->if_index);
 
@@ -74,6 +88,8 @@ static void topology_model_snapshot_free(void *data)
 	zbx_vector_str_clear_ext(&snapshot->rows, zbx_str_free);
 	zbx_vector_str_destroy(&snapshot->rows);
 	zbx_vector_uint64_destroy(&snapshot->row_ids);
+	zbx_vector_uint64_destroy(&snapshot->row_sections);
+	zbx_vector_uint64_destroy(&snapshot->element_sections);
 	zbx_free(snapshot->item_name);
 	zbx_free(snapshot);
 }
@@ -90,6 +106,7 @@ static int topology_model_snapshot_parse_rows(zbx_topology_model_snapshot_t *sna
 
 	*valid = 1;
 	zbx_vector_str_create(&snapshot->rows);
+	zbx_vector_uint64_create(&snapshot->row_sections);
 	if (SUCCEED != zbx_json_open(snapshot->rows_json, &rows_jp) ||
 			(ZBX_JSON_TYPE_ARRAY != zbx_json_valuetype(rows_jp.start) &&
 			ZBX_JSON_TYPE_OBJECT != zbx_json_valuetype(rows_jp.start)))
@@ -155,6 +172,8 @@ static int topology_model_snapshot_parse_rows(zbx_topology_model_snapshot_t *sna
 			}
 		}
 		zbx_vector_str_append(&snapshot->rows, normalized);
+		zbx_vector_uint64_append(&snapshot->row_sections, row_index < (size_t)snapshot->element_sections.values_num ?
+				snapshot->element_sections.values[row_index] : 0);
 	}
 	return SUCCEED;
 }
@@ -194,27 +213,20 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 	zbx_vector_ptr_create(&model->reporters);
 	model->initialized = 1;
 
-	if (1 != topology_model_tick(tick, tick_data))
-		goto out;
-	result = zbx_dbconn_select(db, "select count(*) from topo_lld_snapshot s join items i on i.itemid=s.itemid"
-			" join hosts h on h.hostid=s.hostid where i.status=0 and h.status=0"
-			" and "
-			"(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)<>s.topology_type");
-	if (NULL == result)
-		goto out;
-	if (NULL != (row = zbx_db_fetch(result)))
-		ZBX_STR2UINT64(model->load_type_mismatch, row[0]);
-	zbx_db_free_result(result);
-
-	if (1 != topology_model_tick(tick, tick_data))
-		goto out;
 	/* task 213 (variant H): the input is the header of every rule joined to its current rows that are not disabled, in ONE statement (one consistent read: a rule is never seen with a header and */
-	/* without the rows of its value). The rows of a rule are sorted here as LLD sorts them (if_index, then the row text, byte order), whatever the collation of the database is.            */
-	result = zbx_dbconn_select(db, "select s.itemid,s.hostid,s.unit,s.topology_type,s.clock,s.rows_hash,r.row_json,i.name,i.type,"
-			"h.host,h.name,r.topo_lld_rowid,r.if_index from topo_lld_snapshot s join items i on i.itemid=s.itemid"
-			" join hosts h on h.hostid=s.hostid left join topo_lld_row r on r.itemid=s.itemid and r.status=0 and r.disabled=0"
-			" where i.status=0 and h.status=0"
-			" and (select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)=s.topology_type order by s.hostid,s.unit,s.topology_type,s.itemid,r.topo_lld_rowid");
+	/* without the rows of its value). The sections of the rule's prototype are read with the header (model 2.177: the header has no type), bit (1 << section) each. The rows of a rule are     */
+	/* sorted here (section, source, if_index, then the row text, byte order), whatever the collation of the database is.                                                                  */
+	if (1 != topology_model_tick(tick, tick_data))
+		goto out;
+	result = zbx_dbconn_select(db, "select s.itemid,s.hostid,s.unit,"
+			"(select sum(case ps.section when 1 then 2 when 2 then 4 when 3 then 8 when 4 then 16 when 5 then 32 else 0 end)"
+			" from topology_prototype tp join topology_prototype_section ps on ps.topology_prototypeid=tp.topology_prototypeid"
+			" where tp.itemid=s.itemid and tp.discover=0),"
+			"s.clock,s.rows_hash,r.row_json,i.name,i.type,h.host,h.name,r.topo_lld_rowid,r.if_index,r.section"
+			" from topo_lld_snapshot s join items i on i.itemid=s.itemid join hosts h on h.hostid=s.hostid"
+			" left join topo_lld_row r on r.itemid=s.itemid and r.status=0 and r.disabled=0"
+			" where i.status=0 and h.status=0 and exists (select null from topology_prototype tp"
+			" where tp.itemid=i.itemid and tp.discover=0) order by s.hostid,s.unit,s.itemid,r.topo_lld_rowid");
 	if (NULL == result)
 		goto out;
 	{
@@ -254,6 +266,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 				r->json = zbx_strdup(NULL, row[6]);
 				ZBX_STR2UINT64(r->id, row[11]);
 				ZBX_STR2UINT64(r->if_index, row[12]);
+				r->section = atoi(row[13]);
 				zbx_vector_ptr_append(&cur->rows, r);
 			}
 		}
@@ -298,15 +311,20 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			snapshot = (zbx_topology_model_snapshot_t *)zbx_malloc(NULL, sizeof(*snapshot));
 			memset(snapshot, 0, sizeof(*snapshot));
 			ZBX_STR2UINT64(snapshot->itemid, row[0]);
-			snapshot->topology_type = atoi(row[3]);
+			snapshot->sections = (unsigned int)atoi(row[3]);
 			snapshot->clock = atoi(row[4]);
 			snapshot->rows_hash = zbx_strdup(NULL, row[5]);
 			snapshot->rows_json = zbx_strdup(NULL, row[6]);
 			snapshot->item_name = zbx_strdup(NULL, row[7]);
 			snapshot->rule_type = atoi(row[8]);
 			zbx_vector_uint64_create(&snapshot->row_ids);
+			zbx_vector_uint64_create(&snapshot->element_sections);
 			for (int k = 0; k < pe->rows.values_num; k++)
+			{
 				zbx_vector_uint64_append(&snapshot->row_ids, ((topology_prow_t *)pe->rows.values[k])->id);
+				zbx_vector_uint64_append(&snapshot->element_sections,
+						(zbx_uint64_t)((topology_prow_t *)pe->rows.values[k])->section);
+			}
 			if (SUCCEED != topology_model_snapshot_parse_rows(snapshot, tick, tick_data, &valid))
 			{
 				topology_model_snapshot_free(snapshot);

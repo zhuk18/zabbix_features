@@ -43,7 +43,7 @@ try:
         links: Array.from(document.querySelectorAll('a')).map(a => a.textContent.trim()).filter(x => ['All', 'Fresh', 'Old', 'Not used', 'None', 'Not supported'].includes(x)),
         row: !!document.getElementById('topology-snapshots-filter'), snapshot: Array.from(document.querySelectorAll('input[name=filter_snapshot_state]')).map(e => e.value), state: Array.from(document.querySelectorAll('input[name=filter_state]')).map(e => e.value),
         has_observations: !!document.getElementById('topology-lastrun-list'), has_summary: !!document.getElementById('topology-lastrun-summary')}; })()""")
-    check(t['head'] == ['Host', 'Rule', 'Topology type', 'State', 'Snapshot time', 'Valid rows', 'Allowed age', 'Value not used'] and t['rows'] > 0, 'the Snapshots view has the list with its columns and rows', t)
+    check(t['head'] == ['Host', 'Rule', 'Sections', 'State', 'Snapshot time', 'Valid rows', 'Allowed age', 'Value not used'] and t['rows'] > 0, 'the Snapshots view has the list with its columns and rows', t)
     check(t['row'] and t['snapshot'] == ['any', 'fresh', 'old', 'not_used', 'none'] and t['state'] == ['any', 'normal', 'not_supported'] and t['links'] == [] and not t['has_observations'] and not t['has_summary'],
           'the filter is one row (Snapshot: five values, State: three), the row of links is gone, and nothing of the last run (task 155)', t)
     js("document.querySelector('input[type=radio][name=view][value=graph]').click()")

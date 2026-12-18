@@ -24,7 +24,7 @@ from .model import HERE, LabError
 STAND = 'bench'
 GROUP = 'lab-bench'
 SENDER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender'))
-RULES = {      # kind -> (key, kind of the topology prototype: 5 DEVICE, 1 PORTS, 2 NEIGHBORS)
+RULES = {      # name -> (key, section of the topology prototype: 5 Device, 1 Port, 2 Neighbor)
     'device': ('topology.bench.device', 5),
     'ports': ('topology.bench.ports', 1),
     'lldp': ('topology.bench.lldp', 2),
@@ -220,8 +220,8 @@ def provision(api, cfg, net, log=print):
     for i in range(0, len(rules), 500):
         batch = rules[i:i + 500]
         made = api.call('discoveryrule.create', [{k: v for k, v in x.items() if k != '_kind'} for x in batch])['itemids']
-        # task 214: the kind of a rule is its topology prototype
-        api.call('topologyprototype.create', [{'itemid': itemid, 'kind': x['_kind']} for itemid, x in zip(made, batch)])
+        # a topology rule is a rule with a topology prototype: here one section each
+        api.call('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': x['_kind']}]} for itemid, x in zip(made, batch)])
         log('rules: %d of %d' % (min(i + 500, len(rules)), len(rules)))
     return ids
 
@@ -362,18 +362,21 @@ def shares(api):
     (task 177: topologysnapshot.get with selectRows, API §10; was an SQL read of topo_lld_snapshot)."""
     reporters = {}
     chassis_of = {}
-    for row in api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'topology_type', 'state'], 'selectRows': 'extend'}):
+    snapshots = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'state'], 'selectRows': 'extend'})
+    sections = {p['itemid']: [int(x['section']) for x in p['sections']] for p in api.call('topologyprototype.get',
+                {'output': ['itemid'], 'selectSections': ['section'], 'discoveryids': [r['itemid'] for r in snapshots]})}
+    for row in snapshots:
         if row['state'] == '3':      # no snapshot
             continue
         rows = row['rows']
-        row['topology_type'] = int(row['topology_type'])
         r = reporters.setdefault(row['hostid'], {'ports': 0, 'lldp': [], 'cdp': [], 'chassis': None})
-        if row['topology_type'] == 1:
+        # the bench rules have one section each
+        if sections.get(row['itemid']) == [1]:
             r['ports'] += len(rows)
             for x in rows:
                 if x.get('loc_chassis'):
                     r['chassis'] = x['loc_chassis']
-        elif row['topology_type'] == 2:
+        elif sections.get(row['itemid']) == [2]:
             for x in rows:
                 r['cdp' if x.get('source') == 'cdp' else 'lldp'].append(x)
     for h, r in reporters.items():

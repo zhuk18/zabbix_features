@@ -76,7 +76,8 @@ A fixture is one JSON file: `fixtures_c/<name>.json`, the expected fingerprints 
  "name": "claim_key",                              the folder of the expected files
  "from": "discovery/test_claim_key.php ...",       where the cases come from (test, task, model section)
  "macros": {"{$TOPOLOGY.LINK.FRESH.SECONDS}": "60"},   global macros for the fixture (the test setup does it); the runner puts them back
- "hosts": {"R101": {"ip": "10.215.9.1", "rules": ["ports", "lldp"]}},   hosts and their rules (kinds of the bench: device, ports, lldp, cdp)
+ "hosts": {"R101": {"ip": "10.215.9.1", "rules": ["ports", "lldp"]}},   hosts and their rules (the rules of the bench: device, ports, lldp, cdp; or a name of "sections")
+ "sections": {"all": [1, 2]},                       optional: rules of the fixture with several sections (1 Port, 2 Neighbor, 5 Device); a ROW of such a rule has "section"
  "cases": [
   {"name": "resolution_changes",
    "note": "...",
@@ -96,8 +97,8 @@ ROW = {"raw_key": "r1", "name": "", "if_index": 1, "row_json": {...the row as th
 ```
 
 - The rows are **the rows of `topo_lld_row` as the stand-in database of the PHP tests holds them** after the setup of the test (214 part 6: the triggers of `standin_rows.inc.php` make one row per element of the
-  list: `raw_key` `r<position>`, `if_index` the position, `name` empty, `row_json` the element, kind the kind of the rule). The runner adds what a row needs of the table: the id (reserved in `ids` as the server does),
-  the rule, its prototype, the kind, `first_seen` and `last_seen` (the clock of the header). A row that stays in a later `load` of the same rule (same `raw_key`) is updated in place, so its result stays with it; a row that is not
+  list: `raw_key` `r<position>`, `if_index` the position, `name` empty, `row_json` the element, section the section of the rule). The runner adds what a row needs of the table: the id (reserved in `ids` as the server does),
+  the rule, its prototype, the section, `first_seen` and `last_seen` (the clock of the header). A row that stays in a later `load` of the same rule (same `raw_key`) is updated in place, so its result stays with it; a row that is not
   listed any more is deleted (this is the UPDATE of the PORTS snapshot in `test_claim_key.php` case 3, "a REPLACE of the rule would delete its observations by the foreign key").
 - The header (`topo_lld_snapshot`) gets the clock, the hash of the rows and the counters; `clock` is an integer, `now`, `now-N` or `now+N` (seconds, taken once when the case starts).
 - The expected graph is the fingerprint of the whole stored topology after the last run of the step, with the ids masked (`expected_check.py`): Devices, Ports, links, observations by natural key. What a
@@ -120,3 +121,6 @@ ROW = {"raw_key": "r1", "name": "", "if_index": 1, "row_json": {...the row as th
 `claim_key.json`: 5 cases (the 4 of `test_claim_key.php`, case 1 in two halves), 6 steps. `python fixture_run.py claim_key.json` (ZBX_TOKEN; the server with `StartTopologyManagers=1`) loads them, runs the C run
 and compares; `--write` wrote the expected files in `claim_key/`. Changing one expected value (for example the outcome of an observation in `claim_key/two_unresolved_refs.step0.json`) makes it fail with the entry by
 natural key; the proof is in the report of task 215.
+
+`sections_support.json` (task 223 part 3): the unit of support is (rule, source). LLDP moves to another neighbor on a port while CDP still reports the first one: the LLDP observation is `conflict`, the link
+stays (discovered via CDP). The case `one_rule` has one rule with the sections Port and Neighbor, the case `two_rules` the same rows in rules of one source each; their expected graphs are equal.

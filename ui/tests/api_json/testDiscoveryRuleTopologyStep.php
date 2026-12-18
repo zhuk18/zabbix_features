@@ -87,7 +87,7 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 	/**
 	 * @dataProvider getSources
 	 */
-	public function testDiscoveryRuleTopologyStep_CreateForEverySource(string $source, int $kind): void {
+	public function testDiscoveryRuleTopologyStep_CreateForEverySource(string $source, int $section): void {
 		$itemid = $this->call('discoveryrule.create', [
 			'hostid' => self::$ids['templateid'],
 			'name' => 'Rule '.$source,
@@ -95,8 +95,10 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'type' => ITEM_TYPE_TRAPPER,
 			'preprocessing' => self::step($source."\nempty\n20")
 		])['result']['itemids'][0];
-		// task 214: the kind of a rule is its topology prototype
-		$this->call('topologyprototype.create', [['itemid' => $itemid, 'kind' => $kind]]);
+		// the section of a rule's rows is in its topology prototype (task 223)
+		$this->call('topologyprototype.create', [
+			['itemid' => $itemid, 'sections' => [['section' => $section]]]
+		]);
 
 		$this->assertSame($source."\nempty\n20", $this->getParams($itemid));
 	}
@@ -113,12 +115,24 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 		$this->assertSame("ports\nerror\n20", $this->getParams($itemid), 'missing_mib defaults to error, mac_limit to 20');
 	}
 
+	public function testDiscoveryRuleTopologyStep_ListOfSources(): void {
+		$itemid = $this->call('discoveryrule.create', [
+			'hostid' => self::$ids['templateid'],
+			'name' => 'Several sources',
+			'key_' => 'topo.step.list',
+			'type' => ITEM_TYPE_TRAPPER,
+			'preprocessing' => self::step("device, ports,lldp,cdp\nempty, error,empty,empty")
+		])['result']['itemids'][0];
+
+		$this->assertSame("device,ports,lldp,cdp\nempty,error,empty,empty\n20", $this->getParams($itemid));
+	}
+
 	public static function getInvalidParams(): array {
 		// release 1 (LLD spec 2.22 §4.2): the sources `fdb` and `lag` and the MAC limit are refused; the error is the one of an unknown value
 		$sources = 'value must be one of "ports", "lldp", "cdp", "device".';
 
 		return [
-			'no source' => ['', 'Invalid parameter "/1/preprocessing/1/params/1": '.$sources],
+			'no source' => ['', 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'],
 			'unknown source' => ['routes', 'Invalid parameter "/1/preprocessing/1/params/1": '.$sources],
 			'unknown missing MIB action' => ["ports\nmaybe",
 				'Invalid parameter "/1/preprocessing/1/params/2": value must be one of "error", "empty".'
@@ -133,6 +147,13 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			],
 			'MAC limit is not a number' => ["ports\nempty\nmany",
 				'Invalid parameter "/1/preprocessing/1/params/3": an integer is expected.'
+			],
+			'a source twice (LLD spec 2.34)' => ["ports,ports\nempty\n20",
+				'Invalid parameter "/1/preprocessing/1/params/1": each source can be listed once.'
+			],
+			'an unknown source in a list' => ["ports,routes\nempty\n20", 'Invalid parameter "/1/preprocessing/1/params/1": '.$sources],
+			'fewer missing MIB actions than sources' => ["ports,lldp,cdp\nerror,empty\n20",
+				'Invalid parameter "/1/preprocessing/1/params/2": one value for all sources or one per source is expected.'
 			],
 			'too many parameters' => ["ports\nempty\n20\nx",
 				'Invalid parameter "/1/preprocessing/1/params": unexpected parameter "4".'
@@ -235,7 +256,9 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'type' => ITEM_TYPE_TRAPPER,
 			'preprocessing' => self::step("ports\nempty\n20")
 		])['result']['itemids'][0];
-		$this->call('topologyprototype.create', [['itemid' => $itemid, 'kind' => ZBX_TOPOLOGY_TYPE_PORTS]]);
+		$this->call('topologyprototype.create', [
+			['itemid' => $itemid, 'sections' => [['section' => ZBX_TOPOLOGY_TYPE_PORTS]]]
+		]);
 
 		$this->call('discoveryrule.update', [
 			'itemid' => $itemid,
@@ -245,7 +268,7 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 
 		$this->call('discoveryrule.update', [
 			'itemid' => $itemid,
-			'preprocessing' => self::step("nothing\nempty\n7")
+			'preprocessing' => self::step("nothing\nempty\n20")
 		], 'Invalid parameter "/1/preprocessing/1/params/1": value must be one of "ports", "lldp", "cdp", "device".');
 	}
 
@@ -303,11 +326,13 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 				'hostids' => $templateid,
 				'selectPreprocessing' => ['type', 'params']
 			])['result'] as $rule) {
-				$kinds = array_column($this->call('topologyprototype.get', [
-					'output' => ['itemid', 'kind'],
+				$prototypes = $this->call('topologyprototype.get', [
+					'output' => ['itemid'],
+					'selectSections' => ['section'],
 					'discoveryids' => $rule['itemid']
-				])['result'], 'kind');
-				$result[$rule['key_']] = [$kinds ? $kinds[0] : '0', $rule['preprocessing']];
+				])['result'];
+				$sections = $prototypes ? array_column($prototypes[0]['sections'], 'section') : [];
+				$result[$rule['key_']] = [$sections, $rule['preprocessing']];
 			}
 
 			ksort($result);

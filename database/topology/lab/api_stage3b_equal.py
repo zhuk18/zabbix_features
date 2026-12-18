@@ -34,7 +34,7 @@ try:
     page = Session('lab166-eq', password)
     if '--no-page' in sys.argv:
         # B1: the prototype's endpoints give at most 5 000 rows an outcome and one scope: compare with the tables, and time
-        n_obs = int(sql("select count(*) from topo_observations o join items i on i.itemid = o.itemid and i.status = 0 join topo_lld_snapshot s on s.itemid = o.itemid and s.topology_type = (select tp.kind from topology_prototype tp where tp.itemid = i.itemid and tp.discover = 0) join hosts h on h.hostid = i.hostid and h.status = 0")[0][0])
+        n_obs = int(sql("select count(*) from topo_observations o join items i on i.itemid = o.itemid and i.status = 0 join topo_lld_snapshot s on s.itemid = o.itemid and exists (select 1 from topology_prototype tp where tp.itemid = i.itemid and tp.discover = 0) join hosts h on h.hostid = i.hostid and h.status = 0")[0][0])
         got = api.call('topologyobservation.get', {'countOutput': True})
         check(got == str(n_obs), 'observations: %s in the API, %d in the tables' % (got, n_obs))
         for o, n in sql("select outcome, count(*) from topo_observations group by outcome"):

@@ -40,7 +40,7 @@ def make_host(api, groupid, name, ip, kinds):
     for kind in kinds:
         key, ttype = bench.RULES[kind]
         itemid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'D114 ' + kind, 'key_': key, 'type': 2})['itemids'][0]
-        api.call('topologyprototype.create', [{'itemid': itemid, 'kind': ttype}])
+        api.call('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': ttype}]}])
         items[kind] = int(itemid)
     return int(hostid), items
 

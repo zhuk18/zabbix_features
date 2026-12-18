@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 210 part 6: tests of the topology prototype on the running dev Zabbix (API, inheritance, export/import, server mapping, rights).
+"""Task 210 part 6, task 223 part 4 (sections): tests of the topology prototype on the running dev Zabbix (API, inheritance, export/import, server mapping, rights).
 Needs ZBX_TOKEN (Super admin) in the environment, the server running, bin/zabbix_sender in the repo. Makes its own template, hosts and
 user (the password of the test user is random, kept in memory only) and deletes them at the end. Run from database/topology/lab:
     ~/work/labenv/bin/python -m unittest prototype_api.test_topology_prototype_api -v
@@ -23,6 +23,11 @@ from labsim.zbx import Api  # noqa: E402
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 SENDER = os.path.join(HERE, '..', '..', '..', '..', 'bin', 'zabbix_sender')
 PREFIX = 'tp210-'
+
+
+def sql(query):
+    """The lab database, for what the API does not show."""
+    return subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', query], capture_output=True, text=True, check=True).stdout.strip()
 
 
 class Base(unittest.TestCase):
@@ -77,71 +82,134 @@ class Base(unittest.TestCase):
         return self.api.call('discoveryrule.create', dict({'hostid': hostid, 'name': key, 'key_': key, 'type': 2}, **kw))['itemids'][0]
 
     def protos(self, **kw):
-        return self.api.call('topologyprototype.get', dict({'output': 'extend', 'selectFields': 'extend'}, **kw))
+        return self.api.call('topologyprototype.get', dict({'output': 'extend', 'selectSections': 'extend'}, **kw))
+
+    def create(self, itemid, *sections, **kw):
+        return self.api.call('topologyprototype.create', [dict({'itemid': itemid, 'sections': list(sections)}, **kw)])['topology_prototypeids'][0]
+
+
+PORT, NEIGHBOR, DEVICE = 1, 2, 5
+
+
+def section(number, **kw):
+    return dict({'section': number}, **kw)
+
+
+def fields(**kw):
+    return [{'name': '{#%s}' % k, 'value': v} for k, v in kw.items()]
+
+
+def mapping(prototype):
+    """What a copy must keep of a prototype: every section with its content."""
+    return [(x['section'], x['source'], x['source_macro'], x['name_template'], x['key_template'], sorted((f['name'], f['value']) for f in x['fields']))
+            for x in prototype['sections']]
+
+
+THREE = [section(PORT, name_template='p {#IFNAME}'), section(NEIGHBOR, source=1, fields=fields(REM_PORT='a')), section(DEVICE, key_template='device')]
 
 
 class TestApi(Base):
     def test_create_update_delete(self):
         h = self.host('crud')
         r = self.rule(h, 'a.rule')
-        pid = self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2, 'source': 1,
-                            'fields': [{'name': '{#REM_PORT}', 'value': 'p{#N}'}]}])['topology_prototypeids'][0]
+        pid = self.create(r, section(NEIGHBOR, source=1, fields=fields(REM_PORT='p{#N}')), section(PORT))
         p = self.protos(topology_prototypeids=[pid])[0]
-        self.assertEqual((p['kind'], p['source'], p['discover']), ('2', '1', '0'))
-        self.assertEqual(p['fields'], [{'name': '{#REM_PORT}', 'value': 'p{#N}'}])
-        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'source': 2, 'discover': 1,
-                      'fields': [{'name': '{#REM_CHASSIS}', 'value': '{#M}'}]}])
+        self.assertNotIn('kind', p)
+        self.assertEqual(p['discover'], '0')
+        self.assertEqual([x['section'] for x in p['sections']], ['1', '2'])
+        self.assertEqual((p['sections'][1]['source'], p['sections'][1]['fields']), ('1', fields(REM_PORT='p{#N}')))
+        # update replaces the array: one section changed, one gone, one new
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'discover': 1,
+                      'sections': [section(NEIGHBOR, source=2, fields=fields(REM_CHASSIS='{#M}')), section(DEVICE)]}])
         p = self.protos(topology_prototypeids=[pid])[0]
-        self.assertEqual((p['source'], p['discover']), ('2', '1'))
-        self.assertEqual([f['name'] for f in p['fields']], ['{#REM_CHASSIS}'])
+        self.assertEqual(p['discover'], '1')
+        self.assertEqual([x['section'] for x in p['sections']], ['2', '5'])
+        self.assertEqual((p['sections'][0]['source'], p['sections'][0]['fields']), ('2', fields(REM_CHASSIS='{#M}')))
+        # without `sections` the sections stay
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'discover': 0}])
+        self.assertEqual([x['section'] for x in self.protos(topology_prototypeids=[pid])[0]['sections']], ['2', '5'])
         self.api.call('topologyprototype.delete', [pid])
         self.assertEqual(self.protos(topology_prototypeids=[pid]), [])
 
     def test_validation(self):
         h = self.host('val')
         r = self.rule(h, 'v.rule')
-        self.err('topologyprototype.create', [{'itemid': r, 'kind': 3}], 'kind')
-        self.err('topologyprototype.create', [{'itemid': r, 'kind': 2, 'fields': [{'name': '{#NOPE}', 'value': 'x'}]}], 'contract')
-        self.err('topologyprototype.create', [{'itemid': r, 'kind': 1, 'source': 1}], 'source')
-        pid = self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2}])['topology_prototypeids'][0]
-        self.err('topologyprototype.create', [{'itemid': r, 'kind': 1}], 'already')
+        self.err('topologyprototype.create', [{'itemid': r}], 'sections')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': []}], 'cannot be empty')
+        for reserved in (3, 4):
+            self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(reserved)]}], 'value must be one of 1, 2, 5')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(PORT), section(PORT)]}], 'already exists')
+        self.err('topologyprototype.create', [{'itemid': r, 'kind': 2}], 'unexpected parameter "kind"')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(NEIGHBOR, fields=fields(NOPE='x'))]}], 'contract')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(PORT, source=1)]}], 'source')
+        pid = self.create(r, section(NEIGHBOR))
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(PORT)]}], 'already')
+        self.err('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': []}], 'cannot be empty')
         self.api.call('topologyprototype.delete', [pid])
 
     def test_audit(self):
         h = self.host('audit')
         r = self.rule(h, 'au.rule')
-        pid = self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 5}])['topology_prototypeids'][0]
-        log = self.api.call('auditlog.get', {'output': 'extend', 'filter': {'resourcetype': 63, 'resourceid': pid}})
-        self.assertTrue(log and log[0]['action'] == '0')
+        pid = self.create(r, section(DEVICE, fields=fields(LOC_SYSNAME='{#A}')))
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': [section(DEVICE, fields=fields(LOC_SYSNAME='{#B}')), section(PORT)]}])
+        log = self.api.call('auditlog.get', {'output': 'extend', 'filter': {'resourcetype': 63, 'resourceid': pid}, 'sortfield': 'clock'})
+        self.assertEqual(sorted(x['action'] for x in log), ['0', '1'])
+        update = json.loads([x for x in log if x['action'] == '1'][0]['details'])
+        changed = [k for k, v in update.items() if k.startswith('topologyprototype.sections[') and v[0] == 'update' and k.endswith('.value')]
+        self.assertEqual([update[k][1:] for k in changed], [['{#B}', '{#A}']], update)
+        self.assertIn('add', [v[0] for k, v in update.items() if k.startswith('topologyprototype.sections[')], update)
+
+    def test_change_drops_rows(self):
+        h = self.host('drop')
+        r = self.rule(h, 'd.rule')
+        pid = self.create(r, section(PORT))
+
+        def seed():
+            for q in ('delete from topo_lld_snapshot where itemid=%d', "insert into topo_lld_snapshot (itemid,hostid,clock,rows_hash,rows_json) select itemid,hostid,1,'x','' from items where itemid=%d",
+                      "insert into topo_lld_source (itemid,source,mib_state,rows_dropped) values (%d,'ports',1,0)"):
+                sql(q % int(r))
+
+        def left():
+            return sql('select (select count(*) from topo_lld_snapshot where itemid=%d),(select count(*) from topo_lld_source where itemid=%d)' % (int(r), int(r)))
+
+        seed()
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': [section(PORT, name_template='n')]}])
+        self.assertEqual(left(), '1\t1', 'a name template is not a change of the mapping')
+        for sections in ([section(PORT, name_template='n'), section(DEVICE)], [section(DEVICE)], [section(DEVICE, key_template='k')], [section(DEVICE, fields=fields(LOC_SYSNAME='s'))]):
+            seed()
+            self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': sections}])
+            self.assertEqual(left(), '0\t0', sections)
 
 
 class TestInheritance(Base):
+    """The copy paths of LLD spec §2.4: 1 template to host, 2 template to template, 5 linking by the server (a host of a host prototype), 6 nested LLD, 7 unlink, unlink and clear.
+    Path 3 (full clone) is in the page check ui_check_040/topology_prototype_check.py (the frontend only has it)."""
+
     def test_link_edit_unlink(self):
         t = self.template('tpl')
         r = self.rule(t, 'i.rule')
-        pid = self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2, 'source': 1,
-                            'fields': [{'name': '{#REM_PORT}', 'value': 'a'}]}])['topology_prototypeids'][0]
+        pid = self.create(r, *THREE)
         h = self.host('child', [t])
         child = self.protos(hostids=[h])
         self.assertEqual(len(child), 1)
         self.assertEqual(child[0]['templateid'], pid)
-        self.assertEqual(child[0]['fields'], [{'name': '{#REM_PORT}', 'value': 'a'}])
+        self.assertEqual(mapping(child[0]), mapping(self.protos(topology_prototypeids=[pid])[0]))
         # the template changes: the child follows
-        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'source': 2,
-                      'fields': [{'name': '{#REM_PORT}', 'value': 'b'}]}])
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': [section(NEIGHBOR, source=2, fields=fields(REM_PORT='b'))]}])
         child = self.protos(hostids=[h])[0]
-        self.assertEqual((child['source'], child['fields'][0]['value']), ('2', 'b'))
+        self.assertEqual(mapping(child), mapping(self.protos(topology_prototypeids=[pid])[0]))
         # an inherited prototype: only "discover"
         cid = child['topology_prototypeid']
-        self.err('topologyprototype.update', [{'topology_prototypeid': cid, 'kind': 1}], 'inherited')
+        self.err('topologyprototype.update', [{'topology_prototypeid': cid, 'sections': [section(PORT)]}], 'inherited')
         self.err('topologyprototype.delete', [cid], 'inherited')
         self.api.call('topologyprototype.update', [{'topology_prototypeid': cid, 'discover': 1}])
         self.assertEqual(self.protos(topology_prototypeids=[cid])[0]['discover'], '1')
-        # unlink: the prototype stays as the host's own
+        # unlink: the prototype stays as the host's own, with its sections
         self.api.call('host.update', {'hostid': h, 'templates': []})
         own = self.protos(hostids=[h])
         self.assertEqual(len(own), 1)
         self.assertEqual(own[0]['templateid'], '0')
+        self.assertEqual(mapping(own[0]), mapping(child))
         # link again: it is taken over
         self.api.call('host.update', {'hostid': h, 'templates': [{'templateid': t}]})
         self.assertEqual(self.protos(hostids=[h])[0]['templateid'], pid)
@@ -159,36 +227,116 @@ class TestInheritance(Base):
         r = self.rule(t, 'i2.rule')
         h = self.host('child2', [t])
         self.assertEqual(self.protos(hostids=[h]), [])
-        self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 1}])
-        self.assertEqual(len(self.protos(hostids=[h])), 1)
+        self.create(r, *THREE)
+        self.assertEqual(len(self.protos(hostids=[h])[0]['sections']), 3)
+
+    def test_template_to_template(self):
+        t = self.template('outer')
+        r = self.rule(t, 'n.rule')
+        pid = self.create(r, *THREE)
+        t2 = self.template('inner')
+        self.api.call('template.update', {'templateid': t2, 'templates': [{'templateid': t}]})
+        h = self.host('nested', [t2])
+        for hostid in (t2, h):
+            self.assertEqual(mapping(self.protos(hostids=[hostid])[0]), mapping(self.protos(topology_prototypeids=[pid])[0]))
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': [section(DEVICE)]}])
+        for hostid in (t2, h):
+            self.assertEqual([x['section'] for x in self.protos(hostids=[hostid])[0]['sections']], ['5'])
+
+
+class TestServerCopies(Base):
+    """The copies that the server makes (LLD spec §2.4 items 5 and 6)."""
+
+    def send_until(self, host, key, rows, found):
+        deadline = time.time() + 180
+        while time.time() < deadline:
+            subprocess.run([SENDER, '-z', '127.0.0.1', '-s', host, '-k', key, '-o', json.dumps({'data': rows})], capture_output=True)
+            time.sleep(6)
+            result = found()
+            if result:
+                return result
+        self.fail('the server did not make the object in 180 s')
+
+    def test_host_prototype_links_template(self):
+        t = self.template('hp')
+        r = self.rule(t, 'hp.rule')
+        pid = self.create(r, *THREE)
+        h = self.host('parent')
+        outer = self.rule(h, 'outer.rule')
+        self.api.call('hostprototype.create', {'ruleid': outer, 'host': PREFIX + 'made-{#H}', 'groupLinks': [{'groupid': self.group}],
+                      'templates': [{'templateid': t}]})
+        made = self.send_until(PREFIX + 'parent', 'outer.rule', [{'{#H}': '1'}],
+                               lambda: self.api.call('host.get', {'output': ['hostid'], 'filter': {'host': PREFIX + 'made-1'}}))
+        child = self.protos(hostids=[made[0]['hostid']])[0]
+        self.assertEqual(child['templateid'], pid)
+        self.assertEqual(mapping(child), mapping(self.protos(topology_prototypeids=[pid])[0]))
+
+    def test_nested_lld(self):
+        h = self.host('lld')
+        outer = self.rule(h, 'o.rule')
+        rp = self.api.call('discoveryruleprototype.create', {'hostid': h, 'ruleid': outer, 'name': 'r {#N}', 'key_': 'i.rule[{#N}]', 'type': 2})['itemids'][0]
+        pid = self.create(rp, *THREE)
+        made = self.send_until(PREFIX + 'lld', 'o.rule', [{'{#N}': '1'}],
+                               lambda: self.api.call('discoveryrule.get', {'output': ['itemid'], 'hostids': [h], 'filter': {'key_': 'i.rule[1]'}}))
+        child = self.send_until(PREFIX + 'lld', 'o.rule', [{'{#N}': '1'}], lambda: self.protos(discoveryids=[made[0]['itemid']]))[0]
+        self.assertEqual(mapping(child), mapping(self.protos(topology_prototypeids=[pid])[0]))
+        # the rule prototype changes: the discovered rule follows with the next value
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': [section(DEVICE)]}])
+        self.send_until(PREFIX + 'lld', 'o.rule', [{'{#N}': '1'}],
+                        lambda: [x['section'] for x in self.protos(discoveryids=[made[0]['itemid']])[0]['sections']] == ['5'])
 
 
 class TestExportImport(Base):
     RULES = {'templates': {'createMissing': True, 'updateExisting': True},
              'discoveryRules': {'createMissing': True, 'updateExisting': True, 'deleteMissing': False}}
 
+    def import_(self, src):
+        self.api.call('configuration.import', {'format': 'yaml', 'source': src, 'rules': self.RULES})
+
+    def templateid(self, name):
+        return self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': PREFIX + name}})[0]['templateid']
+
     def test_round_trip(self):
         t = self.template('exp')
         r = self.rule(t, 'e.rule')
-        self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2, 'source': 2, 'discover': 1,
-                      'fields': [{'name': '{#REM_PORT}', 'value': 'x{#N}'}, {'name': '{#LOC_PORT_NUM}', 'value': '7'}]}])
+        self.create(r, section(NEIGHBOR, source=2, fields=fields(REM_PORT='x{#N}', LOC_PORT_NUM='7')), section(DEVICE, name_template='d'), discover=1)
         before = self.protos(hostids=[t])[0]
         src = self.api.call('configuration.export', {'format': 'yaml', 'options': {'templates': [t]}})
-        for word in ('topology_prototypes', 'kind: NEIGHBORS', 'source: CDP', 'discover: NO_DISCOVER'):
+        for word in ('topology_prototypes', 'sections', 'section: NEIGHBOR', 'section: DEVICE', 'source: CDP', 'discover: NO_DISCOVER'):
             self.assertIn(word, src)
+        self.assertNotIn('kind:', src)
         self.api.call('template.delete', [t])
-        self.api.call('configuration.import', {'format': 'yaml', 'source': src, 'rules': self.RULES})
-        t2 = self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': PREFIX + 'exp'}})[0]['templateid']
+        self.import_(src)
+        t2 = self.templateid('exp')
         after = self.protos(hostids=[t2])[0]
-        for k in ('kind', 'source', 'source_macro', 'discover'):
-            self.assertEqual(before[k], after[k], k)
-        self.assertEqual(sorted(before['fields'], key=lambda f: f['name']), sorted(after['fields'], key=lambda f: f['name']))
+        self.assertEqual((before['discover'], mapping(before)), (after['discover'], mapping(after)))
         # a second import with another source updates
-        self.api.call('configuration.import', {'format': 'yaml', 'source': src.replace('source: CDP', 'source: LLDP'), 'rules': self.RULES})
-        self.assertEqual(self.protos(hostids=[t2])[0]['source'], '1')
+        self.import_(src.replace('source: CDP', 'source: LLDP'))
+        self.assertEqual(self.protos(hostids=[t2])[0]['sections'][0]['source'], '1')
+        # the reserved sections are refused as an unknown value
+        self.err('configuration.import', {'format': 'yaml', 'source': src.replace('section: DEVICE', 'section: LAG'), 'rules': self.RULES}, 'unexpected constant "LAG"')
+
+    def old_file(self, name, rule_lines):
+        t = self.template(name)
+        self.rule(t, 'o.rule')
+        src = self.api.call('configuration.export', {'format': 'yaml', 'options': {'templates': [t]}})
+        match = re.search(r'\n( +)key: o\.rule\n', src)
+        indent = match.group(1)
+        self.api.call('template.delete', [t])
+        return src[:match.end()] + ''.join(indent + line + '\n' for line in rule_lines) + src[match.end():]
+
+    def test_import_older_forms(self):
+        # task 214: a prototype with its type (the key of those files is `kind`) is one section of it
+        self.import_(self.old_file('old1', ['topology_prototypes:', '  - kind: NEIGHBORS', '    source: CDP', '    fields:', '      - name: \'{#REM_PORT}\'',
+                                            '        value: v']))
+        got = self.protos(hostids=[self.templateid('old1')])[0]
+        self.assertEqual(mapping(got), [('2', '2', '', '', '', [('{#REM_PORT}', 'v')])])
+        # task 214, older still: `topology_type` of the rule
+        self.import_(self.old_file('old2', ['topology_type: PORTS']))
+        self.assertEqual(mapping(self.protos(hostids=[self.templateid('old2')])[0]), [('1', '0', '', '', '', [])])
 
     def test_template_file_has_prototypes(self):
-        # task 214: the template of the repo is "Topology by SNMP" with prototypes; imported under a test name it has the four prototypes
+        # task 214: the template of the repo is "Topology by SNMP" with prototypes; imported under a test name it has one rule with one prototype of three sections (task 223)
         path = os.path.join(HERE, '..', '..', 'discovery', 'template_topology_by_snmp.yaml')
         with open(path) as f:
             body = f.read()
@@ -200,9 +348,9 @@ class TestExportImport(Base):
         body = head + sep + re.sub(r'\buuid: [0-9a-f]{32}\b', lambda m: 'uuid: ' + uuid.uuid4().hex, rest)
         self.api.call('configuration.import', {'format': 'yaml', 'source': body, 'rules': dict(self.RULES, template_groups={'createMissing': True, 'updateExisting': False}, items={'createMissing': True, 'updateExisting': True, 'deleteMissing': False})})
         t = self.api.call('template.get', {'output': ['templateid'], 'filter': {'host': PREFIX + 'snmpfile'}})[0]['templateid']
-        kinds = sorted((p['discoveryRule']['key_'], p['kind'], p['source']) for p in
-                       self.api.call('topologyprototype.get', {'output': 'extend', 'hostids': [t], 'selectDiscoveryRule': ['key_']}))
-        self.assertEqual(kinds, [('topology.cdp', '2', '2'), ('topology.device', '5', '0'), ('topology.lldp', '2', '1'), ('topology.ports', '1', '0')])
+        got = sorted((p['discoveryRule']['key_'], [(x['section'], x['source']) for x in p['sections']]) for p in
+                     self.protos(hostids=[t], selectDiscoveryRule=['key_']))
+        self.assertEqual(got, [('topology.discovery', [('1', '0'), ('2', '0'), ('5', '0')])])
         self.api.call('template.delete', [t])
 
     def test_no_topology_type_on_rules(self):
@@ -219,7 +367,7 @@ class TestRights(Base):
     def test_admin_without_group_rights(self):
         h = self.host('rights')
         r = self.rule(h, 'rt.rule')
-        pid = self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2}])['topology_prototypeids'][0]
+        pid = self.create(r, section(NEIGHBOR))
         other = self.api.call('hostgroup.create', {'name': PREFIX + 'other'})['groupids'][0]
         ug = self.api.call('usergroup.create', {'name': PREFIX + 'ug', 'hostgroup_rights': [{'id': other, 'permission': 3}]})['usrgrpids'][0]
         password = secrets.token_urlsafe(24) + 'Aa1!'
@@ -230,16 +378,16 @@ class TestRights(Base):
         token = json.load(urllib.request.urlopen(req))['result']
         user = Api(URL, token)
         self.assertEqual(user.call('topologyprototype.get', {'output': ['topology_prototypeid']}), [])
-        self.err('topologyprototype.update', [{'topology_prototypeid': pid, 'kind': 1}], 'permissions', user)
+        self.err('topologyprototype.update', [{'topology_prototypeid': pid, 'discover': 1}], 'permissions', user)
         self.err('topologyprototype.delete', [pid], 'permissions', user)
-        self.err('topologyprototype.create', [{'itemid': r, 'kind': 1}], 'permissions', user)
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(PORT)]}], 'permissions', user)
         # read right only: reads, does not change
         self.api.call('usergroup.update', {'usrgrpid': ug, 'hostgroup_rights': [{'id': self.group, 'permission': 2}]})
         self.assertEqual(len(user.call('topologyprototype.get', {'output': ['topology_prototypeid']})), 1)
-        self.err('topologyprototype.update', [{'topology_prototypeid': pid, 'kind': 1}], 'permissions', user)
+        self.err('topologyprototype.update', [{'topology_prototypeid': pid, 'discover': 1}], 'permissions', user)
         # read-write: changes
         self.api.call('usergroup.update', {'usrgrpid': ug, 'hostgroup_rights': [{'id': self.group, 'permission': 3}]})
-        user.call('topologyprototype.update', [{'topology_prototypeid': pid, 'kind': 1}])
+        user.call('topologyprototype.update', [{'topology_prototypeid': pid, 'discover': 1}])
 
 
 class TestServerMapping(Base):
@@ -260,11 +408,11 @@ class TestServerMapping(Base):
     def test_mapping(self):
         h = self.host('map')
         r = self.rule(h, 'm.rule')
-        self.api.call('topologyprototype.create', [{'itemid': r, 'kind': 2, 'source': 2, 'fields': [
+        self.create(r, section(NEIGHBOR, source=2, fields=[
             {'name': '{#REM_CHASSIS}', 'value': '{#AP_MAC}'},               # a macro
             {'name': '{#REM_PORT}', 'value': 'port-{#N}'},                   # a text with macros
             {'name': '{#LOC_PORT_NUM}', 'value': '7'},                       # a constant
-            {'name': '{#REM_SYSNAME}', 'value': ''}]}])                      # empty: the contract macro stays
+            {'name': '{#REM_SYSNAME}', 'value': ''}]))                       # empty: the contract macro stays
         rows = [{'{#AP_MAC}': '00:11:22:33:44:55', '{#N}': '3', '{#REM_SYSNAME}': 'sw-x'}]
         snap = None
         deadline = time.time() + 120

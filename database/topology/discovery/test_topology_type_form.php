@@ -54,7 +54,7 @@ check(ZBX_TOPOLOGY_TYPE_LEARNED_MACS === 3 && ZBX_TOPOLOGY_TYPE_LAG === 4 && ZBX
 echo "=== the step form ===\n";
 $partial = (string) file_get_contents($ui.'/app/partials/item.edit.preprocessing.tab.php');
 $script = (string) file_get_contents($ui.'/app/partials/js/item.edit.preprocessing.tab.js.php');
-check(str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS') && str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_LLDP') && str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_CDP') && str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_DEVICE'), 'the form offers the sources ports, LLDP, CDP and Device');
+check(str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1') && str_contains($partial, 'preprocessing[#{rowNum}][params_0]'), 'the form has the list of sources (LLD spec 2.34), with those of release 1 in its hint');
 check(!str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_FDB') && !str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_LAG') && !str_contains($partial, 'Learned MACs') && !str_contains($partial, 'LAG members'), 'the form does not offer fdb and lag');
 check(!str_contains($partial, 'MAC limit') && !str_contains($partial, 'topology-mac-limit') && !str_contains($script, 'topology-mac-limit') && !str_contains($script, 'TOPOLOGY_SOURCE_FDB'), 'the form has no MAC limit field and the script does not handle it');
 check(ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1 === ['ports', 'lldp', 'cdp', 'device'], 'the validators of the step (API and form) use the list of release 1');

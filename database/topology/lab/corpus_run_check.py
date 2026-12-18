@@ -54,7 +54,7 @@ def make_host(api, name, ip, groupid):
     for source, kind in KINDS.items():
         itemid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'Topology ' + source, 'key_': 'topology.' + source, 'type': 2,
                                                    'lifetime_type': 1, 'enabled_lifetime_type': 1})['itemids'][0]
-        api.call('topologyprototype.create', [{'itemid': itemid, 'kind': kind}])
+        api.call('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': kind}]}])
     return int(hostid)
 
 

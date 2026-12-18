@@ -95,7 +95,7 @@ try:
     group_id = api('hostgroup.create', {'name': 'RUNREQ-CHECK-GROUP'})['groupids'][0]
     host_id = api('host.create', {'host': HOST, 'groups': [{'groupid': group_id}]})['hostids'][0]
     rule_id = api('discoveryrule.create', {'hostid': host_id, 'name': 'Run request check', 'key_': KEY, 'type': 2})['itemids'][0]
-    api('topologyprototype.create', [{'itemid': rule_id, 'kind': 2}])      # task 214: the kind of a rule is its topology prototype
+    api('topologyprototype.create', [{'itemid': rule_id, 'sections': [{'section': 2}]}])      # a topology rule: a rule with a topology prototype
     now = int(time.time())
 
     print('=== 1. a new snapshot: the server asks for a run with the reason `data` ===')
@@ -133,9 +133,9 @@ try:
     time.sleep(SETTLE + 8)
     check(request_row()['at'] == first_at, 'one request at a time: its time stays (many changed snapshots give one request)', request_row())
 
-    print('=== 4. a change of the topology type deletes the snapshot: the frontend sets `data` (§5.5 rule 6) ===')
+    print('=== 4. a change of the sections deletes the snapshot: the frontend sets `data` (§5.5 rule 6) ===')
     clear()
-    api('topologyprototype.update', [{'topology_prototypeid': api('topologyprototype.get', {'output': ['topology_prototypeid'], 'discoveryids': [rule_id]})[0]['topology_prototypeid'], 'kind': 1, 'source': 0}])
+    api('topologyprototype.update', [{'topology_prototypeid': api('topologyprototype.get', {'output': ['topology_prototypeid'], 'discoveryids': [rule_id]})[0]['topology_prototypeid'], 'sections': [{'section': 1}]}])
     row = request_row()
     check(row['at'] > 0 and row['reason'] == 'data', 'the request is set with the reason `data` by the API call', row)
     check(sql("SELECT COUNT(*) FROM topo_lld_snapshot WHERE itemid = %s" % rule_id) == '0', 'and the snapshot of the rule is gone')

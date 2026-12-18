@@ -736,8 +736,8 @@ static int	update_host_maintenances(void)
  * Return value: SUCCEED - there is one; FAIL - there is none                 *
  *                                                                            *
  * Comments: a discovery rule that has a topology prototype that is not       *
- *           disabled (task 214: the Topology type of the rule is gone, the   *
- *           kind is on the prototype). One query once a topology run period *
+ *           disabled (task 214: the Topology type of the rule is gone; the   *
+ *           sections are on the prototype). One query once a run period    *
  *           (task 173, model 6.1, D55).                                      *
  *                                                                            *
  ******************************************************************************/

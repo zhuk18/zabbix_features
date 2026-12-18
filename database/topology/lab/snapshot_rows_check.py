@@ -30,13 +30,14 @@ def check(condition, text, detail=None):
 def stored():
     """itemid -> the stored rows (rows_json, decoded) of every snapshot. --raw: the batch output of mysql escapes a backslash."""
     # task 213: the rows are the current observation rows (topo_lld_row) in LLD's order (if_index, then the text of the row); the snapshot is the header
-    out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select s.itemid, s.topology_type, coalesce(r.if_index, \'\'), coalesce(r.row_json, \'\') from topo_lld_snapshot s'
+    out = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select s.itemid, coalesce(r.section, 0), coalesce(r.if_index, \'\'), coalesce(r.row_json, \'\') from topo_lld_snapshot s'
                           ' left join topo_lld_row r on r.itemid = s.itemid and r.status = 0'], capture_output=True, text=True, check=True).stdout
     found = {}
     for line in out.splitlines():
-        itemid, topology_type, if_index, row_json = line.split('\t', 3)
-        found.setdefault(itemid, (topology_type, []))
+        itemid, section, if_index, row_json = line.split('\t', 3)
+        found.setdefault(itemid, (set(), []))
         if row_json:
+            found[itemid][0].add(section)      # a rule can have rows of several sections (D121)
             found[itemid][1].append((int(if_index), row_json))
     return {i: (t, [json.loads(r[1]) for r in sorted(rs)]) for i, (t, rs) in found.items()}
 
@@ -57,10 +58,10 @@ made = {'hosts': [], 'groups': [], 'users': [], 'usergroups': []}
 try:
     print('=== 1. the rows equal the stored rows (R1) ===')
     db = stored()
-    snaps = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'topology_type', 'rows_total'], 'selectRows': 'extend'})
+    snaps = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'rows_total'], 'selectRows': 'extend'})
     by_id = {s['itemid']: s for s in snaps}
-    for topology_type, name in (('2', 'Neighbor'), ('1', 'Port'), ('5', 'Device')):
-        itemid = next((i for i, (t, rows) in sorted(db.items()) if t == topology_type and len(rows) >= (1 if topology_type == '5' else 2)), None)      # a Device snapshot has one row
+    for section, name in (('2', 'Neighbor'), ('1', 'Port'), ('5', 'Device')):
+        itemid = next((i for i, (t, rows) in sorted(db.items()) if section in t and len(rows) >= 2), None)
         got = by_id.get(itemid, {}).get('rows')
         check(itemid is not None and got == db[itemid][1], '%s rule %s: %d rows, the same order and values as rows_json' % (name, itemid, len(got or [])), [got, db.get(itemid)])
     with_rows = [s for s in snaps if s['itemid'] in db]
@@ -73,9 +74,6 @@ try:
     five = api.call('topologysnapshot.get', {'output': ['itemid'], 'selectRows': 'extend', 'limitSelects': 5})
     check(all(s['rows'] == db[s['itemid']][1][:5] for s in five if s['itemid'] in db) and any(len(db[s['itemid']][1]) > 5 for s in five if s['itemid'] in db),
           'limitSelects 5: the first 5 rows of each snapshot (and all rows of a smaller one)')
-    empty = next((i for i, (t, rows) in db.items() if rows == []), None)
-    got = api.call('topologysnapshot.get', {'itemids': [empty], 'output': ['itemid', 'rows_total'], 'selectRows': 'extend'}) if empty else []
-    check(empty is not None and got and got[0]['rows'] == [] and got[0]['rows_total'] == '0', 'a snapshot with no rows (%s) gives []' % empty, got)
     plain = api.call('topologysnapshot.get', {'output': ['itemid'], 'limit': 3})
     check(plain and all('rows' not in s for s in plain), 'without selectRows: no rows', plain)
     count = api.call('topologysnapshot.get', {'itemids': [next(iter(db))], 'selectRows': 'count'})
@@ -87,7 +85,7 @@ try:
     hostid = api.call('host.create', {'host': HOST, 'groups': [{'groupid': group}]})['hostids'][0]
     made['hosts'].append(hostid)
     ruleid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'Rows text', 'key_': 'rows.text', 'type': 2})['itemids'][0]
-    api.call('topologyprototype.create', [{'itemid': ruleid, 'kind': 2}])      # task 214: the kind of a rule is its topology prototype
+    api.call('topologyprototype.create', [{'itemid': ruleid, 'sections': [{'section': 2}]}])      # a topology rule: a rule with a topology prototype
     subprocess.run([os.path.join(ROOT, 'sbin', 'zabbix_server'), '-c', os.path.join(ROOT, 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'], capture_output=True)
     time.sleep(5)
     weird = 'He said "hi" <b>&amp;</b> \\ path; Ünïcødé — 拓扑 \'x\''
@@ -107,6 +105,16 @@ try:
     check(rows is not None and rows == stored_rows and len(rows) == 1, 'the rows of the rule equal the stored rows', [rows, stored_rows])
     check(rows and rows[0].get('rem_sysname') == weird and rows[0].get('rem_port_desc') == '<script>alert(1)</script>' and rows[0].get('loc_port_id') == 'eth<1>'
           and rows[0].get('rem_port') == 'port "1"', 'quotes, <, &, a backslash and non-ASCII come back unchanged in the JSON', rows)
+
+    check(send('rows.text', json.dumps({'data': []})), 'an empty value is sent')
+    got = []
+    end = time.time() + 90
+    while time.time() < end:
+        got = api.call('topologysnapshot.get', {'itemids': [ruleid], 'output': ['itemid', 'rows_total'], 'selectRows': 'extend'})
+        if got and got[0]['rows_total'] == '0':
+            break
+        time.sleep(3)
+    check(got and got[0]['rows'] == [] and got[0]['rows_total'] == '0', 'a snapshot with no rows gives []', got)
 
     print('=== 4. an Admin and a User are refused ===')
     users = {}

@@ -399,7 +399,7 @@
    "why": "two valid rows: the server stores an empty snapshot and says \"2 rows, one expected\" (a rule of the server alone)",
    "valid_rows": 0,
    "rows_total": 2,
-   "info": "Topology (DEVICE): 2 rows, one expected"
+   "info": "Topology (Device): 2 rows, one expected"
   },
   {
    "name": "mixed-rows",

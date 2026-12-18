@@ -58,8 +58,8 @@ class CControllerTopologyPrototypeList extends CController {
 
 	protected function doAction(): void {
 		$prototypes = API::TopologyPrototype()->get([
-			'output' => ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover'],
-			'selectFields' => ['name', 'value'],
+			'output' => ['topology_prototypeid', 'itemid', 'templateid', 'discover'],
+			'selectSections' => ['section', 'source', 'source_macro', 'fields'],
 			'discoveryids' => $this->parent_discovery['itemid'],
 			'editable' => true
 		]);

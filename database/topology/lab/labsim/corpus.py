@@ -245,7 +245,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                 ctl.fault(n, 'unreachable', settings, log)    # test hook (--stall): this device answers nothing during its batch, so its poll times out (a 'slow' one, ctl.SLOW_SECONDS, was still answered by the server's retries)
         before = db.snapshot_clocks(conn)
         started = int(time.time())
-        masters = [ms[n][k]['itemid'] for n in names if transport[n] == 'lld' for k in ('core', 'fdb') if ms[n].get(k)]
+        masters = [ms[n]['core']['itemid'] for n in names if transport[n] == 'lld' and ms[n].get('core')]
         ifdisc = [ms[n]['ifdisc']['itemid'] for n in names if transport[n] == 'lld' and ms[n].get('ifdisc')]
         zbx.check_now(api, masters + ifdisc)
         push = {}
@@ -261,10 +261,7 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
             items = {i['itemid']: i for i in api.call('item.get', {'itemids': masters, 'output': ['itemid', 'state', 'error', 'lastclock']})} if masters else {}
             rs = {r['itemid']: r for r in api.call('discoveryrule.get', {'itemids': list(rules), 'output': ['itemid', 'state', 'error']})}
             for rid, (n, key) in rules.items():
-                master_of = None
-                for k in ('core', 'fdb'):
-                    if ms[n].get(k) and rid in ms[n]['rules'][k]:
-                        master_of = items.get(ms[n][k]['itemid'])
+                master_of = items.get(ms[n]['core']['itemid']) if ms[n].get('core') and rid in ms[n]['rules']['core'] else None
                 st = status.get(rid)
                 if st and st['settled']:
                     continue
@@ -298,7 +295,10 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
         if other is not None:
             raise ForeignRun(other, run_reads)
         # task 174 (D56, model 2.156 §5.4): the result of the collection is recorded too
-        snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT itemid, rows_total, rows_valid, mib_state, rows_dropped, rows_received FROM topo_lld_snapshot')}
+        snaps = {r['itemid']: r for r in db.rows(conn, 'SELECT s.itemid, s.rows_total, s.rows_valid, s.rows_received,'
+                                                      # the result of the native step is per source (topo_lld_source): the worst state and the sum of the dropped rows of the rule
+                                                      ' CAST(COALESCE(MAX(x.mib_state), 0) AS SIGNED) AS mib_state, CAST(COALESCE(SUM(x.rows_dropped), 0) AS SIGNED) AS rows_dropped'
+                                                      ' FROM topo_lld_snapshot s LEFT JOIN topo_lld_source x ON x.itemid = s.itemid GROUP BY s.itemid, s.rows_total, s.rows_valid, s.rows_received')}
         bad_ident = (ingest.get('summary') or {}).get('rows_identity_invalid') or {}
         host_of = {}
         for dname, hname in state['represented_by'].items():
@@ -329,8 +329,9 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                                          rows_received=snap['rows_received'] if snap else None,
                                          rows_identity_invalid=bad_ident.get(int(rid), bad_ident.get(str(rid), 0)))
             result['devices'][n] = row
-            for source in ('ports', 'lldp'):
-                r = row['rules'].get('topology.%s' % source) or row['rules'].get('topology.push.%s' % source)
+            # the one rule of "Topology by SNMP" fails only without IF-MIB (the Port source has missing_mib "error"); the push template has a rule per source
+            for source, key in (('ports', 'topology.discovery'), ('ports', 'topology.push.ports'), ('lldp', 'topology.push.lldp')):
+                r = row['rules'].get(key)
                 if r and anchors[source] and r['state'] in ('unsupported', 'master unsupported', 'push failed', 'no result') and 'walk holds no ' in r['error']:
                     # the corpus lacks an OID the template needs (for example ifType): not a defect, listed on its own
                     result.setdefault('template_oid_missing', []).append({'device': n, 'rule': source, 'error': r['error'][:200]})

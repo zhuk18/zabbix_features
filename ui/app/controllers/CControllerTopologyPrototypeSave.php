@@ -28,15 +28,8 @@ class CControllerTopologyPrototypeSave extends CController {
 			'context' =>				'required|in '.implode(',', ['host', 'template']),
 			'parent_discoveryid' =>		'required|db items.itemid',
 			'topology_prototypeid' =>	'db topology_prototype.topology_prototypeid',
-			'kind' =>					'required|in '.implode(',', CTopologyRulePrototype::getKinds()),
-			'source' =>					'in '.implode(',', [CTopologyRulePrototype::SOURCE_MACRO, CTopologyRulePrototype::SOURCE_LLDP,
-				CTopologyRulePrototype::SOURCE_CDP
-			]),
-			'source_macro' =>			'string',
-			'name_template' =>			'string',
-			'key_template' =>			'string',
 			'discover' =>				'in '.implode(',', [CTopologyRulePrototype::DISCOVER, CTopologyRulePrototype::NO_DISCOVER]),
-			'field' =>					'array'
+			'sections' =>				'array'
 		]);
 
 		if (!$ret) {
@@ -57,29 +50,45 @@ class CControllerTopologyPrototypeSave extends CController {
 	}
 
 	protected function doAction(): void {
-		$fields = [];
+		$sections = [];
 
-		foreach ($this->getInput('field', []) as $name => $value) {
-			if (is_string($value) && $value !== '') {
-				$fields[] = ['name' => (string) $name, 'value' => $value];
+		// the window sends the inputs of a block only while its box is ticked
+		foreach ($this->getInput('sections', []) as $section => $input) {
+			if (!is_array($input) || !array_key_exists('on', $input)) {
+				continue;
 			}
+
+			$fields = [];
+
+			foreach ($input['field'] ?? [] as $name => $value) {
+				if (is_string($value) && $value !== '') {
+					$fields[] = ['name' => (string) $name, 'value' => $value];
+				}
+			}
+
+			$source = CTopologyRulePrototype::SOURCE_MACRO;
+			$source_macro = '';
+
+			if ($section == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+				$source = (int) ($input['source'] ?? CTopologyRulePrototype::SOURCE_MACRO);
+
+				if ($source == CTopologyRulePrototype::SOURCE_MACRO) {
+					$source_macro = trim($input['source_macro'] ?? '');
+				}
+			}
+
+			$sections[] = [
+				'section' => (int) $section,
+				'source' => $source,
+				'source_macro' => $source_macro,
+				'name_template' => trim($input['name_template'] ?? ''),
+				'key_template' => trim($input['key_template'] ?? ''),
+				'fields' => $fields
+			];
 		}
 
-		$kind = (int) $this->getInput('kind');
 		// the window sends the box "Discover" only when it is ticked
-		$tp = ['kind' => $kind, 'fields' => $fields, 'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)];
-
-		if ($kind == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
-			$tp['source'] = (int) $this->getInput('source', 0);
-			$tp['source_macro'] = $tp['source'] == CTopologyRulePrototype::SOURCE_MACRO ? trim($this->getInput('source_macro', '')) : '';
-		}
-		else {
-			$tp['source'] = CTopologyRulePrototype::SOURCE_MACRO;
-			$tp['source_macro'] = '';
-		}
-
-		$tp['name_template'] = trim($this->getInput('name_template', ''));
-		$tp['key_template'] = trim($this->getInput('key_template', ''));
+		$tp = ['sections' => $sections, 'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)];
 
 		// of an inherited prototype only "discover" is changed: the window sends no other input of it, and the API refuses any other property
 		if ($this->hasInput('topology_prototypeid') && API::TopologyPrototype()->get([

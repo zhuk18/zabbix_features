@@ -108,7 +108,7 @@ try:
         'dropped': (2, step(os.path.join(fixtures, 'synthetic-lldp-badindex.walk'), 'lldp', 'error'), None),
         'filtered': (1, ports, {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^%s$' % first_port.replace('/', '\\/'), 'operator': 8}]}),
         'refused': (2, json.dumps({'data': [{'{#LOC_PORT_NUM}': '1', '{#SOURCE}': 'lldp'}, {'{#LOC_PORT_NUM}': '2', '{#SOURCE}': 'lldp'}],
-                                   'topology': {'mib': 'found', 'dropped': 0}}, separators=(',', ':')), None),
+                                   'topology': {'sources': [{'source': 'lldp', 'mib': 'found', 'dropped': 0}]}}, separators=(',', ':')), None),
         # a rule of an own topology type without the native step: a bare array (LLD spec 2.27 §3.3: mib_state 0 and rows_dropped 0)
         'own': (2, json.dumps([{'{#LOC_PORT_NUM}': '1', '{#SOURCE}': 'lldp'}, {'{#LOC_PORT_NUM}': '2', '{#SOURCE}': 'lldp'}], separators=(',', ':')), None)
     }
@@ -116,7 +116,7 @@ try:
         params = {'hostid': host_id, 'name': 'Reason ' + name, 'key_': 'reason.' + name, 'type': 2}
         if lld_filter:
             params['filter'] = lld_filter
-        api('topologyprototype.create', [{'itemid': api('discoveryrule.create', params)['itemids'][0], 'kind': topology_type}])
+        api('topologyprototype.create', [{'itemid': api('discoveryrule.create', params)['itemids'][0], 'sections': [{'section': topology_type}]}])
     # task 176: the configuration cache must have the new rules before the values are sent; a run right after another one made the host of the same name again, and before the next sync
     # zabbix_sender answered "processed: 1" for the items of the deleted host, so the new rules got no value
     root = os.path.join(HERE, '..', '..', '..')
@@ -148,10 +148,12 @@ try:
     want = {'Reason nolldp': (2, 0, 0, 0, 0), 'Reason nocdp': (2, 0, 0, 0, 0), 'Reason dropped': (1, 1, 2, 2, 2), 'Reason own': (0, 0, 2, 2, 0)}
     for rule, (state, dropped, received, total, valid) in want.items():
         r = mine.get(rule, {})
+        # D121: the result of the step is per source; a rule of one source has one, a rule without the native step none
+        r = dict(r, mib_state=max([s['mib_state'] for s in r.get('sources', [])], default=0), rows_dropped=sum(s['rows_dropped'] for s in r.get('sources', [])))
         check((r.get('mib_state'), r.get('rows_dropped'), r.get('rows_received'), r.get('rows_total'), r.get('rows_valid')) == (state, dropped, received, total, valid),
               '%s: mib_state %d, rows_dropped %d, rows_received %d, rows_total %d, rows_valid %d' % (rule, state, dropped, received, total, valid), r)
     f = mine.get('Reason filtered', {})
-    check(f.get('mib_state') == 1 and f.get('rows_total') == 1 and f.get('rows_received', 0) > 1, 'Reason filtered: the filter keeps 1 of %s rows' % f.get('rows_received'), f)
+    check([s['mib_state'] for s in f.get('sources', [])] == [1] and f.get('rows_total') == 1 and f.get('rows_received', 0) > 1, 'Reason filtered: the filter keeps 1 of %s rows' % f.get('rows_received'), f)
     r = mine.get('Reason refused', {})
     check((r.get('rows_total'), r.get('rows_valid')) == (2, 0), 'Reason refused: 2 rows, none valid', r)
 
@@ -175,23 +177,21 @@ try:
 
     print('=== C-298 on R1: SW12 without CDP-MIB, SW14 with the CDP table and no neighbors ===')
     real = {(r['host'], r['rule']): r for r in listed(js, list(r1.values()))}
-    sw12_cdp = real.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (CDP)'), {})
-    sw14_cdp = real.get(('SW14-10-ACC-6000-48G', 'Topology neighbors (CDP)'), {})
-    check(sw12_cdp.get('mib_state') == 2 and sw12_cdp.get('rows_total') == 0 and not sw12_cdp.get('not_supported'),
-          'SW12 CDP: supported, an empty snapshot, the MIB is not found', sw12_cdp)
-    check(sw14_cdp.get('mib_state') == 1 and sw14_cdp.get('rows_total') == 0 and not sw14_cdp.get('not_supported'),
-          'SW14 CDP: supported, an empty snapshot, the MIB is found', sw14_cdp)
+    # task 223: one rule with the sources device, ports, lldp and cdp
+    sw12 = real.get(('SW12-10-CORE-6000-48G', 'Topology discovery'), {})
+    sw14 = real.get(('SW14-10-ACC-6000-48G', 'Topology discovery'), {})
+    states = lambda r: {s['source']: s['mib_state'] for s in r.get('sources', [])}
+    check(states(sw12).get('cdp') == 2 and sw12.get('rows_total', 0) > 0 and not sw12.get('not_supported'), 'SW12: supported, the CDP MIB is not found', sw12)
+    check(states(sw14).get('cdp') == 1 and not sw14.get('not_supported'), 'SW14: supported, the CDP MIB is found', sw14)
     ws.call('Page.navigate', url=P.BASE + 'zabbix.php?action=topology.view&view=snapshots&filter_set=1&' + '&'.join('filter_hostids[]=%s' % h for h in r1.values()))
-    P.until(js, "document.readyState === 'complete' && location.search.includes('filter_hostids') && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length >= 8",
+    P.until(js, "document.readyState === 'complete' && location.search.includes('filter_hostids') && !!document.getElementById('topology-snapshot-list') && document.querySelectorAll('#topology-snapshot-list tbody tr').length >= 2",
             'the rules of SW12 and SW14 are listed')
     rows = {(r['host'], r['rule']): r['reasons'] for r in table(js)}
-    check(rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (CDP)')) == ['The walk has no CDP MIB'], 'the view: SW12 CDP says The walk has no CDP MIB',
-          rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (CDP)')))
-    check(rows.get(('SW14-10-ACC-6000-48G', 'Topology neighbors (CDP)')) == [], 'the view: SW14 CDP has no line (no neighbors is not a reason)', rows.get(('SW14-10-ACC-6000-48G', 'Topology neighbors (CDP)')))
-    sw12_lldp = real.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (LLDP)'), {})
-    refused = (sw12_lldp.get('rows_total') or 0) - (sw12_lldp.get('rows_valid') or 0)
-    check(refused > 0 and rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (LLDP)')) == ['%d rows refused by the row contract' % refused],
-          'the view: SW12 LLDP says %d rows refused by the row contract' % refused, rows.get(('SW12-10-CORE-6000-48G', 'Topology neighbors (LLDP)')))
+    refused = (sw12.get('rows_total') or 0) - (sw12.get('rows_valid') or 0)
+    lines = ['The walk has no CDP MIB'] + (['%d rows refused by the row contract' % refused] if refused > 0 else [])
+    check(rows.get(('SW12-10-CORE-6000-48G', 'Topology discovery')) == lines, 'the view: SW12 says %s' % ' | '.join(lines), rows.get(('SW12-10-CORE-6000-48G', 'Topology discovery')))
+    check('The walk has no CDP MIB' not in rows.get(('SW14-10-ACC-6000-48G', 'Topology discovery'), [None]), 'the view: SW14 has no line about CDP (no neighbors is not a reason)',
+          rows.get(('SW14-10-ACC-6000-48G', 'Topology discovery')))
     shot(ws, '179-snapshots-r1.png')
     chrome.close()
 finally:

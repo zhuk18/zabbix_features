@@ -30,7 +30,7 @@ function contract_server_copy(string $c_path): array {
 		$number_of[$define[1]] = (int) $define[2];
 	}
 
-	if (!preg_match('/lld_topology_contract\(int (?:kind|topology_type)\)\s*\{\s*switch.*?\n\t\}\n\}/s', $source, $switch)) {
+	if (!preg_match('/lld_topology_contract\(int (?:section|topology_type)\)\s*\{\s*switch.*?\n\t\}\n\}/s', $source, $switch)) {
 		throw new RuntimeException('no lld_topology_contract() in '.$c_path);
 	}
 
@@ -60,7 +60,7 @@ function contract_server_copy(string $c_path): array {
 	$fallback = [];
 
 	// the fallback sits in lld_topology_row_build: `"if_index" ... ZBX_LLD_TOPO_TYPE_<NAME> == topology_type` then a read of the SNMPINDEX macro
-	if (preg_match_all('/"if_index"\)\s*&&\s*((?:\(?\s*ZBX_LLD_TOPO_TYPE_[A-Z_]+\s*==\s*(?:kind|topology_type)\s*\)?\s*(?:\|\|\s*)?)+)\)\s*\{\s*values\[n\]\s*=\s*lld_topology_macro_get\(entry,\s*(?:NULL,\s*)?ZBX_LLD_TOPO_SNMPINDEX_MACRO\)/s',
+	if (preg_match_all('/"if_index"\)\s*&&\s*((?:\(?\s*ZBX_LLD_TOPO_TYPE_[A-Z_]+\s*==\s*(?:section|topology_type)\s*\)?\s*(?:\|\|\s*)?)+)\)\s*\{\s*values\[n\]\s*=\s*lld_topology_macro_get\(entry,\s*(?:NULL,\s*)?ZBX_LLD_TOPO_SNMPINDEX_MACRO\)/s',
 			$source, $conditions)) {
 		preg_match_all('/ZBX_LLD_TOPO_TYPE_([A-Z_]+)/', $conditions[1][0], $fallback_names);
 

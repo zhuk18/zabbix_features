@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """task 221 part 4 (LLD spec 2.32 §2.6): the page of topology prototypes, on a template and on a host: the tab in the navigation of a discovery rule, one button "Create topology prototype", the form in a
-modal window (the type chosen on create, read-only after; the mapping of the type), add, edit, delete from the window and from the list, the line of a rule that has its prototype.
+modal window (task 223: no type, a block per section with a box that adds or removes it, the marks and hints inside each block), add, edit, delete from the window and from the list, the line of a rule
+that has its prototype, the sections in the list.
 Task 222 (D118 item 10): the same on a discovery rule prototype, also one below another; the read-only list of a discovered rule prototype (made by LLD from a value of zabbix_sender: the server
 must run); "Update" of an inherited prototype.
 Own data ("Page topology prototype ..."), removed at the end. Needs ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin) and ZBX_TOKEN. `--shots DIR` writes the screenshots. Exit code 1 when a check fails."""
@@ -45,7 +46,7 @@ def cleanup():
 
 
 def stored(ruleid):
-    return api('topologyprototype.get', {'discoveryids': [ruleid], 'output': ['topology_prototypeid', 'kind', 'name_template', 'source'], 'selectFields': ['name', 'value']})
+    return api('topologyprototype.get', {'discoveryids': [ruleid], 'output': ['topology_prototypeid'], 'selectSections': ['section', 'source', 'name_template', 'fields']})
 
 
 def shot(ws, js, name):
@@ -99,9 +100,18 @@ def required(js):
         hints: Array.from(f.querySelectorAll('.form-grid [id^="group_"], .form-grid [id^="field_"]:not(input)')).filter(shown).map(e => e.textContent.trim())}; })()""" % FORM)
 
 
-def marks(macros, hints, type_input=True):
-    """What required() gives for a type whose required or "one of" macros are `macros`."""
-    return {'labels': (['Type'] if type_input else []) + macros, 'inputs': (['kind'] if type_input else []) + ['field[%s]' % m for m in macros], 'hints': hints}
+def marks(section, macros, hints):
+    """What required() gives for a block whose required or "one of" macros are `macros`."""
+    return {'labels': macros, 'inputs': ['sections[%d][field][%s]' % (section, m) for m in macros], 'hints': hints}
+
+
+def tick(js, section):
+    """A click on the box of the block of a section."""
+    click(js, '.overlay-dialogue #section_%d' % section)
+
+
+def sections_of(got):
+    return {int(x['section']): x for x in got[0]['sections']} if got else {}
 
 
 LOCAL = ['{#IFINDEX}', '{#LOC_PORT_NUM}', '{#IFNAME}']
@@ -116,19 +126,30 @@ OTHER = {'neighbor': ['Source', 'Source macro', '{#LOC_PORT_ID}', '{#LOC_PORT_ID
                       '{#REM_SYS_CAP}', '{#LOC_CHASSIS}', '{#LOC_CHASSIS_TYPE}', '{#SOURCE}'],
          'device': ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}'],
          'port': ['{#IFNAME}', '{#IFDESCR}', '{#IFALIAS}', '{#IFTYPE}', '{#IFMAC}', '{#IFADMINSTATUS}', '{#IFOPERSTATUS}', '{#IFSPEED}', '{#LOC_CHASSIS}', '{#LOC_CHASSIS_TYPE}']}
-TAIL = ['Observation name', 'Observation key', 'Discover']
+TAIL = ['Observation name', 'Observation key']
+# the blocks in their order: section, title, key of MARKS and OTHER
+BLOCKS = ((5, 'This device', 'device'), (1, 'Ports', 'port'), (2, 'Neighbors', 'neighbor'))
 
 
 def hint(ws, js, label, name):
     """A real click on the help icon that is shown in the label: the text of the opened hint; a screenshot; the hint is closed again."""
-    pos = js("""(() => { const l = Array.from(%s.querySelectorAll('.form-grid > label')).find(l => l.textContent.trim() === %s);
+    find = """(() => { const l = Array.from(%s.querySelectorAll('.form-grid > label')).find(l => l.offsetParent !== null && l.textContent.trim() === %s);
         const b = Array.from(l.querySelectorAll('button')).filter(b => b.offsetParent !== null); if (b.length !== 1) { return null; }
-        b[0].scrollIntoView({block: 'center'}); const r = b[0].getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()""" % (FORM, json.dumps(label)))
-    if pos is None:
-        return None
-    for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
-        ws.call('Input.dispatchMouseEvent', type=kind, x=pos['x'], y=pos['y'], button='left', clickCount=1)
-    wait(js, "document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak')", 'the hint of ' + label)
+        b[0].scrollIntoView({block: 'center'}); const r = b[0].getBoundingClientRect(); return {x: r.left + r.width / 2, y: r.top + r.height / 2}; })()""" % (FORM, json.dumps(label))
+    opened = "document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak')"
+    for attempt in (1, 2, 3):      # a click that lands before the scrolled form has settled opens nothing: measured again and clicked again
+        if js(find) is None:
+            return None
+        time.sleep(0.3)
+        pos = js(find)
+        for kind in ('mouseMoved', 'mousePressed', 'mouseReleased'):
+            ws.call('Input.dispatchMouseEvent', type=kind, x=pos['x'], y=pos['y'], button='left', clickCount=1)
+        try:
+            wait(js, opened, 'the hint of ' + label, seconds=10)
+            break
+        except RuntimeError:
+            if attempt == 3:
+                raise
     text = js("document.querySelector('.hintbox-wrap, .overlay-dialogue.wordbreak').textContent.trim()")
     shot(ws, js, name)
     js("document.querySelector('.btn-overlay-close, .overlay-close-btn') && Array.from(document.querySelectorAll('.overlay-dialogue.wordbreak .btn-overlay-close, .overlay-dialogue.wordbreak .overlay-close-btn')).forEach(b => b.click())")
@@ -215,25 +236,34 @@ def run(name, context, ruleid, cookie):
 
     click(js, '#js-create')
     wait(js, FORM, 'the window of a new prototype')
-    check('Source' in shown(js) and '{#REM_PORT}' in shown(js), '%s: a new form has the type to choose and the mapping of Neighbor' % name, shown(js))
-    for kind, type_name in (('2', 'neighbor'), ('5', 'device'), ('1', 'port')):
-        js("(() => { const s = %s.querySelector('z-select[name=kind]'); s.value = '%s'; s.dispatchEvent(new Event('change')); })()" % (FORM, kind))
+    got = [label for label in shown(js) if label]
+    check(got == ['Discovery rule', 'This device', 'Ports', 'Neighbors', 'Discover'], '%s: a new form has no type, three blocks without a mapping, then "Discover"' % name, got)
+    check(js("%s.querySelector('z-select[name=kind]') === null" % FORM), '%s: no Type' % name)
+    shot(ws, js, name + '_form_create_empty')
+    click(js, '.overlay-dialogue .js-submit')
+    wait(js, "document.querySelector('.overlay-dialogue .msg-bad')", 'the refusal of a prototype without a block')
+    check(stored(ruleid) == [], '%s: a save without a block is refused' % name, js("document.querySelector('.overlay-dialogue .msg-bad').textContent"))
+
+    for section, title, key in BLOCKS:
+        tick(js, section)
         got = required(js)
-        check(got == marks(*MARKS[type_name]), '%s, %s: the type and the macros the row contract requires are marked (label asterisk, aria-required), with the hint of each group' % (name, type_name), got)
-        got = [label for label in shown(js) if label]      # the row of a hint has an empty label
-        check(got == ['Discovery rule', 'Type'] + MARKS[type_name][0] + OTHER[type_name] + TAIL, '%s, %s: the required macros right after Type, the rest below in its order, no headers' % (name, type_name), got)
-        check(js("%s.querySelector('fieldset, legend') === null" % FORM), '%s, %s: no section header' % (name, type_name))
-        shot(ws, js, '%s_form_create_%s' % (name, type_name))
-    hints(name, ws, js)
-    js("(() => { const s = %s.querySelector('z-select[name=kind]'); s.value = '5'; s.dispatchEvent(new Event('change')); })()" % FORM)
-    labels = shown(js)
-    check('Source' not in labels and '{#REM_PORT}' not in labels and '{#LOC_CHASSIS}' in labels, '%s: the type Device changes the mapping and hides the source' % name, labels)
-    js("(() => { const s = %s.querySelector('z-select[name=kind]'); s.value = '1'; s.dispatchEvent(new Event('change')); })()" % FORM)
-    check('{#IFNAME}' in shown(js), '%s: the type Port has its mapping' % name, shown(js))
-    js("%s.querySelector('[name=name_template]').value = 'port {#IFNAME}'" % FORM)
+        check(got == marks(section, *MARKS[key]), '%s, %s: the macros the row contract requires are marked (label asterisk, aria-required), with the hint of each group' % (name, title), got)
+        labels = [label for label in shown(js) if label]      # the row of a hint has an empty label
+        at = labels.index(title) + 1
+        want = MARKS[key][0] + OTHER[key] + TAIL
+        check(labels[at:at + len(want)] == want, '%s, %s: the required macros first in the block, the rest below in its order' % (name, title), labels)
+        shot(ws, js, '%s_form_create_%s' % (name, key))
+        if section == 2:
+            hints(name, ws, js)
+        tick(js, section)
+        got = [label for label in shown(js) if label]
+        check(got == ['Discovery rule', 'This device', 'Ports', 'Neighbors', 'Discover'], '%s, %s: the box off removes the block' % (name, title), got)
+
+    tick(js, 1)
+    js("%s.querySelector('[name=\"sections[1][name_template]\"]').value = 'port {#IFNAME}'" % FORM)
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list with the new prototype')
-    got = stored(ruleid)
-    check(len(got) == 1 and got[0]['kind'] == '1' and got[0]['name_template'] == 'port {#IFNAME}' and got[0]['fields'] == [], '%s: saved as type Port, without the inputs of other types' % name, got)
+    got = sections_of(stored(ruleid))
+    check(list(got) == [1] and got[1]['name_template'] == 'port {#IFNAME}' and got[1]['fields'] == [], '%s: saved with the section Port only, without the inputs of the blocks that are off' % name, got)
     check(js("%s === null && %s && %s.textContent.includes('1')" % (BUTTON, LINE, TAB)), '%s: no button, the line of one prototype per rule, the count on the tab' % name)
     check(js("document.querySelector('.msg-good') !== null"), '%s: the success message' % name)
     shot(ws, js, name + '_list_with_prototype')
@@ -241,19 +271,32 @@ def run(name, context, ruleid, cookie):
     js('window.confirm = () => true')
     click(js, 'form[name=topology_prototype] tbody a')
     wait(js, FORM, 'the window of the prototype from its name')
-    check(js("%s.querySelector('z-select[name=kind]') === null && %s.textContent.includes('Port')" % (FORM, FORM)), '%s: the type is read-only after the save' % name)
+    state = js("[1, 2, 5].map(n => %s.querySelector('#section_' + n).checked)" % FORM)
+    check(state == [True, False, False], '%s: the box of the stored section is on' % name, state)
     got = required(js)
-    check(got == marks(*MARKS['port'], type_input=False), '%s: the edit form marks the macro of Port; the type is text, not marked' % name, got)
+    check(got == marks(1, *MARKS['port']), '%s: the edit form marks the macro of Port' % name, got)
     shot(ws, js, name + '_form_edit')
-    js("%s.querySelector('[name=name_template]').value = ''; %s.querySelector('[name=\"field[{#IFNAME}]\"]').value = '{#X}'" % (FORM, FORM))
+    js("%s.querySelector('[name=\"sections[1][name_template]\"]').value = ''; %s.querySelector('[name=\"sections[1][field][{#IFNAME}]\"]').value = '{#X}'" % (FORM, FORM))
+    tick(js, 2)
+    tick(js, 5)
     click(js, '.overlay-dialogue [name=discover]')      # untick "Discover"
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Update')
-    got = stored(ruleid)
-    check(got[0]['fields'] == [{'name': '{#IFNAME}', 'value': '{#X}'}] and got[0]['name_template'] == '', '%s: Update stores the change' % name, got)
+    got = sections_of(stored(ruleid))
+    check(sorted(got) == [1, 2, 5] and got[1]['fields'] == [{'name': '{#IFNAME}', 'value': '{#X}'}] and got[1]['name_template'] == '', '%s: Update stores the change and the two new sections' % name, got)
+    cell = js("document.querySelector('form[name=topology_prototype] tbody a').textContent")
+    check(cell == 'Device, Port, Neighbor', '%s: the list shows the sections' % name, cell)
+    shot(ws, js, name + '_list_three_sections')
     message = js("(document.querySelector('.msg-good') || {}).textContent || ''")
     check(message != '' and 'Undefined' not in message, '%s: the message of Update carries no PHP warning' % name, message)
     off = api('topologyprototype.get', {'discoveryids': [ruleid], 'output': ['discover']})[0]['discover']
     check(off == '1', '%s: "Discover" unticked is stored' % name, off)
+
+    click(js, 'form[name=topology_prototype] tbody a')
+    wait(js, FORM, 'the window of the three sections')
+    shot(ws, js, name + '_form_three_sections')
+    tick(js, 2)
+    reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Update without Neighbors')
+    check(sorted(sections_of(stored(ruleid))) == [1, 5], '%s: the box off removes the section' % name, stored(ruleid))
 
     js('window.confirm = () => true')
     click(js, 'form[name=topology_prototype] tbody a')
@@ -261,7 +304,7 @@ def run(name, context, ruleid, cookie):
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-delete'), ROWS + ' === 0 && ' + BUTTON + ' !== null', 'the list after Delete in the window')
     check(stored(ruleid) == [], '%s: Delete in the window deletes, the list is read again' % name)
 
-    api('topologyprototype.create', [{'itemid': ruleid, 'kind': 2}])
+    api('topologyprototype.create', [{'itemid': ruleid, 'sections': [{'section': 2}]}])
     reloaded(js, lambda: js('location.reload()'), ROWS + ' === 1', 'the list with a prototype of the API')
     js('window.confirm = () => true')
     click(js, 'form[name=topology_prototype] tbody input[type=checkbox]')
@@ -296,7 +339,7 @@ try:
     outer = api('discoveryrule.create', {'hostid': lhost, 'name': 'Page topology outer', 'key_': 'page.tp.outer', 'type': 2})['itemids'][0]
     inner = api('discoveryruleprototype.create', {'hostid': lhost, 'ruleid': outer, 'name': 'Page topology inner {#X}', 'key_': 'page.tp.inner[{#X}]', 'type': 2})['itemids'][0]
     deep = api('discoveryruleprototype.create', {'hostid': lhost, 'ruleid': inner, 'name': 'Page topology deep {#Y}', 'key_': 'page.tp.deep[{#X},{#Y}]', 'type': 2})['itemids'][0]
-    api('topologyprototype.create', [{'itemid': deep, 'kind': 2}])
+    api('topologyprototype.create', [{'itemid': deep, 'sections': [{'section': 2}]}])
 
     def made():
         got = api('discoveryruleprototype.get', {'hostids': [lhost], 'output': ['itemid', 'key_', 'flags']})
@@ -305,7 +348,7 @@ try:
 
     discovered('host_discovered_prototype', 'host', lld(lhost, 'page.tp.outer', json.dumps([{'{#X}': 'a'}]), made), cookie)
 
-    api('topologyprototype.create', [{'itemid': rules['template'], 'kind': 1}])
+    api('topologyprototype.create', [{'itemid': rules['template'], 'sections': [{'section': 1}]}])
     linked = api('host.create', {'host': PREFIX + ' I', 'groups': [{'groupid': hgroup}], 'templates': [{'templateid': template}]})['hostids'][0]
     inherited(api('discoveryrule.get', {'hostids': [linked], 'filter': {'key_': 'page.tp.template'}, 'output': ['itemid']})[0]['itemid'], cookie)
 finally:

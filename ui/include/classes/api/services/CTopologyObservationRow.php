@@ -15,7 +15,7 @@
 
 
 /**
- * The observations of a host (task 213; reviews/observations-as-objects-2026-12-14.md, variant H): the objects that the topology rules (a rule with a Topology type or a
+ * The observations of a host (task 213; reviews/observations-as-objects-2026-12-14.md, variant H): the objects that the topology rules (a rule with a
  * topology prototype) create, one per row, with a status (current, or lost until its lifetime ends) as the discovered items of a host. LLD writes them (topo_lld_row);
  * this API reads them with the result that the run wrote next to each (topo_observations) and sets the flag "disabled" (a disabled observation is ignored by the run).
  *
@@ -31,17 +31,17 @@ class CTopologyObservationRow extends CApiService {
 
 	protected $tableName = 'topo_lld_row';
 	protected $tableAlias = 'r';
-	protected $sortColumns = ['topo_lld_rowid', 'name', 'kind', 'status', 'last_seen'];
+	protected $sortColumns = ['topo_lld_rowid', 'name', 'section', 'status', 'last_seen'];
 
 	public const STATUS_CURRENT = 0;
 	public const STATUS_LOST = 1;
 
-	public const OUTPUT_FIELDS = ['topo_lld_rowid', 'itemid', 'hostid', 'topology_prototypeid', 'raw_key', 'kind', 'name', 'status', 'disabled', 'first_seen',
+	public const OUTPUT_FIELDS = ['topo_lld_rowid', 'itemid', 'hostid', 'topology_prototypeid', 'raw_key', 'section', 'name', 'status', 'disabled', 'first_seen',
 		'last_seen', 'ts_delete'
 	];
 
 	/**
-	 * @param array $options  hostids, itemids (the rules), topo_lld_rowids, kinds (topology types), status (0 current, 1 lost), disabled (0/1), search (name), limit, countOutput,
+	 * @param array $options  hostids, itemids (the rules), topo_lld_rowids, sections (1 port, 2 neighbor, 5 device), status (0 current, 1 lost), disabled (0/1), search (name), limit, countOutput,
 	 *                        selectResult (extend: outcome, precision, far_port_reason; the Device and the link as far as the user sees them)
 	 */
 	public function get(array $options = []) {
@@ -49,7 +49,7 @@ class CTopologyObservationRow extends CApiService {
 			'topo_lld_rowids' =>	['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'hostids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'itemids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
-			'kinds' =>				['type' => API_INTS32, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'sections' =>			['type' => API_INTS32, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'status' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => self::STATUS_CURRENT.','.self::STATUS_LOST, 'default' => null],
 			'disabled' =>			['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '0,1', 'default' => null],
 			'search' =>				['type' => API_STRING_UTF8, 'flags' => API_ALLOW_NULL, 'default' => null],
@@ -75,8 +75,8 @@ class CTopologyObservationRow extends CApiService {
 			}
 		}
 
-		if ($options['kinds'] !== null) {
-			$where[] = dbConditionInt('r.kind', $options['kinds']);
+		if ($options['sections'] !== null) {
+			$where[] = dbConditionInt('r.section', $options['sections']);
 		}
 
 		if ($options['status'] !== null) {
@@ -92,7 +92,7 @@ class CTopologyObservationRow extends CApiService {
 		}
 
 		// the rights of the host of the rule: the readable (or editable) hosts
-		$sql = 'SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.topology_prototypeid,r.raw_key,r.kind,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.
+		$sql = 'SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.topology_prototypeid,r.raw_key,r.section,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.
 			' FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid LEFT JOIN topo_lld_snapshot s ON s.itemid=r.itemid'.
 			($where ? ' WHERE '.implode(' AND ', $where) : '');
 		$rows = [];

@@ -15,8 +15,8 @@
 
 
 /**
- * Form of a topology prototype (task 210), a modal window (task 221): the type decides which contract fields are offered; a field left empty keeps the contract macro. The type is chosen
- * when the prototype is created and cannot be changed after.
+ * Form of a topology prototype (task 210), a modal window (task 221): one block per section (LLD spec 2.34 §2.6), each with a box that adds or removes the section; a block offers the contract
+ * fields of its section, a field left empty keeps the contract macro.
  */
 class CControllerTopologyPrototypeEdit extends CController {
 
@@ -31,8 +31,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 		$ret = $this->validateInput([
 			'context' =>				'required|in '.implode(',', ['host', 'template']),
 			'parent_discoveryid' =>		'required|db items.itemid',
-			'topology_prototypeid' =>	'db topology_prototype.topology_prototypeid',
-			'kind' =>					'in '.implode(',', CTopologyRulePrototype::getKinds())
+			'topology_prototypeid' =>	'db topology_prototype.topology_prototypeid'
 		]);
 
 		if (!$ret) {
@@ -63,8 +62,8 @@ class CControllerTopologyPrototypeEdit extends CController {
 
 		if ($this->hasInput('topology_prototypeid')) {
 			$prototype = API::TopologyPrototype()->get([
-				'output' => ['topology_prototypeid', 'itemid', 'templateid', 'kind', 'source', 'source_macro', 'discover', 'name_template', 'key_template'],
-				'selectFields' => ['name', 'value'],
+				'output' => ['topology_prototypeid', 'itemid', 'templateid', 'discover'],
+				'selectSections' => ['section', 'source', 'source_macro', 'name_template', 'key_template', 'fields'],
 				'topology_prototypeids' => $this->getInput('topology_prototypeid'),
 				'discoveryids' => $this->parent_discovery['itemid'],
 				'editable' => true
@@ -81,17 +80,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 	}
 
 	protected function doAction(): void {
-		$p = $this->prototype + ['topology_prototypeid' => '0', 'templateid' => '0', 'kind' => ZBX_TOPOLOGY_TYPE_NEIGHBORS,
-			'source' => CTopologyRulePrototype::SOURCE_MACRO, 'source_macro' => '', 'discover' => CTopologyRulePrototype::DISCOVER,
-			'name_template' => '', 'key_template' => '',
-			'fields' => []
-		];
-
-		if ($this->hasInput('kind')) {
-			$p['kind'] = $this->getInput('kind');
-		}
-
-		$values = array_column($p['fields'], 'value', 'name');
+		$p = $this->prototype + ['topology_prototypeid' => '0', 'templateid' => '0', 'discover' => CTopologyRulePrototype::DISCOVER, 'sections' => []];
 
 		$response = new CControllerResponseData([
 			'parent_discoveryid' => $this->parent_discovery['itemid'],
@@ -100,10 +89,10 @@ class CControllerTopologyPrototypeEdit extends CController {
 			'prototype' => $p,
 			'inherited' => bccomp((string) $p['templateid'], '0') != 0,
 			'discovered' => CTopologyPrototypeHelper::isDiscovered($this->parent_discovery),
-			'contract_fields' => array_combine(CTopologyRulePrototype::getKinds(),
-				array_map([CTopologyRulePrototype::class, 'getContractFields'], CTopologyRulePrototype::getKinds())
+			'sections' => array_column($p['sections'], null, 'section'),
+			'contract_fields' => array_combine(CTopologyRulePrototype::getSections(),
+				array_map([CTopologyRulePrototype::class, 'getContractFields'], CTopologyRulePrototype::getSections())
 			),
-			'values' => $values,
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);

@@ -84,6 +84,9 @@ Added: **`lab/expected_check.py <scenario> [--step N] [--run]`** (scenarios R1, 
 (level 3); with `EXPECTED_STANDS=1` R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2), each stood up (level 2 for a task that changes the run, and before a release); the corpus
 (`expected_check.py corpus --run`, every walk through SNMP, about 80 minutes) is for a task that changes the collection (see the levels below).
 
+Task 223: `lab/php/graph_page_check.php` and `lab/php/run_row_http_check.php` are not in `run_php_tests.sh` any more. They are frozen tools that start `ingest.php`, and `ingest.php` does not read the schema of D121
+(topology prototype sections).
+
 ## Levels after D109 (task 216 part 4)
 
 - **Level 1** (quick): `run_php_tests.sh --only <areas of the task>`, after each commit.

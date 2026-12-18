@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """task 197 level 2 (LLD spec 2.29 §2.5, §7 "Configuration"): the export and the import of the frontend (the controllers of the page, a logged-in session) with a template that has a stored rule of
-a topology prototype of kind 3 (LEARNED_MACS; the DB upgrade makes one from such a rule). The kind is set with SQL: the API refuses it. Own data ("Page topology export ..."), removed at the end.
-  - frontend export of the template (`export.templates`, yaml): the file has the topology prototype with `kind: LEARNED_MACS` and no error;
+a topology prototype with section 3 (LEARNED_MACS; the DB upgrade makes one from such a rule). The section is set with SQL: the API refuses it. Own data ("Page topology export ..."), removed at the end.
+  - frontend export of the template (`export.templates`, yaml): the file has the topology prototype with `section: LEARNED_MACS` and no error;
   - frontend import of that file with the preset of the template page: refused with the unknown-value error, nothing changed;
   - frontend import with "Delete missing" for discovery rules (the preset has it) of a file without that rule: the rule is gone from the template and from the linked host, with its snapshot rows.
 Needs ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin) and ZBX_TOKEN (the data is made through the API). Exit code 1 when a check fails."""
@@ -51,10 +51,11 @@ def cleanup():
 
 
 def rules_of(hostid):
-    """key -> the kind of the topology prototype of the rule (None: no prototype)."""
+    """key -> the sections of the topology prototype of the rule (None: no prototype)."""
     rules = api('discoveryrule.get', {'hostids': hostid, 'output': ['itemid', 'key_']})
-    kinds = {p['discoveryRule']['itemid']: p['kind'] for p in api('topologyprototype.get', {'hostids': hostid, 'output': ['kind'], 'selectDiscoveryRule': ['itemid']})}
-    return {r['key_']: kinds.get(r['itemid']) for r in rules}
+    sections = {p['discoveryRule']['itemid']: [s['section'] for s in p['sections']]
+                for p in api('topologyprototype.get', {'hostids': hostid, 'output': ['uuid'], 'selectSections': ['section'], 'selectDiscoveryRule': ['itemid']})}
+    return {r['key_']: sections.get(r['itemid']) for r in rules}
 
 
 class Page:
@@ -97,16 +98,16 @@ try:
     macs = api('discoveryrule.create', {'hostid': tid, 'name': 'Macs', 'key_': 'pageexp.macs', 'type': 2})['itemids'][0]
     hid = api('host.create', {'host': HOST, 'groups': [{'groupid': hg}], 'templates': [{'templateid': tid}]})['hostids'][0]
     host_macs = sql("SELECT itemid FROM items WHERE hostid=%s AND key_='pageexp.macs'" % hid)
-    api('topologyprototype.create', [{'itemid': macs, 'kind': 1}])      # the host rule gets it by inheritance
-    sql('UPDATE topology_prototype SET kind=3 WHERE itemid IN (%s, %s)' % (macs, host_macs))
+    api('topologyprototype.create', [{'itemid': macs, 'sections': [{'section': 1}]}])      # the host rule gets it by inheritance
+    sql('UPDATE topology_prototype_section s JOIN topology_prototype p ON p.topology_prototypeid=s.topology_prototypeid SET s.section=3 WHERE p.itemid IN (%s, %s)' % (macs, host_macs))
     for item, owner in ((macs, tid), (host_macs, hid)):
-        sql("INSERT INTO topo_lld_snapshot (itemid,hostid,topology_type,clock,rows_hash,rows_json,rows_total,rows_valid) VALUES (%s,%s,3,1,'h','[]',0,0)" % (item, owner))
+        sql("INSERT INTO topo_lld_snapshot (itemid,hostid,clock,rows_hash,rows_json,rows_total,rows_valid) VALUES (%s,%s,1,'h','[]',0,0)" % (item, owner))
     page = Page()
 
-    print('=== frontend export of a template with a stored prototype of kind 3 ===')
+    print('=== frontend export of a template with a stored prototype of section 3 ===')
     exported = page.export(tid)
     check('zabbix_export:' in exported and NAME in exported, 'the export gives the file of the template', exported[:200])
-    check(re.search(r'^\s*topology_prototypes:$', exported, re.M) is not None and re.search(r'^\s*(- )?kind: LEARNED_MACS$', exported, re.M) is not None, 'the file has the prototype with kind: LEARNED_MACS', exported[-900:])
+    check(re.search(r'^\s*topology_prototypes:$', exported, re.M) is not None and re.search(r'^\s*(- )?section: LEARNED_MACS$', exported, re.M) is not None, 'the file has the prototype with section: LEARNED_MACS', exported[-900:])
     check('Export failed' not in exported and 'unexpected constant' not in exported, 'no export error')
 
     print('=== frontend import of that file ===')
@@ -125,7 +126,7 @@ try:
               % ('8.2', g, GROUP, t, NAME, NAME, GROUP, uuids['pageexp.keep']))
     answer = page.import_file(source, RULES)
     check('error' not in answer and 'success' in answer, 'the import is accepted', answer)
-    check(list(rules_of(tid)) == ['pageexp.keep'] and list(rules_of(hid)) == ['pageexp.keep'], 'the rule of type 3 is gone from the template and the linked host', [rules_of(tid), rules_of(hid)])
+    check(list(rules_of(tid)) == ['pageexp.keep'] and list(rules_of(hid)) == ['pageexp.keep'], 'the rule of section 3 is gone from the template and the linked host', [rules_of(tid), rules_of(hid)])
     check(sql('SELECT COUNT(*) FROM topo_lld_snapshot WHERE itemid IN (%s, %s)' % (macs, host_macs)) == '0', 'and its snapshot rows are gone')
     check(sql('SELECT COUNT(*) FROM topology_prototype WHERE itemid IN (%s, %s)' % (macs, host_macs)) == '0', 'and its topology prototypes are gone')
 finally:

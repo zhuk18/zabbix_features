@@ -336,7 +336,7 @@ class HeaderLock(unittest.TestCase):
 
         def b_change():
             try:
-                api.call('topologyprototype.update', [{'topology_prototypeid': prototype, 'fields': [{'name': '{#REM_PORT}', 'value': '{#REM_PORT}'}]}])
+                api.call('topologyprototype.update', [{'topology_prototypeid': prototype, 'sections': [{'section': 2, 'fields': [{'name': '{#REM_PORT}', 'value': '{#REM_PORT}'}]}]}])
             except Exception as exc:
                 errors.append('B: %s' % exc)
 

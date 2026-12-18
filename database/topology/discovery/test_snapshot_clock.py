@@ -92,7 +92,7 @@ hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['h
 def ports_rule(name, key):
     """A trapper rule with a topology prototype of the kind Ports (task 214: the kind of a rule is its topology prototype)."""
     ruleid = api('discoveryrule.create', {'hostid': hostid, 'name': name, 'key_': key, 'type': 2})['itemids'][0]
-    api('topologyprototype.create', [{'itemid': ruleid, 'kind': 1}])
+    api('topologyprototype.create', [{'itemid': ruleid, 'sections': [{'section': 1}]}])
     return ruleid
 
 

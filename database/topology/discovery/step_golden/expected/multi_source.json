@@ -1,0 +1,88 @@
+{
+    "librenms/ciscosb_sg550x-8f8t": {
+        "rows": {
+            "neighbor:cdp": 11,
+            "neighbor:lldp": 12
+        },
+        "sources": [
+            {
+                "source": "device",
+                "mib": "not_found",
+                "dropped": 0
+            },
+            {
+                "source": "ports",
+                "mib": "found",
+                "dropped": 0
+            },
+            {
+                "source": "lldp",
+                "mib": "found",
+                "dropped": 0
+            },
+            {
+                "source": "cdp",
+                "mib": "found",
+                "dropped": 0
+            }
+        ],
+        "sha256": "6f0a2ce7d27f597b12ca33e4bc78d82a873fce7bb06ca7dec1b9c30e15febb8c"
+    },
+    "librenms/nxos_n3k-3064pq": {
+        "rows": {
+            "neighbor:cdp": 2,
+            "neighbor:lldp": 1
+        },
+        "sources": [
+            {
+                "source": "device",
+                "mib": "not_found",
+                "dropped": 0
+            },
+            {
+                "source": "ports",
+                "mib": "found",
+                "dropped": 0
+            },
+            {
+                "source": "lldp",
+                "mib": "found",
+                "dropped": 0
+            },
+            {
+                "source": "cdp",
+                "mib": "found",
+                "dropped": 0
+            }
+        ],
+        "sha256": "46fa8001e8e5bd52c7bb3f913f231de712d773526a21810cb457ce4d23f6e079"
+    },
+    "librenms/voss_7432cq": {
+        "rows": {
+            "neighbor:lldp": 8
+        },
+        "sources": [
+            {
+                "source": "device",
+                "mib": "not_found",
+                "dropped": 0
+            },
+            {
+                "source": "ports",
+                "mib": "found",
+                "dropped": 0
+            },
+            {
+                "source": "lldp",
+                "mib": "found",
+                "dropped": 0
+            },
+            {
+                "source": "cdp",
+                "mib": "not_found",
+                "dropped": 0
+            }
+        ],
+        "sha256": "d08c16354de80e3d221f17a866a3f0bbd6092f32b7d1014a916e4e88f0060f01"
+    }
+}

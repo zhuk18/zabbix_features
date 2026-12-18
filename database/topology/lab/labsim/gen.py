@@ -23,14 +23,13 @@ SUBTREES = {
 }
 CONTROL_SUFFIX = (99999, 0)
 
-# OID roots of the two master items of "Topology by SNMP" (template_topology_by_snmp.yaml; the template is the source).
+# OID roots of the master item of "Topology by SNMP" (template_topology_by_snmp.yaml; the template is the source). The simulator answers the FDB and LAG OIDs too: no item walks them.
 CORE_ROOTS = [(1, 3, 6, 1, 2, 1, 1, 5), (1, 3, 6, 1, 2, 1, 2, 2, 1), (1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 1),
               (1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 15), (1, 0, 8802, 1, 1, 2, 1, 3, 2), (1, 0, 8802, 1, 1, 2, 1, 3, 7),
-              (1, 0, 8802, 1, 1, 2, 1, 4, 1), (1, 0, 8802, 1, 1, 2, 1, 4, 2), (1, 2, 840, 10006, 300, 43, 1, 2, 1, 1, 13),
+              (1, 0, 8802, 1, 1, 2, 1, 4, 1), (1, 0, 8802, 1, 1, 2, 1, 4, 2),
               (1, 3, 6, 1, 4, 1, 9, 9, 23, 1, 2, 1, 1), (1, 3, 6, 1, 4, 1, 9, 9, 23, 1, 3, 1),
               (1, 0, 8802, 1, 1, 2, 1, 3, 3), (1, 0, 8802, 1, 1, 2, 1, 3, 6), (1, 3, 6, 1, 4, 1, 9, 9, 23, 1, 3, 4),
               (1, 0, 8802, 1, 1, 2, 1, 3, 1)]
-FDB_ROOTS = [(1, 3, 6, 1, 2, 1, 17, 1, 4, 1, 2), (1, 3, 6, 1, 2, 1, 17, 7, 1, 2, 2, 1), (1, 3, 6, 1, 2, 1, 17, 4, 3, 1)]
 
 LLDP_CAPS = ('other', 'repeater', 'bridge', 'wlanAccessPoint', 'router', 'telephone', 'docsisCableDevice', 'stationOnly')
 CDP_CAPS = ('router', 'transBridge', 'srcRouteBridge', 'switch', 'host', 'igmp', 'repeater', 'voip', 'remotelyManaged', 'cvtaStpDispute', 'twoPortMacRelay')
@@ -456,14 +455,11 @@ def master_of(oid):
     for r in CORE_ROOTS:
         if oid[:len(r)] == r:
             return 'core'
-    for r in FDB_ROOTS:
-        if oid[:len(r)] == r:
-            return 'fdb'
     return None
 
 
 def changed_masters(prev, cur):
-    """Which master items (core / fdb) see different data between two record sets."""
+    """Which master items (core) see different data between two record sets."""
     out = set()
     for oid in set(prev) | set(cur):
         if prev.get(oid) != cur.get(oid):

@@ -389,7 +389,8 @@ typedef struct
 	smap_t				link_by_key;	/* key => i = id */
 	smap_t				frozen;
 
-	smap_t				rules;		/* key => p = vector of itemids, i = support clock */
+	smap_t				units;		/* "rule|source" => i = the number of the unit (model 2.177 §8.4) */
+	smap_t				rules;		/* key => p = vector of unit numbers, i = support clock */
 	pmap_t				pinfos;		/* port => p = tl_pinfo_t */
 	pmap_t				device_cands;	/* port => vector of candidate indexes */
 	pmap_t				limit_on;
@@ -474,6 +475,7 @@ static void	tl_init(tl_t *t, zbx_topology_run_t *run, int full_run)
 	pmap_create(&t->by_port, tl_vec_free);
 	smap_create(&t->link_by_key, NULL);
 	smap_create(&t->frozen, NULL);
+	smap_create(&t->units, NULL);
 	smap_create(&t->rules, tl_vec_free);
 	pmap_create(&t->pinfos, tl_pinfo_free);
 	pmap_create(&t->device_cands, tl_vec_free);
@@ -506,6 +508,7 @@ static void	tl_clear(tl_t *t)
 	pmap_clear(&t->by_port);
 	smap_clear(&t->link_by_key);
 	smap_clear(&t->frozen);
+	smap_clear(&t->units);
 	smap_clear(&t->rules);
 	pmap_clear(&t->pinfos);
 	pmap_clear(&t->device_cands);
@@ -949,7 +952,23 @@ static int	tl_refinable(tl_t *t, zbx_uint64_t claim_dev, zbx_uint64_t claim_a, z
 			(l->a == claim_b && l->b == tl_device_of(t, claim_a));
 }
 
-/* the rules of an entity: add an itemid; clock >= 0 also moves the support clock */
+/* The unit of evidence (model 2.177 §8.4, D121) is the rule together with the source of its neighbor rows: CDP supports a link that LLDP contradicts inside one rule, as two */
+/* rules did before. The unit has a number of its own, used where the rule was. */
+static zbx_uint64_t	tl_unit(tl_t *t, zbx_uint64_t itemid, const char *source)
+{
+	char	*key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s", itemid, source);
+	int	created;
+	sent_t	*e = smap_put(&t->units, key, &created);
+
+	zbx_free(key);
+
+	if (1 == created)
+		e->i = (zbx_int64_t)t->units.set.num_data;
+
+	return (zbx_uint64_t)e->i;
+}
+
+/* the units of an entity: add one; clock >= 0 also moves the support clock */
 static void	tl_rules_add(tl_t *t, const char *key, zbx_uint64_t itemid, zbx_int64_t clock)
 {
 	int		created;
@@ -1673,18 +1692,18 @@ static int	tl_resolve_snapshots(tl_resolve_t *ctx)
 		{
 			token = zbx_dsprintf(NULL, "limit:%d", i);
 			zbx_vector_uint64_append(pmap_vec(&ctx->t.limit_on, c->local_port_id), (zbx_uint64_t)i);
-			tl_add_token(&ctx->t, c->local_port_id, c->itemid, token);
+			tl_add_token(&ctx->t, c->local_port_id, tl_unit(&ctx->t, c->itemid, c->source), token);
 			zbx_free(token);
 			continue;
 		}
 		if (NULL == c->ekey)
 			continue;
-		tl_rules_add(&ctx->t, c->ekey, c->itemid, c->clock);
+		tl_rules_add(&ctx->t, c->ekey, tl_unit(&ctx->t, c->itemid, c->source), c->clock);
 		if (0 != c->device_level)
 			token = zbx_dsprintf(NULL, "d" ZBX_FS_UI64, c->remote_device_id);
 		else
 			token = zbx_dsprintf(NULL, ZBX_FS_UI64, c->remote_port_id);
-		tl_add_token(&ctx->t, c->local_port_id, c->itemid, token);
+		tl_add_token(&ctx->t, c->local_port_id, tl_unit(&ctx->t, c->itemid, c->source), token);
 		zbx_free(token);
 		if (0 != c->device_level)
 			zbx_vector_uint64_append(pmap_vec(&ctx->t.device_cands, c->local_port_id), (zbx_uint64_t)i);
@@ -1712,7 +1731,8 @@ static int	tl_resolve_snapshots(tl_resolve_t *ctx)
 				const tl_cand_t	*c = &ctx->t.cands[dc->values[k]];
 
 				if (c->remote_device_id == pairs[p][1])
-					tl_rules_add(&ctx->t, l->key, c->itemid, c->clock);
+					tl_rules_add(&ctx->t, l->key, tl_unit(&ctx->t, c->itemid, c->source),
+							c->clock);
 			}
 		}
 	}
@@ -2746,8 +2766,8 @@ static int	tl_resolve_via(tl_resolve_t *ctx)
 	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.edge_id,r.row_json from topo_observations o"
 			" join items i on i.itemid=o.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type="
-			"(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)"
+			" join topo_lld_snapshot s on s.itemid=o.itemid and exists"
+			" (select null from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)"
 			" join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0 and r.disabled=0"
 			" where o.outcome='applied' and o.edge_id is not null order by o.edge_id")))
 		return 0;
@@ -3081,7 +3101,7 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 			"p.device_id from topo_observations o"
 			" join items i on i.itemid=o.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and s.topology_type=(select tp.kind from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)"
+			" join topo_lld_snapshot s on s.itemid=o.itemid and exists (select null from topology_prototype tp where tp.itemid=i.itemid and tp.discover=0)"
 			" left join topo_nodes p on p.id=o.local_port_id"
 			" where o.outcome='shadowed' and o.edge_id is not null")))
 		goto out;

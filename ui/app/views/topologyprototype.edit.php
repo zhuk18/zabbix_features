@@ -24,10 +24,11 @@ $p = $data['prototype'];
 // nothing of a prototype of a discovered rule is changed; of an inherited one only "discover"
 $locked = $data['inherited'] || $data['discovered'];
 $new = $p['topology_prototypeid'] == 0;
-$names = [
-	ZBX_TOPOLOGY_TYPE_DEVICE => _('Device'),
-	ZBX_TOPOLOGY_TYPE_PORTS => _('Port'),
-	ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbor')
+// the blocks in their order (LLD spec 2.34 §2.6)
+$titles = [
+	ZBX_TOPOLOGY_TYPE_DEVICE => _('This device'),
+	ZBX_TOPOLOGY_TYPE_PORTS => _('Ports'),
+	ZBX_TOPOLOGY_TYPE_NEIGHBORS => _('Neighbors')
 ];
 
 $form = (new CForm())
@@ -44,86 +45,78 @@ if (!$new) {
 
 $grid = (new CFormGrid())->addItem([new CLabel(_('Discovery rule')), new CFormField($data['discovery_rule']['name'])]);
 
-if ($new) {
+foreach ($titles as $section => $title) {
+	$on = array_key_exists($section, $data['sections']);
+	$stored = $on ? $data['sections'][$section]
+		: ['source' => CTopologyRulePrototype::SOURCE_MACRO, 'source_macro' => '', 'name_template' => '', 'key_template' => '', 'fields' => []];
+	$values = array_column($stored['fields'], 'value', 'name');
+	$prefix = 'sections['.$section.']';
+	$editable = !$locked && $on;
+
 	$grid->addItem([
-		(new CLabel(_('Type'), 'label-kind'))->setAsteriskMark(),
-		new CFormField((new CSelect('kind'))
-			->setId('kind')
-			->setAriaRequired()
-			->setFocusableElementId('label-kind')
-			->setValue($p['kind'])
-			->addOptions(CSelect::createOptionsFromArray($names))
+		(new CLabel($title, 'section_'.$section))->addClass(ZBX_STYLE_WORDBREAK),
+		new CFormField((new CCheckBox($prefix.'[on]'))
+			->setId('section_'.$section)
+			->addClass('js-section-switch')
+			->setAttribute('data-section', $section)
+			->setChecked($on)
+			->setEnabled(!$locked)
 		)
 	]);
-}
-else {
-	$grid->addItem([new CLabel(_('Type')), new CFormField([$names[$p['kind']], (new CVar('kind', $p['kind']))->removeId()])]);
-}
 
-// a row of one type is shown, and its input sent, only while that type is chosen
-$add = static function (array &$rows, array $kinds, CTag $label, CTag $input) use ($p): void {
-	$shown = in_array((int) $p['kind'], $kinds);
-	$field = new CFormField($input);
+	// a row of a block is shown, and its input sent, only while the box of the block is ticked
+	$row = static function (CTag $label, CTag $input) use ($section, $on): array {
+		$field = new CFormField($input);
 
-	foreach ([$label, $field] as $element) {
-		$element->setAttribute('data-kinds', implode(' ', $kinds));
-		$element->addClass('js-kind');
+		foreach ([$label, $field] as $element) {
+			$element->setAttribute('data-section', $section);
+			$element->addClass('js-section');
 
-		if (!$shown) {
-			$element->addClass(ZBX_STYLE_DISPLAY_NONE);
+			if (!$on) {
+				$element->addClass(ZBX_STYLE_DISPLAY_NONE);
+			}
 		}
+
+		return [$label, $field];
+	};
+
+	// the macros that the row contract requires of the section are marked and come first in the block (D119); the save checks none of them: an empty field takes the macro of the same name, the
+	// rows are checked when they arrive
+	$required = [];
+	$other = [];
+	$contract = CTopologyType::getContract($section);
+
+	if ($section == ZBX_TOPOLOGY_TYPE_NEIGHBORS) {
+		$other[] = $row(new CLabel(_('Source'), 'label-source'),
+			(new CSelect($prefix.'[source]'))
+				->setId('source')
+				->setFocusableElementId('label-source')
+				->setValue($stored['source'])
+				->setDisabled(!$editable)
+				->addOptions(CSelect::createOptionsFromArray([
+					CTopologyRulePrototype::SOURCE_LLDP => 'LLDP',
+					CTopologyRulePrototype::SOURCE_CDP => 'CDP',
+					CTopologyRulePrototype::SOURCE_MACRO => _('From a macro')
+				]))
+		);
+		$other[] = $row(new CLabel(_('Source macro'), 'source_macro'),
+			(new CTextBox($prefix.'[source_macro]', $stored['source_macro']))
+				->setId('source_macro')
+				->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
+				->setAttribute('placeholder', '{#SOURCE}')
+				->setEnabled($editable)
+		);
 	}
 
-	$rows[] = [$label, $field];
-};
-
-// the macros that the row contract requires of the chosen type come first, right after the type, the other inputs below them; the rows of every type are in the window, so a change of the type shows
-// its own rows in both places
-$required = [];
-$other = [];
-
-$neighbors = [ZBX_TOPOLOGY_TYPE_NEIGHBORS];
-$is_neighbor = $p['kind'] == ZBX_TOPOLOGY_TYPE_NEIGHBORS;
-
-if ($new || $is_neighbor) {
-	$add($other, $neighbors, new CLabel(_('Source'), 'label-source'),
-		(new CSelect('source'))
-			->setId('source')
-			->setFocusableElementId('label-source')
-			->setValue($p['source'])
-			->setDisabled($locked || !$is_neighbor)
-			->addOptions(CSelect::createOptionsFromArray([
-				CTopologyRulePrototype::SOURCE_LLDP => 'LLDP',
-				CTopologyRulePrototype::SOURCE_CDP => 'CDP',
-				CTopologyRulePrototype::SOURCE_MACRO => _('From a macro')
-			]))
-	);
-	$add($other, $neighbors, new CLabel(_('Source macro'), 'source_macro'),
-		(new CTextBox('source_macro', $p['source_macro']))
-			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
-			->setAttribute('placeholder', '{#SOURCE}')
-			->setEnabled(!$locked && $is_neighbor)
-	);
-}
-
-foreach ($data['contract_fields'] as $kind => $macros) {
-	if (!$new && $kind != $p['kind']) {
-		continue;
-	}
-
-	// the macros that the row contract requires of the type are marked, as the hint of the former "Topology type" field named them; the save checks none of them: an empty field takes the macro of
-	// the same name, the rows are checked when they arrive
-	$contract = CTopologyType::getContract((int) $kind);
-
-	foreach ($macros as $macro) {
-		$id = 'field_'.$kind.'_'.md5($macro);
+	foreach ($data['contract_fields'][$section] as $macro) {
+		$id = 'field_'.$section.'_'.md5($macro);
 		$label = new CLabel($macro, $id);
-		$input = (new CTextBox('field['.$macro.']', $kind == $p['kind'] ? ($data['values'][$macro] ?? '') : ''))
+		$input = (new CTextBox($prefix.'[field]['.$macro.']', $values[$macro] ?? ''))
 			->setId($id)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', $macro)
 			->setAttribute('maxlength', 2048)
-			->setEnabled(!$locked && $kind == $p['kind']);
+			->setEnabled($editable);
 		$hint = null;
 		$is_required = false;
 
@@ -139,7 +132,7 @@ foreach ($data['contract_fields'] as $kind => $macros) {
 
 		foreach ($contract['one_of'] as $number => $group) {
 			if (in_array($macro, $group, true)) {
-				$group_id = 'group_'.$kind.'_'.$number;
+				$group_id = 'group_'.$section.'_'.$number;
 				$label->setAsteriskMark();
 				$input->setAriaRequired()->setAttribute('aria-describedby', $group_id);
 				$is_required = true;
@@ -150,17 +143,10 @@ foreach ($data['contract_fields'] as $kind => $macros) {
 			}
 		}
 
-		if ($is_required) {
-			$rows = &$required;
-		}
-		else {
-			$rows = &$other;
-		}
-
-		$add($rows, [(int) $kind], $label, $input);
+		$rows = [$row($label, $input)];
 
 		if ($hint !== null) {
-			$add($rows, [(int) $kind], (new CLabel(''))->addClass('js-hint'),
+			$rows[] = $row((new CLabel(''))->addClass('js-hint'),
 				(new CDiv($hint[1]))
 					->setId($hint[0])
 					->addClass(ZBX_STYLE_GREY)
@@ -168,53 +154,58 @@ foreach ($data['contract_fields'] as $kind => $macros) {
 			);
 		}
 
-		unset($rows);
+		if ($is_required) {
+			$required = array_merge($required, $rows);
+		}
+		else {
+			$other = array_merge($other, $rows);
+		}
 	}
-}
 
-foreach (array_merge($required, $other) as $row) {
-	$grid->addItem($row);
-}
-
-$grid
-	->addItem([
+	$other[] = $row(
 		new CLabel([_('Observation name'),
 			makeHelpIcon(_('Name of each observation row, shown in the list of topology observations of the host. Supports LLD macros. If empty, the default name of the type is used.'))
-		], 'name_template'),
-		new CFormField((new CTextBox('name_template', $p['name_template']))
+		], 'name_template_'.$section),
+		(new CTextBox($prefix.'[name_template]', $stored['name_template']))
+			->setId('name_template_'.$section)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', _('Default of the type'))
 			->setAttribute('maxlength', 255)
-			->setEnabled(!$locked)
-		)
-	])
-	->addItem([
+			->setEnabled($editable)
+	);
+	$other[] = $row(
 		new CLabel([_('Observation key'),
 			makeHelpIcon([
 				new CDiv(_('Tells Zabbix which observation from the previous value this row is. Rows with the same key are the same port or neighbor; a key that stops coming marks its row as lost. Use values that do not change between polls. Supports LLD macros. If empty, the default key is used:')),
-				// the defaults of every type, whatever type is chosen (lld_topology.c lld_topology_key_default())
+				// the defaults of every section, in every block (lld_topology.c lld_topology_key_default())
 				new CDiv(_s('Port: %1$s', '{#IFINDEX}')),
 				new CDiv(_s('Neighbor, LLDP: %1$s', '{#LOC_PORT_NUM}/{#REM_CHASSIS_TYPE}/{#REM_CHASSIS}/{#REM_PORT}')),
 				new CDiv(_s('Neighbor, CDP: %1$s', '{#IFINDEX}/{#REM_SYSNAME}/{#REM_PORT}')),
 				new CDiv(_s('Device: %1$s', 'device')),
 				new CDiv(_('If the remote chassis (LLDP) or name (CDP) is missing, the default uses the management address, then the other identity.'))
 			])
-		], 'key_template'),
-		new CFormField((new CTextBox('key_template', $p['key_template']))
+		], 'key_template_'.$section),
+		(new CTextBox($prefix.'[key_template]', $stored['key_template']))
+			->setId('key_template_'.$section)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', _('Default of the type'))
 			->setAttribute('maxlength', 255)
-			->setEnabled(!$locked)
-		)
-	])
-	->addItem([
-		new CLabel(_('Discover'), 'discover'),
-		new CFormField((new CCheckBox('discover', CTopologyRulePrototype::DISCOVER))
-			->setUncheckedValue(CTopologyRulePrototype::NO_DISCOVER)
-			->setChecked($p['discover'] == CTopologyRulePrototype::DISCOVER)
-			->setEnabled(!$data['discovered'])
-		)
-	]);
+			->setEnabled($editable)
+	);
+
+	foreach (array_merge($required, $other) as $item) {
+		$grid->addItem($item);
+	}
+}
+
+$grid->addItem([
+	new CLabel(_('Discover'), 'discover'),
+	new CFormField((new CCheckBox('discover', CTopologyRulePrototype::DISCOVER))
+		->setUncheckedValue(CTopologyRulePrototype::NO_DISCOVER)
+		->setChecked($p['discover'] == CTopologyRulePrototype::DISCOVER)
+		->setEnabled(!$data['discovered'])
+	)
+]);
 
 $form->addItem($grid);
 

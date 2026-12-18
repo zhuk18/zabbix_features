@@ -262,8 +262,10 @@ if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2
 	# the YAML cases of the step (tests/libs/zbxpreproc/zbx_item_preproc.yaml) through the driver: the C framework needs cmocka and libyaml (handoff 071)
 	if [ -x "$labpy" ]; then
 		exec_test discovery/step_golden/check_yaml_cases.py /tmp/topo_t_step_yaml.log "$labpy" "$here/discovery/step_golden/check_yaml_cases.py"
+		exec_test discovery/step_golden/multi_source.py /tmp/topo_t_step_multi.log "$labpy" "$here/discovery/step_golden/multi_source.py"      # task 223 part 2: the step with a list of sources on three corpus walks
 	else
 		skip discovery/step_golden/check_yaml_cases.py "no python with PyYAML at $labpy (LABPY)"
+		skip discovery/step_golden/multi_source.py "no python at $labpy (LABPY)"
 	fi
 	# the step's LLD object in the Test dialog: CTopologyType::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
 	exec_test discovery/test_dialog_value.php /tmp/topo_t_dialog_value.log php "$here/discovery/test_dialog_value.php"
@@ -427,7 +429,7 @@ else
 		page_test "page: Create host and Associate on the topology page (C-288 to C-293)" /tmp/topo_t_create_host.log python3 "$here/ui_check_040/create_host_check.py" /tmp
 		# task 197 level 2: the frontend export and import of a template with a stored rule of type 3 (needs ZBX_TOKEN too; own data, removed at the end)
 		page_test "page: topology prototypes (tab, one button, the modal form, add, edit, delete; template and host; task 221)" /tmp/topo_t_topology_prototype.log python3 "$here/ui_check_040/topology_prototype_check.py"
-		page_test "page: export and import of a template with a stored prototype of kind 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
+		page_test "page: export and import of a template with a stored prototype of section 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"
@@ -477,10 +479,7 @@ else
 		page_test "page escaping (labels and cells)" /tmp/topo_t_page_escape.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1460 --height 900 --check escape --out /tmp/topo_t_page_escape.png
 		# the menu item, the last run view and its links, started_by of a run started from the page, the new filters of topology.observations.get, a user that is not a Super admin (076)
 		exec_test "lab/php/lastrun_http_check.php" /tmp/topo_t_lastrun_http.log php "$here/lab/php/lastrun_http_check.php"
-		# the UI only requests a run, the CLI executes it; executor_missing; a write action waits for the run lock; accept discovery (087)
-		# the page header and filter bar, parallel links, leaf groups (090)
-		exec_test "lab/php/graph_page_check.php" /tmp/topo_t_graph_page_http.log php "$here/lab/php/graph_page_check.php"
-		exec_test "lab/php/run_row_http_check.php" /tmp/topo_t_run_row_http.log php "$here/lab/php/run_row_http_check.php"
+		# task 223: lab/php/graph_page_check.php and run_row_http_check.php are not run: frozen tools (D109) that start ingest.php, which does not read the schema of D121
 		page_test "page last run view 1500x1100, menu open" /tmp/topo_t_lastrun_1500.log python3 "$shot" --action "topology.view&view=lastrun" --width 1500 --height 1100 --menu open --check lastrun --out /tmp/topo_t_lastrun_1500.png
 		page_test "page last run view 1280x1100, menu collapsed" /tmp/topo_t_lastrun_1280.log python3 "$shot" --action "topology.view&view=lastrun" --width 1280 --height 1100 --menu collapsed --check lastrun --out /tmp/topo_t_lastrun_1280.png
 		# the section Addresses of a Device without association (051): the office stand's SW15 and its neighbor NA12502000654

@@ -895,7 +895,7 @@ class CTopologyPrototype {
 		// 2.140 (FR-C 0.69 V-26): the lines about the snapshots lead to the Snapshots view; the line about the last run (no link) leads to the last run view (Needs attention)
 		$snapshots = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS);
 		$lastrun = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_LASTRUN);
-		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE '.CTopologyRunRow::RULE_TYPE.'<>0 AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
+		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE '.CTopologyRunRow::RULE_IS_TOPOLOGY.' AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
 			' AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED;
 		// 1. an enabled host with an enabled discovery rule of a topology type (FR-B D-15)
 		if (!DBfetch(DBselect('SELECT i.itemid'.$rules, 1), false)) {
@@ -911,11 +911,15 @@ class CTopologyPrototype {
 			}
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP MIB over SNMP (2.167): a host whose Neighbors rule has a snapshot whose walk has no MIB of the rule, and no
 			// Neighbors rule of the host has one with it (a device that gives the CDP MIB and not the LLDP one gives a MIB)
-			$neighbors = ' AND '.CTopologyRunRow::RULE_TYPE.'='.ZBX_TOPOLOGY_TYPE_NEIGHBORS;
+			$neighbors = ' AND '.CTopologyRunRow::RULE_HAS_NEIGHBORS;
+			$source_state = static fn(string $alias, int $state): string => 'EXISTS (SELECT NULL FROM topo_lld_source '.$alias.' WHERE '.$alias.'.itemid=%s AND '.$alias.'.source IN (\'lldp\',\'cdp\') AND '.
+				$alias.'.mib_state='.$state.')';
 			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
-				' AND EXISTS (SELECT NULL FROM topo_lld_snapshot s WHERE s.itemid=i.itemid AND s.mib_state='.self::MIB_STATE_NOT_FOUND.')'.
-				' AND NOT EXISTS (SELECT NULL FROM items i2 JOIN topo_lld_snapshot s2 ON s2.itemid=i2.itemid WHERE i2.hostid=i.hostid AND EXISTS (SELECT NULL FROM topology_prototype tp2 WHERE tp2.itemid=i2.itemid AND tp2.discover=0 AND tp2.kind='.ZBX_TOPOLOGY_TYPE_NEIGHBORS.')'.
-				' AND i2.status='.ITEM_STATUS_ACTIVE.' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).' AND s2.mib_state='.self::MIB_STATE_FOUND.')'), false)['c'];
+				' AND '.sprintf($source_state('s', self::MIB_STATE_NOT_FOUND), 'i.itemid').
+				' AND NOT EXISTS (SELECT NULL FROM items i2 WHERE i2.hostid=i.hostid AND i2.status='.ITEM_STATUS_ACTIVE.
+				' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
+				' AND EXISTS (SELECT NULL FROM topology_prototype tp2 WHERE tp2.itemid=i2.itemid AND tp2.discover=0)'.
+				' AND '.sprintf($source_state('s2', self::MIB_STATE_FOUND), 'i2.itemid').')'), false)['c'];
 
 			return $no_mib > 0 ? $why('no_mib', $snapshots->getUrl(), $no_mib) : $why('no_neighbors', $snapshots->getUrl());
 		}
@@ -2979,7 +2983,7 @@ class CTopologyPrototype {
 					'h.hostid,h.name AS host_name'.
 				' FROM topo_observations o'.
 				' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type='.CTopologyRunRow::RULE_TYPE.''.
+				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
 				' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 				' WHERE '.dbConditionId('o.edge_id', array_keys($manual)).
 					' AND '.dbConditionString('o.outcome', ['shadowed', 'applied']).
@@ -4967,7 +4971,8 @@ class CTopologyPrototype {
 
 		/**
 	 * The lines that say why a snapshot is empty or partial (model 2.156, 2.167 D81; FR-B D-58; FR-C V-26), one line for each reason that applies; the list of the Snapshots view and its popup "Rows" show the same
-	 * lines. A snapshot written before the upgrade has rows_received 0: no line about the filter. The lines of the MIB and of the dropped rows come only from a rule with the native step (mib_state not 0).
+	 * lines. A snapshot written before the upgrade has rows_received 0: no line about the filter. The lines of the MIB (one per source that the walk has no MIB of) and of the dropped rows come only from a
+	 * rule with the native step (it has sources; task 223: the result is per source).
 	 *
 	 * @param array $snapshot  a row of getSnapshots() that has a snapshot
 	 *
@@ -4976,14 +4981,20 @@ class CTopologyPrototype {
 	public static function snapshotReasons(array $snapshot): array {
 		$lines = [];
 
-		if ($snapshot['mib_state'] === self::MIB_STATE_NOT_FOUND) {
-			$lines[] = $snapshot['step_source'] !== null
-				? _s('The walk has no %1$s MIB', CTopologyType::sourceLabel($snapshot['step_source']))
-				: _('The walk has no MIB of the step');
+		$dropped = 0;
+
+		foreach ($snapshot['sources'] as $source) {
+			if ($source['mib_state'] === self::MIB_STATE_NOT_FOUND) {
+				$lines[] = _s('The walk has no %1$s MIB', CTopologyType::sourceLabel($source['source']));
+			}
+
+			if ($source['mib_state'] !== self::MIB_STATE_NOT_CHECKED) {
+				$dropped += $source['rows_dropped'];
+			}
 		}
 
-		if ($snapshot['mib_state'] !== self::MIB_STATE_NOT_CHECKED && $snapshot['rows_dropped'] > 0) {
-			$lines[] = _n('%1$s row dropped by the step', '%1$s rows dropped by the step', $snapshot['rows_dropped']);
+		if ($dropped > 0) {
+			$lines[] = _n('%1$s row dropped by the step', '%1$s rows dropped by the step', $dropped);
 		}
 
 		if ($snapshot['rows_received'] > $snapshot['rows_total']) {
@@ -4998,9 +5009,9 @@ class CTopologyPrototype {
 	}
 
 /**
-	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, topology type, the
+	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, sections, the
 	 * `clock` of its snapshot, `rows_valid`, the state, the allowed age and the time and the reason of the latest value that the server did not use because of its time (§5.4), and (2.156, FR-B D-58)
-	 * `rows_total`, `mib_state` (0 not checked, 1 found, 2 not found; 2.167), `rows_dropped` and `rows_received`, and for the page `step_source` (the source of the native step of the rule, which names the MIB). The state is
+	 * `rows_total`, `rows_received`, `sources` (topo_lld_source: source, mib_state 0 not checked, 1 found, 2 not found, rows_dropped) and `sections` (of the rule's prototype). The state is
 	 * computed when the list is read, with the allowed age of the rule (§6.2, FR-B D-55; the same function as the run's): `not_used` when the rule or its host is disabled (FR-B D-51), `none`
 	 * when the rule has no snapshot, `old` when a snapshot of any topology type is older than its allowed age (2.107: display only), else `fresh`. The names are untrusted text: the caller escapes them. The caller checks that the user is a Super admin.
 	 *
@@ -5015,14 +5026,14 @@ class CTopologyPrototype {
 		$page_size = max(1, min(1000, $page_size));
 		$now = time();
 		$fresh = self::freshSeconds();
-		$conditions = [CTopologyRunRow::RULE_TYPE.'<>0', dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]), dbConditionInt('h.status', [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])];
+		$conditions = [CTopologyRunRow::RULE_IS_TOPOLOGY, dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]), dbConditionInt('h.status', [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])];
 		if ($hostid !== null && $hostid !== []) {
 			$conditions[] = dbConditionId('h.hostid', (array) $hostid);
 		}
 		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
 		$rows = [];
-		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,'.CTopologyRunRow::RULE_TYPE.' AS topology_type,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
-			's.rows_total,s.mib_state,s.rows_dropped,s.rows_received,'.
+		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
+			's.rows_total,s.rows_received,'.
 			's.itemid AS snapshot'.
 			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
@@ -5047,27 +5058,40 @@ class CTopologyPrototype {
 				continue;
 			}
 			$rows[] = ['not_supported' => $not_supported, 'error' => $not_supported ? (string) $row['rule_error'] : '', 'hostid' => (string) $row['hostid'], 'host' => (string) $row['host'], 'itemid' => (string) $row['itemid'], 'rule' => (string) $row['rule'],
-				'topology_type' => (int) $row['topology_type'], 'clock' => $row['snapshot'] !== null ? (int) $row['clock'] : null,
+				'clock' => $row['snapshot'] !== null ? (int) $row['clock'] : null,
 				'rows_valid' => $row['snapshot'] !== null ? (int) $row['rows_valid'] : null, 'state' => $row_state, 'allowed_age' => $allowed_age,
 				'ignored_clock' => $row['ignored_clock'] !== null ? (int) $row['ignored_clock'] : null, 'ignored_reason' => $row['ignored_reason'] !== null ? (string) $row['ignored_reason'] : null]
 				// 2.156 (FR-B D-58, FR-C V-26): the result of the collection, the reasons of an empty or partial snapshot (null without a snapshot)
-				+ array_combine(['rows_total', 'mib_state', 'rows_dropped', 'rows_received'], array_map(static fn (string $field): ?int => $row['snapshot'] !== null ? (int) $row[$field] : null,
-					['rows_total', 'mib_state', 'rows_dropped', 'rows_received']));
+				+ array_combine(['rows_total', 'rows_received'], array_map(static fn (string $field): ?int => $row['snapshot'] !== null ? (int) $row[$field] : null,
+					['rows_total', 'rows_received']));
 		}
 
 		$total = count($rows);
 		$rows = array_slice($rows, ($page - 1) * $page_size, $page_size);
 
-		// 2.167 (FR-C V-26): the line of the MIB names the source of the native step of the rule ("The walk has no LLDP MIB"); read for the rules of this page only. Not a field of the API
-		$steps = [];
+		// the sections of the rules and the result per source of their headers, read for the rules of this page only
+		$sections = [];
+		$sources = [];
+
 		if ($rows) {
-			$result = DBselect('SELECT itemid,params FROM item_preproc WHERE type='.ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY.' AND '.dbConditionId('itemid', array_column($rows, 'itemid')));
-			while ($step = DBfetch($result, false)) {
-				$steps[(string) $step['itemid']] ??= CTopologyType::stepSource([['type' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY, 'params' => (string) $step['params']]]);
+			$itemids = array_column($rows, 'itemid');
+			$result = DBselect('SELECT tp.itemid,ps.section FROM topology_prototype tp JOIN topology_prototype_section ps ON ps.topology_prototypeid=tp.topology_prototypeid'.
+				' WHERE tp.discover=0 AND '.dbConditionId('tp.itemid', $itemids).' ORDER BY ps.section');
+
+			while ($section = DBfetch($result, false)) {
+				$sections[(string) $section['itemid']][] = (int) $section['section'];
+			}
+
+			$result = DBselect('SELECT itemid,source,mib_state,rows_dropped FROM topo_lld_source WHERE '.dbConditionId('itemid', $itemids).' ORDER BY itemid,source');
+
+			while ($source = DBfetch($result, false)) {
+				$sources[(string) $source['itemid']][] = ['source' => (string) $source['source'], 'mib_state' => (int) $source['mib_state'], 'rows_dropped' => (int) $source['rows_dropped']];
 			}
 		}
+
 		foreach ($rows as &$row) {
-			$row['step_source'] = $steps[$row['itemid']] ?? null;
+			$row['sections'] = $sections[$row['itemid']] ?? [];
+			$row['sources'] = $sources[$row['itemid']] ?? [];
 		}
 		unset($row);
 
@@ -5105,10 +5129,10 @@ class CTopologyPrototype {
 				'port.device_id AS local_device_id,'.
 				'remote.attrs AS device_attrs'.
 			' FROM topo_observations o'.
-			// Only observations of a rule that still has a usable snapshot: enabled rule on an enabled host, snapshot of its current topology type
+			// Only observations of a rule that still has a usable snapshot: enabled rule on an enabled host, header of a rule that still is a topology rule
 			// (the ingest removes the others at the next full run; this keeps them out of sight until then).
 			' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND snapshot.topology_type='.CTopologyRunRow::RULE_TYPE.''.
+			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
 			' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 			// an observation `old_snapshot` has no Port when its local port is not resolved (model §7.2, 2.60)
 			' LEFT JOIN topo_nodes port ON port.id=o.local_port_id'.

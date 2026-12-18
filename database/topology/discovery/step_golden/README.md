@@ -7,6 +7,8 @@ The reference is the temporary JavaScript (`../lld_js`): on the same walk the st
 |---|---|
 | `driver.c`, `build.sh` | a standalone driver of the step, linked against the built tree (`make` the server first) |
 | `compare.php` | the golden test: the step on every walk of `../lld_js/fixtures` and `fixtures/` against `expected/` |
+| `multi_source.py` | the step with a list of sources (LLD spec 2.34, D121) on three walks of the vendor corpus: the rows are those of the single-source results with `{#SECTION}`; `expected/multi_source.json` (counts and hashes, not the rows) |
+| `single_source.inc.php` | what `compare.php` and `edge_cases.php` take off the result of a step with one source: `{#SECTION}`, `topology.sources` |
 | `edge_cases.php` | topology-2-lld-delivery.md "Edge cases (synthetic walks)": anchors and `missing_mib`, garbage, MAC limit, escaping, parameters |
 | `make_synthetic.php` | writes `fixtures/synthetic-*.walk` (what the lab walks lack: subtypes, FDB, LAG, CDP, Hex-STRING ids) |
 | `expected/*.json` | the JS output for each walk and source; `*.cdp.json` are written by hand (the JS has no CDP) |

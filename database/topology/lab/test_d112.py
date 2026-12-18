@@ -69,15 +69,27 @@ def send(host, key, value):
     wait('the server takes a value of %s %s' % (host, key), once, 60)
 
 
+SECTION_FIELDS = ('section', 'source', 'source_macro', 'name_template', 'key_template')
+
+
+def mapping(sections):
+    """The sections of a prototype (as the API takes them) in the form of rules(): (section, source, source_macro, name_template, key_template, ((name, value), ...)) each."""
+    return [tuple([x['section'], x.get('source', 0), x.get('source_macro', ''), x.get('name_template', ''), x.get('key_template', '')])
+            + (tuple((f['name'], f['value']) for f in x.get('fields', [])),) for x in sorted(sections, key=lambda x: x['section'])]
+
+
 def rules(host):
-    """key_ => the rule of the host with its topology prototype (or None) and its collected state."""
+    """key_ => the rule of the host with its topology prototype (or None), its sections (as mapping()) and its collected state."""
     out = {}
-    for r in query('SELECT i.itemid, i.key_, i.templateid AS parent, p.topology_prototypeid AS proto, p.templateid AS proto_parent, p.kind, p.source, p.source_macro,'
-                   ' p.name_template, p.key_template, (SELECT COUNT(*) FROM topo_lld_snapshot s WHERE s.itemid = i.itemid) AS headers,'
+    for r in query('SELECT i.itemid, i.key_, i.templateid AS parent, p.topology_prototypeid AS proto, p.templateid AS proto_parent,'
+                   ' (SELECT COUNT(*) FROM topo_lld_snapshot s WHERE s.itemid = i.itemid) AS headers,'
                    ' (SELECT COUNT(*) FROM topo_lld_row w WHERE w.itemid = i.itemid) AS row_count'
                    ' FROM items i JOIN hosts h ON h.hostid = i.hostid LEFT JOIN topology_prototype p ON p.itemid = i.itemid WHERE h.host = %s AND i.flags IN (1, 3, 5, 7)', (host,)):
-        r['fields'] = [(f['name'], f['value']) for f in query('SELECT name, value FROM topology_prototype_field WHERE topology_prototypeid = %s ORDER BY topology_prototype_fieldid',
-                                                               (r['proto'] or 0,))]
+        r['sections'] = []
+        for x in query('SELECT topology_prototype_sectionid AS id, section, source, source_macro, name_template, key_template FROM topology_prototype_section'
+                       ' WHERE topology_prototypeid = %s ORDER BY section', (r['proto'] or 0,)):
+            found = tuple((f['name'], f['value']) for f in query('SELECT name, value FROM topology_prototype_field WHERE topology_prototype_sectionid = %s ORDER BY topology_prototype_fieldid', (x['id'],)))
+            r['sections'].append(tuple(x[k] for k in SECTION_FIELDS) + (found,))
         out[r['key_']] = r
     return out
 
@@ -127,9 +139,9 @@ class Base(unittest.TestCase):
         cls.templateid = api.call('template.create', {'host': TEMPLATE, 'groups': [{'groupid': tgroup}]})['templateids'][0]
         cls.addClassCleanup(api.call, 'template.delete', [cls.templateid])
         cls.protos = {}
-        for key, fields in (('d112.lldp', []), ('d112.fields', FIELDS)):
+        for key, sections in (('d112.lldp', [{'section': 2}]), ('d112.fields', [{'section': 1}, {'section': 2, 'fields': FIELDS}, {'section': 5}])):
             itemid = api.call('discoveryrule.create', {'hostid': cls.templateid, 'name': key, 'key_': key, 'type': 2})['itemids'][0]
-            cls.protos[key] = api.call('topologyprototype.create', [{'itemid': itemid, 'kind': 2, 'fields': fields}])['topology_prototypeids'][0]
+            cls.protos[key] = api.call('topologyprototype.create', [{'itemid': itemid, 'sections': sections}])['topology_prototypeids'][0]
 
     @classmethod
     def run_sql(cls, sql, params=()):
@@ -151,14 +163,14 @@ class Base(unittest.TestCase):
             self.assertEqual(str(h['parent']), str(t['itemid']), key)
             self.assertIsNotNone(h['proto'], '%s of %s has no topology prototype' % (key, host))
             self.assertEqual(h['proto_parent'], t['proto'], key)
-            for k in ('kind', 'source', 'source_macro', 'name_template', 'key_template', 'fields'):
-                self.assertEqual(h[k], t[k], '%s: %s' % (key, k))
+            self.assertEqual(h['sections'], t['sections'], key)
 
 
 class Autoregistration(Base):
     """Part 1: a host made by an autoregistration action; the relink by a second registration."""
 
-    NAME = 'd112-autoreg'
+    # a name of its own for each run: the server remembers the last registration of a name (also after its host is deleted) and ignores a repeat with the same data
+    NAME = 'd112-autoreg-%d' % time.time()
 
     def setUp(self):
         delete_hosts([self.NAME])
@@ -186,8 +198,8 @@ class Autoregistration(Base):
         before = wait('a header and rows', lambda: collected(self.NAME, 'd112.lldp'))
         api.call('host.update', {'hostid': hostid_of(self.NAME), 'templates': []})
         self.assertIsNone(rules(self.NAME)['d112.lldp']['proto_parent'])
-        api.call('topologyprototype.update', [{'topology_prototypeid': self.protos['d112.lldp'], 'fields': FIELDS}])
-        self.addCleanup(api.call, 'topologyprototype.update', [{'topology_prototypeid': self.protos['d112.lldp'], 'fields': []}])
+        api.call('topologyprototype.update', [{'topology_prototypeid': self.protos['d112.lldp'], 'sections': [{'section': 2, 'fields': FIELDS}]}])
+        self.addCleanup(api.call, 'topologyprototype.update', [{'topology_prototypeid': self.protos['d112.lldp'], 'sections': [{'section': 2}]}])
         register(self.NAME, 'second')
         wait('the template linked again', lambda: rules(self.NAME)['d112.lldp']['proto_parent'] is not None)
         self.assert_copy_of_template(self.NAME)
@@ -228,13 +240,13 @@ class NestedRule(Base):
         self.addCleanup(delete_hosts, [self.HOST])
         outer = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'd112 outer', 'key_': 'd112.outer', 'type': 2})['itemids'][0]
         inner = api.call('discoveryruleprototype.create', {'hostid': hostid, 'ruleid': outer, 'name': 'd112 inner {#X}', 'key_': 'd112.inner[{#X}]', 'type': 2})['itemids'][0]
-        protoid = api.call('topologyprototype.create', [{'itemid': inner, 'kind': 2}])['topology_prototypeids'][0]
+        protoid = api.call('topologyprototype.create', [{'itemid': inner, 'sections': [{'section': 2}]}])['topology_prototypeids'][0]
 
         self.outer('1')
-        got = wait('the discovered rule', lambda: rules(self.HOST).get(self.KEY))
-        self.assertIsNotNone(got['proto'], 'the discovered rule has no topology prototype')
+        # the server writes the rule and then, in a transaction of its own, its topology prototype: wait for both
+        got = wait('the discovered rule with its topology prototype', lambda: (rules(self.HOST).get(self.KEY) or {}).get('proto') and rules(self.HOST)[self.KEY])
         self.assertIsNone(got['proto_parent'])
-        self.assertEqual((got['kind'], got['fields']), (2, []))
+        self.assertEqual(got['sections'], mapping([{'section': 2}]))
         send(self.HOST, self.KEY, ROWS)
         before = wait('a header and rows', lambda: collected(self.HOST, self.KEY))
 
@@ -243,10 +255,10 @@ class NestedRule(Base):
         same = rules(self.HOST)[self.KEY]
         self.assertEqual((same['proto'], same['headers'], same['row_count']), (before['proto'], 1, before['row_count']))
 
-        api.call('topologyprototype.update', [{'topology_prototypeid': protoid, 'fields': FIELDS}])
+        api.call('topologyprototype.update', [{'topology_prototypeid': protoid, 'sections': [{'section': 2, 'fields': FIELDS}]}])
         self.outer('3')
-        changed = wait('the new mapping', lambda: rules(self.HOST)[self.KEY]['fields'] and rules(self.HOST)[self.KEY])
-        self.assertEqual(changed['fields'], [('{#REM_PORT}', 'p{#N}')])
+        new = mapping([{'section': 2, 'fields': FIELDS}])
+        changed = wait('the new mapping', lambda: rules(self.HOST)[self.KEY]['sections'] == new and rules(self.HOST)[self.KEY])
         self.assertEqual((changed['proto'], changed['headers'], changed['row_count']), (before['proto'], 0, 0))
 
         api.call('topologyprototype.delete', [protoid])
@@ -298,9 +310,9 @@ class Discovery(Base):
             masters = api.call('item.get', {'hostids': hostid, 'output': ['itemid'], 'filter': {'type': 20}})
             api.call('task.create', [{'type': 6, 'request': {'itemid': m['itemid']}} for m in masters])
             time.sleep(10)
-            return collected(name, 'topology.lldp')
+            return collected(name, 'topology.discovery')
         reload()
-        wait('a header and rows of topology.lldp', poll)
+        wait('a header and rows of topology.discovery', poll)
 
         api.call('host.update', {'hostid': hostid, 'templates': []})
         kept = rules(name)
@@ -320,7 +332,7 @@ class Discovery(Base):
         for key, t in want.items():
             h = got[key]
             self.assertIsNotNone(h['proto'], '%s has no topology prototype' % key)
-            self.assertEqual((h['proto_parent'], h['kind'], h['source'], h['fields']), (t['proto'], t['kind'], t['source'], t['fields']), key)
+            self.assertEqual((h['proto_parent'], h['sections']), (t['proto'], t['sections']), key)
 
 
 if __name__ == '__main__':
