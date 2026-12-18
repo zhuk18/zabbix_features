@@ -239,7 +239,7 @@ class CTopologyExtras {
 
 		if ($interfaces) {
 			foreach ($open as $id) {
-				if ($ports[$id]['source'] !== '2') {
+				if ($ports[$id]['source'] === '0') {
 					continue;
 				}
 
@@ -247,6 +247,11 @@ class CTopologyExtras {
 					$list = CTopologyPrototype::portInterfaces((string) $id);
 				}
 				catch (Throwable $e) {
+					// 2.180 (D128): a pseudo port that may not be bound (a reporter's, or of a Device with no host) has no list
+					if ($ports[$id]['source'] === '1') {
+						continue;
+					}
+
 					$list = [];
 				}
 

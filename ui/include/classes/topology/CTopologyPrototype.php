@@ -2242,7 +2242,7 @@ class CTopologyPrototype {
 		$wanted = [];
 		foreach ($rows as $row) {
 			$attrs = self::attrs($row);
-			if ($row['linkid'] !== null || isset($device_level[$row['id']]) || (($attrs['source'] ?? null) === 'manual' && (isset($attrs['if_index']) || self::cleanName($attrs['interface_name'] ?? null) !== ''))) {
+			if ($row['linkid'] !== null || isset($device_level[$row['id']]) || self::bindingOf($attrs) !== null) {
 				$wanted[] = $row['id'];
 			}
 		}
@@ -2274,9 +2274,10 @@ class CTopologyPrototype {
 				'manual' => ($attrs['source'] ?? null) === 'manual', 'description' => $attrs['description'] ?? null,
 				// 2.91: the interface a manual port is bound to ("lan0 → Gi0/1"); `missing`: its items are gone ("interface not found")
 				// 2.99: a binding by name has no `if_index` (`if_index` null, `name` the interface name)
-				'binding' => ($attrs['source'] ?? null) === 'manual' && (isset($attrs['if_index']) || self::cleanName($attrs['interface_name'] ?? null) !== '')
-					? ['if_index' => isset($attrs['if_index']) ? (int) $attrs['if_index'] : null, 'name' => $attrs['interface_name'] ?? null,
-					'missing' => !($items_of_port[(string) $row['id']]['itemids'] ?? [])] : null,
+				// 2.180 (D128): a pseudo port of an associated Device that is not a reporter has one too (`if_index` is its `bind_if_index`); `bindable` is for the row menu
+				'binding' => ($binding = self::bindingOf($attrs)) !== null
+					? $binding + ['missing' => !($items_of_port[(string) $row['id']]['itemids'] ?? [])] : null,
+				'pseudo' => self::isBindablePseudo($attrs),
 				'status' => $attrs['oper_status'] ?? null, 'admin_status' => $attrs['admin_status'] ?? null,
 				// a LAG member shows the name of its LAG (§12.5)
 				'lag' => $row['lag_id'] !== null ? ($lag_names[$row['lag_id']] ?? null) : null,
@@ -4483,6 +4484,51 @@ class CTopologyPrototype {
 	// (task 118: the Zabbix agent template "Linux by Zabbix agent" keeps the speed and the operational status of an interface in `vfs.file.contents["/sys/class/net/<name>/speed"]` and `.../operstate"]`)
 	private const INTERFACE_KEYS = ['net.if.in[', 'net.if.out[', 'net.if.speed[', 'net.if.status[', 'vfs.file.contents["/sys/class/net/'];
 
+	/** A pseudo Port: made from a neighbor's advertisement, not reported by a PORTS row and not made by hand. */
+	private static function isBindablePseudo(array $attrs): bool {
+		return !empty($attrs['pseudo']) && ($attrs['source'] ?? null) !== 'manual';
+	}
+
+	/** The Devices of the list that are reporters: they have a Port that a PORTS row reported (not a pseudo and not a manual Port). Device id => true. */
+	private static function reportingDevices(array $device_ids): array {
+		$device_ids = array_values(array_unique(array_map('strval', array_filter($device_ids, static fn ($id): bool => $id !== null))));
+		$result = [];
+		if (!$device_ids) {
+			return $result;
+		}
+		$cursor = DBselect('SELECT device_id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionId('device_id', $device_ids));
+		while ($row = DBfetch($cursor, false)) {
+			$attrs = self::attrs($row);
+			if (empty($attrs['pseudo']) && ($attrs['source'] ?? null) !== 'manual') {
+				$result[(string) $row['device_id']] = true;
+			}
+		}
+
+		return $result;
+	}
+
+	private static function deviceReports(string $device_id): bool {
+		return isset(self::reportingDevices([$device_id])[$device_id]);
+	}
+
+	/** The index and the name that a Port is bound to (§9.7): `if_index` and `interface_name`, and for a pseudo Port `bind_if_index` and `interface_name` (its own `if_index` is never a binding). */
+	private static function boundIndex(array $attrs): ?int {
+		$key = self::isBindablePseudo($attrs) ? 'bind_if_index' : (($attrs['source'] ?? null) === 'manual' ? 'if_index' : null);
+
+		return $key !== null && isset($attrs[$key]) ? (int) $attrs[$key] : null;
+	}
+
+	/** The binding of a Port as the views give it: null when none; `if_index` null for a binding by name. Only a manual Port and a pseudo Port have one. */
+	private static function bindingOf(array $attrs): ?array {
+		if (($attrs['source'] ?? null) !== 'manual' && !self::isBindablePseudo($attrs)) {
+			return null;
+		}
+		$index = self::boundIndex($attrs);
+		$name = self::cleanName($attrs['interface_name'] ?? null);
+
+		return $index !== null || $name !== '' ? ['if_index' => $index, 'name' => $attrs['interface_name'] ?? null] : null;
+	}
+
 	/**
 	 * A manual port that can be bound (§9.7 "Bind to interface"): a manual port of a manual Device that is associated with a HOST. A discovered port, a Device without an association and a Device
 	 * associated with a proxy are refused. A link on the port does not matter (the manual link stays). Returns [port row, hostid].
@@ -4492,10 +4538,16 @@ class CTopologyPrototype {
 		if (!$row || $row['device_id'] === null) {
 			throw new Exception('Port '.$port_id.' does not exist.');
 		}
-		if ((self::attrs($row)['source'] ?? null) !== 'manual') {
+		$attrs = self::attrs($row);
+		$pseudo = self::isBindablePseudo($attrs);
+		if (($attrs['source'] ?? null) !== 'manual' && !$pseudo) {
 			throw new Exception('A discovered port is not changed by hand.');
 		}
-		$device = self::manualDeviceRow((string) $row['device_id']);
+		// 2.180 (D128): a pseudo port of a Device that a host represents and that is not a reporter; its Device is a discovered one
+		$device = $pseudo ? self::getDeviceRow((string) $row['device_id']) : self::manualDeviceRow((string) $row['device_id']);
+		if ($pseudo && self::deviceReports((string) $row['device_id'])) {
+			throw new Exception('A port of a reporter gets its items from its PORTS rule: it is not bound by hand.');
+		}
 		if ($device['represented_by_node_id'] === null) {
 			throw new Exception('The Device is not associated with a host (associate it first): there is no interface to bind to.');
 		}
@@ -4717,7 +4769,7 @@ class CTopologyPrototype {
 		}
 		$rows = [];
 		$result = DBselect(
-			'SELECT p.id,p.attrs,h.host_ref FROM topo_nodes p'.
+			'SELECT p.id,p.device_id,p.attrs,h.host_ref FROM topo_nodes p'.
 			' LEFT JOIN topo_nodes d ON d.id=p.device_id'.
 			' LEFT JOIN topo_nodes h ON h.id=d.represented_by_node_id AND h.type='.zbx_dbstr('host').
 			' WHERE p.type='.zbx_dbstr('port').' AND '.dbConditionId('p.id', $port_ids)
@@ -4726,28 +4778,33 @@ class CTopologyPrototype {
 			$rows[] = $row;
 		}
 		$interfaces = self::interfacesOfHosts(array_filter(array_column($rows, 'host_ref'), static fn ($id): bool => $id !== null), false);
+		$reporting = self::reportingDevices(array_column($rows, 'device_id'));
 		$result = [];
 		$by_name = [];      // the ports that no interface has the index of: found by the name below (the names are read for their hosts only)
 		foreach ($rows as $row) {
 			$attrs = self::attrs($row);
 			$manual = ($attrs['source'] ?? null) === 'manual';
-			$name = self::cleanName($manual ? ($attrs['interface_name'] ?? null) : ($attrs['name'] ?? null));
+			// 2.180 (D128): a pseudo Port of a Device that is not a reporter can be bound; it finds its items only by its binding (`bind_if_index`, `interface_name`), never by its own index or name
+			$bound_pseudo = self::isBindablePseudo($attrs) && !isset($reporting[(string) $row['device_id']]);
+			$bound = $manual || $bound_pseudo;
+			$index = $bound_pseudo ? ($attrs['bind_if_index'] ?? null) : ($attrs['if_index'] ?? null);
+			$name = self::cleanName($bound ? ($attrs['interface_name'] ?? null) : ($attrs['name'] ?? null));
 			$id = (string) $row['id'];
 			$result[$id] = ['itemids' => [], 'reason' => null];
 			if ($row['host_ref'] === null) {
 				$result[$id]['reason'] = 'not_monitored';
 			}
-			elseif (!empty($attrs['pseudo'])) {
+			elseif (!empty($attrs['pseudo']) && !$bound_pseudo) {
 				$result[$id]['reason'] = 'not_reported';
 			}
-			elseif ($manual && !isset($attrs['if_index']) && $name === '') {
+			elseif ($bound && $index === null && $name === '') {
 				$result[$id]['reason'] = 'no_binding';
 			}
 			elseif (empty($interfaces[$row['host_ref']])) {
 				$result[$id]['reason'] = 'no_items';
 			}
-			elseif (isset($attrs['if_index']) && isset($interfaces[$row['host_ref']][(string) (int) $attrs['if_index']])) {
-				$result[$id]['itemids'] = array_map('strval', $interfaces[$row['host_ref']][(string) (int) $attrs['if_index']]['itemids']);
+			elseif ($index !== null && isset($interfaces[$row['host_ref']][(string) (int) $index])) {
+				$result[$id]['itemids'] = array_map('strval', $interfaces[$row['host_ref']][(string) (int) $index]['itemids']);
 			}
 			elseif ($name !== '' && array_filter($interfaces[$row['host_ref']], static fn (array $interface): bool => $interface['if_index'] === null)) {
 				$by_name[$id] = [$row['host_ref'], $name];
@@ -4778,8 +4835,10 @@ class CTopologyPrototype {
 		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id));
 		while ($row = DBfetch($result, false)) {
 			$attrs = self::attrs($row);
-			if (isset($attrs['if_index'])) {
-				$ports[(int) $attrs['if_index']] = ['id' => (string) $row['id'], 'name' => (string) ($attrs['name'] ?? '')];
+			// a pseudo Port has the index of its binding, never its own (2.180)
+			$index = self::isBindablePseudo($attrs) ? (isset($attrs['bind_if_index']) ? (int) $attrs['bind_if_index'] : null) : (isset($attrs['if_index']) ? (int) $attrs['if_index'] : null);
+			if ($index !== null) {
+				$ports[$index] = ['id' => (string) $row['id'], 'name' => (string) ($attrs['name'] ?? '')];
 			}
 		}
 
@@ -4792,10 +4851,11 @@ class CTopologyPrototype {
 		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id));
 		while ($row = DBfetch($result, false)) {
 			$attrs = self::attrs($row);
-			if (isset($attrs['if_index'])) {
+			$pseudo = self::isBindablePseudo($attrs);
+			if ($pseudo ? isset($attrs['bind_if_index']) : isset($attrs['if_index'])) {
 				continue;
 			}
-			$bound = (($attrs['source'] ?? null) === 'manual') ? self::cleanName($attrs['interface_name'] ?? null) : self::cleanName($attrs['name'] ?? null);
+			$bound = (($attrs['source'] ?? null) === 'manual' || $pseudo) ? self::cleanName($attrs['interface_name'] ?? null) : self::cleanName($attrs['name'] ?? null);
 			if ($bound !== '') {
 				$ports[$bound] ??= ['id' => (string) $row['id'], 'name' => (string) ($attrs['name'] ?? '')];
 			}
@@ -4823,6 +4883,9 @@ class CTopologyPrototype {
 	public static function bindPort(string $port_id, ?int $if_index, string $userid, ?string $name = null): array {
 		[$row, $hostid] = self::bindablePort($port_id);
 		$attrs = self::attrs($row);
+		$pseudo = self::isBindablePseudo($attrs);
+		// 2.180 (D128): a pseudo Port keeps its own `if_index`; the index of the binding is `bind_if_index`
+		$index_key = $pseudo ? 'bind_if_index' : 'if_index';
 		if ($if_index === null) {
 			$clean = self::cleanName($name);
 			if ($clean === '') {
@@ -4839,10 +4902,9 @@ class CTopologyPrototype {
 			if ($holder !== null && $holder['id'] !== (string) $port_id) {
 				throw new Exception('The port '.$holder['name'].' already has this interface.');
 			}
-			unset($attrs['if_index']);
+			unset($attrs[$index_key]);
 			$attrs['interface_name'] = $same[0]['name'];
-			DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($port_id));
-			self::touchManualDevice((string) $row['device_id'], $userid);
+			self::storeBinding($port_id, $attrs, $row, $pseudo, $userid);
 
 			return ['id' => $port_id, 'if_index' => null, 'interface' => $same[0]['name']];
 		}
@@ -4854,10 +4916,9 @@ class CTopologyPrototype {
 		if ($interface === null) {
 			throw new Exception('The host has no interface with the index '.$if_index.' (or you may not read its items).');
 		}
-		$attrs['if_index'] = $interface['if_index'];
+		$attrs[$index_key] = $interface['if_index'];
 		$attrs['interface_name'] = $interface['name'];
-		DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($port_id));
-		self::touchManualDevice((string) $row['device_id'], $userid);
+		self::storeBinding($port_id, $attrs, $row, $pseudo, $userid);
 
 		return ['id' => $port_id, 'if_index' => $interface['if_index'], 'interface' => $interface['name']];
 	}
@@ -4866,11 +4927,36 @@ class CTopologyPrototype {
 	public static function unbindPort(string $port_id, string $userid): array {
 		[$row] = self::bindablePort($port_id);
 		$attrs = self::attrs($row);
-		unset($attrs['if_index'], $attrs['interface_name']);
-		DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($port_id));
-		self::touchManualDevice((string) $row['device_id'], $userid);
+		$pseudo = self::isBindablePseudo($attrs);
+		unset($attrs[$pseudo ? 'bind_if_index' : 'if_index'], $attrs['interface_name']);
+		self::storeBinding($port_id, $attrs, $row, $pseudo, $userid);
 
 		return ['id' => $port_id];
+	}
+
+	/** Writes the attrs of the bound Port: a manual Port records who changed its Device (§18); a pseudo Port belongs to a discovered Device, so the Port itself records `updated_by`, `updated_at`. */
+	private static function storeBinding(string $port_id, array $attrs, array $row, bool $pseudo, string $userid): void {
+		if ($pseudo) {
+			$attrs['updated_by'] = $userid;
+			$attrs['updated_at'] = time();
+		}
+		DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($port_id));
+		if (!$pseudo) {
+			self::touchManualDevice((string) $row['device_id'], $userid);
+		}
+	}
+
+	/** 2.180 (D128, §9.7 item 5): the pseudo Ports of a Device lose their bindings (Remove association, a new association: the bound interface belongs to the old host). */
+	public static function clearPseudoBindings(string $device_id): void {
+		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id));
+		while ($row = DBfetch($cursor, false)) {
+			$attrs = self::attrs($row);
+			if (!self::isBindablePseudo($attrs) || (!array_key_exists('bind_if_index', $attrs) && !array_key_exists('interface_name', $attrs))) {
+				continue;
+			}
+			unset($attrs['bind_if_index'], $attrs['interface_name']);
+			DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($row['id']));
+		}
 	}
 
 	/** Who changed the manual Device last (the prototype has no audit store yet, §18). */

@@ -671,8 +671,11 @@ class CTopologyReader {
 			$status = static fn ($value): string => is_numeric($value) ? (string) (int) $value : (self::STATUSES[(string) $value] ?? '0');
 			$binding = null;
 
-			if ($manual && (isset($attrs['if_index']) || ($attrs['interface_name'] ?? '') !== '')) {
-				$binding = ['if_index' => isset($attrs['if_index']) ? (string) (int) $attrs['if_index'] : '0', 'name' => (string) ($attrs['interface_name'] ?? ''), 'missing' => false];
+			// 2.180 (D128): a pseudo port has a binding too; its index is `bind_if_index`, never its own `if_index`
+			$bound_key = $manual ? 'if_index' : ($pseudo ? 'bind_if_index' : null);
+
+			if ($bound_key !== null && (isset($attrs[$bound_key]) || ($attrs['interface_name'] ?? '') !== '')) {
+				$binding = ['if_index' => isset($attrs[$bound_key]) ? (string) (int) $attrs[$bound_key] : '0', 'name' => (string) ($attrs['interface_name'] ?? ''), 'missing' => false];
 			}
 
 			$result[$id] = [
