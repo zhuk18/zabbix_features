@@ -274,23 +274,18 @@ static int	topology_targets_cand_compare(const void *d1, const void *d2)
 	return 0;
 }
 
-void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out)
+/*
+ * The Devices with their addresses, in the order of their ids; without `with_hosts` only those without a host. FAIL
+ * when the database cannot be read.
+ */
+static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fresh, int now)
 {
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	zbx_vector_ptr_t	cands;
-	zbx_vector_str_t	used, found;
-	int			now = (int)time(NULL), fresh, *reasons;
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
 
-	fresh = topology_targets_fresh_seconds();
-
-	zbx_vector_ptr_create(&cands);
-	zbx_vector_str_create(&used);
-	zbx_vector_str_create(&found);
-
-	if (NULL == (result = zbx_db_select("select id,attrs from topo_nodes where type='device'"
-			" and represented_by_node_id is null order by id")))
-		goto out;
+	if (NULL == (result = zbx_db_select("select id,attrs from topo_nodes where type='device'%s order by id",
+			with_hosts ? "" : " and represented_by_node_id is null")))
+		return FAIL;
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -314,13 +309,14 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 			zbx_jv_free(attrs);
 		}
 
-		zbx_vector_ptr_append(&cands, c);
+		zbx_vector_ptr_append(cands, c);
 	}
 
 	zbx_db_free_result(result);
 
 	if (NULL != (result = zbx_db_select("select o.device_id,o.remote_attrs from topo_observations o join topo_nodes d"
-			" on d.id=o.device_id where d.represented_by_node_id is null order by o.id")))
+			" on d.id=o.device_id%s order by o.id",
+			with_hosts ? "" : " where d.represented_by_node_id is null")))
 	{
 		while (NULL != (row = zbx_db_fetch(result)))
 		{
@@ -331,13 +327,13 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 
 			ZBX_STR2UINT64(key.deviceid, row[0]);
 
-			if (FAIL == (i = zbx_vector_ptr_bsearch(&cands, keyp, topology_targets_cand_compare)) ||
+			if (FAIL == (i = zbx_vector_ptr_bsearch(cands, keyp, topology_targets_cand_compare)) ||
 					NULL == (attrs = zbx_jv_parse_obj(row[1])))
 			{
 				continue;
 			}
 
-			c = (zbx_topo_target_cand_t *)cands.values[i];
+			c = (zbx_topo_target_cand_t *)cands->values[i];
 
 			if (NULL != (caps = zbx_jv_get_str(attrs, "rem_sys_cap", NULL)) &&
 					SUCCEED == topology_targets_capable(caps))
@@ -355,9 +351,9 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 	}
 
 	/* the order of preference: the management address of the Device (already first), then IPv4 before IPv6 */
-	for (int i = 0; i < cands.values_num; i++)
+	for (int i = 0; i < cands->values_num; i++)
 	{
-		zbx_topo_target_cand_t	*c = (zbx_topo_target_cand_t *)cands.values[i];
+		zbx_topo_target_cand_t	*c = (zbx_topo_target_cand_t *)cands->values[i];
 
 		if (1 < c->addresses.values_num)
 		{
@@ -365,6 +361,26 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 					topology_targets_address_compare);
 		}
 	}
+
+	return SUCCEED;
+}
+
+void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_vector_ptr_t	cands;
+	zbx_vector_str_t	used, found;
+	int			now = (int)time(NULL), fresh, *reasons;
+
+	fresh = topology_targets_fresh_seconds();
+
+	zbx_vector_ptr_create(&cands);
+	zbx_vector_str_create(&used);
+	zbx_vector_str_create(&found);
+
+	if (SUCCEED != topology_targets_load(&cands, 0, fresh, now))
+		goto out;
 
 	topology_targets_no_host(&cands);
 
@@ -397,4 +413,55 @@ out:
 	zbx_vector_str_destroy(&used);
 	zbx_vector_ptr_clear_ext(&cands, (zbx_ptr_free_func_t)topology_targets_cand_free);
 	zbx_vector_ptr_destroy(&cands);
+}
+
+int	zbx_topology_targets_address_no_host(const char *ip)
+{
+	zbx_db_result_t		result;
+	zbx_vector_ptr_t	cands;
+	char			*address;
+	int			ret = FAIL;
+
+	/* without a record there is nothing to look for */
+	if (NULL == (result = zbx_db_select("select null from topo_decision where kind='no_host'")))
+		return FAIL;
+
+	if (NULL == zbx_db_fetch(result))
+	{
+		zbx_db_free_result(result);
+		return FAIL;
+	}
+
+	zbx_db_free_result(result);
+
+	if (NULL == (address = zbx_topology_addr_ip_text(ip)))
+		return FAIL;
+
+	zbx_vector_ptr_create(&cands);
+
+	/* a Device that still has a host counts too: a deleted host can stay on its Device until the next run */
+	if (SUCCEED == topology_targets_load(&cands, 1, 0, 0))
+	{
+		topology_targets_no_host(&cands);
+
+		for (int i = 0; i < cands.values_num && SUCCEED != ret; i++)
+		{
+			const zbx_topo_target_cand_t	*c = (const zbx_topo_target_cand_t *)cands.values[i];
+
+			for (int j = 0; 0 != c->no_host && j < c->addresses.values_num; j++)
+			{
+				if (0 == strcmp(c->addresses.values[j], address))
+				{
+					ret = SUCCEED;
+					break;
+				}
+			}
+		}
+	}
+
+	zbx_vector_ptr_clear_ext(&cands, (zbx_ptr_free_func_t)topology_targets_cand_free);
+	zbx_vector_ptr_destroy(&cands);
+	zbx_free(address);
+
+	return ret;
 }

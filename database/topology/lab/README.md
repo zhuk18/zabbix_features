@@ -78,6 +78,10 @@ environment variable; it is never written to a file. Exit code 0 only if every n
 
 **The automatic runs (lab spec §8.2, D108; task 205).** `run`, `show` and `show --ingest-only` read `automatic_runs_stopped` of the run row, set it to 1 and put the read value back at their end, also after a failure, SIGINT or SIGTERM. A run that a user requested ends the stop, so the runner writes it again every 0.1 s while it waits for its own run. The read value is kept in `run/runs_stopped.json`; a killed command leaves the file, and `down`, `restore` or the next `run` / `show` puts the value back. When the server recorded a crashed run meanwhile (`crash_mark`), the stop stays. A step in whose window a run ran that the runner did not request fails.
 
+**When the server asks for a run (server/033, D112 item 5).** A `data` request is written by the LLD manager when no rule has stored other topology rows for `TopologySettleTime` seconds (default 30), or `TopologySettleMax` seconds (default 300) after the first change; the topology manager takes it at its next poll (10 s at most). The 300 s gate between a run and the next `data` run (D108 item 2) is gone. Since server/035 a `data` request waits until 60 s after the end of the last run (`ZBX_TOPOLOGY_DATA_RUN_FLOOR`, D122 item 5); `user` and `timer` are not delayed; with the 10 s poll of the topology manager the runs are at least 60 to 70 s apart (at most about 51 an hour). Measured in server/035 part 2: a change every 60 s gives a run every 70 s, a change every 20 s with 30/300 gives one every 300 s. For the stop above this means: a `data` request can now come inside a step, and the stop keeps it out as before (the take refuses every reason but `user`). It waits in the run row and is taken as soon as a command puts the value back, so a run of the server can follow a command within seconds. A lab command or a measurement that does not stop the automatic runs can now have a run of the server in it at any time, not only 300 s after the last one. `run_request_check.py` checks the requests (the server must run with `TopologyRunPeriod=300`: the check reads the period from the config file of the running `zabbix_server` (its `-c`, or `ZBX_SERVER_CONF`) and stops with exit code 2 at its start when it differs, server/036; it runs about 11 minutes; a kill skips its cleanup).
+
+The lab server (`zabbix_server.conf` of the machine) has `TopologySettleTime=10` and `TopologySettleMax=60`: the stand is small, one wave of polls of its devices is stored within a few seconds, and a crawl or a hand test should not wait half a minute for each hop. An installation keeps the defaults.
+
 ## snmpsim: why `labmultiplex`
 
 snmpsim 1.2.2 `multiplex` has two bugs: step files are indexed in `os.listdir()` order, and SET on the control OID raises
@@ -114,6 +118,33 @@ python3 -m labsim run S0 --reset              # back to the normal lab state aft
 
 Files that share a chassis id (local or remote) never run in one batch; the topo_* state is reset between batches and the corpus hosts are deleted after each one
 (only hosts with the lab tag and the batch's names). Fails only on a PORTS/LLDP rule that is unsupported while its anchor is in the walk, an ingest error or a crash.
+
+## Crawl setup (server/026; server/034)
+
+A network discovery rule in topology mode makes hosts for the neighbors of the monitored switch, then for their neighbors. It is set up by hand in the lab's Zabbix, once:
+
+| Object | Settings |
+|---|---|
+| Global macro | `{$CRAWL_COMMUNITY}` = the community of the stand (`zbxlab`) |
+| Host group | `Topology crawl` (empty before a crawl) |
+| Discovery rule `Topology crawl s026` | targets from the topology; IP range (the allowed subnets) `192.0.2.0/24`; one check: SNMPv2 agent, port `1611`, community `{$CRAWL_COMMUNITY}`, OID `1.3.6.1.2.1.1.5.0` (sysName), used as the uniqueness criterion, the host name and the visible name; delay `1h` and disabled when not in use (`1m` for a measurement) |
+| Discovery action `Topology crawl s026` | conditions: discovery rule equals that rule, discovery status equals Up; operations: add host, add to host group `Topology crawl`, link the templates `Topology by SNMP` and `Generic by SNMP`, add the host tag `topology.crawl: s026` |
+
+`Generic by SNMP` gives a crawl host what discovery does not (server/032 part 5, D120 item 4): a crawl address whose Device has a host is not probed again, so `down` and `lost` events never come; the template has
+`zabbix[host,snmp,available]` with the trigger "No SNMP data collection" (and `icmpping`; without `fping` on the server those items are not supported).
+
+**Before a crawl** (from this directory, `ZBX_TOKEN` set). The order matters: `show` of the seed lab rewrites `data/R1` with SW12 only, so `gen` of the office lab comes after it and before the extra simulators.
+
+1. Delete the hosts that an earlier crawl made (the group `Topology crawl`), and the rule's old discovered hosts, which would otherwise be in its events with status Up
+   (in the lab database: `delete s from dservices s join dhosts h on h.dhostid=s.dhostid where h.druleid=<the rule>; delete from dhosts where druleid=<the rule>;`).
+2. `python -m labsim down`, then `python -m labsim --lab crawl_proto/lab-seed-only.yaml show R1 --step 0 --reset`: SW12 is the only host, the topology knows its neighbors.
+3. `python -m labsim --lab stands/office/lab-office.yaml gen R1`
+4. `python3 crawl_proto/serve_others.py start`: the simulators of the 13 devices that are not hosts.
+5. Enable the rule.
+
+**After it:** disable the rule, `python3 crawl_proto/serve_others.py stop`, delete the crawl hosts and the rule's discovered hosts, **remove the `no_host` records that the deletion wrote** (`mysql -uzabbix zabbix -e "DELETE FROM topo_decision WHERE kind = 'no_host'"`: the API has no call for it, the operator action is the page action `topology.nohost.remove`, which needs a page login; the lab has no other `no_host` record), `python -m labsim down`, and bring the stand back (`up R1` or `show`). A `no_host` record that stays makes the next crawl not create that host, and 11 of them were left after server/035 (an R1 provision then refused the hosts).
+
+A crawl host that is deleted is not made again: the deletion writes a `no_host` record (model §6.7.8). `d115_crawl.py crawl_proto/lab-seed-only.yaml <switch> two <switch2>` checks that with two hosts.
 
 ## Stands (replay devices)
 

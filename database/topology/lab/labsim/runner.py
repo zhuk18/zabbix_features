@@ -141,7 +141,7 @@ def run_ingest(settings, timeout=3600, keep_stopped=False):
             before = api.call('topologyrun.get', {'output': 'extend'})
             if before['status'] != '2':
                 break
-            pause(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the manager keeps for its 300 s gate) is not waited for: ours replaces it
+            pause(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the stop keeps waiting) is not waited for: ours replaces it
         else:
             raise LabError('a topology request or run stays active (is the server started with StartTopologyManagers=1?)')
         start = int(time.time())
@@ -150,9 +150,10 @@ def run_ingest(settings, timeout=3600, keep_stopped=False):
         while time.time() < deadline:
             hold()
             state = api.call('topologyrun.get', {'output': 'extend', 'selectSummary': 'extend'})
-            if state['status'] in ('3', '4', '5') and int(state['finished_at']) >= start and state.get('started_reason') == 'user' and state['started_at'] != before['started_at']:
+            # status 1: a request that came after our run was taken waits (the API reports it instead of done or error); it is a `data` request of the server, which the stop keeps waiting
+            if state['status'] in ('1', '3', '4', '5') and int(state['finished_at']) >= start and state.get('started_reason') == 'user' and state['started_at'] != before['started_at']:
                 hold()
-                if state['status'] != '3':
+                if state['status'] in ('4', '5') or (state['status'] == '1' and state.get('error')):
                     raise LabError('the run ended with status %s: %s' % (state['status'], (state.get('error') or '')[:500]))
                 row = db.run_row(conn) or {}
                 LAST_INGEST.clear()

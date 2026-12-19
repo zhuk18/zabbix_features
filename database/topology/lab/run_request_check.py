@@ -7,7 +7,9 @@
   4. a change of the topology type of the rule deletes the snapshot (§5.5 rule 6): the frontend's API code sets `data` (the server does not write that one);
   5. the timer: a request that waits with the reason `data` becomes `timer` within one period, its time stays (a stronger reason replaces a weaker one), and with no request one is made.
 The check makes a host RUNREQ-CHECK with one rule and removes it in a `finally`; the run row is put back as it was. Needs ZBX_TOKEN, bin/zabbix_sender and the server with TopologyRunPeriod=300.
-Exit code 1 when a check fails."""
+Exit code 1 when a check fails.
+Since server/033 a `data` request is written by the LLD manager after TopologySettleTime of quiet and the topology manager takes it at once, so the check keeps the automatic runs
+stopped (`automatic_runs_stopped`, put back at the end) and waits longer than TopologySettleTime (TOPOLOGY_SETTLE_TIME, default 30) before it says that there is no request."""
 import json, os, subprocess, sys, time, urllib.request
 
 if not os.environ.get('ZBX_TOKEN'):
@@ -18,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SENDER = os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender')
 HOST, KEY = 'RUNREQ-CHECK', 'runreq.check'
 PERIOD = int(os.environ.get('TOPOLOGY_RUN_PERIOD', '300'))
+SETTLE = int(os.environ.get('TOPOLOGY_SETTLE_TIME', '30'))
 failed = 0
 
 
@@ -68,7 +71,12 @@ def send(clock, value):
         os.unlink(path)
 
 
-def wait_request(reason, seconds=45):
+def generations():
+    """The generation of every topology snapshot: it grows when other rows are stored."""
+    return dict(line.split('\t') for line in sql('SELECT itemid, generation FROM topo_lld_snapshot').split('\n') if line)
+
+
+def wait_request(reason, seconds=SETTLE + 45):
     end = time.time() + seconds
     while time.time() < end:
         row = request_row()
@@ -79,7 +87,37 @@ def wait_request(reason, seconds=45):
 
 
 saved = sql("SELECT requested_at, requested_by, requested_reason FROM topo_run WHERE id = 1").split('\t')
+
+
+def server_run_period():
+    """TopologyRunPeriod of the running zabbix_server: its config file is the -c of its command line (ZBX_SERVER_CONF names it when there is none); the default is 3600. None: no server or no file."""
+    conf = os.environ.get('ZBX_SERVER_CONF')
+    if not conf:
+        for pid in os.listdir('/proc'):
+            if not pid.isdigit():
+                continue
+            try:
+                args = open('/proc/%s/cmdline' % pid, 'rb').read().split(b'\0')
+            except OSError:
+                continue
+            if args and os.path.basename(args[0].decode(errors='replace')) == 'zabbix_server' and b'-c' in args:
+                conf = args[args.index(b'-c') + 1].decode()
+                break
+    if not conf or not os.path.exists(conf):
+        return None
+    period = 3600
+    for line in open(conf):
+        if line.strip().startswith('TopologyRunPeriod='):
+            period = int(line.split('=', 1)[1].strip())
+    return period
+
+
+if server_run_period() not in (None, PERIOD):
+    print('the server runs with TopologyRunPeriod=%s; this check needs TopologyRunPeriod=%d (part 5 waits for the timer): set it in the server config, restart the server, run again' % (server_run_period(), PERIOD))
+    sys.exit(2)
 group_id = host_id = rule_id = None
+stopped = sql('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
+sql('UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1')
 try:
     clear()
     group_id = api('hostgroup.create', {'name': 'RUNREQ-CHECK-GROUP'})['groupids'][0]
@@ -91,14 +129,24 @@ try:
     print('=== 1. a new snapshot: the server asks for a run with the reason `data` ===')
     check(send(now, row_json('runreq-a')), 'the first value of the rule is sent')
     row = wait_request('data')
+    if row['reason'] == 'timer':      # a `timer` request is stronger than `data` and hides it: try once more with other rows
+        clear()
+        check(send(now + 10, row_json('runreq-a0')), 'other rows are sent (a tick of the timer masked the first)')
+        row = wait_request('data')
+        check(send(now + 15, row_json('runreq-a')), 'the first rows again')
+        time.sleep(SETTLE + 12)
     check(row['at'] > 0 and row['reason'] == 'data' and row['by'] == '', 'the request is set with the reason `data` (no user)', row)
 
     print('=== 2. the same rows again: no request (§5.5 rule 5) ===')
     clear()
+    before = generations()
     check(send(now + 20, row_json('runreq-a')), 'the same rows, a later clock, are sent')
-    time.sleep(12)
+    time.sleep(SETTLE + 12)
     # task 176: with TopologyRunPeriod=300 a tick of the timer can fall in this section and make a `timer` request: only a `data` request would come from the rows
-    check(request_row()['reason'] != 'data', 'no `data` request: the same rows_hash only moves the clock', request_row())
+    after = generations()
+    others = [i for i in after if i != rule_id and before.get(i) != after[i]]      # a running stand can store other rows of its own meanwhile
+    check(after[rule_id] == before[rule_id] and (request_row()['reason'] != 'data' or others),
+          'no `data` request of this rule: the same rows_hash only moves the clock', [request_row(), before.get(rule_id), after.get(rule_id), others])
 
     print('=== 3. other rows: `data` again ===')
     for attempt, (clock, name) in enumerate(((now + 40, 'runreq-b'), (now + 50, 'runreq-b2'))):
@@ -110,7 +158,7 @@ try:
     check(row['at'] > 0 and row['reason'] == 'data', 'the request is set with the reason `data`', row)
     first_at = row['at']
     check(send(now + 70, row_json('runreq-c')), 'more other rows are sent while the request waits')
-    time.sleep(8)
+    time.sleep(SETTLE + 8)
     check(request_row()['at'] == first_at, 'one request at a time: its time stays (many changed snapshots give one request)', request_row())
 
     print('=== 4. a change of the sections deletes the snapshot: the frontend sets `data` (§5.5 rule 6) ===')
@@ -135,6 +183,7 @@ finally:
             step()
         except Exception as error:
             print('  cleanup:', error)
+    sql("UPDATE topo_run SET automatic_runs_stopped = %s WHERE id = 1" % stopped)
     sql("UPDATE topo_run SET requested_at = %s, requested_by = '%s', requested_reason = '%s' WHERE id = 1" % (saved[0], saved[1] if len(saved) > 1 else '', saved[2] if len(saved) > 2 else ''))
 print('\nALL OK' if not failed else '\n%d FAILED' % failed)
 sys.exit(1 if failed else 0)

@@ -1077,6 +1077,18 @@ static void	lld_topo_stored_free(lld_topo_stored_t *stored)
  *           the run) or is deleted at once (lifetime "immediately").         *
  *                                                                            *
  ******************************************************************************/
+/* set when a value stored other topology rows; the LLD worker takes it and tells the LLD manager, which asks for the run when the data has settled (server/033) */
+static int	lld_topology_changed = 0;
+
+int	lld_topology_changed_take(void)
+{
+	int	changed = lld_topology_changed;
+
+	lld_topology_changed = 0;
+
+	return changed;
+}
+
 /******************************************************************************
  *                                                                            *
  * Purpose: keeps the result of each source of the step (model section 5.4    *
@@ -1452,7 +1464,7 @@ out:
 		if (ZBX_DB_OK > zbx_db_commit())
 			ret = FAIL;
 		else if (0 == same)
-			zbx_topology_run_request("data");	/* other rows (model 5.5 rule 5 does not apply) */
+			lld_topology_changed = 1;	/* other rows (model 5.5 rule 5 does not apply) */
 	}
 	else
 		zbx_db_rollback();

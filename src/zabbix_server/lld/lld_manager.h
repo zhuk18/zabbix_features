@@ -71,6 +71,8 @@ ZBX_PTR_VECTOR_DECL(lld_rule_info_ptr, zbx_lld_rule_info_t*)
 typedef struct
 {
 	zbx_get_config_forks_f	get_process_forks_cb_arg;
+	int			topology_settle_time;	/* TopologySettleTime */
+	int			topology_settle_max;	/* TopologySettleMax */
 }
 zbx_thread_lld_manager_args;
 

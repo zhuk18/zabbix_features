@@ -22,6 +22,7 @@
 #include "zbxnum.h"
 #include "zbxstr.h"
 #include "zbxself.h"
+#include "../lld/lld_settle.h"
 #include "zbxthreads.h"
 #include "zbxnix.h"
 #include "zbxtimekeeper.h"
@@ -37,7 +38,6 @@
 
 #define ZBX_TOPOLOGY_MANAGER_POLL	10
 #define ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT	120
-#define ZBX_TOPOLOGY_MANAGER_MIN_INTERVAL	300
 
 extern char	*CONFIG_HA_NODE_NAME;
 
@@ -495,14 +495,18 @@ static int	topology_manager_fence_take(zbx_dbconn_t *db, const char *owner)
 	return ret;
 }
 
+/* the time when the floor of a waiting `data` request ends (set by the take that found the floor holding, server/036): the loop looks at the run row then, not at its next poll */
+static int	topology_manager_floor_end = 0;
+
 static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, int *request_at,
 		char **request_reason, char **request_by)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 	char		*reason_esc, *by_esc, *owner_esc, *row_sql = NULL, *part[9];
-	int		now = (int)time(NULL), ret = FAIL;
+	int		now = (int)time(NULL), ret = FAIL, wait = 0;
 
+	topology_manager_floor_end = 0;
 	result = zbx_dbconn_select(db, "select requested_at,requested_reason,requested_by,finished_at"
 			",automatic_runs_stopped,owner,heartbeat,status,started_at,started_by,started_reason,run_id,error"
 			",summary,crash_mark from topo_run where id=1");
@@ -519,9 +523,11 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	*request_reason = zbx_strdup(NULL, row[1]);
 	*request_by = zbx_strdup(NULL, row[2]);
 	if (0 == *request_at || (0 != atoi(row[4]) && 0 != strcmp(row[1], "user")) ||
-			(0 == strcmp(row[1], "data") && 0 < atoi(row[3]) && now - atoi(row[3]) < ZBX_TOPOLOGY_MANAGER_MIN_INTERVAL) ||
-			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT))
+			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT) ||
+			0 != (wait = zbx_topology_data_run_wait(row[1], atoi(row[3]), now)))
 	{
+		if (0 != *request_at && 0 != wait && 0 == atoi(row[4]))
+			topology_manager_floor_end = now + wait;
 		zbx_db_free_result(result);
 		return SUCCEED;
 	}
@@ -550,10 +556,8 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 			"run_id=left('%s',32),error=null,summary=null,crash_mark=null,"
 			"requested_at=0,requested_by='',requested_reason='' where id=1 and requested_at=%d"
 			" and requested_reason='%s' and requested_by='%s' and (owner='' or heartbeat<%d)"
-			" and (automatic_runs_stopped=0 or requested_reason='user')"
-			" and (requested_reason<>'data' or finished_at=0 or finished_at<=%d)",
-			owner_esc, now, now, owner, *request_at, reason_esc, by_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT,
-			now - ZBX_TOPOLOGY_MANAGER_MIN_INTERVAL);
+			" and (automatic_runs_stopped=0 or requested_reason='user')",
+			owner_esc, now, now, owner, *request_at, reason_esc, by_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT);
 	zbx_free(reason_esc);
 	zbx_free(by_esc);
 	zbx_free(owner_esc);
@@ -1375,7 +1379,7 @@ ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
 	{
 		int now = (int)time(NULL);
 
-		if (now - last_poll >= ZBX_TOPOLOGY_MANAGER_POLL)
+		if (SUCCEED == zbx_topology_manager_poll_due(now, last_poll, ZBX_TOPOLOGY_MANAGER_POLL, topology_manager_floor_end))
 		{
 			last_poll = now;
 			if (ZBX_DB_OK > zbx_dbconn_execute(coord_db,
