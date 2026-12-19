@@ -9,6 +9,7 @@ One file per step: expected/<scenario>/step<N>.json (.json.gz when it is big), t
     expected_check.py SCENARIO ... --write           the same, but write the expected files (a change of an expected file is a commit of its own, naming the task and the reason)
     expected_check.py SCENARIO ... --run --save DIR  the same, but write the masked fingerprints to DIR and compare nothing (to compare two executors: --diff DIR1 DIR2)
     expected_check.py --diff DIR1 DIR2               compare two folders of masked fingerprints file by file
+    --run stops at its start when a monitored host with a topology template is not part of a stand (lab_guard.py) and names it; --disable-extra disables those hosts by the API for the run and enables them again at the end
 Scenarios: R1 (steps 0 to 4), D1 (steps 0 to 10), S8, S9, S10, S12, S13, S14, S15 (their steps), decisions (ten operator cases on D1 step 3), B1 (the bench of 300 reporters, steps 0 to 2), corpus (the vendor corpus, one file per walk).
 Exit 0 when equal, 1 when a difference (printed by natural key: the Device, Port or link signature), 2 for a usage or stand error.
 D1 with `--run` is checked in one pass (task 220, D117 item 5): one stand, the steps one after another as `labsim show` runs them, the topology read after the run of each step; only step 0 starts from an empty
@@ -333,6 +334,17 @@ def main(argv):
     if run:
         if not os.environ.get('ZBX_TOKEN'):
             print('ZBX_TOKEN is not set')
+            return 2
+        # task 229 (D131 item 10): a monitored host that no stand owns changes the result; stop, or with --disable-extra disable it for the run and enable it again at the end
+        import lab_guard
+        if '--disable-extra' in argv:
+            import atexit
+            import signal
+            if lab_guard.main(['disable']):
+                return 2
+            atexit.register(lab_guard.main, ['enable'])
+            signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+        elif lab_guard.main(['check']):
             return 2
         results = step_fingerprints(scenario, names)
     else:
