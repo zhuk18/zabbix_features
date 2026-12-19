@@ -29,6 +29,33 @@ window.topology_prototype_edit_popup = new class {
 		for (const box of this.form_element.querySelectorAll('.js-section-switch')) {
 			box.addEventListener('change', () => this.#showSection(box.dataset.section, box.checked));
 		}
+
+		// D132: the field mapping is folded; "Change" opens the table of all fields, "Reset to defaults" empties it
+		for (const link of this.form_element.querySelectorAll('.js-mapping-toggle')) {
+			link.addEventListener('click', () => this.#toggleMapping(link.dataset.section));
+		}
+
+		for (const link of this.form_element.querySelectorAll('.js-mapping-reset')) {
+			link.addEventListener('click', () => this.#resetMapping(link.dataset.section));
+		}
+
+		for (const input of this.form_element.querySelectorAll('.js-mapping-input')) {
+			input.addEventListener('input', () => this.#refreshMapping(input.closest('[id^="topology-section-tab-"]')));
+		}
+
+		for (const box of this.form_element.querySelectorAll('.js-mapping-unused')) {
+			box.addEventListener('change', () => {
+				const input = box.closest('.form-field').querySelector('.js-mapping-input');
+
+				input.disabled = box.checked;
+
+				if (box.checked) {
+					input.value = '';
+				}
+
+				this.#refreshMapping(box.closest('[id^="topology-section-tab-"]'));
+			});
+		}
 	}
 
 	/**
@@ -44,6 +71,52 @@ window.topology_prototype_edit_popup = new class {
 		for (const input of tab.querySelectorAll('input, z-select')) {
 			input.disabled = !on;
 		}
+	}
+
+	#toggleMapping(section) {
+		const tab = this.form_element.querySelector(`#topology-section-tab-${section}`);
+		const rows = tab.querySelectorAll('.js-mapping-row');
+		const hide = rows.length > 0 && !rows[0].classList.contains(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>);
+
+		for (const row of rows) {
+			row.classList.toggle(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>, hide);
+		}
+	}
+
+	#resetMapping(section) {
+		const tab = this.form_element.querySelector(`#topology-section-tab-${section}`);
+
+		for (const box of tab.querySelectorAll('.js-mapping-unused')) {
+			box.checked = false;
+		}
+
+		for (const input of tab.querySelectorAll('.js-mapping-input')) {
+			input.value = '';
+			input.disabled = false;
+		}
+
+		this.#refreshMapping(tab);
+	}
+
+	/**
+	 * The mark of each changed field and the count of the summary line: a field is changed when its input has a text or "Not used" is ticked.
+	 */
+	#refreshMapping(tab) {
+		let count = 0;
+
+		for (const input of tab.querySelectorAll('.js-mapping-input')) {
+			const box = input.closest('.form-field').querySelector('.js-mapping-unused');
+			const changed = input.value !== '' || (box !== null && box.checked);
+
+			input.closest('.form-field').querySelector('.js-mapping-mark').classList.toggle(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>, !changed);
+			count += changed ? 1 : 0;
+		}
+
+		const summary = tab.querySelector('.js-mapping-summary');
+
+		summary.textContent = count === 0
+			? summary.dataset.default
+			: (count === 1 ? summary.dataset.one : summary.dataset.many).replace('%1$s', count);
 	}
 
 	/**

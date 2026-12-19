@@ -79,7 +79,7 @@ foreach ($titles as $section => $title) {
 
 	$grids[$section]->addItem([$off_label, $off_field]);
 
-	$row = static fn (CTag $label, CTag $input): array => [$label, new CFormField($input)];
+	$row = static fn (CTag $label, $input): array => [$label, new CFormField($input)];
 
 	// the macros that the row contract requires of the section are marked and come first in the block (D119); the save checks none of them: an empty field takes the macro of the same name, the
 	// rows are checked when they arrive
@@ -109,15 +109,37 @@ foreach ($titles as $section => $title) {
 		);
 	}
 
+	// D132: the mapping is shown only where it differs from the default macros of the section; the table of all fields opens with "Change", or at once when the section has a difference
+	$changed = count($values);
+	$mapping_open = $changed > 0;
+	$mapping_class = 'js-mapping-row-'.$section;
+	$mapped = [];
+
 	foreach ($data['contract_fields'][$section] as $macro) {
 		$id = 'field_'.$section.'_'.md5($macro);
+		$is_unused = array_key_exists($macro, $values) && $values[$macro] === '';
 		$label = new CLabel($macro, $id);
-		$input = (new CTextBox($prefix.'[field]['.$macro.']', $values[$macro] ?? ''))
+		$input = (new CTextBox($prefix.'[field]['.$macro.']', $is_unused ? '' : ($values[$macro] ?? '')))
 			->setId($id)
 			->setWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			->setAttribute('placeholder', $macro)
 			->setAttribute('maxlength', 2048)
+			->addClass('js-mapping-input')
+			->setAttribute('data-macro', $macro)
+			->setEnabled($editable && !$is_unused);
+		// a field that the row identity needs cannot be "not used" (D132)
+		$never_empty = in_array($macro, CTopologySection::getFieldsNeverEmpty($section), true);
+		$unused_box = $never_empty ? null : (new CCheckBox($prefix.'[unused]['.$macro.']'))
+			->setId($id.'_unused')
+			->addClass('js-mapping-unused')
+			->setLabel(_('Not used'))
+			->setChecked($is_unused)
 			->setEnabled($editable);
+		$mark = (new CSpan('●'))->addClass('js-mapping-mark')->setTitle(_('Changed'));
+
+		if (!isset($values[$macro])) {
+			$mark->addClass(ZBX_STYLE_DISPLAY_NONE);
+		}
 		$hint = null;
 		$is_required = false;
 
@@ -144,7 +166,7 @@ foreach ($titles as $section => $title) {
 			}
 		}
 
-		$rows = [$row($label, $input)];
+		$rows = [$row($label, $unused_box === null ? [$input, $mark] : [$input, $unused_box, $mark])];
 
 		if ($hint !== null) {
 			$rows[] = $row((new CLabel(''))->addClass('js-hint'),
@@ -159,7 +181,7 @@ foreach ($titles as $section => $title) {
 			$required = array_merge($required, $rows);
 		}
 		else {
-			$other = array_merge($other, $rows);
+			$mapped = array_merge($mapped, $rows);
 		}
 	}
 
@@ -194,9 +216,59 @@ foreach ($titles as $section => $title) {
 			->setEnabled($editable)
 	);
 
-	foreach (array_merge($required, $other) as $item) {
+	// the fields: the required ones first (D119)
+	$mapping_rows = array_merge($required, $mapped);
+
+	foreach ($other as $item) {
 		$grids[$section]->addItem($item);
 	}
+
+	$summary = (new CSpan($changed > 0 ? _n('Field mapping: %1$s field changed', 'Field mapping: %1$s fields changed', $changed) : _('Field mapping: default macros of the section')))
+		->addClass('js-mapping-summary')
+		->setAttribute('data-default', _('Field mapping: default macros of the section'))
+		->setAttribute('data-one', _('Field mapping: %1$s field changed'))
+		->setAttribute('data-many', _('Field mapping: %1$s fields changed'));
+	$grids[$section]->addItem([
+		(new CLabel(''))->addClass('js-mapping-head'),
+		new CFormField([$summary, ' ',
+			(new CLink($locked ? _('Show') : _('Change')))
+				->addClass('js-mapping-toggle')
+				->setAttribute('data-section', $section)
+				->setAttribute('role', 'button')
+				->setAttribute('href', 'javascript:void(0)')
+		])
+	]);
+
+	foreach ($mapping_rows as $item) {
+		foreach ($item as $part) {
+			$part->addClass('js-mapping-row');
+
+			if (!$mapping_open) {
+				$part->addClass(ZBX_STYLE_DISPLAY_NONE);
+			}
+		}
+
+		$grids[$section]->addItem($item);
+	}
+
+	$reset = (new CLink(_('Reset to defaults')))
+		->addClass('js-mapping-reset')
+		->setAttribute('data-section', $section)
+		->setAttribute('href', 'javascript:void(0)');
+
+	if ($locked) {
+		$reset->addClass(ZBX_STYLE_DISPLAY_NONE);
+	}
+
+	$reset_row = [(new CLabel(''))->addClass('js-mapping-row'), (new CFormField($reset))->addClass('js-mapping-row')];
+
+	if (!$mapping_open) {
+		foreach ($reset_row as $part) {
+			$part->addClass(ZBX_STYLE_DISPLAY_NONE);
+		}
+	}
+
+	$grids[$section]->addItem($reset_row);
 }
 
 $grid->addItem([

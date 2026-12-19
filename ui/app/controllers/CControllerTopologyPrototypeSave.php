@@ -61,10 +61,20 @@ class CControllerTopologyPrototypeSave extends CController {
 
 			$fields = [];
 
+			// D132: an empty input is the default macro (nothing is stored); "Not used" stores ''; a text equal to the default is dropped by the API
+			$unused = is_array($input['unused'] ?? null) ? $input['unused'] : [];
+
 			foreach ($input['field'] ?? [] as $name => $value) {
-				if (is_string($value) && $value !== '') {
+				if (array_key_exists($name, $unused)) {
+					$fields[] = ['name' => (string) $name, 'value' => ''];
+				}
+				elseif (is_string($value) && $value !== '') {
 					$fields[] = ['name' => (string) $name, 'value' => $value];
 				}
+			}
+
+			foreach (array_diff_key($unused, $input['field'] ?? []) as $name => $_) {
+				$fields[] = ['name' => (string) $name, 'value' => ''];
 			}
 
 			$source = CTopologyRulePrototype::SOURCE_MACRO;
