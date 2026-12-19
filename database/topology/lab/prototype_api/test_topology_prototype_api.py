@@ -267,7 +267,8 @@ class TestServerCopies(Base):
                       'templates': [{'templateid': t}]})
         made = self.send_until(PREFIX + 'parent', 'outer.rule', [{'{#H}': '1'}],
                                lambda: self.api.call('host.get', {'output': ['hostid'], 'filter': {'host': PREFIX + 'made-1'}}))
-        child = self.protos(hostids=[made[0]['hostid']])[0]
+        # the host is made first and the server copies the prototype to it a pass later (task 233: the first read can be early)
+        child = self.send_until(PREFIX + 'parent', 'outer.rule', [{'{#H}': '1'}], lambda: self.protos(hostids=[made[0]['hostid']]))[0]
         self.assertEqual(child['templateid'], pid)
         self.assertEqual(mapping(child), mapping(self.protos(topology_prototypeids=[pid])[0]))
 
