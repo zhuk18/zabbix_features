@@ -613,10 +613,11 @@ static int	DBpatch_8010040(void)
 	return DBadd_field("topology_prototype", &field);
 }
 
-/* task 228 (D132): a field mapping is stored only where it differs from the default macro of its section; the default macro of a field is its own name, and '' (an old "not mapped") meant the default */
+/* task 228 (D132), task 233 part 1 (D134): a field mapping is stored only where it differs from the default macro of its section; the default macro of a field is its own name.
+ * A stored '' stays: before D132 it was a constant (an empty value), now it means "Not used", so the effective mapping does not change. */
 static int	DBpatch_8010041(void)
 {
-	if (ZBX_DB_OK > zbx_db_execute("delete from topology_prototype_field where value=name or value=''"))
+	if (ZBX_DB_OK > zbx_db_execute("delete from topology_prototype_field where value=name"))
 		return FAIL;
 
 	return SUCCEED;
