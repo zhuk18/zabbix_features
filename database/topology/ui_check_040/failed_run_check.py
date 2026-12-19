@@ -68,6 +68,10 @@ def wait_status(status, timeout=240):
 
 def failed_run():
     """The waiting request is let through to a run that cannot write: it ends with the status error."""
+    # task 233: the attrs of the Devices are kept and put back at the end: the run writes back only the Devices that a snapshot reports, so a Device that nothing reports any more (the old NA12501003431
+    # of R1) would stay with empty attrs and the checks after this one could not find it
+    sql("drop table if exists topo_t_failed_run_attrs")
+    sql("create table topo_t_failed_run_attrs as select id, attrs from topo_nodes where type = 'device'")
     # the device nodes with empty attributes: the run has to write them back, and the trigger refuses the write (the normal run at the end writes them)
     sql("update topo_nodes set attrs = '{}' where type = 'device'")
     sql("create trigger %s before update on topo_nodes for each row signal sqlstate '45000' set message_text = 'test: the run fails'" % TRIGGER)
@@ -118,6 +122,8 @@ finally:
     sql("drop trigger if exists %s" % TRIGGER)
     sql("update topo_run set automatic_runs_stopped = 0, requested_at = unix_timestamp(), requested_by = 'Admin', requested_reason = 'user' where id = 1")
     normal = wait_status('done')
+    sql("update topo_nodes n join topo_t_failed_run_attrs b on b.id = n.id set n.attrs = b.attrs where n.type = 'device' and n.attrs = '{}'")
+    sql("drop table if exists topo_t_failed_run_attrs")
     sql("update topo_run set automatic_runs_stopped = %s, requested_at = %s, requested_by = '%s', requested_reason = '%s' where id = 1" % (saved[1] or '0', saved[0] or '0', saved[2], saved[3]))
 check(normal, 'a normal run puts the run row back to done', sql("select status from topo_run where id = 1"))
 print('\n%s' % ('All checks passed.' if not failed else '%d FAILED' % failed))
