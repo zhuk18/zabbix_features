@@ -42,3 +42,8 @@ int	zbx_lld_settle_due(zbx_lld_settle_t *st, int now, int settle, int max)
 
 	return SUCCEED;
 }
+
+const char	*zbx_lld_settle_reason(const zbx_lld_settle_t *st, int now, int max)
+{
+	return 0 != st->first && now - st->first >= max ? "cap" : "quiet time";
+}

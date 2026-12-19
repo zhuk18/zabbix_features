@@ -57,6 +57,16 @@ int	main(void)
 	num = play(NULL, 60, 900, 1500, at, 100);
 	CHECK(16 == num && N == at[0] && 60 + N == at[1], "a change every minute: a request N after each one");
 
+	/* the reason of a request (server/037 part 4, D133 item 3) */
+	{
+		zbx_lld_settle_t	st = {100, 150};
+
+		CHECK(0 == strcmp("quiet time", zbx_lld_settle_reason(&st, 150 + N, M)), "the reason is the quiet time before the cap");
+		CHECK(0 == strcmp("cap", zbx_lld_settle_reason(&st, 100 + M, M)), "the reason is the cap when the first change is M old");
+		st.first = 0;
+		CHECK(0 == strcmp("quiet time", zbx_lld_settle_reason(&st, 5000, M)), "no change waits: not the cap");
+	}
+
 	printf("%d failures\n", failures);
 
 	return 0 == failures ? 0 : 1;

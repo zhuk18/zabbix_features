@@ -645,6 +645,45 @@ void	zbx_topology_run_request(const char *reason)
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: request a `data` run for the LLD manager and log the request      *
+ *                                                                            *
+ * Parameters: cause - [IN] why the manager asks: "quiet time", "cap" or      *
+ *                     "stop of the server"                                   *
+ *                                                                            *
+ * Comments: server/037 part 4, D133 item 3. One line at LOG_LEVEL_DEBUG: the *
+ *           time, the reason (data) with its cause, and whether a request    *
+ *           already waited, in which case that one took this request (the    *
+ *           statement of zbx_topology_run_request() changes nothing for a    *
+ *           `data` request on a waiting one). The read is made only at the   *
+ *           debug level and before the request; the request is the same.     *
+ *                                                                            *
+ ******************************************************************************/
+void	zbx_topology_run_request_data(const char *cause)
+{
+	char	waiting[MAX_STRING_LEN] = "none";
+
+	if (SUCCEED == ZBX_CHECK_LOG_LEVEL(LOG_LEVEL_DEBUG))
+	{
+		zbx_db_result_t	result;
+		zbx_db_row_t	row;
+
+		if (NULL != (result = zbx_db_select("select requested_at,requested_reason from topo_run where id=1")))
+		{
+			if (NULL != (row = zbx_db_fetch(result)) && 0 != atoi(row[0]))
+				zbx_snprintf(waiting, sizeof(waiting), "yes, %s since %s", row[1], row[0]);
+
+			zbx_db_free_result(result);
+		}
+	}
+
+	zbx_topology_run_request("data");
+
+	zabbix_log(LOG_LEVEL_DEBUG, "topology run request: time %d, reason data (%s), a waiting request: %s%s",
+			(int)time(NULL), cause, waiting, 0 == strcmp(waiting, "none") ? "" : " (it took this request)");
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: one number of the top level of the run summary                    *
  *                                                                            *
  * Parameters: jp   - [IN] the summary (JSON object)                          *
