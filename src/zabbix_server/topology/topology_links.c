@@ -1928,6 +1928,23 @@ static int	tl_resolve_candidates(tl_resolve_t *ctx)
 						0 != tl_str_in(&pi->groups, token) && NULL == holder)
 					holder = l;
 				zbx_free(token);
+
+				/* D131 item 6 (model 2.183 §8.5, first bullet): the active link is "one of the neighbors" when its far Device is the Device of a row, at any precision of that row: */
+				/* a port-level link, and a row that names that Device only (token "d<Device>") */
+				if (NULL == holder && 0 == l->device_level && 0 != tl_is_active_discovered(l) && NULL != pi)
+				{
+					zbx_uint64_t	far_device = tl_far_device_from(&ctx->t, l, port);
+
+					if (0 != far_device)
+					{
+						token = zbx_dsprintf(NULL, "d" ZBX_FS_UI64, far_device);
+
+						if (0 != tl_str_in(&pi->groups, token))
+							holder = l;
+
+						zbx_free(token);
+					}
+				}
 			}
 			if (NULL != holder && 0 == strcmp(holder->key, c->ekey))
 			{
