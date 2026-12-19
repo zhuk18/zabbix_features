@@ -56,10 +56,14 @@ static void	topology_pending_free(void *data)
 	zbx_free(pe);
 }
 
-/* the source of a row as the text of the row names it: the rows of a neighbor section are taken source by source (cdp, then lldp), as the rules of one source each were */
+/* the source of a row as the text of the row names it: the rows of a neighbor section are taken source by source (cdp, lldp, then mndp: by name), as the rules of one source each were; D136: `mndp` is */
+/* a source of its own, not LLDP */
 static const char	*topology_prow_source(const char *json)
 {
-	return NULL != strstr(json, "\"source\":\"cdp\"") ? "cdp" : "lldp";
+	if (NULL != strstr(json, "\"source\":\"cdp\""))
+		return "cdp";
+
+	return NULL != strstr(json, "\"source\":\"mndp\"") ? "mndp" : "lldp";
 }
 
 /* the order of the rows of a rule: section (ports, neighbors, device: the order the snapshots of one host had by type), source, if_index, then the text of the row (byte order) */

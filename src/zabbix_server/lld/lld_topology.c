@@ -986,7 +986,7 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
  ******************************************************************************/
 void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result)
 {
-	static const char	*names[ZBX_LLD_TOPO_SOURCES_MAX] = {"device", "ports", "lldp", "cdp", "fdb", "lag"};
+	static const char	*names[ZBX_LLD_TOPO_SOURCES_MAX] = {"device", "ports", "lldp", "cdp", "fdb", "lag", "mndp"};
 	const zbx_jsonobj_t	*topology, *list;
 
 	memset(result, 0, sizeof(*result));
@@ -1721,12 +1721,12 @@ int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto)
 		zbx_vector_str_create(&section->macros);
 		zbx_vector_str_create(&section->values);
 
-		/* the source of a Neighbor row: LLDP or CDP is a constant, "from a macro" is the text of the section; none keeps {#SOURCE} */
+		/* the source of a Neighbor row: LLDP, CDP or MNDP (D136) is a constant, "from a macro" is the text of the section; none keeps {#SOURCE} */
 		if (ZBX_TOPOLOGY_SECTION_NEIGHBOR == section->section && (0 != source || '\0' != *row[3]))
 		{
 			zbx_vector_str_append(&section->macros, zbx_strdup(NULL, "{#SOURCE}"));
 			zbx_vector_str_append(&section->values, zbx_strdup(NULL, 1 == source ? "lldp" :
-					(2 == source ? "cdp" : row[3])));
+					(2 == source ? "cdp" : (3 == source ? "mndp" : row[3]))));
 		}
 
 		proto->sections_num++;
