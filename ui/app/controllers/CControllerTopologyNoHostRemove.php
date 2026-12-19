@@ -22,7 +22,11 @@ class CControllerTopologyNoHostRemove extends CController {
 	}
 	protected function doAction() {
 		try {
-			CTopologyRunRow::guard(fn () => CTopologyPrototype::removeNoHost($this->getInput('id')));
+			// task 232 (D133 item 4): through `topologydevice.allowhost`, as the API client does
+			if (API::TopologyDevice()->allowhost(['deviceids' => [$this->getInput('id')]]) === false) {
+				throw new Exception(implode(' ', array_column(get_and_clear_messages(), 'message')));
+			}
+
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}
 		catch (Exception $exception) {
