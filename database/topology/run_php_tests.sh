@@ -112,8 +112,15 @@ restore_kept_filter() {
 	fi
 	rm -f "$kept_filter_file"; kept_filter_file=""
 }
+# task 233 (D134): the harness changes the data of the stand; with the automatic runs on (server/033: the settle time asks for a run after a change of data) a run in the middle of it changes the stored
+# topology and the last run, and a check that reads them (superseded_context_check, unresolved_check) fails by the order of the tests. The automatic runs are stopped for the harness and put back as they were.
+auto_stopped_saved=$(mysql -N -u"$user" zabbix -e "SELECT automatic_runs_stopped FROM topo_run WHERE id = 1" 2>/dev/null)
+restore_automatic_runs() {
+	[ -z "$auto_stopped_saved" ] || mysql -u"$user" zabbix -e "UPDATE topo_run SET automatic_runs_stopped = $auto_stopped_saved WHERE id = 1" 2>/dev/null
+}
+[ -z "$auto_stopped_saved" ] || mysql -u"$user" zabbix -e "UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1" 2>/dev/null
 # one trap: a second `trap ... EXIT` replaces the first (the legend and the results file were not cleaned before task 161)
-trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; rm -f "$results"' EXIT
+trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; restore_automatic_runs; rm -f "$results"' EXIT
 
 save_kept_filter      # before the first test: a test of any area may change the rows
 
