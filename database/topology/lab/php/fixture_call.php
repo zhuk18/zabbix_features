@@ -8,6 +8,7 @@ declare(strict_types=1);
  * When task 232 builds `topologyport.update`, a fixture calls that method (a "method" step) and this file is not used for the bind.
  *
  *   php fixture_call.php '{"call": "topology.ports.bind", "params": {"id": "123", "if_index": 3}}'      (or "name": "ether3")
+ *   php fixture_call.php '{"call": "topology.ports.link", "params": {"id": "123", "dst_id": "456"}}'      a manual link (the page only: topologylink.create is not built)
  *   php fixture_call.php '{"call": "topology.ports.unbind", "params": {"id": "123"}}'
  * Prints one JSON line: {"ok": true, ...result} or {"ok": false, "error": "text"}.
  */
@@ -26,6 +27,10 @@ try {
 
 		case 'topology.ports.unbind':
 			$result = CTopologyPrototype::unbindPort((string) $params['id'], '1');
+			break;
+
+		case 'topology.ports.link':
+			$result = ['edge_id' => CTopologyPrototype::linkPorts((string) $params['id'], (string) $params['dst_id'], '1')];
 			break;
 
 		default:

@@ -1,0 +1,847 @@
+{
+ "name": "pseudo_port_binding",
+ "from": "model 2.180 \u00a79.7 \"Pseudo port\", \u00a76.7.3 (table), D128, D131 item 3; case C-309; task 231 part 2. Each case binds a pseudo port of the Device A (chassis c0:..:03, seen by R101 on Gi0/1, associated with the host R102, which is not a reporter) and then drops the binding by one of the ways of 226 part 2.",
+ "note": "The expected graphs are written by `fixture_run.py pseudo_port_binding.json --write` at the level 3 run (a commit of its own). The `expect.ports` values are the rules, not a copy of a run. Needs the server with LLD (the interface items of R102 are made by LLD).",
+ "hosts": {
+  "R101": {
+   "ip": "10.231.9.1",
+   "rules": [
+    "ports",
+    "lldp"
+   ]
+  },
+  "R102": {
+   "ip": "10.231.9.2",
+   "rules": [
+    "ports"
+   ]
+  },
+  "R103": {
+   "ip": "10.231.9.3",
+   "rules": [
+    "ports"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "promoted_in_place",
+   "note": "R102 becomes a reporter of A. The pseudo port was made from a numeric local port id (rem_port 5, \"local\"), so its own if_index is 5; the PORTS row if_index 5 takes it IN PLACE: bind_if_index and interface_name are gone (the items come from the PORTS rule now)",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "5",
+          "rem_port_type": "local"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "5",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "interfaces": {
+        "R102": [
+         {
+          "index": 3,
+          "name": "ether3"
+         }
+        ]
+       }
+      },
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": {
+          "$host": "R102"
+         }
+        }
+       ]
+      },
+      {
+       "call": "topology.ports.bind",
+       "params": {
+        "id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "5"
+         ]
+        },
+        "if_index": 3
+       }
+      }
+     ],
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "5",
+        "has": {
+         "bind_if_index": 3,
+         "interface_name": "ether3"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "load": {
+      "R102/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 5,
+         "row_json": {
+          "loc_chassis": "c0:00:00:00:00:03",
+          "if_index": 5,
+          "name": "eth5"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "loc_chassis": "c0:00:00:00:00:03",
+          "if_index": 3,
+          "name": "ether3"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "eth5",
+        "has": {
+         "if_index": 5
+        },
+        "lacks": [
+         "bind_if_index",
+         "interface_name"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "merged_into_real_port",
+   "note": "R102 becomes a reporter of A and has a real Port named p1 (if_index 9): the pseudo port p1 is merged into it and goes whole, with its binding; the real Port has none",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "interfaces": {
+        "R102": [
+         {
+          "index": 3,
+          "name": "ether3"
+         }
+        ]
+       }
+      },
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": {
+          "$host": "R102"
+         }
+        }
+       ]
+      },
+      {
+       "call": "topology.ports.bind",
+       "params": {
+        "id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "p1"
+         ]
+        },
+        "if_index": 3
+       }
+      }
+     ],
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "bind_if_index": 3,
+         "interface_name": "ether3"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "load": {
+      "R102/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 9,
+         "row_json": {
+          "loc_chassis": "c0:00:00:00:00:03",
+          "if_index": 9,
+          "name": "p1"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "loc_chassis": "c0:00:00:00:00:03",
+          "if_index": 3,
+          "name": "ether3"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "if_index": 9
+        },
+        "lacks": [
+         "bind_if_index",
+         "interface_name"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "kept_leftover",
+   "note": "the pseudo port p1 has a manual link (to R101 Gi0/2); R102 becomes a reporter of A with no Port of that name: the pseudo port is kept as a leftover and loses its binding",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "call": "topology.ports.link",
+       "params": {
+        "id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "p1"
+         ]
+        },
+        "dst_id": {
+         "$port": [
+          "host:R101",
+          "Gi0/2"
+         ]
+        }
+       }
+      }
+     ],
+     "runs": 1,
+     "expect": {}
+    },
+    {
+     "api": [
+      {
+       "interfaces": {
+        "R102": [
+         {
+          "index": 3,
+          "name": "ether3"
+         }
+        ]
+       }
+      },
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": {
+          "$host": "R102"
+         }
+        }
+       ]
+      },
+      {
+       "call": "topology.ports.bind",
+       "params": {
+        "id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "p1"
+         ]
+        },
+        "if_index": 3
+       }
+      }
+     ],
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "bind_if_index": 3,
+         "interface_name": "ether3"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "load": {
+      "R102/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "loc_chassis": "c0:00:00:00:00:03",
+          "if_index": 3,
+          "name": "ether3"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index",
+         "interface_name"
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "new_association",
+   "note": "the bound pseudo port of A; A gets a new association (host R103 instead of R102): the bound interface belongs to the old host, so the bindings are cleared (model 9.7 item 5), and a run does not bring them back. (The variant in which the RUN makes the new association, a host that reports the chassis of A, needs a second host with the same chassis; not built, a question in the report.)",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "interfaces": {
+        "R102": [
+         {
+          "index": 3,
+          "name": "ether3"
+         }
+        ]
+       }
+      },
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": {
+          "$host": "R102"
+         }
+        }
+       ]
+      },
+      {
+       "call": "topology.ports.bind",
+       "params": {
+        "id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "p1"
+         ]
+        },
+        "if_index": 3
+       }
+      }
+     ],
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "bind_if_index": 3,
+         "interface_name": "ether3"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": {
+          "$host": "R103"
+         }
+        }
+       ]
+      }
+     ],
+     "runs": 2,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index",
+         "interface_name"
+        ]
+       }
+      ],
+      "observations_stable": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "remove_association",
+   "note": "Remove association (hostid 0) clears the binding at once; a run does not bring it back",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "interfaces": {
+        "R102": [
+         {
+          "index": 3,
+          "name": "ether3"
+         }
+        ]
+       }
+      },
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": {
+          "$host": "R102"
+         }
+        }
+       ]
+      },
+      {
+       "call": "topology.ports.bind",
+       "params": {
+        "id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "p1"
+         ]
+        },
+        "if_index": 3
+       }
+      }
+     ],
+     "runs": 1,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "bind_if_index": 3,
+         "interface_name": "ether3"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "api": [
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
+         "hostid": "0"
+        }
+       ]
+      }
+     ],
+     "runs": 2,
+     "expect": {
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:03",
+        "port": "p1",
+        "has": {
+         "pseudo": true
+        },
+        "lacks": [
+         "bind_if_index",
+         "interface_name"
+        ]
+       }
+      ],
+      "observations_stable": true
+     }
+    }
+   ]
+  }
+ ]
+}
