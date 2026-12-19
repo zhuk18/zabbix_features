@@ -467,6 +467,8 @@ else
 		page_test "page: row contract (28 cases through trapper rules and CTopologySection::checkRows, own host)" /tmp/topo_t_row_contract.log python3 "$here/ui_check_040/row_contract_check.py"
 		page_test "page: Last run, observations local_port_unresolved (the row, its port reference and reason, the filter by the result)" /tmp/topo_t_unresolved.log python3 "$here/ui_check_040/unresolved_check.py"
 		page_test "page: Bind to interface by name (a host of the agent template: no index, load, refusal, Unbind)" /tmp/topo_t_bind_name_page.log python3 "$here/ui_check_040/bind_check.py" --by-name
+		# task 231 part 4 (D128, D131 item 3): the row menu of a pseudo port (Bind to interface / Unbind, no Rename or Delete), a reporter's pseudo port, the no_binding text of the link panel; own data
+		page_test "page: Bind to interface of a pseudo port (row menu, a reporter's pseudo port, the text of no_binding)" /tmp/topo_t_pseudo_menu_page.log python3 "$here/ui_check_040/pseudo_bind_menu_check.py"
 	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
 	page_test "page: a rule that is not supported (Last run, Snapshots, the filter, the error escaped)" /tmp/topo_t_not_supported.log python3 "$here/ui_check_040/not_supported_check.py"
