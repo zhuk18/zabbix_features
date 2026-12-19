@@ -15,7 +15,7 @@
 
 
 /**
- * Topology API: Port (model §3.3) (`topologyport`; API spec 0.16 §3, §5.2, §6.2, §7). Stage 2 of plan D18: the frame; no method does its work yet.
+ * Topology API: Port (model §3.3) (`topologyport`; API spec 0.16 §3, §5.2, §6.2, §7). Stage 2 of plan D18: the frame. Task 232: `update` (name, description, binding) is built (CTopologyPortWrites); `create` and `delete` are not.
  */
 class CTopologyPort extends CTopologyApiService {
 
@@ -59,7 +59,7 @@ class CTopologyPort extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function update(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyPortWrites::update($params, self::$userData));
 	}
 
 	/**
