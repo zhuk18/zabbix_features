@@ -64,7 +64,7 @@ $if_mib = line('1.3.6.1.2.1.2.2.1.1.1', 'INTEGER', '1').line('1.3.6.1.2.1.2.2.1.
 	line('1.3.6.1.2.1.31.1.1.1.1.1', 'STRING', '"Gi0/1"');
 
 echo "\n=== anchors and missing_mib ===\n";
-$sources = ['ports', 'lldp', 'cdp', 'fdb', 'lag', 'device'];
+$sources = ['ports', 'lldp', 'cdp', 'fdb', 'lag', 'device', 'mndp'];
 $other_mib = line('1.3.6.1.2.1.1.5.0', 'STRING', '"sw"');	// a walk with variables, but none of the source's MIB
 
 foreach ($sources as $source) {

@@ -19,6 +19,10 @@
         "mib": "found",
         "dropped": 0
     },
+    "lab-accessswitch1 mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "lab-accessswitch1 ports": {
         "mib": "found",
         "dropped": 0
@@ -41,6 +45,10 @@
     },
     "lab-accessswitch2 lldp": {
         "mib": "found",
+        "dropped": 0
+    },
+    "lab-accessswitch2 mndp": {
+        "mib": "not_found",
         "dropped": 0
     },
     "lab-accessswitch2 ports": {
@@ -67,6 +75,10 @@
         "mib": "found",
         "dropped": 0
     },
+    "lab-router1 mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "lab-router1 ports": {
         "mib": "found",
         "dropped": 0
@@ -89,6 +101,10 @@
     },
     "lab-switch1 lldp": {
         "mib": "found",
+        "dropped": 0
+    },
+    "lab-switch1 mndp": {
+        "mib": "not_found",
         "dropped": 0
     },
     "lab-switch1 ports": {
@@ -115,6 +131,10 @@
         "mib": "found",
         "dropped": 0
     },
+    "lab-switch2 mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "lab-switch2 ports": {
         "mib": "found",
         "dropped": 0
@@ -139,8 +159,68 @@
         "mib": "found",
         "dropped": 0
     },
+    "lab-ups1 mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "lab-ups1 ports": {
         "mib": "found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a cdp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a device": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a fdb": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a lag": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a mndp": {
+        "mib": "found",
+        "dropped": 0
+    },
+    "mikrotik-cap7a ports": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d cdp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d device": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d fdb": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d lag": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d mndp": {
+        "mib": "found",
+        "dropped": 0
+    },
+    "mikrotik-cap9d ports": {
+        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-bridge cdp": {
@@ -160,6 +240,10 @@
         "dropped": 0
     },
     "synthetic-bridge lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-bridge mndp": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -187,6 +271,10 @@
         "mib": "not_found",
         "dropped": 0
     },
+    "synthetic-cdp mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-cdp ports": {
         "mib": "found",
         "dropped": 0
@@ -211,6 +299,10 @@
         "mib": "found",
         "dropped": 0
     },
+    "synthetic-core mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-core ports": {
         "mib": "found",
         "dropped": 0
@@ -232,6 +324,10 @@
         "dropped": 0
     },
     "synthetic-device lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-device mndp": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -259,6 +355,10 @@
         "mib": "not_found",
         "dropped": 0
     },
+    "synthetic-device-cdphex mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-device-cdphex ports": {
         "mib": "found",
         "dropped": 0
@@ -280,6 +380,10 @@
         "dropped": 0
     },
     "synthetic-device-cdponly lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-device-cdponly mndp": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -307,6 +411,10 @@
         "mib": "not_found",
         "dropped": 0
     },
+    "synthetic-fdb-limit mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-fdb-limit ports": {
         "mib": "found",
         "dropped": 0
@@ -328,6 +436,10 @@
         "dropped": 0
     },
     "synthetic-fdb-unmapped lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-fdb-unmapped mndp": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -355,6 +467,10 @@
         "mib": "not_found",
         "dropped": 0
     },
+    "synthetic-ifmib-only mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-ifmib-only ports": {
         "mib": "found",
         "dropped": 0
@@ -376,6 +492,10 @@
         "dropped": 0
     },
     "synthetic-lag-empty lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-lag-empty mndp": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -403,6 +523,10 @@
         "mib": "found",
         "dropped": 1
     },
+    "synthetic-lldp-badindex mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-lldp-badindex ports": {
         "mib": "not_found",
         "dropped": 0
@@ -425,6 +549,10 @@
     },
     "synthetic-lldp-empty lldp": {
         "mib": "found",
+        "dropped": 0
+    },
+    "synthetic-lldp-empty mndp": {
+        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-lldp-empty ports": {
@@ -451,6 +579,10 @@
         "mib": "found",
         "dropped": 1
     },
+    "synthetic-lldp-fourpart mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-lldp-fourpart ports": {
         "mib": "not_found",
         "dropped": 0
@@ -472,6 +604,10 @@
         "dropped": 0
     },
     "synthetic-lldp-nolldp lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-lldp-nolldp mndp": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -499,6 +635,10 @@
         "mib": "found",
         "dropped": 0
     },
+    "synthetic-lldp-noloc mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-lldp-noloc ports": {
         "mib": "not_found",
         "dropped": 0
@@ -521,6 +661,10 @@
     },
     "synthetic-lldp-port0 lldp": {
         "mib": "found",
+        "dropped": 0
+    },
+    "synthetic-lldp-port0 mndp": {
+        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-lldp-port0 ports": {
@@ -547,8 +691,40 @@
         "mib": "found",
         "dropped": 0
     },
+    "synthetic-locchassis mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
     "synthetic-locchassis ports": {
         "mib": "found",
+        "dropped": 0
+    },
+    "synthetic-mndp cdp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-mndp device": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-mndp fdb": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-mndp lag": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-mndp lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-mndp mndp": {
+        "mib": "found",
+        "dropped": 0
+    },
+    "synthetic-mndp ports": {
+        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-textmac cdp": {
@@ -569,6 +745,10 @@
     },
     "synthetic-textmac lldp": {
         "mib": "found",
+        "dropped": 0
+    },
+    "synthetic-textmac mndp": {
+        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-textmac ports": {
@@ -593,6 +773,10 @@
     },
     "synthetic-walk-accepted lldp": {
         "mib": "found",
+        "dropped": 0
+    },
+    "synthetic-walk-accepted mndp": {
+        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-walk-accepted ports": {

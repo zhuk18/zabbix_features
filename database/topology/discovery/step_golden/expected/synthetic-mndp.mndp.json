@@ -1,0 +1,23 @@
+[
+    {
+        "{#IFINDEX}": "3",
+        "{#REM_CHASSIS_TYPE}": "macAddress",
+        "{#REM_CHASSIS}": "4c:5e:0c:11:22:33",
+        "{#REM_MGMT_IP}": "10.0.0.2",
+        "{#REM_SYSNAME}": "sw-a",
+        "{#SOURCE}": "mndp"
+    },
+    {
+        "{#IFINDEX}": "5",
+        "{#REM_CHASSIS_TYPE}": "macAddress",
+        "{#REM_CHASSIS}": "4c:5e:0c:44:55:66",
+        "{#REM_MGMT_IP}": "10.0.0.3",
+        "{#REM_SYSNAME}": "sw-b",
+        "{#SOURCE}": "mndp"
+    },
+    {
+        "{#IFINDEX}": "5",
+        "{#REM_SYSNAME}": "sw-c",
+        "{#SOURCE}": "mndp"
+    }
+]
