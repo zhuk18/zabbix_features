@@ -55,6 +55,7 @@ def cleanup():
         api('host.delete', [h['hostid']])
     for g in api('hostgroup.get', {'filter': {'name': [PREFIX]}, 'output': ['groupid']}):
         api('hostgroup.delete', [g['groupid']])
+    # json-ok: the sysname of the check's own Devices, a text that this check made
     ids = db("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) LIKE '%s%%'" % PREFIX).split('\n')
     ids = [i for i in ids if i]
     if ids:
