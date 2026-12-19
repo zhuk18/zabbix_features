@@ -11,6 +11,7 @@
  */
 
 #include "zbxcommon.h"
+#include "topology_linklocal.h"
 #include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxnum.h"
@@ -435,7 +436,7 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 		{
 			const char	*key = display_keys[k];
 			const zbx_jv_t	*in = member(incoming, key);
-			int		stored_empty;
+			int		stored_empty, routable_over_link_local;
 
 			if (NULL == in || member_is_empty_text(in))
 				continue;
@@ -446,8 +447,23 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 			if (0 != has_reporter && 0 == stored_empty)
 				continue;
 
-			if (0 == has_reporter && 0 == stored_empty && 0 != strcmp(row_source, "lldp") &&
-					NULL == member(value_source, key))
+			/* 2.186 (D136): for mgmt_ip the link-local rule comes before the source: a link-local address never replaces a stored
+			   routable one, from any source; a routable one from any source replaces a stored link-local one (on a Device without a
+			   reporter; the first line above keeps the stored value of a reporter's Device) */
+			routable_over_link_local = 0;
+
+			if (0 == strcmp(key, "mgmt_ip") && 0 == stored_empty)
+			{
+				int	verdict = topology_mgmt_ip_verdict(zbx_jv_get_str(before, key, ""), zbx_jv_as_str(in, ""));
+
+				if (TOPOLOGY_IP_KEEP_STORED == verdict)
+					continue;
+
+				routable_over_link_local = TOPOLOGY_IP_REPLACE_STORED == verdict;
+			}
+
+			if (0 == has_reporter && 0 == stored_empty && 0 == routable_over_link_local &&
+					0 != strcmp(row_source, "lldp") && NULL == member(value_source, key))
 				continue;	/* a stored lldp value (or one of unknown source) stays */
 
 			/* a stored stronger key is never replaced by a different value; the MAC follows the chassis id */
