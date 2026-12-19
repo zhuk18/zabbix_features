@@ -262,6 +262,287 @@
      }
     }
    ]
+  },
+  {
+   "name": "link_stays_device_precision",
+   "note": "task 230 part 1 (D131 item 6, model 8.5 first bullet): an active port-level link R101:Gi0/1 to A (step 0); then one snapshot on the port shows A at device precision (no rem_port, no rem_port_desc) and a neighbor B without a port: the row of A is applied with the link (precision device), the row of B is ambiguous, the link stays, no device_link",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.applied": 1
+      }
+     }
+    },
+    {
+     "load": {
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:03"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:04"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "summary": {
+       "observations.applied": 1,
+       "observations.ambiguous": 1,
+       "observations.device_only": 0,
+       "links_device_level": 0
+      },
+      "observations_stable": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "link_stays_port_precision",
+   "note": "the same with A at port precision (rem_port p1): the row of A is applied with the link, the row of B is ambiguous, the link stays",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.applied": 1
+      }
+     }
+    },
+    {
+     "load": {
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:04"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "summary": {
+       "observations.applied": 1,
+       "observations.ambiguous": 1,
+       "observations.device_only": 0,
+       "links_device_level": 0
+      },
+      "observations_stable": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_active_link_two_neighbors",
+   "note": "the same with no active link: two neighbors on one port, both without a port: no link, both ambiguous (unchanged by task 230)",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:03"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:04"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.applied": 0,
+       "observations.ambiguous": 2,
+       "observations.device_only": 0,
+       "links_device_level": 0
+      }
+     }
+    }
+   ]
   }
  ]
 }
