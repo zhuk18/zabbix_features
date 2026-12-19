@@ -152,7 +152,14 @@ try:
     empty = snapshot()
     check(ok and empty['rows_hash'] != first['rows_hash'] and empty['rows_total'] == 0 and empty['mib_state'] == 1,
           'an empty snapshot with the MIB: rows_total 0, mib_state 1 (found)', empty)
-    check(request[0] != '0', 'control: new rows request a run (%s)' % (request,))
+    # task 233 part 2 (D134): the LLD manager asks for the run when the topology data has settled (server/033: TopologySettleTime, default 30 s, then the request is written), not at the push.
+    # The control waits for it as that code writes it: up to TopologySettleTime + 20 s (the manager looks about once a second); no request in that time is a defect, not a stale test.
+    settle = int(os.environ.get('TOPOLOGY_SETTLE_TIME', '30'))
+    end = time.time() + settle + 20
+    while request[0] == '0' and time.time() < end:
+        time.sleep(1)
+        request = run_request()
+    check(request[0] != '0', 'control: new rows request a run, after the settle time of %d s (%s)' % (settle, request))
     for source, state in (('not_found', 2), ('found', 1)):
         t += 10
         ok, quiet, request = no_request(lambda: send([(t, obj([], source, 0))], lambda s: s['clock'] == t))
