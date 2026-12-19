@@ -131,13 +131,33 @@ try {
 	CTopologyPrototype::unbindPort($p1, '1');
 	check((CTopologyPrototype::portItems([$p1])[$p1]['reason'] ?? null) === 'no_binding', 'after unbind: no_binding');
 
+	// task 231 part 3: a host with an interface that has no index (an agent template: net.if.in["<name>"]) is made for the test, in the transaction: a discovered item (flags 4) with an item_discovery row
+	if (!$named) {
+		$name = 'pseudo-bind-eth9';
+		$itemid = 1 + (int) DBfetch(DBselect('SELECT MAX(itemid) AS id FROM items'), false)['id'];
+		$discoveryid = 1 + (int) DBfetch(DBselect('SELECT MAX(itemdiscoveryid) AS id FROM item_discovery'), false)['id'];
+		$parent = (string) DBfetch(DBselect('SELECT MIN(itemid) AS id FROM items WHERE hostid='.zbx_dbstr($host)), false)['id'];
+		DBexecute('INSERT INTO items (itemid,type,hostid,name,key_,flags,params,description,query_fields,posts,headers,query) VALUES ('.$itemid.',2,'.zbx_dbstr($host).','.zbx_dbstr('Interface '.$name.': bits received').','.
+			zbx_dbstr('net.if.in["'.$name.'"]').',4,'.zbx_dbstr('').','.zbx_dbstr('').','.zbx_dbstr('').','.zbx_dbstr('').','.zbx_dbstr('').','.zbx_dbstr('').')');
+		DBexecute('INSERT INTO item_discovery (itemdiscoveryid,itemid,parent_itemid,key_) VALUES ('.$discoveryid.','.$itemid.','.zbx_dbstr($parent).','.zbx_dbstr('net.if.in["{#IFNAME}"]').')');
+		$named = [['if_index' => null, 'name' => $name]];
+		echo "an interface without an index is made for the test: {$name}\n";
+	}
+
 	if ($named) {
 		echo "bind by name\n";
 		CTopologyPrototype::bindPort($p1, null, '1', $named[0]['name']);
 		$attrs = attrs_of($p1);
 		check(($attrs['interface_name'] ?? null) === $named[0]['name'] && !array_key_exists('bind_if_index', $attrs) && ($attrs['if_index'] ?? null) === 90001, 'by name: interface_name only', json_encode($attrs));
 		check((CTopologyPrototype::portItems([$p1])[$p1]['itemids'] ?? []) !== [], 'by name: the items are found by the name');
+		// the duplicate check by name: a second port of the Device cannot take the same interface
+		$error = refused(static fn () => CTopologyPrototype::bindPort($p2, null, '1', $named[0]['name']), 'already has this interface');
+		check($error === null, 'by name: a second port on the same interface is refused', (string) $error);
+		$error = refused(static fn () => CTopologyPrototype::bindPort($p2, null, '1', 'no-such-interface'), 'no interface with the name');
+		check($error === null, 'by name: an unknown name is refused', (string) $error);
 		CTopologyPrototype::unbindPort($p1, '1');
+		$attrs = attrs_of($p1);
+		check(!array_key_exists('interface_name', $attrs), 'by name: unbind drops interface_name', json_encode($attrs));
 	}
 	else {
 		echo "bind by name: skipped, the host has no interface without an index\n";
