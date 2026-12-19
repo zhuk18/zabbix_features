@@ -18,7 +18,12 @@ class CControllerTopologyPortsUnbind extends CController {
 
 	protected function doAction() {
 		try {
-			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::unbindPort($this->getInput('id'), (string) CWebUser::$data['userid']));
+			// task 232 (API §6.2): through `topologyport.update` with `binding: null`
+			if (API::TopologyPort()->update([['portid' => $this->getInput('id'), 'binding' => null]]) === false) {
+				throw new Exception(implode(' ', array_column(get_and_clear_messages(), 'message')));
+			}
+
+			$result = ['id' => $this->getInput('id')];
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
 		}

@@ -25,10 +25,26 @@ class CControllerTopologyPortsBind extends CController {
 
 	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 
+	/** The answer of the page after a bind: the index and the interface of the Port as stored. */
+	private static function bound(string $id, array $updated): array {
+		$attrs = json_decode((string) (DBfetch(DBselect('SELECT attrs FROM topo_nodes WHERE id='.zbx_dbstr($id)), false)['attrs'] ?? '{}'), true) ?: [];
+		$pseudo = !empty($attrs['pseudo']) && ($attrs['source'] ?? null) !== 'manual';
+		$index = $attrs[$pseudo ? 'bind_if_index' : 'if_index'] ?? null;
+
+		return ['if_index' => $index === null ? null : (int) $index, 'interface' => $attrs['interface_name'] ?? null];
+	}
+
 	protected function doAction() {
 		try {
-			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::bindPort($this->getInput('id'), $this->hasInput('if_index') ? (int) $this->getInput('if_index') : null,
-				(string) CWebUser::$data['userid'], $this->hasInput('name') ? (string) $this->getInput('name') : null));
+			// task 232 (API §6.2): the page writes through `topologyport.update`, as the API client does: one permission check, one audit record, the run lock of the method; the texts are those of the domain code
+			$binding = $this->hasInput('if_index') ? ['if_index' => (int) $this->getInput('if_index')] : ['name' => (string) $this->getInput('name')];
+			$updated = API::TopologyPort()->update([['portid' => $this->getInput('id'), 'binding' => $binding]]);
+
+			if ($updated === false) {
+				throw new Exception(implode(' ', array_column(get_and_clear_messages(), 'message')));
+			}
+
+			$result = ['id' => $this->getInput('id')] + self::bound((string) $this->getInput('id'), $updated);
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
 		}
