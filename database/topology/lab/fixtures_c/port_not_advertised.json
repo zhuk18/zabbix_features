@@ -543,6 +543,67 @@
      }
     }
    ]
+  },
+  {
+   "name": "self_neighbor_device_only",
+   "note": "task 230 part 3(b): the one path that still gives device_only (topology_links.c, tl_cand_entity: a port-level candidate whose far port is its own local port, ekey NULL): the neighbor row names the reporter itself (its own chassis) and the port Gi0/1: the far port found is R101:Gi0/1 itself. Case written from the code; the run confirms it (a normal link of two ports that have the same name does not reach it: they are two Ports of two Devices)",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:01",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.device_only": 1,
+       "links_device_level": 0
+      }
+     }
+    }
+   ]
   }
  ]
 }
