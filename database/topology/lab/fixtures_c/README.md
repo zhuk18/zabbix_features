@@ -119,7 +119,7 @@ A step may have `"api": [...]`: calls that run **after the `load` of the step an
 `"expect_error": "text"` on a method or call: it must be refused, with a message that has the text; without it the call must succeed. References in `params`: `{"$host": name}` the hostid of a host of the fixture,
 `{"$device": key}` the id of the Device with an identity key (`chassis:mac:..`, `ip:..`, or `host:<name>` for the Device that a host represents), `{"$port": [key, name]}` the id of its Port with that name.
 The step's `expect` also has `"ports": [{"device": key, "port": name, "has": {attr: value}, "lacks": [attr], "absent": true}]`: the stored attributes of a Port after the runs of the step (`absent`: the Port is gone).
-When task 232 builds `topologyport.update`, a bind is a `"method"` entry and the `"call"` entries are not used for it.
+Task 232 built `topologyport.update`: a bind is a `"method"` entry (`pseudo_port_binding.json` uses it); the `"call"` entries remain for `topology.ports.link` (`topologylink.create` is not built) and for a bind through the page code.
 
 ## 3. What is not in the format yet (for the next ports)
 

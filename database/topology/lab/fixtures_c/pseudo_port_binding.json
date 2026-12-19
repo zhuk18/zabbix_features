@@ -117,16 +117,20 @@
        ]
       },
       {
-       "call": "topology.ports.bind",
-       "params": {
-        "id": {
-         "$port": [
-          "chassis:mac:c0:00:00:00:00:03",
-          "5"
-         ]
-        },
-        "if_index": 3
-       }
+       "method": "topologyport.update",
+       "params": [
+        {
+         "portid": {
+          "$port": [
+           "chassis:mac:c0:00:00:00:00:03",
+           "5"
+          ]
+         },
+         "binding": {
+          "if_index": 3
+         }
+        }
+       ]
       }
      ],
      "runs": 1,
@@ -283,16 +287,20 @@
        ]
       },
       {
-       "call": "topology.ports.bind",
-       "params": {
-        "id": {
-         "$port": [
-          "chassis:mac:c0:00:00:00:00:03",
-          "p1"
-         ]
-        },
-        "if_index": 3
-       }
+       "method": "topologyport.update",
+       "params": [
+        {
+         "portid": {
+          "$port": [
+           "chassis:mac:c0:00:00:00:00:03",
+           "p1"
+          ]
+         },
+         "binding": {
+          "if_index": 3
+         }
+        }
+       ]
       }
      ],
      "runs": 1,
@@ -472,16 +480,20 @@
        ]
       },
       {
-       "call": "topology.ports.bind",
-       "params": {
-        "id": {
-         "$port": [
-          "chassis:mac:c0:00:00:00:00:03",
-          "p1"
-         ]
-        },
-        "if_index": 3
-       }
+       "method": "topologyport.update",
+       "params": [
+        {
+         "portid": {
+          "$port": [
+           "chassis:mac:c0:00:00:00:00:03",
+           "p1"
+          ]
+         },
+         "binding": {
+          "if_index": 3
+         }
+        }
+       ]
       }
      ],
      "runs": 1,
@@ -628,16 +640,20 @@
        ]
       },
       {
-       "call": "topology.ports.bind",
-       "params": {
-        "id": {
-         "$port": [
-          "chassis:mac:c0:00:00:00:00:03",
-          "p1"
-         ]
-        },
-        "if_index": 3
-       }
+       "method": "topologyport.update",
+       "params": [
+        {
+         "portid": {
+          "$port": [
+           "chassis:mac:c0:00:00:00:00:03",
+           "p1"
+          ]
+         },
+         "binding": {
+          "if_index": 3
+         }
+        }
+       ]
       }
      ],
      "runs": 1,
@@ -783,16 +799,20 @@
        ]
       },
       {
-       "call": "topology.ports.bind",
-       "params": {
-        "id": {
-         "$port": [
-          "chassis:mac:c0:00:00:00:00:03",
-          "p1"
-         ]
-        },
-        "if_index": 3
-       }
+       "method": "topologyport.update",
+       "params": [
+        {
+         "portid": {
+          "$port": [
+           "chassis:mac:c0:00:00:00:00:03",
+           "p1"
+          ]
+         },
+         "binding": {
+          "if_index": 3
+         }
+        }
+       ]
       }
      ],
      "runs": 1,
