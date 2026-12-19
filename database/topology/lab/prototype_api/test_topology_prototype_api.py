@@ -362,6 +362,19 @@ class TestExportImport(Base):
         with self.assertRaises(Exception):
             self.api.call('discoveryrule.update', {'itemid': r, 'topology_type': 2})
 
+    def test_import_full_mapping(self):
+        # an older file with the whole default mapping imports into the same prototype as a file with none; the export writes no `fields`
+        full = ['topology_prototypes:', '  - sections:', '      - section: PORT', '        fields:'] + \
+               sum([['          - name: \'%s\'' % m, '            value: \'%s\'' % m] for m in ('{#IFINDEX}', '{#IFNAME}', '{#IFSPEED}')], []) + \
+               ['      - section: DEVICE']
+        self.import_(self.old_file('full', full))
+        t = self.templateid('full')
+        got = self.protos(hostids=[t])[0]
+        self.assertEqual(mapping(got), [('1', '0', '', '', '', []), ('5', '0', '', '', '', [])])
+        src = self.api.call('configuration.export', {'format': 'yaml', 'options': {'templates': [t]}})
+        self.assertIn('section: PORT', src)
+        self.assertNotIn('fields:', src[src.index('topology_prototypes'):])
+
 
 class TestRights(Base):
     def test_admin_without_group_rights(self):
@@ -396,6 +409,16 @@ class TestServerMapping(Base):
     def send(self, host, key, rows):
         out = subprocess.run([SENDER, '-z', '127.0.0.1', '-s', host, '-k', key, '-o', json.dumps({'data': rows})], capture_output=True, text=True)
         return out.stdout
+
+    def send_until(self, host, key, rows, found):
+        deadline = time.time() + 180
+        while time.time() < deadline:
+            self.send(host, key, rows)
+            time.sleep(6)
+            result = found()
+            if result:
+                return result
+        self.fail('the server did not make the object in 180 s')
 
     def snapshot(self, itemid):
         """The stored rows of the snapshot (read only select, as snapshot_rows_check.py does), or None."""
@@ -451,19 +474,6 @@ class TestServerMapping(Base):
         self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(DEVICE, fields=fields(LOC_CHASSIS=''))]}], 'cannot be "not used"')
         self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(NEIGHBOR, fields=fields(LOC_PORT_NUM=''))]}], 'Neighbor')
 
-    def test_import_full_mapping(self):
-        # an older file with the whole default mapping imports into the same prototype as a file with none; the export writes no `fields`
-        full = ['topology_prototypes:', '  - sections:', '      - section: PORT', '        fields:'] + \
-               sum([['          - name: \'%s\'' % m, '            value: \'%s\'' % m] for m in ('{#IFINDEX}', '{#IFNAME}', '{#IFSPEED}')], []) + \
-               ['      - section: DEVICE']
-        self.import_(self.old_file('full', full))
-        t = self.templateid('full')
-        got = self.protos(hostids=[t])[0]
-        self.assertEqual(mapping(got), [('1', '0', '', '', '', []), ('5', '0', '', '', '', [])])
-        src = self.api.call('configuration.export', {'format': 'yaml', 'options': {'templates': [t]}})
-        self.assertIn('section: PORT', src)
-        self.assertNotIn('fields:', src[src.index('topology_prototypes'):])
-
     def test_same_rows_hash(self):
         # a prototype with the whole default mapping stored (a database before the patch) and one with none take the same rows
         rows = [{'{#SECTION}': 'port', '{#IFINDEX}': '3', '{#IFNAME}': 'e3', '{#IFSPEED}': '1000'}]
@@ -484,16 +494,29 @@ class TestServerMapping(Base):
         self.assertNotEqual(hashes[0], '')
         self.assertEqual(hashes[0], hashes[1])
 
+    def drop_topology_of(self, chassis):
+        """The run of the rule made a Device of this chassis in the stored topology: the test takes it out (the stand stays as it was)."""
+        ids = [x for x in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs, '$.chassis_id')) = '%s'" % chassis).split() if x]
+        if not ids:
+            return
+        i = ','.join(ids)
+        sql('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (select id from topo_nodes where device_id in (%s))' % (i, i))
+        sql('delete from topo_identity_keys where device_id in (%s)' % i)
+        sql("delete from topo_nodes where type = 'port' and device_id in (%s)" % i)
+        sql('delete from topo_nodes where id in (%s)' % i)
+
     def test_not_used(self):
+        self.addCleanup(self.drop_topology_of, 'aa:bb:cc:dd:ee:01')
         h = self.host('unused')
         r = self.rule(h, 'u.rule')
-        self.create(r, section(NEIGHBOR, source=1, fields=fields(REM_SYSNAME='', REM_PORT='')))
-        rows = [{'{#IFINDEX}': '4', '{#REM_CHASSIS}': 'aa:bb:cc:dd:ee:01', '{#REM_SYSNAME}': 'sw-nope', '{#REM_PORT}': 'p9'}]
+        self.create(r, section(NEIGHBOR, source=1, fields=fields(REM_PORT='', REM_PORT_DESC='')))
+        rows = [{'{#IFINDEX}': '4', '{#REM_CHASSIS}': 'aa:bb:cc:dd:ee:01', '{#REM_SYSNAME}': 'sw-keep', '{#REM_PORT}': 'p9', '{#REM_PORT_DESC}': 'pdesc9'}]
         snap = self.send_until(PREFIX + 'unused', 'u.rule', rows, lambda: self.snapshot(r))
         text = json.dumps(snap)
         self.assertIn('aa:bb:cc:dd:ee:01', text)
-        self.assertNotIn('sw-nope', text)
+        self.assertIn('sw-keep', text)
         self.assertNotIn('p9', text)
+        self.assertNotIn('pdesc9', text)
 
 
 if __name__ == '__main__':

@@ -45,6 +45,9 @@ def cleanup():
     for g in api.call('usergroup.get', {'output': ['usrgrpid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('usergroup.delete', [g['usrgrpid']])
     for h in api.call('host.get', {'output': ['hostid'], 'search': {'host': PREFIX}, 'startSearch': True}):
+        # the discovered items that the check makes by hand (the parent is not a rule): the API does not delete them
+        sqlx("delete from item_discovery where itemid in (select itemid from items where hostid = %s and flags = 4)" % h['hostid'])
+        sqlx("delete from items where hostid = %s and flags = 4" % h['hostid'])
         api.try_call('host.delete', [h['hostid']])
     for g in api.call('hostgroup.get', {'output': ['groupid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('hostgroup.delete', [g['groupid']])
@@ -166,7 +169,7 @@ try:
     other, other_ports = new_device('lab232-o', ports=('q1',))
     sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"manual\"}', %d)" % (p2, other_ports['q1'], int(time.time())))
     r = call(U['a'], 'topologyport.update', [{'portid': p2, 'name': 'p2y'}])
-    check((not r[0]) and 'Unlink the port first' in r[1], 'a rename of a Port with a link is refused with "Unlink the port first"', r)
+    check((not r[0]) and 'unlink the port first' in r[1], 'a rename of a Port with a link is refused with "unlink the port first"', r)
 
     print('=== the parameters, a batch, a discovered Port ===')
     for text, rows in (('no portid', [{'binding': None}]), ('an unknown parameter', [{'portid': p1, 'sysname': 'x'}]), ('no field to change', [{'portid': p1}]), ('an empty array', []),
@@ -178,7 +181,7 @@ try:
     discovered = sql("select id from topo_nodes where type = 'port' and json_extract(attrs, '$.source') is null and json_extract(attrs, '$.pseudo') = false and device_id in (select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs, '$.sysname')) like 'SW1%') limit 1")
     if discovered:
         r = call(None, 'topologyport.update', [{'portid': discovered[0][0], 'name': 'x'}])
-        check((not r[0]) and 'manual' in r[1].lower(), 'a discovered Port: name is refused (a manual Port only)', r)
+        check((not r[0]) and 'discovered port is not changed' in r[1], 'a discovered Port: name is refused (a manual Port only)', r)
 
     print('=== the same result as the code of the page ===')
     r1 = call(U['a'], 'topologyport.update', [{'portid': p1, 'binding': {'if_index': 4}}])

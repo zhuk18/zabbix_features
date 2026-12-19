@@ -122,7 +122,7 @@ def port_id_of(conn, device_key, name):
     device = device_id_of(conn, device_key)
     if device is None:
         raise RuntimeError('no Device with the key %s' % device_key)
-    return one(conn, "SELECT id FROM topo_nodes WHERE type = 'port' AND device_id = %s AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.name')) = %s", (device, name))
+    return one(conn, "SELECT id FROM topo_nodes WHERE type = 'port' AND device_id = %s AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.name')) = %s", (device, name))  # json-ok: a Port name of the fixture, compared as text
 
 
 def resolve(value, conn, hostids):
