@@ -364,10 +364,12 @@ class CTopologyRulePrototype extends CApiService {
 	/**
 	 * Source and fields of each section: the field names are the contract macros of the section; the source belongs to Neighbors only.
 	 */
-	private static function checkContent(array $sections, string $path): void {
-		foreach (array_values($sections) as $s => $section) {
-			$section_path = $path.'/sections/'.($s + 1);
+	private static function checkContent(array &$sections, string $path): void {
+		foreach ($sections as $s => &$section) {
+			$section_path = $path.'/sections/'.((int) $s + 1);
 			$allowed = self::getContractFields((int) $section['section']);
+
+			$never_empty = CTopologySection::getFieldsNeverEmpty((int) $section['section']);
 
 			foreach (array_values($section['fields']) as $i => $field) {
 				if (!in_array($field['name'], $allowed, true)) {
@@ -375,7 +377,19 @@ class CTopologyRulePrototype extends CApiService {
 						_s('field "%1$s" is not a contract macro of this section', $field['name'])
 					));
 				}
+
+				// D132: '' is "not used"; the identity of a row needs these fields
+				if ($field['value'] === '' && in_array($field['name'], $never_empty, true)) {
+					self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', $section_path.'/fields/'.($i + 1).'/value',
+						_s('field "%1$s" of the section %2$s cannot be "not used"', $field['name'], CTopologySection::getLabel((int) $section['section']))
+					));
+				}
 			}
+
+			// D132: a field equal to its default macro is not stored
+			$section['fields'] = array_values(array_filter($section['fields'],
+				static fn(array $f): bool => $f['value'] !== CTopologySection::getDefaultMacro((int) $section['section'], $f['name'])
+			));
 
 			if ($section['section'] != ZBX_TOPOLOGY_SECTION_NEIGHBOR) {
 				if ($section['source'] != self::SOURCE_MACRO || $section['source_macro'] !== '') {
@@ -390,6 +404,7 @@ class CTopologyRulePrototype extends CApiService {
 				));
 			}
 		}
+		unset($section);
 	}
 
 	/**

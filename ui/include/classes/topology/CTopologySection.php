@@ -182,6 +182,32 @@ class CTopologySection {
 		];
 	}
 
+	/**
+	 * The default mapping of a field of a section (D132, LLD 2.40 §2.2): the field takes the contract macro of its own name; the server reads the table the same way (lld_topology.c), one check
+	 * in test_contract_tables.php. A prototype stores a field only when its text differs from this macro, or is '' (not used).
+	 */
+	public static function getDefaultMacro(int $kind, string $field): ?string {
+		return in_array($field, self::mappableFields($kind), true) ? $field : null;
+	}
+
+	/**
+	 * The macros of a section that a prototype can map: required, one of, optional.
+	 */
+	public static function mappableFields(int $kind): array {
+		$contract = self::getContract($kind);
+
+		return $contract === null ? [] : array_values(array_unique(array_merge($contract['required'], $contract['optional'], ...$contract['one_of'])));
+	}
+
+	/**
+	 * The fields that may not be "not used": the required macros (Port {#IFINDEX}) and every field of a "one of" group.
+	 */
+	public static function getFieldsNeverEmpty(int $kind): array {
+		$contract = self::getContract($kind);
+
+		return $contract === null ? [] : array_values(array_unique(array_merge($contract['required'], ...$contract['one_of'])));
+	}
+
 	/** The name of a source of the step in the text "The walk has no <source> MIB" (FR-C V-26, 2.167): LLDP and CDP as they are written, the others as the step names them. */
 	public static function sourceLabel(string $source): string {
 		return in_array($source, ['lldp', 'cdp', 'fdb', 'lag'], true) ? strtoupper($source) : $source;
