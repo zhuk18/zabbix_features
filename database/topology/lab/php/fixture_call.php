@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * fixture_call.php — task 231 part 1: the "api" step of a C fixture that calls the code of a controller of the page (fixtures_c/README.md section 2). The controllers `topology.ports.bind` and `.unbind` call
+ * CTopologyPrototype::bindPort() and unbindPort() (a session is not needed for the code, only for the controller); this does the same call on the lab database `zabbix`, with the lab stub of the API facade.
+ * When task 232 builds `topologyport.update`, a fixture calls that method (a "method" step) and this file is not used for the bind.
+ *
+ *   php fixture_call.php '{"call": "topology.ports.bind", "params": {"id": "123", "if_index": 3}}'      (or "name": "ether3")
+ *   php fixture_call.php '{"call": "topology.ports.unbind", "params": {"id": "123"}}'
+ * Prints one JSON line: {"ok": true, ...result} or {"ok": false, "error": "text"}.
+ */
+
+require_once __DIR__.'/bootstrap.php';
+
+$input = json_decode((string) ($argv[1] ?? ''), true);
+$params = $input['params'] ?? [];
+
+try {
+	switch ($input['call'] ?? '') {
+		case 'topology.ports.bind':
+			$result = CTopologyPrototype::bindPort((string) $params['id'], array_key_exists('if_index', $params) ? (int) $params['if_index'] : null, '1',
+				array_key_exists('name', $params) ? (string) $params['name'] : null);
+			break;
+
+		case 'topology.ports.unbind':
+			$result = CTopologyPrototype::unbindPort((string) $params['id'], '1');
+			break;
+
+		default:
+			throw new Exception('no such call: '.($input['call'] ?? ''));
+	}
+
+	echo json_encode(['ok' => true] + $result), "\n";
+}
+catch (Throwable $e) {
+	echo json_encode(['ok' => false, 'error' => $e->getMessage()]), "\n";
+	exit(1);
+}

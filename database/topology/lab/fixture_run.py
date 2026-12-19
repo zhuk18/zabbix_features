@@ -100,6 +100,139 @@ def rule_sections(fx, name):
     return [bench.RULES[name][1]] if name in bench.RULES else fx['sections'][name]
 
 
+SENDER = os.path.join(HERE, '..', '..', '..', 'bin', 'zabbix_sender')
+
+
+def one(conn, sql, args=()):
+    cur = conn.cursor()
+    cur.execute(sql, args)
+    row = cur.fetchone()
+    cur.fetchall()
+    return None if row is None else row[0]
+
+
+def device_id_of(conn, key):
+    """The Device with an identity key (`chassis:mac:..`, `ip:..`, a host Device: `host:<name>`)."""
+    if key.startswith('host:'):
+        return one(conn, 'SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON d.represented_by_node_id = h.id JOIN hosts z ON z.hostid = h.host_ref WHERE z.host = %s', (key[5:],))
+    return one(conn, 'SELECT device_id FROM topo_identity_keys WHERE `key` = %s ORDER BY replaced LIMIT 1', (key,))
+
+
+def port_id_of(conn, device_key, name):
+    device = device_id_of(conn, device_key)
+    if device is None:
+        raise RuntimeError('no Device with the key %s' % device_key)
+    return one(conn, "SELECT id FROM topo_nodes WHERE type = 'port' AND device_id = %s AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.name')) = %s", (device, name))
+
+
+def resolve(value, conn, hostids):
+    """The references of an "api" step: {"$host": name} the hostid, {"$device": key} the id of a Device by an identity key (or `host:<name>`), {"$port": [key, name]} the id of its Port by name."""
+    if isinstance(value, dict):
+        if set(value) == {'$host'}:
+            return str(hostids[value['$host']])
+        if set(value) == {'$device'}:
+            found = device_id_of(conn, value['$device'])
+            if found is None:
+                raise RuntimeError('no Device with the key %s' % value['$device'])
+            return str(found)
+        if set(value) == {'$port'}:
+            found = port_id_of(conn, *value['$port'])
+            if found is None:
+                raise RuntimeError('no Port %s on the Device %s' % (value['$port'][1], value['$port'][0]))
+            return str(found)
+        return {k: resolve(v, conn, hostids) for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve(v, conn, hostids) for v in value]
+    return value
+
+
+def make_interfaces(api, conn, hostids, spec):
+    """{"R102": [{"index": 3, "name": "ether3"}, {"name": "eth9"}]}: discovered items of interfaces on the host, as an SNMP template and an agent template make them (the keys that the page reads for a bind:
+    `net.if.in[ifHCInOctets.<index>]` with the tag `interface`, and `net.if.in["<name>"]` for an interface without an index). A rule and an item prototype are made on the host and the LLD data is sent with
+    zabbix_sender; the call returns when the items exist."""
+    import subprocess
+    for host, interfaces in spec.items():
+        for kind, key, rows, proto_key in (
+                ('index', 'fixture.if.index', [{'{#SNMPINDEX}': str(i['index']), '{#IFNAME}': i.get('name', str(i['index']))} for i in interfaces if 'index' in i], 'net.if.in[ifHCInOctets.{#SNMPINDEX}]'),
+                ('name', 'fixture.if.name', [{'{#IFNAME}': i['name']} for i in interfaces if 'index' not in i], 'net.if.in["{#IFNAME}"]')):
+            if not rows:
+                continue
+            rule = api.call('discoveryrule.get', {'hostids': [hostids[host]], 'filter': {'key_': key}, 'output': ['itemid']})
+            if rule:
+                rule = rule[0]['itemid']
+            else:
+                rule = api.call('discoveryrule.create', {'hostid': str(hostids[host]), 'name': 'Fixture interfaces ' + kind, 'key_': key, 'type': 2})['itemids'][0]
+                api.call('itemprototype.create', {'hostid': str(hostids[host]), 'ruleid': rule, 'name': 'Interface {#IFNAME}: bits received', 'key_': proto_key, 'type': 2, 'value_type': 3,
+                                                  'tags': [{'tag': 'interface', 'value': '{#IFNAME}'}]})
+            want = len(rows)
+            deadline = time.time() + 180
+            while True:
+                subprocess.run([SENDER, '-z', '127.0.0.1', '-s', host, '-k', key, '-o', json.dumps({'data': rows})], capture_output=True)
+                time.sleep(5)
+                have = len(api.call('item.get', {'hostids': [hostids[host]], 'search': {'key_': 'net.if.in['}, 'output': ['itemid'], 'filter': {'flags': 4}}))
+                if have >= want:
+                    break
+                if time.time() > deadline:
+                    raise RuntimeError('LLD did not make the interface items of %s in 180 s' % host)
+
+
+def call_controller(step):
+    import subprocess
+    out = subprocess.run(['php', os.path.join(HERE, 'php', 'fixture_call.php'), json.dumps(step)], capture_output=True, text=True)
+    try:
+        return json.loads(out.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {'ok': False, 'error': 'no answer: ' + (out.stdout + out.stderr)[-300:]}
+
+
+def api_steps(step, conn, api, hostids, label):
+    """The "api" list of a step, after its load and before its runs. Entries: {"method": M, "params": P} (the API by token); {"call": "topology.ports.bind", "params": {...}} (the code of the controller, php/fixture_call.php);
+    {"interfaces": {host: [...]}}. "expect_error": text: the call must be refused with a message that has the text; else it must succeed. References in params: see resolve()."""
+    problems = []
+    for entry in step.get('api', []):
+        if 'interfaces' in entry:
+            make_interfaces(api, conn, hostids, entry['interfaces'])
+            continue
+        params = resolve(entry.get('params', {}), conn, hostids)
+        error = None
+        if 'method' in entry:
+            try:
+                api.call(entry['method'], params)
+            except Exception as e:      # noqa: BLE001 (the message is what the fixture compares)
+                error = str(e)
+        else:
+            answer = call_controller({'call': entry['call'], 'params': params})
+            error = None if answer.get('ok') else answer.get('error', '')
+        want = entry.get('expect_error')
+        if want is None and error is not None:
+            problems.append('%s: %s was refused: %s' % (label, entry.get('method') or entry.get('call'), error))
+        elif want is not None and (error is None or want not in error):
+            problems.append('%s: %s: expected a refusal with "%s", got %s' % (label, entry.get('method') or entry.get('call'), want, 'success' if error is None else error))
+    return problems
+
+
+def port_attrs_problems(conn, expect, label):
+    """expect.ports: [{"device": key, "port": name, "has": {attr: value}, "lacks": [attr], "absent": true}]: the attributes of a stored Port (absent: the Port is not there)."""
+    problems = []
+    for want in expect:
+        found = port_id_of(conn, want['device'], want['port'])
+        if want.get('absent'):
+            if found is not None:
+                problems.append('%s: the Port %s of %s is there, expected none' % (label, want['port'], want['device']))
+            continue
+        if found is None:
+            problems.append('%s: no Port %s on %s' % (label, want['port'], want['device']))
+            continue
+        attrs = json.loads(one(conn, 'SELECT attrs FROM topo_nodes WHERE id = %s', (found,)))
+        for k, v in want.get('has', {}).items():
+            if attrs.get(k) != v:
+                problems.append('%s: Port %s of %s: %s = %r, expected %r' % (label, want['port'], want['device'], k, attrs.get(k), v))
+        for k in want.get('lacks', []):
+            if k in attrs:
+                problems.append('%s: Port %s of %s has %s = %r, expected none' % (label, want['port'], want['device'], k, attrs[k]))
+    return problems
+
+
 def dotted(value, path):
     for part in path.split('.'):
         value = value.get(part) if isinstance(value, dict) else None
@@ -114,6 +247,7 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             host, name = rule.split('/')
             load_rule(conn, itemids[(host, name)], hostids[host], rule_sections(fx, name)[0], load, now)
         first_summary, after_first = None, None
+        problems += api_steps(step, conn, api, hostids, '%s %s step %d' % (fx['name'], case['name'], n))
         for k in range(step.get('runs', 1)):
             ingest = runner.run_ingest(settings)
             if k == 0:
@@ -136,6 +270,7 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             got = dotted(first_summary, path_)
             if got != want:
                 problems.append('%s: summary %s = %r, expected %r' % (label, path_, got, want))
+        problems += port_attrs_problems(conn, expect.get('ports', []), label)
         if expect.get('observations_stable') and observation_state(conn) != after_first:
             problems.append('%s: the observation rows changed between the runs of the step (ids, references, first_seen)' % label)
         keep = expect.get('observations_keep_ids_of_step')

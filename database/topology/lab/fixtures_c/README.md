@@ -106,6 +106,21 @@ ROW = {"raw_key": "r1", "name": "", "if_index": 1, "row_json": {...the row as th
 - The runner is `fixture_run.py <fixture> [--case NAME] [--write] [--expected-dir DIR]`. It resets the topology tables of the lab (`labsim` reset of the `zabbix` database: restore R1 afterwards), makes the hosts with
   the bench machinery (tag `lab.stand=bench`), runs the cases, deletes the hosts. `--write` writes the expected files from the C run (a commit of its own, naming the task and the reason).
 
+### The "api" step (task 231 part 1)
+
+A step may have `"api": [...]`: calls that run **after the `load` of the step and before its `runs`**, in the order given. An entry is one of:
+
+```
+{"method": "topologydevice.update", "params": {"deviceid": {"$device": "chassis:mac:c0:00:00:00:00:03"}, "hostid": {"$host": "R102"}}}     an API method, called by token (ZBX_TOKEN)
+{"call": "topology.ports.bind", "params": {"id": {"$port": ["chassis:mac:c0:..:03", "p1"]}, "if_index": 3}}                                 the code of a controller of the page (php/fixture_call.php): topology.ports.bind (if_index or name), topology.ports.unbind
+{"interfaces": {"R102": [{"index": 3, "name": "ether3"}, {"name": "eth9"}]}}                                                              discovered interface items on a host (an item prototype and LLD data of zabbix_sender; waits until they exist)
+```
+
+`"expect_error": "text"` on a method or call: it must be refused, with a message that has the text; without it the call must succeed. References in `params`: `{"$host": name}` the hostid of a host of the fixture,
+`{"$device": key}` the id of the Device with an identity key (`chassis:mac:..`, `ip:..`, or `host:<name>` for the Device that a host represents), `{"$port": [key, name]}` the id of its Port with that name.
+The step's `expect` also has `"ports": [{"device": key, "port": name, "has": {attr: value}, "lacks": [attr], "absent": true}]`: the stored attributes of a Port after the runs of the step (`absent`: the Port is gone).
+When task 232 builds `topologyport.update`, a bind is a `"method"` entry and the `"call"` entries are not used for it.
+
 ## 3. What is not in the format yet (for the next ports)
 
 - `decisions` is reserved: the example has none. A decision is a row of `topo_decision` (kind, the key of the Devices, the user); `test_decisions.php` (96 checks) and `test_accept_discovery.php` need it, with the manual links
