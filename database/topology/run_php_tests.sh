@@ -318,6 +318,13 @@ else
 	record lab/php/pseudo_bind_check.php $([ $rc = 0 ] && echo PASS || echo FAIL) $(( $(date +%s) - s )) /tmp/topo_t_pseudo_bind.log
 fi
 
+# task 232 (D131 item 4, D133 item 4): topologyport.update (Bind to interface, name, description) and topologydevice.allowhost by token, as each kind of user; own data, removed at the end
+if [ -n "${ZBX_TOKEN:-}" ]; then
+	exec_test "lab/api_stage4e_check.py (API topologyport.update: Bind to interface, rights, audit, the page's result; topologydevice.allowhost)" /tmp/topo_t_api_stage4e.log python3 "$here/lab/api_stage4e_check.py"
+else
+	skip lab/api_stage4e_check.py "ZBX_TOKEN is not set"
+fi
+
 # ---- 5a. the expected results of the C run (task 215, D109): the stored topology of R1 now (the end of `labsim run R1 --reset`, step 4) against lab/expected/R1/step4.json; a difference is printed by natural key.
 # The other scenarios stand up their own stands and leave R1 down: EXPECTED_STANDS=1 adds R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2); restore R1 after it (`labsim run R1 --reset`). The
 # vendor corpus is `lab/expected_check.py corpus --run` (about 50 minutes; replaces the C1 baseline compare of C1-core / full C1 for the topology of every walk).
