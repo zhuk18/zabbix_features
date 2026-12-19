@@ -1296,7 +1296,12 @@ class CConfigurationImport {
 					'source_macro' => $section['source_macro'],
 					'name_template' => $section['name_template'],
 					'key_template' => $section['key_template'],
-					'fields' => array_values($section['fields'])
+					// D132: an entry equal to the default macro of its section and field is dropped (an older file with the whole mapping)
+					'fields' => array_values(array_filter($section['fields'] ?? [], static fn(array $f): bool =>
+						($f['value'] ?? '') !== CTopologySection::getDefaultMacro(
+							is_numeric($section['section']) ? (int) $section['section'] : $sections[$section['section']], $f['name']
+						)
+					))
 				], array_values($list))
 			];
 

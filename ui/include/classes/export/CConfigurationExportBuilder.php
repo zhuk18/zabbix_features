@@ -1036,14 +1036,18 @@ class CConfigurationExportBuilder {
 				$fields = $section['fields'];
 				CArrayHelper::sort($fields, ['name']);
 
+				// D132: `fields` only where the mapping differs from the default of the section
+				$fields = array_values(array_filter($fields, static fn(array $f): bool =>
+					$f['value'] !== CTopologySection::getDefaultMacro((int) $section['section'], $f['name'])
+				));
+
 				$sections[] = [
 					'section' => $section['section'],
 					'source' => $section['source'],
 					'source_macro' => $section['source_macro'],
 					'name_template' => $section['name_template'],
-					'key_template' => $section['key_template'],
-					'fields' => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields)
-				];
+					'key_template' => $section['key_template']
+				] + ($fields ? ['fields' => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields)] : []);
 			}
 
 			// a prototype of a template has a UUID, one of a host has none

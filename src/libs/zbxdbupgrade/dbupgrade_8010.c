@@ -613,6 +613,15 @@ static int	DBpatch_8010040(void)
 	return DBadd_field("topology_prototype", &field);
 }
 
+/* task 228 (D132): a field mapping is stored only where it differs from the default macro of its section; the default macro of a field is its own name, and '' (an old "not mapped") meant the default */
+static int	DBpatch_8010041(void)
+{
+	if (ZBX_DB_OK > zbx_db_execute("delete from topology_prototype_field where value=name or value=''"))
+		return FAIL;
+
+	return SUCCEED;
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -660,6 +669,7 @@ DBPATCH_ADD(8010037, 0, 1)
 DBPATCH_ADD(8010038, 0, 1)
 DBPATCH_ADD(8010039, 0, 1)
 DBPATCH_ADD(8010040, 0, 1)
+DBPATCH_ADD(8010041, 0, 1)
 
 DBPATCH_END()
 
