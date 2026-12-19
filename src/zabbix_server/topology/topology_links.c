@@ -1835,6 +1835,39 @@ static int	tl_resolve_legacy(tl_resolve_t *ctx)
 	return 1;
 }
 
+/* D134 task 233 part 4 (model 2.184 section 8.5, first bullet, "manual links included"): the active link `l` on `port` is "one of the neighbors" when its far Device is the Device of a row on the */
+/* port, at any precision of that row (the token of the far Port, or "d<far Device>") */
+static int	tl_link_is_one_of_rows(tl_t *t, const tl_link_t *l, zbx_uint64_t port, tl_pinfo_t *pi)
+{
+	char		*token;
+	zbx_uint64_t	far_device;
+	int		ret = 0;
+
+	if (NULL == pi)
+		return 0;
+	if (0 != l->device_level)
+	{
+		if (l->a != port)
+			return 0;
+		token = zbx_dsprintf(NULL, "d" ZBX_FS_UI64, l->b);
+		ret = tl_str_in(&pi->groups, token);
+		zbx_free(token);
+		return ret;
+	}
+	token = zbx_dsprintf(NULL, ZBX_FS_UI64, l->a == port ? l->b : l->a);
+	ret = tl_str_in(&pi->groups, token);
+	zbx_free(token);
+	if (0 != ret)
+		return 1;
+	if (0 == (far_device = tl_far_device_from(t, l, port)))
+		return 0;
+	token = zbx_dsprintf(NULL, "d" ZBX_FS_UI64, far_device);
+	ret = tl_str_in(&pi->groups, token);
+	zbx_free(token);
+
+	return ret;
+}
+
 /* 4. classify every candidate */
 static int	tl_resolve_candidates(tl_resolve_t *ctx)
 {
@@ -1866,6 +1899,16 @@ static int	tl_resolve_candidates(tl_resolve_t *ctx)
 		as_a = port;
 		as_b = 0 != c->device_level ? 0 : c->remote_port_id;
 
+		/* several neighbors or claims on one port (computed first: a manual link that is one of the neighbors does not shadow them, D134) */
+		if (NULL != (pe = pmap_get(&ctx->t.pinfos, port)))
+		{
+			pi = (tl_pinfo_t *)pe->p;
+			for (int k = 0; k < pi->rules.values_num; k++)
+				several = several || 2 <= ((tl_rt_t *)pi->rules.values[k])->tokens.values_num;
+		}
+		else
+			pi = NULL;
+
 		/* manual wins */
 		for (int k = 0; k < c->n_occ; k++)
 		{
@@ -1876,7 +1919,8 @@ static int	tl_resolve_candidates(tl_resolve_t *ctx)
 				tl_link_t	*l = tl_link_get(&ctx->t, bp->values[q]);
 
 				if (NULL != l && 0 != l->manual && 0 != strcmp(l->key, c->ekey) &&
-						0 == tl_refinable(&ctx->t, as_dev, as_a, as_b, l))
+						0 == tl_refinable(&ctx->t, as_dev, as_a, as_b, l) &&
+						!(0 != several && c->occ[k] == port && 0 != tl_link_is_one_of_rows(&ctx->t, l, port, pi)))
 				{
 					if (0 == have_manual || l->id < manual_min)
 						manual_min = l->id;
@@ -1890,15 +1934,6 @@ static int	tl_resolve_candidates(tl_resolve_t *ctx)
 			continue;
 		}
 
-		/* several neighbors or claims on one port */
-		if (NULL != (pe = pmap_get(&ctx->t.pinfos, port)))
-		{
-			pi = (tl_pinfo_t *)pe->p;
-			for (int k = 0; k < pi->rules.values_num; k++)
-				several = several || 2 <= ((tl_rt_t *)pi->rules.values[k])->tokens.values_num;
-		}
-		else
-			pi = NULL;
 		if (0 != several)
 		{
 			tl_link_t		*holder = NULL;
@@ -1924,14 +1959,14 @@ static int	tl_resolve_candidates(tl_resolve_t *ctx)
 				}
 				else
 					token = zbx_dsprintf(NULL, ZBX_FS_UI64, l->a == port ? l->b : l->a);
-				if (NULL != token && 0 != tl_is_active_discovered(l) && NULL != pi &&
+				if (NULL != token && (0 != tl_is_active_discovered(l) || 0 != l->manual) && NULL != pi &&
 						0 != tl_str_in(&pi->groups, token) && NULL == holder)
 					holder = l;
 				zbx_free(token);
 
 				/* D131 item 6 (model 2.183 §8.5, first bullet): the active link is "one of the neighbors" when its far Device is the Device of a row, at any precision of that row: */
 				/* a port-level link, and a row that names that Device only (token "d<Device>") */
-				if (NULL == holder && 0 == l->device_level && 0 != tl_is_active_discovered(l) && NULL != pi)
+				if (NULL == holder && 0 == l->device_level && (0 != tl_is_active_discovered(l) || 0 != l->manual) && NULL != pi)
 				{
 					zbx_uint64_t	far_device = tl_far_device_from(&ctx->t, l, port);
 
@@ -2043,7 +2078,7 @@ static int	tl_resolve_claims(tl_resolve_t *ctx)
 			{
 				tl_link_t	*l = tl_link_get(&ctx->t, bp->values[k]);
 
-				if (NULL != l && 0 == l->device_level && 0 != tl_is_active_discovered(l) &&
+				if (NULL != l && 0 == l->device_level && (0 != tl_is_active_discovered(l) || 0 != l->manual) &&
 						tl_far_device_from(&ctx->t, l, cl->a) == cl->dev)
 				{
 					target_link = l->id;

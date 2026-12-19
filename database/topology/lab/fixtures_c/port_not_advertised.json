@@ -604,6 +604,128 @@
      }
     }
    ]
+  },
+  {
+   "name": "manual_link_stays",
+   "note": "task 233 part 4 (model 8.5, any active link on P): a MANUAL physical_link R101:Gi0/1 to A:p1 (made by the page code after a discovered link of A on Gi0/2 that the manual link supersedes); then one snapshot on Gi0/1 shows A at device precision (no rem_port, no rem_port_desc) and a neighbor B without a port: the row of A is applied with the manual link, the row of B is ambiguous, no device_link",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:03",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "2",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "observations.applied": 1
+      }
+     }
+    },
+    {
+     "load": {
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:03"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_chassis": "c0:00:00:00:00:04"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "summary": {
+       "observations.applied": 1,
+       "observations.ambiguous": 1,
+       "observations.device_only": 0,
+       "links_device_level": 0
+      },
+      "observations_stable": true
+     },
+     "api": [
+      {
+       "call": "topology.ports.link",
+       "params": {
+        "id": {
+         "$port": [
+          "host:R101",
+          "Gi0/1"
+         ]
+        },
+        "dst_id": {
+         "$port": [
+          "chassis:mac:c0:00:00:00:00:03",
+          "p1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
   }
  ]
 }
