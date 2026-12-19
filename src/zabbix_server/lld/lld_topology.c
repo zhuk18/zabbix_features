@@ -366,6 +366,21 @@ static char	*lld_topology_name_default(int section, const zbx_lld_topo_field_t *
 	return name;
 }
 
+/* a field stored in the prototype as '' is not used (D132): rows never get it, no default and no fallback */
+static int	lld_topology_field_unused(const zbx_lld_topo_section_t *proto, const char *macro)
+{
+	if (NULL == proto)
+		return FAIL;
+
+	for (int i = 0; i < proto->macros.values_num; i++)
+	{
+		if (0 == strcmp(proto->macros.values[i], macro))
+			return '\0' == *proto->values.values[i] ? SUCCEED : FAIL;
+	}
+
+	return FAIL;
+}
+
 /* fetches macro value, an empty value counts as missing; returns allocated string or NULL */
 static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_topo_section_t *proto, const char *macro)
 {
@@ -417,20 +432,23 @@ static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contr
 {
 	char		*values[ZBX_LLD_TOPO_MAX_FIELDS] = {NULL};
 	zbx_uint64_t	numbers[ZBX_LLD_TOPO_MAX_FIELDS] = {0}, if_index = 0;
-	int		n, ret = SUCCEED, group_ok[3] = {0}, group_seen[3] = {0};
+	int		n, ret = SUCCEED, group_ok[3] = {0}, group_seen[3] = {0}, unused;
 	struct zbx_json	j;
 
 	for (n = 0; NULL != contract[n].macro; n++)
 	{
 		values[n] = lld_topology_macro_get(entry, proto, contract[n].macro);
 
-		if (NULL == values[n] && 0 == strcmp(contract[n].field, "if_index") &&
+		/* a field of the section without a stored row takes the macro of the contract table (above); '' is "not used" */
+		unused = lld_topology_field_unused(proto, contract[n].macro);
+
+		if (NULL == values[n] && FAIL == unused && 0 == strcmp(contract[n].field, "if_index") &&
 				ZBX_TOPOLOGY_SECTION_PORT == section)
 		{
 			values[n] = lld_topology_macro_get(entry, NULL, ZBX_LLD_TOPO_SNMPINDEX_MACRO);
 		}
 
-		if (NULL == values[n] && NULL != contract[n].deflt)
+		if (NULL == values[n] && FAIL == unused && NULL != contract[n].deflt)
 			values[n] = zbx_strdup(NULL, contract[n].deflt);
 
 		if (0 != contract[n].group)
@@ -1579,9 +1597,7 @@ static void	lld_topology_section_fields_load(zbx_uint64_t sectionid, zbx_lld_top
 	{
 		int	found = 0;
 
-		if ('\0' == *row[1])
-			continue;
-
+		/* '' is kept: the field is not used */
 		for (int i = 0; i < section->macros.values_num; i++)
 		{
 			if (0 == strcmp(section->macros.values[i], row[0]))
