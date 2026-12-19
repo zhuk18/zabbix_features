@@ -1,0 +1,22 @@
+{
+"counts": {
+"devices": 1,
+"edges": 0,
+"observations": 1,
+"ports": 2
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": \"a0:00:00:00:00:01\", \"mgmt_ip\": \"10.227.9.1\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}"
+],
+"edges": [],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"a0:00:00:00:00:01\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"Gi0/1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": \"D[chassis:mac:a0:00:00:00:00:01]\", \"edge\": null, \"item\": \"#\", \"local_port\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\", \"lower\": 0, \"outcome\": \"device_only\", \"precision\": \"port\", \"reason\": null, \"ref\": \"num:1\", \"remote\": \"chassis:mac:a0:00:00:00:00:01\"}"
+],
+"observations_by_outcome": {
+"device_only": 1
+},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/2\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];2;Gi0/2)\"}"
+]
+}
