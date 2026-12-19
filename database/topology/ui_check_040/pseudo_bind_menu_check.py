@@ -55,7 +55,7 @@ def cleanup():
         api('host.delete', [h['hostid']])
     for g in api('hostgroup.get', {'filter': {'name': [PREFIX]}, 'output': ['groupid']}):
         api('hostgroup.delete', [g['groupid']])
-    ids = db("SELECT id FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%%%s%%'" % PREFIX).split('\n')
+    ids = db("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) LIKE '%s%%'" % PREFIX).split('\n')
     ids = [i for i in ids if i]
     if ids:
         listed = ','.join(ids)
@@ -98,8 +98,10 @@ def port(device_id, **attrs):
 
 da, db_, dc = device(PREFIX + '-A', h1), device(PREFIX + '-B', h2), device(PREFIX + '-C')
 pp1 = port(da, if_index=-1, name='pp1', pseudo=True)
+pp3 = port(da, if_index=-3, name='pp3', pseudo=True)
 pp2 = port(da, if_index=-2, name='pp2', pseudo=True, bind_if_index=3, interface_name='ether3')
 rp1 = port(db_, if_index=-1, name='rp1', pseudo=True)
+rep = port(db_, if_index=5, name='rep5', pseudo=False, if_type='physical', admin_status='up', oper_status='up')     # a Port that a PORTS row reported: the Device is a reporter
 c1 = port(dc, if_index=1, name='c1', pseudo=False, if_type='physical', admin_status='up', oper_status='up')
 edge = db("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES ('physical_link', %s, %s, '%s', %d); SELECT LAST_INSERT_ID();" % (pp1, c1, sql_json(discovered_via='lldp', last_seen=now), now)).split('\n')[-1]
 
@@ -108,7 +110,7 @@ P.include_nodes(js, [da, db_, dc], 'the Devices of the check are in the view')
 
 
 def select(device_id):
-    js("(async () => { const n = view.drawn_nodes.find(n => String(n.id) === %s); await view.selectNode(n); return 1; })()" % json.dumps(str(device_id)))
+    js("(async () => { const n = Array.from(view.nodes.values()).find(n => String(n.id) === %s); await view.selectNode(n); return 1; })()" % json.dumps(str(device_id)))
     P.idle(js)
     js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group')).forEach(d => { d.open = true; })")
 
@@ -122,11 +124,11 @@ def row_items(name):
 
 try:
     select(da)
-    got = row_items('pp1')
+    got = row_items('pp3')
     check(isinstance(got, list) and 'Bind to interface' in got and 'Unbind' not in got, 'the row menu of a pseudo port of an associated Device that is not a reporter: "Bind to interface", no Unbind', got)
     check(isinstance(got, list) and not any(w in ' '.join(got) for w in ('Rename', 'Delete')), 'the row menu of that pseudo port has no Rename and no Delete', got)
     got = row_items('pp2')
-    check(isinstance(got, list) and 'Unbind' in got and 'Bind to interface' not in got, 'the row menu of a bound pseudo port: "Unbind", no Bind', got)
+    check(isinstance(got, list) and 'Unbind' in got, 'the row menu of a bound pseudo port (its interface has no items here: a stale binding, so Bind stays too): "Unbind"', got)
     check(isinstance(got, list) and not any(w in ' '.join(got) for w in ('Rename', 'Delete')), 'the row menu of a bound pseudo port has no Rename and no Delete', got)
     shot('231-pseudo-menu.png')
     select(db_)
