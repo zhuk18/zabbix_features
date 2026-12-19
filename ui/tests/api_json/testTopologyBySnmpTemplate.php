@@ -40,7 +40,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 
 	private const RULES = [
 		'topology.discovery' => [[ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE], 'topology.walk.core',
-			"device,ports,lldp,cdp\nempty,error,empty,empty\n20"
+			"device,ports,lldp,cdp,mndp\nempty,error,empty,empty,empty\n20"
 		]
 	];      // LLD spec 2.31 §5: no Learned MACs and no LAG rule in release 1, and no table of theirs in the walk
 
@@ -140,6 +140,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertContains('1.0.8802.1.1.2.1.3.6', $walked, 'lldpLocSysCapEnabled');
 		$this->assertContains('1.3.6.1.4.1.9.9.23.1.3.4', $walked, 'cdpGlobalDeviceId');
 		$this->assertContains('1.0.8802.1.1.2.1.3.1', $walked, 'lldpLocChassisIdSubtype');
+		$this->assertContains('1.3.6.1.4.1.14988.1.1.11.1.1', $walked, 'mtxrNeighborTable');
 
 		// release 1 (FR-B D-31): no bridge table (BRIDGE-MIB, Q-BRIDGE-MIB) and no 802.3ad aggregation table
 		foreach ($walked as $oid) {
