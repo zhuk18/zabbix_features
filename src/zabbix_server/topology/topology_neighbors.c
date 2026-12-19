@@ -1475,6 +1475,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		zbx_jv_set(incoming, "chassis_id", nb_jstr_or_null(chassis_id));
 		zbx_jv_set(incoming, "mgmt_ip", nb_empty(row, "rem_mgmt_ip") ? zbx_jv_null() :
 				zbx_jv_str(nb_s(row, "rem_mgmt_ip")));
+		zbx_jv_set(incoming, "mgmt_ip_scope", zbx_jv_str(segment));	/* 2.187: the scope of the reporter whose row gave the address */
 		zbx_jv_set(incoming, "chassis_key", nb_jstr_or_null(row_chassis_key));
 		zbx_jv_set(incoming, "chassis_raw", nb_jstr_or_null(chassis_id));
 		zbx_jv_set(incoming, "chassis_text", nb_jstr_or_null(chassis_text));

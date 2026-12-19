@@ -481,6 +481,13 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 				zbx_jv_del(value_source, key);
 		}
 
+		/* 2.187 (D138): the scope follows the address: whenever the incoming mgmt_ip is the stored value after the rules above (written, or the same value again),
+		   mgmt_ip_scope is the scope of the row's reporter. The reporter's Device has the scope of its host from its own rows (topology_self.c), a neighbor row does not move it. */
+		if (0 == has_reporter && NULL != member(incoming, "mgmt_ip_scope") && NULL != member(incoming, "mgmt_ip") &&
+				0 == member_is_empty_text(member(incoming, "mgmt_ip")) &&
+				0 != scalar_same(member(incoming, "mgmt_ip"), zbx_jv_get(attrs, "mgmt_ip")))
+			zbx_jv_set(attrs, "mgmt_ip_scope", zbx_jv_clone(member(incoming, "mgmt_ip_scope")));
+
 		if (0 != zbx_jv_len(value_source))
 			zbx_jv_set(attrs, "value_source", zbx_jv_clone(value_source));
 		else
@@ -524,6 +531,8 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 		zbx_jv_set(attrs, "chassis_id", NULL != v ? zbx_jv_clone(v) : zbx_jv_null());
 		v = member(incoming, "mgmt_ip");
 		zbx_jv_set(attrs, "mgmt_ip", NULL != v ? zbx_jv_clone(v) : zbx_jv_null());
+		if (NULL != (v = member(incoming, "mgmt_ip_scope")) && 0 == member_is_empty_text(member(incoming, "mgmt_ip")))
+			zbx_jv_set(attrs, "mgmt_ip_scope", zbx_jv_clone(v));	/* 2.187 */
 		v = member(incoming, "sysname");
 		zbx_jv_set(attrs, "sysname", NULL != v ? zbx_jv_clone(v) : zbx_jv_str(""));
 		v = member(incoming, "vendor");

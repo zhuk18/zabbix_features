@@ -984,6 +984,7 @@ int	zbx_topology_self_identity(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_to
 		incoming = zbx_jv_obj();
 		zbx_jv_set(incoming, "chassis_id", NULL != own->loc_chassis ? zbx_jv_str(own->loc_chassis) : zbx_jv_null());
 		zbx_jv_set(incoming, "mgmt_ip", NULL != own->mgmt_ip ? zbx_jv_str(own->mgmt_ip) : zbx_jv_null());
+		zbx_jv_set(incoming, "mgmt_ip_scope", zbx_jv_str(own->segment));	/* 2.187: the scope of its host */
 		zbx_jv_set(incoming, "chassis_key", NULL != look_chassis ? zbx_jv_str(look_chassis) : zbx_jv_null());
 		zbx_jv_set(incoming, "chassis_raw", NULL != own->loc_chassis ? zbx_jv_str(own->loc_chassis) : zbx_jv_null());
 		zbx_jv_set(incoming, "own_cdp_key", NULL != look_cdp ? zbx_jv_str(look_cdp) : zbx_jv_null());
@@ -1046,7 +1047,10 @@ int	zbx_topology_self_identity(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_to
 			goto existing_failed;
 
 		if (NULL != own->mgmt_ip)
+		{
 			zbx_jv_set(attrs, "mgmt_ip", zbx_jv_str(own->mgmt_ip));
+			zbx_jv_set(attrs, "mgmt_ip_scope", zbx_jv_str(own->segment));	/* 2.187 */
+		}
 		if (SUCCEED != zbx_topology_store_write_attrs(run, device_id, attrs, before, NULL))
 			goto existing_failed;
 
