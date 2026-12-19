@@ -131,6 +131,29 @@ def enabled_inputs(js):
     return js("Array.from(%s.querySelectorAll('input:not([type=hidden]), z-select')).filter(e => !e.disabled).map(e => e.getAttribute('name'))" % FORM)
 
 
+def open_mapping(js, section):
+    """D132: the field mapping of a section is folded; "Change" opens the table of all fields (nothing happens when it is open)."""
+    js("""(() => { const t = %s.querySelector('#topology-section-tab-%d'), row = t.querySelector('.js-mapping-row');
+        if (row !== null && row.offsetParent === null) { t.querySelector('.js-mapping-toggle').click(); } })()""" % (FORM, section))
+    time.sleep(0.2)
+
+
+def summary(js, section):
+    return js("%s.querySelector('#topology-section-tab-%d .js-mapping-summary').textContent.trim()" % (FORM, section))
+
+
+def table_shown(js, section):
+    return js("(() => { const r = %s.querySelector('#topology-section-tab-%d .js-mapping-row'); return r !== null && r.offsetParent !== null; })()" % (FORM, section))
+
+
+def set_input(js, section, macro, value):
+    js("""(() => { const i = %s.querySelector('[name="sections[%d][field][%s]"]'); i.value = %s; i.dispatchEvent(new Event('input', {bubbles: true})); })()""" % (FORM, section, macro, json.dumps(value)))
+
+
+def click_unused(js, section, macro):
+    js("%s.querySelector('[name=\"sections[%d][unused][%s]\"]').click()" % (FORM, section, macro))
+
+
 def tab_off(js, section):
     """The tab of a section that is off: the line "This section is off." is shown (or not), and which inputs of the tab are enabled."""
     return js("""(() => { const t = %s.querySelector('#topology-section-tab-%d');
@@ -234,6 +257,13 @@ def inherited(ruleid, cookie):
     got = js("(() => { const d = %s.querySelector('textarea[name=description]'); return d === null ? null : [d.value, d.readOnly]; })()" % FORM)
     check(got is not None and [got[0].replace('\r\n', '\n'), got[1]] == [DESCRIPTION, True], 'inherited: Description shows the text of the template prototype and is read only (D127)', got)
     shot(ws, js, 'inherited_form_description')
+    go(js, 'Ports')
+    check(summary(js, 1) == 'Field mapping: default macros of the section' and not table_shown(js, 1), 'inherited: the mapping is folded the same way', summary(js, 1))
+    click(js, '.overlay-dialogue #topology-section-tab-1 .js-mapping-toggle')
+    check(table_shown(js, 1) and js("Array.from(%s.querySelectorAll('#topology-section-tab-1 .js-mapping-input')).every(i => i.disabled)" % FORM)
+          and js("%s.querySelector('#topology-section-tab-1 .js-mapping-reset').offsetParent === null" % FORM), 'inherited: Change shows the table read only, no Reset', table_shown(js, 1))
+    shot(ws, js, 'inherited_form_mapping')
+    go(js, 'Topology prototype')
     check(all(len(tab_off(js, n)['line']) == 0 or tab_off(js, n)['enabled'] == 0 for n in (1, 2, 5)), 'inherited: no input of a section tab can be changed')
     click(js, '.overlay-dialogue [name=discover]')
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Update of the inherited prototype')
@@ -301,10 +331,12 @@ def run(name, context, ruleid, cookie):
 
     for section, title, key in BLOCKS:
         go(js, title)
+        open_mapping(js, section)
         got = required(js)
         check(got == marks(section, *MARKS[key]), '%s, %s: the macros the row contract requires are marked (label asterisk, aria-required), with the hint of each group' % (name, title), got)
         labels = [label for label in shown(js) if label]      # the row of a hint has an empty label
-        want = MARKS[key][0] + OTHER[key] + TAIL
+        open_mapping(js, section)
+        want = [x for x in OTHER[key] if x in ('Source', 'Source macro')] + TAIL + MARKS[key][0] + [x for x in OTHER[key] if x not in ('Source', 'Source macro')]
         check(labels == want, '%s, %s: the tab has the required macros first, the rest below in its order' % (name, title), labels)
         check(tab_off(js, section) == {'line': [], 'enabled': tab_off(js, section)['all'], 'all': tab_off(js, section)['all']}, '%s, %s: the section is on: no "This section is off.", the inputs can be changed' % (name, title), tab_off(js, section))
         shot(ws, js, '%s_form_create_tab_%s' % (name, key))
@@ -319,7 +351,8 @@ def run(name, context, ruleid, cookie):
     go(js, 'Ports')
     got = tab_off(js, 1)
     check(got['line'] == ['This section is off.'] and got['enabled'] == 0 and got['all'] > 0, '%s: the tab of Ports that is off stays, its inputs are read only, it says "This section is off."' % name, got)
-    check([label for label in shown(js) if label] == MARKS['port'][0] + OTHER['port'] + TAIL, '%s: the fields of the tab that is off are still shown' % name, shown(js))
+    open_mapping(js, 1)
+    check([label for label in shown(js) if label] == TAIL + MARKS['port'][0] + OTHER['port'], '%s: the fields of the tab that is off are still shown' % name, shown(js))
     shot(ws, js, name + '_form_create_tab_ports_off')
     other = [tab_off(js, 5), tab_off(js, 2)]
     check(all(o['line'] == [] and o['enabled'] == o['all'] for o in other), '%s: the other two tabs stay on' % name, other)
@@ -378,6 +411,7 @@ def run(name, context, ruleid, cookie):
     shot(ws, js, name + '_form_edit_description')
     js("%s.querySelector('textarea[name=description]').value = %s" % (FORM, json.dumps(DESCRIPTION + ' (changed)')))
     go(js, 'Ports')
+    open_mapping(js, 1)
     got = required(js)
     check(got == marks(1, *MARKS['port']), '%s: the edit form marks the macro of Port' % name, got)
     shot(ws, js, name + '_form_edit')
@@ -401,6 +435,44 @@ def run(name, context, ruleid, cookie):
     click(js, 'form[name=topology_prototype] tbody a')
     wait(js, FORM, 'the window of the three sections')
     shot(ws, js, name + '_form_three_sections')
+    # task 228 (D132): the field mapping is folded; Change opens the table; marks, Not used, Reset to defaults
+    go(js, 'Ports')
+    check(summary(js, 1) == 'Field mapping: 1 field changed' and table_shown(js, 1), '%s: a section with a difference opens its table at once, the line counts it' % name, [summary(js, 1), table_shown(js, 1)])
+    go(js, 'Device')
+    check(summary(js, 5) == 'Field mapping: default macros of the section' and not table_shown(js, 5), '%s: a section without a difference is folded: "default macros of the section"' % name, [summary(js, 5), table_shown(js, 5)])
+    shot(ws, js, name + '_form_mapping_folded')
+    click(js, '.overlay-dialogue #topology-section-tab-5 .js-mapping-toggle')
+    check(table_shown(js, 5), '%s: Change opens the table of all fields' % name)
+    click(js, '.overlay-dialogue #topology-section-tab-5 .js-mapping-toggle')
+    check(not table_shown(js, 5), '%s: Change again folds it' % name)
+    go(js, 'Ports')
+    check(js("%s.querySelector('[name=\"sections[1][unused][{#IFINDEX}]\"]') === null && %s.querySelector('[name=\"sections[1][unused][{#IFDESCR}]\"]') !== null" % (FORM, FORM)),
+          '%s: "Not used" is offered for every field but Port {#IFINDEX}' % name)
+    set_input(js, 1, '{#IFSPEED}', '{#MYSPEED}')
+    click_unused(js, 1, '{#IFDESCR}')
+    check(summary(js, 1) == 'Field mapping: 3 fields changed', '%s: the line counts a typed field and a Not used one' % name, summary(js, 1))
+    check(js("%s.querySelectorAll('#topology-section-tab-1 .js-mapping-mark:not(.display-none)').length" % FORM) == 3, '%s: a mark on each changed field' % name)
+    check(js("%s.querySelector('[name=\"sections[1][field][{#IFDESCR}]\"]').disabled" % FORM), '%s: Not used disables the input of the field' % name)
+    shot(ws, js, name + '_form_mapping_changed')
+    click(js, '.overlay-dialogue #topology-section-tab-1 .js-mapping-reset')
+    check(summary(js, 1) == 'Field mapping: default macros of the section' and js("Array.from(%s.querySelectorAll('#topology-section-tab-1 .js-mapping-input')).every(i => i.value === '' && !i.disabled)" % FORM),
+          '%s: Reset to defaults empties the table' % name, summary(js, 1))
+    set_input(js, 1, '{#IFNAME}', '{#X}')
+    click_unused(js, 1, '{#IFDESCR}')
+    reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after the mapping change')
+    got = sections_of(stored(ruleid))
+    check(sorted((f['name'], f['value']) for f in got[1]['fields']) == [('{#IFDESCR}', ''), ('{#IFNAME}', '{#X}')], '%s: a typed field and Not used are stored (\'\' for not used)' % name, got[1]['fields'])
+    click(js, 'form[name=topology_prototype] tbody a')
+    wait(js, FORM, 'the window with the mapping')
+    go(js, 'Ports')
+    check(summary(js, 1) == 'Field mapping: 2 fields changed' and table_shown(js, 1) and js("%s.querySelector('[name=\"sections[1][unused][{#IFDESCR}]\"]').checked" % FORM),
+          '%s: after the save the line counts the changes, the table is open at once, Not used is ticked' % name, summary(js, 1))
+    click(js, '.overlay-dialogue #topology-section-tab-1 .js-mapping-reset')
+    reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Reset')
+    check(sections_of(stored(ruleid))[1]['fields'] == [], '%s: Reset and Update leave no field stored' % name)
+    click(js, 'form[name=topology_prototype] tbody a')
+    wait(js, FORM, 'the window of the three sections again')
+
     tick(js, 2)
     reloaded(js, lambda: click(js, '.overlay-dialogue .js-submit'), ROWS + ' === 1', 'the list after Update without Neighbors')
     check(sorted(sections_of(stored(ruleid))) == [1, 5], '%s: the box off removes the section' % name, stored(ruleid))

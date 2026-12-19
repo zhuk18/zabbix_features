@@ -411,8 +411,7 @@ class TestServerMapping(Base):
         self.create(r, section(NEIGHBOR, source=2, fields=[
             {'name': '{#REM_CHASSIS}', 'value': '{#AP_MAC}'},               # a macro
             {'name': '{#REM_PORT}', 'value': 'port-{#N}'},                   # a text with macros
-            {'name': '{#LOC_PORT_NUM}', 'value': '7'},                       # a constant
-            {'name': '{#REM_SYSNAME}', 'value': ''}]))                       # empty: the contract macro stays
+            {'name': '{#LOC_PORT_NUM}', 'value': '7'}]))                     # a constant; {#REM_SYSNAME} has no mapping: the default macro (task 228)
         rows = [{'{#AP_MAC}': '00:11:22:33:44:55', '{#N}': '3', '{#REM_SYSNAME}': 'sw-x'}]
         snap = None
         deadline = time.time() + 120
@@ -425,6 +424,76 @@ class TestServerMapping(Base):
         for expect in ('00:11:22:33:44:55', 'port-3', '7', 'sw-x'):
             self.assertIn(expect, text)
         self.assertIn('cdp', text.lower())
+
+    # ---- task 228 (D132): the mapping is stored as differences over the default macros
+
+    def test_defaults_dropped(self):
+        h = self.host('dflt')
+        r = self.rule(h, 'd.rule')
+        pid = self.create(r, section(PORT, fields=fields(IFINDEX='{#IFINDEX}', IFNAME='{#IFNAME}', IFDESCR='x{#D}')),
+                          section(NEIGHBOR, source=1, fields=fields(REM_PORT='{#REM_PORT}', REM_CHASSIS='{#REM_CHASSIS}', REM_SYS_CAP='')),
+                          section(DEVICE))
+        got = {x['section']: sorted((f['name'], f['value']) for f in x['fields']) for x in self.protos(topology_prototypeids=[pid])[0]['sections']}
+        # an entry equal to its default macro is not stored; a changed one and '' (not used) are
+        self.assertEqual(got, {'1': [('{#IFDESCR}', 'x{#D}')], '2': [('{#REM_SYS_CAP}', '')], '5': []})
+        # update drops too, and `fields` of a section may be left out
+        self.api.call('topologyprototype.update', [{'topology_prototypeid': pid, 'sections': [section(PORT, fields=fields(IFDESCR='{#IFDESCR}')), section(DEVICE)]}])
+        got = {x['section']: x['fields'] for x in self.protos(topology_prototypeids=[pid])[0]['sections']}
+        self.assertEqual(got, {'1': [], '5': []})
+
+    def test_empty_refused(self):
+        h = self.host('empt')
+        r = self.rule(h, 'e.rule')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(PORT, fields=fields(IFINDEX=''))]}],
+                 '/1/sections/1/fields/1/value')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(PORT, fields=fields(IFINDEX=''))]}], 'cannot be "not used"')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(NEIGHBOR, fields=fields(REM_SYSNAME=''))]}], '{#REM_SYSNAME}')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(DEVICE, fields=fields(LOC_CHASSIS=''))]}], 'cannot be "not used"')
+        self.err('topologyprototype.create', [{'itemid': r, 'sections': [section(NEIGHBOR, fields=fields(LOC_PORT_NUM=''))]}], 'Neighbor')
+
+    def test_import_full_mapping(self):
+        # an older file with the whole default mapping imports into the same prototype as a file with none; the export writes no `fields`
+        full = ['topology_prototypes:', '  - sections:', '      - section: PORT', '        fields:'] + \
+               sum([['          - name: \'%s\'' % m, '            value: \'%s\'' % m] for m in ('{#IFINDEX}', '{#IFNAME}', '{#IFSPEED}')], []) + \
+               ['      - section: DEVICE']
+        self.import_(self.old_file('full', full))
+        t = self.templateid('full')
+        got = self.protos(hostids=[t])[0]
+        self.assertEqual(mapping(got), [('1', '0', '', '', '', []), ('5', '0', '', '', '', [])])
+        src = self.api.call('configuration.export', {'format': 'yaml', 'options': {'templates': [t]}})
+        self.assertIn('section: PORT', src)
+        self.assertNotIn('fields:', src[src.index('topology_prototypes'):])
+
+    def test_same_rows_hash(self):
+        # a prototype with the whole default mapping stored (a database before the patch) and one with none take the same rows
+        rows = [{'{#SECTION}': 'port', '{#IFINDEX}': '3', '{#IFNAME}': 'e3', '{#IFSPEED}': '1000'}]
+        ids = []
+        for name in ('hasha', 'hashb'):
+            h = self.host(name)
+            r = self.rule(h, 'h.rule')
+            self.create(r, section(PORT))
+            ids.append((name, r))
+        sec = sql('select topology_prototype_sectionid from topology_prototype_section s join topology_prototype p on p.topology_prototypeid=s.topology_prototypeid where p.itemid=%s' % ids[0][1])
+        nextid = int(sql('select coalesce(max(topology_prototype_fieldid),0)+1 from topology_prototype_field'))
+        for i, m in enumerate(('{#IFINDEX}', '{#IFNAME}', '{#IFSPEED}')):
+            sql("insert into topology_prototype_field (topology_prototype_fieldid,topology_prototype_sectionid,name,value) values (%d,%s,'%s','%s')" % (nextid + i, sec, m, m))
+        hashes = []
+        for name, r in ids:
+            self.send_until(PREFIX + name, 'h.rule', rows, lambda r=r: self.snapshot(r))
+            hashes.append(sql('select rows_hash from topo_lld_snapshot where itemid=%s' % r))
+        self.assertNotEqual(hashes[0], '')
+        self.assertEqual(hashes[0], hashes[1])
+
+    def test_not_used(self):
+        h = self.host('unused')
+        r = self.rule(h, 'u.rule')
+        self.create(r, section(NEIGHBOR, source=1, fields=fields(REM_SYSNAME='', REM_PORT='')))
+        rows = [{'{#IFINDEX}': '4', '{#REM_CHASSIS}': 'aa:bb:cc:dd:ee:01', '{#REM_SYSNAME}': 'sw-nope', '{#REM_PORT}': 'p9'}]
+        snap = self.send_until(PREFIX + 'unused', 'u.rule', rows, lambda: self.snapshot(r))
+        text = json.dumps(snap)
+        self.assertIn('aa:bb:cc:dd:ee:01', text)
+        self.assertNotIn('sw-nope', text)
+        self.assertNotIn('p9', text)
 
 
 if __name__ == '__main__':
