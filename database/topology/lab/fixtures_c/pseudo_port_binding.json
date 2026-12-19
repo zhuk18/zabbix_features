@@ -679,6 +679,17 @@
          "deviceid": {
           "$device": "chassis:mac:c0:00:00:00:00:03"
          },
+         "hostid": "0"
+        }
+       ]
+      },
+      {
+       "method": "topologydevice.update",
+       "params": [
+        {
+         "deviceid": {
+          "$device": "chassis:mac:c0:00:00:00:00:03"
+         },
          "hostid": {
           "$host": "R103"
          }

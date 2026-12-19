@@ -1,0 +1,28 @@
+{
+"counts": {
+"devices": 2,
+"edges": 2,
+"observations": 1,
+"ports": 4
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.231.9.1\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}",
+"{\"attrs\": {\"chassis_id\": \"c0:00:00:00:00:03\", \"last_seen\": true, \"mac\": \"c0:00:00:00:00:03\", \"mgmt_ip\": \"10.231.9.2\", \"sysname\": \"\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:c0:00:00:00:00:03\", 0]], \"matched\": \"manual\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:c0:00:00:00:00:03]\"}"
+],
+"edges": [
+"{\"attrs\": {\"created_at\": true, \"created_by\": \"1\", \"discovered_via\": \"manual\", \"last_seen\": true}, \"sig\": \"physical_link(P(D[chassis:mac:a0:00:00:00:00:01];2;Gi0/2)>P(D[chassis:mac:c0:00:00:00:00:03];-663128;p1))\", \"superseded\": false}",
+"{\"attrs\": {\"discovered_via\": \"lldp\", \"far_port_hint\": {\"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\"}, \"far_port_reason\": \"port_unmatched\", \"last_seen\": true, \"last_seen_src\": true}, \"sig\": \"device_link(P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)>D[chassis:mac:c0:00:00:00:00:03])\", \"superseded\": false}"
+],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:03\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": \"D[chassis:mac:c0:00:00:00:00:03]\", \"edge\": \"device_link(P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)>D[chassis:mac:c0:00:00:00:00:03])\", \"item\": \"#\", \"local_port\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\", \"lower\": 0, \"outcome\": \"applied\", \"precision\": \"device\", \"reason\": \"port_unmatched\", \"ref\": \"num:1\", \"remote\": \"chassis:mac:c0:00:00:00:00:03\"}"
+],
+"observations_by_outcome": {
+"applied": 1
+},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": -663128, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"c0:00:00:00:00:03\", \"name\": \"p1\", \"oper_status\": \"up\", \"pseudo\": true, \"speed\": null, \"updated_at\": true, \"updated_by\": \"1\"}, \"lag\": null, \"sig\": \"P(D[chassis:mac:c0:00:00:00:00:03];-663128;p1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/2\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];2;Gi0/2)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 3, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"ether3\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:c0:00:00:00:00:03];3;ether3)\"}"
+]
+}
