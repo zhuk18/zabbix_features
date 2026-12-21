@@ -112,6 +112,8 @@ try:
     check(not ok, 'role.create: the rule %s is refused for a role of the type User' % RUN, answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '0'}, {'name': RUN, 'status': '0'}]}})
     check(ok, 'role.create: both rules are accepted for a role of the type Admin', answer)
+    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '1'}, {'name': RUN, 'status': '1'}]}})
+    check(ok, 'role.create: an Admin role with both rules on and the API open (the stock Admin role has no API access, D144 item 5)', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-super-noui', 'type': 3, 'rules': {'ui': [{'name': 'monitoring.topology', 'status': '0'}]}})
     check(ok, 'role.create: the UI element is accepted for a role of the type Super admin', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-user-api', 'type': 1, 'rules': {'api.access': 1, 'api.mode': 0}})
@@ -131,7 +133,7 @@ try:
     group = api.call('usergroup.create', {'name': 'lab164-ug'})['usrgrpids'][0]
     users = {
         'user': dict(make_user('user', roles['lab164-user-api']['roleid'] if 'lab164-user-api' in roles else '1', group), type=1, rules={}),
-        'admin': dict(make_user('admin', '2', group), type=2, rules={MANAGE: True, RUN: True}),
+        'admin': dict(make_user('admin', roles['lab164-admin-on']['roleid'] if 'lab164-admin-on' in roles else '2', group), type=2, rules={MANAGE: True, RUN: True}),
         'admin-off': dict(make_user('admin-off', roles['lab164-admin-off']['roleid'] if 'lab164-admin-off' in roles else '2', group), type=2, rules={MANAGE: False, RUN: False}),
         'super': dict(make_user('super', '3', group), type=3, rules={MANAGE: True, RUN: True}),
     }

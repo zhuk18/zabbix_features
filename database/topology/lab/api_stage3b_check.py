@@ -41,11 +41,23 @@ B = ['SW20-07-ACC-2530-48G', 'SW21-07-ACC-2530-48G', 'SW22-07-ACC-2530-48G']
 CORE = ['SW12-10-CORE-6000-48G', 'SW15-10-POE-6000-24G', 'zbx-office-gw1', 'zbx-office-gw2']
 
 
+_admin_role = []
+
+
+def admin_role():
+    """An Admin-type role with API access and the rule manage_topology on, made for this script and removed by cleanup(): the stock Admin role of a database has no API access (D144 item 5)."""
+    if not _admin_role:
+        _admin_role.append(api.call('role.create', {'name': PREFIX + '-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0])
+    return _admin_role[0]
+
+
 def cleanup():
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('token.delete', [t['tokenid']])
     for u in api.call('user.get', {'output': ['userid'], 'search': {'username': PREFIX}, 'startSearch': True}):
         api.try_call('user.delete', [u['userid']])
+    for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
+        api.try_call('role.delete', [r['roleid']])
     for g in api.call('usergroup.get', {'output': ['usrgrpid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('usergroup.delete', [g['usrgrpid']])
     # child groups first
@@ -67,9 +79,9 @@ def cleanup():
     sqlx("delete from topo_nodes where type = 'proxy' and proxy_ref not in (select proxyid from proxy)")
 
 
-def make_user(key, usrgrpid, roleid='2'):
+def make_user(key, usrgrpid, roleid=None):
     password = secrets.token_urlsafe(18) + 'aA1!'
-    userid = api.call('user.create', {'username': PREFIX + '-' + key, 'passwd': password, 'roleid': roleid, 'usrgrps': [{'usrgrpid': usrgrpid}]})['userids'][0]
+    userid = api.call('user.create', {'username': PREFIX + '-' + key, 'passwd': password, 'roleid': roleid or admin_role(), 'usrgrps': [{'usrgrpid': usrgrpid}]})['userids'][0]
     tokenid = api.call('token.create', {'name': PREFIX + '-token-' + key, 'userid': userid})['tokenids'][0]
     token = api.call('token.generate', [tid := tokenid])[0]['token']
     return {'key': key, 'userid': userid, 'token': token}
