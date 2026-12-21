@@ -37,7 +37,7 @@ static void	topology_targets_cand_free(zbx_topo_target_cand_t *c)
 	zbx_free(c);
 }
 
-static int	topology_targets_fresh_seconds(void)
+int	zbx_topology_fresh_seconds(void)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -377,7 +377,7 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 	zbx_vector_str_t	used, found;
 	int			now = (int)time(NULL), fresh, *reasons;
 
-	fresh = topology_targets_fresh_seconds();
+	fresh = zbx_topology_fresh_seconds();
 
 	zbx_vector_ptr_create(&cands);
 	zbx_vector_str_create(&used);
@@ -481,7 +481,7 @@ int	zbx_topology_targets_decide(const zbx_iprange_t *allowed, int allowed_num, z
 	zbx_vector_ptr_create(&cands);
 	zbx_vector_str_create(&used);
 
-	if (SUCCEED != topology_targets_load(&cands, 1, topology_targets_fresh_seconds(), (int)time(NULL)))
+	if (SUCCEED != topology_targets_load(&cands, 1, zbx_topology_fresh_seconds(), (int)time(NULL)))
 		goto out;
 
 	topology_targets_no_host(&cands);

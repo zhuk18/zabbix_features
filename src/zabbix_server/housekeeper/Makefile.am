@@ -13,4 +13,5 @@ libzbxhousekeeper_server_a_SOURCES = \
 	housekeeper_table.h
 
 libzbxhousekeeper_server_a_CFLAGS = \
+	-I$(top_srcdir)/src/zabbix_server/topology \
 	$(TLS_CFLAGS)

@@ -76,6 +76,9 @@ void	zbx_topology_crawl_rows_free(zbx_vector_ptr_t *rows);
 /* replaces the rows of `topo_crawl_target` of the rule by the decision, in one transaction (model §6.12) */
 void	zbx_topology_targets_record(zbx_uint64_t druleid, const zbx_iprange_t *allowed, int allowed_num);
 
+/* the freshness threshold of model 8.8 in seconds ({$TOPOLOGY.LINK.FRESH.SECONDS}, default 604800, minimum 60); uses the zbx_db_* connection */
+int	zbx_topology_fresh_seconds(void);
+
 /* the targets (addresses, allocated) of the current database state for the allowed subnets; uses the zbx_db_* connection */
 void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out);
 

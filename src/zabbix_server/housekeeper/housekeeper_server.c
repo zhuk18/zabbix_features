@@ -32,6 +32,7 @@
 #include "zbxipcservice.h"
 #include "housekeeper_table.h"
 #include "zbxstr.h"
+#include "topology_housekeeper.h"
 
 #ifdef HAVE_POSTGRESQL
 #include "zbxjson.h"
@@ -1560,6 +1561,19 @@ ZBX_THREAD_ENTRY(housekeeper_thread, args)
 		zbx_setproctitle("%s [removing old audit log items]", get_process_type_string(process_type));
 		int	d_audit = housekeeping_audit(now, housekeeper_args_in->config_max_housekeeper_delete);
 
+		int	d_topology = 0;
+
+		if (ZBX_HK_OPTION_ENABLED == cfg.hk.topology_mode)
+		{
+			zbx_topology_hk_result_t	topology_result;
+
+			zbx_setproctitle("%s [removing old topology data]", get_process_type_string(process_type));
+
+			zbx_topology_housekeeping(now, cfg.hk.topology, housekeeper_args_in->config_max_housekeeper_delete,
+					NULL, &topology_result);
+			d_topology = zbx_topology_housekeeping_deleted(&topology_result);
+		}
+
 		zbx_setproctitle("%s [removing old autoreg_hosts]", get_process_type_string(process_type));
 		int	d_autoreg_host = housekeeping_autoreg_host(housekeeper_args_in->config_max_housekeeper_delete);
 
@@ -1581,12 +1595,12 @@ ZBX_THREAD_ENTRY(housekeeper_thread, args)
 		char	msg[1024] = {0};
 
 		zbx_snprintf(msg, sizeof(msg), "%s [deleted " ZBX_FS_I64 " hist/trends, " ZBX_FS_I64 " events, "
-				ZBX_FS_I64 " problems, %d sessions, %d alarms, %d audit, %d autoreg_host,"
+				ZBX_FS_I64 " problems, %d sessions, %d alarms, %d audit, %d topology, %d autoreg_host,"
 				" %d records, %d sets, %d expired device authentication records in "
 				"" ZBX_FS_DBL " sec, %s]",
 				get_process_type_string(process_type),
 				d_history_and_trends, d_events, d_problems, d_sessions, d_services, d_audit,
-				d_autoreg_host, records, d_sets, d_dpop_jti_cache, sec, sleeptext);
+				d_topology, d_autoreg_host, records, d_sets, d_dpop_jti_cache, sec, sleeptext);
 
 		zabbix_log(LOG_LEVEL_WARNING, "%s", msg);
 
