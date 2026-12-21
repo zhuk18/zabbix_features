@@ -3452,6 +3452,41 @@ class CTopologyPrototype {
 		return $of;
 	}
 
+	/**
+	 * The operator action "Do not create a host" (D140 item 3, API `topologydevice.denyhost`): writes the `no_host` record of a Device with its natural key, the opposite of removeNoHost().
+	 * A Device that has a record already: nothing changes (false). Refused, with an error that names the Device: a Device without a natural key (no record can name it) and a Device that
+	 * a host represents (delete the host: that writes the record, D115).
+	 *
+	 * @return bool  true when a record was written now
+	 */
+	public static function addNoHost(string $deviceid): bool {
+		$row = self::getDeviceRow($deviceid);
+		$name = (string) (self::attrs($row)['sysname'] ?? $deviceid);
+
+		if ($row['represented_by_node_id'] !== null) {
+			throw new Exception(_s('Device "%1$s" has a host: delete the host to record that no host is wanted.', $name));
+		}
+
+		if (self::noHostRecords()[$deviceid] ?? []) {
+			return false;
+		}
+
+		$natural = self::deviceNaturalKey($deviceid);
+
+		if ($natural === null) {
+			throw new Exception(_s('Device "%1$s" has no natural key: no record can name it.', $name));
+		}
+
+		if (!self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
+			return false;
+		}
+
+		$user = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? CWebUser::$data : CApiService::$userData;
+		self::auditNoHost($user, $deviceid, $name, '', date(DATE_TIME_FORMAT_SECONDS));
+
+		return true;
+	}
+
 	/** Removes the `no_host` record of a Device, with an audit record: only the operator does that (Create host, Associate, the action of the Device panel). False when there is none. */
 	public static function removeNoHost(string $deviceid): bool {
 		$records = self::noHostRecords()[$deviceid] ?? [];

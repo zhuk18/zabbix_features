@@ -343,6 +343,28 @@ class CTopologyDeviceWrites {
 		return ['deviceids' => $ids];
 	}
 
+	/**
+	 * topologydevice.denyhost (API 0.41 §6.1, D140 item 3): the `no_host` record of each Device (the opposite of allowhost). A Device with the record: no error, no change.
+	 * Refused with an error that names the Device: no natural key, or represented by a host.
+	 *
+	 * @param array $params  {deviceids: [...]}
+	 */
+	public static function denyHost(array $params, array $user): array {
+		if (!isset($params['deviceids']) || array_diff(array_keys($params), ['deviceids'])) {
+			self::invalid('/', _('the parameter "deviceids" is expected'));
+		}
+
+		$ids = self::ids($params['deviceids'], '/deviceids');
+		self::writable(new CTopologyVisibility($user), $ids);
+		$visibility = new CTopologyVisibility($user);
+
+		foreach ($ids as $id) {
+			self::call($visibility, static fn () => CTopologyPrototype::addNoHost($id));
+		}
+
+		return ['deviceids' => $ids];
+	}
+
 	// --- topologydevice.merge -------------------------------------------------------------------------------------------------------------------------------------------------
 
 	/** @param array $params  {deviceid, removeids: [...]} */
