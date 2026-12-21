@@ -4,6 +4,9 @@
 **/
 
 /**
+ * Task 234 (D17): `topologyport.create` ({deviceid, name, description?}: a manual Port of a manual Device) and `topologyport.delete` (a manual Port without a link), on the same domain code as the page's controllers
+ * `topology.ports.create` and `.delete`; the rights of API §7.2 (write evidence on the Device), the audit record "Topology port" (add, delete), `{portids}`.
+ *
  * `topologyport.update`: `name`, `description` (a manual Port only; a rename is refused with a link) and `binding` (`{if_index}` or `{name}` binds a manual Port of an associated Device, or, D128, a pseudo Port
  * of an associated Device that is not a reporter; `null` unbinds). The method checks the rights of API §7.2 (write evidence on the Device of the Port; the read on the items of the interface is checked by the
  * domain code that finds the interface, as for the page), then calls THE SAME functions of CTopologyPrototype that the page's controllers call (updatePort, bindPort, unbindPort: no second copy of the rules, the
@@ -163,6 +166,113 @@ class CTopologyPortWrites {
 		if ($new) {
 			CAudit::log($user['userid'], (string) ($user['userip'] ?? ''), (string) $user['username'], CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_PORT, $new, $old);
 		}
+
+		return ['portids' => $ids];
+	}
+
+	/** The rows of create and delete are checked for shape; the Devices of the call need write evidence (API §7.2). */
+	private static function requireWrite(array $device_ids, array $user): void {
+		$found = (new CTopologyVisibility($user))->devices(array_values(array_unique($device_ids)));
+
+		foreach ($device_ids as $id) {
+			if ($id === '' || !isset($found[$id]) || !$found[$id]['editable']) {
+				self::noRights();
+			}
+		}
+	}
+
+	/** @param array $params  [{deviceid, name, description?}, ...] */
+	public static function create(array $params, array $user): array {
+		if (!$params || array_keys($params) !== range(0, count($params) - 1)) {
+			self::invalid('/', _('a non-empty array is expected'));
+		}
+
+		foreach ($params as $i => $row) {
+			$path = '/'.($i + 1);
+
+			if (!is_array($row) || !isset($row['deviceid']) || !is_scalar($row['deviceid']) || !ctype_digit((string) $row['deviceid']) || (string) $row['deviceid'] === '0') {
+				self::invalid($path, _('the parameter "deviceid" is missing'));
+			}
+
+			if (!array_key_exists('name', $row)) {
+				self::invalid($path, _('the parameter "name" is missing'));
+			}
+
+			foreach (array_keys($row) as $field) {
+				if (!in_array($field, ['deviceid', 'name', 'description'], true)) {
+					self::invalid($path, _s('unexpected parameter "%1$s"', $field));
+				}
+			}
+
+			foreach (['name', 'description'] as $field) {
+				if (array_key_exists($field, $row) && !is_string($row[$field])) {
+					self::invalid($path.'/'.$field, _('a character string is expected'));
+				}
+			}
+		}
+
+		self::requireWrite(array_map(static fn (array $row): string => (string) $row['deviceid'], $params), $user);
+
+		$ids = [];
+
+		foreach ($params as $row) {
+			$input = array_intersect_key($row, array_flip(['name', 'description']));
+			$made = self::call(static fn () => CTopologyPrototype::createPort((string) $row['deviceid'], $input, (string) $user['userid']));
+			$ids[] = (string) $made['id'];
+		}
+
+		$new = [];
+
+		foreach (self::facts($ids) as $id => $port) {
+			$new[$id] = self::auditObject($port);
+		}
+
+		if ($new) {
+			CAudit::log($user['userid'], (string) ($user['userip'] ?? ''), (string) $user['username'], CAudit::ACTION_ADD, CAudit::RESOURCE_TOPOLOGY_PORT, $new, []);
+		}
+
+		return ['portids' => $ids];
+	}
+
+	/** @param array $params  [portid, ...] */
+	public static function delete(array $params, array $user): array {
+		if (!$params || array_keys($params) !== range(0, count($params) - 1)) {
+			self::invalid('/', _('a non-empty array is expected'));
+		}
+
+		$ids = [];
+
+		foreach ($params as $i => $id) {
+			if (!is_scalar($id) || !ctype_digit((string) $id) || (string) $id === '0') {
+				self::invalid('/'.($i + 1), _('a number is expected'));
+			}
+
+			$ids[] = (string) $id;
+		}
+
+		$ids = array_values(array_unique($ids));
+		$before = self::facts($ids);
+
+		foreach ($ids as $id) {
+			if (!isset($before[$id]) || $before[$id]['deviceid'] === '') {
+				self::noRights();
+			}
+		}
+
+		self::requireWrite(array_map(static fn (string $id): string => $before[$id]['deviceid'], $ids), $user);
+
+		foreach ($ids as $id) {
+			self::call(static fn () => CTopologyPrototype::deletePort($id, (string) $user['userid']));
+		}
+
+		$old = [];
+
+		foreach ($before as $id => $port) {
+			$old[$id] = self::auditObject($port);
+		}
+
+		// CAudit takes the deleted objects as the objects of the call (the way every Zabbix delete method calls it)
+		CAudit::log($user['userid'], (string) ($user['userip'] ?? ''), (string) $user['username'], CAudit::ACTION_DELETE, CAudit::RESOURCE_TOPOLOGY_PORT, $old, []);
 
 		return ['portids' => $ids];
 	}

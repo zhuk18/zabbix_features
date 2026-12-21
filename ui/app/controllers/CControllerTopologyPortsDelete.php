@@ -19,8 +19,14 @@ class CControllerTopologyPortsDelete extends CController {
 
 	protected function doAction() {
 		try {
-			// the run lock (FR-C O-14); the refusals come back as a message for the operator
-			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::deletePort($this->getInput('id'), (string) CWebUser::$data['userid']));
+			// task 234 (API §6.2): the page writes through `topologyport.delete`
+			$deleted = API::TopologyPort()->delete([$this->getInput('id')]);
+
+			if ($deleted === false) {
+				throw new Exception(implode(' ', array_column(get_and_clear_messages(), 'message')));
+			}
+
+			$result = ['deleted' => (int) $this->getInput('id')];
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
 		}

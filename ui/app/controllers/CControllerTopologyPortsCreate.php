@@ -19,8 +19,17 @@ class CControllerTopologyPortsCreate extends CController {
 
 	protected function doAction() {
 		try {
-			// the run lock (FR-C O-14); the refusals come back as a message for the operator
-			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::createPort($this->getInput('device_id'), array_diff_key($this->getInputAll(), ['device_id' => 1]), (string) CWebUser::$data['userid']));
+			// task 234 (API §6.2): the page writes through `topologyport.create`, as the API client does: one permission check, one audit record, the run lock of the method; the texts are those of the domain code
+			$row = ['deviceid' => $this->getInput('device_id')] + array_intersect_key($this->getInputAll(), array_flip(['name', 'description']));
+			$made = API::TopologyPort()->create([$row]);
+
+			if ($made === false) {
+				throw new Exception(implode(' ', array_column(get_and_clear_messages(), 'message')));
+			}
+
+			$id = (string) $made['portids'][0];
+			$name = (string) ((json_decode((string) (DBfetch(DBselect('SELECT attrs FROM topo_nodes WHERE id='.zbx_dbstr($id)), false)['attrs'] ?? '{}'), true) ?: [])['name'] ?? '');
+			$result = ['id' => $id, 'name' => $name];
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
 		}
