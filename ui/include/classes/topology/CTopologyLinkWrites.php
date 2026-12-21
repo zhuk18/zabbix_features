@@ -225,9 +225,33 @@ class CTopologyLinkWrites {
 		$changed = [];
 		$old = [];
 
+		// task 235 (D141 item 5, API §9): the discovered links that were active before and are superseded now are listed in the record of the link that took their Port
+		$after_known = self::facts($known);
+		$superseded = [];
+
+		foreach ($before as $id => $link) {
+			if ($link['superseded'] === '0' && $link['discovered_via'] !== 'manual' && isset($after_known[$id]) && $after_known[$id]['superseded'] === '1') {
+				$superseded[$id] = $link;
+			}
+		}
+
 		foreach (self::facts($ids) as $id => $link) {
 			if (!isset($before[$id])) {
 				$added[$id] = self::auditObject($link);
+				$taken = [];
+
+				foreach ($superseded as $old_id => $old_link) {
+					$ends = array_filter([$old_link['src_portid'], $old_link['dst_portid']], static fn (string $port): bool => $port !== '');
+					$mine = array_filter([$link['src_portid'], $link['dst_portid']], static fn (string $port): bool => $port !== '');
+
+					if (array_intersect($ends, $mine) !== []) {
+						$taken[] = (string) $old_id;
+					}
+				}
+
+				if ($taken) {
+					$added[$id]['superseded_linkids'] = implode(',', $taken);
+				}
 			}
 			elseif (self::auditObject($before[$id]) !== self::auditObject($link)) {
 				$changed[$id] = self::auditObject($link);
