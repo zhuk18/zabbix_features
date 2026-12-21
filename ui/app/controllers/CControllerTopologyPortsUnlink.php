@@ -15,13 +15,13 @@ class CControllerTopologyPortsUnlink extends CController {
 			$b = (string) $this->getInput('dst_id');
 			$ids = [];
 
-			foreach (API::TopologyLink()->get(['portids' => [$a, $b], 'active' => true, 'output' => ['linkid', 'type', 'src_portid', 'dst_portid']]) as $link) {
+			foreach (API::TopologyLink()->get(['portids' => [$a, $b], 'active' => true, 'output' => ['linkid', 'src_portid', 'dst_portid']]) as $link) {
 				$ends = [(string) $link['src_portid'], (string) $link['dst_portid']];
 				sort($ends);
 				$want = [$a, $b];
 				sort($want);
 
-				if ($link['type'] === 'physical_link' && $ends === $want) {
+				if ($ends === $want) {
 					$ids[] = (string) $link['linkid'];
 				}
 			}
