@@ -41,6 +41,7 @@ ZBX_TOKEN=... python -m labsim remove UX3 [--yes]   # the hosts of a stand (by t
 ZBX_TOKEN=... python -m labsim show D1 --step 3 --reset   # a stand that stays up for a person (lab spec 6.4a): steps 0..3, no assertions
 python -m labsim show --ingest-only     # ingest and the summary again for the show that is up
 python -m labsim status / down          # which stand is up (name, scenario, step); down also puts the freshness macro back after a show
+python -m labsim status --json          # the state as one JSON object (task 236; fields below); files and processes only, no database, no API, no token
 python -m labsim compare-reports a.json b.json    # equal except clocks and ids
 python -m labsim compare-transports lld.json push.json   # one scenario run on each transport: state by natural keys, identity bytes
 ZBX_TOKEN=... python -m labsim provision S1 --transport push   # every monitored host on one transport (or settings.transport in the scenario)
@@ -51,6 +52,25 @@ python3 -m unittest tests/test_labmultiplex.py    # the snmpsim variation module
 
 `run` needs `zabbix_server` running and the lab hosts provisioned. The API token is read **only** from the `ZBX_TOKEN`
 environment variable; it is never written to a file. Exit code 0 only if every non-pending assertion passed and no step had an error.
+
+## `labsim status --json` (task 236)
+
+One JSON object on stdout, exit 0, also when nothing is up (then `stand`, `scenario`, `step`, `mode`, `lab` are null, `devices` is empty). It reads `run/state.json` and the other files of `run/`, the
+processes and `reports/`; no database, no Zabbix API, no `ZBX_TOKEN`. The text output of `status` is unchanged. Keys are sorted. Each field is **stable** (the panel may rely on it) unless marked.
+
+| field | content | |
+|---|---|---|
+| `stand` | the stand that is up (`lab`, `lab-office`, ...), or null | stable |
+| `scenario`, `step` | the scenario and its current step, or null | stable |
+| `mode` | `run` (a test run owns it) or `show` (a person looks at it), null when nothing is up | stable |
+| `lab` | the lab file of the stand that is up (a path) | stable |
+| `devices` | one row per snmpsim process: `name`, `ip`, `pid`, `alive` (the process exists and is not a zombie), `fault` (null, `unreachable`, `slow`, `wrong_community`) | stable |
+| `freshness_macro` | `pending`: `run/freshness.json` exists (a value is waiting to be put back); `value`: the saved value (null: the macro did not exist) | stable |
+| `restore_pending` | the files of `restore` that exist: `schedule`, `sources`, `freshness` | stable |
+| `proxies` | `lab-proxy-a`, `lab-proxy-b`: `running`, `pid` (null when not running); read from `run/proxies/<name>.pid` the way `setup/lab-proxies.sh status` reads it | stable |
+| `lock` | the owner lock (below), with `age` in seconds, or null | stable |
+| `reports` | the last 20 files of `reports/`, newest first: `name`, `mtime` (epoch seconds), `size` (bytes) | stable |
+| (any new field) | added fields are not stable until this table says so | not stable |
 
 ## Rules the tool keeps
 

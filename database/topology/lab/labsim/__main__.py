@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from . import bench, c1, corpus, ctl, db, gen, model, runner, show as show_mode, zbx
+from . import bench, c1, corpus, ctl, db, gen, model, runner, show as show_mode, statusjson, zbx
 from .model import LabError
 
 
@@ -21,7 +21,8 @@ def main(argv=None):
     p.add_argument('--out', default='walks')
     p = sub.add_parser('up'); p.add_argument('scenario', nargs='?', default='S0')
     sub.add_parser('down', help='stop the stand that is up (after a show: also put the freshness macro back)')
-    sub.add_parser('status', help='the stand that is up, its scenario and step, and its processes')
+    p = sub.add_parser('status', help='the stand that is up, its scenario and step, and its processes')
+    p.add_argument('--json', action='store_true', help='one JSON object (task 236): files and processes only, no database, no API, no ZBX_TOKEN; exit 0 also when nothing is up')
     p = sub.add_parser('show', help='put a stand into Zabbix and leave it there for a person to look at (lab spec 6.4a); no assertions, no report')
     p.add_argument('scenario', nargs='?')
     p.add_argument('--step', type=int, default=None, help='run the steps 0 to n (default: step 0) and stay at step n')
@@ -62,6 +63,9 @@ def main(argv=None):
     p = sub.add_parser('compare-transports', help='compare the reports of one scenario run on lld and on push (equivalence, identity bytes)')
     p.add_argument('lld'); p.add_argument('push')
     a = ap.parse_args(argv)
+    if a.cmd == 'status' and a.json:
+        print(json.dumps(statusjson.build(), indent=1, sort_keys=True))
+        return 0
     try:
         a.lab = (getattr(a, 'show_lab', None) or a.lab)
         if a.cmd in ('down', 'status', 'restore') and not a.lab:
