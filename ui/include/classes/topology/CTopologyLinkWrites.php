@@ -65,8 +65,9 @@ class CTopologyLinkWrites {
 			}
 
 			sort($acks);
-			$result[(string) $row['id']] = ['linkid' => (string) $row['id'], 'type' => (string) $row['type'], 'src_portid' => (string) $row['src_id'],
-				'dst_portid' => $device_link ? '' : (string) $row['dst_id'], 'dst_deviceid' => $device_link ? (string) $row['dst_id'] : '',
+			$result[(string) $row['id']] = ['linkid' => (string) $row['id'], 'type' => $device_link ? '1' : '0', 'src_portid' => (string) $row['src_id'],
+				// API §4.3 (the values `topologylink.get` returns, task 239 part 3): type is the integer 0 physical_link, 1 device_link; dst_portid is 0 for a device_link; dst_deviceid is the Device of dst_portid
+				'dst_portid' => $device_link ? '0' : (string) $row['dst_id'], 'dst_deviceid' => $device_link ? (string) $row['dst_id'] : (string) ($row['dst_device'] ?? ''),
 				'discovered_via' => (string) ($attrs['discovered_via'] ?? 'manual'), 'accepted' => isset($attrs['accepted_at']) ? '1' : '0', 'acks' => implode(',', $acks),
 				'superseded' => isset($attrs['superseded_at']) ? '1' : '0', 'devices' => array_values(array_unique($devices))
 			];
@@ -241,8 +242,8 @@ class CTopologyLinkWrites {
 				$taken = [];
 
 				foreach ($superseded as $old_id => $old_link) {
-					$ends = array_filter([$old_link['src_portid'], $old_link['dst_portid']], static fn (string $port): bool => $port !== '');
-					$mine = array_filter([$link['src_portid'], $link['dst_portid']], static fn (string $port): bool => $port !== '');
+					$ends = array_filter([$old_link['src_portid'], $old_link['dst_portid']], static fn (string $port): bool => $port !== '' && $port !== '0');
+					$mine = array_filter([$link['src_portid'], $link['dst_portid']], static fn (string $port): bool => $port !== '' && $port !== '0');
 
 					if (array_intersect($ends, $mine) !== []) {
 						$taken[] = (string) $old_id;

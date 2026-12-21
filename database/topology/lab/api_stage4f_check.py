@@ -382,6 +382,36 @@ try:
     new = audit_new(61, since)
     check(r[0] and new and all('superseded_linkids' not in str(n.get('details', '')) for n in new), 'a create that supersedes nothing has no superseded_linkids', new[:1])
 
+    print('=== the audit records write the enums as the integers of API §4 (task 239 part 3) ===')
+    td1, tp1 = manual_device('lab234-t1', ['t1'])
+    td2, tp2 = manual_device('lab234-t2', ['t2'])
+    since = audit_ids(61)
+    r = call(None, 'topologylink.create', [{'src_portid': tp1['t1'], 'dst_portid': tp2['t2']}])
+    tl = r[1]['linkids'][0]
+    new = audit_new(61, since)
+    got = call(None, 'topologylink.get', {'linkids': [tl], 'output': ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid']})[1][0]
+    det = json.loads(new[0]['details']) if new else {}
+    check(det.get('topologylink.type') == ['add', got['type']] and got['type'] == '0', 'the add record of a physical link: type is the integer get returns (0)', [det, got])
+    check(det.get('topologylink.dst_deviceid') == ['add', got['dst_deviceid']] and got['dst_deviceid'] == td2, 'the add record: dst_deviceid is the Device of dst_portid, as get returns it', [det, got])
+    since = audit_ids(61)
+    r = call(None, 'topologylink.update', [{'linkid': tl, 'dst_portid': 0, 'keep_portid': tp1['t1']}])
+    new = audit_new(61, since)
+    got = call(None, 'topologylink.get', {'linkids': [tl], 'output': ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid']})[1][0]
+    det = json.loads(new[0]['details']) if new else {}
+    check(r[0] and det.get('topologylink.type') == ['update', '1', '0'] and got['type'] == '1', 'the update record of the conversion to a device_link: type 0 to 1 (Zabbix order: new, old), the integers get returns', [det, got])
+    check(det.get('topologylink.dst_portid') == ['update', '0', tp2['t2']] and got['dst_portid'] == '0', 'the update record: dst_portid is 0 for a device_link, as get returns it', [det, got])
+    since = audit_ids(61)
+    r = call(None, 'topologylink.delete', [tl])
+    new = audit_new(61, since)
+    det = json.loads(new[0]['details']) if new and new[0].get('details') else {}
+    check(r[0] and all('physical_link' not in str(n.get('details', '')) and 'device_link' not in str(n.get('details', '')) for n in new), 'the delete record has no enum as text', [n.get('details') for n in new])
+    # the port records have no enum field: portid, name, description, if_index (a number), interface
+    since = audit_ids(60)
+    call(None, 'topologyport.create', [{'deviceid': td1, 'name': 'tx', 'description': 'd'}])
+    new = audit_new(60, since)
+    keys = {k.split('.', 1)[1] for n in new for k in json.loads(n['details'])} if new else set()
+    check(bool(keys) and keys <= {'portid', 'name', 'description', 'if_index', 'interface'}, 'the port records have only these fields: portid, name, description, if_index, interface (no enum)', keys)
+
     print('=== the run lock of §8 ===')
     sqlx("update topo_run set owner = 'alive:1:holder', heartbeat = %d where id = 1" % (int(time.time()) - 60))
     try:
