@@ -18,6 +18,8 @@ declare(strict_types=1);
  * Call it once after the stand-in tables `items` and `topo_lld_snapshot` are created and before database/topology/mysql_schema.sql is run (topo_observations refers to topo_lld_row).
  */
 function standin_create_row_tables(PDO $pdo): void {
+	// server/055: topo_crawl_target has a foreign key to drules; a test with the foreign keys on (not SET FOREIGN_KEY_CHECKS = 0 around the schema) needs the table
+	$pdo->exec('CREATE TABLE IF NOT EXISTS drules (druleid BIGINT UNSIGNED NOT NULL PRIMARY KEY)');
 	foreach (['topo_lld_row', 'topology_prototype'] as $table) {
 		$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 		$pdo->exec("DROP TABLE IF EXISTS {$table}");
