@@ -321,6 +321,11 @@ class CPopupManager {
 					}
 				}
 
+				// D142 item 3: the warning of a host deletion that the topology could not record (D140 item 3); the host list shows it as a warning box
+				if ('warning' in e.detail) {
+					sessionStorage.setItem('topology-host-delete-warning', JSON.stringify(e.detail.warning));
+				}
+
 				if (CPopupManager.#origin_url !== null) {
 					const redirect_url = submit_event.getRedirectUrl();
 

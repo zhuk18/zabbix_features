@@ -23,7 +23,7 @@ import (
 var (
 	PortClasses      = []string{"physical", "lag", "mgmt", "virtual"}
 	PortClassLag     = []int64{161}
-	PortClassVirtual = []int64{24, 53, 131, 135, 136, 150, 166}
+	PortClassVirtual = []int64{24, 53, 131, 135, 136, 150, 166, 209}
 	MgmtNamePrefixes = []string{"mgmt", "management", "fxp0", "me0", "oob"}
 	reAllDigits      = regexp.MustCompile(`^[0-9]+$`)
 )

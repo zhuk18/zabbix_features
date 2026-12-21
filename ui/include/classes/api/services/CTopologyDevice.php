@@ -28,7 +28,8 @@ class CTopologyDevice extends CTopologyApiService {
 		'dismissduplicate' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
 		'revokedismissal' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
 		'acceptchassis' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
-		'allowhost' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY]
+		'allowhost' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
+		'denyhost' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY]
 	];
 
 	protected $tableName = 'topo_nodes';
@@ -131,5 +132,9 @@ class CTopologyDevice extends CTopologyApiService {
 	 */
 	public function allowhost(array $params) {
 		return self::withRunLock(static fn () => CTopologyDeviceWrites::allowHost($params, self::$userData));
+	}
+
+	public function denyhost(array $params) {
+		return self::withRunLock(static fn () => CTopologyDeviceWrites::denyHost($params, self::$userData));
 	}
 }

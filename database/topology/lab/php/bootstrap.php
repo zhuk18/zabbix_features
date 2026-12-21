@@ -49,6 +49,15 @@ class API {
 		};
 	}
 
+	/** server/048 part 3: the page's Device list reads the names of the users that wrote a `no_host` record; the stand-in knows none (the name stays empty). */
+	public static function User() {
+		return new class {
+			public function get($options) {
+				return [];
+			}
+		};
+	}
+
 	public static function Item() {
 		return new class {
 			public function get($options) {

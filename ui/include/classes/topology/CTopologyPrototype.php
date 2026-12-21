@@ -128,6 +128,7 @@ class CTopologyPrototype {
 	/** @param array $transient_hostids  hostids of the hosts without a Host node that the view draws (model 2.95 §12.1): nodes `host:<hostid>`, nothing is stored */
 	public static function getDevices(?array $node_ids = null, array $transient_hostids = []): array {
 		$nodes = [];
+		$has_duplicate = [];
 		$visible_hostids = self::getVisibleHostIds();
 		$sql = 'SELECT node.id,node.type,node.attrs,node.created_at,node.host_ref,node.proxy_ref,'.
 				'host.name AS host_name,host.status AS host_status,host.maintenance_status AS host_maintenance_status,'.
@@ -186,6 +187,7 @@ class CTopologyPrototype {
 					}
 					// topology-1-model.md §6.7.5: possible duplicates (the evidence ingest wrote); resolved below, in one query
 					$node['duplicates'] = $attrs['duplicate_candidates'] ?? [];
+					$has_duplicate[(string) $row['id']] = !empty($attrs['duplicate_candidates']);
 					$node['dismissed'] = $attrs['duplicate_dismissed'] ?? [];
 					$device_ids[] = $row['id'];
 					break;
@@ -292,6 +294,18 @@ class CTopologyPrototype {
 			$userids = array_filter(array_map(static fn (array $records) => $records[0]['created_by'], $no_host));
 			$deleters = $userids ? API::User()->get(['output' => ['username', 'name', 'surname'], 'userids' => $userids, 'preservekeys' => true]) : [];
 		}
+		// D140 item 3 (model §10.3): "Do not create a host" is offered on a Device with a natural key, no host and no `no_host` record. A Device holding an identity key has a natural key;
+		// one without goes through the full rule (a `port:` key of its reporter port)
+		$with_key = [];
+		$candidates = [];
+		foreach ($nodes as $node) {
+			if ($node['type'] === 'device' && !isset($represented_ids[$node['id']]) && !array_key_exists($node['id'], $no_host)) {
+				$candidates[] = (string) $node['id'];
+			}
+		}
+		if ($candidates) {
+			$with_key = array_flip(DBfetchColumn(DBselect('SELECT DISTINCT device_id FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionId('device_id', $candidates)), 'device_id'));
+		}
 		foreach ($nodes as &$node) {
 			if ($node['type'] === 'device') {
 				$node['represented'] = isset($represented_ids[$node['id']]);
@@ -301,12 +315,20 @@ class CTopologyPrototype {
 				$node['represented_hostid'] = $representing_hostids[$node['id']] ?? null;
 				// access spec §3.12 item 6: associated with a host that the caller can't read: the panel says so and offers neither Create host nor Associate
 				$node['host_hidden'] = $node['represented'] && $node['represented_hostid'] === null && !self::isRepresentedByProxy((string) $node['id']);
+				// 2.191 (D142, FR-0 1.38 Later 13): a Device without a host that has a duplicate candidate is no target of the crawl while the pair is open: the panel says why
+				if (!$node['represented'] && !$node['host_hidden'] && !empty($has_duplicate[(string) $node['id']])) {
+					$node['crawl_skipped_duplicate'] = true;
+				}
 				if (!$node['represented'] && array_key_exists($node['id'], $no_host)) {
 					$record = $no_host[$node['id']][0];
 					$node['no_host'] = [
 						'at' => zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $record['created_at']),
 						'by' => array_key_exists((string) $record['created_by'], $deleters) ? getUserFullname($deleters[$record['created_by']]) : ''
 					];
+				}
+				elseif (!$node['represented'] && !$node['host_hidden'] && in_array((string) $node['id'], $candidates, true)
+						&& (isset($with_key[$node['id']]) || self::deviceNaturalKey((string) $node['id']) !== null)) {
+					$node['can_deny_host'] = true;
 				}
 			}
 			elseif ($node['type'] === 'host') {
@@ -1657,6 +1679,18 @@ class CTopologyPrototype {
 		return array_keys($ids);
 	}
 
+	/** The Port ids of the anchors of projections: every part of a merged one (D143). */
+	private static function junctionPortIds(array $projections): array {
+		$ids = [];
+		foreach ($projections as $projection) {
+			foreach ($projection['parts'] ?? [$projection] as $part) {
+				$ids[] = (string) $part['port_id'];
+			}
+		}
+
+		return $ids;
+	}
+
 	public static function getJunctions(?array $reporter_ids = null): array {
 		if ($reporter_ids !== null && !$reporter_ids) {
 			return [];
@@ -1680,14 +1714,8 @@ class CTopologyPrototype {
 		while ($row = DBfetch($cursor, false)) {
 			$reporters[(string) $row['id']] = (string) $row['device_id'];
 		}
-		if ($reporter_ids !== null) {
-			$wanted = array_flip(array_map('strval', $reporter_ids));
-			$reporters = array_filter($reporters, static fn (string $device_id): bool => isset($wanted[$device_id]));
-			$port_ids = array_keys($reporters);
-			if (!$port_ids) {
-				return [];
-			}
-		}
+		// D143: the segments are compared over every reporter, then the entries that have an anchor in the scope are kept: a node of one segment does not depend on the scope of the view
+		$wanted = $reporter_ids === null ? null : array_flip(array_map('strval', $reporter_ids));
 
 		$rows = DBfetchArray(DBselect(
 			'SELECT o.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_observations o'.
@@ -1724,6 +1752,17 @@ class CTopologyPrototype {
 		}
 
 		$projections = CTopologyJunction::project($rows, $suppressed, $visible, $reporters);
+		if ($wanted !== null) {
+			$projections = array_values(array_filter($projections, static function (array $projection) use ($wanted, $reporters): bool {
+				foreach ($projection['parts'] ?? [['port_id' => $projection['port_id']]] as $part) {
+					if (isset($wanted[$reporters[$part['port_id']]])) {
+						return true;
+					}
+				}
+
+				return false;
+			}));
+		}
 		if (!$projections) {
 			return [];
 		}
@@ -1735,13 +1774,13 @@ class CTopologyPrototype {
 			$names[(string) $row['id']] = self::nodeLabel('device', null, $attrs['sysname'] ?? null, $attrs['chassis_id'] ?? null, $attrs['mgmt_ip'] ?? null);
 		}
 		$port_names = [];
-		foreach (self::getPortDetails(array_column($projections, 'port_id')) as $id => $details) {
+		foreach (self::getPortDetails(self::junctionPortIds($projections)) as $id => $details) {
 			$port_names[(string) $id] = $details['name'] ?? null;
 		}
 		$far_device = [];
 		$far_ports = [];
-		foreach ($projections as $projection) {
-			$far_ports = array_merge($far_ports, array_column($links_on_port[$projection['port_id']] ?? [], 'far'));
+		foreach (self::junctionPortIds($projections) as $port) {
+			$far_ports = array_merge($far_ports, array_column($links_on_port[$port] ?? [], 'far'));
 		}
 		$far_ports = array_unique($far_ports);
 		if ($far_ports) {
@@ -1751,22 +1790,51 @@ class CTopologyPrototype {
 			}
 		}
 
+		$links_of = static function (string $port) use ($links_on_port, $far_device): array {
+			$links = [];
+			foreach ($links_on_port[$port] ?? [] as $link) {
+				$device = $far_device[$link['far']] ?? null;
+				if ($device !== null) {
+					$links[$device][] = $link['id'];
+				}
+			}
+
+			return $links;
+		};
 		$out = [];
 		foreach ($projections as $projection) {
 			$port = $projection['port_id'];
 			$links = [];
-			foreach ($links_on_port[$port] ?? [] as $link) {
-				$device = $far_device[$link['far']] ?? null;
-				if ($device !== null && in_array($device, $projection['device_ids'], true)) {
-					$links[$device][] = $link['id'];
+			foreach ($links_of($port) as $device => $ids) {
+				if (in_array((string) $device, $projection['device_ids'], true)) {
+					$links[$device] = $ids;
 				}
 			}
-			$out[] = [
+			$entry = [
 				'port_id' => $port, 'port_name' => $port_names[$port] ?? null, 'device_id' => $reporters[$port], 'device_name' => $names[$reporters[$port]] ?? null,
 				'devices' => array_map(static fn (string $id): array => ['id' => $id, 'name' => $names[$id] ?? $id], $projection['device_ids']),
 				'stale' => $projection['stale'],
 				'links' => $links
 			];
+			if (isset($projection['parts'])) {
+				// D143: one node for one segment. Each part keeps its anchor, its state and the links on its anchor Port; `links` of the node is the union by far Device
+				$entry['links'] = [];
+				$entry['parts'] = [];
+				foreach ($projection['parts'] as $part) {
+					$part_links = [];
+					foreach ($links_of($part['port_id']) as $device => $ids) {
+						if ($device === $part['reporter'] || in_array((string) $device, $part['device_ids'], true)) {
+							$part_links[$device] = $ids;
+							$entry['links'][$device] = array_merge($entry['links'][$device] ?? [], $ids);
+						}
+					}
+					$entry['parts'][] = [
+						'port_id' => $part['port_id'], 'port_name' => $port_names[$part['port_id']] ?? null, 'device_id' => $part['reporter'], 'device_name' => $names[$part['reporter']] ?? null,
+						'stale' => $part['stale'], 'device_ids' => $part['device_ids'], 'links' => $part_links
+					];
+				}
+			}
+			$out[] = $entry;
 		}
 
 		return $out;
@@ -3379,7 +3447,7 @@ class CTopologyPrototype {
 	 * The operator decision "do not create a host for this Device" (§6.7.8 `no_host`, D115): one record for every Device that is represented by one of the hosts that a user deletes. It
 	 * is called by CHost::delete() before the hosts are deleted (the deletion clears represented_by), in the transaction of the deletion, for the hosts that the user deletes itself, not for
 	 * those that go with a deleted host prototype, LLD rule, template or parent host (D118 item 2). Zabbix server deletes hosts by its own code and never comes here.
-	 * A Device without a natural key gets no record: that is a Device without an identity key (seen by name only) whose reporter Ports are on Devices that no Host represents any more
+	 * A Device without a natural key gets no record (D140 item 3: an audit record that says so, and a warning of the frontend): that is a Device without an identity key (seen by name only) whose reporter Ports are on Devices that no Host represents any more
 	 * (the reporter's host was deleted or its association removed), so `port:<reporter hostid>:...` cannot be made; or such a Device, or its reporter Port, without a name.
 	 *
 	 * @param array $hostids
@@ -3397,12 +3465,31 @@ class CTopologyPrototype {
 			' JOIN hosts h ON h.hostid=n.host_ref WHERE d.type='.zbx_dbstr('device').' AND '.dbConditionId('n.host_ref', $hostids).' ORDER BY d.id'
 		));
 
+		$without_key = false;
+
 		foreach ($rows as $row) {
 			$natural = self::deviceNaturalKey((string) $row['id']);
 
-			if ($natural !== null && self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
-				self::auditNoHost($user, (string) $row['id'], (string) (self::attrs($row)['sysname'] ?? $natural), '', (string) $row['name']);
+			if ($natural !== null) {
+				if (self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
+					self::auditNoHost($user, (string) $row['id'], (string) (self::attrs($row)['sysname'] ?? $natural), '', (string) $row['name']);
+				}
+
+				continue;
 			}
+
+			// D140 item 3: a Device without a natural key (a MikroTik reporter's Device) cannot be named by a record: the deletion is never silent. The host is deleted all the same;
+			// the audit record says that no `no_host` was written, and the frontend shows the warning (the API has no warning channel; CMessageHelper is the frontend's)
+			$name = (string) (self::attrs($row)['sysname'] ?? $row['id']);
+			CAudit::log($user['userid'], (string) ($user['userip'] ?? ''), (string) $user['username'], CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_DEVICE,
+				[['deviceid' => (string) $row['id'], 'name' => $name, 'no_host' => '', 'no_host_not_written' => 'no natural key; host '.$row['name'].' deleted']],
+				[(string) $row['id'] => ['deviceid' => (string) $row['id'], 'name' => $name, 'no_host' => '', 'no_host_not_written' => '']]
+			);
+			$without_key = true;
+		}
+
+		if ($without_key) {
+			CMessageHelper::addWarning(_('The topology cannot record this deletion; the host can be created again by network discovery.'));
 		}
 	}
 
@@ -3431,6 +3518,41 @@ class CTopologyPrototype {
 		}
 
 		return $of;
+	}
+
+	/**
+	 * The operator action "Do not create a host" (D140 item 3, API `topologydevice.denyhost`): writes the `no_host` record of a Device with its natural key, the opposite of removeNoHost().
+	 * A Device that has a record already: nothing changes (false). Refused, with an error that names the Device: a Device without a natural key (no record can name it) and a Device that
+	 * a host represents (delete the host: that writes the record, D115).
+	 *
+	 * @return bool  true when a record was written now
+	 */
+	public static function addNoHost(string $deviceid): bool {
+		$row = self::getDeviceRow($deviceid);
+		$name = (string) (self::attrs($row)['sysname'] ?? $deviceid);
+
+		if ($row['represented_by_node_id'] !== null) {
+			throw new Exception(_s('Device "%1$s" (%2$s) has a host: delete the host to record that no host is wanted.', $name, $deviceid));
+		}
+
+		if (self::noHostRecords()[$deviceid] ?? []) {
+			return false;
+		}
+
+		$natural = self::deviceNaturalKey($deviceid);
+
+		if ($natural === null) {
+			throw new Exception(_s('Device "%1$s" (%2$s) has no natural key: no record can name it.', $name, $deviceid));
+		}
+
+		if (!self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
+			return false;
+		}
+
+		$user = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? CWebUser::$data : CApiService::$userData;
+		self::auditNoHost($user, $deviceid, $name, '', date(DATE_TIME_FORMAT_SECONDS));
+
+		return true;
 	}
 
 	/** Removes the `no_host` record of a Device, with an audit record: only the operator does that (Create host, Associate, the action of the Device panel). False when there is none. */

@@ -148,6 +148,8 @@ A network discovery rule in topology mode makes hosts for the neighbors of the m
 
 A crawl host that is deleted is not made again: the deletion writes a `no_host` record (model §6.7.8). `d115_crawl.py crawl_proto/lab-seed-only.yaml <switch> two <switch2>` checks that with two hosts.
 
+**A real stand with an OpenWrt neighbor (server/050, D141 item 3, corpus F29).** lldpd on OpenWrt sends and shows CDP, FDP, SONMP and EDP by default (`/etc/config/lldpd`: `enable_cdp`, `enable_fdp`, `enable_sonmp`, `enable_edp` are `1`). In its LLDP-MIB a CDP neighbor has a `local` chassis (the CDP device ID), and the LLDP rows of that port are hidden by its "smart" filter. The crawl then makes a second Device for the same box (`chassis:local:server:<name>` next to the Device of its MAC chassis); `same_address` marks the pair and the operator merges it. For a stand where the neighbors send LLDP, set the four options to `0` in `/etc/config/lldpd` and restart lldpd (`/etc/init.d/lldpd restart`); the neighbor rows then carry the MAC chassis. The model has no rule for the `local` chassis of lldpd (D141 item 3).
+
 ## Stands (replay devices)
 
 `stands/<name>/` holds a lab file, scenarios, tools and a README for a set of **replay devices** (lab spec §4.1a): devices whose SNMP data is a snmprec file.

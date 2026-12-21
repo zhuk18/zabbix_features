@@ -623,13 +623,13 @@ $convert_leftover_pseudo_ports = [$run->farport, 'convertLeftoverPseudoPorts'];
 // topology-1-model.md §6.6 "Port class" — the ONE table of port classes (push.py and the native step follow it; the native step passes the IANA
 // number through in {#IFTYPE}, this function decides). An already-classified value (physical, lag, mgmt, virtual) is kept.
 //   lag      IANA 161
-//   virtual  IANA 24 softwareLoopback, 53 propVirtual, 131 tunnel, 135 l2vlan, 136 l3ipvlan, 150 mplsTunnel, 166 mpls
+//   virtual  IANA 24 softwareLoopback, 53 propVirtual, 131 tunnel, 135 l2vlan, 136 l3ipvlan, 150 mplsTunnel, 166 mpls, 209 bridge (2.189, D140)
 //   mgmt     any other type whose normalized name starts with one of TOPO_MGMT_NAME_PREFIXES
 //   physical everything else, including IANA 1 (other) and a missing type
 // The name list is data: extending it is a change of this list only (and of push.py's PORT_CLASS_MGMT_NAME_PREFIXES).
 const TOPO_PORT_CLASSES = ['physical', 'lag', 'mgmt', 'virtual'];
 const TOPO_PORT_CLASS_LAG = [161];
-const TOPO_PORT_CLASS_VIRTUAL = [24, 53, 131, 135, 136, 150, 166];
+const TOPO_PORT_CLASS_VIRTUAL = [24, 53, 131, 135, 136, 150, 166, 209];
 const TOPO_MGMT_NAME_PREFIXES = ['mgmt', 'management', 'fxp0', 'me0', 'oob'];
 $snap_if_type = [$run->farport, 'ifType'];
 
