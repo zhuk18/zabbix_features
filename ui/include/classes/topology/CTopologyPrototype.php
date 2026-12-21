@@ -3480,7 +3480,7 @@ class CTopologyPrototype {
 		$name = (string) (self::attrs($row)['sysname'] ?? $deviceid);
 
 		if ($row['represented_by_node_id'] !== null) {
-			throw new Exception(_s('Device "%1$s" has a host: delete the host to record that no host is wanted.', $name));
+			throw new Exception(_s('Device "%1$s" (%2$s) has a host: delete the host to record that no host is wanted.', $name, $deviceid));
 		}
 
 		if (self::noHostRecords()[$deviceid] ?? []) {
@@ -3490,7 +3490,7 @@ class CTopologyPrototype {
 		$natural = self::deviceNaturalKey($deviceid);
 
 		if ($natural === null) {
-			throw new Exception(_s('Device "%1$s" has no natural key: no record can name it.', $name));
+			throw new Exception(_s('Device "%1$s" (%2$s) has no natural key: no record can name it.', $name, $deviceid));
 		}
 
 		if (!self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
