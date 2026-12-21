@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 TOPO = os.path.join(ROOT, 'src/zabbix_server/topology')
 SOURCES = ['topology_targets_read.c', 'topology_targets_filter.c', 'topology_jv.c', 'topology_address.c', 'topology_normalize.c']
-def build(exe):
+def build(exe, test_c='targets_db_test.c', extra=()):
     # every static library of the tree in one group (which of them the sources need differs between builds) and the database library of the build's own Makefile (MySQL or MariaDB)
     libs = sorted(glob.glob(os.path.join(ROOT, 'src/libs/*/lib*.a')))
     makefile = os.path.join(ROOT, 'Makefile')
@@ -25,7 +25,7 @@ def build(exe):
     with open(makefile) as f:
         settings = dict(line.rstrip('\n').split(' = ', 1) for line in f if ' = ' in line)
     cmd = ['gcc', '-Wall', '-I' + os.path.join(ROOT, 'include'), '-I' + os.path.join(ROOT, 'include', 'common'), '-I' + ROOT, '-I' + TOPO, '-I/usr/include/libxml2', '-o', exe,
-           os.path.join(HERE, 'c_targets', 'targets_db_test.c')] + [os.path.join(TOPO, s) for s in SOURCES]
+           os.path.join(HERE, 'c_targets', test_c)] + [os.path.join(TOPO, s) for s in list(SOURCES) + list(extra)]
     cmd += ['-Wl,--start-group'] + libs + ['-Wl,--end-group'] + settings.get('SERVER_LDFLAGS', '').split() + settings.get('DB_LIBS', '-lmysqlclient').split()
     cmd += ['-lz', '-lssl', '-lcrypto', '-lresolv', '-lm', '-lpcre2-8', '-levent', '-levent_pthreads', '-lpthread']
     built = subprocess.run(cmd, capture_output=True, text=True)

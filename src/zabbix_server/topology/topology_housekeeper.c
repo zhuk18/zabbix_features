@@ -114,11 +114,6 @@ static void	topology_hk_lease_release(const char *token)
 	(void)zbx_db_execute("update topo_run set owner='',heartbeat=0 where id=1 and owner='%s'", token);
 }
 
-static int	topology_hk_lease_beat(const char *token, int now)
-{
-	return 0 < zbx_db_execute("update topo_run set heartbeat=%d where id=1 and owner='%s'", now, token) ?
-			SUCCEED : FAIL;
-}
 
 /* 1: the value of the first column of the select equals `expected`; the select never waits for a lock */
 static int	topology_hk_owner_is(const char *sql, const char *expected)
@@ -136,6 +131,15 @@ static int	topology_hk_owner_is(const char *sql, const char *expected)
 	zbx_db_free_result(result);
 
 	return ret;
+}
+
+static int	topology_hk_lease_beat(const char *token, int now)
+{
+	/* an update that finds the same heartbeat changes no row: the owner is read to tell that the lease is still the cycle's */
+	if (0 > zbx_db_execute("update topo_run set heartbeat=%d where id=1 and owner='%s'", now, token))
+		return FAIL;
+
+	return topology_hk_owner_is("select owner from topo_run where id=1", token);
 }
 
 /* the fence transaction of the cycle: the mark row first, then the run row; the owner of the run row must be the token; then the token is the owner of the mark (topology-10 section 2.5) */
