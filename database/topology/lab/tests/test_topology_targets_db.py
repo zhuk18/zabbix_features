@@ -55,10 +55,11 @@ class Fixture:
         nodeid = self.node('device', dict({'sysname': sysname, 'mgmt_ip': '10.215.0.%d' % octet, 'last_seen': self.now}, **more.get('attrs', {})), **columns)
         for key, replaced in keys:
             self.sql("INSERT INTO topo_identity_keys (device_id, `key`, kind, replaced) VALUES (%s, %s, 'chassis', %s)", (nodeid, key, replaced))
+        cap = more.get('cap', 'bridge')
         rowid, itemid = self.spare.pop()
         self.observations.append(self.sql("INSERT INTO topo_observations (itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
                                           " VALUES (%s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
-                                          (itemid, rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': 'bridge'}), nodeid, self.now, self.now)))
+                                          (itemid, rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), nodeid, self.now, self.now)))
         return nodeid
 
     def no_host(self, key):
@@ -105,4 +106,62 @@ def test_targets_read(tmp_path):
         got = sorted(run.stdout.split())
         assert got == ['10.215.0.%d' % i for i in (1, 4, 6, 7)]
     finally:
+        f.close()
+
+
+def test_crawl_target_table(tmp_path):
+    """server/055 part 1 (model 2.195 6.12): topo_crawl_target after a run holds one row for every Device with the reason of the table; the rows with reason `target` are exactly the
+    targets that the discoverer reads, and a second run replaces the rows of the rule (not a history)."""
+    exe = str(tmp_path / 'targets_db_test')
+    build(exe)
+    settings = model.load_lab(None).settings
+    try:
+        conn = db.connect(settings)
+    except Exception as e:
+        pytest.skip('no lab database: %s' % type(e).__name__)
+    conn.autocommit = True
+    f = Fixture(conn)
+    if len(f.spare) < 14:
+        pytest.skip('no stand in the database (no free topo_lld_row rows)')
+    druleid = 9055001
+    f.sql("DELETE FROM drules WHERE druleid = %s", (druleid,))
+    f.sql("INSERT INTO drules (druleid, name, iprange, status, target_type) VALUES (%s, 'd055-crawl-target', '10.215.0.0/24', 1, 1)", (druleid,))
+    ifaceid = 9055001
+    try:
+        hostid = f.sql("SELECT hostid FROM hosts WHERE status IN (0, 1) AND hostid NOT IN (SELECT host_ref FROM topo_nodes WHERE host_ref IS NOT NULL) ORDER BY hostid LIMIT 1")[0][0]
+        host_node = f.node('host', {}, host_ref=hostid)
+        mac = 'chassis:mac:a2:d1:15:00:01:%02x'
+        want = {}
+        want[f.device(1, 'd055-plain', [(mac % 1, 0)])] = ('target', '10.215.0.1')
+        want[f.device(2, 'd055-hosted', [(mac % 2, 0)], represented_by_node_id=host_node)] = ('has_host', '10.215.0.2')
+        want[f.device(3, 'd055-deleted', [(mac % 3, 0)])] = ('no_host', '10.215.0.3')
+        f.no_host(mac % 3)
+        want[f.device(4, 'd055-dup', [(mac % 4, 0)], attrs={'duplicate_candidates': [1]})] = ('duplicate', '10.215.0.4')
+        want[f.device(5, 'd055-noaddr', [(mac % 5, 0)], attrs={'mgmt_ip': ''})] = ('no_address', None)
+        want[f.device(6, 'd055-linklocal', [(mac % 6, 0)], attrs={'mgmt_ip': '169.254.3.3'})] = ('not_routable', None)
+        want[f.device(7, 'd055-outside', [(mac % 7, 0)], attrs={'mgmt_ip': '10.216.0.7'})] = ('outside', '10.216.0.7')
+        f.sql("INSERT INTO interface (interfaceid, hostid, main, type, useip, ip) VALUES (%s, %s, 0, 1, 1, '10.215.0.8')", (ifaceid, hostid))
+        want[f.device(8, 'd055-inuse', [(mac % 8, 0)])] = ('in_use', '10.215.0.8')
+        want[f.device(9, 'd055-stale', [(mac % 9, 0)], attrs={'last_seen': 1000})] = ('other', '10.215.0.9')
+        want[f.device(10, 'd055-nocap', [(mac % 10, 0)], cap='station')] = ('other', '10.215.0.10')
+        want[f.device(11, 'd055-twin', [(mac % 11, 0)], attrs={'mgmt_ip': '10.215.0.1'})] = ('other', '10.215.0.1')      # the address is taken by the Device before it
+        env = dict(os.environ, TARGETS_DB_PASSWORD=str(settings.get('db_password', '')), TARGETS_RECORD_DRULE=str(druleid))
+        args = [exe, settings.get('db_user', 'zabbix'), settings['db_socket'], '10.215.0.0/24']
+        for attempt in range(2):
+            run = subprocess.run(args, capture_output=True, text=True, env=env, timeout=60)
+            assert run.returncode == 0, run.stderr[-2000:]
+            rows = f.sql('SELECT deviceid, reason, address FROM topo_crawl_target WHERE druleid = %s', (druleid,))
+            got = {r[0]: (r[1], r[2]) for r in rows if r[0] in want}
+            assert got == want
+            # the rows with `target` are the targets that the discoverer reads, for every Device of the scope (the stand's own Devices included)
+            targets = sorted(r[2] for r in rows if r[1] == 'target')
+            assert targets == sorted(run.stdout.split())
+            assert len(rows) == f.sql('SELECT COUNT(*) FROM topo_nodes WHERE type = %s', ('device',))[0][0]
+            f.sql("UPDATE topo_crawl_target SET reason = 'other' WHERE druleid = %s", (druleid,))      # the next run must replace it
+        # the rule is removed: its rows go with it (cascade)
+        f.sql('DELETE FROM drules WHERE druleid = %s', (druleid,))
+        assert f.sql('SELECT COUNT(*) FROM topo_crawl_target WHERE druleid = %s', (druleid,))[0][0] == 0
+    finally:
+        f.sql('DELETE FROM interface WHERE interfaceid = %s', (ifaceid,))
+        f.sql('DELETE FROM drules WHERE druleid = %s', (druleid,))
         f.close()

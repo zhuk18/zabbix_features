@@ -116,7 +116,10 @@ void	zbx_topology_targets_after_run(void)
 		zbx_vector_str_create(&targets);
 
 		if (SUCCEED == zbx_discovery_process_drule_iprange(&drule, &ipranges, error, sizeof(error)))
+		{
 			zbx_topology_targets_read(ipranges.values, ipranges.values_num, &targets);
+			zbx_topology_targets_record(druleid, ipranges.values, ipranges.values_num);
+		}
 
 		for (int i = 0; i < rule_targets.values_num; i++)
 		{
