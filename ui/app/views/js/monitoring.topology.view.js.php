@@ -1972,11 +1972,13 @@ const view = new class {
 					return this.selectNode(entry.member);
 				}));
 			}
-			if (junction.port_id) {
-				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${this.junctionPlace(entry.junction_node)})`, () => {
-					window.location.href = `zabbix.php?action=topology.view&view=lastrun&port_id=${encodeURIComponent(junction.port_id)}`;
+			const merged_parts = junction.parts?.length > 1 ? junction.parts : null;
+			(merged_parts ?? (junction.port_id ? [junction] : [])).forEach(part => {
+				const place = merged_parts ? `${this.nodes.get(String(part.device_id))?.label ?? part.device_name ?? ''} ${part.port_name ?? ''}`.trim() : this.junctionPlace(entry.junction_node);
+				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${place})`, () => {
+					window.location.href = `zabbix.php?action=topology.view&view=lastrun&port_id=${encodeURIComponent(part.port_id)}`;
 				});
-			}
+			});
 			return items;
 		}
 		if (entry.ghost) {
@@ -2887,14 +2889,22 @@ const view = new class {
 
 	// The title of a Junction projection (§12.6): "Junction at <Device>, port <port>"
 	junctionTitle(junction_node) {
+		if (junction_node.junction.parts?.length > 1) {
+			return <?= json_encode(_('Junction: %1$s')) ?>.replace('%1$s', this.junctionPlace(junction_node));
+		}
 		const reporter = this.nodes.get(String(junction_node.junction.device_id));
 		return <?= json_encode(_('Junction at %1$s, port %2$s')) ?>.replace('%1$s', reporter?.label ?? junction_node.junction.device_name ?? '').replace('%2$s', junction_node.junction.port_name ?? '');
 	}
 
 	// "<reporter> <port>" of a Junction, as its label
-	junctionPlace(junction_node) {
-		const reporter = this.nodes.get(String(junction_node.junction.device_id));
-		return `${reporter?.label ?? junction_node.junction.device_name ?? ''} ${junction_node.junction.port_name ?? ''}`.trim();
+	// D143: a merged node (junction.parts) lists its anchors: "cap-9D ether1 · xiaomi-r4 wan"
+	junctionPlace(junction_node, nodes = null) {
+		const label_of = (id, name) => {
+			const drawn = nodes ? nodes.find(node => String(node.id) === String(id)) : null;
+			return (drawn ?? this.nodes.get(String(id)))?.label ?? name ?? '';
+		};
+		const parts = junction_node.junction.parts?.length > 1 ? junction_node.junction.parts : [junction_node.junction];
+		return parts.map(part => `${label_of(part.device_id, part.device_name)} ${part.port_name ?? ''}`.trim()).join(' · ');
 	}
 
 	// The tooltip of a line of a Junction projection (2026-12-18): each line says what it is. The line of the reporter: the Junction and how many Devices are behind the port; the line of a Device:
@@ -2903,7 +2913,8 @@ const view = new class {
 		const lines = [];
 		if (link.type === 'junction_member') {
 			const device = link.source.type === 'junction' ? link.target : link.source;
-			lines.push(`${this.junctionPlace(junction_node)} ↔ ${device.label ?? device.name ?? ''}`);
+			lines.push(link.anchor_port !== null && link.anchor_port !== undefined ?
+				`${device.label ?? device.name ?? ''} ${link.anchor_port} ↔ ${this.junctionPlace(junction_node)}` : `${this.junctionPlace(junction_node)} ↔ ${device.label ?? device.name ?? ''}`);
 			// two Devices behind one port can have the same name: the address and the chassis tell them apart
 			const identity = [device.mgmt_ip, device.chassis_id].filter(value => value !== null && value !== undefined && String(value) !== '' && String(value) !== String(device.label ?? device.name ?? ''));
 			if (identity.length > 0) {
@@ -2927,15 +2938,32 @@ const view = new class {
 		const junction = junction_node.junction;
 		const title = this.junctionTitle(junction_node);
 		this.setDetailsTitle(title);
-		const rows = junction.devices.map(device => {
+		const rows_by_id = new Map();
+		const row_of = device => {
 			const known = this.nodes.get(String(device.id));
 			const label = known?.label ?? known?.name ?? device.name ?? device.id;
 			return `<tr class="topology-group-row" data-device-id="${this.escape(device.id)}"><td title="${this.escape(label)}">${this.escape(label)}</td></tr>`;
-		}).join('');
+		};
+		junction.devices.forEach(device => rows_by_id.set(String(device.id), row_of(device)));
+		(junction.parts ?? []).forEach(part => {
+			// an anchor Device is not in `devices` of the node when it is the first part's Device; its row is made from its name
+			[part.device_id, ...part.device_ids].forEach(id => {
+				if (!rows_by_id.has(String(id))) {
+					rows_by_id.set(String(id), row_of({id, name: String(id) === String(part.device_id) ? part.device_name : null}));
+				}
+			});
+		});
+		const rows = junction.devices.map(row_of).join('');
 		this.details.innerHTML = `<p class="topology-group-help">${this.escape(<?= json_encode(_('Several devices are seen on one port: a switch or a hub that is not monitored sits between them and this device. Nothing here is stored.')) ?>)}</p>` +
 			(junction.stale ? `<p class="topology-group-help topology-junction-stale">${this.escape(<?= json_encode(_('Stale: the reporter of this port has not answered for some time. This is what its last data showed.')) ?>)}</p>` : '') +
-			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Port')) ?>)}</th></tr></thead><tbody><tr class="topology-junction-port"><td>${this.escape(junction.port_name ?? '–')}</td></tr></tbody></table></section>` +
-			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Devices behind the port')) ?>)} (${junction.devices.length})</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+			(junction.parts?.length > 1 ? junction.parts.map(part => {
+				// D143: each anchor Port of the node with the Devices of its own rows
+				const part_rows = part.device_ids.map(id => rows_by_id.get(String(id)) ?? '').join('');
+				const anchor = `${this.nodes.get(String(part.device_id))?.label ?? part.device_name ?? ''} ${part.port_name ?? ''}`.trim();
+				return `<section class="topology-group topology-junction-part"><table><thead><tr><th>${this.escape(<?= json_encode(_('Port')) ?>)}: ${this.escape(anchor)}${part.stale ? ' (' + this.escape(<?= json_encode(_('stale')) ?>) + ')' : ''}</th></tr></thead>` +
+					`<tbody>${part_rows}</tbody></table></section>`;
+			}).join('') : `<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Port')) ?>)}</th></tr></thead><tbody><tr class="topology-junction-port"><td>${this.escape(junction.port_name ?? '–')}</td></tr></tbody></table></section>` +
+				`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Devices behind the port')) ?>)} (${junction.devices.length})</th></tr></thead><tbody>${rows}</tbody></table></section>`);
 		this.details.querySelectorAll('.topology-group-row').forEach(row => row.addEventListener('click', () => {
 			const device = this.nodes.get(row.dataset.deviceId);
 			if (device) {
@@ -3283,19 +3311,28 @@ const view = new class {
 				return;
 			}
 			const port_id = String(junction.port_id);
+			// D143 (§12.6 "One segment, one Junction"): a merged node has `parts`, one per anchor Port; an ordinary projection is one part. The lines of the anchors are labelled with their Port
+			const merged = Array.isArray(junction.parts) && junction.parts.length > 1;
+			const parts = merged ? junction.parts : [{port_id, port_name: junction.port_name, device_id: junction.device_id, stale: junction.stale, device_ids: junction.devices.map(device => String(device.id))}];
+			const part_of_device = new Map(parts.map(part => [resolve_display_id(String(part.device_id)), part]));
 			// the node object is kept between drawings (as a group node is), so that its place is kept: an unfold of another group does not place it again (task 106)
 			this.junction_cache ??= new Map();
 			const junction_node = this.junction_cache.get(port_id) ?? {id: `junction:${port_id}`, type: 'junction'};
 			Object.assign(junction_node, {parent: reporter, name: junction.port_name ?? '', label: junction.port_name ?? '', devices: members, junction});
 			this.junction_cache.set(port_id, junction_node);
 			junction_nodes.push(junction_node);
-			junction_lines.push({type: 'junction_link', source: reporter, target: junction_node.id, stale: Boolean(junction.stale)});
+			junction_lines.push({type: 'junction_link', source: reporter, target: junction_node.id, stale: Boolean(parts[0].stale), anchor_port: merged ? (parts[0].port_name ?? '') : null});
 			const carried = new Map();
+			const part_ports = new Set(parts.map(part => String(part.port_id)));
 			simulation_links = simulation_links.filter(link => {
-				if (link.type !== 'physical_link' || ![String(link.source_port_id), String(link.target_port_id)].includes(port_id)) {
+				if (link.type !== 'physical_link') {
 					return true;
 				}
-				const far = String(link.source_port_id) === port_id ? link.target : link.source;
+				const near_port = [String(link.source_port_id), String(link.target_port_id)].find(id => part_ports.has(id));
+				if (near_port === undefined) {
+					return true;
+				}
+				const far = String(link.source_port_id) === near_port ? link.target : link.source;
 				if (!members.includes(far)) {
 					return true;
 				}
@@ -3304,7 +3341,12 @@ const view = new class {
 			});
 			members.forEach(member => {
 				const own = (carried.get(member) ?? []).find(link => !link.superseded_at) ?? (carried.get(member) ?? [])[0] ?? {};
-				junction_lines.push({...own, type: 'junction_member', source: junction_node.id, target: member, junction_id: junction_node.id, stale: Boolean(own.stale || junction.stale)});      // 2.128 (§12.6): a junction of old data is drawn stale, as a stale link
+				// the line to an anchor Device takes the state of its own part; the line to another Device is stale when every part that lists it is (2.128, §12.6: a junction of old data is drawn stale, as a stale link)
+				const anchor = part_of_device.get(member);
+				const listing = parts.filter(part => part.device_ids.map(id => resolve_display_id(String(id))).includes(member));
+				const part_stale = merged ? (anchor ? Boolean(anchor.stale) : (listing.length > 0 && listing.every(part => Boolean(part.stale)))) : Boolean(junction.stale);
+				junction_lines.push({...own, type: 'junction_member', source: junction_node.id, target: member, junction_id: junction_node.id, stale: Boolean(own.stale || part_stale),
+					anchor_port: merged && anchor ? (anchor.port_name ?? '') : null});
 			});
 		});
 
@@ -3351,8 +3393,7 @@ const view = new class {
 		const drawn_before = new Set(nodes.map(node => String(node.id)));
 		junction_nodes.filter(junction_node => drawn_before.has(junction_node.parent) && junction_node.devices.filter(id => drawn_before.has(id)).length >= 2).forEach(junction_node => {
 			// 2.89 (§12.2): the label of the node is "<reporter> <port>"
-			const reporter_label = nodes.find(node => String(node.id) === junction_node.parent)?.label ?? junction_node.junction.device_name ?? '';
-			junction_node.label = `${reporter_label} ${junction_node.junction.port_name ?? ''}`.trim();
+			junction_node.label = this.junctionPlace(junction_node, nodes);      // D143: a merged node lists its anchor ports
 			nodes.push(junction_node);
 			simulation_links.push(...junction_lines.filter(link => link.junction_id === junction_node.id || (link.type === 'junction_link' && link.target === junction_node.id)));
 		});
@@ -3914,6 +3955,11 @@ const view = new class {
 			.attr('class', 'topology-lag-label').attr('text-anchor', 'middle').style('font-size', '10px').style('fill', '#334155').style('pointer-events', 'none')
 			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
 			.text(link => link.label);
+		// D143: the line of a merged Junction to an anchor Device is labelled with the anchor Port (placed like the label of a bundle)
+		const anchor_labels = scene.append('g').selectAll('text').data(simulation_links.filter(link => ['junction_link', 'junction_member'].includes(link.type) && link.anchor_port)).join('text')
+			.attr('class', 'topology-anchor-label').attr('text-anchor', 'middle').style('font-size', '10px').style('fill', '#334155').style('pointer-events', 'none')
+			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round')
+			.text(link => link.anchor_port);
 		// Manual links contradicted by discovery (topology-1-model.md "Contradicted manual links"). Ghost link: where discovery says the cable actually goes — a dashed orange
 		// line from the reporting Device to the hidden neighbor, not a stored link. One per Device pair however many observations say it. Acknowledged → none.
 		const ghost_data = [];
@@ -4376,6 +4422,12 @@ const view = new class {
 				view_places.push({label: link.label, source: link.source.name, target: link.target.name, u: Math.round(place.u * 100), free: place.free});
 			});
 			this.lag_label_places = view_places;
+			anchor_labels.each(function (link) {
+				const line = G.curve(link.source, link.target, link.parallel.index, link.parallel.count);
+				const place = G.placeLabel(line.at, G.labelWidth(link.anchor_port, label_measure), [...node_boxes, ...placed]);
+				placed.push(place.box);
+				d3.select(this).attr('x', place.x).attr('y', place.y);
+			});
 			// 2.101: the warning marks after the labels: each one at the middle of its line, or at the free point nearest to it (the label of a bundle is an obstacle, a mark is never on it)
 			const mark_places = [];
 			const drawn_line_list = simulation_links.map(line => ({a: line.source, b: line.target, index: line.parallel.index, count: line.parallel.count}));

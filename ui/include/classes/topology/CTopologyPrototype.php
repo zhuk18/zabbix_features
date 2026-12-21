@@ -1679,6 +1679,18 @@ class CTopologyPrototype {
 		return array_keys($ids);
 	}
 
+	/** The Port ids of the anchors of projections: every part of a merged one (D143). */
+	private static function junctionPortIds(array $projections): array {
+		$ids = [];
+		foreach ($projections as $projection) {
+			foreach ($projection['parts'] ?? [$projection] as $part) {
+				$ids[] = (string) $part['port_id'];
+			}
+		}
+
+		return $ids;
+	}
+
 	public static function getJunctions(?array $reporter_ids = null): array {
 		if ($reporter_ids !== null && !$reporter_ids) {
 			return [];
@@ -1702,14 +1714,8 @@ class CTopologyPrototype {
 		while ($row = DBfetch($cursor, false)) {
 			$reporters[(string) $row['id']] = (string) $row['device_id'];
 		}
-		if ($reporter_ids !== null) {
-			$wanted = array_flip(array_map('strval', $reporter_ids));
-			$reporters = array_filter($reporters, static fn (string $device_id): bool => isset($wanted[$device_id]));
-			$port_ids = array_keys($reporters);
-			if (!$port_ids) {
-				return [];
-			}
-		}
+		// D143: the segments are compared over every reporter, then the entries that have an anchor in the scope are kept: a node of one segment does not depend on the scope of the view
+		$wanted = $reporter_ids === null ? null : array_flip(array_map('strval', $reporter_ids));
 
 		$rows = DBfetchArray(DBselect(
 			'SELECT o.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_observations o'.
@@ -1746,6 +1752,17 @@ class CTopologyPrototype {
 		}
 
 		$projections = CTopologyJunction::project($rows, $suppressed, $visible, $reporters);
+		if ($wanted !== null) {
+			$projections = array_values(array_filter($projections, static function (array $projection) use ($wanted, $reporters): bool {
+				foreach ($projection['parts'] ?? [['port_id' => $projection['port_id']]] as $part) {
+					if (isset($wanted[$reporters[$part['port_id']]])) {
+						return true;
+					}
+				}
+
+				return false;
+			}));
+		}
 		if (!$projections) {
 			return [];
 		}
@@ -1757,13 +1774,13 @@ class CTopologyPrototype {
 			$names[(string) $row['id']] = self::nodeLabel('device', null, $attrs['sysname'] ?? null, $attrs['chassis_id'] ?? null, $attrs['mgmt_ip'] ?? null);
 		}
 		$port_names = [];
-		foreach (self::getPortDetails(array_column($projections, 'port_id')) as $id => $details) {
+		foreach (self::getPortDetails(self::junctionPortIds($projections)) as $id => $details) {
 			$port_names[(string) $id] = $details['name'] ?? null;
 		}
 		$far_device = [];
 		$far_ports = [];
-		foreach ($projections as $projection) {
-			$far_ports = array_merge($far_ports, array_column($links_on_port[$projection['port_id']] ?? [], 'far'));
+		foreach (self::junctionPortIds($projections) as $port) {
+			$far_ports = array_merge($far_ports, array_column($links_on_port[$port] ?? [], 'far'));
 		}
 		$far_ports = array_unique($far_ports);
 		if ($far_ports) {
@@ -1773,22 +1790,51 @@ class CTopologyPrototype {
 			}
 		}
 
+		$links_of = static function (string $port) use ($links_on_port, $far_device): array {
+			$links = [];
+			foreach ($links_on_port[$port] ?? [] as $link) {
+				$device = $far_device[$link['far']] ?? null;
+				if ($device !== null) {
+					$links[$device][] = $link['id'];
+				}
+			}
+
+			return $links;
+		};
 		$out = [];
 		foreach ($projections as $projection) {
 			$port = $projection['port_id'];
 			$links = [];
-			foreach ($links_on_port[$port] ?? [] as $link) {
-				$device = $far_device[$link['far']] ?? null;
-				if ($device !== null && in_array($device, $projection['device_ids'], true)) {
-					$links[$device][] = $link['id'];
+			foreach ($links_of($port) as $device => $ids) {
+				if (in_array((string) $device, $projection['device_ids'], true)) {
+					$links[$device] = $ids;
 				}
 			}
-			$out[] = [
+			$entry = [
 				'port_id' => $port, 'port_name' => $port_names[$port] ?? null, 'device_id' => $reporters[$port], 'device_name' => $names[$reporters[$port]] ?? null,
 				'devices' => array_map(static fn (string $id): array => ['id' => $id, 'name' => $names[$id] ?? $id], $projection['device_ids']),
 				'stale' => $projection['stale'],
 				'links' => $links
 			];
+			if (isset($projection['parts'])) {
+				// D143: one node for one segment. Each part keeps its anchor, its state and the links on its anchor Port; `links` of the node is the union by far Device
+				$entry['links'] = [];
+				$entry['parts'] = [];
+				foreach ($projection['parts'] as $part) {
+					$part_links = [];
+					foreach ($links_of($part['port_id']) as $device => $ids) {
+						if ($device === $part['reporter'] || in_array((string) $device, $part['device_ids'], true)) {
+							$part_links[$device] = $ids;
+							$entry['links'][$device] = array_merge($entry['links'][$device] ?? [], $ids);
+						}
+					}
+					$entry['parts'][] = [
+						'port_id' => $part['port_id'], 'port_name' => $port_names[$part['port_id']] ?? null, 'device_id' => $part['reporter'], 'device_name' => $names[$part['reporter']] ?? null,
+						'stale' => $part['stale'], 'device_ids' => $part['device_ids'], 'links' => $part_links
+					];
+				}
+			}
+			$out[] = $entry;
 		}
 
 		return $out;
