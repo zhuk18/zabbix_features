@@ -93,6 +93,29 @@ It lives in `labsim`, so it holds for the command line, the scripts and the pane
   (`labsim lock take --if-needed`: a lock of the same owner is left to its caller) and `lab_lock_release` in the `trap`. A `*_check.py` or `c_*.py` file that calls `labsim` is covered by `labsim` itself; one
   that writes `topo_*` or the lab hosts by itself (SQL or API) does not take the lock: it runs under `run_php_tests.sh` / `run_level3.sh`, or by hand next to `labsim lock take`.
 
+## The web panel (task 237)
+
+`panel/`: a small web front of `labsim` for testers without a shell (Python standard library only, plus PyYAML as the rest of the lab). It changes the lab only by running `python -m labsim ...` (and
+`setup/lab-proxies.sh start|stop`) as a job, reads state only from `labsim status --json` and `reports/`, and does not import `labsim` or touch the database or the Zabbix API.
+
+```
+ZBX_TOKEN=... panel/start.sh start                         # http://127.0.0.1:8080/ (loopback only: no password)
+ZBX_TOKEN=... LABPANEL_PASSWORD=... panel/start.sh start --listen 192.0.2.10 --port 8080     # on the LAN: a shared password is asked
+panel/start.sh status | stop                               # log: run/panel/panel.log; jobs: run/panel/jobs/<id>.{json,log,exit}
+python -m panel --listen 127.0.0.1 --port 8080             # in the foreground;  setup/lab-panel.service: a systemd user unit
+```
+
+- Variables: `ZBX_TOKEN` (passed to the jobs only; never written to a file or shown: every log line is masked, `***`), `LABPANEL_PASSWORD` (one shared password; without it the panel refuses a non-loopback
+  `--listen`), `LABPY` (the lab python), `LABPANEL_TOPOLOGY_URL` (the link to the topology view; default: the Zabbix url of the lab file, as `labsim show` prints it).
+- At login a person gives a name. Every command runs with `LABSIM_OWNER=<name>`, so the owner lock applies to people in the panel as to the CLI and the agent. A refusal of the lock (exit 3) is shown as
+  "refused: the lab is held", not as an error.
+- One job at a time. A job is one command in its own session with its output straight into `run/panel/jobs/<id>.log`; it survives a restart of the panel (the panel finds it by its pid and the exit code a small
+  wrapper writes to `<id>.exit`). A job can be stopped: SIGINT first (labsim restores what a run changed; its message is in the log), SIGTERM after 30 s.
+- **A tester can:** take, release and break the lock; `show <scenario> [--step n] [--reset]`, `show --ingest-only`, `down`, `step n`, `fault <device> unreachable|none`; `run <scenario> --reset` (the panel always
+  adds `--reset`; both ask to confirm); `restore`; start and stop `lab-proxy-a` and `lab-proxy-b`; read the reports, one as a page (steps, failed assertions and why), and compare two.
+- **Needs a shell:** `bench`, `c1`, `corpus-smoke`, `provision --prune`, `gen`, editing YAML; and a stand whose data a script of its `tools/` builds (`office-demo`: `cd database/topology/lab/stands/office-demo &&
+  python3 tools/add_demo_rows.py`): the panel shows that command when the data is not built.
+
 ## Rules the tool keeps
 
 - Only the `zabbix` database (`settings.database`; the tool refuses to start otherwise, and checks `SELECT DATABASE()`).
