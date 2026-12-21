@@ -41,6 +41,7 @@ ZBX_TOKEN=... python -m labsim remove UX3 [--yes]   # the hosts of a stand (by t
 ZBX_TOKEN=... python -m labsim show D1 --step 3 --reset   # a stand that stays up for a person (lab spec 6.4a): steps 0..3, no assertions
 python -m labsim show --ingest-only     # ingest and the summary again for the show that is up
 python -m labsim status / down          # which stand is up (name, scenario, step); down also puts the freshness macro back after a show
+python -m labsim lock take --note TEXT / release / break --reason TEXT   # the owner lock (task 236; "The owner lock" below)
 python -m labsim status --json          # the state as one JSON object (task 236; fields below); files and processes only, no database, no API, no token
 python -m labsim compare-reports a.json b.json    # equal except clocks and ids
 python -m labsim compare-transports lld.json push.json   # one scenario run on each transport: state by natural keys, identity bytes
@@ -71,6 +72,23 @@ processes and `reports/`; no database, no Zabbix API, no `ZBX_TOKEN`. The text o
 | `lock` | the owner lock (below), with `age` in seconds, or null | stable |
 | `reports` | the last 20 files of `reports/`, newest first: `name`, `mtime` (epoch seconds), `size` (bytes) | stable |
 | (any new field) | added fields are not stable until this table says so | not stable |
+
+## The owner lock (task 236)
+
+The lab has at most one owner, so that two people, or a person and the agent, do not work on it at once (a `run --reset` empties `topo_*` under another's `show`; the freshness macro is global).
+It lives in `labsim`, so it holds for the command line, the scripts and the panel alike.
+
+- The owner is `LABSIM_OWNER` from the environment, else `<user>@<host>`. The agent sets `LABSIM_OWNER=agent`.
+- `labsim lock take [--note TEXT]` holds the lab until `labsim lock release`. `labsim lock break --reason TEXT` removes the lock of another owner and appends a line (time, who, whose lock, reason) to
+  `run/lock.log`. The lock is the file `run/lock.json` (owner, note, since, pid of the taker, implicit), written atomically. A lock taken with `lock take` is never cleared by itself (a person may be looking at a
+  `show`); `status --json` shows its `age`.
+- These commands change the lab or Zabbix and check the lock: `up`, `down`, `show`, `step`, `fault`, `provision`, `run`, `restore`, `remove`, `bench` (`provision`, `push`, `run`, `remove`), `c1 run`,
+  `corpus-smoke` (not with `--dry-run`). Another owner holds it: exit 3 and "the lab is held by <owner> since <time>: <note>", nothing is changed. These never check it: `status`, `lock`, `export-walks`,
+  `compare-reports`, `compare-transports`, `gen`, `c1 baseline|compare|analyze`, `bench gen|shares`.
+- A command that finds nobody holding the lock takes it for its own duration and releases it at the end, also on an error, on SIGINT and on SIGTERM. A lock that a command took by itself and whose taker
+  is dead (SIGKILL) is cleared by the next command.
+- The lock is about the owner, not about which commands may run together: what lab spec 6.4a and the address plan allow stays allowed for one owner. The scripts (`run_level3.sh`, `run_c1_core.sh`,
+  `run_php_tests.sh`) take the lock with `lock take` at their start and release it in a `trap`; their `labsim` calls are then the same owner's.
 
 ## Rules the tool keeps
 
