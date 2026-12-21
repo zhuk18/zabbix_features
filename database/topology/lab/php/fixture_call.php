@@ -52,6 +52,22 @@ try {
 			$result = [];
 			break;
 
+		// server/048 part 3: the flags that the Device panel reads (`can_deny_host`, `no_host`) for the Devices of the ids
+		case 'topology.devices.flags':
+			// the page's translation and date helpers are not loaded here: the date of a record is not what is read
+			if (!defined('DATE_TIME_FORMAT_SECONDS')) {
+				define('DATE_TIME_FORMAT_SECONDS', 'Y-m-d H:i:s');
+			}
+			if (!function_exists('zbx_date2str')) {
+				function zbx_date2str($format, $time = null, ?string $timezone = null) {
+					return date($format, $time ?? time());
+				}
+			}
+			$devices = CTopologyPrototype::getDevices(array_map('strval', $params['ids']));
+			$result = ['devices' => array_map(static fn (array $d): array => ['id' => (string) $d['id'], 'can_deny_host' => $d['can_deny_host'] ?? false, 'no_host' => isset($d['no_host'])],
+				array_values(array_filter($devices, static fn (array $d): bool => in_array((string) $d['id'], array_map('strval', $params['ids']), true))))];
+			break;
+
 		default:
 			throw new Exception('no such call: '.($input['call'] ?? ''));
 	}

@@ -455,6 +455,7 @@ final class CRouter {
 		'topology.hostform'							=> [CControllerTopologyHostForm::class,							ZBX_LAYOUT_JSON,		null],
 		'topology.promote'							=> [CControllerTopologyPromote::class,							ZBX_LAYOUT_JSON,		null],
 		'topology.depromote'						=> [CControllerTopologyDepromote::class,						ZBX_LAYOUT_JSON,		null],
+		'topology.nohost.add'						=> [CControllerTopologyNoHostAdd::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.nohost.remove'					=> [CControllerTopologyNoHostRemove::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.devices.find'						=> [CControllerTopologyDevicesFind::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.hosts.search'						=> [CControllerTopologyHostsSearch::class,						ZBX_LAYOUT_JSON,		null],

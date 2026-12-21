@@ -1755,6 +1755,10 @@ const view = new class {
 
 	// D115: the operator decision `no_host` of a Device: who deleted its host and when, and the removal without a host. The words are here only (the UI spec decides them later).
 	noHostFragment(device) {
+		// D140 item 3 (model §10.3): a Device with a natural key, no host and no record: "Do not create a host"
+		if (device?.can_deny_host && !device.no_host && <?= json_encode($data['can_create_host'] ?? false) ?>) {
+			return `<div class="topology-nohost"><button type="button" class="btn-alt topology-nohost-add">${this.escape(<?= json_encode(_('Do not create a host')) ?>)}</button></div>`;
+		}
 		if (!device?.no_host) {
 			return '';
 		}
@@ -1765,6 +1769,10 @@ const view = new class {
 	}
 
 	wireNoHost(device) {
+		this.details.querySelector('.topology-nohost-add')?.addEventListener('click', () => this.guard(async () => {
+			await this.request('topology.nohost.add', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
+			await this.loadDevices();
+		}));
 		this.details.querySelector('.topology-nohost-remove')?.addEventListener('click', () => this.guard(async () => {
 			await this.request('topology.nohost.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
 			await this.loadDevices();

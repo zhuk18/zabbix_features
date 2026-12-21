@@ -133,6 +133,15 @@ try:
     sqlx('delete from topo_identity_keys where device_id = %s' % keyless)
     hosted = new_device(PREFIX + '-hosted', host)
 
+    def flags(*ids):
+        out = subprocess.run(['php', os.path.join(HERE, 'php', 'fixture_call.php'), json.dumps({'call': 'topology.devices.flags', 'params': {'ids': list(ids)}})], capture_output=True, text=True).stdout.strip().splitlines()
+        return {d['id']: d for d in json.loads(out[-1]).get('devices', [])} if out else {}
+
+    print('=== the panel flags of the Device (model §10.3) ===')
+    f = flags(dev, keyless, hosted)
+    check(f.get(dev, {}).get('can_deny_host') is True and not f[dev]['no_host'], 'a Device with a key, no host, no record: the panel offers "Do not create a host"', f)
+    check(not f.get(keyless, {}).get('can_deny_host') and not f.get(hosted, {}).get('can_deny_host'), 'a Device without a natural key, and a Device with a host: not offered', f)
+
     print('=== topologydevice.denyhost: rights (API §7.2) ===')
     for who, user in (('a User', U['u']), ('an Admin without manage_topology', U['ao']),
                       ('an Admin without write evidence (read only)', U['ad']), ('an Admin with no right on the host', U['x'])):
@@ -148,6 +157,8 @@ try:
     check(created_by and created_by[0][0] == U['a']['userid'], 'created_by is the user of the call', created_by)
     new = audit_new(59, since)
     check(len(new) == 1 and new[0]['username'] == U['a']['name'] and 'no_host' in new[0]['details'], 'the audit record of the decision write: resource "Topology device", the user, no_host', new[:1])
+    f = flags(dev)
+    check(f.get(dev, {}).get('no_host') is True and not f[dev]['can_deny_host'], 'the panel now shows the record and offers no "Do not create a host"', f)
     since = audit_ids(59)
     r = call(U['a'], 'topologydevice.denyhost', {'deviceids': [dev]})
     check(r[0] and records(keys[0]) == 1 and not audit_new(59, since), 'a Device with the record: no error, nothing changes, no audit record', r)
@@ -163,6 +174,7 @@ try:
     print('=== allowhost removes what denyhost wrote ===')
     r = call(U['a'], 'topologydevice.allowhost', {'deviceids': [dev]})
     check(r[0] and records(keys[0]) == 0, 'allowhost: the record is gone', r)
+    check(flags(dev).get(dev, {}).get('can_deny_host') is True, 'the panel offers "Do not create a host" again', flags(dev))
     for text, params in (('no deviceids', {}), ('an empty list', {'deviceids': []}), ('an unknown parameter', {'deviceids': [dev], 'x': 1})):
         r = call(U['a'], 'topologydevice.denyhost', params)
         check((not r[0]) and 'Invalid parameter' in r[1], 'denyhost refused: %s' % text, r)

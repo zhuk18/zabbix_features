@@ -292,6 +292,18 @@ class CTopologyPrototype {
 			$userids = array_filter(array_map(static fn (array $records) => $records[0]['created_by'], $no_host));
 			$deleters = $userids ? API::User()->get(['output' => ['username', 'name', 'surname'], 'userids' => $userids, 'preservekeys' => true]) : [];
 		}
+		// D140 item 3 (model §10.3): "Do not create a host" is offered on a Device with a natural key, no host and no `no_host` record. A Device holding an identity key has a natural key;
+		// one without goes through the full rule (a `port:` key of its reporter port)
+		$with_key = [];
+		$candidates = [];
+		foreach ($nodes as $node) {
+			if ($node['type'] === 'device' && !isset($represented_ids[$node['id']]) && !array_key_exists($node['id'], $no_host)) {
+				$candidates[] = (string) $node['id'];
+			}
+		}
+		if ($candidates) {
+			$with_key = array_flip(DBfetchColumn(DBselect('SELECT DISTINCT device_id FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionId('device_id', $candidates)), 'device_id'));
+		}
 		foreach ($nodes as &$node) {
 			if ($node['type'] === 'device') {
 				$node['represented'] = isset($represented_ids[$node['id']]);
@@ -307,6 +319,10 @@ class CTopologyPrototype {
 						'at' => zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $record['created_at']),
 						'by' => array_key_exists((string) $record['created_by'], $deleters) ? getUserFullname($deleters[$record['created_by']]) : ''
 					];
+				}
+				elseif (!$node['represented'] && !$node['host_hidden'] && in_array((string) $node['id'], $candidates, true)
+						&& (isset($with_key[$node['id']]) || self::deviceNaturalKey((string) $node['id']) !== null)) {
+					$node['can_deny_host'] = true;
 				}
 			}
 			elseif ($node['type'] === 'host') {
