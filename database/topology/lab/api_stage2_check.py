@@ -146,12 +146,12 @@ try:
             # tasks 165 and 166: every get answers now; every other method still fails with "Not implemented." after the access check
             answers = method.endswith('.get') or method == 'topologyrun.request'      # task 168: topologyrun.request records a request now
             device_write = method.startswith('topologydevice.')      # task 170: the write methods of Devices work; the call with no parameters fails on its frame, after the access check
-            passed = ok if answers else ((not ok) and ('Invalid parameter' in text) if device_write else (not ok) and 'Not implemented.' in text)
+            passed = ok if answers else ((not ok) and ('Invalid parameter' in text) if device_write else not denied)      # server/052 (D144): the stub answer "Not implemented." is retired; the other methods are implemented (stage 4), so here only the access check counts: no permission error
             counted += 1
             if want == 'deny':
                 check(denied, '%s: %s is refused with the permission error' % (user['key'], method), text)
             else:
-                check(passed, '%s: %s passes the access check and %s' % (user['key'], method, 'answers (task 165)' if answers else 'fails with "Not implemented."'), text)
+                check(passed, '%s: %s passes the access check and %s' % (user['key'], method, 'answers (task 165)' if answers else 'is not refused (the access check; the methods are checked by the stage 4 scripts)'), text)
     print('matrix: %d calls' % counted)
     subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1"])      # the requests of the matrix (task 168)
     # the rights that depend on the fields of the call (API §7.2): a proxyid on a Device needs a Super admin
