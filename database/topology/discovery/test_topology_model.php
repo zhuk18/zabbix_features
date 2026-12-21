@@ -52,6 +52,10 @@ foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes',
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 $pdo->exec("CREATE TABLE hosts (hostid BIGINT UNSIGNED PRIMARY KEY, host VARCHAR(128) NOT NULL, name VARCHAR(128) NOT NULL DEFAULT '', status INT NOT NULL DEFAULT 0)");
 $pdo->exec('CREATE TABLE proxy (proxyid BIGINT UNSIGNED PRIMARY KEY)');
+// the audit record of the API's writes (CAudit reads the setting auditlog_enabled)
+$pdo->exec("CREATE TABLE settings (name VARCHAR(255) PRIMARY KEY, value_str TEXT, value_int INT NOT NULL DEFAULT 0, value_usrgrpid BIGINT UNSIGNED NULL, value_hostgroupid BIGINT UNSIGNED NULL, value_userdirectoryid BIGINT UNSIGNED NULL, value_mfaid BIGINT UNSIGNED NULL)");
+$pdo->exec("INSERT INTO settings (name, value_int) VALUES ('auditlog_enabled', 1)");
+$pdo->exec("CREATE TABLE auditlog (auditid VARCHAR(25) PRIMARY KEY, userid BIGINT UNSIGNED NULL, username VARCHAR(100) NOT NULL DEFAULT '', clock INT NOT NULL DEFAULT 0, action INT NOT NULL DEFAULT 0, ip VARCHAR(39) NOT NULL DEFAULT '', resourceid BIGINT UNSIGNED NULL, resourcename VARCHAR(255) NOT NULL DEFAULT '', resourcetype INT NOT NULL DEFAULT 0, recordsetid VARCHAR(25) NOT NULL DEFAULT '', details TEXT)");
 $pdo->exec('CREATE TABLE globalmacro (globalmacroid BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT, macro VARCHAR(255) NOT NULL DEFAULT \'\', value VARCHAR(2048) NOT NULL DEFAULT \'\')');
 $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, name VARCHAR(255) NOT NULL DEFAULT \'\', status INT NOT NULL DEFAULT 0, topology_type INT NOT NULL DEFAULT 0, type INT NOT NULL DEFAULT 0, key_ VARCHAR(2048) NOT NULL DEFAULT \'\', flags INT NOT NULL DEFAULT 0)');
 $pdo->exec('CREATE TABLE item_discovery (itemid BIGINT UNSIGNED PRIMARY KEY, key_ VARCHAR(2048) NOT NULL DEFAULT \'\')');
@@ -93,6 +97,26 @@ class API {
 	/** @var array[] active triggers: ['priority' => int, 'itemids' => [..]] */
 	public static array $triggers = [];
 	public static int $trigger_calls = 0;
+
+	/** The services of the page's writes, without the run lock and the session (the user is CWebUser::$data). */
+	public static function TopologyLink() {
+		return self::writes(CTopologyLinkWrites::class);
+	}
+
+	public static function TopologyPort() {
+		return self::writes(CTopologyPortWrites::class);
+	}
+
+	private static function writes(string $class) {
+		return new class($class) {
+			public function __construct(private string $class) {
+			}
+
+			public function __call($method, $args) {
+				return ($this->class)::$method($args[0], CWebUser::$data);
+			}
+		};
+	}
 
 	public static function Trigger() {
 		return new class {
