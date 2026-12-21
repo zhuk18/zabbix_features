@@ -3097,9 +3097,63 @@ const view = new class {
 		};
 		// a refusal stays until the operator changes the form
 		form.addEventListener('input', () => error(''));
+		// Same name on create (model 2.193 §9.7, D147 item 6): when a manual Device that the user can see has this name, the form asks before it saves. Cancel keeps the form, Continue creates.
+		// Discovered Devices with the same name are not asked about; the API does not ask. `confirmed_name` is the name that the operator has already said "Continue" for.
+		let confirmed_name = null;
+		const same_name_box = document.createElement('div');
+		same_name_box.className = 'topology-dialog-error topology-same-name';
+		same_name_box.hidden = true;
+		form.querySelector('.topology-dialog-error').after(same_name_box);
+		form.addEventListener('input', () => {
+			same_name_box.hidden = true;
+		});
+		const ask_same_name = (existing_devices, name) => new Promise(resolve => {
+			const first = existing_devices[0];
+			same_name_box.innerHTML = '';
+			const text = document.createElement('span');
+			const message = <?= json_encode(_('A device named %1$s already exists. Create another one?')) ?>.split('%1$s');
+			text.append(message[0], Object.assign(document.createElement('b'), {textContent: name}), message[1] ?? '', ' ');
+			const link = Object.assign(document.createElement('a'), {href: '#', textContent: <?= json_encode(_('Show it')) ?>});
+			link.addEventListener('click', event => {
+				event.preventDefault();
+				same_name_box.hidden = true;
+				resolve(false);
+				this.guard(() => this.chooseFound({node: first.id, include: [first.id]}));
+			});
+			const buttons_box = document.createElement('div');
+			buttons_box.className = 'topology-form-buttons';
+			const go_on = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Continue')) ?>, className: 'topology-same-name-continue'});
+			const cancel = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Cancel')) ?>, className: 'btn-alt topology-same-name-cancel'});
+			go_on.addEventListener('click', () => {
+				same_name_box.hidden = true;
+				resolve(true);
+			});
+			cancel.addEventListener('click', () => {
+				same_name_box.hidden = true;
+				resolve(false);
+			});
+			buttons_box.append(go_on, ' ', cancel);
+			same_name_box.append(text, link, buttons_box);
+			same_name_box.hidden = false;
+		});
 		const submit = async overlay => {
 			error('');
 			const value = id => form.querySelector(id).value.trim();
+			if (!device && value('#topology-device-name') !== '' && confirmed_name !== value('#topology-device-name')) {
+				let existing_devices = [];
+				try {
+					existing_devices = (await request('topology.devices.samename', {name: value('#topology-device-name')})).existing ?? [];
+				}
+				catch (exception) {
+					existing_devices = [];      // the question is a help: when it fails the form saves as before
+				}
+				if (existing_devices.length > 0) {
+					if (!(await ask_same_name(existing_devices, value('#topology-device-name')))) {
+						return;
+					}
+					confirmed_name = value('#topology-device-name');
+				}
+			}
 			const body = {name: value('#topology-device-name'), device_class: value('#topology-device-class'), chassis_id: value('#topology-device-mac'), mgmt_ip: value('#topology-device-ip')};
 			const rows = Array.from(tbody.querySelectorAll('tr'));
 			try {

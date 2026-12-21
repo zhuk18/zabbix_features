@@ -1226,6 +1226,35 @@ class CTopologyPrototype {
 	 *
 	 * @return string[]  topo_nodes.id values
 	 */
+	/**
+	 * Same name on create (model 2.193 §9.7, D147 item 6): the manual Devices whose name key (normalization §4.6) equals the name key of `$name` and that the user can see. Discovered Devices are
+	 * not asked about (their names repeat). Nothing is written; the API does not ask.
+	 *
+	 * @param callable $visible  list of Device ids => the ids of them that the user can see (the page passes CTopologyVisibility::devices())
+	 *
+	 * @return array  list of ['id', 'name']
+	 */
+	public static function findManualSameName(string $name, callable $visible): array {
+		$key = CTopologyAddress::nameKey($name);
+		if ($key === '') {
+			return [];
+		}
+		$found = [];
+		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.TopologyJson::exists('attrs', '$.created_by'));
+		while ($row = DBfetch($cursor, false)) {
+			$attrs = self::attrs($row);
+			if (($attrs['source'] ?? null) === 'manual' && CTopologyAddress::nameKey((string) ($attrs['sysname'] ?? '')) === $key) {
+				$found[(string) $row['id']] = (string) $attrs['sysname'];
+			}
+		}
+		$out = [];
+		foreach ($visible(array_keys($found)) as $id) {
+			$out[] = ['id' => (string) $id, 'name' => $found[(string) $id]];
+		}
+
+		return $out;
+	}
+
 	public static function getUnlinkedManualDeviceIds(): array {
 		$user = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? CWebUser::$data : (CApiService::$userData ?? []);
 		$super = ($user['type'] ?? null) == USER_TYPE_SUPER_ADMIN;
