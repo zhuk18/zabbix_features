@@ -459,6 +459,7 @@ final class CRouter {
 		'topology.nohost.remove'					=> [CControllerTopologyNoHostRemove::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.devices.find'						=> [CControllerTopologyDevicesFind::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.crawl.options'					=> [CControllerTopologyCrawlOptions::class,						ZBX_LAYOUT_JSON,		null],
+		'topology.crawl.state'						=> [CControllerTopologyCrawlState::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.crawl.discover'					=> [CControllerTopologyCrawlDiscover::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.devices.samename'					=> [CControllerTopologyDevicesSameName::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.hosts.search'						=> [CControllerTopologyHostsSearch::class,						ZBX_LAYOUT_JSON,		null],

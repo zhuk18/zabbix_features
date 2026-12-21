@@ -135,6 +135,8 @@ const view = new class {
 		document.getElementById('topology-zoom-out').addEventListener('click', () => this.zoomBy(1 / 1.4));
 		document.getElementById('topology-create-device')?.addEventListener('click', () => this.guard(() => this.deviceDialog(null)));
 		document.getElementById('topology-discover')?.addEventListener('click', () => this.guard(() => this.discoverDialog()));
+		this.can_discover = document.getElementById('topology-discover') !== null;
+		this.loadCrawlState();
 		this.initFind();
 		// Manual links contradicted by discovery (topology-1-model.md "Contradiction"): the buttons live in
 		// the details panel, which is rebuilt on every selection, so one delegated handler serves them all.
@@ -505,6 +507,13 @@ const view = new class {
 				link.textContent = link_text;
 			}
 			fill(true, null, text.replace('{count}', String(Number(view_state.count ?? 0))), link);
+			// UI §12.12 "Empty page": no host has a topology rule: Discover network is the first step
+			if (view_state.code === 'no_rule' && this.can_discover && !(this.crawl_rules > 0)) {
+				const body = element.querySelector('.topology-state-text');
+				const button = Object.assign(document.createElement('button'), {type: 'button', className: 'topology-discover-hint', textContent: <?= json_encode(_('Discover network')) ?>});
+				button.addEventListener('click', () => this.guard(() => this.discoverDialog()));
+				body.append(document.createElement('br'), <?= json_encode(_('Discover network: start from one switch.')) ?>, ' ', button);
+			}
 			return;
 		}
 		if (state === 'ok' || texts[state] === undefined) {
@@ -522,6 +531,109 @@ const view = new class {
 			fill(true, null, text);
 		}
 	}
+
+	// The state block (UI §12.12): the topology rules, running or idle, the last cycle, the hosts they made, the counts by reason. Each count is a link that draws those Devices: one Device through Find, several
+	// through the view that includes them (the same ids as Find gives a Device that the filter hides). The server disables a rule of "Keep discovering" off after a cycle with no target.
+	async loadCrawlState() {
+		const element = document.getElementById('topology-crawl-state');
+		if (element === null) {
+			return;
+		}
+		let answer;
+		try {
+			answer = await this.request('topology.crawl.state');
+		}
+		catch (exception) {
+			element.hidden = true;      // a user who may not read the rules sees no block
+			return;
+		}
+		clearTimeout(this.crawl_timer);
+		this.crawl_timer = setTimeout(() => this.loadCrawlState(), 30000);
+		const rules = answer.rules ?? [];
+		this.crawl_rules = rules.length;
+		element.textContent = '';
+		element.hidden = rules.length === 0;
+		if (rules.length === 0) {
+			return;
+		}
+		const labels = {
+			target: <?= json_encode(_('To discover')) ?>, has_host: <?= json_encode(_('Have a host')) ?>, no_host: <?= json_encode(_('Do not create a host')) ?>,
+			duplicate: <?= json_encode(_('Possible duplicate')) ?>, no_address: <?= json_encode(_('No address')) ?>, not_routable: <?= json_encode(_('No routable address')) ?>,
+			outside: <?= json_encode(_('Outside the allowed subnets')) ?>, in_use: <?= json_encode(_('Address used by another host')) ?>, other: <?= json_encode(_('Other')) ?>
+		};
+		const states = {running: <?= json_encode(_('Running')) ?>, idle: <?= json_encode(_('Idle')) ?>, finished: <?= json_encode(_('Finished')) ?>, disabled: <?= json_encode(_('Disabled')) ?>};
+		const link = (text, url) => {
+			const a = document.createElement('a');
+			a.textContent = text;
+			if (/^zabbix\.php\?/.test(String(url ?? ''))) {
+				a.href = url;
+			}
+			return a;
+		};
+		const head = document.createElement('div');
+		head.className = 'topology-crawl-head';
+		head.textContent = (element.classList.contains('topology-crawl-collapsed') ? '▸ ' : '▾ ') + <?= json_encode(_('Network discovery')) ?>;
+		head.addEventListener('click', () => {
+			const collapsed = element.classList.toggle('topology-crawl-collapsed');
+			head.textContent = (collapsed ? '▸ ' : '▾ ') + <?= json_encode(_('Network discovery')) ?>;
+			this.crawl_collapsed = collapsed;
+		});
+		element.append(head);
+		element.classList.toggle('topology-crawl-collapsed', this.crawl_collapsed === true);
+		for (const rule of rules) {
+			const box = document.createElement('div');
+			box.className = 'topology-crawl-rule';
+			box.dataset.druleid = rule.druleid;
+			const title = document.createElement('div');
+			const badge = Object.assign(document.createElement('span'), {className: 'topology-crawl-badge', textContent: states[rule.state] ?? rule.state});
+			badge.dataset.state = rule.state;
+			title.append(badge, ' ', rule.name, ' ');
+			title.append(link(<?= json_encode(_('Rule')) ?>, rule.rule_url), ' ');
+			if (rule.action_url) {
+				title.append(link(<?= json_encode(_('Action')) ?>, rule.action_url));
+			}
+			const facts = document.createElement('div');
+			facts.className = 'topology-crawl-line';
+			const last = rule.last_cycle > 0 ? new Date(rule.last_cycle * 1000).toLocaleString() : <?= json_encode(_('none yet')) ?>;
+			facts.append(`${<?= json_encode(_('Last cycle')) ?>}: ${last}`, `${<?= json_encode(_('Delay')) ?>}: ${rule.delay}`);
+			const hosts = document.createElement('span');
+			hosts.append(`${<?= json_encode(_('Hosts created')) ?>}: `, link(String(rule.hosts), rule.hosts_url));
+			facts.append(hosts);
+			const reasons = document.createElement('div');
+			reasons.className = 'topology-crawl-line topology-crawl-reasons';
+			for (const item of rule.reasons) {
+				const a = link(`${labels[item.reason] ?? item.reason}: ${item.count}`, null);
+				a.href = '#';
+				a.dataset.reason = item.reason;
+				a.addEventListener('click', event => {
+					event.preventDefault();
+					this.guard(() => this.showCrawlDevices(item.deviceids));
+				});
+				reasons.append(a);
+			}
+			if (rule.reasons.length === 0) {
+				reasons.append(<?= json_encode(_('No run has decided the targets of this rule yet.')) ?>);
+			}
+			box.append(title, facts, reasons);
+			element.append(box);
+		}
+	}
+
+	// the Devices of one count: one is found (Find), several are included in the view (the filter that Find uses for a Device that the filter hides), at most the limit of the server
+	async showCrawlDevices(ids) {
+		if (ids.length === 0) {
+			return;
+		}
+		if (ids.length === 1) {
+			await this.chooseFound({node: String(ids[0]), include: [String(ids[0])]});
+			return;
+		}
+		ids.forEach(id => this.include_ids.add(String(id)));
+		this.user_moved = false;
+		await this.loadDevices();
+		this.fit();
+	}
+
 
 	async loadDevices(options = {}) {
 		this.busy++;

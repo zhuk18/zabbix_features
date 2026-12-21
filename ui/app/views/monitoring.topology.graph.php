@@ -140,6 +140,16 @@ $page_styles = '
 .topology-link-pick:empty{display:none}
 .topology-link-pick a{margin-left:8px;cursor:pointer}
 .topology-link-button,.topology-unlink-button{padding:2px 7px;white-space:nowrap}
+.topology-crawl-state{flex:0 0 auto;margin-bottom:12px;border:1px solid #d9d9d9;background:#fbfbfb;font-size:12px}
+.topology-crawl-state[hidden]{display:none}
+.topology-crawl-head{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;font-weight:bold}
+.topology-crawl-rule{padding:6px 10px;border-top:1px solid #e6e6e6}
+.topology-crawl-rule .topology-crawl-line{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:3px}
+.topology-crawl-badge{display:inline-block;padding:0 6px;border-radius:2px;background:#e6e6e6;color:#1f2933}
+.topology-crawl-badge[data-state=running]{background:#d6f0d6}
+.topology-crawl-badge[data-state=finished]{background:#d6e6f5}
+.topology-crawl-reasons a{margin-right:12px;white-space:nowrap}
+.topology-crawl-state.topology-crawl-collapsed .topology-crawl-rule{display:none}
 .topology-filter-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:nowrap;flex:0 0 auto;margin-bottom:12px;padding:6px 10px;border:1px solid #d9d9d9;background:#fbfbfb}
 .topology-filter-field{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap}
 .topology-filter-bar label{font-size:12px;color:#1f2933;margin-right:4px}
@@ -300,6 +310,8 @@ $html_page
 			// §12.1 "Page header" (2.98): the title, the run state, the switch and the buttons are the header of the page (monitoring.topology.view.php); here only the message of a link in progress
 			(new CDiv())->setId('topology-link-pick')->addClass('topology-link-pick'),
 			$topology_filter,
+			// UI §12.12: the state of the topology discovery rules (collapsible); the script fills it and shows it while a rule exists
+			(new CDiv())->setId('topology-crawl-state')->addClass('topology-crawl-state')->setAttribute('hidden', 'hidden'),
 			(new CDiv([
 				// the controls of the graph, in the corner of the graph area (like the zoom controls of the Geomap widget): zoom in, zoom out, Fit (task 117 section 2)
 				(new CDiv([

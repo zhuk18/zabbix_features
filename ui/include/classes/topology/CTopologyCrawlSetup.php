@@ -316,14 +316,15 @@ class CTopologyCrawlSetup {
 
 	private const PROFILE_KEEP = 'web.topology.crawl.keep';
 
-	/** @return array  druleid => bool: "Keep discovering" of the rules that this page made (the profile of the page, one value for the installation is not possible: the profile is of a user) */
+	/** @return array  druleid => ['keep' => bool, 'since' => the time of the last "Discover"]: "Keep discovering" of the rules that this user made with the dialog (a setting of the user's profile: the rule has no place for it; a rule
+	 *  that this user did not make with the dialog is kept) */
 	public static function keepOf(): array {
 		return (array) (json_decode((string) CProfile::get(self::PROFILE_KEEP, '{}'), true) ?: []);
 	}
 
 	private static function setKeep(string $druleid, bool $keep): void {
 		$list = self::keepOf();
-		$list[$druleid] = $keep;
+		$list[$druleid] = ['keep' => $keep, 'since' => time()];
 		CProfile::update(self::PROFILE_KEEP, json_encode($list), PROFILE_TYPE_STR);
 	}
 }
