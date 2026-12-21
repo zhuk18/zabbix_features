@@ -3222,7 +3222,7 @@ class CTopologyPrototype {
 	 *
 	 * @return array  ['linkids' => [...], 'run' => ['status' => 'requested', 'requested_at' => int]]
 	 */
-	public static function acceptDiscovery(array $edge_ids): array {
+	public static function acceptDiscovery(array $edge_ids, ?string $by = null, ?int $user_type = null): array {
 		$edge_ids = array_values(array_unique(array_map('strval', $edge_ids)));
 		if (CTopologyRunRow::owner() === null) {
 			throw new Exception('Accept discovery runs under the run lock.');
@@ -3242,7 +3242,7 @@ class CTopologyPrototype {
 		}
 
 		$now = time();
-		$by = (string) (CWebUser::$data['username'] ?? '');
+		$by = $by ?? (string) (CWebUser::$data['username'] ?? '');
 		foreach ($rows as $edge_id => $row) {
 			$attrs = self::attrs($row);
 			$attrs['accepted_at'] = $now;
@@ -3251,7 +3251,7 @@ class CTopologyPrototype {
 		}
 
 		// D111 item 4: while the automatic runs are stopped after a crash, the request of a user who is not Super admin waits (reason `data`) until the stop ends
-		if (CWebUser::getType() != USER_TYPE_SUPER_ADMIN && CTopologyRunRow::state()['automatic_runs_stopped']) {
+		if (($user_type ?? CWebUser::getType()) != USER_TYPE_SUPER_ADMIN && CTopologyRunRow::state()['automatic_runs_stopped']) {
 			CTopologyRunRow::requestData();
 			$requested_at = (int) CTopologyRunRow::state()['requested_at'];
 		}

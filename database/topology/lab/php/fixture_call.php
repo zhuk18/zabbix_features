@@ -52,6 +52,11 @@ try {
 			$result = [];
 			break;
 
+		case 'topology.manual.keep':
+			CTopologyPrototype::keepManual((string) $params['edge_id'], (string) $params['device_id'], 'fixture');
+			$result = [];
+			break;
+
 		default:
 			throw new Exception('no such call: '.($input['call'] ?? ''));
 	}

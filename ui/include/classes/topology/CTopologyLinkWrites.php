@@ -380,7 +380,7 @@ class CTopologyLinkWrites {
 
 		$ids = array_values(array_unique($ids));
 		$before = self::requireLinks($ids, $user);
-		$answer = self::call(static fn () => CTopologyPrototype::acceptDiscovery($ids));
+		$answer = self::call(static fn () => CTopologyPrototype::acceptDiscovery($ids, (string) $user['username'], (int) $user['type']));
 		$new = [];
 		$old = [];
 

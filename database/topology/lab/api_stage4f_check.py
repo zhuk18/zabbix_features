@@ -278,8 +278,109 @@ try:
     r = call(U['a'], 'topologylink.delete', [l_dev])
     check(denied(r), 'a link that is gone: the permission error', r)
 
-    # a contradicted link needs a monitored topology rule with a snapshot and an observation of outcome shadowed: the success paths of acceptdiscovery and keep are exercised by the page check
-    # contradiction_click_check.py (Accept discovery, Keep manual by real clicks), which calls these methods since task 234
+    print('=== a contradicted manual link: acceptdiscovery, keep, revoke (task 235 part 3) ===')
+    # a contradicted link needs an observation of outcome shadowed on a Port of the link, from a monitored topology rule with a snapshot
+    rule = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid join hosts h on h.hostid = i.hostid where i.status = 0 and h.status = 0 and exists (select 1 from topology_prototype tp where tp.itemid = i.itemid and tp.discover = 0) limit 1")
+    if not rule:
+        check(False, 'a monitored topology rule with a snapshot exists (R1 must be up)')
+    else:
+        rule = rule[0][0]
+        cd1, cp1 = manual_device('lab234-c1', ['c1'])
+        cd2, cp2 = manual_device('lab234-c2', ['c2'])
+        hd, hp = manual_device('lab234-hid', ['h1'])
+        hd2, hp2 = manual_device('lab234-hid2', ['h1'])
+        r = call(None, 'topologylink.create', [{'src_portid': cp1['c1'], 'dst_portid': cp2['c2']}])
+        m = r[1]['linkids'][0]
+        row_ids = []
+        for n, (dev, hid) in enumerate(((cd1, hd), (cd1, hd2))):
+            row_id = 9000000000 + int(time.time()) % 100000 * 10 + n
+            row_ids.append(row_id)
+            sqlx("insert into topo_lld_row (topo_lld_rowid, itemid, raw_key, section, name, row_json, first_seen, last_seen) values (%d, %s, 'lab234:%d', 2, 'lab234', '{}', 1, 1)" % (row_id, rule, row_id))
+            sqlx("insert into topo_observations (itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%s, %d, 'lab234:%d', %s, 'lab234:%d', '{}', 'shadowed', %s, %s, 1, %d)" % (rule, row_id, row_id, cp1['c1'], row_id, m, hid, int(time.time())))
+        try:
+            got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
+            check(got[0] and [x['linkid'] for x in got[1]] == [m], 'the link M is contradicted by the observations of the rule', got)
+            since = audit_ids(61)
+            # keep: an ack per hidden neighbor; the same deviceid twice gives one entry
+            r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd, hd]})
+            acks = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0]).get('shadow_ack', [])
+            check(r[0] and r[1] == {'linkids': [m]} and [a['device_id'] for a in acks if str(a['device_id']) == hd] == [int(hd)] if acks and isinstance(acks[0].get('device_id'), int) else r[0] and len([a for a in acks if str(a['device_id']) == hd]) == 1,
+                  'keep (the same deviceid twice): one entry for the Device, {linkids}', [r, acks])
+            check(len(acks) == 1, 'keep acknowledged only the Device that was given', acks)
+            r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd2]})
+            acks = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0]).get('shadow_ack', [])
+            check(r[0] and len(acks) == 2, 'keep for the second hidden neighbor: two entries', [r, acks])
+            got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
+            check(got[0] and got[1] == [], 'every hidden neighbor kept: the link is no longer contradicted', got)
+            r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
+            acks = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0]).get('shadow_ack', [])
+            got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
+            check(r[0] and len(acks) == 1 and got[0] and [x['linkid'] for x in got[1]] == [m], 'revoke after keep: one entry left, the link is contradicted again', [r, acks, got])
+            r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd2]})
+            # the same result as the page: the page's code on the same stored state
+            before = sql('select attrs from topo_edges where id = %s' % m)[0][0]
+            pg = php_call('topology.manual.keep', {'edge_id': m, 'device_id': hd})
+            page_attrs = sql('select attrs from topo_edges where id = %s' % m)[0][0]
+            r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
+            r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd]})
+            api_attrs = sql('select attrs from topo_edges where id = %s' % m)[0][0]
+            strip = lambda a: [(x['device_id'], x.get('by')) for x in json.loads(a).get('shadow_ack', [])]
+            check(len(strip(page_attrs)) == len(strip(api_attrs)) == 1, 'the page and the API keep write the same entry (one ack for the Device)', [page_attrs, api_attrs])
+            r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
+            # acceptdiscovery
+            r = call(U['ad'], 'topologylink.acceptdiscovery', [m])
+            check(denied(r), 'acceptdiscovery by a read-only Admin: the permission error', r)
+            r = call(None, 'topologylink.acceptdiscovery', [m])
+            a = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0])
+            run = r[1].get('run', {}) if r[0] else {}
+            check(r[0] and r[1].get('linkids') == [m] and run.get('status') == 'requested' and int(run.get('requested_at', 0)) > 0, 'acceptdiscovery: {linkids, run: {status: requested, requested_at}}', r)
+            check('accepted_at' in a and a.get('accepted_by'), 'acceptdiscovery marks accepted_at and accepted_by', a)
+            check(sql('select requested_at from topo_run where id = 1')[0][0] not in ('', '0', 'NULL'), 'a run is requested (topo_run)', sql('select * from topo_run'))
+            new = audit_new(61, since)
+            check(any(n['action'] == '1' for n in new), 'the audit record: resource "Topology link", update (keep, revoke, accept)', [n['action'] for n in new])
+            r = call(None, 'topologylink.acceptdiscovery', [m])
+            check((not r[0]) and 'already' in r[1], 'acceptdiscovery again: refused, accepted already (the text of the page)', r)
+            r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd]})
+            check((not r[0]) and 'accepted' in r[1], 'keep on an accepted link: refused (the text of the page)', r)
+        finally:
+            sqlx("delete from topo_observations where remote_key like 'lab234:%'")
+            sqlx("delete from topo_lld_row where raw_key like 'lab234:%'")
+            sqlx("update topo_run set requested_at = 0 where id = 1")
+
+    print('=== Unlink with an active and a superseded link between the same Ports (task 235 part 1) ===')
+    ud1, up1 = manual_device('lab234-u1', ['u1'])
+    ud2, up2 = manual_device('lab234-u2', ['u2'])
+    r = call(None, 'topologylink.create', [{'src_portid': up1['u1'], 'dst_portid': up2['u2']}])
+    active = r[1]['linkids'][0]
+    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"lldp\",\"superseded_at\":1700000000}', 1)" % (up2['u2'], up1['u1']))
+    old = sql('select max(id) from topo_edges')[0][0]
+    got = call(None, 'topologylink.get', {'portids': [up1['u1'], up2['u2']], 'active': True, 'output': ['linkid', 'type', 'src_portid', 'dst_portid']})
+    ids = [x['linkid'] for x in got[1] if sorted([x['src_portid'], x['dst_portid']]) == sorted([up1['u1'], up2['u2']])] if got[0] else []
+    check(ids == [active], 'topologylink.get with both portids and active returns only the active link (what the controller deletes)', got)
+    pg = call(None, 'topologylink.delete', ids)
+    check(edge(active) is None and edge(old) is not None, 'Unlink deletes only the active link; the superseded link stays', [pg, edge(active), edge(old)])
+
+    print('=== the audit of a supersession (task 235 part 2) ===')
+    sd1, sp1 = manual_device('lab234-s1', ['s1'])
+    sd2, sp2 = manual_device('lab234-s2', ['s2'])
+    sd5, sp5 = manual_device('lab234-s5', ['s5'])
+    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"lldp\"}', 1)" % (sp1['s1'], sp5['s5']))
+    disc = sql('select max(id) from topo_edges')[0][0]
+    since = audit_ids(61)
+    r = call(None, 'topologylink.create', [{'src_portid': sp1['s1'], 'dst_portid': sp2['s2']}])
+    new = audit_new(61, since)
+    details = [n.get('details', '') for n in new]
+    st = sql('select json_extract(attrs, "$.superseded_at") from topo_edges where id = %s' % disc)[0][0]
+    if st not in ('NULL', ''):
+        check(r[0] and any('superseded_linkids' in str(d) and disc in str(d) for d in details), 'the record of the create lists the superseded discovered link (superseded_linkids)', [r, details])
+    else:
+        check(False, 'the manual create on a Port with a discovered link supersedes it', [r, st])
+    since = audit_ids(61)
+    sd3, sp3 = manual_device('lab234-s3', ['s3'])
+    sd4, sp4 = manual_device('lab234-s4', ['s4'])
+    r = call(None, 'topologylink.create', [{'src_portid': sp3['s3'], 'dst_portid': sp4['s4']}])
+    new = audit_new(61, since)
+    check(r[0] and new and all('superseded_linkids' not in str(n.get('details', '')) for n in new), 'a create that supersedes nothing has no superseded_linkids', new[:1])
 
     print('=== the run lock of §8 ===')
     sqlx("update topo_run set owner = 'alive:1:holder', heartbeat = %d where id = 1" % (int(time.time()) - 60))
