@@ -999,7 +999,7 @@ out:
 /* IngestFarPort::ifType */
 const char	*zbx_topology_farport_if_type(const char *value, const char *name)
 {
-	static const char *const virtual_types[] = {"24", "53", "131", "135", "136", "150", "166", NULL};
+	static const char *const virtual_types[] = {"24", "53", "131", "135", "136", "150", "166", "209", NULL};
 	static const char *const prefixes[] = {"mgmt", "management", "fxp0", "me0", "oob", NULL};
 	char	*trimmed, *key;
 	size_t	len;
