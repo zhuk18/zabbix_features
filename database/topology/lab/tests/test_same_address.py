@@ -1,7 +1,8 @@
 """same_address in the scope of each address (server/043 part 2, model 2.187, D138): close_duplicates() of topology_close.c on fixture rows of the lab database.
 Cases: (a) a Device with a MAC chassis and mgmt_ip A in `server`, and a Device without a chassis seen at A by a reporter in `server`: marked both ways; (b) the same with the address
 of the first in another scope (a reporter behind a proxy): not marked; (c) two Devices with MAC chassis and one address: not marked; (d) a mgmt_ip without mgmt_ip_scope: not marked;
-(e) a Device without a chassis with scope_ports and mgmt_ip in `server`, and another without a chassis at the same address: marked. The fixture rows are removed at the end."""
+(e) a Device without a chassis with scope_ports and mgmt_ip in `server`, and another without a chassis at the same address: marked. server/054 (model 2.194, D149): (f) a Device with the scope and no
+mgmt_ip (missing, null, empty) loses the scope in the run; (g) a Device with an address keeps its scope, and (a) to (e) are unchanged. The fixture rows are removed at the end."""
 import glob
 import json
 import os
@@ -77,6 +78,9 @@ def test_same_address(tmp_path):
         e_w = device({'sysname': 'sa-e-w'})
         seen_at(e_w, '10.243.0.6')
 
+        f_missing = device({'sysname': 'sa-f-missing', 'mgmt_ip_scope': 'server'})
+        f_null = device({'sysname': 'sa-f-null', 'mgmt_ip': None, 'mgmt_ip_scope': 'server'})
+        f_empty = device({'sysname': 'sa-f-empty', 'mgmt_ip': '', 'mgmt_ip_scope': 'proxy:77'})
         run = subprocess.run([exe, settings.get('db_user', 'zabbix'), settings['db_socket']], capture_output=True, text=True,
                              env=dict(os.environ, TARGETS_DB_PASSWORD=str(settings.get('db_password', ''))), timeout=120)
         assert run.returncode == 0 and 'close_duplicates ok' in run.stdout, run.stdout + run.stderr
@@ -89,6 +93,13 @@ def test_same_address(tmp_path):
         assert not candidates(b_x) and not candidates(b_y), 'b: another scope, not marked'
         assert not candidates(c_1) and not candidates(c_2), 'c: two MAC chassis, not marked'
         assert not candidates(d_x) and not candidates(d_y), 'd: no mgmt_ip_scope, not compared'
+        def attrs_of(nodeid):
+            return json.loads(f.sql('SELECT attrs FROM topo_nodes WHERE id = %s', (nodeid,))[0][0])
+
+        for nodeid in (f_missing, f_null, f_empty):
+            assert 'mgmt_ip_scope' not in attrs_of(nodeid), 'f: the scope without an address is removed'
+        assert attrs_of(f_empty).get('sysname') == 'sa-f-empty' and attrs_of(f_missing).get('last_seen') == now, 'f: nothing else of the Device changes'
+        assert attrs_of(a_x).get('mgmt_ip_scope') == 'server' and attrs_of(b_x).get('mgmt_ip_scope') == 'proxy:77' and attrs_of(e_z).get('mgmt_ip_scope') == 'server', 'g: a Device with an address keeps its scope'
         assert (e_w, 'same_address') in candidates(e_z) and (e_z, 'same_address') in candidates(e_w), 'e: no chassis, marked'
     finally:
         f.close()

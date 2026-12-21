@@ -933,6 +933,23 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 
 		CLOSE_TICK(run);
 
+		/* 2.194 (D149): a Device that has the scope and no mgmt_ip (an old run wrote it so, or the address went away) loses the scope; no database patch */
+		if (NULL != scope && (ZBX_JV_STR != zbx_jv_type(mgmt) || '\0' == *zbx_jv_as_str(mgmt, "")))
+		{
+			zbx_jv_t	*before = zbx_topology_store_node_attrs(run, dev->id), *attrs = zbx_jv_clone(before);
+
+			zbx_jv_del(attrs, "mgmt_ip_scope");
+			if (SUCCEED != zbx_topology_store_write_attrs(run, dev->id, attrs, before, NULL))
+			{
+				zbx_jv_free(attrs);
+				zbx_jv_free(before);
+				goto out;
+			}
+			zbx_jv_free(attrs);
+			zbx_jv_free(before);
+			continue;
+		}
+
 		if (ZBX_JV_STR != zbx_jv_type(mgmt) || ZBX_JV_STR != zbx_jv_type(scope) || '\0' == *zbx_jv_as_str(scope, "") ||
 				NULL == (text = zbx_topology_addr_ip_text(zbx_jv_as_str(mgmt, ""))))
 		{
