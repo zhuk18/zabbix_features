@@ -67,6 +67,10 @@ def test_bridge_path(tmp_path):
                   " VALUES (%s, %s, %s, 1, %s, %s, %s, 0, %s, %s)", (rowid, itemid, 'bp-%d' % index, name, json.dumps({'if_index': index, 'name': name, 'if_type': if_type}), index, f.now, f.now))
             rows.append(rowid)
         other = f.node('device', {'sysname': 'bp-not-a-reporter', 'last_seen': f.now})
+        # 2.192 (D144): a second far reporter in the same run: Ports br2 (209) and ether3, in the map of the run like the first (no PORTS rows are read any more)
+        reporter2 = f.node('device', {'sysname': 'bp-reporter-2', 'last_seen': f.now})
+        ports2 = {name: f.node('port', {'name': name, 'if_index': i, 'pseudo': False, 'if_type': 'virtual' if name == 'br2' else 'physical'}, device_id=reporter2) for i, name in enumerate(['br2', 'ether3', 'ether1'], 1)}
+        bridge_map = {str(reporter): ['bridge', 'bridge1'], str(reporter2): ['br2']}
 
         def candidate(device, rem_port, desc=None):
             c = {'remote_device_id': device, 'rem_port': rem_port, 'rem_port_type': 'interfaceName', 'source': 'lldp', 'pre_outcome': None}
@@ -75,8 +79,9 @@ def test_bridge_path(tmp_path):
             return c
 
         cases = [candidate(reporter, 'bridge/ether1'), candidate(reporter, 'bridge1/server-trunk/ether6'), candidate(reporter, 'Gi1/0/1'), candidate(reporter, 'ether1/ether6'),
-                 candidate(reporter, 'bridge/ether9'), candidate(reporter, 'bridge/ether9', 'ether1'), candidate(other, 'bridge/ether1')]
-        run = subprocess.run([exe, settings.get('db_user', 'zabbix'), settings['db_socket'], json.dumps(cases)], capture_output=True, text=True,
+                 candidate(reporter, 'bridge/ether9'), candidate(reporter, 'bridge/ether9', 'ether1'), candidate(other, 'bridge/ether1'),
+                 candidate(reporter2, 'br2/ether3'), candidate(reporter2, 'bridge/ether1'), candidate(reporter, 'br2/ether3'), candidate(reporter2, 'br2/ether1')]
+        run = subprocess.run([exe, settings.get('db_user', 'zabbix'), settings['db_socket'], json.dumps(cases), json.dumps(bridge_map)], capture_output=True, text=True,
                              env=dict(os.environ, TARGETS_DB_PASSWORD=str(settings.get('db_password', ''))), timeout=120)
         assert run.returncode == 0 and 'classify ok' in run.stdout, run.stdout + run.stderr
         out = json.loads(run.stdout.splitlines()[1])
@@ -93,6 +98,11 @@ def test_bridge_path(tmp_path):
         assert far(5) == ('port', ports['ether1'], None), 'bridge/ether9 with rem_port_desc ether1: the description, as before'
         # the pseudo Port is made in the transaction of the run (not committed by this program): its id, and none of the reporter's Ports
         assert far(6)[0] == 'port' and out[6]['remote_port_id'] and out[6]['remote_port_id'] not in ports.values(), 'a Device that is not a reporter: a pseudo Port, not a Port of the reporter'
+        # two far reporters in one run: each uses its own Ports of type 209
+        assert far(7) == ('port', ports2['ether3'], None), 'reporter 2: br2/ether3 -> its ether3'
+        assert far(8) == ('device', None, 'port_unmatched'), 'reporter 2: bridge is no Port of it (the bridge of reporter 1)'
+        assert far(9) == ('device', None, 'port_unmatched'), 'reporter 1: br2 is no Port of it'
+        assert far(10) == ('port', ports2['ether1'], None), 'reporter 2: br2/ether1 -> its ether1 (not the ether1 of reporter 1)'
     finally:
         for rowid in rows:
             f.sql('DELETE FROM topo_lld_row WHERE topo_lld_rowid = %s', (rowid,))

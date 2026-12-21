@@ -60,6 +60,7 @@ typedef struct
 	zbx_jv_t	*reporter_by_address;	/* segment => address => { hostid => true } */
 	zbx_jv_t	*reporter_device_of;	/* hostid => Device id */
 	zbx_jv_t	*port_macs;		/* MAC (normal form) => { hostid => true }: the port MACs of the reporters (6.7.1 row 1, 2.169); NULL until built */
+	zbx_jv_t	*bridge_ports;		/* Device id => [names of its Ports whose ifType in its PORTS rows is 209]: model 6.7.2 "Bridge path", 2.192; built with port_macs, NULL until built */
 	zbx_jv_t	*link_candidates;	/* array of candidate objects (every PHP key of a candidate, see IngestObserve) */
 	zbx_jv_t	*neighbor_snapshots;	/* itemid => {itemid, clock, hostid} */
 	zbx_jv_t	*failed_hosts;		/* hostid => true */
