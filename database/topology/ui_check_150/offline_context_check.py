@@ -80,9 +80,9 @@ if 'error' not in r:
     old = [n['id'] for n in data['superseded']['devices'] if n['type'] == 'device']
     check(r['host_found'], 'the Host node of %s is in the default view' % host)
     check(r['before']['superseded_links'] == 0 and r['before']['context_links'] == 0 and not (set(old) & set(r['before']['drawn'])), 'before the selection: no superseded link and the old neighbor is not drawn', r['before'])
-    check(r['selected']['context_links'] >= 1 and r['selected']['superseded_links'] >= 1, 'selected: the superseded link is in the data of the view (context)', r['selected'])
-    check(bool(old) and set(old) <= set(r['selected']['drawn']), 'selected: the node at the other end is drawn (as context)', [old, r['selected']['drawn']])
-    check(r['before']['drawn_superseded'] == 0 and r['selected']['drawn_superseded'] >= 1 and r['after']['drawn_superseded'] == 0, 'the superseded line is drawn (view.drawn_links) only while the node is selected', [r['before']['drawn_superseded'], r['selected']['drawn_superseded'], r['after']['drawn_superseded']])
+    check(r['selected']['context_links'] == 0 and r['selected']['superseded_links'] == 0 and not r['selected']['context_nodes'], 'selected: the graph has no superseded link and no context node (D135 item 4)', r['selected'])
+    check(bool(old) and not (set(old) & set(r['selected']['drawn'])), 'selected: the node at the other end of the superseded link is not drawn (D135 item 4)', [old, r['selected']['drawn']])
+    check(r['before']['drawn_superseded'] == 0 and r['selected']['drawn_superseded'] == 0 and r['after']['drawn_superseded'] == 0, 'no superseded line is drawn (view.drawn_links), also while the node is selected (D135 item 4)', [r['before']['drawn_superseded'], r['selected']['drawn_superseded'], r['after']['drawn_superseded']])
     check(r['panel']['replaced_rows'] == len(data['ports']['replaced']) >= 1 and r['panel']['replaced_open'] is False and 'Replaced links (%d)' % len(data['ports']['replaced']) in (r['panel']['replaced_summary'] or ''), 'part 3: the panel has the folded group Replaced links with one row for each superseded link', r['panel'])
     check('replaced at' in (r['panel']['replaced_text'] or '') and 'NA12501003431' in (r['panel']['replaced_text'] or ''), 'part 3: the row has the old neighbor and "replaced at <time>"', r['panel']['replaced_text'])
     check(r['panel']['links_with_old'] == 0 and r['panel']['after_ports'], 'part 3: the Links section has no superseded row, and the group is below the port groups', r['panel'])
