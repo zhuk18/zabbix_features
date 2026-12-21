@@ -33,6 +33,25 @@ try {
 			$result = ['edge_id' => CTopologyPrototype::linkPorts((string) $params['id'], (string) $params['dst_id'], '1')];
 			break;
 
+		// task 234: what the page's controllers did before they called the API methods (the domain code, no rights, no audit): a check compares the stored result of the method with it
+		case 'topology.ports.create':
+			$result = CTopologyPrototype::createPort((string) $params['device_id'], array_intersect_key($params, ['name' => 1, 'description' => 1]), '1');
+			break;
+
+		case 'topology.ports.delete':
+			$result = CTopologyPrototype::deletePort((string) $params['id'], '1');
+			break;
+
+		case 'topology.link.convert':
+			CTopologyPrototype::convertManualLink((string) $params['id'], isset($params['far_port_id']) ? (string) $params['far_port_id'] : null, isset($params['keep_port_id']) ? (string) $params['keep_port_id'] : null);
+			$result = [];
+			break;
+
+		case 'topology.link.remove':
+			CTopologyPrototype::removeLink((string) $params['id']);
+			$result = [];
+			break;
+
 		default:
 			throw new Exception('no such call: '.($input['call'] ?? ''));
 	}
