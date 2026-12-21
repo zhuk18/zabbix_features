@@ -232,7 +232,7 @@ def job_block(panel, job, tail=None):
         state = '<span class="warn">refused: the lab is held (exit 3)</span>'
     else:
         state = '<span class="%s">finished, exit %s</span>' % ('ok' if job['exit'] == 0 else 'bad', e(job['exit']))
-    return '<h2>Job %s</h2><p>%s &mdash; %s, started %s by %s %s</p><pre>%s</pre>' % (e(job['id']), e(job['title']), '', fmt_time(job['start']), e(job['owner']), state, e(panel.jobs.log(job['id'], tail=tail)))
+    return '<h2>Job %s</h2><p>%s, started %s by %s &mdash; %s</p><pre>%s</pre>' % (e(job['id']), e(job['title']), fmt_time(job['start']), e(job['owner']), state, e(panel.jobs.log(job['id'], tail=tail)))
 
 
 def topology_url(config, st):

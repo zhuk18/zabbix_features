@@ -14,7 +14,7 @@ case "${1:-status}" in
 		[ -x "$py" ] || { echo "the lab python does not exist: $py (LABPY)" >&2; exit 2; }
 		running && { echo "already running: $(cat "$pidfile")"; exit 0; }
 		mkdir -p "$dir"
-		cd "$here" && nohup "$py" -m panel "$@" > "$dir/panel.log" 2>&1 &
+		( cd "$here" && exec nohup "$py" -m panel "$@" ) > "$dir/panel.log" 2>&1 &      # exec: the pid below is the panel's own
 		echo $! > "$pidfile"
 		sleep 1
 		running && { cat "$dir/panel.log"; echo "started: $(cat "$pidfile")"; } || { cat "$dir/panel.log"; rm -f "$pidfile"; exit 1; } ;;
