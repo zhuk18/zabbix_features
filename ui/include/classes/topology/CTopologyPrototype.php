@@ -3379,7 +3379,7 @@ class CTopologyPrototype {
 	 * The operator decision "do not create a host for this Device" (§6.7.8 `no_host`, D115): one record for every Device that is represented by one of the hosts that a user deletes. It
 	 * is called by CHost::delete() before the hosts are deleted (the deletion clears represented_by), in the transaction of the deletion, for the hosts that the user deletes itself, not for
 	 * those that go with a deleted host prototype, LLD rule, template or parent host (D118 item 2). Zabbix server deletes hosts by its own code and never comes here.
-	 * A Device without a natural key gets no record: that is a Device without an identity key (seen by name only) whose reporter Ports are on Devices that no Host represents any more
+	 * A Device without a natural key gets no record (D140 item 3: an audit record that says so, and a warning of the frontend): that is a Device without an identity key (seen by name only) whose reporter Ports are on Devices that no Host represents any more
 	 * (the reporter's host was deleted or its association removed), so `port:<reporter hostid>:...` cannot be made; or such a Device, or its reporter Port, without a name.
 	 *
 	 * @param array $hostids
@@ -3397,12 +3397,31 @@ class CTopologyPrototype {
 			' JOIN hosts h ON h.hostid=n.host_ref WHERE d.type='.zbx_dbstr('device').' AND '.dbConditionId('n.host_ref', $hostids).' ORDER BY d.id'
 		));
 
+		$without_key = false;
+
 		foreach ($rows as $row) {
 			$natural = self::deviceNaturalKey((string) $row['id']);
 
-			if ($natural !== null && self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
-				self::auditNoHost($user, (string) $row['id'], (string) (self::attrs($row)['sysname'] ?? $natural), '', (string) $row['name']);
+			if ($natural !== null) {
+				if (self::writeDecision(CTopologyDecisionRules::KIND_NO_HOST, $natural, null)) {
+					self::auditNoHost($user, (string) $row['id'], (string) (self::attrs($row)['sysname'] ?? $natural), '', (string) $row['name']);
+				}
+
+				continue;
 			}
+
+			// D140 item 3: a Device without a natural key (a MikroTik reporter's Device) cannot be named by a record: the deletion is never silent. The host is deleted all the same;
+			// the audit record says that no `no_host` was written, and the frontend shows the warning (the API has no warning channel; CMessageHelper is the frontend's)
+			$name = (string) (self::attrs($row)['sysname'] ?? $row['id']);
+			CAudit::log($user['userid'], (string) ($user['userip'] ?? ''), (string) $user['username'], CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_DEVICE,
+				[['deviceid' => (string) $row['id'], 'name' => $name, 'no_host' => '', 'no_host_not_written' => 'no natural key; host '.$row['name'].' deleted']],
+				[(string) $row['id'] => ['deviceid' => (string) $row['id'], 'name' => $name, 'no_host' => '', 'no_host_not_written' => '']]
+			);
+			$without_key = true;
+		}
+
+		if ($without_key) {
+			CMessageHelper::addWarning(_('The topology cannot record this deletion; the host can be created again by network discovery.'));
 		}
 	}
 
