@@ -603,12 +603,14 @@ typedef struct
 	int	events_autoreg;
 	int	events_service;
 	int	services;
+	int	topology;
 	int	audit;
 	int	sessions;
 	int	trends;
 	int	history;
 
 	int	services_mode;
+	int	topology_mode;
 	int	audit_mode;
 	int	sessions_mode;
 	int	events_mode;
