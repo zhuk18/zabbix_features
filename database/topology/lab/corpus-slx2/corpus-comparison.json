@@ -1,0 +1,323 @@
+{
+ "walks": [
+  {
+   "walk": "slxos_slx9150",
+   "sysname": "<private>",
+   "rows": {
+    "ports": 115,
+    "lldp": 52
+   },
+   "rejected": {
+    "device": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)",
+    "cdp": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"
+   },
+   "status": "ok",
+   "counts": {
+    "nodes": 118,
+    "keys": 1,
+    "edges": 0,
+    "observations": 0,
+    "run_input": 0
+   },
+   "differences": [],
+   "php_summary": {
+    "devices_created": 2,
+    "devices_updated": 1,
+    "ports_created": 119,
+    "links_created": 4,
+    "pseudo_ports_converted": 0,
+    "pseudo_ports_ambiguous": 0,
+    "pseudo_ports_move_failed": 0,
+    "pseudo_ports_kept_manual": 0,
+    "pseudo_ports_removed": 0,
+    "pseudo_ports": [],
+    "pseudo_ports_reindexed": 0,
+    "reporters_processed": 1,
+    "reporters_skipped": {
+     "error": 1
+    },
+    "reporters_skipped_list": [],
+    "identity_keys_built": {
+     "devices": 0,
+     "keys": 0,
+     "skipped": []
+    },
+    "identity_keys_orphaned": 0,
+    "reporters_failed": {
+     "count": 0,
+     "list": []
+    },
+    "snapshots_ignored_type_mismatch": 0,
+    "snapshots_old": [],
+    "ports_neighbor_limit": [],
+    "hosts_ports_disagree": {
+     "count": 0,
+     "list": []
+    },
+    "ports_index_followed": 0,
+    "ports_index_dropped": 0,
+    "snapshots_total": {
+     "snapshots": 2,
+     "snapshot_rows": 167,
+     "snapshot_bytes": 25836
+    },
+    "fresh_seconds": 604800,
+    "freshness_warning": null,
+    "observations": {
+     "applied": 0,
+     "device_only": 0,
+     "shadowed": 0,
+     "conflict": 0,
+     "ambiguous": 0,
+     "old_snapshot": 0,
+     "port_limit": 0,
+     "local_port_unresolved": 0
+    },
+    "links_superseded": 0,
+    "links_revived": 0,
+    "ports_ambiguous": 0,
+    "links_ports_differ": 0,
+    "manual_links_contradicted": 0,
+    "manual_links_accepted_deleted": 0,
+    "associations_orphaned_cleared": 0,
+    "observations_removed": 0,
+    "links_device_level": 0,
+    "rows_identity_invalid": [],
+    "rows_chassis_invalid": [],
+    "rows_no_identity": {
+     "count": 0,
+     "by_rule": []
+    },
+    "rows_duplicate_claim": {
+     "count": 9,
+     "by_rule": {
+      "178095": 9
+     }
+    },
+    "rows_local_port_unresolved": {
+     "count": 45,
+     "by_reason": {
+      "name_on_several_ports": 45,
+      "if_index_missing": 0,
+      "no_ports": 0,
+      "name_not_found": 0
+     },
+     "by_rule": {
+      "178095": {
+       "name_on_several_ports": 45
+      }
+     }
+    },
+    "identity_keys_shared": {
+     "count": 0,
+     "list": []
+    },
+    "macs_shared": {
+     "count": 0,
+     "list": []
+    },
+    "hosts_associated_by_mac": {
+     "count": 0,
+     "list": []
+    },
+    "hosts_duplicate_transport": [],
+    "links_refined": 0,
+    "device_level_reasons": [],
+    "decisions": {
+     "merge": 0,
+     "not_same": 0,
+     "accept_chassis": 0,
+     "associate": 0
+    },
+    "decisions_conflict": [],
+    "decisions_ambiguous": [],
+    "decisions_not_applied": [],
+    "devices_last_seen_moved": 0,
+    "duplicate_candidates": {
+     "count": 0,
+     "pairs": 0,
+     "new": 0
+    },
+    "decisions_unrecorded_dismissals": 0,
+    "attention": [
+     {
+      "kind": "local_port_unresolved",
+      "reason": "name_on_several_ports",
+      "count": 45,
+      "hostid": 36518,
+      "host": "corpus-slxos-slx9150",
+      "itemid": 178095,
+      "rule": "Bench lldp",
+      "clock": null
+     }
+    ],
+    "stats": {
+     "seconds": 0.43,
+     "stages": {
+      "normalize": 0.04,
+      "self": 0.14,
+      "observe": 0.22,
+      "reconcile": 0.01,
+      "closing": 0.01
+     },
+     "peak_memory_bytes": 6291456,
+     "memory_limit": "2G",
+     "sql_queries": 174,
+     "reporters": 1,
+     "heartbeat_gap_max_seconds": 0,
+     "heartbeat_gap_step": "",
+     "snapshots": 2,
+     "snapshot_rows": 167,
+     "snapshot_bytes": 25836
+    }
+   },
+   "c_summary": {
+    "devices_created": 2,
+    "devices_updated": 1,
+    "ports_created": 119,
+    "links_created": 4,
+    "pseudo_ports_converted": 0,
+    "pseudo_ports_ambiguous": 0,
+    "pseudo_ports_move_failed": 0,
+    "pseudo_ports_kept_manual": 0,
+    "pseudo_ports_removed": 0,
+    "pseudo_ports": [],
+    "pseudo_ports_reindexed": 0,
+    "reporters_processed": 1,
+    "reporters_skipped": {
+     "error": 1
+    },
+    "reporters_skipped_list": [],
+    "identity_keys_built": {
+     "devices": 0,
+     "keys": 0,
+     "skipped": []
+    },
+    "identity_keys_orphaned": 0,
+    "reporters_failed": {
+     "count": 0,
+     "list": []
+    },
+    "snapshots_ignored_type_mismatch": 0,
+    "snapshots_old": [],
+    "ports_neighbor_limit": [],
+    "hosts_ports_disagree": {
+     "count": 0,
+     "list": []
+    },
+    "ports_index_followed": 0,
+    "ports_index_dropped": 0,
+    "snapshots_total": {
+     "snapshots": 2,
+     "snapshot_rows": 167,
+     "snapshot_bytes": 25836
+    },
+    "fresh_seconds": 604800,
+    "freshness_warning": null,
+    "observations": {
+     "applied": 0,
+     "device_only": 0,
+     "shadowed": 0,
+     "conflict": 0,
+     "ambiguous": 0,
+     "old_snapshot": 0,
+     "port_limit": 0,
+     "local_port_unresolved": 0
+    },
+    "links_superseded": 0,
+    "links_revived": 0,
+    "ports_ambiguous": 0,
+    "links_ports_differ": 0,
+    "manual_links_contradicted": 0,
+    "manual_links_accepted_deleted": 0,
+    "associations_orphaned_cleared": 0,
+    "observations_removed": 0,
+    "links_device_level": 0,
+    "rows_identity_invalid": [],
+    "rows_chassis_invalid": [],
+    "rows_no_identity": {
+     "count": 0,
+     "by_rule": []
+    },
+    "rows_duplicate_claim": {
+     "count": 9,
+     "by_rule": {
+      "178095": 9
+     }
+    },
+    "rows_local_port_unresolved": {
+     "count": 45,
+     "by_reason": {
+      "name_on_several_ports": 45,
+      "if_index_missing": 0,
+      "no_ports": 0,
+      "name_not_found": 0
+     },
+     "by_rule": {
+      "178095": {
+       "name_on_several_ports": 45
+      }
+     }
+    },
+    "identity_keys_shared": {
+     "count": 0,
+     "list": []
+    },
+    "macs_shared": {
+     "count": 0,
+     "list": []
+    },
+    "hosts_associated_by_mac": {
+     "count": 0,
+     "list": []
+    },
+    "hosts_duplicate_transport": [],
+    "links_refined": 0,
+    "device_level_reasons": [],
+    "decisions": {
+     "merge": 0,
+     "not_same": 0,
+     "accept_chassis": 0,
+     "associate": 0
+    },
+    "decisions_conflict": [],
+    "decisions_ambiguous": [],
+    "decisions_not_applied": [],
+    "devices_last_seen_moved": 0,
+    "duplicate_candidates": {
+     "count": 0,
+     "pairs": 0,
+     "new": 0
+    },
+    "decisions_unrecorded_dismissals": 0,
+    "attention": [
+     {
+      "kind": "local_port_unresolved",
+      "reason": "name_on_several_ports",
+      "count": 45,
+      "hostid": 36518,
+      "host": "corpus-slxos-slx9150",
+      "itemid": 178095,
+      "rule": "Bench lldp",
+      "clock": null
+     }
+    ],
+    "stats": {
+     "seconds": 0,
+     "stages": [],
+     "peak_memory_bytes": 6676480,
+     "memory_limit": "",
+     "sql_queries": 0,
+     "reporters": 1,
+     "heartbeat_gap_max_seconds": 0,
+     "heartbeat_gap_step": "",
+     "snapshots": 2,
+     "snapshot_rows": 167,
+     "snapshot_bytes": 25836
+    },
+    "executor": "c-full"
+   },
+   "seconds": 14.4
+  }
+ ]
+}
