@@ -128,6 +128,7 @@ class CTopologyPrototype {
 	/** @param array $transient_hostids  hostids of the hosts without a Host node that the view draws (model 2.95 §12.1): nodes `host:<hostid>`, nothing is stored */
 	public static function getDevices(?array $node_ids = null, array $transient_hostids = []): array {
 		$nodes = [];
+		$has_duplicate = [];
 		$visible_hostids = self::getVisibleHostIds();
 		$sql = 'SELECT node.id,node.type,node.attrs,node.created_at,node.host_ref,node.proxy_ref,'.
 				'host.name AS host_name,host.status AS host_status,host.maintenance_status AS host_maintenance_status,'.
@@ -186,6 +187,7 @@ class CTopologyPrototype {
 					}
 					// topology-1-model.md §6.7.5: possible duplicates (the evidence ingest wrote); resolved below, in one query
 					$node['duplicates'] = $attrs['duplicate_candidates'] ?? [];
+					$has_duplicate[(string) $row['id']] = !empty($attrs['duplicate_candidates']);
 					$node['dismissed'] = $attrs['duplicate_dismissed'] ?? [];
 					$device_ids[] = $row['id'];
 					break;
@@ -313,6 +315,10 @@ class CTopologyPrototype {
 				$node['represented_hostid'] = $representing_hostids[$node['id']] ?? null;
 				// access spec §3.12 item 6: associated with a host that the caller can't read: the panel says so and offers neither Create host nor Associate
 				$node['host_hidden'] = $node['represented'] && $node['represented_hostid'] === null && !self::isRepresentedByProxy((string) $node['id']);
+				// 2.191 (D142, FR-0 1.38 Later 13): a Device without a host that has a duplicate candidate is no target of the crawl while the pair is open: the panel says why
+				if (!$node['represented'] && !$node['host_hidden'] && !empty($has_duplicate[(string) $node['id']])) {
+					$node['crawl_skipped_duplicate'] = true;
+				}
 				if (!$node['represented'] && array_key_exists($node['id'], $no_host)) {
 					$record = $no_host[$node['id']][0];
 					$node['no_host'] = [

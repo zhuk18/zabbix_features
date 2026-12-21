@@ -142,6 +142,15 @@ try:
     check(f.get(dev, {}).get('can_deny_host') is True and not f[dev]['no_host'], 'a Device with a key, no host, no record: the panel offers "Do not create a host"', f)
     check(not f.get(keyless, {}).get('can_deny_host') and not f.get(hosted, {}).get('can_deny_host'), 'a Device without a natural key, and a Device with a host: not offered', f)
 
+    print('=== the panel line of a duplicate pair (model 2.191 §10.3, D142) ===')
+    check(not f.get(dev, {}).get('crawl_skipped_duplicate'), 'a Device without a duplicate candidate: no line', f)
+    sqlx("update topo_nodes set attrs = json_set(attrs, '$.duplicate_candidates', json_array(json_object('device_id', %s, 'reason', 'same_address'))) where id in (%s, %s)" % (keyless, dev, hosted))
+    f2 = flags(dev, hosted)
+    check(f2.get(dev, {}).get('crawl_skipped_duplicate') is True, 'a Device without a host that has a duplicate candidate: the line that says discovery skips it', f2)
+    check(not f2.get(hosted, {}).get('crawl_skipped_duplicate'), 'a Device with a host: no line', f2)
+    sqlx("update topo_nodes set attrs = json_remove(attrs, '$.duplicate_candidates') where id in (%s, %s)" % (dev, hosted))
+    check(not flags(dev).get(dev, {}).get('crawl_skipped_duplicate'), 'the pair ended: no line', flags(dev))
+
     print('=== topologydevice.denyhost: rights (API §7.2) ===')
     for who, user in (('a User', U['u']), ('an Admin without manage_topology', U['ao']),
                       ('an Admin without write evidence (read only)', U['ad']), ('an Admin with no right on the host', U['x'])):

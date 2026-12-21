@@ -1755,12 +1755,16 @@ const view = new class {
 
 	// D115: the operator decision `no_host` of a Device: who deleted its host and when, and the removal without a host. The words are here only (the UI spec decides them later).
 	noHostFragment(device) {
+		// 2.191 (D142, FR-0 1.38 Later 13): a Device without a host that has a duplicate candidate: why discovery skips it
+		const skipped = device?.crawl_skipped_duplicate && !device.no_host
+			? `<div class="topology-nohost">${this.escape(<?= json_encode(_('Network discovery does not create a host for this device while it has a possible duplicate: merge the Devices, mark them as not the same device, or delete one.')) ?>)}</div>`
+			: '';
 		// D140 item 3 (model §10.3): a Device with a natural key, no host and no record: "Do not create a host"
 		if (device?.can_deny_host && !device.no_host && <?= json_encode($data['can_create_host'] ?? false) ?>) {
-			return `<div class="topology-nohost"><button type="button" class="btn-alt topology-nohost-add">${this.escape(<?= json_encode(_('Do not create a host')) ?>)}</button></div>`;
+			return `<div class="topology-nohost"><button type="button" class="btn-alt topology-nohost-add">${this.escape(<?= json_encode(_('Do not create a host')) ?>)}</button></div>${skipped}`;
 		}
 		if (!device?.no_host) {
-			return '';
+			return skipped;
 		}
 		const who = device.no_host.by === '' ? <?= json_encode(_('a user')) ?> : device.no_host.by;
 		const text = <?= json_encode(_('Host deleted by %1$s at %2$s. Network discovery does not create a host for this device.')) ?>
