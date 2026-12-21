@@ -496,6 +496,13 @@ class API {
 	}
 
 	/**
+	 * @return CTopologyCrawl
+	 */
+	public static function TopologyCrawl() {
+		return self::getApi('topologycrawl');
+	}
+
+	/**
 	 * @return CTopologyDecision
 	 */
 	public static function TopologyDecision() {
