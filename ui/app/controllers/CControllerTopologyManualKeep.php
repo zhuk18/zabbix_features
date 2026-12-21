@@ -22,9 +22,8 @@ class CControllerTopologyManualKeep extends CController {
 
 	protected function doAction() {
 		try {
-			CTopologyRunRow::guard(fn () => CTopologyPrototype::keepManual($this->getInput('edge_id'), $this->getInput('device_id'),
-				(string) CWebUser::$data['username']
-			));
+			// task 234 (API §6.3): the page writes through `topologylink.keep`
+			self::apiResult(API::TopologyLink()->keep(['linkid' => $this->getInput('edge_id'), 'deviceids' => [$this->getInput('device_id')]]));
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}

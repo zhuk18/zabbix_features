@@ -28,7 +28,8 @@ class CControllerTopologyManualAccept extends CController {
 		}
 
 		try {
-			$answer = CTopologyRunRow::guard(fn () => CTopologyPrototype::acceptDiscovery($edge_ids));
+			// task 234 (API §6.3): the page writes through `topologylink.acceptdiscovery`
+			$answer = self::apiResult(API::TopologyLink()->acceptdiscovery(array_values($edge_ids)));
 			$answer['success'] = true;
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode($answer)]));
 		}

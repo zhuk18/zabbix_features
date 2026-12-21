@@ -21,7 +21,8 @@ class CControllerTopologyManualRevoke extends CController {
 
 	protected function doAction() {
 		try {
-			CTopologyRunRow::guard(fn () => CTopologyPrototype::revokeAcknowledgment($this->getInput('edge_id'), $this->getInput('device_id')));
+			// task 234 (API §6.3): the page writes through `topologylink.revoke`
+			self::apiResult(API::TopologyLink()->revoke(['linkid' => $this->getInput('edge_id'), 'deviceids' => [$this->getInput('device_id')]]));
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}

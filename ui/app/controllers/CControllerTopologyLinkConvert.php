@@ -21,9 +21,14 @@ class CControllerTopologyLinkConvert extends CController {
 
 	protected function doAction() {
 		try {
-			CTopologyRunRow::guard(fn () => CTopologyPrototype::convertManualLink($this->getInput('id'),
-				$this->hasInput('far_port_id') ? $this->getInput('far_port_id') : null,
-				$this->hasInput('keep_port_id') ? $this->getInput('keep_port_id') : null));
+			// task 234 (API §6.3): the page writes through `topologylink.update`: dst_portid the far Port (to physical_link), or 0 with keep_portid (to device_link)
+			$row = ['linkid' => $this->getInput('id'), 'dst_portid' => $this->hasInput('far_port_id') ? $this->getInput('far_port_id') : '0'];
+
+			if ($this->hasInput('keep_port_id')) {
+				$row['keep_portid'] = $this->getInput('keep_port_id');
+			}
+
+			self::apiResult(API::TopologyLink()->update([$row]));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}
 		catch (Exception $exception) {

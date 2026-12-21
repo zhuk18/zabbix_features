@@ -17,4 +17,13 @@ trait CTopologyJsonInput {
 
 		return false;
 	}
+
+	/** Task 234: the result of a method of the API called by a controller; a refusal (the method gives false and the messages) is an exception with the text of the method, which the controller shows as it is. */
+	protected static function apiResult($result) {
+		if ($result === false) {
+			throw new Exception(implode(' ', array_column(get_and_clear_messages(), 'message')));
+		}
+
+		return $result;
+	}
 }

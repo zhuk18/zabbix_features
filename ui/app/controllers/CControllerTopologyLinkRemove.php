@@ -21,7 +21,8 @@ class CControllerTopologyLinkRemove extends CController {
 
 	protected function doAction() {
 		try {
-			CTopologyRunRow::guard(fn () => CTopologyPrototype::removeLink($this->getInput('id')));
+			// task 234 (API §6.3): the page writes through `topologylink.delete`
+			self::apiResult(API::TopologyLink()->delete([$this->getInput('id')]));
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true])]));
 		}
 		catch (Exception $exception) {

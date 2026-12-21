@@ -10,8 +10,8 @@ class CControllerTopologyPortsLink extends CController {
 	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 	protected function doAction() {
 		try {
-			$edge_id = CTopologyRunRow::guard(fn () => CTopologyPrototype::linkPorts($this->getInput('id'), $this->getInput('dst_id'),
-				(string) CWebUser::$data['userid']));
+			// task 234 (API §6.3): the page writes through `topologylink.create`
+			$edge_id = self::apiResult(API::TopologyLink()->create([['src_portid' => $this->getInput('id'), 'dst_portid' => $this->getInput('dst_id')]]))['linkids'][0];
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true, 'edge_id' => $edge_id])]));
 		}
 		catch (Exception $exception) {

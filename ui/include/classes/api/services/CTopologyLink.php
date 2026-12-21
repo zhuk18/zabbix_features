@@ -15,7 +15,7 @@
 
 
 /**
- * Topology API: physical_link and device_link (model §4) (`topologylink`; API spec 0.16 §3, §5.3, §6.3, §7). Stage 2 of plan D18: the frame; no method does its work yet.
+ * Topology API: physical_link and device_link (model §4) (`topologylink`; API spec 0.16 §3, §5.3, §6.3, §7). Task 234 (D17): the six write methods (CTopologyLinkWrites).
  */
 class CTopologyLink extends CTopologyApiService {
 
@@ -51,7 +51,7 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function create(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyLinkWrites::create($params, self::$userData));
 	}
 
 	/**
@@ -62,7 +62,7 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function update(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyLinkWrites::update($params, self::$userData));
 	}
 
 	/**
@@ -73,7 +73,7 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function delete(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyLinkWrites::delete($params, self::$userData));
 	}
 
 	/**
@@ -84,7 +84,7 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function acceptdiscovery(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyLinkWrites::acceptdiscovery($params, self::$userData));
 	}
 
 	/**
@@ -95,7 +95,7 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function keep(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyLinkWrites::keep($params, self::$userData));
 	}
 
 	/**
@@ -106,6 +106,6 @@ class CTopologyLink extends CTopologyApiService {
 	 * @return array|string
 	 */
 	public function revoke(array $params) {
-		self::notImplemented();
+		return self::withRunLock(static fn () => CTopologyLinkWrites::revoke($params, self::$userData));
 	}
 }
