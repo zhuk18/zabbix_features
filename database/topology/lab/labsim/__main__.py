@@ -62,6 +62,7 @@ def main(argv=None):
     p = sub.add_parser('lock', help='the owner lock of the lab (task 236): take | release | break')
     p.add_argument('action', choices=['take', 'release', 'break'])
     p.add_argument('--note', default='', help='take: why (shown to the others)')
+    p.add_argument('--if-needed', action='store_true', help='take: when you hold the lock already, leave it as it is and exit %d (a script that must not release its caller\'s lock)' % lock.EXIT_MINE)
     p.add_argument('--reason', default='', help='break: why (written to run/lock.log)')
     sub.add_parser('restore', help='restore what an interrupted run changed in Zabbix (item intervals, freshness macro)')
     p = sub.add_parser('compare-reports', help='compare two run reports, ignoring clocks and ids'); p.add_argument('a'); p.add_argument('b')
@@ -93,7 +94,10 @@ def changes_lab(a):
 def lock_command(a):
     try:
         if a.action == 'take':
-            held = lock.take(a.note)
+            held = lock.take(a.note, if_needed=a.if_needed)
+            if held is None:
+                print('the lab is held by you already')
+                return lock.EXIT_MINE
             print('the lab is held by %s: %s' % (held['owner'], held.get('note') or '(no note)'))
         elif a.action == 'release':
             held = lock.release()

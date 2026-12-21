@@ -17,6 +17,7 @@ from . import ctl
 from .model import LabError
 
 EXIT_HELD = 3
+EXIT_MINE = 10       # `lock take --if-needed`: the lock was yours already, nothing was taken
 
 # the commands that change the lab or Zabbix (the final list is in the lab README); the others never check the lock
 MUTATING = ('up', 'down', 'show', 'step', 'fault', 'provision', 'run', 'restore', 'remove', 'lock-take')
@@ -87,8 +88,9 @@ def _entry(note, implicit):
     return {'owner': owner(), 'note': note, 'since': int(time.time()), 'pid': os.getpid(), 'implicit': implicit}
 
 
-def take(note='', run_dir=None):
-    """`lock take`: hold the lab until `lock release`. The same owner: the note is replaced and the time kept."""
+def take(note='', run_dir=None, if_needed=False):
+    """`lock take`: hold the lab until `lock release`. The same owner: the note is replaced and the time kept; with `if_needed` the lock of the same owner is left as it is and None is returned (a script
+    that finds the lock held by its caller does not release it at its end)."""
     for _ in range(3):
         held = read(run_dir)
         if held and _stale(held):
@@ -97,6 +99,8 @@ def take(note='', run_dir=None):
         if held:
             if held['owner'] != owner():
                 raise LockHeld(held_message(held))
+            if if_needed:
+                return None
             held['note'] = note or held.get('note') or ''
             held['implicit'] = False
             held['pid'] = os.getpid()

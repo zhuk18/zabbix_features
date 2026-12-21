@@ -33,6 +33,10 @@ failed=0
 labpy=${LABPY:-$HOME/work/labenv/bin/python}
 phpunit=${PHPUNIT:-$HOME/work/tools/phpunit-8.5.phar}
 results=$(mktemp)
+# task 236: the lab has one owner; the checks below change the lab and the topo_* tables. A caller of the same owner (run_level3.sh) keeps its lock.
+py=$labpy; lab_dir=$here/lab
+. "$here/lab/lock.sh"
+[ $list_only = 1 ] || lab_lock_take "run_php_tests.sh"
 # the legend state of Admin (the page checks toggle it): saved at the start, put back at the end, also after a failure (task 100 §4)
 # task 161 (D46 item 4): the page checks log in as ZBX_UI_USER, a second Super admin, so the rows they write are of that user, not of Admin
 ui_user=${ZBX_UI_USER:-Admin}; ui_user=${ui_user//\'/}
@@ -120,7 +124,7 @@ restore_automatic_runs() {
 }
 [ -z "$auto_stopped_saved" ] || mysql -u"$user" zabbix -e "UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1" 2>/dev/null
 # one trap: a second `trap ... EXIT` replaces the first (the legend and the results file were not cleaned before task 161)
-trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; restore_automatic_runs; rm -f "$results"' EXIT
+trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; restore_automatic_runs; lab_lock_release; rm -f "$results"' EXIT
 
 save_kept_filter      # before the first test: a test of any area may change the rows
 

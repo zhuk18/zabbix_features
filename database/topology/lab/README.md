@@ -89,6 +89,9 @@ It lives in `labsim`, so it holds for the command line, the scripts and the pane
   is dead (SIGKILL) is cleared by the next command.
 - The lock is about the owner, not about which commands may run together: what lab spec 6.4a and the address plan allow stays allowed for one owner. The scripts (`run_level3.sh`, `run_c1_core.sh`,
   `run_php_tests.sh`) take the lock with `lock take` at their start and release it in a `trap`; their `labsim` calls are then the same owner's.
+- Scripts (task 236 part 3): `run_level3.sh`, `run_c1_core.sh`, `../run_php_tests.sh` and `setup/lab-proxies.sh` / `setup/lab-proxy.sh` (create, start, stop, remove) source `lock.sh`: `lab_lock_take` at the start
+  (`labsim lock take --if-needed`: a lock of the same owner is left to its caller) and `lab_lock_release` in the `trap`. A `*_check.py` or `c_*.py` file that calls `labsim` is covered by `labsim` itself; one
+  that writes `topo_*` or the lab hosts by itself (SQL or API) does not take the lock: it runs under `run_php_tests.sh` / `run_level3.sh`, or by hand next to `labsim lock take`.
 
 ## Rules the tool keeps
 

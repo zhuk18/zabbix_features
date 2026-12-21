@@ -26,6 +26,10 @@ fi
 if [ "${1:-}" = full ]; then opt=""; else opt="--core"; fi
 office=stands/office/lab-office.yaml
 status=0
+. "$here/lock.sh"
+lab_lock_take "run_c1_core.sh"
+trap lab_lock_release EXIT
+trap 'exit 130' INT TERM
 echo "C1${opt:+-core} start $(date +%T)"
 "$py" -m labsim --lab $office down >/dev/null 2>&1
 "$py" -m labsim c1 run $opt; rc=$?

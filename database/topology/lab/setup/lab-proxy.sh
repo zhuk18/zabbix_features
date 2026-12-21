@@ -13,6 +13,12 @@ pidfile=/tmp/lab_zabbix_proxy.pid
 name=lab-proxy
 api() { curl -s -H 'Content-Type: application/json-rpc' -H "Authorization: Bearer $ZBX_TOKEN" -d "{\"jsonrpc\":\"2.0\",\"method\":\"$1\",\"params\":$2,\"id\":1}" "${ZBX_URL:-http://localhost/zabbix/ui/api_jsonrpc.php}"; }
 running() { [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
+here=$(cd "$(dirname "$0")" && pwd)
+# task 236: the lab has one owner; what changes the proxies (the lab hosts) takes the lock for its run (a caller of the same owner keeps its own)
+case "$1" in create|start|stop|remove)
+	py=${LABPY:-$HOME/work/labenv/bin/python}; lab_dir=$here/..
+	. "$here/../lock.sh"; lab_lock_take "$(basename "$0") $1"; trap lab_lock_release EXIT ;;
+esac
 case "$1" in
 create)
 	mysql -uzabbix -e "CREATE DATABASE IF NOT EXISTS zabbix_proxy CHARACTER SET utf8mb4 COLLATE utf8mb4_bin"

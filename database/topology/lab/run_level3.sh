@@ -19,11 +19,15 @@ py=${LABPY:-$HOME/work/labenv/bin/python}
 [ -x "$py" ] || { echo "the lab python does not exist: $py (LABPY)" >&2; exit 2; }
 [ -n "${ZBX_TOKEN:-}" ] || { echo "ZBX_TOKEN is not set" >&2; exit 2; }
 mkdir -p "$logs" || exit 2
+. "$here/lock.sh"
+lab_lock_take "run_level3.sh"        # task 236: the lab has one owner; the `labsim` calls below are the same owner's
 if [ $disable_extra = 1 ]; then
-	trap '"$py" lab_guard.py enable' EXIT
+	trap '"$py" lab_guard.py enable; lab_lock_release' EXIT
 	trap 'exit 130' INT TERM
 	"$py" lab_guard.py disable || exit 2
 else
+	trap lab_lock_release EXIT
+	trap 'exit 130' INT TERM
 	"$py" lab_guard.py check || exit 2
 fi
 office=stands/office/lab-office.yaml
