@@ -113,6 +113,10 @@ class API {
 			}
 
 			public function __call($method, $args) {
+				if ($method === 'get') {
+					return CTopologyGets::links(CWebUser::$data, $args[0]);
+				}
+
 				return ($this->class)::$method($args[0], CWebUser::$data);
 			}
 		};

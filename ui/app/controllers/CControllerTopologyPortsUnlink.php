@@ -10,14 +10,20 @@ class CControllerTopologyPortsUnlink extends CController {
 	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 	protected function doAction() {
 		try {
-			// task 234 (API §6.3): "Unlink" of two Ports = the links between them (get by the Ports) + `topologylink.delete`
-			$a = zbx_dbstr($this->getInput('id'));
-			$b = zbx_dbstr($this->getInput('dst_id'));
+			// task 235 (API §6.3, model §9.1 F-3): the active link with both Ports as its ends, by `topologylink.get`; a superseded link stays
+			$a = (string) $this->getInput('id');
+			$b = (string) $this->getInput('dst_id');
 			$ids = [];
-			$cursor = DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('physical_link').' AND ((src_id='.$a.' AND dst_id='.$b.') OR (src_id='.$b.' AND dst_id='.$a.'))');
 
-			while ($row = DBfetch($cursor, false)) {
-				$ids[] = (string) $row['id'];
+			foreach (API::TopologyLink()->get(['portids' => [$a, $b], 'active' => true, 'output' => ['linkid', 'type', 'src_portid', 'dst_portid']]) as $link) {
+				$ends = [(string) $link['src_portid'], (string) $link['dst_portid']];
+				sort($ends);
+				$want = [$a, $b];
+				sort($want);
+
+				if ($link['type'] === 'physical_link' && $ends === $want) {
+					$ids[] = (string) $link['linkid'];
+				}
 			}
 
 			if ($ids) {
