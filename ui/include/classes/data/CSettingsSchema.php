@@ -209,6 +209,15 @@ final class CSettingsSchema {
 			'default' => '365d',
 			'length' => 32
 		],
+		'hk_topology_mode' => [
+			'column' => 'value_int',
+			'default' => 1
+		],
+		'hk_topology' => [
+			'column' => 'value_str',
+			'default' => '31d',
+			'length' => 32
+		],
 		'hk_sessions_mode' => [
 			'column' => 'value_int',
 			'default' => 1

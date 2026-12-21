@@ -68,6 +68,7 @@ $html_page = (new CHtmlPage())
 						->setAttribute('data-state', $run_kind)
 						->addClass(ZBX_STYLE_GREY)
 				)
+				->addItem($is_graph && $data['can_discover'] ? (new CSimpleButton(_('Discover network')))->setId('topology-discover') : null)
 				->addItem($data['runs_stopped'] && !$data['can_run_stopped']
 					? null
 					: (new CSimpleButton(_('Run reconciliation')))

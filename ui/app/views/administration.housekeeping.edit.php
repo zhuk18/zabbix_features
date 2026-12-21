@@ -99,6 +99,21 @@ $house_keeper_tab = (new CFormList())
 			->setEnabled($data['hk_services_mode'] == 1)
 			->setAriaRequired()
 	)
+	->addRow((new CTag('h4', true, _('Topology')))->addClass('input-section-header'))
+	->addRow(
+		new CLabel(_('Enable internal housekeeping'), 'hk_topology_mode'),
+		(new CCheckBox('hk_topology_mode'))
+			->setChecked($data['hk_topology_mode'] == 1)
+			->setUncheckedValue(0)
+	)
+	->addRow(
+		(new CLabel(_('Data storage period'), 'hk_topology'))
+			->setAsteriskMark(),
+		(new CTextBox('hk_topology', $data['hk_topology'], false, CSettingsSchema::getFieldLength('hk_topology')))
+			->setWidth(ZBX_TEXTAREA_TINY_WIDTH)
+			->setEnabled($data['hk_topology_mode'] == 1)
+			->setAriaRequired()
+	)
 	->addRow((new CTag('h4', true, _('User sessions')))->addClass('input-section-header'))
 	->addRow(
 		new CLabel(_('Enable internal housekeeping'), 'hk_sessions_mode'),

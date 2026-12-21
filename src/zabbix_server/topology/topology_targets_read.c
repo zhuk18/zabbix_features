@@ -37,7 +37,7 @@ static void	topology_targets_cand_free(zbx_topo_target_cand_t *c)
 	zbx_free(c);
 }
 
-static int	topology_targets_fresh_seconds(void)
+int	zbx_topology_fresh_seconds(void)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -79,8 +79,8 @@ static int	topology_targets_capable(const char *caps)
 	return FAIL;
 }
 
-/* appends an address that can be probed (not hidden, not link-local) once */
-static void	topology_targets_add_address(zbx_vector_str_t *addresses, const char *address)
+/* appends an address that can be probed (not hidden, not link-local) once; `unroutable` (may be NULL) is set when the address is left out for that reason */
+static void	topology_targets_add_address(zbx_vector_str_t *addresses, const char *address, int *unroutable)
 {
 	char	*text;
 
@@ -101,6 +101,9 @@ static void	topology_targets_add_address(zbx_vector_str_t *addresses, const char
 		zbx_vector_str_append(addresses, text);
 		return;
 	}
+
+	if (NULL != unroutable)
+		*unroutable = 1;
 
 	zbx_free(text);
 }
@@ -283,7 +286,7 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fr
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
-	if (NULL == (result = zbx_db_select("select id,attrs from topo_nodes where type='device'%s order by id",
+	if (NULL == (result = zbx_db_select("select id,attrs,represented_by_node_id from topo_nodes where type='device'%s order by id",
 			with_hosts ? "" : " and represented_by_node_id is null")))
 		return FAIL;
 
@@ -296,6 +299,7 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fr
 		memset(c, 0, sizeof(*c));
 		zbx_vector_str_create(&c->addresses);
 		ZBX_STR2UINT64(c->deviceid, row[0]);
+		c->has_host = SUCCEED != zbx_db_is_null(row[2]);
 
 		if (NULL != (attrs = zbx_jv_parse_obj(row[1])))
 		{
@@ -305,7 +309,7 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fr
 			dups = zbx_jv_get(attrs, "duplicate_candidates");
 			c->duplicate = NULL != dups && 0 < zbx_jv_len(dups);
 			/* the management address of the Device goes first */
-			topology_targets_add_address(&c->addresses, zbx_jv_get_str(attrs, "mgmt_ip", NULL));
+			topology_targets_add_address(&c->addresses, zbx_jv_get_str(attrs, "mgmt_ip", NULL), &c->unroutable);
 			zbx_jv_free(attrs);
 		}
 
@@ -342,7 +346,7 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fr
 			}
 
 			if (NULL != (address = zbx_jv_get_str(attrs, "rem_mgmt_ip", NULL)))
-				topology_targets_add_address(&c->addresses, address);
+				topology_targets_add_address(&c->addresses, address, &c->unroutable);
 
 			zbx_jv_free(attrs);
 		}
@@ -373,7 +377,7 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 	zbx_vector_str_t	used, found;
 	int			now = (int)time(NULL), fresh, *reasons;
 
-	fresh = topology_targets_fresh_seconds();
+	fresh = zbx_topology_fresh_seconds();
 
 	zbx_vector_ptr_create(&cands);
 	zbx_vector_str_create(&used);
@@ -464,4 +468,81 @@ int	zbx_topology_targets_address_no_host(const char *ip)
 	zbx_free(address);
 
 	return ret;
+}
+
+int	zbx_topology_targets_decide(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_ptr_t *rows)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_vector_ptr_t	cands;
+	zbx_vector_str_t	used;
+	int			ret = FAIL;
+
+	zbx_vector_ptr_create(&cands);
+	zbx_vector_str_create(&used);
+
+	if (SUCCEED != topology_targets_load(&cands, 1, zbx_topology_fresh_seconds(), (int)time(NULL)))
+		goto out;
+
+	topology_targets_no_host(&cands);
+
+	if (NULL != (result = zbx_db_select("select distinct ip from interface where ip<>''")))
+	{
+		while (NULL != (row = zbx_db_fetch(result)))
+			zbx_vector_str_append(&used, zbx_strdup(NULL, row[0]));
+
+		zbx_db_free_result(result);
+	}
+
+	ret = zbx_topology_targets_classify(&cands, &used, allowed, allowed_num, rows);
+out:
+	zbx_vector_str_clear_ext(&used, zbx_str_free);
+	zbx_vector_str_destroy(&used);
+	zbx_vector_ptr_clear_ext(&cands, (zbx_ptr_free_func_t)topology_targets_cand_free);
+	zbx_vector_ptr_destroy(&cands);
+
+	return ret;
+}
+
+void	zbx_topology_targets_record(zbx_uint64_t druleid, const zbx_iprange_t *allowed, int allowed_num)
+{
+	zbx_vector_ptr_t	rows;
+	int			now = (int)time(NULL);
+
+	zbx_vector_ptr_create(&rows);
+
+	if (SUCCEED != zbx_topology_targets_decide(allowed, allowed_num, &rows))
+		goto out;
+
+	/* a table that does not exist yet (the schema is not installed) is not an error of the run */
+	zbx_db_begin();
+
+	if (ZBX_DB_OK > zbx_db_execute("delete from topo_crawl_target where druleid=" ZBX_FS_UI64, druleid))
+	{
+		zbx_db_rollback();
+		goto out;
+	}
+
+	for (int i = 0; i < rows.values_num; i++)
+	{
+		const zbx_topo_crawl_row_t	*r = (const zbx_topo_crawl_row_t *)rows.values[i];
+		char				*address = NULL != r->address ? zbx_db_dyn_escape_string(r->address) : NULL;
+
+		if (ZBX_DB_OK > zbx_db_execute("insert into topo_crawl_target (druleid,deviceid,address,reason,clock)"
+				" values (" ZBX_FS_UI64 "," ZBX_FS_UI64 ",%s%s%s,'%s',%d)", druleid, r->deviceid,
+				NULL != address ? "'" : "", NULL != address ? address : "null",
+				NULL != address ? "'" : "", r->reason, now))
+		{
+			zbx_free(address);
+			zbx_db_rollback();
+			goto out;
+		}
+
+		zbx_free(address);
+	}
+
+	zbx_db_commit();
+out:
+	zbx_topology_crawl_rows_free(&rows);
+	zbx_vector_ptr_destroy(&rows);
 }

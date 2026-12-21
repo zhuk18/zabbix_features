@@ -42,6 +42,7 @@ typedef struct
 	int			duplicate;
 	int			capable;	/* a bridge or router capability was reported */
 	int			no_host;	/* the operator decision no_host finds the Device (D115) */
+	int			unroutable;	/* an address was seen and left out: link-local, loopback or unspecified (model 6.12 `not_routable`) */
 	zbx_vector_str_t	addresses;	/* in the order of preference, without link-local ones */
 }
 zbx_topo_target_cand_t;
@@ -54,6 +55,29 @@ zbx_topo_target_cand_t;
  */
 void	zbx_topology_targets_filter(const zbx_vector_ptr_t *cands, const zbx_vector_str_t *used,
 		const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out, int *reasons);
+
+/* one row of topo_crawl_target (model 2.195 §6.12): the Device, the address that was looked at (NULL: none) and the reason, "target" for a target */
+typedef struct
+{
+	zbx_uint64_t	deviceid;
+	char		*address;
+	const char	*reason;
+}
+zbx_topo_crawl_row_t;
+
+/* the decision of the run for every Device of the scope of the rule, as the table of model §6.12 names it (the first reason that applies, in the order of the table, else `other`); the same
+ * filter decides the targets as for the discoverer: a Device is "target" here if and only if its address is in `targets` of zbx_topology_targets_read() for the same allowed subnets.
+ * `rows` gets zbx_topo_crawl_row_t * (free with zbx_topology_crawl_rows_free()). Returns FAIL when the database cannot be read. */
+int	zbx_topology_targets_classify(const zbx_vector_ptr_t *cands, const zbx_vector_str_t *used,
+		const zbx_iprange_t *allowed, int allowed_num, zbx_vector_ptr_t *rows);
+int	zbx_topology_targets_decide(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_ptr_t *rows);
+void	zbx_topology_crawl_rows_free(zbx_vector_ptr_t *rows);
+
+/* replaces the rows of `topo_crawl_target` of the rule by the decision, in one transaction (model §6.12) */
+void	zbx_topology_targets_record(zbx_uint64_t druleid, const zbx_iprange_t *allowed, int allowed_num);
+
+/* the freshness threshold of model 8.8 in seconds ({$TOPOLOGY.LINK.FRESH.SECONDS}, default 604800, minimum 60); uses the zbx_db_* connection */
+int	zbx_topology_fresh_seconds(void);
 
 /* the targets (addresses, allocated) of the current database state for the allowed subnets; uses the zbx_db_* connection */
 void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out);

@@ -32,7 +32,9 @@ libzbx_topology_a_SOURCES = \
 	topology_targets.c \
 	topology_targets_read.c \
 	topology_targets.h \
-	topology_targets_filter.c
+	topology_targets_filter.c \
+	topology_housekeeper.c \
+	topology_housekeeper.h
 
 libzbx_topology_a_CFLAGS = \
 	$(TLS_CFLAGS)

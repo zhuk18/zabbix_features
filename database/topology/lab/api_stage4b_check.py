@@ -53,11 +53,23 @@ def new_records(before):
     return [r for r in records() if r['auditid'] not in ids]
 
 
+_admin_role = []
+
+
+def admin_role():
+    """An Admin-type role with API access and the rule manage_topology on, made for this script and removed by cleanup(): the stock Admin role of a database has no API access (D144 item 5)."""
+    if not _admin_role:
+        _admin_role.append(api.call('role.create', {'name': PREFIX + '-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0])
+    return _admin_role[0]
+
+
 def cleanup():
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('token.delete', [t['tokenid']])
     for u in api.call('user.get', {'output': ['userid'], 'search': {'username': PREFIX}, 'startSearch': True}):
         api.try_call('user.delete', [u['userid']])
+    for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
+        api.try_call('role.delete', [r['roleid']])
     for g in api.call('usergroup.get', {'output': ['usrgrpid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('usergroup.delete', [g['usrgrpid']])
 
@@ -83,7 +95,7 @@ cleanup()
 try:
     group = api.call('usergroup.create', {'name': PREFIX + '-ug'})['usrgrpids'][0]
     pw = secrets.token_urlsafe(18) + 'aA1!'
-    uid = api.call('user.create', {'username': PREFIX + '-admin', 'passwd': pw, 'roleid': '2', 'usrgrps': [{'usrgrpid': group}]})['userids'][0]
+    uid = api.call('user.create', {'username': PREFIX + '-admin', 'passwd': pw, 'roleid': admin_role(), 'usrgrps': [{'usrgrpid': group}]})['userids'][0]
     tid = api.call('token.create', {'name': PREFIX + '-token', 'userid': uid})['tokenids'][0]
     token = api.call('token.generate', [tid])[0]['token']
     sqlx("update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1")

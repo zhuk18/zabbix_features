@@ -623,6 +623,24 @@ static int	DBpatch_8010041(void)
 	return SUCCEED;
 }
 
+/* topology model 2.197 section 8.10 (D152, server/056): the housekeeping settings of the topology data (renumber the patch at merge) */
+static int	DBpatch_8010042(void)
+{
+	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str,value_int) values ('hk_topology_mode',%d,'',1)",
+			ZBX_SETTING_TYPE_INT))
+	{
+		return FAIL;
+	}
+
+	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str) values ('hk_topology',%d,'31d')",
+			ZBX_SETTING_TYPE_STR))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -671,6 +689,7 @@ DBPATCH_ADD(8010038, 0, 1)
 DBPATCH_ADD(8010039, 0, 1)
 DBPATCH_ADD(8010040, 0, 1)
 DBPATCH_ADD(8010041, 0, 1)
+DBPATCH_ADD(8010042, 0, 1)
 
 DBPATCH_END()
 

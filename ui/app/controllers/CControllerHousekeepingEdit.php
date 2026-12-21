@@ -38,6 +38,8 @@ class CControllerHousekeepingEdit extends CController {
 			'hk_events_autoreg' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_EVENTS_AUTOREG),
 			'hk_services_mode' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_SERVICES_MODE),
 			'hk_services' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_SERVICES),
+			'hk_topology_mode' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_TOPOLOGY_MODE),
+			'hk_topology' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_TOPOLOGY),
 			'hk_sessions_mode' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_SESSIONS_MODE),
 			'hk_sessions' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_SESSIONS),
 			'hk_history_mode' => CSettingsSchema::getDefault(CHousekeepingHelper::HK_HISTORY_MODE),

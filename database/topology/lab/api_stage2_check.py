@@ -112,6 +112,8 @@ try:
     check(not ok, 'role.create: the rule %s is refused for a role of the type User' % RUN, answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '0'}, {'name': RUN, 'status': '0'}]}})
     check(ok, 'role.create: both rules are accepted for a role of the type Admin', answer)
+    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '1'}, {'name': RUN, 'status': '1'}]}})
+    check(ok, 'role.create: an Admin role with both rules on and the API open (the stock Admin role has no API access, D144 item 5)', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-super-noui', 'type': 3, 'rules': {'ui': [{'name': 'monitoring.topology', 'status': '0'}]}})
     check(ok, 'role.create: the UI element is accepted for a role of the type Super admin', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-user-api', 'type': 1, 'rules': {'api.access': 1, 'api.mode': 0}})
@@ -131,7 +133,7 @@ try:
     group = api.call('usergroup.create', {'name': 'lab164-ug'})['usrgrpids'][0]
     users = {
         'user': dict(make_user('user', roles['lab164-user-api']['roleid'] if 'lab164-user-api' in roles else '1', group), type=1, rules={}),
-        'admin': dict(make_user('admin', '2', group), type=2, rules={MANAGE: True, RUN: True}),
+        'admin': dict(make_user('admin', roles['lab164-admin-on']['roleid'] if 'lab164-admin-on' in roles else '2', group), type=2, rules={MANAGE: True, RUN: True}),
         'admin-off': dict(make_user('admin-off', roles['lab164-admin-off']['roleid'] if 'lab164-admin-off' in roles else '2', group), type=2, rules={MANAGE: False, RUN: False}),
         'super': dict(make_user('super', '3', group), type=3, rules={MANAGE: True, RUN: True}),
     }
@@ -144,12 +146,12 @@ try:
             # tasks 165 and 166: every get answers now; every other method still fails with "Not implemented." after the access check
             answers = method.endswith('.get') or method == 'topologyrun.request'      # task 168: topologyrun.request records a request now
             device_write = method.startswith('topologydevice.')      # task 170: the write methods of Devices work; the call with no parameters fails on its frame, after the access check
-            passed = ok if answers else ((not ok) and ('Invalid parameter' in text) if device_write else (not ok) and 'Not implemented.' in text)
+            passed = ok if answers else ((not ok) and ('Invalid parameter' in text) if device_write else not denied)      # server/052 (D144): the stub answer "Not implemented." is retired; the other methods are implemented (stage 4), so here only the access check counts: no permission error
             counted += 1
             if want == 'deny':
                 check(denied, '%s: %s is refused with the permission error' % (user['key'], method), text)
             else:
-                check(passed, '%s: %s passes the access check and %s' % (user['key'], method, 'answers (task 165)' if answers else 'fails with "Not implemented."'), text)
+                check(passed, '%s: %s passes the access check and %s' % (user['key'], method, 'answers (task 165)' if answers else 'is not refused (the access check; the methods are checked by the stage 4 scripts)'), text)
     print('matrix: %d calls' % counted)
     subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1"])      # the requests of the matrix (task 168)
     # the rights that depend on the fields of the call (API §7.2): a proxyid on a Device needs a Super admin

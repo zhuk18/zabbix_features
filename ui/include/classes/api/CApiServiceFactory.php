@@ -80,6 +80,7 @@ class CApiServiceFactory extends CRegistryFactory {
 		'templatedashboard' => CTemplateDashboard::class,
 		'templategroup' => CTemplateGroup::class,
 		'token' => CToken::class,
+		'topologycrawl' => CTopologyCrawl::class,
 		'topologydecision' => CTopologyDecision::class,
 		'topologydevice' => CTopologyDevice::class,
 		'topologylink' => CTopologyLink::class,

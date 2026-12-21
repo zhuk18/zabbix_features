@@ -46,6 +46,16 @@ def device_of_host(hostid):
     return rows[0][0] if rows else None
 
 
+_admin_role = []
+
+
+def admin_role():
+    """An Admin-type role with API access and the rule manage_topology on, made for this script and removed by cleanup(): the stock Admin role of a database has no API access (D144 item 5)."""
+    if not _admin_role:
+        _admin_role.append(api.call('role.create', {'name': PREFIX + '-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0])
+    return _admin_role[0]
+
+
 def cleanup():
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('token.delete', [t['tokenid']])
@@ -122,7 +132,7 @@ try:
     ug['ad'] = api.call('usergroup.create', {'name': PREFIX + '-ug-ad', 'hostgroup_rights': [{'id': gid['a'], 'permission': 2}]})['usrgrpids'][0]
     off = api.call('role.create', {'name': PREFIX + '-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '0'}]}})['roleids'][0]
     user_role = api.call('role.create', {'name': PREFIX + '-user-api', 'type': 1, 'rules': {'api.access': 1, 'api.mode': 0}})['roleids'][0]
-    U = {'a': make_user('a', '2', ug['a']), 'a2': make_user('a2', '2', ug['a']), 'b': make_user('b', '2', ug['b']), 'ad': make_user('ad', '2', ug['ad']), 'ao': make_user('ao', off, ug['a']),
+    U = {'a': make_user('a', admin_role(), ug['a']), 'a2': make_user('a2', admin_role(), ug['a']), 'b': make_user('b', admin_role(), ug['b']), 'ad': make_user('ad', admin_role(), ug['ad']), 'ao': make_user('ao', off, ug['a']),
          'u': make_user('u', user_role, ug['a'])}
     S = None      # a Super admin: the token of the script
     sw_a, sw_b = device_of_host(hosts[A[0]]), device_of_host(hosts[B[0]])

@@ -628,44 +628,29 @@ static void	fp_by_name(const zbx_vector_ptr_t *ports, const char *name, zbx_vect
 	zbx_free(key);
 }
 
-/* The bridge path (model 2.190 §6.7.2, D141, corpus F25): the name keys of the Ports of the Device whose ifType in the PORTS rows ({#IFTYPE}) is 209 (bridge). The raw ifType is not kept in
- * the Port (only its class), so the rows of the reporter's rule are read: Device -> the host that represents it -> its PORTS rows (section 1 of topo_lld_row, current, not disabled). */
-static int	fp_bridge_keys(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_vector_str_t *keys)
+/* The bridge path (model 2.190 §6.7.2, D141, corpus F25; 2.192, D144): the name keys of the Ports of the Device whose ifType in the PORTS rows ({#IFTYPE}) is 209 (bridge). The raw ifType is
+ * not kept in the Port (only its class); the run reads it once, from the PORTS rows of its reporters, into the map run->bridge_ports (Device id => names), built next to the map of port MACs. */
+static void	fp_bridge_keys(const zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_vector_str_t *keys)
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
+	char		id[32];
+	const zbx_jv_t	*names;
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select r.row_json from topo_nodes d"
-			" join topo_nodes h on h.id=d.represented_by_node_id and h.type='host'"
-			" join items i on i.hostid=h.host_ref"
-			" join topo_lld_row r on r.itemid=i.itemid and r.section=1 and r.status=0 and r.disabled=0"
-			" where d.id=" ZBX_FS_UI64, device_id)))
+	if (NULL == run->bridge_ports)
+		return;
+
+	zbx_snprintf(id, sizeof(id), ZBX_FS_UI64, device_id);
+	if (NULL == (names = zbx_jv_get(run->bridge_ports, id)))
+		return;
+
+	for (int i = 0; i < zbx_jv_len(names); i++)
 	{
-		return FAIL;
+		char	*key = fp_name_key(zbx_jv_as_str(zbx_jv_val_at(names, i), ""));
+
+		if ('\0' != *key)
+			zbx_vector_str_append(keys, key);
+		else
+			zbx_free(key);
 	}
-
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		zbx_jv_t	*json = zbx_jv_parse(row[0]);
-
-		if (NULL == json)
-			continue;
-
-		if (209 == zbx_jv_as_int(zbx_jv_get(json, "if_type"), 0) || 0 == strcmp("209", zbx_jv_get_str(json, "if_type", "")))
-		{
-			const char	*name = zbx_jv_get_str(json, "name", "");
-			char		*key = fp_name_key('\0' != *name ? name : zbx_jv_get_str(json, "descr", ""));
-
-			if ('\0' != *key)
-				zbx_vector_str_append(keys, key);
-			else
-				zbx_free(key);
-		}
-		zbx_jv_free(json);
-	}
-	zbx_db_free_result(result);
-
-	return SUCCEED;
 }
 
 /* The bridge path of a port id: `rem_port` is `<bridge>/.../<port>`, the first part is a Port of the Device whose ifType is 209 (`bridge_keys`) and the primary match by name found no
@@ -1472,14 +1457,9 @@ int	zbx_topology_farport_classify_candidates(zbx_topology_run_t *run, zbx_jv_t *
 			int			bridges = 0;
 
 			zbx_vector_str_create(&bridge_keys);
-			/* the rows of the Device are read only for a port id that has a path in it */
-			if (NULL != strchr(zbx_jv_get_str(candidate, "rem_port", ""), '/') && SUCCEED != fp_bridge_keys(run, device_id, &bridge_keys))
-			{
-				zbx_vector_str_clear_ext(&bridge_keys, zbx_str_free);
-				zbx_vector_str_destroy(&bridge_keys);
-				fp_ports_free(&ports);
-				goto out;
-			}
+			/* the map of the run, only for a port id that has a path in it */
+			if (NULL != strchr(zbx_jv_get_str(candidate, "rem_port", ""), '/'))
+				fp_bridge_keys(run, device_id, &bridge_keys);
 			bridges = 0 != bridge_keys.values_num;
 			port = fp_identify_far_port(&ports, candidate, bridges ? &bridge_keys : NULL, &shared);
 			zbx_vector_str_clear_ext(&bridge_keys, zbx_str_free);

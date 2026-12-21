@@ -145,6 +145,7 @@ void	zbx_topology_run_init(zbx_topology_run_t *run, zbx_dbconn_t *db, int now, z
 	run->reporter_by_address = zbx_jv_obj();
 	run->reporter_device_of = zbx_jv_obj();
 	run->port_macs = NULL;
+	run->bridge_ports = NULL;
 	run->link_candidates = zbx_jv_arr();
 	run->neighbor_snapshots = zbx_jv_obj();
 	run->failed_hosts = zbx_jv_obj();
@@ -176,6 +177,7 @@ void	zbx_topology_run_clear(zbx_topology_run_t *run)
 	zbx_jv_free(run->reporter_by_address);
 	zbx_jv_free(run->reporter_device_of);
 	zbx_jv_free(run->port_macs);
+	zbx_jv_free(run->bridge_ports);
 	zbx_jv_free(run->link_candidates);
 	zbx_jv_free(run->neighbor_snapshots);
 	zbx_jv_free(run->failed_hosts);

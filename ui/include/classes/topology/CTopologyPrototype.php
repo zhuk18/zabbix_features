@@ -1161,6 +1161,10 @@ class CTopologyPrototype {
 		if ($duplicates) {
 			$node_ids = self::duplicatesScope($node_ids);
 		}
+		// 0.15 (D147, FR-C V-1 item 3): a manual Device without links is in every view that is not the empty start, outside the distance too and whatever "Show devices without links" says
+		if ($node_ids !== null && !$empty_scope) {
+			$node_ids = array_values(array_unique(array_merge($node_ids, self::getUnlinkedManualDeviceIds())));
+		}
 
 		// §12.6 (task 104): the Junction projections of the Ports of the view; the Devices behind a projection are in the view with it (they have no link of their own). The filter
 		// "Possible duplicates only" draws no projection.
@@ -1216,6 +1220,60 @@ class CTopologyPrototype {
 	/**
 	 * Device id => the number of links that are not superseded in the WHOLE topology (physical and device-level; §12.8: a leaf is counted by the whole topology, not by the view).
 	 */
+	/**
+	 * The manual Devices (model §9.7) that have no active link and no Host, and that the user may see (access spec §3.2): such a Device has no evidence host, so it is visible to a Super admin and
+	 * to the user who created it (`created_by`). A link that is superseded is no link (as in getTopologyLinkCounts()). D147.
+	 *
+	 * @return string[]  topo_nodes.id values
+	 */
+	/**
+	 * Same name on create (model 2.193 §9.7, D147 item 6): the manual Devices whose name key (normalization §4.6) equals the name key of `$name` and that the user can see. Discovered Devices are
+	 * not asked about (their names repeat). Nothing is written; the API does not ask.
+	 *
+	 * @param callable $visible  list of Device ids => the ids of them that the user can see (the page passes CTopologyVisibility::devices())
+	 *
+	 * @return array  list of ['id', 'name']
+	 */
+	public static function findManualSameName(string $name, callable $visible): array {
+		$key = CTopologyAddress::nameKey($name);
+		if ($key === '') {
+			return [];
+		}
+		$found = [];
+		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.TopologyJson::exists('attrs', '$.created_by'));
+		while ($row = DBfetch($cursor, false)) {
+			$attrs = self::attrs($row);
+			if (($attrs['source'] ?? null) === 'manual' && CTopologyAddress::nameKey((string) ($attrs['sysname'] ?? '')) === $key) {
+				$found[(string) $row['id']] = (string) $attrs['sysname'];
+			}
+		}
+		$out = [];
+		foreach ($visible(array_keys($found)) as $id) {
+			$out[] = ['id' => (string) $id, 'name' => $found[(string) $id]];
+		}
+
+		return $out;
+	}
+
+	public static function getUnlinkedManualDeviceIds(): array {
+		$user = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? CWebUser::$data : (CApiService::$userData ?? []);
+		$super = ($user['type'] ?? null) == USER_TYPE_SUPER_ADMIN;
+		$linked = self::getTopologyLinkCounts();
+		$ids = [];
+		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id IS NULL AND '.TopologyJson::exists('attrs', '$.created_by'));
+		while ($row = DBfetch($cursor, false)) {
+			$attrs = self::attrs($row);
+			if (($attrs['source'] ?? null) !== 'manual' || isset($linked[(string) $row['id']])) {
+				continue;
+			}
+			if ($super || (isset($user['userid']) && (string) ($attrs['created_by'] ?? '') === (string) $user['userid'])) {
+				$ids[] = (string) $row['id'];
+			}
+		}
+
+		return $ids;
+	}
+
 	private static function getTopologyLinkCounts(): array {
 		$counts = [];
 		$cursor = DBselect(

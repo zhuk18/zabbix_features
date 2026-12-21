@@ -37,6 +37,16 @@ def sqlx(q):
     subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', q], capture_output=True, text=True, check=True)
 
 
+_admin_role = []
+
+
+def admin_role():
+    """An Admin-type role with API access and the rule manage_topology on, made for this script and removed by cleanup(): the stock Admin role of a database has no API access (D144 item 5)."""
+    if not _admin_role:
+        _admin_role.append(api.call('role.create', {'name': PREFIX + '-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0])
+    return _admin_role[0]
+
+
 def cleanup():
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('token.delete', [t['tokenid']])
@@ -67,7 +77,7 @@ try:
     group = api.call('usergroup.create', {'name': PREFIX + '-ug'})['usrgrpids'][0]
     off = api.call('role.create', {'name': PREFIX + '-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': RUN, 'status': '0'}]}})['roleids'][0]
     user_role = api.call('role.create', {'name': PREFIX + '-user-api', 'type': 1, 'rules': {'api.access': 1, 'api.mode': 0}})['roleids'][0]
-    admin = make_user('admin', '2', group)
+    admin = make_user('admin', admin_role(), group)
     admin_off = make_user('admin-off', off, group)
     user = make_user('user', user_role, group)
     sqlx("update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1")

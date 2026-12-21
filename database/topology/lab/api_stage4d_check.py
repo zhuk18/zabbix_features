@@ -38,6 +38,16 @@ def run_reconciliation():
     return p.returncode == 0
 
 
+_admin_role = []
+
+
+def admin_role():
+    """An Admin-type role with API access and the rule manage_topology on, made for this script and removed by cleanup(): the stock Admin role of a database has no API access (D144 item 5)."""
+    if not _admin_role:
+        _admin_role.append(api.call('role.create', {'name': PREFIX + '-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0])
+    return _admin_role[0]
+
+
 def cleanup():
     # every host the script made is deleted first: its hosts have the sysname-made names; the ids are tracked in `made` (task 176: they were deleted after the host groups, so a group that
     # still had one of them was not deleted and stayed)
@@ -49,6 +59,8 @@ def cleanup():
         api.try_call('token.delete', [t['tokenid']])
     for u in api.call('user.get', {'output': ['userid'], 'search': {'username': PREFIX}, 'startSearch': True}):
         api.try_call('user.delete', [u['userid']])
+    for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
+        api.try_call('role.delete', [r['roleid']])
     for g in api.call('usergroup.get', {'output': ['usrgrpid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('usergroup.delete', [g['usrgrpid']])
     for g in api.call('hostgroup.get', {'output': ['groupid'], 'search': {'name': PREFIX}, 'startSearch': True}):
@@ -66,7 +78,7 @@ try:
     api.call('host.massadd', {'hosts': [{'hostid': hosts[n]} for n in A], 'groups': [{'groupid': ga}]})
     ug = api.call('usergroup.create', {'name': PREFIX + '-ug', 'hostgroup_rights': [{'id': ga, 'permission': 3}]})['usrgrpids'][0]
     password = secrets.token_urlsafe(18) + 'aA1!'
-    uid = api.call('user.create', {'username': PREFIX + '-a', 'passwd': password, 'roleid': '2', 'usrgrps': [{'usrgrpid': ug}]})['userids'][0]
+    uid = api.call('user.create', {'username': PREFIX + '-a', 'passwd': password, 'roleid': admin_role(), 'usrgrps': [{'usrgrpid': ug}]})['userids'][0]
     tok = api.call('token.generate', [api.call('token.create', {'name': PREFIX + '-token', 'userid': uid})['tokenids'][0]])[0]['token']
 
     print('=== part 1: association_type of a hidden host, filter on stale ===')

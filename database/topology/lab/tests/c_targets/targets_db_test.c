@@ -5,6 +5,7 @@
 
 #include "zbxcommon.h"
 #include "zbxdb.h"
+#include "zbxnum.h"
 #include "zbxstr.h"
 
 int	main(int argc, char **argv)
@@ -44,6 +45,16 @@ int	main(int argc, char **argv)
 	zbx_db_connect(ZBX_DB_CONNECT_NORMAL);
 	zbx_vector_str_create(&targets);
 	zbx_topology_targets_read(allowed, allowed_num, &targets);
+
+	/* server/055: TARGETS_RECORD_DRULE=<druleid> also writes topo_crawl_target of the rule (zbx_topology_targets_record) */
+	if (NULL != getenv("TARGETS_RECORD_DRULE"))
+	{
+		zbx_uint64_t	druleid = 0;
+
+		if (SUCCEED == zbx_is_uint64(getenv("TARGETS_RECORD_DRULE"), &druleid))
+			zbx_topology_targets_record(druleid, allowed, allowed_num);
+	}
+
 	zbx_db_close();
 
 	for (int i = 0; i < targets.values_num; i++)

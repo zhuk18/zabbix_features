@@ -1080,19 +1080,20 @@ static void	nb_free_snapshots(zbx_vector_ptr_t *snapshots)
  * the tables step did not fail), old snapshots included. A placeholder MAC is left out. Cost: one pass over the PORTS rows. */
 static void	nb_build_port_macs(zbx_topology_run_t *run, const zbx_topology_model_t *model)
 {
-	zbx_jv_t	*map = zbx_jv_obj();
+	zbx_jv_t	*map = zbx_jv_obj(), *bridges = zbx_jv_obj();
 
 	for (int i = 0; i < model->reporters.values_num; i++)
 	{
 		const zbx_topology_model_reporter_t	*reporter = (const zbx_topology_model_reporter_t *)model->reporters.values[i];
 		zbx_vector_ptr_t			snapshots;
-		char					hostid[32];
+		char					hostid[32], device[32];
 
 		if (0 == reporter->has_device_id || (0 != reporter->failed && NULL != reporter->failed_step &&
 				(0 == strcmp(reporter->failed_step, "tables") || 0 == strcmp(reporter->failed_step, "ports"))))
 			continue;
 
 		zbx_snprintf(hostid, sizeof(hostid), ZBX_FS_UI64, reporter->hostid);
+		zbx_snprintf(device, sizeof(device), ZBX_FS_UI64, reporter->device_id);
 		nb_snapshots_of(run, reporter, NB_TYPE_PORTS, &snapshots);
 
 		for (int s = 0; s < snapshots.values_num; s++)
@@ -1103,6 +1104,15 @@ static void	nb_build_port_macs(zbx_topology_run_t *run, const zbx_topology_model
 			{
 				const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
 				char		*mac;
+
+				/* model 2.192 (6.7.2 "Bridge path"): the Ports of ifType 209 of the Device, by name (the name keys are made where they are used) */
+				if (209 == zbx_jv_as_int(zbx_jv_get(row, "if_type"), 0) || 0 == strcmp("209", nb_s(row, "if_type")))
+				{
+					const char	*bridge = nb_empty(row, "name") ? nb_s(row, "descr") : nb_s(row, "name");
+
+					if ('\0' != *bridge)
+						zbx_jv_push(zbx_jv_arr_at(bridges, device), zbx_jv_str(bridge));
+				}
 
 				if (nb_empty(row, "mac"))
 					continue;
@@ -1121,6 +1131,8 @@ static void	nb_build_port_macs(zbx_topology_run_t *run, const zbx_topology_model
 
 	zbx_jv_free(run->port_macs);
 	run->port_macs = map;
+	zbx_jv_free(run->bridge_ports);
+	run->bridge_ports = bridges;
 }
 
 

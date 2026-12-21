@@ -28,8 +28,8 @@ class CHousekeeping extends CApiService {
 	 * @var array
 	 */
 	private $output_fields = ['hk_events_mode', 'hk_events_trigger', 'hk_events_service', 'hk_events_internal',
-		'hk_events_discovery', 'hk_events_autoreg', 'hk_services_mode', 'hk_services', 'hk_audit_mode', 'hk_audit',
-		'hk_sessions_mode', 'hk_sessions', 'hk_history_mode', 'hk_history_global', 'hk_history', 'hk_trends_mode',
+		'hk_events_discovery', 'hk_events_autoreg', 'hk_services_mode', 'hk_services', 'hk_topology_mode', 'hk_topology', 'hk_audit_mode',
+		'hk_audit', 'hk_sessions_mode', 'hk_sessions', 'hk_history_mode', 'hk_history_global', 'hk_history', 'hk_trends_mode',
 		'hk_trends_global', 'hk_trends', 'db_extension', 'compression_status', 'compress_older'
 	];
 
@@ -89,6 +89,8 @@ class CHousekeeping extends CApiService {
 			'hk_events_autoreg' =>		['type' => API_TIME_UNIT, 'in' => implode(':', [SEC_PER_DAY, 25 * SEC_PER_YEAR])],
 			'hk_services_mode' =>		['type' => API_INT32, 'in' => '0,1'],
 			'hk_services' =>			['type' => API_TIME_UNIT, 'in' => implode(':', [SEC_PER_DAY, 25 * SEC_PER_YEAR])],
+			'hk_topology_mode' =>		['type' => API_INT32, 'in' => '0,1'],
+			'hk_topology' =>			['type' => API_TIME_UNIT, 'in' => implode(':', [SEC_PER_DAY, 25 * SEC_PER_YEAR])],
 			'hk_audit_mode' =>			['type' => API_INT32, 'in' => '0,1'],
 			'hk_audit' =>				['type' => API_TIME_UNIT, 'in' => implode(':', [SEC_PER_DAY, 25 * SEC_PER_YEAR])],
 			'hk_sessions_mode' =>		['type' => API_INT32, 'in' => '0,1'],

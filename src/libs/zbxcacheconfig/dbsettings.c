@@ -90,6 +90,8 @@ static const zbx_setting_entry_t	settings_description_table[] = {
 	{"hk_services",			ZBX_SETTING_TYPE_STR, 		ZBX_SERVER,		"365d"},
 	{"hk_sessions_mode",		ZBX_SETTING_TYPE_INT, 		ZBX_SERVER,		"1"},
 	{"hk_sessions",			ZBX_SETTING_TYPE_STR, 		ZBX_SERVER,		"31d"},
+	{"hk_topology_mode",		ZBX_SETTING_TYPE_INT, 		ZBX_SERVER,		"1"},
+	{"hk_topology",			ZBX_SETTING_TYPE_STR, 		ZBX_SERVER,		"31d"},
 	{"hk_trends_global",		ZBX_SETTING_TYPE_INT, 		ZBX_SERVER,		"0"},
 	{"hk_trends_mode",		ZBX_SETTING_TYPE_INT, 		ZBX_SERVER,		"1"},
 	{"hk_trends",			ZBX_SETTING_TYPE_STR, 		ZBX_SERVER,		"365d"},
@@ -889,6 +891,25 @@ static void	store_settings(const zbx_setting_value_t *values, int found, zbx_uin
 	{
 		UPDATE_REVISION(revision, "hk_services_mode", "%d", config->config->hk.services_mode, value_int);
 		config->config->hk.services_mode = value_int;
+	}
+
+	/* housekeeper settings for topology data (model 8.10, D152) */
+
+	if (SUCCEED != setting_get_int(values, "hk_topology_mode", defaults_log_level, &value_int))
+		value_int = ZBX_HK_OPTION_DISABLED;
+
+	if (ZBX_HK_OPTION_ENABLED == value_int &&
+			SUCCEED != store_hk_setting(values, "hk_topology", 1, SEC_PER_DAY, defaults_log_level,
+					&config->config->hk.topology, revision))
+	{
+		zabbix_log(LOG_LEVEL_WARNING, "topology data housekeeping will be disabled due to invalid settings");
+		value_int = ZBX_HK_OPTION_DISABLED;
+	}
+
+	if (config->config->hk.topology_mode != value_int)
+	{
+		UPDATE_REVISION(revision, "hk_topology_mode", "%d", config->config->hk.topology_mode, value_int);
+		config->config->hk.topology_mode = value_int;
 	}
 
 	/* housekeeper settings for user sessions data */

@@ -134,6 +134,9 @@ const view = new class {
 		document.getElementById('topology-zoom-in').addEventListener('click', () => this.zoomBy(1.4));
 		document.getElementById('topology-zoom-out').addEventListener('click', () => this.zoomBy(1 / 1.4));
 		document.getElementById('topology-create-device')?.addEventListener('click', () => this.guard(() => this.deviceDialog(null)));
+		document.getElementById('topology-discover')?.addEventListener('click', () => this.guard(() => this.discoverDialog()));
+		this.can_discover = document.getElementById('topology-discover') !== null;
+		this.loadCrawlState();
 		this.initFind();
 		// Manual links contradicted by discovery (topology-1-model.md "Contradiction"): the buttons live in
 		// the details panel, which is rebuilt on every selection, so one delegated handler serves them all.
@@ -504,6 +507,13 @@ const view = new class {
 				link.textContent = link_text;
 			}
 			fill(true, null, text.replace('{count}', String(Number(view_state.count ?? 0))), link);
+			// UI §12.12 "Empty page": no host has a topology rule: Discover network is the first step
+			if (view_state.code === 'no_rule' && this.can_discover && !(this.crawl_rules > 0)) {
+				const body = element.querySelector('.topology-state-text');
+				const button = Object.assign(document.createElement('button'), {type: 'button', className: 'topology-discover-hint', textContent: <?= json_encode(_('Discover network')) ?>});
+				button.addEventListener('click', () => this.guard(() => this.discoverDialog()));
+				body.append(document.createElement('br'), <?= json_encode(_('Discover network: start from one switch.')) ?>, ' ', button);
+			}
 			return;
 		}
 		if (state === 'ok' || texts[state] === undefined) {
@@ -521,6 +531,109 @@ const view = new class {
 			fill(true, null, text);
 		}
 	}
+
+	// The state block (UI §12.12): the topology rules, running or idle, the last cycle, the hosts they made, the counts by reason. Each count is a link that draws those Devices: one Device through Find, several
+	// through the view that includes them (the same ids as Find gives a Device that the filter hides). The server disables a rule of "Keep discovering" off after a cycle with no target.
+	async loadCrawlState() {
+		const element = document.getElementById('topology-crawl-state');
+		if (element === null) {
+			return;
+		}
+		let answer;
+		try {
+			answer = await this.request('topology.crawl.state');
+		}
+		catch (exception) {
+			element.hidden = true;      // a user who may not read the rules sees no block
+			return;
+		}
+		clearTimeout(this.crawl_timer);
+		this.crawl_timer = setTimeout(() => this.loadCrawlState(), 30000);
+		const rules = answer.rules ?? [];
+		this.crawl_rules = rules.length;
+		element.textContent = '';
+		element.hidden = rules.length === 0;
+		if (rules.length === 0) {
+			return;
+		}
+		const labels = {
+			target: <?= json_encode(_('To discover')) ?>, has_host: <?= json_encode(_('Have a host')) ?>, no_host: <?= json_encode(_('Do not create a host')) ?>,
+			duplicate: <?= json_encode(_('Possible duplicate')) ?>, no_address: <?= json_encode(_('No address')) ?>, not_routable: <?= json_encode(_('No routable address')) ?>,
+			outside: <?= json_encode(_('Outside the allowed subnets')) ?>, in_use: <?= json_encode(_('Address used by another host')) ?>, other: <?= json_encode(_('Other')) ?>
+		};
+		const states = {running: <?= json_encode(_('Running')) ?>, idle: <?= json_encode(_('Idle')) ?>, finished: <?= json_encode(_('Finished')) ?>, disabled: <?= json_encode(_('Disabled')) ?>};
+		const link = (text, url) => {
+			const a = document.createElement('a');
+			a.textContent = text;
+			if (/^zabbix\.php\?/.test(String(url ?? ''))) {
+				a.href = url;
+			}
+			return a;
+		};
+		const head = document.createElement('div');
+		head.className = 'topology-crawl-head';
+		head.textContent = (element.classList.contains('topology-crawl-collapsed') ? '▸ ' : '▾ ') + <?= json_encode(_('Network discovery')) ?>;
+		head.addEventListener('click', () => {
+			const collapsed = element.classList.toggle('topology-crawl-collapsed');
+			head.textContent = (collapsed ? '▸ ' : '▾ ') + <?= json_encode(_('Network discovery')) ?>;
+			this.crawl_collapsed = collapsed;
+		});
+		element.append(head);
+		element.classList.toggle('topology-crawl-collapsed', this.crawl_collapsed === true);
+		for (const rule of rules) {
+			const box = document.createElement('div');
+			box.className = 'topology-crawl-rule';
+			box.dataset.druleid = rule.druleid;
+			const title = document.createElement('div');
+			const badge = Object.assign(document.createElement('span'), {className: 'topology-crawl-badge', textContent: states[rule.state] ?? rule.state});
+			badge.dataset.state = rule.state;
+			title.append(badge, ' ', rule.name, ' ');
+			title.append(link(<?= json_encode(_('Rule')) ?>, rule.rule_url), ' ');
+			if (rule.action_url) {
+				title.append(link(<?= json_encode(_('Action')) ?>, rule.action_url));
+			}
+			const facts = document.createElement('div');
+			facts.className = 'topology-crawl-line';
+			const last = rule.last_cycle > 0 ? new Date(rule.last_cycle * 1000).toLocaleString() : <?= json_encode(_('none yet')) ?>;
+			facts.append(`${<?= json_encode(_('Last cycle')) ?>}: ${last}`, `${<?= json_encode(_('Delay')) ?>}: ${rule.delay}`);
+			const hosts = document.createElement('span');
+			hosts.append(`${<?= json_encode(_('Hosts created')) ?>}: `, link(String(rule.hosts), rule.hosts_url));
+			facts.append(hosts);
+			const reasons = document.createElement('div');
+			reasons.className = 'topology-crawl-line topology-crawl-reasons';
+			for (const item of rule.reasons) {
+				const a = link(`${labels[item.reason] ?? item.reason}: ${item.count}`, null);
+				a.href = '#';
+				a.dataset.reason = item.reason;
+				a.addEventListener('click', event => {
+					event.preventDefault();
+					this.guard(() => this.showCrawlDevices(item.deviceids));
+				});
+				reasons.append(a);
+			}
+			if (rule.reasons.length === 0) {
+				reasons.append(<?= json_encode(_('No run has decided the targets of this rule yet.')) ?>);
+			}
+			box.append(title, facts, reasons);
+			element.append(box);
+		}
+	}
+
+	// the Devices of one count: one is found (Find), several are included in the view (the filter that Find uses for a Device that the filter hides), at most the limit of the server
+	async showCrawlDevices(ids) {
+		if (ids.length === 0) {
+			return;
+		}
+		if (ids.length === 1) {
+			await this.chooseFound({node: String(ids[0]), include: [String(ids[0])]});
+			return;
+		}
+		ids.forEach(id => this.include_ids.add(String(id)));
+		this.user_moved = false;
+		await this.loadDevices();
+		this.fit();
+	}
+
 
 	async loadDevices(options = {}) {
 		this.busy++;
@@ -3097,9 +3210,63 @@ const view = new class {
 		};
 		// a refusal stays until the operator changes the form
 		form.addEventListener('input', () => error(''));
+		// Same name on create (model 2.193 §9.7, D147 item 6): when a manual Device that the user can see has this name, the form asks before it saves. Cancel keeps the form, Continue creates.
+		// Discovered Devices with the same name are not asked about; the API does not ask. `confirmed_name` is the name that the operator has already said "Continue" for.
+		let confirmed_name = null;
+		const same_name_box = document.createElement('div');
+		same_name_box.className = 'topology-dialog-error topology-same-name';
+		same_name_box.hidden = true;
+		form.querySelector('.topology-dialog-error').after(same_name_box);
+		form.addEventListener('input', () => {
+			same_name_box.hidden = true;
+		});
+		const ask_same_name = (existing_devices, name) => new Promise(resolve => {
+			const first = existing_devices[0];
+			same_name_box.innerHTML = '';
+			const text = document.createElement('span');
+			const message = <?= json_encode(_('A device named %1$s already exists. Create another one?')) ?>.split('%1$s');
+			text.append(message[0], Object.assign(document.createElement('b'), {textContent: name}), message[1] ?? '', ' ');
+			const link = Object.assign(document.createElement('a'), {href: '#', textContent: <?= json_encode(_('Show it')) ?>});
+			link.addEventListener('click', event => {
+				event.preventDefault();
+				same_name_box.hidden = true;
+				resolve(false);
+				this.guard(() => this.chooseFound({node: first.id, include: [first.id]}));
+			});
+			const buttons_box = document.createElement('div');
+			buttons_box.className = 'topology-form-buttons';
+			const go_on = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Continue')) ?>, className: 'topology-same-name-continue'});
+			const cancel = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Cancel')) ?>, className: 'btn-alt topology-same-name-cancel'});
+			go_on.addEventListener('click', () => {
+				same_name_box.hidden = true;
+				resolve(true);
+			});
+			cancel.addEventListener('click', () => {
+				same_name_box.hidden = true;
+				resolve(false);
+			});
+			buttons_box.append(go_on, ' ', cancel);
+			same_name_box.append(text, link, buttons_box);
+			same_name_box.hidden = false;
+		});
 		const submit = async overlay => {
 			error('');
 			const value = id => form.querySelector(id).value.trim();
+			if (!device && value('#topology-device-name') !== '' && confirmed_name !== value('#topology-device-name')) {
+				let existing_devices = [];
+				try {
+					existing_devices = (await request('topology.devices.samename', {name: value('#topology-device-name')})).existing ?? [];
+				}
+				catch (exception) {
+					existing_devices = [];      // the question is a help: when it fails the form saves as before
+				}
+				if (existing_devices.length > 0) {
+					if (!(await ask_same_name(existing_devices, value('#topology-device-name')))) {
+						return;
+					}
+					confirmed_name = value('#topology-device-name');
+				}
+			}
 			const body = {name: value('#topology-device-name'), device_class: value('#topology-device-class'), chassis_id: value('#topology-device-mac'), mgmt_ip: value('#topology-device-ip')};
 			const rows = Array.from(tbody.querySelectorAll('tr'));
 			try {
@@ -3207,6 +3374,93 @@ const view = new class {
 			],
 			dialogueid: 'topology-port-dialog'
 		}, {dialogueid: 'topology-port-dialog'});
+		form.addEventListener('submit', event => event.preventDefault());
+	}
+
+	// "Discover network" (UI §12.12, D150, task 055): a modal form. The start host (a host with "Topology by SNMP", or an address with SNMP credentials), the allowed subnets (the /24 of the start
+	// address as the default), the host group (required), the template (default "Topology by SNMP"), Keep discovering (on). "Discover" saves through topology.crawl.discover in one step: the start
+	// host if it is new, the rule, its action and the start; an error of any call undoes the calls before it and is shown here.
+	async discoverDialog() {
+		const esc = value => this.escape(value);
+		const request = (action, body) => this.request(action, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+		const options = await this.request('topology.crawl.options');
+		const option_list = (items, selected) => items.map(item => `<option value="${esc(item.id)}" ${String(item.id) === String(selected) ? 'selected' : ''}>${esc(item.name)}</option>`).join('');
+		const form = document.createElement('form');
+		form.className = 'topology-discover-form';
+		form.setAttribute('autocomplete', 'off');
+		const has_hosts = options.hosts.length > 0;
+		form.innerHTML = `<output class="topology-dialog-error" hidden></output><div class="form-grid">` +
+			`<label>${esc(<?= json_encode(_('Start from')) ?>)}</label><div class="form-field"><ul class="radio-list-control">` +
+			`<li><input type="radio" name="topology-discover-from" id="topology-discover-from-host" value="host" ${has_hosts ? 'checked' : 'disabled'}><label for="topology-discover-from-host">${esc(<?= json_encode(_('A host with "Topology by SNMP"')) ?>)}</label></li>` +
+			`<li><input type="radio" name="topology-discover-from" id="topology-discover-from-ip" value="ip" ${has_hosts ? '' : 'checked'}><label for="topology-discover-from-ip">${esc(<?= json_encode(_('An IP address')) ?>)}</label></li></ul></div>` +
+			`<label for="topology-discover-host" class="topology-discover-host-row form-label-asterisk">${esc(<?= json_encode(_('Host')) ?>)}</label><div class="form-field topology-discover-host-row"><select id="topology-discover-host">${option_list(options.hosts.map(h => ({id: h.id, name: h.name + (h.address ? ' (' + h.address + ')' : '')})))}</select></div>` +
+			`<label for="topology-discover-ip" class="topology-discover-ip-row form-label-asterisk">${esc(<?= json_encode(_('IP address')) ?>)}</label><div class="form-field topology-discover-ip-row"><input type="text" id="topology-discover-ip" maxlength="64"></div>` +
+			`<label for="topology-discover-version" class="topology-discover-ip-row">${esc(<?= json_encode(_('SNMP version')) ?>)}</label><div class="form-field topology-discover-ip-row"><select id="topology-discover-version"><option value="1">SNMPv1</option><option value="2" selected>SNMPv2</option><option value="3">SNMPv3</option></select></div>` +
+			`<label for="topology-discover-community" class="topology-discover-ip-row topology-discover-v12">${esc(<?= json_encode(_('SNMP community')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v12"><input type="text" id="topology-discover-community" maxlength="255" value="public"></div>` +
+			`<label for="topology-discover-secname" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Security name')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><input type="text" id="topology-discover-secname" maxlength="64"></div>` +
+			`<label for="topology-discover-seclevel" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Security level')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><select id="topology-discover-seclevel"><option value="0">noAuthNoPriv</option><option value="1">authNoPriv</option><option value="2">authPriv</option></select></div>` +
+			`<label for="topology-discover-authpass" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Authentication passphrase')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><input type="password" id="topology-discover-authpass" maxlength="64"></div>` +
+			`<label for="topology-discover-privpass" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Privacy passphrase')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><input type="password" id="topology-discover-privpass" maxlength="64"></div>` +
+			`<label for="topology-discover-subnets" class="form-label-asterisk">${esc(<?= json_encode(_('Allowed subnets')) ?>)}</label><div class="form-field"><input type="text" id="topology-discover-subnets" maxlength="2048" placeholder="10.0.0.0/24,10.0.1.0/24"><div class="topology-field-help grey">${esc(<?= json_encode(_('Only devices with a management address in these subnets are probed. Comma separated, CIDR or ranges.')) ?>)}</div></div>` +
+			`<label for="topology-discover-group" class="form-label-asterisk">${esc(<?= json_encode(_('Host group')) ?>)}</label><div class="form-field"><select id="topology-discover-group">${option_list(options.groups, null)}</select></div>` +
+			`<label for="topology-discover-template">${esc(<?= json_encode(_('Template')) ?>)}</label><div class="form-field"><select id="topology-discover-template"><option value="">${esc(<?= json_encode(_('None')) ?>)}</option>${option_list(options.templates, options.default_template)}</select></div>` +
+			`<label for="topology-discover-keep">${esc(<?= json_encode(_('Keep discovering')) ?>)}</label><div class="form-field"><input type="checkbox" id="topology-discover-keep" checked><span class="topology-field-help grey"> ${esc(<?= json_encode(_('When off, the rule is disabled after a cycle that finds no new device.')) ?>)}</span></div></div>`;
+		const field = id => form.querySelector('#topology-discover-' + id);
+		const mode = () => form.querySelector('input[name="topology-discover-from"]:checked').value;
+		let subnets_edited = false;
+		const refresh = () => {
+			form.querySelectorAll('.topology-discover-host-row').forEach(element => element.style.display = mode() === 'host' ? '' : 'none');
+			form.querySelectorAll('.topology-discover-ip-row').forEach(element => element.style.display = mode() === 'ip' ? '' : 'none');
+			if (mode() === 'ip') {
+				const v3 = field('version').value === '3';
+				form.querySelectorAll('.topology-discover-v12').forEach(element => element.style.display = v3 ? 'none' : '');
+				form.querySelectorAll('.topology-discover-v3').forEach(element => element.style.display = v3 ? '' : 'none');
+			}
+			if (!subnets_edited) {
+				const host = options.hosts.find(candidate => String(candidate.id) === field('host').value);
+				const address = mode() === 'host' ? (host?.address ?? '') : field('ip').value.trim();
+				const match = address.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
+				field('subnets').value = match ? `${match[1]}.${match[2]}.${match[3]}.0/24` : '';
+			}
+		};
+		form.addEventListener('input', event => {
+			if (event.target === field('subnets')) {
+				subnets_edited = field('subnets').value !== '';
+			}
+			form.querySelector('.topology-dialog-error').hidden = true;
+			refresh();
+		});
+		form.addEventListener('change', refresh);
+		refresh();
+		overlayDialogue({
+			title: <?= json_encode(_('Discover network')) ?>,
+			content: form,
+			class: 'modal-popup modal-popup-medium',
+			buttons: [
+				{title: <?= json_encode(_('Discover')) ?>, class: 'dialogue-widget-save topology-discover-submit', isSubmit: true, focused: true, action: overlay => {
+					const output = form.querySelector('.topology-dialog-error');
+					const body = {subnets: field('subnets').value.trim(), groupid: field('group').value, templateid: field('template').value, keep: field('keep').checked ? '1' : '0'};
+					if (mode() === 'host') {
+						body.start_hostid = field('host').value;
+					}
+					else {
+						Object.assign(body, {start_ip: field('ip').value.trim(), snmp_version: field('version').value, snmp_community: field('community').value, snmp_securityname: field('secname').value,
+							snmp_securitylevel: field('seclevel').value, snmp_authpassphrase: field('authpass').value, snmp_privpassphrase: field('privpass').value});
+					}
+					request('topology.crawl.discover', body).then(async () => {
+						overlayDialogueDestroy(overlay.dialogueid);
+						window.location.reload();
+					}).catch(exception => {
+						output.textContent = exception.message;
+						output.hidden = false;
+						overlay.unsetLoading();
+					});
+					return false;
+				}},
+				{title: <?= json_encode(_('Cancel')) ?>, class: 'btn-alt', cancel: true, action: () => {}}
+			],
+			dialogueid: 'topology-discover-dialog'
+		}, {dialogueid: 'topology-discover-dialog'});
 		form.addEventListener('submit', event => event.preventDefault());
 	}
 
