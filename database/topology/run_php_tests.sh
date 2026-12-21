@@ -235,7 +235,7 @@ for t in discovery/test_topology_model.php discovery/test_junction.php \
 done
 
 # ---- 2. PHP tests without a database ----
-for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_node_label.php test_hop_scope.php test_leaf_groups.php test_device_class.php; do
+for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_node_label.php test_hop_scope.php test_leaf_groups.php test_device_class.php test_junction_segment.php; do
 	exec_test "$t" "/tmp/topo_t_$(basename "$t" .php).log" php "$here/$t"
 done
 
