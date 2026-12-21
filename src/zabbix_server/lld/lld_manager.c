@@ -731,10 +731,14 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 		if (NULL != client)
 			zbx_ipc_client_release(client);
 
-		if (SUCCEED == zbx_lld_settle_due(&settle, (int)time(NULL), args_in->topology_settle_time,
-				args_in->topology_settle_max))
 		{
-			zbx_topology_run_request("data");
+			const char	*cause = zbx_lld_settle_reason(&settle, (int)time(NULL), args_in->topology_settle_max);
+
+			if (SUCCEED == zbx_lld_settle_due(&settle, (int)time(NULL), args_in->topology_settle_time,
+					args_in->topology_settle_max))
+			{
+				zbx_topology_run_request_data(cause);
+			}
 		}
 
 		if (1 == shutdown)
@@ -743,7 +747,7 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 
 	/* changes that still wait are not lost at a stop of the server: the request is written now */
 	if (0 != settle.first)
-		zbx_topology_run_request("data");
+		zbx_topology_run_request_data("stop of the server");
 
 	lld_manager_shutdown_workers(&manager);
 	zbx_ipc_service_close(&lld_service);

@@ -41,7 +41,7 @@ sort($fixtures);
 
 // source => JS rule file. The C step runs with missing_mib=empty: a source the device does not have is an empty
 // result, which is what the JS returns for it. cdp has no JS: its expected/*.cdp.json files are written by hand.
-$sources = ['ports' => 'ports', 'lldp' => 'neighbors', 'fdb' => 'learned_macs', 'lag' => 'lag', 'cdp' => null, 'device' => null];
+$sources = ['ports' => 'ports', 'lldp' => 'neighbors', 'fdb' => 'learned_macs', 'lag' => 'lag', 'cdp' => null, 'device' => null, 'mndp' => null];
 
 $failures = 0;
 $checks = 0;
@@ -109,7 +109,7 @@ if (!is_executable($topo_step)) {
 $have_js = is_executable($zabbix_js);
 
 /* Expected outputs that follow the spec where it was decided against the temporary JS (the JS stays the reference everywhere else). */
-$decided_sources = ['ports', 'lldp', 'cdp', 'device'];
+$decided_sources = ['ports', 'lldp', 'cdp', 'device', 'mndp'];
 $decided_note = 'LLD 2.4 §4.4: the raw contract of model §5.2; the JS has the old rows (handoff 025)';
 
 if ($generate && !$from_step && !$have_js) {

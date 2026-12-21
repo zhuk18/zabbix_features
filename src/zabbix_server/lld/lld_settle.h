@@ -52,4 +52,8 @@ static inline int	zbx_topology_manager_poll_due(int now, int last_poll, int poll
 void	zbx_lld_settle_change(zbx_lld_settle_t *st, int now);
 int	zbx_lld_settle_due(zbx_lld_settle_t *st, int now, int settle, int max);
 
+/* why a request is due (server/037 part 4, D133 item 3): "cap" when the first change that no request covers is `max` seconds old, else "quiet time" (nothing changed for `settle` seconds); */
+/* call it before zbx_lld_settle_due(), which clears the times */
+const char	*zbx_lld_settle_reason(const zbx_lld_settle_t *st, int now, int max);
+
 #endif

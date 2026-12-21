@@ -11,6 +11,7 @@
  */
 
 #include "zbxcommon.h"
+#include "topology_linklocal.h"
 #include "topology_dbq.h"
 #include "zbxdb.h"
 #include "zbxnum.h"
@@ -435,7 +436,7 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 		{
 			const char	*key = display_keys[k];
 			const zbx_jv_t	*in = member(incoming, key);
-			int		stored_empty;
+			int		stored_empty, routable_over_link_local;
 
 			if (NULL == in || member_is_empty_text(in))
 				continue;
@@ -446,8 +447,23 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 			if (0 != has_reporter && 0 == stored_empty)
 				continue;
 
-			if (0 == has_reporter && 0 == stored_empty && 0 != strcmp(row_source, "lldp") &&
-					NULL == member(value_source, key))
+			/* 2.186 (D136): for mgmt_ip the link-local rule comes before the source: a link-local address never replaces a stored
+			   routable one, from any source; a routable one from any source replaces a stored link-local one (on a Device without a
+			   reporter; the first line above keeps the stored value of a reporter's Device) */
+			routable_over_link_local = 0;
+
+			if (0 == strcmp(key, "mgmt_ip") && 0 == stored_empty)
+			{
+				int	verdict = topology_mgmt_ip_verdict(zbx_jv_get_str(before, key, ""), zbx_jv_as_str(in, ""));
+
+				if (TOPOLOGY_IP_KEEP_STORED == verdict)
+					continue;
+
+				routable_over_link_local = TOPOLOGY_IP_REPLACE_STORED == verdict;
+			}
+
+			if (0 == has_reporter && 0 == stored_empty && 0 == routable_over_link_local &&
+					0 != strcmp(row_source, "lldp") && NULL == member(value_source, key))
 				continue;	/* a stored lldp value (or one of unknown source) stays */
 
 			/* a stored stronger key is never replaced by a different value; the MAC follows the chassis id */
@@ -464,6 +480,13 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 			else
 				zbx_jv_del(value_source, key);
 		}
+
+		/* 2.187 (D138): the scope follows the address: whenever the incoming mgmt_ip is the stored value after the rules above (written, or the same value again),
+		   mgmt_ip_scope is the scope of the row's reporter. The reporter's Device has the scope of its host from its own rows (topology_self.c), a neighbor row does not move it. */
+		if (0 == has_reporter && NULL != member(incoming, "mgmt_ip_scope") && NULL != member(incoming, "mgmt_ip") &&
+				0 == member_is_empty_text(member(incoming, "mgmt_ip")) &&
+				0 != scalar_same(member(incoming, "mgmt_ip"), zbx_jv_get(attrs, "mgmt_ip")))
+			zbx_jv_set(attrs, "mgmt_ip_scope", zbx_jv_clone(member(incoming, "mgmt_ip_scope")));
 
 		if (0 != zbx_jv_len(value_source))
 			zbx_jv_set(attrs, "value_source", zbx_jv_clone(value_source));
@@ -508,6 +531,8 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 		zbx_jv_set(attrs, "chassis_id", NULL != v ? zbx_jv_clone(v) : zbx_jv_null());
 		v = member(incoming, "mgmt_ip");
 		zbx_jv_set(attrs, "mgmt_ip", NULL != v ? zbx_jv_clone(v) : zbx_jv_null());
+		if (NULL != (v = member(incoming, "mgmt_ip_scope")) && 0 == member_is_empty_text(member(incoming, "mgmt_ip")))
+			zbx_jv_set(attrs, "mgmt_ip_scope", zbx_jv_clone(v));	/* 2.187 */
 		v = member(incoming, "sysname");
 		zbx_jv_set(attrs, "sysname", NULL != v ? zbx_jv_clone(v) : zbx_jv_str(""));
 		v = member(incoming, "vendor");

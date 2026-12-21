@@ -40,6 +40,7 @@
 #define TOPO_SOURCE_FDB		4
 #define TOPO_SOURCE_LAG		5
 #define TOPO_SOURCE_DEVICE	6
+#define TOPO_SOURCE_MNDP	7
 
 #define TOPO_SOURCES_MAX	6	/* each source at most once in the list */
 
@@ -81,6 +82,12 @@
 #define OID_CDP_CACHE_CAPABILITIES	OID_CDP_CACHE_TABLE ".9"
 #define OID_CDP_GLOBAL_RUN		"1.3.6.1.4.1.9.9.23.1.3.1.0"
 #define OID_CDP_GLOBAL_DEVICE_ID	"1.3.6.1.4.1.9.9.23.1.3.4"
+
+#define OID_MNDP_TABLE			"1.3.6.1.4.1.14988.1.1.11.1.1"
+#define OID_MNDP_IP			OID_MNDP_TABLE ".2"
+#define OID_MNDP_MAC			OID_MNDP_TABLE ".3"
+#define OID_MNDP_IDENTITY		OID_MNDP_TABLE ".6"
+#define OID_MNDP_INTERFACE		OID_MNDP_TABLE ".8"
 
 #define OID_LLDP_LOC_CHASSIS_ID		"1.0.8802.1.1.2.1.3.2"
 #define OID_LLDP_LOC_SYSNAME		"1.0.8802.1.1.2.1.3.3"
@@ -820,6 +827,8 @@ static const char	*topo_source_name(int source)
 			return "fdb";
 		case TOPO_SOURCE_LAG:
 			return "lag";
+		case TOPO_SOURCE_MNDP:
+			return "mndp";
 		default:
 			return "device";
 	}
@@ -834,6 +843,7 @@ static const char	*topo_source_section(int source)
 			return "port";
 		case TOPO_SOURCE_LLDP:
 		case TOPO_SOURCE_CDP:
+		case TOPO_SOURCE_MNDP:
 			return "neighbor";
 		case TOPO_SOURCE_DEVICE:
 			return "device";
@@ -1567,9 +1577,125 @@ static char	*topo_list_next(char **list)
 	return item;
 }
 
+/******************************************************************************
+ *                                                                            *
+ * source: mndp (MIKROTIK-MIB mtxrNeighborTable, LLD spec 2.41 §4.4)          *
+ *                                                                            *
+ ******************************************************************************/
+
+/* the dotted IPv4 of an IpAddress cell: the text "a.b.c.d" or four octets of a Hex-STRING; "" for anything else and for 0.0.0.0 */
+static char	*topo_mndp_ipv4(const zbx_snmp_value_pair_t *pair)
+{
+	unsigned int	a[4];
+	char		tail;
+	size_t		len;
+
+	if (ZBX_SNMP_TYPE_HEX == pair->type)
+	{
+		unsigned char	*bytes = topo_hex_bytes(pair->value, &len);
+		char		*out = NULL;
+
+		if (4 == len && (0 != bytes[0] || 0 != bytes[1] || 0 != bytes[2] || 0 != bytes[3]))
+			out = zbx_dsprintf(NULL, "%u.%u.%u.%u", bytes[0], bytes[1], bytes[2], bytes[3]);
+
+		zbx_free(bytes);
+
+		return NULL != out ? out : zbx_strdup(NULL, "");
+	}
+
+	if (4 != sscanf(pair->value, "%u.%u.%u.%u%c", &a[0], &a[1], &a[2], &a[3], &tail) ||
+			255 < a[0] || 255 < a[1] || 255 < a[2] || 255 < a[3] || 0 == (a[0] | a[1] | a[2] | a[3]))
+	{
+		return zbx_strdup(NULL, "");
+	}
+
+	return zbx_dsprintf(NULL, "%u.%u.%u.%u", a[0], a[1], a[2], a[3]);
+}
+
+/* One row per mtxrNeighborTable entry (index: a row number). The MAC of a neighbor is the MAC of its sending port (the same value as the LLDP remote chassis),
+ * the table has no remote port. A MAC that is not 6 octets gives no chassis. */
+static void	topo_source_mndp(const zbx_snmp_value_cache_t *cache, const char *chassis, const char *chassis_type,
+		zbx_vector_topo_row_ptr_t *rows)
+{
+	topo_table_t		address, mac, identity, interface;
+	topo_table_t		*columns[4] = {&address, &mac, &identity, &interface};
+	zbx_vector_ptr_t	suffixes;
+	const char		*last = NULL;
+
+	topo_table_load(cache, OID_MNDP_IP, &address);
+	topo_table_load(cache, OID_MNDP_MAC, &mac);
+	topo_table_load(cache, OID_MNDP_IDENTITY, &identity);
+	topo_table_load(cache, OID_MNDP_INTERFACE, &interface);
+
+	zbx_vector_ptr_create(&suffixes);
+
+	for (int c = 0; c < 4; c++)
+	{
+		for (int i = 0; i < columns[c]->values_num; i++)
+			zbx_vector_ptr_append(&suffixes, (void *)columns[c]->values[i].suffix);
+	}
+
+	zbx_vector_ptr_sort(&suffixes, topo_str_ptr_compare);
+
+	for (int i = 0; i < suffixes.values_num; i++)
+	{
+		const char			*suffix = (const char *)suffixes.values[i];
+		const zbx_snmp_value_pair_t	*pair;
+		topo_row_t			*row;
+		zbx_uint64_t			ifindex;
+
+		if (NULL != last && 0 == strcmp(last, suffix))
+			continue;
+
+		last = suffix;
+
+		row = topo_row_create();
+		row->sort_a = zbx_strdup(NULL, suffix);
+
+		if (NULL != (pair = topo_table_get(&interface, suffix)))
+		{
+			char	*text = topo_decode(pair);
+
+			if (SUCCEED == topo_index_parse(text, &ifindex))
+				topo_row_add_ifindex(row, ifindex);
+
+			zbx_free(text);
+		}
+
+		if (NULL != (pair = topo_table_get(&mac, suffix)))
+		{
+			size_t		len = 0;
+			unsigned char	*octets = topo_pair_octets(pair, &len);
+
+			if (NULL != octets && 6 == len)
+			{
+				topo_row_add_owned(row, "{#REM_CHASSIS}", topo_hex_form(octets, len));
+				topo_row_add(row, "{#REM_CHASSIS_TYPE}", "macAddress");
+			}
+
+			zbx_free(octets);
+		}
+
+		if (NULL != (pair = topo_table_get(&address, suffix)))
+			topo_row_add_owned(row, "{#REM_MGMT_IP}", topo_mndp_ipv4(pair));
+
+		topo_row_add_owned(row, "{#REM_SYSNAME}", topo_table_name(&identity, suffix));
+		topo_row_add(row, "{#SOURCE}", "mndp");
+		topo_row_add_chassis(row, chassis, chassis_type);
+		zbx_vector_topo_row_ptr_append(rows, row);
+	}
+
+	zbx_vector_ptr_destroy(&suffixes);
+
+	topo_table_clear(&address);
+	topo_table_clear(&mac);
+	topo_table_clear(&identity);
+	topo_table_clear(&interface);
+}
+
 static int	topo_source_parse(const char *name)
 {
-	for (int source = TOPO_SOURCE_PORTS; source <= TOPO_SOURCE_DEVICE; source++)
+	for (int source = TOPO_SOURCE_PORTS; source <= TOPO_SOURCE_MNDP; source++)
 	{
 		if (0 == strcmp(name, topo_source_name(source)))
 			return source;
@@ -1751,6 +1877,8 @@ static const char	*topo_anchor_missing(int source, const zbx_snmp_value_cache_t 
 		case TOPO_SOURCE_LAG:
 			return SUCCEED == topo_walk_has(cache, OID_LAG_ATTACHED_AGG_ID) ? NULL :
 					"dot3adAggPortAttachedAggID";
+		case TOPO_SOURCE_MNDP:
+			return SUCCEED == topo_walk_has(cache, OID_MNDP_TABLE) ? NULL : "mtxrNeighborTable";
 		case TOPO_SOURCE_DEVICE:
 			return (SUCCEED == topo_walk_has(cache, OID_LLDP_LOC_CHASSIS_ID) ||
 					SUCCEED == topo_walk_has(cache, OID_LLDP_LOC_SYSNAME) ||
@@ -1840,6 +1968,9 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 				break;
 			case TOPO_SOURCE_DEVICE:
 				topo_source_device(&cache, chassis, chassis_type, &rows);
+				break;
+			case TOPO_SOURCE_MNDP:
+				topo_source_mndp(&cache, chassis, chassis_type, &rows);
 				break;
 		}
 

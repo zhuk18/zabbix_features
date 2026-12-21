@@ -80,6 +80,7 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'ports' => ['ports', ZBX_TOPOLOGY_SECTION_PORT],
 			'lldp' => ['lldp', ZBX_TOPOLOGY_SECTION_NEIGHBOR],
 			'cdp' => ['cdp', ZBX_TOPOLOGY_SECTION_NEIGHBOR],
+			'mndp' => ['mndp', ZBX_TOPOLOGY_SECTION_NEIGHBOR],
 			'device' => ['device', ZBX_TOPOLOGY_SECTION_DEVICE]
 		];
 	}
@@ -121,15 +122,15 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'name' => 'Several sources',
 			'key_' => 'topo.step.list',
 			'type' => ITEM_TYPE_TRAPPER,
-			'preprocessing' => self::step("device, ports,lldp,cdp\nempty, error,empty,empty")
+			'preprocessing' => self::step("device, ports,lldp,cdp,mndp\nempty, error,empty,empty,empty")
 		])['result']['itemids'][0];
 
-		$this->assertSame("device,ports,lldp,cdp\nempty,error,empty,empty\n20", $this->getParams($itemid));
+		$this->assertSame("device,ports,lldp,cdp,mndp\nempty,error,empty,empty,empty\n20", $this->getParams($itemid));
 	}
 
 	public static function getInvalidParams(): array {
 		// release 1 (LLD spec 2.22 §4.2): the sources `fdb` and `lag` and the MAC limit are refused; the error is the one of an unknown value
-		$sources = 'value must be one of "ports", "lldp", "cdp", "device".';
+		$sources = 'value must be one of "ports", "lldp", "cdp", "mndp", "device".';
 
 		return [
 			'no source' => ['', 'Invalid parameter "/1/preprocessing/1/params/1": cannot be empty.'],
@@ -269,7 +270,7 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 		$this->call('discoveryrule.update', [
 			'itemid' => $itemid,
 			'preprocessing' => self::step("nothing\nempty\n20")
-		], 'Invalid parameter "/1/preprocessing/1/params/1": value must be one of "ports", "lldp", "cdp", "device".');
+		], 'Invalid parameter "/1/preprocessing/1/params/1": value must be one of "ports", "lldp", "cdp", "mndp", "device".');
 	}
 
 	public function testDiscoveryRuleTopologyStep_Inheritance(): void {

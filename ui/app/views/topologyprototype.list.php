@@ -38,7 +38,8 @@ $table = (new CTableInfo())
 
 $sources = [
 	CTopologyRulePrototype::SOURCE_LLDP => 'LLDP',
-	CTopologyRulePrototype::SOURCE_CDP => 'CDP'
+	CTopologyRulePrototype::SOURCE_CDP => 'CDP',
+	CTopologyRulePrototype::SOURCE_MNDP => 'MNDP'
 ];
 
 foreach ($data['topology_prototypes'] as $p) {

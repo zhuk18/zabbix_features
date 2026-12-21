@@ -210,7 +210,7 @@ class CTopologySection {
 
 	/** The name of a source of the step in the text "The walk has no <source> MIB" (FR-C V-26, 2.167): LLDP and CDP as they are written, the others as the step names them. */
 	public static function sourceLabel(string $source): string {
-		return in_array($source, ['lldp', 'cdp', 'fdb', 'lag'], true) ? strtoupper($source) : $source;
+		return in_array($source, ['lldp', 'cdp', 'mndp', 'fdb', 'lag'], true) ? strtoupper($source) : $source;
 	}
 
 	/** The values of {#SECTION} of a row (model §5.1), by section. */

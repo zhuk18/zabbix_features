@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Returns [rows, topology], null for what is not as the spec says.
  */
 function single_source(?array $object, string $source): array {
-	$section = ['device' => 'device', 'ports' => 'port', 'lldp' => 'neighbor', 'cdp' => 'neighbor'][$source] ?? null;
+	$section = ['device' => 'device', 'ports' => 'port', 'lldp' => 'neighbor', 'cdp' => 'neighbor', 'mndp' => 'neighbor'][$source] ?? null;
 	$rows = is_array($object) && array_key_exists('data', $object) && is_array($object['data']) ? $object['data'] : null;
 	$topology = is_array($object) && array_key_exists('topology', $object) && is_array($object['topology']) ? $object['topology'] : null;
 

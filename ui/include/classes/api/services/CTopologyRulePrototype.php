@@ -42,6 +42,7 @@ class CTopologyRulePrototype extends CApiService {
 	public const SOURCE_MACRO = 0;
 	public const SOURCE_LLDP = 1;
 	public const SOURCE_CDP = 2;
+	public const SOURCE_MNDP = 3;
 
 	public const DISCOVER = 0;
 	public const NO_DISCOVER = 1;
@@ -262,7 +263,7 @@ class CTopologyRulePrototype extends CApiService {
 	private static function sectionsRules(): array {
 		return ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['section']], 'fields' => [
 			'section' =>		['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', self::getSections())],
-			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP]), 'default' => self::SOURCE_MACRO],
+			'source' =>			['type' => API_INT32, 'in' => implode(',', [self::SOURCE_MACRO, self::SOURCE_LLDP, self::SOURCE_CDP, self::SOURCE_MNDP]), 'default' => self::SOURCE_MACRO],
 			'source_macro' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype_section', 'source_macro'), 'default' => DB::getDefault('topology_prototype_section', 'source_macro')],
 			'name_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype_section', 'name_template'), 'default' => DB::getDefault('topology_prototype_section', 'name_template')],
 			'key_template' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype_section', 'key_template'), 'default' => DB::getDefault('topology_prototype_section', 'key_template')],
@@ -758,7 +759,7 @@ class CTopologyRulePrototype extends CApiService {
 	 * The strings of the source in export/import.
 	 */
 	public static function getSourceExportStrings(): array {
-		return [self::SOURCE_MACRO => 'MACRO', self::SOURCE_LLDP => 'LLDP', self::SOURCE_CDP => 'CDP'];
+		return [self::SOURCE_MACRO => 'MACRO', self::SOURCE_LLDP => 'LLDP', self::SOURCE_CDP => 'CDP', self::SOURCE_MNDP => 'MNDP'];
 	}
 
 	/**

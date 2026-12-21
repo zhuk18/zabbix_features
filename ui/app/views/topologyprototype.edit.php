@@ -97,6 +97,7 @@ foreach ($titles as $section => $title) {
 				->addOptions(CSelect::createOptionsFromArray([
 					CTopologyRulePrototype::SOURCE_LLDP => 'LLDP',
 					CTopologyRulePrototype::SOURCE_CDP => 'CDP',
+					CTopologyRulePrototype::SOURCE_MNDP => 'MNDP',
 					CTopologyRulePrototype::SOURCE_MACRO => _('From a macro')
 				]))
 		);

@@ -545,7 +545,6 @@ const view = new class {
 		const query = this.filterQuery();
 		const {devices = [], relations = [], contradictions = [], leaf_groups = [], junctions = [], view_state = {state: 'ok'}} = await this.request(`topology.devices.get${query}`);
 		this.showGraphState(view_state);
-		this.context_active = false;      // the new data has no context nodes or links (a selection that stays reads them again)
 		this.contradictions = contradictions;
 		this.leaf_groups = leaf_groups;
 		this.junctions = junctions;       // the Junction projections (§12.6): a UI projection, nothing is stored
@@ -659,46 +658,7 @@ const view = new class {
 		};
 	}
 
-	// ---- 2.138 (§12.3 "Superseded links"; FR-C V-5 item 2): the superseded links of the selected node ----
-	// The graph data has none. When a node is selected the page reads its superseded links (topology.links.superseded) and draws them faded, with the node at the other end when it is not drawn
-	// (`context`), and removes them when the selection ends. A context node is drawn like the hidden neighbor of §12.4: as context, not as a result of the filter.
-	dropSupersededContext() {
-		if (!this.context_active) {
-			return false;
-		}
-		this.context_active = false;
-		let removed = false;
-		[...this.nodes.entries()].forEach(([id, node]) => {
-			if (node.context) {
-				this.nodes.delete(id);
-				removed = true;
-			}
-		});
-		const before = this.links.length;
-		this.links = this.links.filter(link => !link.context);
-
-		// true only when something left the view: the caller draws again then, and not otherwise (a selection that had no superseded link must not redraw the graph: a menu that is opening is anchored to an element of it)
-		return removed || this.links.length !== before;
-	}
-
-	applySupersededContext(answer) {
-		this.dropSupersededContext();
-		const added = [];
-		(answer?.devices ?? []).forEach(node => {
-			if (!this.nodes.has(String(node.id))) {
-				this.nodes.set(String(node.id), Object.assign(node, {context: true, linked: node.type === 'host' || node.type === 'proxy' ? true : node.linked}));
-				added.push(node);
-			}
-		});
-		(answer?.relations ?? []).forEach(relation => {
-			const link = this.linkOfRelation(relation);
-			const exists = this.links.some(other => other.type === link.type && String(other.source) === link.source && String(other.target) === link.target && String(other.edge_id) === String(link.edge_id));
-			if (!exists) {
-				this.links.push(Object.assign(link, {context: link.type !== 'represented_by' || added.some(node => String(node.id) === link.source || String(node.id) === link.target)}));
-			}
-		});
-		this.context_active = true;
-	}
+	// D135: the graph never draws a superseded link, also not for a selected node; the panel lists it in Replaced links (§12.5).
 
 	// A reload after an action (model 2.96 §12.1 "Reload after an action"): the open panel reads its object again; an object that is gone (merged, deleted, an unlinked link) or not in the view
 	// any more closes the panel and clears the selection.
@@ -716,9 +676,6 @@ const view = new class {
 	// No node, link or panel selected (model 2.95 §12.1): the panel is empty and closed; it shows the hint of the first load (2.96)
 	clearSelection() {
 		this.select_token = (this.select_token ?? 0) + 1;
-		if (this.dropSupersededContext()) {
-			this.render();
-		}
 		this.details.innerHTML = this.details_hint;
 		this.setDetailsTitle(<?= json_encode(_('Device details')) ?>);
 		this.selected_node = null;
@@ -1159,22 +1116,17 @@ const view = new class {
 		const device = node.type === 'device' ? node : node.device;
 		const id = value => encodeURIComponent(value);
 		// Problems: a Host only (Zabbix has no clean "this problem belongs to this proxy" semantics, so a Proxy never shows them), read live
-		const [problems, ports_answer, addresses, , context] = await Promise.all([
+		const [problems, ports_answer, addresses] = await Promise.all([
 			node.type === 'host' ? this.request(`topology.problems.get&id=${id(node.id)}`).then(answer => answer.problems) : null,
 			device ? this.request(`topology.ports.get&id=${id(device.id)}`) : null,
 			device ? this.request(`topology.addresses.get&id=${id(device.id)}`) : null,
-			device ? this.mergeNeighbors(device) : null,
-			// 2.138: the superseded links of the node, drawn faded while it is selected
-			device ? this.request(`topology.links.superseded&id=${id(node.id)}`) : null
+			device ? this.mergeNeighbors(device) : null
 		]);
 		const groups = ports_answer?.groups ?? null;
 		const replaced = ports_answer?.replaced ?? [];      // 2.138: the Replaced links of the panel (§12.5)
 		// the near side of the load of the links comes from ports.get, the far side from neighbors.get (§4.8, 2.88)
 		if (device && groups) {
 			TopologyGraph.applyNearLoads(this.links, Object.values(groups).flat(), device.id);
-		}
-		if (token === this.select_token) {
-			context ? this.applySupersededContext(context) : this.dropSupersededContext();
 		}
 		if (device) {
 			this.render();
@@ -1198,6 +1150,10 @@ const view = new class {
 		const {neighbors} = await this.request(`topology.neighbors.get&id=${encodeURIComponent(device.id)}`);
 		neighbors.forEach(neighbor => {
 			if (!this.nodes.has(String(neighbor.id))) {
+				return;
+			}
+			// D135: a superseded link is not drawn and does not change the facts of the active link between the same two nodes
+			if (neighbor.superseded_at) {
 				return;
 			}
 			// A neighbor reached only through a device-level link: the node is all that is missing, the line comes
@@ -1268,10 +1224,6 @@ const view = new class {
 	// simulation_links entirely (a represented_by edge is never drawn as a line at all — the
 	// Device side has no on-screen position once represented, so there's nothing to click).
 	selectLink(link) {
-		// 2.138: the selection of another object ends the context of the node (the line that is clicked keeps it: its details are what the user asked for)
-		if (!link.context && this.dropSupersededContext()) {
-			setTimeout(() => this.render(), 0);
-		}
 		this.hideDetailsTitle();      // UI spec 0.8 §12.10 item 10: the header of the link panel is its title, as the header of a node panel is
 		const type_labels = {
 			physical_link: <?= json_encode(_('Physical link (LLDP/manual)')) ?>,
@@ -1696,7 +1648,7 @@ const view = new class {
 				[line('#64748b', 2, '0'), <?= json_encode(_('Solid: discovered')) ?>],
 				[line('#64748b', 2, '5 3'), <?= json_encode(_('Dashed: manual')) ?>],
 				[line('#e97659', 4, '0'), <?= json_encode(_('Colour: the severity of the problems on the port items')) ?>],
-				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale; in the context of a selected node also its replaced links')) ?>],
+				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale')) ?>],
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3;stroke-dasharray:1 4"/><rect x="30" y="5" width="12" height="16" rx="4" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
 					<?= json_encode(_('Device-level link: ends at the node border')) ?>],
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
@@ -3914,10 +3866,7 @@ const view = new class {
 			}
 			if (link.type === 'physical_link') {
 				const marks = [];
-				if (link.superseded_at) {
-					marks.push(this.replacedNote(link));
-				}
-				else if (link.stale) {
+				if (link.stale) {
 					marks.push(<?= json_encode(_('Not recently reconfirmed.')) ?>);
 				}
 				marks.push(...this.lostPrecisionNotes(link));

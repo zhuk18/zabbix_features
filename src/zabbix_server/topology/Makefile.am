@@ -14,6 +14,7 @@ libzbx_topology_a_SOURCES = \
 	topology_normalize_tables.h \
 	topology_ports.c \
 	topology_self.c \
+	topology_linklocal.h \
 	topology_self.h \
 	topology_jv.c \
 	topology_jv.h \

@@ -621,13 +621,6 @@ close_pair_t;	/* hashset: id => value */
 
 typedef struct
 {
-	zbx_uint64_t		id;
-	zbx_vector_str_t	segments;	/* not owned: texts of run->run_segments; the insertion order is kept */
-}
-close_dsegs_t;
-
-typedef struct
-{
 	zbx_uint64_t	id;
 	zbx_jv_t	*attrs;		/* decoded attrs of the Device */
 	zbx_jv_t	*cands;		/* run->duplicate_candidates[id] (not owned) or NULL */
@@ -658,24 +651,6 @@ typedef struct
 	int		used;
 }
 close_dismissed_t;
-
-static void	close_dsegs_add(zbx_hashset_t *hs, zbx_uint64_t id, const char *segment)
-{
-	close_dsegs_t	*d, search;
-
-	search.id = id;
-	if (NULL == (d = (close_dsegs_t *)zbx_hashset_search(hs, &search)))
-	{
-		d = (close_dsegs_t *)zbx_hashset_insert(hs, &search, sizeof(search));
-		zbx_vector_str_create(&d->segments);
-	}
-	for (int i = 0; i < d->segments.values_num; i++)
-	{
-		if (0 == strcmp(d->segments.values[i], segment))
-			return;
-	}
-	zbx_vector_str_append(&d->segments, (char *)segment);
-}
 
 /* "segment|address" */
 static void	close_by_address_add(close_groups_t *g, const char *segment, const char *address, zbx_uint64_t id)
@@ -854,7 +829,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
 	close_groups_t		by_address, by_name, manual_names, dismissed, before, after;
-	zbx_hashset_t		device_segments, port_hosts, devices, dentries;
+	zbx_hashset_t		devices, dentries;
 	zbx_vector_ptr_t	dev_order, list_ids;
 	zbx_vector_str_t	list_texts, pairs;
 	zbx_vector_uint64_t	mac_chassis, has_chassis_key, ids_tmp;
@@ -871,8 +846,6 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	close_groups_create(&dismissed);
 	close_groups_create(&before);
 	close_groups_create(&after);
-	zbx_hashset_create(&device_segments, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_hashset_create(&port_hosts, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	zbx_hashset_create(&devices, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	zbx_hashset_create(&dentries, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	zbx_hashset_create(&users, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
@@ -884,7 +857,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	zbx_vector_uint64_create(&has_chassis_key);
 	zbx_vector_uint64_create(&ids_tmp);
 
-	/* by_address / device_segments from the current observations (no ORDER BY, as PHP) */
+	/* by_address from the current observations (no ORDER BY, as PHP) */
 	if (NULL == (result = zbx_dbconn_select(run->db, "select o.device_id,o.remote_attrs,i.hostid from topo_observations o"
 			" join items i on i.itemid=o.itemid where o.device_id is not null and o.outcome<>'old_snapshot'")))
 		goto out;
@@ -906,7 +879,6 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 		ZBX_STR2UINT64(device_id, row[0]);
 		ZBX_STR2UINT64(hostid, row[2]);
 		segment = zbx_topology_keys_segment_of(run, hostid);
-		close_dsegs_add(&device_segments, device_id, segment);
 
 		remote = zbx_jv_parse_obj(row[1]);
 		zbx_vector_str_create(&addresses);
@@ -927,35 +899,6 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 		zbx_vector_str_clear_ext(&addresses, zbx_str_free);
 		zbx_vector_str_destroy(&addresses);
 		zbx_jv_free(remote);
-	}
-	zbx_db_free_result(result);
-
-	for (int i = 0; i < identified->values_num; i++)
-	{
-		const close_identified_t	*id = (const close_identified_t *)identified->values[i];
-
-		CLOSE_TICK(run);
-		close_dsegs_add(&device_segments, id->device_id, id->segment);
-	}
-
-	/* a Device without a chassis that no row sees now keeps its last address, in the segment of the reporter whose port it is scoped to */
-	if (NULL == (result = zbx_dbconn_select(run->db, "select p.id,h.host_ref from topo_nodes p join topo_nodes d"
-			" on d.id=p.device_id join topo_nodes h on h.id=d.represented_by_node_id and h.type='host'"
-			" where p.type='port'")))
-		goto out;
-	while (NULL != (row = zbx_db_fetch(result)))
-	{
-		close_pair_t	pair;
-
-		if (0 != close_stopped(run))
-		{
-			zbx_db_free_result(result);
-			ret = SUCCEED;
-			goto out;
-		}
-		ZBX_STR2UINT64(pair.id, row[0]);
-		ZBX_STR2UINT64(pair.value, row[1]);
-		zbx_hashset_insert(&port_hosts, &pair, sizeof(pair));
 	}
 	zbx_db_free_result(result);
 
@@ -980,54 +923,25 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	}
 	zbx_db_free_result(result);
 
+	/* 2.187 (D138): the scope belongs to each address: `mgmt_ip` in its own `mgmt_ip_scope` (no scope: not compared; `scope_ports` is not used here); the addresses of the current
+	   observations are in the scope of their reporter (above), the SNMP interface address of a reporter in the scope of its host (below) */
 	for (int i = 0; i < dev_order.values_num; i++)
 	{
 		const close_dev_t	*dev = (const close_dev_t *)dev_order.values[i];
-		zbx_vector_uint64_t	scope_ports;
-
-		CLOSE_TICK(run);
-
-		zbx_vector_uint64_create(&scope_ports);
-		zbx_topology_addr_scope_ports(dev->attrs, &scope_ports);
-		for (int j = 0; j < scope_ports.values_num; j++)
-		{
-			close_pair_t	*ph, search;
-
-			if (0 != close_stopped(run))
-			{
-				zbx_vector_uint64_destroy(&scope_ports);
-				ret = SUCCEED;
-				goto out;
-			}
-			search.id = scope_ports.values[j];
-			if (NULL != (ph = (close_pair_t *)zbx_hashset_search(&port_hosts, &search)))
-				close_dsegs_add(&device_segments, dev->id, zbx_topology_keys_segment_of(run, ph->value));
-		}
-		zbx_vector_uint64_destroy(&scope_ports);
-	}
-
-	for (int i = 0; i < dev_order.values_num; i++)
-	{
-		const close_dev_t	*dev = (const close_dev_t *)dev_order.values[i];
-		const zbx_jv_t		*mgmt = zbx_jv_get(dev->attrs, "mgmt_ip");
+		const zbx_jv_t		*mgmt = zbx_jv_get(dev->attrs, "mgmt_ip"), *scope = zbx_jv_get(dev->attrs, "mgmt_ip_scope");
 		char			*text;
 
 		CLOSE_TICK(run);
 
-		if (ZBX_JV_STR != zbx_jv_type(mgmt) || NULL == (text = zbx_topology_addr_ip_text(zbx_jv_as_str(mgmt, ""))))
+		if (ZBX_JV_STR != zbx_jv_type(mgmt) || ZBX_JV_STR != zbx_jv_type(scope) || '\0' == *zbx_jv_as_str(scope, "") ||
+				NULL == (text = zbx_topology_addr_ip_text(zbx_jv_as_str(mgmt, ""))))
+		{
 			continue;
+		}
 
 		if (0 != zbx_topology_addr_counts_as_identity(text))
-		{
-			close_dsegs_t	*ds, search;
+			close_by_address_add(&by_address, zbx_jv_as_str(scope, ""), text, dev->id);
 
-			search.id = dev->id;
-			if (NULL != (ds = (close_dsegs_t *)zbx_hashset_search(&device_segments, &search)))
-			{
-				for (int j = 0; j < ds->segments.values_num; j++)
-					close_by_address_add(&by_address, ds->segments.values[j], text, dev->id);
-			}
-		}
 		zbx_free(text);
 	}
 
@@ -1469,14 +1383,10 @@ out:
 		zbx_dbconn_rollback(run->db);
 	{
 		zbx_hashset_iter_t	iter;
-		close_dsegs_t		*ds;
 		close_dev_t		*dev;
 		close_dentries_t	*de;
 		close_user_t		*user;
 
-		zbx_hashset_iter_reset(&device_segments, &iter);
-		while (NULL != (ds = (close_dsegs_t *)zbx_hashset_iter_next(&iter)))
-			zbx_vector_str_destroy(&ds->segments);
 		zbx_hashset_iter_reset(&devices, &iter);
 		while (NULL != (dev = (close_dev_t *)zbx_hashset_iter_next(&iter)))
 			zbx_jv_free(dev->attrs);
@@ -1487,8 +1397,6 @@ out:
 		while (NULL != (user = (close_user_t *)zbx_hashset_iter_next(&iter)))
 			zbx_free(user->name);
 	}
-	zbx_hashset_destroy(&device_segments);
-	zbx_hashset_destroy(&port_hosts);
 	zbx_hashset_destroy(&devices);
 	zbx_hashset_destroy(&dentries);
 	zbx_hashset_destroy(&users);
