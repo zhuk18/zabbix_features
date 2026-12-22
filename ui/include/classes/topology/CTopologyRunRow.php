@@ -2,9 +2,8 @@
 
 
 /**
- * The run row of the topology reconciliation (topology-1-model.md §6.1, 2.65; FR-C O-7, O-14, V-21), through the frontend database layer: the UI only requests a run (the scheduled
- * CLI job executes it), reads the state and the last run from the row, and takes the run lock around a write action. The constants are in CTopologyRunRules,
- * the same file that ingest.php uses.
+ * The run row of the topology reconciliation (topology-1-model.md §6.1, 2.65; FR-C O-7, O-14, V-21), through the frontend database layer: the UI only requests a run (the topology
+ * manager of the server executes it), reads the state and the last run from the row, and takes the run lock around a write action. The constants are in CTopologyRunRules.
  */
 class CTopologyRunRow {
 

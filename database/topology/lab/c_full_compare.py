@@ -1,18 +1,9 @@
 #!/usr/bin/env python3
-# D109 (task 215): a frozen tool of the PHP-run era. It runs the PHP run and the C run and compares them; the comparison ended at the freeze point (215 part 1), the one executor is the C run. Its helpers (wipe, seed, fingerprint, run_c) are still imported by the C tools. It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
-"""server/011 part 4: compare the whole stored topology of a PHP full run and a C full run on one provisioned stand.
+"""The helpers that the checks of the C run share (the name stays from the comparison of the PHP run with the C run that was here): the connection to the lab database and to the API,
+the empty topology (`wipe`), the stored topology by natural keys without the volatile columns (`fingerprint`), a full run of the server that is waited for (`run_c`), the difference of two
+fingerprints (`diff`), and the stop and start of the server.
 
-Usage: ZBX_TOKEN=... python3 database/topology/lab/c_full_compare.py NAME OUTDIR [--seed FILE.sql] [--steps]
-  NAME   a label for the output (R1, D1, B1-300, S12 ...); the data that is loaded now is used.
-  --seed SQL file run (as one script, statements separated by ';') after each wipe, before each run: operator decisions,
-         manual links, manual associations as the PHP tests make them (the same file for both runs).
-  --keep run PHP and C over the SAME previous state without wiping between the steps of a scenario is NOT done here:
-         incremental runs are compared by calling this script with --no-wipe on a stand after each step (see README).
-Only the zabbix database is accepted. Needs a server with StartTopologyManagers=1 (C run).
-Compared by natural keys (host_ref, identity keys, if_index): topo_nodes (all types), topo_identity_keys, topo_edges, topo_observations,
-topo_run_input, the summary counters (the run summary of PHP's status file against topo_run.summary of the C run, without `stats`
-and `executor`). Volatile columns (ids, created_at, updated_at, represented_by_at) are left out.
-"""
+A caller calls `parse_args()` (NAME OUTDIR on its command line). Needs ZBX_TOKEN and a server with StartTopologyManagers=1; only the database `zabbix` is accepted."""
 import json
 import re
 import os
@@ -79,16 +70,6 @@ def wipe():
     for table in ('topo_observations', 'topo_edges', 'topo_nodes'):
         cur.execute(f'ALTER TABLE {table} AUTO_INCREMENT=1')
     cur.execute('SET FOREIGN_KEY_CHECKS=1')
-    conn.commit()
-
-
-def seed():
-    if not SEED:
-        return
-    cur = conn.cursor()
-    for statement in open(SEED, encoding='utf-8').read().split(';\n'):
-        if statement.strip():
-            cur.execute(statement)
     conn.commit()
 
 
@@ -234,17 +215,6 @@ def server_start():
     raise RuntimeError('the server does not start')
 
 
-def run_php():
-    dsn = f"mysql:unix_socket={settings['db_socket']};dbname=zabbix"
-    status_path = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'topology-ingest-status.json')
-    process = subprocess.run(['php', os.path.join(HERE, '..', 'discovery', 'ingest.php'), '--pdo-dsn', dsn, '--pdo-user',
-                              settings.get('db_user', 'zabbix')], capture_output=True, text=True, timeout=3600)
-    if process.returncode not in (0, 3):
-        raise RuntimeError(f"PHP ingest failed ({process.returncode}): {(process.stderr or process.stdout)[-1000:]}")
-    with open(status_path, encoding='utf-8') as stream:
-        return json.load(stream)
-
-
 def run_c():
     for _ in range(600):
         before = api.call('topologyrun.get', {'output': 'extend'})
@@ -266,85 +236,16 @@ def run_c():
     raise TimeoutError('C run did not finish')
 
 
-def strip_summary(summary):
-    summary = json.loads(json.dumps(summary or {}))
-    for key in ('stats', 'executor'):
-        summary.pop(key, None)
-    # server/014: the summary names Devices by node id (decisions_ambiguous, the text of an `attention` reason); the two executors number their rows differently, so only the ids are
-    # replaced: the keys, the kinds, the counts and the rest of the text are still compared
-    for item in summary.get('decisions_ambiguous') or []:
-        if isinstance(item, dict) and isinstance(item.get('device_ids'), list):
-            item['device_ids'] = len(item['device_ids'])
-    for item in summary.get('attention') or []:
-        if isinstance(item, dict) and isinstance(item.get('reason'), str):
-            item['reason'] = re.sub(r'\(\d+(?:, \d+)*\)', '(ids)', item['reason'])
-    return summary
-
-
 def diff(a, b, path=''):
     out = []
     if isinstance(a, dict) and isinstance(b, dict):
         for key in sorted(set(a) | set(b), key=str):
             if key not in a:
-                out.append({'path': f'{path}/{key}', 'php': None, 'c': b[key], 'note': 'only in C'})
+                out.append({'path': f'{path}/{key}', 'a': None, 'b': b[key], 'note': 'only in the second'})
             elif key not in b:
-                out.append({'path': f'{path}/{key}', 'php': a[key], 'c': None, 'note': 'only in PHP'})
+                out.append({'path': f'{path}/{key}', 'a': a[key], 'b': None, 'note': 'only in the first'})
             else:
                 out.extend(diff(a[key], b[key], f'{path}/{key}'))
     elif a != b:
-        out.append({'path': path, 'php': a, 'c': b})
+        out.append({'path': path, 'a': a, 'b': b})
     return out
-
-
-def snap_sig():
-    cur = conn.cursor()
-    cur.execute('SELECT COUNT(*), COALESCE(SUM(clock),0), COALESCE(SUM(rows_total),0) FROM topo_lld_snapshot')
-    row = cur.fetchone()
-    cur.close()
-    conn.commit()
-    return row
-
-
-def run_pair():
-    """PHP then C from empty tables; a live stand may refresh a snapshot between the two runs: then both are made again (up to 4 times)."""
-    for attempt in range(4):
-        if not NO_WIPE:
-            wipe()
-        seed()
-        before = snap_sig()
-        server_stop()
-        php_summary = run_php()
-        php = fingerprint()
-        print(f"PHP full run: {int(php_summary['finished_at']) - int(php_summary['started_at'])}s", flush=True)
-        if not NO_WIPE:
-            wipe()
-            seed()
-        server_start()
-        state = run_c()
-        if snap_sig() == before or NO_WIPE:
-            return php_summary, php, state
-        print('a snapshot changed between the two runs (live stand): again', flush=True)
-    raise RuntimeError('the snapshots kept changing between the runs')
-
-
-def main():
-    parse_args()
-    php_summary, php, state = run_pair()
-    c_data = fingerprint()
-    differences = []
-    for table in ('nodes', 'keys', 'edges', 'observations', 'run_input'):
-        for entry in diff(php[table], c_data[table], table):
-            differences.append(entry)
-    c_summary = strip_summary(state.get('summary'))
-    for entry in diff(strip_summary(php_summary.get('summary')), c_summary, 'summary'):
-        differences.append(entry)
-    json.dump({'php': php, 'c': c_data, 'php_summary': php_summary.get('summary'), 'c_summary': state.get('summary'),
-               'diff': differences}, open(os.path.join(OUT, 'full-comparison.json'), 'w'), indent=2, default=str)
-    counts = {k: len(v) for k, v in php.items()}
-    print(f"{NAME}: PHP rows {counts}; differences {len(differences)}")
-    for entry in differences[:40]:
-        print(json.dumps(entry, default=str)[:600])
-
-
-if __name__ == '__main__':
-    main()

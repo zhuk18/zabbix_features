@@ -99,12 +99,12 @@ try:
     group_id = api('hostgroup.create', {'name': GROUP})['groupids'][0]
     host_id = api('host.create', {'host': HOST, 'groups': [{'groupid': group_id}]})['hostids'][0]
     fixtures = os.path.join(DISCOVERY, 'step_golden', 'fixtures')
-    ports = step(os.path.join(DISCOVERY, 'lld_js', 'fixtures', 'lab-switch1.walk'), 'ports', 'error')
+    ports = step(os.path.join(DISCOVERY, 'step_golden', 'fixtures', 'lab-switch1.walk'), 'ports', 'error')
     first_port = json.loads(ports)['data'][0]['{#IFNAME}']
     rules = {
         'nolldp': (2, step(os.path.join(fixtures, 'synthetic-lldp-nolldp.walk'), 'lldp', 'empty'), None),
         # a walk without the CDP MIB, the step with the source cdp: "The walk has no CDP MIB" (task 179, FR-C V-26 2.167)
-        'nocdp': (2, step(os.path.join(DISCOVERY, 'lld_js', 'fixtures', 'lab-switch1.walk'), 'cdp', 'empty'), None),
+        'nocdp': (2, step(os.path.join(DISCOVERY, 'step_golden', 'fixtures', 'lab-switch1.walk'), 'cdp', 'empty'), None),
         'dropped': (2, step(os.path.join(fixtures, 'synthetic-lldp-badindex.walk'), 'lldp', 'error'), None),
         'filtered': (1, ports, {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^%s$' % first_port.replace('/', '\\/'), 'operator': 8}]}),
         'refused': (2, json.dumps({'data': [{'{#LOC_PORT_NUM}': '1', '{#SOURCE}': 'lldp'}, {'{#LOC_PORT_NUM}': '2', '{#SOURCE}': 'lldp'}],

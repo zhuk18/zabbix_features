@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__.'/../topology_json.inc.php';
+require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyJson.php';
 
 /**
  * test_json_conditions.php — task 133, topology-1-model.md §18 (2.111): a JSON value is never compared with a value of another type, so that the result is the same on MariaDB and on MySQL 8.4.
@@ -32,8 +32,6 @@ function check(bool $condition, string $description, $detail = null): void {
 }
 
 echo "== (1) the source ==\n";
-const TESTS_BY_THE_RULE = ['test_shared_identifier.php', 'test_far_port_identification.php', 'test_ports_differ.php', 'test_port_alias.php', 'test_duplicate_candidates.php',
-	'test_scenario_catalog.php', 'test_stable_ingest.php', 'test_snapshot_ingest.php'];
 $root = realpath(__DIR__.'/../../..');
 $raw = '/JSON_EXTRACT\s*\(|JSON_UNQUOTE\s*\(|JSON_CONTAINS\s*\(|JSON_VALUE\s*\(|->>/';
 $skip_dir = ['/ui/vendor/', '/.git/', '/__pycache__/', '/database/topology/corpus/out/', '/database/topology/lab/run/', '/database/topology/lab/data/', '/database/topology/lab/reports/', '/lab/stands/'];
@@ -67,8 +65,8 @@ foreach ($files as $path) {
 	foreach ($skip_dir as $part) {
 		$skipped = $skipped || str_contains($path, $part);
 	}
-	// task 178 (D64 item 3): the tests whose own helper queries read the JSON of the tables follow the rule too (they were false on MySQL 8.4, report server/004), and so does lab/tests
-	$checked_test = in_array($name, TESTS_BY_THE_RULE, true) || str_contains($path, '/lab/tests/');
+	// task 178 (D64 item 3): the Python tests of lab/tests follow the rule too
+	$checked_test = str_contains($path, '/lab/tests/');
 	if ($skipped || !preg_match('/\.(php|py|js|c|h|sh)$/', $name) || (str_starts_with($name, 'test_') && !$checked_test) || $name === 'CTopologyJson.php' || $name === 'topology_json.py'
 			|| str_contains($path, '/step_golden/')) {
 		continue;
@@ -85,9 +83,6 @@ foreach ($files as $path) {
 	}
 }
 check($read > 40, "{$read} source files of the topology code read");
-$read_tests = array_filter($files, static fn (string $path): bool => in_array(basename($path), TESTS_BY_THE_RULE, true) || (str_contains($path, '/lab/tests/') && str_ends_with($path, '.py')));
-check(count(array_filter($read_tests, static fn (string $path): bool => in_array(basename($path), TESTS_BY_THE_RULE, true))) === count(TESTS_BY_THE_RULE),
-	'the eight tests whose helpers read the JSON of the tables are read (task 178)', array_map('basename', $read_tests));
 check($found === [], 'no raw JSON comparison outside the helper (a place that keeps one says "json-ok: <reason>")', $found);
 check($found_like === [], 'no LIKE on the text of a JSON column (attrs, summary, remote_attrs, rows_json) outside a place that says "json-ok: <reason>"', $found_like);
 // the pattern itself: it finds the forms that the code has had (a fixture of the test, not of the sources)
@@ -115,7 +110,8 @@ $pdo->exec('CREATE TABLE proxy (proxyid BIGINT UNSIGNED PRIMARY KEY)');
 $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY)');
 require_once __DIR__.'/standin_rows.inc.php';
 standin_create_row_tables($pdo);      // task 214 part 6
-$pdo->exec(file_get_contents(__DIR__.'/../mysql_schema.sql'));
+require_once __DIR__.'/topology_tables.inc.php';
+topology_tables_apply($pdo);
 $insert = $pdo->prepare('INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES (?, ?, 1, 1)');
 foreach ([
 	['port', ['if_index' => 5, 'pseudo' => false, 'name' => 'Gi0/5']],
@@ -134,25 +130,25 @@ $ids = static function (string $condition, array $params = []) use ($pdo): array
 	return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
 };
 $by = static function (string $column, string $path, $value) use ($ids): array {
-	[$sql, $params] = TopologyJson::equals($column, $path, $value);
+	[$sql, $params] = CTopologyJson::equals($column, $path, $value);
 
 	return $ids($sql, $params);
 };
 check($by('attrs', '$.if_index', 5) === [1], 'a number as an integer finds the Port');
 check($by('attrs', '$.if_index', '5') === [1], 'the same number as a string finds the same Port (the type of the parameter does not change the result)');
-check($ids(TopologyJson::number('attrs', '$.if_index').' = ?', ['5']) === [1] && $ids(TopologyJson::number('attrs', '$.if_index').' = ?', [5]) === [1], 'the number condition with a string and with an integer parameter: the same Port');
-check($ids(TopologyJson::number('attrs', '$.if_index').' = ?', ['-7']) === [3] && $ids(TopologyJson::number('attrs', '$.if_index').' > 0') === [1, 2], 'a negative number and "> 0"');
-check($ids(TopologyJson::number('attrs', '$.if_index').' = ?', ['999']) === [] && $ids(TopologyJson::number('attrs', '$.if_index').' = ?', [0]) === [], 'a missing key and a missing value are no match (a Port without if_index is not if_index 0)');
+check($ids(CTopologyJson::number('attrs', '$.if_index').' = ?', ['5']) === [1] && $ids(CTopologyJson::number('attrs', '$.if_index').' = ?', [5]) === [1], 'the number condition with a string and with an integer parameter: the same Port');
+check($ids(CTopologyJson::number('attrs', '$.if_index').' = ?', ['-7']) === [3] && $ids(CTopologyJson::number('attrs', '$.if_index').' > 0') === [1, 2], 'a negative number and "> 0"');
+check($ids(CTopologyJson::number('attrs', '$.if_index').' = ?', ['999']) === [] && $ids(CTopologyJson::number('attrs', '$.if_index').' = ?', [0]) === [], 'a missing key and a missing value are no match (a Port without if_index is not if_index 0)');
 check($by('attrs', '$.name', '12') === [2] && $by('attrs', '$.name', 'Gi0/5') === [1], 'a text: a string compared as an unquoted string (the name "12" is a string, not the number 12)');
 check($by('attrs', '$.sysname', '5') === [6] && $by('attrs', '$.if_index', 12) === [2], 'a string "5" and a number 5 in two keys do not mix');
 check($by('attrs', '$.pseudo', true) === [3] && $by('attrs', '$.pseudo', false) === [1, 2, 4], 'a boolean: true and false (a missing key is neither)');
-check($ids(TopologyJson::isFalse('attrs', '$.pseudo').' AND type = ?', ['port']) === [1, 2, 4] && $ids(TopologyJson::isTrue('attrs', '$.pseudo')) === [3], 'isTrue and isFalse');
-check($by('attrs', '$.if_index', null) === [4, 5, 6] && $ids(TopologyJson::exists('attrs', '$.if_index')) === [1, 2, 3], 'null is a missing key; exists is the opposite');
-check($ids(TopologyJson::exists('attrs', '$.mac')) === [6], 'a JSON null counts as present (it is not a missing key)');
+check($ids(CTopologyJson::isFalse('attrs', '$.pseudo').' AND type = ?', ['port']) === [1, 2, 4] && $ids(CTopologyJson::isTrue('attrs', '$.pseudo')) === [3], 'isTrue and isFalse');
+check($by('attrs', '$.if_index', null) === [4, 5, 6] && $ids(CTopologyJson::exists('attrs', '$.if_index')) === [1, 2, 3], 'null is a missing key; exists is the opposite');
+check($ids(CTopologyJson::exists('attrs', '$.mac')) === [6], 'a JSON null counts as present (it is not a missing key)');
 foreach ([1.5, [], new stdClass()] as $wrong) {
 	$refused = false;
 	try {
-		TopologyJson::equals('attrs', '$.if_index', $wrong);
+		CTopologyJson::equals('attrs', '$.if_index', $wrong);
 	}
 	catch (InvalidArgumentException $exception) {
 		$refused = true;
@@ -162,7 +158,7 @@ foreach ([1.5, [], new stdClass()] as $wrong) {
 foreach ([['attrs; DROP', '$.a'], ['attrs', '$.a\') OR (1=1'], ['attrs', '$..a'], ['attrs', 'a'], ['At', '$.a']] as [$column, $path]) {
 	$refused = false;
 	try {
-		TopologyJson::text($column, $path);
+		CTopologyJson::text($column, $path);
 	}
 	catch (InvalidArgumentException $exception) {
 		$refused = true;

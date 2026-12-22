@@ -1,7 +1,7 @@
 # The new development VM (Ubuntu 26.04, MySQL 8.4, PHP 8.5)
 
 `ubuntu-26.04.sh` has **not been tested**; it was written on the old VM from `../ENVIRONMENT.md`. The old VM stays until the new one passes the same
-tests on the same commit: compare with the files in `../baseline/<commit>/` (`../baseline/<commit>/COMMANDS.md` has the exact commands).
+checks on the same commit of the branch `zabbix_topology` (`../run_level3.sh`). The baseline files in `../baseline/` are of the prototype branch and are not compared with any more.
 
 Read `../ENVIRONMENT.md` first. The main surprise there: the old VM runs **MariaDB 10.11**, so MySQL 8.4 is a different server, not an update. If a test fails only on the new
 VM, look at these first: `sql_mode` (`ONLY_FULL_GROUP_BY`), the default collation (`utf8mb4_0900_ai_ci`; the script pins `utf8mb4_general_ci`), `JSON_EXTRACT` on JSON
@@ -21,7 +21,7 @@ columns (they are `longtext` on the old server), and the Python version for snmp
 3. **Clone** (the old VM: `/home/zhuk/work/branches/zabbix`):
    ```
    git clone https://git.zabbix.com/scm/zbx/zabbix.git ~/work/branches/zabbix    # or the remote you use; then:
-   cd ~/work/branches/zabbix && git checkout <the commit of ../baseline/<commit>>   # same commit as the baseline
+   cd ~/work/branches/zabbix && git checkout zabbix_topology
    ```
    Keep `branches/` as the parent: the Apache site serves the parent directory and the frontend is `http://localhost/zabbix/ui/`.
 4. **Second call** with the checkout (loads the Zabbix schema, makes the Apache site, the two venvs and `~/work/logs`):
@@ -55,7 +55,7 @@ columns (they are `longtext` on the old server), and the Python version for snmp
     ~/work/labenv/bin/python -m labsim provision S0
     ~/work/labenv/bin/python -m labsim run S0 --reset
     ```
-    then the whole set from `../baseline/<commit>/COMMANDS.md` and compare the results with the baseline.
+    then level 3: `database/topology/lab/run_level3.sh zabbix` (from the root of the checkout).
 
 ## What the script does not do (manual steps in short)
 Guest Additions and shared folders; the clone and the checkout of the commit; the build; `zabbix.conf.php` and the two server configuration files; the API token and `ZBX_TOKEN`; the template import

@@ -47,7 +47,7 @@ function step(string $topo_step, string $walk, string $source, string $missing):
 }
 
 $fixtures = __DIR__.'/step_golden/fixtures/';
-$lab = __DIR__.'/lld_js/fixtures/';
+$lab = __DIR__.'/step_golden/fixtures/';
 
 echo "=== the step's LLD object in the Test dialog ===\n";
 $cases = [

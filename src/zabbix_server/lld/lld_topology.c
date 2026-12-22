@@ -39,7 +39,7 @@
  * to one of them ({#SECTION}) and is built by the field mapping of that section.
  *
  * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologySection.php (macros,
- * required fields and "one of" groups) and with the field names read by database/topology/discovery/ingest.php.
+ * required fields and "one of" groups) and with the field names that the run reads (src/zabbix_server/topology/).
  *
  * A change here needs the same change in ui/include/classes/topology/CTopologySection.php, a case in
  * database/topology/discovery/row_contract_cases.json, and the level 1 test test_contract_tables.php green.
@@ -624,7 +624,7 @@ static void	lld_topology_reasons_format(const zbx_lld_topo_field_t *contract, co
  *           run. The assignments are in the order that lets each one read    *
  *           `requested_at` and `requested_reason` as they were: the same     *
  *           statement as topology_request_statement() of the PHP side        *
- *           (database/topology/topology_run.inc.php).                        *
+ *           (ui/include/classes/topology/CTopologyRunRules.php).                        *
  *                                                                            *
  ******************************************************************************/
 void	zbx_topology_run_request(const char *reason)

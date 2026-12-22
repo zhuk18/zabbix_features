@@ -4,7 +4,7 @@
 Modes `links_created`, `reporters_skipped`, `observations` (with an optional third parameter `<outcome>`: applied | device_only | conflict | ambiguous | local_port_unresolved | old_snapshot |
 port_limit | shadowed; without it, all observations), from the summary of the last run that ended done, as `devices_created` and `links_superseded` (task 176); the copy that timer #1 keeps holds them.
   1. the real last run (R1): each mode gives the number of the summary that topologyrun.get (selectSummary) gives, and the old modes give theirs; with --cold-run a cold full run is made first
-     (the topology tables are emptied, the snapshots stay; `lab/php/executor_cli.php run`), so that links_created and the outcomes are not all zero; R1 is restored with --reset afterwards;
+     (the topology tables are emptied, the snapshots stay; a run of the server), so that links_created and the outcomes are not all zero; R1 is restored with --reset afterwards;
   2. the numbers of a summary set in the run row: each outcome, all observations (the sum), `reporters_skipped` (the sum over its reasons; [] is 0), keys that the summary lacks are 0;
   3. a run that ends with an error does not change them (the numbers of the last run done stay), a run that works neither; the next run done replaces them;
   4. the key: an outcome with another mode, an unknown outcome and a fourth parameter are not supported with an error that names the parameter; an empty third parameter is all observations; the old modes
@@ -14,6 +14,8 @@ import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'access_probe'))
 from zapi import *   # noqa: E402
+sys.path.insert(0, HERE)
+from labsim import model, runner   # noqa: E402
 
 api = Api(os.environ['ZBX_TOKEN'])
 failed = 0
@@ -84,8 +86,7 @@ try:
     if COLD:
         print('=== a cold full run (the topology tables are emptied; the snapshots stay) ===')
         sqlx("SET FOREIGN_KEY_CHECKS = 0; DELETE FROM topo_identity_keys; DELETE FROM topo_observations; DELETE FROM topo_edges; DELETE FROM topo_nodes; SET FOREIGN_KEY_CHECKS = 1")
-        out = subprocess.run(['php', os.path.join(HERE, 'php', 'executor_cli.php'), 'run'], capture_output=True, text=True, timeout=900)
-        check(out.returncode == 0 and '"ok":true' in out.stdout.replace(' ', ''), 'the cold full run ends', out.stdout[-300:] + out.stderr[-300:])
+        runner.run_ingest(model.load_lab(None).settings)      # raises when the run does not end done
 
     print('=== 1. the real last run: each mode gives the number of its summary ===')
     run = api.call('topologyrun.get', {'selectSummary': 'extend'})

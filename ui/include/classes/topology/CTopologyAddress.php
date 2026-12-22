@@ -16,8 +16,8 @@
 
 
 /**
- * The addresses of a neighbor (topology-6-normalization.md §4.3 IP address text, §4.4 Management address): the one decoder of `rem_man_addrs` entries, used by ingest.php
- * (the management address it chooses) and by the side panel (every address the neighbors report, topology-1-model.md §12.5 "Addresses"). Pure functions, no database.
+ * The addresses of a neighbor (topology-6-normalization.md §4.3 IP address text, §4.4 Management address): the one decoder of `rem_man_addrs` entries, used by the side panel
+ * (the run has its own copy in C, for the management address it chooses; every address (every address the neighbors report, topology-1-model.md §12.5 "Addresses"). Pure functions, no database.
  */
 class CTopologyAddress {
 

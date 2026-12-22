@@ -36,13 +36,4 @@ interface ITopologyExecutor {
 	public function lock(): string;
 
 	public function release(string $owner): void;
-
-	/**
-	 * For the tests and the lab (D23 item 3): one full run in a child process, so that no test starts `ingest.php` by itself. Not for a web request: it blocks until the run ends.
-	 *
-	 * @param string[] $hosts  technical host names: the ad-hoc scoping of the lab and the tests (`--zabbix-host`; a scoped run only holds the lock, it is not the last run); [] for a full run
-	 *
-	 * @return array  {ok: bool, code: int, seconds: float, summary: ?array (a full run)}
-	 */
-	public function run(array $hosts = []): array;
 }

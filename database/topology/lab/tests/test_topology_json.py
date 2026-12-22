@@ -1,4 +1,4 @@
-"""The Python twin of the JSON condition helper (topology_json.py) gives the same SQL text as the PHP helper (topology_json.inc.php), task 133 (model §18, 2.111).
+"""The Python twin of the JSON condition helper (topology_json.py) gives the same SQL text as the PHP helper (CTopologyJson.php), task 133 (model §18, 2.111).
 Needs `php` on the path; no database.
 
 Run from database/topology/lab/:  python3 -m unittest discover -s tests
@@ -19,7 +19,7 @@ PAIRS = [('number', 'number'), ('text', 'text'), ('is_true', 'isTrue'), ('is_fal
 
 
 def php_sql(method, column, path):
-    code = "require '%s/topology_json.inc.php'; echo TopologyJson::%s($argv[1], $argv[2]);" % (TOPOLOGY, method)
+    code = "require '%s/../../ui/include/classes/topology/CTopologyJson.php'; echo CTopologyJson::%s($argv[1], $argv[2]);" % (TOPOLOGY, method)
     return subprocess.run(['php', '-r', code, column, path], capture_output=True, text=True, check=True).stdout
 
 

@@ -1,6 +1,6 @@
 /*
  * The pure parts of the topology graph (topology-1-model.md §12.1 "Node placement", §12.2 "Size", "Label placement", §12.3 "Parallel links"): no DOM, no d3, so that node can test them
- * (database/topology/test_topology_graph_js.php). The page (monitoring.topology.view.js.php) calls these functions and draws what they return.
+ * (database/topology/test_topology_graph.js). The page (monitoring.topology.view.js.php) calls these functions and draws what they return.
  */
 (function (root, factory) {
 	if (typeof module === 'object' && module.exports) {

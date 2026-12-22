@@ -6,9 +6,9 @@
 **/
 
 /*
- * server/011: the port of database/topology/discovery/ingest/IngestLinks.php (link(), deviceLink(), linkReporterSelf(),
+ * server/011: the port of PHP IngestLinks (link(), deviceLink(), linkReporterSelf(),
  * resolveLinks(), countContradictedManualLinks()) and of topo_hidden_neighbor()
- * (database/topology/topology_contradiction.inc.php).
+ * (ui/include/classes/topology/CTopologyContradiction.php).
  *
  * resolveLinks is ported statement by statement, in the order of PHP, with the same row order. Every read that PHP
  * did through IngestData (task 154) is a SELECT here (lowest id first, as PHP).
@@ -3040,7 +3040,7 @@ static void	tl_manual_free(void *p)
 
 typedef enum { TL_HN_HIDDEN, TL_HN_OWN, TL_HN_UNKNOWN } tl_hn_kind_t;
 
-/* topo_hidden_neighbor() of topology_contradiction.inc.php; 0 ids are PHP null */
+/* topo_hidden_neighbor() of CTopologyContradiction::hiddenNeighbor(); 0 ids are PHP null */
 static tl_hn_kind_t	tl_hidden_neighbor(zbx_uint64_t local_port_id, zbx_uint64_t local_device_id,
 		zbx_uint64_t remote_device_id, const zbx_vector_uint64_t *end_ports,
 		const zbx_vector_uint64_t *end_devices, zbx_uint64_t *device_id)

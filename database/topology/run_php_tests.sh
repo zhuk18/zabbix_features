@@ -1,10 +1,8 @@
 #!/bin/bash
-# The common run of every topology test that can run on the lab VM (task 046): the PHP tests (each in its own freshly created MySQL database, in the order the tests document:
-# test_ingest_lock.php needs the stand-in schema that test_snapshot_ingest.php leaves, and most tests drop and recreate the tables they use; one shared database makes them fail for
-# reasons that are not in the code), then the Python tests, the JS rule tests, the step golden tests, the lab unit tests, the checks on the lab state and the API tests of the frontend.
+# The common run of every topology test that can run on the lab VM (task 046): the PHP tests (each in its own freshly created MySQL database), then the Python tests, the JS rule tests,
+# the step golden tests, the lab unit tests, the checks on the lab state and the API tests of the frontend.
 # The list of what is NOT in this run, and why, is in README-tests.md next to this file.
-# Task 215 (D109): the PHP tests that run the ingest (43 files of discovery/test_*.php) and the PHP-against-C comparisons are not in this run any more; the list is in README-tests.md. The C run is
-# checked by lab/expected_check.py (section 5a).
+# The run of the topology is the C run of the server (D109): it is checked by lab/expected_check.py (section 5a). The tests of the PHP run were removed by task 241 (README-tests.md).
 #
 # Usage: run_php_tests.sh [--only <areas>] [--list] <database user> [password]     (MySQL on localhost; creates and drops topo_t_* databases)
 #   --only a,b   run only the tests of these areas (task 119 section 0a; the areas and what is in each are in README-tests.md, `--list` prints the area of every test); no --only: every test
@@ -61,24 +59,24 @@ start_all=$(date +%s)
 areas_of() {
 	local a=""
 	case "$1" in
-		*test_bind_interface*|*"Bind to interface"*|*bind_check*) a="bind" ;;
-		*test_manual_device*|*manual_device_check*|*"manual Device"*) a="manual" ;;
+		*"Bind to interface"*|*bind_check*) a="bind" ;;
+		*manual_device_check*|*"manual Device"*) a="manual" ;;
 		*test_junction*|*"Junction projection"*|*junction_check*|*junction_convert*|*"Convert to device"*) a="junction" ;;
-		*test_closing_ticks*|*test_clean_fast_path*|*test_ingest_connection*|*test_worker_decision*|*test_topology_type_form*|*test_zabbix_links*|*test_contract_tables*|*test_host_name*|*test_json_compare*|*test_profile*|*test_reporting_unit*|*test_norm_version*|*test_json_conditions*|*test_scenario_catalog*|*test_snapshot_ingest*|*test_ingest_lock*|*test_stable_ingest*|*test_ingest_identity*|*test_old_snapshot*|*test_run_*|*test_two_ports_rules*|*test_port_*|*test_far_*|*test_claim_key*|*test_linked_port_claims*|*test_steps*|*test_device_row*|*test_allowed_age*|*test_pseudo_port_index*|*test_remote_attrs_cap*|*test_manual_link_busy_port*|*test_accept_discovery*) a="ingest" ;;
-		*test_device_link*|*test_link_replacement*|*test_manual_contradiction*|*test_contradiction_rule*|*test_topology_model*) a="links" ;;
-		*test_identity*|*test_shared_identifier*|*test_cdp_device_key*|*test_chassis_subtypes*|*test_normalization*|*test_duplicate_candidates*|*test_addresses*|*test_device_last_seen*|*test_decision*|*test_device_class*) a="identity" ;;
-		*step_golden*|*test_generated*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*) a="native" ;;
+		*test_topology_type_form*|*test_zabbix_links*|*test_contract_tables*|*test_host_name*|*test_json_compare*|*test_json_conditions*|*test_run_*|*test_port_*|*test_far_*) a="ingest" ;;
+		*test_device_link*|*test_contradiction_rule*|*test_topology_model*) a="links" ;;
+		*test_identity*|*test_addresses*|*test_decision*|*test_device_class*) a="identity" ;;
+		*step_golden*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
-		*test_graph_endpoint*|*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
+		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
 		page*|*page_shot*|*_check.py*|*nolink_host*) a="page" ;;
 		*) a="other" ;;
 	esac
 	case "$1" in
-		*"lab/php/graph_page_check"*|*"lab/php/lastrun_http"*|*"lab/php/run_row_http"*|page*|*_check.py) case " $a " in *" page "*) ;; *) a="$a page" ;; esac ;;
+		*"lab/php/lastrun_http"*|page*|*_check.py) case " $a " in *" page "*) ;; *) a="$a page" ;; esac ;;
 	esac
 	case "$1" in
-		*proxy_check*|*test_scenario_catalog*|*"deterministic first layout"*|*"one header for the graph"*|*"page escaping"*|*test_device_links.php|*"Bind to interface by name"*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*run_row_http_check*|*test_far_device_lookup*|*test_link_replacement*|*"panel of SW12"*|*"selection after Apply"*) a="$a slow" ;;
+		*proxy_check*|*"deterministic first layout"*|*"one header for the graph"*|*"page escaping"*|*"Bind to interface by name"*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*"panel of SW12"*|*"selection after Apply"*) a="$a slow" ;;
 	esac
 	echo "$a"
 }
@@ -243,9 +241,6 @@ for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_no
 	exec_test "$t" "/tmp/topo_t_$(basename "$t" .php).log" php "$here/$t"
 done
 
-exec_test "discovery/test_worker_decision.php" /tmp/topo_t_worker_decision.log php "$here/discovery/test_worker_decision.php"      # task 159 part 4: the worker starts or waits, for each reason and time (no database)
-exec_test "discovery/test_clean_fast_path.php" /tmp/topo_t_clean_fast_path.log php "$here/discovery/test_clean_fast_path.php"      # task 154: clean() with its fast path = the loop of 4.5
-exec_test "discovery/test_closing_ticks.php" /tmp/topo_t_closing_ticks.log php "$here/discovery/test_closing_ticks.php"      # task 131: every loop of the closing stages has a tick (the source, no database, no timing)
 exec_test "discovery/test_zabbix_links.php" /tmp/topo_t_zabbix_links.log php "$here/discovery/test_zabbix_links.php"      # task 149 part 5: every link of the topology page names a page that this tree has (the source, no database)
 exec_test "discovery/test_topology_type_form.php" /tmp/topo_t_type_form.log php "$here/discovery/test_topology_type_form.php"      # task 138: release 1 offers four topology types and four step sources (the form code in PHP, no browser, no database)
 exec_test "discovery/test_contract_tables.php" /tmp/topo_t_contract_tables.log php "$here/discovery/test_contract_tables.php"      # task 141: the two copies of the row contract (lld_topology.c, CTopologySection.php) say the same, and the comparison fails for each kind of difference (no server, no database, no login)
@@ -261,11 +256,6 @@ else
 	skip "test_topology_graph.js" "node is not installed"
 fi
 exec_test discovery/test_push.py /tmp/topo_t_test_push.log python3 "$here/discovery/test_push.py"
-if [ -x "$repo/src/zabbix_js/zabbix_js" ]; then
-	exec_test discovery/lld_js/test_lld_js.php /tmp/topo_t_test_lld_js.log php "$here/discovery/lld_js/test_lld_js.php"
-else
-	skip discovery/lld_js/test_lld_js.php "src/zabbix_js/zabbix_js is not built (make)"
-fi
 
 # the native step of the walk: the standalone driver, linked against the built tree
 if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2>&1); then
@@ -545,7 +535,6 @@ else
 		page_test "page escaping (labels and cells)" /tmp/topo_t_page_escape.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1460 --height 900 --check escape --out /tmp/topo_t_page_escape.png
 		# the menu item, the last run view and its links, started_by of a run started from the page, the new filters of topology.observations.get, a user that is not a Super admin (076)
 		exec_test "lab/php/lastrun_http_check.php" /tmp/topo_t_lastrun_http.log php "$here/lab/php/lastrun_http_check.php"
-		# task 223: lab/php/graph_page_check.php and run_row_http_check.php are not run: frozen tools (D109) that start ingest.php, which does not read the schema of D121
 		page_test "page last run view 1500x1100, menu open" /tmp/topo_t_lastrun_1500.log python3 "$shot" --action "topology.view&view=lastrun" --width 1500 --height 1100 --menu open --check lastrun --out /tmp/topo_t_lastrun_1500.png
 		page_test "page last run view 1280x1100, menu collapsed" /tmp/topo_t_lastrun_1280.log python3 "$shot" --action "topology.view&view=lastrun" --width 1280 --height 1100 --menu collapsed --check lastrun --out /tmp/topo_t_lastrun_1280.png
 		# the section Addresses of a Device without association (051): the office stand's SW15 and its neighbor NA12502000654
@@ -568,7 +557,7 @@ else
 fi
 
 # task 240_fix part 5: the API checks of stages 3 and 4 on R1 (own users, groups and Devices, removed at the end). api_stage4d_check.py runs last: it makes hosts for the Devices of R1 and runs the
-# reconciliation, so restore R1 (--reset) after a run of the harness. api_stage4b_check.py is retired (its header says why).
+# reconciliation, so restore R1 (--reset) after a run of the harness.
 for c in 3 3b 4a 4c 4d; do
 	if [ -n "${ZBX_TOKEN:-}" ]; then
 		exec_test "lab/api_stage${c}_check.py" /tmp/topo_t_api_stage$c.log "${labpy}" "$here/lab/api_stage${c}_check.py"

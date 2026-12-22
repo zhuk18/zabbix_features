@@ -7,8 +7,8 @@
 
 /*
  * server/011: pass A, step 1 (the own identity of the reporters) and the load counters of the run summary.
- * PHP: database/topology/discovery/ingest.php (the claims loop, pass A step 1, the notes after it) and
- * ingest/IngestSelf.php (loadReporters counters, reporterOwn, reporterIdentity, ownDeviceData, noteFailedReporter).
+ * the PHP run (the claims loop, pass A step 1, the notes after it) and
+ * IngestSelf (loadReporters counters, reporterOwn, reporterIdentity, ownDeviceData, noteFailedReporter).
  * The database work goes through the helpers of topology_store.c / topology_identify.c (SQL on run->db): the model of
  * 009 is used only for the snapshots of the reporters.
  */
@@ -634,7 +634,7 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* prepare: the claims loop and the key_shared_hosts loop of ingest.php                                         */
+/* prepare: the claims loop and the key_shared_hosts loop of the PHP run                                         */
 
 int	zbx_topology_self_prepare(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topology_model_t *model,
 		zbx_topology_self_tick_f tick, void *tick_data)
@@ -1084,7 +1084,7 @@ existing_done:
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* the notes after the last identity step (ingest.php 842-900)                                                  */
+/* the notes after the last identity step (the PHP run)                                                  */
 
 int	zbx_topology_self_after_identity(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topology_model_t *model,
 		zbx_topology_self_tick_f tick, void *tick_data)

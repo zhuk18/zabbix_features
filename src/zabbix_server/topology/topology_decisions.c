@@ -6,7 +6,7 @@
 **/
 
 /*
- * server/011: IngestDecisions (database/topology/discovery/ingest/IngestDecisions.php) and the part of
+ * server/011: IngestDecisions (PHP IngestDecisions) and the part of
  * CTopologyDecisionRules (ui/include/classes/topology/CTopologyDecisionRules.php) that it uses: chassisOfKey,
  * isPortKey, recordKeys, mergeClasses, notSamePairs.
  *

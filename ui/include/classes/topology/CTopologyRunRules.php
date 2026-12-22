@@ -20,30 +20,14 @@
  */
 final class CTopologyRunRules {
 
-	/** A lock whose `heartbeat` is older than this many seconds is free (the run or the action that took it died). A run updates the heartbeat at least every RUN_HEARTBEAT_EVERY seconds. */
+	/** A lock whose `heartbeat` is older than this many seconds is free (the run or the action that took it died). The server updates the heartbeat of its run. */
 	public const RUN_LOCK_TIMEOUT = 120;
-	public const RUN_HEARTBEAT_EVERY = 10;
 
 	/** An operator write action waits this many seconds for the lock, then is refused. */
 	public const ACTION_WAIT = 5;
 	public const BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
 
-	/**
-	 * The fence (D101, topology-10 §2 "Run lock"): a run waits this many seconds (FENCE_WAIT, or the environment variable of that name: the tests) for the write of its token into topo_run_mark.owner,
-	 * which waits for a step of the old owner that is still open; past it the run frees the lease and does not start. Less than RUN_LOCK_TIMEOUT: the heartbeat does not run while the run waits.
-	 * An operator action waits ACTION_WAIT.
-	 */
-	public const FENCE_WAIT = 20;
-
-	/**
-	 * The executor (model 2.146 §6.1 "Requests and the executor"; D44), the values in one place: the worker (`ingest.php --worker`) polls the run row every WORKER_POLL seconds, writes
-	 * `executor_seen_at` and starts a run when a request waits and the lock is free; a `data` request starts a run only WORKER_MIN_INTERVAL seconds or more after the last run ended
-	 * (`timer` and `user` at once); `executor_missing` is a request that waits while the executor was last seen more than EXECUTOR_MISSING_AFTER (2 minutes) ago.
-	 */
-	public const WORKER_POLL = 10;
-	public const WORKER_MIN_INTERVAL = 300;
-
-	/** `executor_missing`: a request waits and the executor (the worker, or the CLI job each minute) was last seen more than this many seconds ago (2 minutes: longer than the minute of a CLI job; D45 item 5.1). */
+	/** `executor_missing`: a request waits and the executor (the topology manager of the server) was last seen more than this many seconds ago (2 minutes; D45 item 5.1). */
 	public const EXECUTOR_MISSING_AFTER = 120;
 
 	/**
@@ -74,32 +58,6 @@ final class CTopologyRunRules {
 	}
 
 	/**
-	 * The decision of the worker at one poll: what to do with the run row now. No database, no clock: the row and the time are the arguments (tested without a database).
-	 *
-	 * @param array|null $row           the row of topo_run (null: no row yet)
-	 * @param int        $min_interval  the minimum time between the end of the last run and the start of a run for a `data` request
-	 *
-	 * @return string  `idle` (no request waits), `locked` (a run or an action holds the lock: wait), `wait` (a `data` request, the last run ended less than $min_interval ago: wait),
-	 *                 `start` (start one full run now)
-	 */
-	public static function workerDecision(?array $row, int $now, int $min_interval = self::WORKER_MIN_INTERVAL): string {
-		if ($row === null || (int) $row['requested_at'] <= 0) {
-			return 'idle';
-		}
-		if ($row['owner'] !== '' && (int) $row['heartbeat'] >= $now - self::RUN_LOCK_TIMEOUT) {
-			return 'locked';
-		}
-		if ((int) ($row['automatic_runs_stopped'] ?? 0) !== 0 && (string) ($row['requested_reason'] ?? '') !== 'user') {
-			return 'wait';
-		}
-		if ((string) $row['requested_reason'] === 'data' && (int) $row['finished_at'] > 0 && $now - (int) $row['finished_at'] < $min_interval) {
-			return 'wait';
-		}
-
-		return 'start';
-	}
-
-	/**
 	 * What the row says now.
 	 *
 	 * @param array $row  the row of topo_run (null: no row yet)
@@ -125,7 +83,7 @@ final class CTopologyRunRules {
 			// the reason of the waiting request (data, timer, user), and "Run requested" on the page only for a user's request (FR-C V-21, 2.146)
 			'requested_reason' => $requested_at > 0 && $reason !== '' ? $reason : null, 'requested_by_user' => $requested_at > 0 && $reason === 'user',
 			'started_reason' => ($row['started_reason'] ?? '') !== '' ? (string) $row['started_reason'] : null,
-			// 2.146 (D44), 2.147 (D45): a request waits and the executor (the worker or the CLI job each minute) was last seen more than 2 minutes ago; was 3 poll intervals (30 s), before:  a request older than 5 minutes (a `data` request waits on purpose)
+			// 2.146 (D44), 2.147 (D45): a request waits and the executor was last seen more than 2 minutes ago
 			'executor_missing' => $requested_at > 0 && (int) ($row['executor_seen_at'] ?? 0) < $now - self::EXECUTOR_MISSING_AFTER,
 			'automatic_runs_stopped' => (int) ($row['automatic_runs_stopped'] ?? 0),
 			'crash' => !empty($row['crash_mark']) ? json_decode((string) $row['crash_mark'], true) : null];

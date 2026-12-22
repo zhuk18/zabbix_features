@@ -15,7 +15,7 @@ declare(strict_types=1);
  *   - the stand-in items.topology_type is the kind of the rule: it is mirrored into topology_prototype (a rule with a kind has a prototype; kind 0 has none).
  * No assertion of a test depends on this; it is the one place that knows both forms.
  *
- * Call it once after the stand-in tables `items` and `topo_lld_snapshot` are created and before database/topology/mysql_schema.sql is run (topo_observations refers to topo_lld_row).
+ * Call it once after the stand-in tables `items` and `topo_lld_snapshot` are created and before topology_tables_apply() is called (topo_observations refers to topo_lld_row).
  */
 function standin_create_row_tables(PDO $pdo): void {
 	// server/055: topo_crawl_target has a foreign key to drules; a test with the foreign keys on (not SET FOREIGN_KEY_CHECKS = 0 around the schema) needs the table

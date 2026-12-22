@@ -20,7 +20,7 @@ declare(strict_types=1);
  *
  * Runs against this environment's actual configured Zabbix database (ui/conf/zabbix.conf.php) via
  * the real CTopologyPrototype/Zabbix API code paths — unlike the in-process hook tests
- * (which drives ingest.php's PDO-only closures directly), promote()/depromote() now call
+ * (which drives the PDO closures of the run that was in PHP), promote()/depromote() now call
  * API::Host()/API::Proxy() to verify the target exists, so a throwaway PDO-only DB isn't enough
  * here. Picks a real, currently-unused Device/Host pair from whatever's in the DB, promotes and
  * depromotes it, and asserts the pair is back to its original (untouched) state afterward — no

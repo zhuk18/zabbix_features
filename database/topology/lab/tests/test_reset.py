@@ -2,7 +2,7 @@
 Runs on a scratch MySQL database `topo_t_lab_reset` made and dropped by the test (the same kind of database as run_php_tests.sh); skipped without MySQL.
 Run from database/topology/lab/:  python3 -m unittest discover -s tests"""
 import os
-import re
+import subprocess
 import sys
 import unittest
 
@@ -16,18 +16,14 @@ except ImportError:                                                  # pragma: n
     mysql = None
 
 SCRATCH = 'topo_t_lab_reset'
-SCHEMA = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'mysql_schema.sql')
+TABLES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'discovery', 'topology_tables.inc.php')
 
 
 def table_from_schema(name):
-    """The CREATE TABLE statement of a topology table as database/topology/mysql_schema.sql has it (task 182: the fixture of the table that reset_topo deletes from, not a copy that drifts), without
-    its foreign keys: the fixture has a small `hosts` and no `proxy`, so a constraint could not be made. The columns, the keys and the engine are the schema's."""
-    text = open(SCHEMA).read()
-    match = re.search(r'CREATE TABLE IF NOT EXISTS %s \(.*?\) ENGINE=InnoDB;' % re.escape(name), text, re.S)
-    assert match, '%s is not in mysql_schema.sql' % name
-    lines = [l for l in match.group(0).split('\n') if 'FOREIGN KEY' not in l]
-    statement = '\n'.join(lines)
-    return re.sub(r',(\s*\))', r'\1', statement).rstrip(';')      # the comma of the last line before the closing bracket
+    """The CREATE TABLE statement of a topology table as the product schema (create/src/schema.tmpl) has it (task 182: the fixture of the table that reset_topo deletes from, not a copy that
+    drifts). It has no foreign keys: the fixture has a small `hosts` and no `proxy`, so a constraint could not be made."""
+    code = 'require $argv[1]; echo topology_table_statements()[$argv[2]]["create"];'
+    return subprocess.run(['php', '-r', code, '--', TABLES, name], capture_output=True, text=True, check=True).stdout.rstrip(';')
 
 
 def connect():

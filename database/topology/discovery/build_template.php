@@ -10,7 +10,7 @@ declare(strict_types=1);
  * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with exactly one preprocessing step "SNMP walk to topology rows" of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no
  * LAG), no JavaScript, no LLD macro paths, and one topology prototype with the sections Device, Port and Neighbor.
  *
- * It replaces "Topology by SNMP (temporary JS)" (template_topology_by_snmp_js.yaml, built from lld_js/). The two use
+ * It replaced a temporary JavaScript template; it uses
  * the same master item key on purpose: Zabbix refuses to link both to one host.
  *
  * Usage: build_template.php [output-file]   (default: the file in templates/net/topology_snmp)
@@ -25,7 +25,7 @@ $walk_oids = ['1.3.6.1.2.1.1.5', '1.3.6.1.2.1.2.2.1', '1.3.6.1.2.1.31.1.1.1.1', 
 	'1.0.8802.1.1.2.1.3.3', '1.0.8802.1.1.2.1.3.6', '1.3.6.1.4.1.9.9.23.1.3.4', '1.0.8802.1.1.2.1.3.1',
 	'1.3.6.1.4.1.14988.1.1.11.1.1'];	// the last: mtxrNeighborTable (MNDP, LLD spec 2.41 §5)
 
-// The check against the JS reference (lld_js/walk_oids.txt, which also feeds the temporary JS template and keeps the tables of release 3): the walk above is the JS walk without the LAG and
+// The check against the JS reference (step_golden/walk_oids.txt, the walk of the JavaScript reference that the step was made from; it keeps the tables of release 3): the walk above is the JS walk without the LAG and
 // FDB tables, plus the OIDs that the JS rules never read (CDP, and the local LLDP scalars of the Device rule). Every one of the two differences is named here.
 $release_3 = ['1.2.840.10006.300.43.1.2.1.1.13',							// dot3adAggPortAttachedAggID
 	'1.3.6.1.2.1.17.1.4.1.2', '1.3.6.1.2.1.17.7.1.2.2.1', '1.3.6.1.2.1.17.4.3.1'];		// dot1dBasePortIfIndex, Q-BRIDGE FDB, BRIDGE FDB
@@ -33,12 +33,12 @@ $native_only = ['1.3.6.1.4.1.9.9.23.1.2.1.1', '1.3.6.1.4.1.9.9.23.1.3.1', '1.3.6
 	'1.0.8802.1.1.2.1.3.1', '1.0.8802.1.1.2.1.3.3', '1.0.8802.1.1.2.1.3.6',	// lldpLocChassisIdSubtype, lldpLocSysName, lldpLocSysCapEnabled
 	'1.3.6.1.4.1.14988.1.1.11.1.1'];					// mtxrNeighborTable
 
-$listed = array_values(array_filter(array_map('trim', file(__DIR__.'/lld_js/walk_oids.txt'))));
+$listed = array_values(array_filter(array_map('trim', file(__DIR__.'/step_golden/walk_oids.txt'))));
 $expected = array_merge(array_diff($listed, $release_3), $native_only);
 
 if (array_diff($release_3, $listed) || array_diff($expected, $walk_oids) || array_diff($walk_oids, $expected)
 		|| count($walk_oids) !== count($expected)) {
-	fwrite(STDERR, "The walk of build_template.php is not the walk of lld_js/walk_oids.txt without the LAG and FDB tables, plus the native-only OIDs.\n");
+	fwrite(STDERR, "The walk of build_template.php is not the walk of step_golden/walk_oids.txt without the LAG and FDB tables, plus the native-only OIDs.\n");
 	exit(1);
 }
 

@@ -10,7 +10,7 @@
 #include <string.h>
 
 /*
- * server/011: the state of one run (PHP IngestRun and the summary of ingest.php, "$summary = [...]" and "$summary += [...]").
+ * server/011: the state of one run (PHP IngestRun and the summary of the PHP run, "$summary = [...]" and "$summary += [...]").
  */
 
 static zbx_jv_t	*topology_zero_obj(const char *const *keys)
@@ -45,7 +45,7 @@ static zbx_jv_t	*topology_count_map(const char *name)
 	return object;
 }
 
-/* ingest.php: $summary = [...]; $summary += [...] (the first block first, then the second, in the PHP order) */
+/* the PHP run: $summary = [...]; $summary += [...] (the first block first, then the second, in the PHP order) */
 zbx_jv_t	*zbx_topology_summary_new(void)
 {
 	static const char *const	first[] = {"devices_created", "devices_updated", "ports_created", "links_created",
@@ -65,11 +65,6 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(s, "reporters_processed", zbx_jv_int(0));
 	zbx_jv_set(s, "reporters_skipped", zbx_jv_obj());		/* reason => count */
 	zbx_jv_set(s, "reporters_skipped_list", zbx_jv_arr());
-
-	o = zbx_jv_set(s, "identity_keys_built", zbx_jv_obj());
-	zbx_jv_set(o, "devices", zbx_jv_int(0));
-	zbx_jv_set(o, "keys", zbx_jv_int(0));
-	zbx_jv_set(o, "skipped", zbx_jv_arr());
 
 	zbx_jv_set(s, "identity_keys_orphaned", zbx_jv_int(0));
 

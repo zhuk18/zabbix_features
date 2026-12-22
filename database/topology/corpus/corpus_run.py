@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""corpus_run.py — the three implementations on every file of the vendor corpus (handoff 020 section 1).
+"""corpus_run.py — the native step and push.py on every file of the vendor corpus (handoff 020 section 1).
 
-For each snmprec file and each source (ports, lldp, cdp, fdb, lag): the walk text (corpus_walk.py), the native C step (step_golden/topo_step),
-push.py (build_rule_values: ports and lldp; it has no CDP), and the PHP ingest normalization (corpus_normalize.php) of the rows of the two. Records
-rows out, rows dropped with the reason (the server contract of lld_topology.c, then the PHP normalization), errors, and every difference between
-the implementations. Output goes to out/ (git ignores it): results.json and summary.md. Nothing of the corpus is committed.
+For each snmprec file and each source (ports, lldp, cdp, fdb, lag): the walk text (corpus_walk.py), the native C step (step_golden/topo_step) and
+push.py (build_rule_values: ports and lldp; it has no CDP). Records rows out, rows dropped by the server contract of lld_topology.c, errors, and
+every difference between the two. The PHP ingest normalization that this tool also applied is gone with the PHP run (D109; task 241).
+Output goes to out/ (git ignores it): results.json. Nothing of the corpus is committed.
 
-  corpus_run.py [--corpus DIR] [--topo-step PATH] [--dsn DSN --user U [--password P]] [file-name-fragment ...]
+  corpus_run.py [--corpus DIR] [--topo-step PATH] [--with-ifindex] [file-name-fragment ...]
 """
 import argparse
 import glob
@@ -90,17 +90,6 @@ def run_push(text):
     return out, ("; ".join(problems) if problems else None)
 
 
-def php_normalize(args, rows):
-    if not rows:
-        return []
-    p = subprocess.run(["php", os.path.join(HERE, "corpus_normalize.php"), args.dsn, args.user, args.password],
-                       input=json.dumps(rows), capture_output=True, text=True, timeout=120)
-    lines = [l for l in p.stdout.splitlines() if l.startswith("[")]
-    if not lines:
-        raise RuntimeError("corpus_normalize.php: " + (p.stderr or p.stdout)[:300])
-    return json.loads(lines[-1])
-
-
 def canonical(rows):
     return sorted(json.dumps(r, sort_keys=True, ensure_ascii=False) for r in rows)
 
@@ -134,9 +123,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", default=corpus_walk.CORPUS)
     ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_step"))
-    ap.add_argument("--dsn", default="mysql:host=localhost;dbname=topo_t_corpus;charset=utf8mb4")
-    ap.add_argument("--user", default="zabbix")
-    ap.add_argument("--password", default="")
     ap.add_argument("--with-ifindex", action="store_true", help="add the ifIndex column the corpus does not keep (a measurement variant)")
     ap.add_argument("only", nargs="*")
     args = ap.parse_args()
@@ -176,21 +162,12 @@ def main():
                 continue
             topology_type = "ports" if source == "ports" else "neighbors"
             if source in ("ports", "lldp", "cdp"):
-                fields, dropped = contract_rows(topology_type, native)
+                _, dropped = contract_rows(topology_type, native)
                 rec["contract_dropped"] = [(d[1]) for d in dropped]
-                normalized = php_normalize(args, fields)
-                rec["php_rows"] = sum(1 for r, why in normalized if r is not None)
-                rec["php_dropped"] = [why for r, why in normalized if r is None]
-                rec["normalized"] = [r for r, why in normalized if r is not None]
                 if source in pushed:
                     prow = pushed[source]
                     rec["push_rows"] = len(prow)
                     rec["push_vs_native"] = [d for d in diff_rows(native, prow)]
-                    pf, _ = contract_rows(topology_type, prow)
-                    pn = php_normalize(args, pf)
-                    rec["push_php_rows"] = sum(1 for r, why in pn if r is not None)
-                    rec["push_php_vs_native"] = [d for d in diff_rows([r for r, w in normalized if r is not None],
-                                                                      [r for r, w in pn if r is not None])]
                 elif source in ("ports", "lldp"):
                     rec["push_rows"] = None
             rec["seconds"] = round(time.time() - t0, 2)

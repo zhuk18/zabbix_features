@@ -2,7 +2,7 @@
 """Task 128 part 6 (model §12.4; cases C-020, C-205; report 122 proposal 2): a real contradiction on the page, with real mouse clicks. It runs next to badge_check.py (which keeps the injected entry: it tests the click on
 the "!" badge alone, with no data); this check has no injected state.
 
-On R1, as an operator would: a manual link M from the port of a discovered link L to a free port (the page's own endpoint topology.ports.link), then one run of ingest (the CLI, as the server does it): discovery
+On R1, as an operator would: a manual link M from the port of a discovered link L to a free port (the page's own endpoint topology.ports.link), then one run of the server: discovery
 contradicts M, L is superseded, the neighbor is hidden. The page shows the "!" badge on the line of M and the "!" badge on the hidden neighbor; a real click on the line badge opens the menu of the ghost line; a real
 click on "Keep manual" acknowledges the neighbor (both badges go); "Revoke" (the panel's action, by the endpoint) brings it back; a real click on "Accept discovery" marks M as accepted and requests a run (task 158, D42: nothing is deleted in the request; M is drawn as accepted, "Replaced at the next run"); the next run deletes M lets discovery take
 the port (L is active again with its old id). M is removed in a `finally` when it is still there. Needs R1, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome. Exit code 1 when a check fails."""
@@ -17,7 +17,6 @@ import topology_json as tj
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
     sys.exit(2)
-INGEST = os.path.join(os.path.dirname(HERE), 'discovery', 'ingest.php')
 DSN = os.environ.get('TOPOLOGY_PDO_DSN', 'mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=zabbix')
 cookie = P.login()
 failed = 0

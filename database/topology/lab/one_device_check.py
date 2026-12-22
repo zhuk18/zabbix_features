@@ -7,7 +7,7 @@ process on 192.0.2.95 (it is not in lab-office.yaml, so R1 and `--reset` stay as
   2. lab/create_hosts.py --deviceid <it> --templateid "Topology by SNMP": the host is created and associated (the script's own line);
   3. lab step: the SNMP interface of the host is moved from the captured address 192.168.131.95 (not a lab address, stand README item 4) to 192.0.2.95:1611, the host gets
      {$SNMP_COMMUNITY} = zbxlab; its items are polled now (task.create, check now) and its topology rules get snapshots;
-  4. a full run (lab/php/executor_cli.php run), twice: after each the same Device (the same deviceid), associated with the same host (model §10.3), no other Device with the chassis or
+  4. a full run (the C run of the server), twice: after each the same Device (the same deviceid), associated with the same host (model §10.3), no other Device with the chassis or
      the sysname, the count of Devices of R1 is the count before (the access point reports itself: no new Device);
   5. the host is deleted, the process stopped. Restore R1 with --reset afterwards (the association and the Ports that the host's rules added stay until then).
 Needs ZBX_TOKEN and R1 up. Exit code 1 when a check fails."""
@@ -16,7 +16,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, 'access_probe'))
 from zapi import Api   # noqa: E402
-from labsim import ctl   # noqa: E402
+from labsim import ctl, model, runner   # noqa: E402
+from labsim.model import LabError   # noqa: E402
 
 if not os.environ.get('ZBX_TOKEN'):
     print('ZBX_TOKEN is needed')
@@ -47,8 +48,12 @@ def device_count():
 
 
 def run():
-    out = subprocess.run(['php', os.path.join(HERE, 'php', 'executor_cli.php'), 'run'], capture_output=True, text=True, timeout=600)
-    return json.loads(out.stdout.strip().splitlines()[-1]) if out.stdout.strip() else {'ok': False, 'code': out.returncode}
+    """One full run of the server, waited for."""
+    try:
+        runner.run_ingest(model.load_lab(None).settings)
+    except LabError as e:
+        return {'ok': False, 'error': str(e)}
+    return {'ok': True}
 
 
 subprocess.run([sys.executable, os.path.join(HERE, 'stands', 'office', 'tools', 'gen_ap.py'), os.path.dirname(DATA)], check=True, capture_output=True)

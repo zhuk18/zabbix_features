@@ -4,7 +4,7 @@ test_push.py — tests of push.py's contract rows (topology-3-push-delivery.md "
 
   python3 test_push.py
 
-* Equivalence: for every walk of lld_js/fixtures and step_golden/fixtures, the ports and LLDP rows push.py builds
+* Equivalence: for every walk of step_golden/fixtures, the ports and LLDP rows push.py builds
   equal step_golden/expected/*.json (the output of the reference JavaScript and of the native step), as sets. This
   covers "identity bytes": every {#LOC_CHASSIS}, {#REM_CHASSIS}, {#IFMAC} and {#REM_MGMT_IP} is the step's.
 * Failed != empty (FR 5.d): an unusable walk, or a walk without IF-MIB, sends nothing for the rule; an LLDP table
@@ -43,8 +43,7 @@ def canonical(rows):
 
 
 print("\n=== equivalence with the native step / reference JavaScript (step_golden/expected) ===")
-walks = sorted(glob.glob(os.path.join(HERE, "lld_js", "fixtures", "*.walk")) +
-               glob.glob(os.path.join(HERE, "step_golden", "fixtures", "*.walk")))
+walks = sorted(glob.glob(os.path.join(HERE, "step_golden", "fixtures", "*.walk")))
 compared = 0
 for path in walks:
     name = os.path.basename(path)[:-len(".walk")]
@@ -130,7 +129,7 @@ for path in walks:
 check(seen > 50, f"{seen} identity values compared byte for byte, none differs")
 
 print("\n=== failed is not empty ===")
-lab = open(os.path.join(HERE, "lld_js", "fixtures", "lab-router1.walk"), encoding="utf-8").read()
+lab = open(os.path.join(HERE, "step_golden", "fixtures", "lab-router1.walk"), encoding="utf-8").read()
 values, problems = push.build_rule_values(lab)
 check(set(values) == {push.RULE_PORTS_KEY, push.RULE_LLDP_KEY} and not problems, "a healthy walk gives both rules")
 try:

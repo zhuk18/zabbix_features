@@ -97,12 +97,11 @@ code path actually ran, rather than re-guessing at the logic.
 
 ## 7. Schema template vs. live DB are two different things
 
-Editing `create/src/schema.tmpl` (or the standalone `database/topology/mysql_schema.sql`)
-only describes what a *fresh install* gets. A already-provisioned dev/test database needs
-its own migration run (`mysql_migrate_*.sql` here) — editing the template does nothing to
-existing tables. `Unknown column 'x' in 'ON'/'WHERE'` in the Apache error log against a
-column you just added to the schema file is *always* this: the migration exists in the
-repo but hasn't been executed against the actual running database yet.
+Editing `create/src/schema.tmpl` only describes what a *fresh install* gets. An existing
+database gets the change from an upgrade patch (`src/libs/zbxdbupgrade/dbupgrade_8010.c`), which
+the server runs at its start: editing the template does nothing to existing tables. `Unknown column
+'x' in 'ON'/'WHERE'` in the Apache error log against a column you just added to the schema file is
+*always* this: the patch has not run against the actual database yet.
 
 ## 8. Bootstrapping a standalone PHP script against Zabbix's DB layer
 

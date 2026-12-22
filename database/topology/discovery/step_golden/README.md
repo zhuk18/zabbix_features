@@ -1,22 +1,24 @@
 # "SNMP walk to topology rows" — golden tests
 
 Tests of the native preprocessing step of `topology-2-lld-delivery.md` (`src/libs/zbxpreproc/preproc_topology.c`).
-The reference is the temporary JavaScript (`../lld_js`): on the same walk the step must give the same rows.
+The stored results were written from the temporary JavaScript that the step was made from (removed by task 241; it is at the tag `topology_prototypes_final`, and the text below that says
+"JS" means it): on the same walk the step must give the same rows.
 
 | File | What |
 |---|---|
 | `driver.c`, `build.sh` | a standalone driver of the step, linked against the built tree (`make` the server first) |
-| `compare.php` | the golden test: the step on every walk of `../lld_js/fixtures` and `fixtures/` against `expected/` |
+| `compare.php` | the golden test: the step on every walk of `fixtures/` against `expected/` |
+| `record_fixture.sh`, `walk_oids.txt` | records the walk of a lab device as a fixture: what the walk item of the template returns |
 | `multi_source.py` | the step with a list of sources (LLD spec 2.34, D121) on three walks of the vendor corpus: the rows are those of the single-source results with `{#SECTION}`; `expected/multi_source.json` (counts and hashes, not the rows) |
 | `single_source.inc.php` | what `compare.php` and `edge_cases.php` take off the result of a step with one source: `{#SECTION}`, `topology.sources` |
 | `edge_cases.php` | topology-2-lld-delivery.md "Edge cases (synthetic walks)": anchors and `missing_mib`, garbage, MAC limit, escaping, parameters |
 | `make_synthetic.php` | writes `fixtures/synthetic-*.walk` (what the lab walks lack: subtypes, FDB, LAG, CDP, Hex-STRING ids) |
-| `expected/*.json` | the JS output for each walk and source; `*.cdp.json` are written by hand (the JS has no CDP) |
+| `expected/*.json` | the rows for each walk and source |
 | `expected/results.json` | LLD spec 2.27 §4.3 (D56, D81): the `topology` of the step's LLD object (`mib`: found or not_found, `dropped`) for each walk and source; `compare.php --results` rewrites it (the diff is the review). Every drop path of §4.5 has its count here: `synthetic-lldp-badindex`, `synthetic-lldp-fourpart` (lldp), `synthetic-fdb-unmapped` (fdb) |
 
     ./build.sh                      # builds ./topo_step
-    php compare.php                 # step vs expected (and expected vs the live JS when zabbix_js is built)
-    php compare.php --generate      # rewrite expected/ from the JS; the diff is the review
+    php compare.php                 # step vs expected
+    php compare.php --from-step     # rewrite the rows of ports, lldp and cdp in expected/ from the step; the diff is the review
     php compare.php --results       # rewrite expected/results.json from the step; the diff is the review
     php edge_cases.php
 

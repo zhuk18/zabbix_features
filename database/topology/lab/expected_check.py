@@ -184,7 +184,7 @@ def decision_fingerprints():
     cf = dc.cf
     from labsim import model, runner
     settings = model.load_lab(None).settings
-    cf.run_c = cf.run_php = lambda: runner.run_ingest(settings, keep_stopped=True)      # three cases run once between their actions
+    cf.run_c = lambda: runner.run_ingest(settings, keep_stopped=True)      # three cases run once between their actions
     labsim(None, 'down', check=False)
     with runs_stopped():
         labsim(None, 'show', 'D1', '--step', '3', '--reset')

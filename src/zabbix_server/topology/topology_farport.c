@@ -200,7 +200,7 @@ char	*zbx_topology_farport_far_pseudo_name(const zbx_jv_t *row)
 /* ------------------------------------------------------------------------------------------------------------ */
 
 /* PHP "static $seen" of pseudoNote: port id => {outcome, index (-1 = null)}; reset by reindex_pseudo_ports(),
- * which runs once at the start of every run before any other function of this file (ingest.php, line 715) */
+ * which runs once at the start of every run before any other function of this file (the PHP run) */
 static zbx_jv_t	*fp_seen;
 
 static int	fp_priority(const char *outcome)

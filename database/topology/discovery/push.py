@@ -6,7 +6,7 @@ Runs near a reporter/segment: walks a device with net-snmp's snmpbulkwalk, decod
 does (extract and decode only, LLD spec §4), and sends the contract rows per rule (ports, LLDP) to Zabbix trapper DISCOVERY rules with a
 topology_type (template "Topology by push": topology.push.ports, topology.push.lldp), each with the time the walk finished (zabbix_sender -T),
 plus the heartbeat (topology.push.heartbeat). The server stores them as topo_lld_snapshot rows, the same table the SNMP-walk LLD template fills,
-so ingest.php reconciles both transports on one path. A rule whose collection failed is left out of the call (failed != empty, FR 5.d): the last
+so the run reconciles both transports on one path. A rule whose collection failed is left out of the call (failed != empty, FR 5.d): the last
 snapshot then stays. The rows are the output of the native step (src/libs/zbxpreproc/preproc_topology.c) for the same walk; step_golden/ is the
 test (test_push.py).
 
@@ -127,7 +127,7 @@ def load_reporters(config_path: str) -> list[ReporterConfig]:
 
 # ---- contract rows (topology-3-push-delivery.md "`push.py`") ----
 #
-# A port of lld_js/common.js, ports.js and neighbors.js, the reference of the native step. It works on the same
+# A port of the JavaScript that the native step was made from (at the tag topology_prototypes_final). It works on the same
 # text the walk[] item returns, one variable per line: ".1.3.6... = TYPE: value". Identity strings (chassis ids, MACs,
 # management IPs) must come out byte for byte as the step emits them; step_golden/expected/ is the test.
 
@@ -136,7 +136,7 @@ RULE_LLDP_KEY = "topology.push.lldp"
 # Heartbeat of the template "Topology by push" (topology-3-push-delivery.md "Template Topology by push").
 HEARTBEAT_KEY = "topology.push.heartbeat"
 
-# The OIDs ports + LLDP need (a subset of lld_js/walk_oids.txt). CDP, FDB and LAG are not collected by push.py.
+# The OIDs ports + LLDP need (a subset of step_golden/walk_oids.txt). CDP, FDB and LAG are not collected by push.py.
 CONTRACT_WALK_OIDS = [
     "1.3.6.1.2.1.1.5",                 # sysName
     "1.3.6.1.2.1.2.2.1",               # ifTable

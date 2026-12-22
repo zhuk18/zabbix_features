@@ -8,7 +8,7 @@
 /*
  * server/011: IngestObserve.php in C: pass B of one reporter (resolveLocalPort, remoteKey, neighborIdentity,
  * limitedPorts, reporterNeighbors). The PHP reporter array is built here from the model reporter: the rows of a
- * snapshot are parsed into zbx_jv_t objects, the flag "old" of a NEIGHBORS snapshot is decided as ingest.php
+ * snapshot are parsed into zbx_jv_t objects, the flag "old" of a NEIGHBORS snapshot is decided as the PHP run
  * (IngestSelf::loadReporters, model 6.2) does.
  */
 
@@ -143,7 +143,7 @@ static void	nb_summary_rule(zbx_topology_run_t *run, const char *name, zbx_uint6
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
-/* the allowed age of a snapshot (IngestSelf::allowedAge, topology_freshness.inc.php)                           */
+/* the allowed age of a snapshot (IngestSelf::allowedAge, CTopologyFreshness)                           */
 /* ------------------------------------------------------------------------------------------------------------ */
 
 /* topology_interval_seconds: 0 = no base */

@@ -1,5 +1,7 @@
 # C fixtures of the run tests (task 215 part 5, D109)
 
+Task 241 removed the PHP tests of this inventory; they are at the tag `topology_prototypes_final`.
+
 The PHP tests of the run (`discovery/test_*.php` that run the ingest) are not adapted any more (D109 item 3). Their cases move to **C fixtures**: data that a runner loads into the lab, runs the C run on, and compares
 with the expected graph. This folder holds the format, the inventory of the tests, one ported test (`claim_key.json`, from `discovery/test_claim_key.php`) and the runner `../fixture_run.py`.
 No other test is ported here.

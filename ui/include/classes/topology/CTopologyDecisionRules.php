@@ -16,7 +16,7 @@
 
 /**
  * Operator decisions as records (topology-1-model.md §6.7.8, 2.106; task 129): the rules that the frontend (the operator actions that write the records) and the ingest CLI (every run
- * reads them) share. No database access here: the callers read and write the table `topo_decision` (mysql_schema.sql) themselves.
+ * reads them) share. No database access here: the callers read and write the table `topo_decision` (create/src/schema.tmpl) themselves.
  *
  * A record names a Device by its natural key, never by a node id:
  *   1. its strongest identity key (§6.7.0): `chassis:mac:...`, then a scoped chassis key (`chassis:<type>:<segment>:<value>`), then `cdp:...`;

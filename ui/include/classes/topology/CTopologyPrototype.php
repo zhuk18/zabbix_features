@@ -2942,7 +2942,7 @@ class CTopologyPrototype {
 	// (represented_by_node_id/represented_by_matched_by/represented_by_at) — not a topo_edges row.
 	// $matched_by defaults to 'manual' for the user-triggered /promote endpoint (no MAC validation
 	// happens here, or ever — promotion is a deliberate user action per topology-1-model.md "Manual `/promote` and `/depromote`", independent of the
-	// automatic inventory MAC match, which ingest.php does itself with 'mac'); ingest.php's mirror also passes 'reporter_self'. matched_mac is deliberately NOT accepted/stored here
+	// automatic inventory MAC match, which the run does itself with 'mac'); the run also passes 'reporter_self'. matched_mac is deliberately NOT accepted/stored here
 	// — it has no consumer in the API/UI/acceptance criteria and would be a potentially stale snapshot
 	// (topology-1-model.md "`represented_by` (Device → Host or Proxy)", matched_by). chassis_id is not a valid $matched_by value here — Device<->Host/Proxy
 	// matching is MAC-only per topology-1-model.md "Automatic MAC match (Host only)"; chassis_id remains valid only for the unrelated
@@ -3033,14 +3033,14 @@ class CTopologyPrototype {
 	// (unlinkPorts) is the only thing that removes a link, of either provenance.
 	//
 	// This method is only ever called with discovered_via='manual' (the manual /link endpoint above) —
-	// discovery's own lldp-confirmed path lives in ingest.php's $ensure_physical_link(), which additionally
+	// discovery's own lldp-confirmed path lives in the run, which additionally
 	// tracks attrs.last_seen_src/last_seen_dst per reporter side (topology-1-model.md "`physical_link` (Port ↔ Port)"). There's no reporter to attribute a
 	// side to here, so per spec those two fields are deliberately left unset for manual links, never
 	// zero-initialized or defaulted — only attrs.last_seen (kept for the staleness indicator, topology-1-model.md "Disappearance and staleness") is stamped.
 	private static function upsertPhysicalLink(string $port_a, string $port_b, string $discovered_via, ?string $userid = null): void {
 		// topology-1-model.md "`physical_link` (Port ↔ Port)": canonicalize direction (numerically smaller port id always src_id) so A→B and B→A collapse to
 		// the same row — both for the lookup below and for the DB-level unique index on (src_id, dst_id)
-		// WHERE type='physical_link' (mysql_migrate_uniqueness.sql), which only catches duplicates that agree
+		// (topo_edges_1 of create/src/schema.tmpl), which only catches duplicates that agree
 		// on direction.
 		if ((int) $port_a > (int) $port_b) {
 			[$port_a, $port_b] = [$port_b, $port_a];
@@ -3198,7 +3198,7 @@ class CTopologyPrototype {
 
 			// The Ports and Devices the manual link itself joins. A neighbor that is one of those Devices is this link's own far
 			// end seen at another precision (topology-1-model.md "Confirmation by discovery"): not a hidden neighbor, so not
-			// a contradiction. The hidden neighbor itself is decided by CTopologyContradiction::hiddenNeighbor(), shared with ingest.php.
+			// a contradiction. The hidden neighbor itself is decided by CTopologyContradiction::hiddenNeighbor(), shared with the run.
 			$device_level = $link['row']['type'] === 'device_link';
 			$end_ports = [(int) $link['row']['src_id']];
 			if (!$device_level) {
@@ -3334,7 +3334,7 @@ class CTopologyPrototype {
 	/**
 	 * Accept discovery for one or several manual links (topology-1-model.md §9.6, 2.145; D42; FR-C O-3): marks each manual link M as accepted (`accepted_at`, `accepted_by` in its attrs; ingest keeps
 	 * them as it keeps `shadow_ack`) and requests a full run (§6.1). Nothing else happens in the request: no link is deleted and no run is executed here. The next full run deletes every accepted
-	 * manual link at its start, before Observe, and applies the rules (ingest.php, IngestMarks). Until then M stays on the graph, drawn as accepted ("Replaced at the next run"), with its hidden
+	 * manual link at its start, before Observe, and applies the rules (topology_close.c). Until then M stays on the graph, drawn as accepted ("Replaced at the next run"), with its hidden
 	 * neighbors and ghost lines. Runs under the run lock of the caller (CTopologyRunRow::guard). Every manual link is checked before the first is marked: one that is not a manual link, is not
 	 * contradicted or is accepted already refuses the whole call. The prototype has no audit store (§18): the marks of M are its record.
 	 *
@@ -3436,8 +3436,8 @@ class CTopologyPrototype {
 	// Ingest lists possible duplicates in attrs.duplicate_candidates and never merges on weaker evidence than the reporter's own identity.
 	// The operator decides: merge, accept a new chassis, or "not the same device" (attrs.duplicate_dismissed, written only here).
 
-	// The ONE normalization of a port name (long/short vendor forms, case-insensitive): a mirror of $normalize_port_name in
-	// database/topology/discovery/ingest.php; keep the two lists in sync.
+	// The ONE normalization of a port name (long/short vendor forms, case-insensitive): a mirror of the port name forms of
+	// src/zabbix_server/topology/topology_normalize_tables.h; keep the two lists in sync.
 	private static function normalizePortName(string $name): string {
 		$lower = strtolower(trim($name));
 		foreach (['gigabitethernet' => 'gi', 'tengigabitethernet' => 'te', 'fastethernet' => 'fa', 'port-channel' => 'po'] as $long => $short) {
@@ -3706,7 +3706,7 @@ class CTopologyPrototype {
 		}
 	}
 
-	/** A placeholder MAC (normalization §4.1: all zero or all ones, in any of the MAC spellings): never an identity. The mirror of `$is_placeholder_mac` of ingest.php. */
+	/** A placeholder MAC (normalization §4.1: all zero or all ones, in any of the MAC spellings): never an identity. The run has the same rule. */
 	private static function isPlaceholderMac(string $value): bool {
 		$value = strtolower(trim($value));
 		$octets = CTopologyAddress::macOctets($value);
@@ -3742,7 +3742,7 @@ class CTopologyPrototype {
 
 	/**
 	 * Merge: keep K, remove R (any two Devices, with or without a candidate). The merge steps of topology-1-model.md §6.7.1 (the same as the
-	 * automatic join of ingest.php, $join_split_identity), plus the chassis rule of §6.7.5. Refused when both have a represented_by.
+	 * automatic join of the run), plus the chassis rule of §6.7.5. Refused when both have a represented_by.
 	 * The next full ingest re-resolves the observations from the stored snapshots.
 	 *
 	 * @return array  ['kept' => id, 'removed' => id]
@@ -5463,7 +5463,7 @@ class CTopologyPrototype {
 		}
 		// Acknowledgments of the manual links that shadow these rows (attrs.shadow_ack, by hidden Device), and the Ports and
 		// Devices each manual link joins: the hidden neighbor of a row is decided by CTopologyContradiction::hiddenNeighbor(), the definition
-		// shared with ingest.php and getContradictions() (third party: the reporter, not the end of the link it reports).
+		// shared with the run and getContradictions() (third party: the reporter, not the end of the link it reports).
 		$acknowledged_devices = [];
 		$edge_ends = [];
 		$edge_ids = array_values(array_unique(array_filter(array_column($rows, 'edge_id'))));
@@ -5859,7 +5859,7 @@ class CTopologyPrototype {
 	// interpolating the proxy's exact name as the key parameter. This is a real, well-defined Zabbix
 	// convention, not a fuzzy/weak-key guess — but it only finds anything if some host in the instance has
 	// actually been set up to monitor this specific proxy via that convention; there's no structural guarantee
-	// one exists, same opportunistic caveat as the inventory MAC match in ingest.php.
+	// one exists, same opportunistic caveat as the inventory MAC match of the run.
 	private static function getProxyHealthItemIds(string $proxy_name): array {
 		$needle = '['.$proxy_name.']';
 		$itemids = [];

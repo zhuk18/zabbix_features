@@ -7,7 +7,7 @@
 
 /*
  * server/011: pass A, step 2: PORTS, LAG and LEARNED_MACS of one reporter.
- * PHP: database/topology/discovery/ingest/IngestSelf.php reporterTables, followNames, portSnapshots.
+ * PHP: PHP IngestSelf reporterTables, followNames, portSnapshots.
  * SQL on run->db through the helpers of topology_store.c and topology_farport.c.
  */
 

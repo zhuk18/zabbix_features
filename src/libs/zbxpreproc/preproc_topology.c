@@ -16,8 +16,8 @@
  * "SNMP walk to topology rows" preprocessing step (topology-2-lld-delivery.md).
  *
  * Turns the text of an SNMP walk[] item into the rows of a topology type's macro contract (see CTopologySection.php):
- * a JSON array of objects whose keys are LLD macros. The reference implementation is the temporary JavaScript of
- * database/topology/discovery/lld_js; the golden tests hold this file to its output. Where the JavaScript does
+ * a JSON array of objects whose keys are LLD macros. It was made from a JavaScript reference (at the tag
+ * topology_prototypes_final); the golden tests of database/topology/discovery/step_golden hold this file to the stored output of it. Where the JavaScript does
  * something the specification does not say, the JavaScript wins and the place is marked "as the JS".
  *
  * The walk text is parsed by the parser of "SNMP walk to JSON" (zbx_snmp_value_cache_init). Tables are not copied:

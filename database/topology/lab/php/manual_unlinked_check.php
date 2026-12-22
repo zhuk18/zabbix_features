@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__.'/bootstrap.php';
-require_once __DIR__.'/../../topology_json.inc.php';
+require_once __DIR__.'/../../../../ui/include/classes/topology/CTopologyJson.php';
 
 $failed = 0;
 function check(bool $condition, string $description, string $detail = ''): void {
@@ -21,7 +21,7 @@ function check(bool $condition, string $description, string $detail = ''): void 
 }
 
 $host = DBfetch(DBselect("SELECT hostid FROM hosts WHERE host='cap-9D'"));
-$far = DBfetch(DBselect("SELECT id FROM topo_nodes WHERE type='device' AND ".TopologyJson::text('attrs', '$.sysname')."='Camera'"));
+$far = DBfetch(DBselect("SELECT id FROM topo_nodes WHERE type='device' AND ".CTopologyJson::text('attrs', '$.sysname')."='Camera'"));
 if (!$host || !$far) {
 	fwrite(STDERR, "the stand of server/048 (host cap-9D, the Device Camera) is needed\n");
 	exit(2);

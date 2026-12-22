@@ -439,7 +439,7 @@ def restore_schedule(api, state_file, log=print):
     return True
 
 
-FRESH_MACRO = '{$TOPOLOGY.LINK.FRESH.SECONDS}'       # topology-1-model.md "Freshness threshold"; one definition: database/topology/topology_freshness.inc.php
+FRESH_MACRO = '{$TOPOLOGY.LINK.FRESH.SECONDS}'       # topology-1-model.md "Freshness threshold"; one definition: ui/include/classes/topology/CTopologyFreshness.php
 
 
 def get_fresh_macro(api):

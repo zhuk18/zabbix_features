@@ -3,8 +3,7 @@
 Build spec: `topology-4-lab-simulator.md` (the topology specs).
 
 **The run (D109, task 215).** `labsim run`, `labsim show` (and `--ingest-only`), `bench` and `c1` get their run from the server: one user request (`topologyrun.request`) and a wait for its end
-(`labsim/runner.py run_ingest`; the name is from the PHP ingest that it replaced). The server must run with `StartTopologyManagers=1` and `ZBX_TOKEN` must be set. The tools that start `ingest.php` or compare
-it with the C run are marked at their top as frozen tools of the PHP era (a line naming D109). The expected results of the C run are in `expected/` (`expected_check.py`, `expected/README.md`); the
+(`labsim/runner.py run_ingest`; the name is from the PHP run that it replaced). The server must run with `StartTopologyManagers=1` and `ZBX_TOKEN` must be set. The PHP run and the tools that started it were removed by task 241. The expected results of the C run are in `expected/` (`expected_check.py`, `expected/README.md`); the
 fixtures for the cases of the PHP run tests are in `fixtures_c/` (`fixture_run.py`).
 
 ```

@@ -6,7 +6,7 @@
 **/
 
 /*
- * server/011: IngestIdentify (database/topology/discovery/ingest/IngestIdentify.php): the step "Identify the far
+ * server/011: IngestIdentify (PHP IngestIdentify): the step "Identify the far
  * Device" (model section 6.0, 6.7.1, 6.7.4). IngestData (task 154) is not ported: what PHP asks of it is a SELECT.
  */
 

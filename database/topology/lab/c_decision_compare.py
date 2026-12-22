@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
-# D109 (task 215): a frozen tool of the PHP-run era. It compares the PHP run with the C run after operator decisions; ended at the freeze point (215 part 1). It stays as the record of how it was checked; it is not run any more and it is not changed (README rule 8).
-"""server/011 part 4 (operator decisions through C): the same seeded state, a PHP run and a C run, compared.
-
-Usage: ZBX_TOKEN=... python3 c_decision_compare.py CASE OUTDIR
-The stand that is loaded now is used (D1 step 3 or R1). For a CASE:
-  1. wipe topo_*, run PHP once (the baseline state),
-  2. the operator actions of the case through CTopologyPrototype (c_decision_actions.php), the way the topology page does them,
-  3. copy the topo_* tables, run PHP again (A), restore the copy, run C (B), compare A and B (all tables, summary counters),
-  4. run C once more: the state must not change (P1).
-CASE is one of: merge, dismiss, associate, manual_link, manual_device_link, acknowledge, accept_discovery, accept_chassis, shared_key, all
-"""
+"""The operator decisions on a loaded stand (D1 step 3 or R1): the cases that `expected_check.py decisions` runs. A case prepares the state and returns the actions that
+c_decision_actions.php makes through CTopologyPrototype, the way the topology page does them. `expected_check.py` sets `c_full_compare.run_c` before it calls a case."""
 import json
 import os
 import subprocess
@@ -37,27 +28,6 @@ def ex(sql):
     cur.execute(sql)
     cf.conn.commit()
     cur.close()
-
-
-def backup():
-    for t in TABLES:
-        ex(f'DROP TABLE IF EXISTS bk_{t}')
-        ex(f'CREATE TABLE bk_{t} LIKE {t}')
-        ex(f'INSERT INTO bk_{t} SELECT * FROM {t}')
-
-
-def restore():
-    ex('SET FOREIGN_KEY_CHECKS=0')
-    for t in TABLES:
-        ex(f'DELETE FROM {t}')
-    for t in TABLES:
-        ex(f'INSERT INTO {t} SELECT * FROM bk_{t}')
-    ex('SET FOREIGN_KEY_CHECKS=1')
-
-
-def drop_backup():
-    for t in TABLES:
-        ex(f'DROP TABLE IF EXISTS bk_{t}')
 
 
 def actions_tool(actions):
@@ -122,7 +92,7 @@ def case_acknowledge():
              " WHERE e.type='physical_link' AND sd.represented_by_node_id IS NOT NULL ORDER BY e.id LIMIT 4")
     f = free_port_pairs()
     first = actions_tool([{'op': 'linkports', 'src': rows[0][1], 'dst': f[4][1]}])
-    cf.run_php()
+    cf.run_c()
     links = cf.api.call('topologylink.get', {'manual': True, 'selectHiddenNeighbors': 'extend', 'output': ['linkid', 'contradiction']})
     acts = []
     for link in links:
@@ -162,7 +132,7 @@ def case_accept_chassis():
     new_mac = 'de:ad:be:ef:00:01'
     n = 0
     n = _edit_rows(row[2], mac, new_mac)
-    cf.run_php()
+    cf.run_c()
     print('  accept_chassis: device', row[0], 'host', row[2], 'was', row[1], 'snapshots changed', n, flush=True)
     return [], [{'op': 'acceptchassis', 'device': row[0]}]
 
@@ -189,7 +159,7 @@ def case_accept_discovery_manual():
              " WHERE e.type='physical_link' AND sd.represented_by_node_id IS NOT NULL ORDER BY e.id LIMIT 4")
     f = free_port_pairs()
     first = actions_tool([{'op': 'linkports', 'src': rows[0][1], 'dst': f[4][1]}])
-    cf.run_php()
+    cf.run_c()
     links = cf.api.call('topologylink.get', {'manual': True, 'output': ['linkid', 'contradiction']})
     return [], [{'op': 'acceptdiscovery', 'edges': [l['linkid'] for l in links]}]
 
@@ -201,61 +171,3 @@ def case_accept_discovery():
 
 CASES = {'merge': case_merge, 'dismiss': case_dismiss, 'associate': case_associate, 'manual_link': case_manual_link,
          'manual_device_link': case_manual_device_link, 'acknowledge': case_acknowledge, 'accept_chassis': case_accept_chassis, 'accept_discovery': case_accept_discovery, 'shared_key': case_shared_key, 'accept_discovery_manual': case_accept_discovery_manual}
-
-
-def main():
-    case, out = sys.argv[1], sys.argv[2]
-    cf.OUT = out
-    os.makedirs(out, exist_ok=True)
-    names = list(CASES) if case == 'all' else [case]
-    report = {}
-    queue = list(names)
-    tries = 0
-    while queue:
-        name = queue.pop(0)
-        start_sig = cf.snap_sig()
-        cf.wipe()
-        ex('DELETE FROM topo_decision')
-        cf.run_php()
-        pre_sql, actions = CASES[name]()
-        for sql in pre_sql:
-            ex(sql)
-        results = actions_tool(actions)
-        backup()
-        php_summary = cf.run_php()
-        php = cf.fingerprint()
-        cf.run_php()
-        p1_php = cf.diff(php, cf.fingerprint(), 'p1php')
-        restore()
-        sig0 = cf.snap_sig()
-        state = cf.run_c()
-        c_data = cf.fingerprint()
-        differences = []
-        for table in ('nodes', 'keys', 'edges', 'observations', 'run_input'):
-            differences.extend(cf.diff(php[table], c_data[table], table))
-        for e in cf.diff(cf.strip_summary(php_summary.get('summary')), cf.strip_summary(state.get('summary')), 'summary'):
-            differences.append(e)
-        if cf.snap_sig() != start_sig and tries < 3:
-            tries += 1
-            print(f'  ({name}: a snapshot changed during the case, the live stand: again)', flush=True)
-            queue.insert(0, name)
-            continue
-        state2 = cf.run_c()
-        again = cf.fingerprint()
-        p1 = cf.diff(c_data, again, 'p1')
-        if p1 and cf.snap_sig() != sig0:
-            p1 = [dict(e, note='a snapshot was refreshed by the live stand between the runs') for e in p1]
-            print('  (a snapshot changed between the C runs: the P1 differences are the new clock)', flush=True)
-        decisions = [list(map(str, r)) for r in q('SELECT kind,key_a,key_b,hostid,proxyid FROM topo_decision ORDER BY decisionid')]
-        report[name] = {'actions': actions, 'results': results, 'decisions': decisions, 'rows': {k: len(v) for k, v in php.items()},
-                        'differences': len(differences), 'p1_changes': len(p1), 'p1_changes_php': len(p1_php)}
-        json.dump({'diff': differences, 'p1': p1, 'p1_php': p1_php}, open(os.path.join(out, f'{name}-diff.json'), 'w'), indent=2, default=str)
-        print(f"{name}: actions {[(r['op'], r['ok']) for r in results]} decisions {len(decisions)} differences {len(differences)} p1 C {len(p1)} PHP {len(p1_php)}", flush=True)
-        for e in differences[:12]:
-            print('  ', json.dumps(e, default=str)[:400])
-    drop_backup()
-    json.dump(report, open(os.path.join(out, 'decision-report.json'), 'w'), indent=2, default=str)
-
-
-if __name__ == '__main__':
-    main()

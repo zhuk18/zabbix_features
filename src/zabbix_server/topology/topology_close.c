@@ -8,8 +8,8 @@
 /*
  * server/011, part 3: the closing work of a run in C.
  *
- * PHP: database/topology/discovery/ingest/IngestMarks.php (clearOrphanedAssociations, deleteAcceptedManualLinks,
- * associateHostsByMac, cleanStaleObservations) and the tail of database/topology/discovery/ingest.php from
+ * PHP: PHP IngestMarks (clearOrphanedAssociations, deleteAcceptedManualLinks,
+ * associateHostsByMac, cleanStaleObservations) and the tail of the PHP run from
  * ingest_stage('closing') to the end (stale observations, inventory MAC match, devices last seen, duplicate
  * candidates, manual links contradicted, topo_run_input, finish_run() as far as it makes summary content: the list
  * "Needs attention" and `stats`).
@@ -602,7 +602,7 @@ out:
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* the tail of ingest.php                                                                             */
+/* the tail of the PHP run                                                                             */
 /* ------------------------------------------------------------------------------------------------ */
 
 typedef struct
@@ -821,7 +821,7 @@ static void	close_dentries_set(zbx_hashset_t *hs, zbx_uint64_t on, zbx_uint64_t 
 	zbx_vector_ptr_append(&d->entries, entry);
 }
 
-/* the "closing: duplicate candidates" section of ingest.php (a full run only); `identified` as the PHP $identified with
+/* the "closing: duplicate candidates" section of the PHP run (a full run only); `identified` as the PHP $identified with
  * the segment and the own address of each reporter */
 static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *identified,
 		zbx_int64_t *pairs_after, zbx_int64_t *pairs_new)

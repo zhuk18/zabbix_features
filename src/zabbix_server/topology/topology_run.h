@@ -9,8 +9,10 @@
 #define ZABBIX_TOPOLOGY_RUN_H
 
 /*
+ * The PHP run that this code was made from is at the tag topology_prototypes_final; the comments of this folder name its classes and functions.
+ *
  * server/011: the state of one full run in C, the analog of the PHP class IngestRun
- * (database/topology/discovery/ingest/IngestRun.php) and the shared helpers of IngestStore and IngestKeys.
+ * (PHP IngestRun) and the shared helpers of IngestStore and IngestKeys.
  *
  * DESIGN RULES of the port (every module follows them):
  *  - The database is the data layer. A read is an SQL statement on run->db (the work connection, inside the
@@ -103,7 +105,7 @@ int	zbx_topology_run_tick(zbx_topology_run_t *run);
 /* D101: BEGIN on the work connection, then SELECT owner FROM topo_run_mark WHERE id=1 FOR UPDATE as the first statement and a comparison with run->fence_owner. A different value: roll back, log one line,
  * run->stopped = -1 (the lock is lost; the run writes nothing more) and FAIL. Every transaction of a run that writes the model starts here. */
 int	zbx_topology_begin(zbx_topology_run_t *run);
-/* The summary of a fresh run with every key PHP initializes (ingest.php, "$summary = [...]"), zero counters. */
+/* The summary of a fresh run with every key PHP initializes (the PHP run, "$summary = [...]"), zero counters. */
 zbx_jv_t	*zbx_topology_summary_new(void);
 
 /* ===================== topology_store.c : IngestStore + IngestKeys (SQL) ===================== */
@@ -308,7 +310,7 @@ int		zbx_topology_close_clear_orphaned_associations(zbx_topology_run_t *run);
 int		zbx_topology_close_delete_accepted_manual_links(zbx_topology_run_t *run);
 int		zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run);
 int		zbx_topology_close_clean_stale_observations(zbx_topology_run_t *run, const zbx_vector_uint64_t *usable_itemids);
-/* the rest of ingest.php after Resolve: devices last seen, duplicate candidates, topo_run_input, the summary */
+/* the rest of the PHP run after Resolve: devices last seen, duplicate candidates, topo_run_input, the summary */
 int		zbx_topology_close_run(zbx_topology_run_t *run, zbx_topology_model_t *model);
 
 #endif

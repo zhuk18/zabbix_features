@@ -1,13 +1,12 @@
 <?php declare(strict_types = 0);
 /*
-** Zabbix topology: the executor of today (task 168; D23): the run row and the lock through CTopologyRunRow, the run as a child process of `ingest.php`.
+** Zabbix topology: the executor of today (task 168; D23): the run row and the lock through CTopologyRunRow; the run is made by the server.
 **/
 
 
 /**
- * Implements ITopologyExecutor with the code that exists: the request, the lock and the state are CTopologyRunRow (the frontend database layer, the same constants as ingest.php); `run()` starts
- * `ingest.php` as the worker does (`ingest.php --if-requested` in its own process, IngestWorker). `ingest.php --lock-owner` of the old partial run is gone (task 158): the run takes the lock itself.
- * There is no partial run in this tree that the API would need (the ad-hoc `--zabbix-host` scoping is for the lab and the tests).
+ * Implements ITopologyExecutor over the row of topo_run: the request, the lock and the state are CTopologyRunRow (the frontend database layer). The run itself is made by the topology manager of
+ * the server, which takes the request from the row.
  */
 class CTopologyCliExecutor implements ITopologyExecutor {
 
@@ -62,32 +61,5 @@ class CTopologyCliExecutor implements ITopologyExecutor {
 		if (CTopologyRunRow::owner() === $owner) {
 			CTopologyRunRow::release();
 		}
-	}
-
-	public function run(array $hosts = []): array {
-		$script = realpath(__DIR__.'/../../../../database/topology/discovery/ingest.php');
-		$php = PHP_SAPI === 'cli' ? PHP_BINARY : (PHP_BINDIR.'/php');
-		$command = [$php, $script];
-
-		foreach ($hosts as $host) {
-			array_push($command, '--zabbix-host', (string) $host);
-		}
-
-		$started = microtime(true);
-		$process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-
-		if (!is_resource($process)) {
-			return ['ok' => false, 'code' => -1, 'seconds' => 0.0, 'summary' => null];
-		}
-
-		stream_get_contents($pipes[1]);
-		stream_get_contents($pipes[2]);
-		fclose($pipes[1]);
-		fclose($pipes[2]);
-		$code = proc_close($process);
-		$summary = $hosts ? null : (CTopologyRunRow::status()['summary'] ?? null);
-
-		// the exit code of a run: 0 done, 3 done with warnings (CTopologyRunSummary); anything else is a failure
-		return ['ok' => in_array($code, [0, 3], true), 'code' => $code, 'seconds' => round(microtime(true) - $started, 2), 'summary' => $summary];
 	}
 }

@@ -80,7 +80,7 @@ static int	topology_manager_write_owned(zbx_dbconn_t *db, const char *owner, con
 	return SUCCEED;
 }
 
-/* `stats.stages` and the longest heartbeat gap of the run (model 6.0, 6.11, 6.1 "Heartbeat gap"), as ingest.php keeps them:
+/* `stats.stages` and the longest heartbeat gap of the run (model 6.0, 6.11, 6.1 "Heartbeat gap"), as the PHP run keeps them:
  * the clock is always in one stage, and a heartbeat update closes the gap since the one before it */
 enum {TM_NORMALIZE, TM_SELF, TM_OBSERVE, TM_RECONCILE, TM_CLOSING, TM_STAGES};
 
@@ -176,7 +176,7 @@ static int topology_manager_model_tick(void *data)
 	return topology_manager_tick(tick->db, tick->owner, tick->last_heartbeat);
 }
 
-/* The crash mark lives in its own table, topo_run_mark (database/topology/mysql_schema.sql), so that the work transaction, which writes the mark of
+/* The crash mark lives in its own table, topo_run_mark (create/src/schema.tmpl), so that the work transaction, which writes the mark of
    the next step as its last statement, never locks the run row of topo_run the heartbeat is written to. */
 static int	topology_manager_mark_put(zbx_dbconn_t *db, const char *mark)
 {
@@ -931,7 +931,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 	return SUCCEED;
 }
 
-/* PHP ingest.php: the freshness threshold and the limit of neighbors per port are read once per run from global macros */
+/* the PHP run: the freshness threshold and the limit of neighbors per port are read once per run from global macros */
 static int	topology_manager_read_macro(zbx_dbconn_t *db, const char *macro, char **value)
 {
 	zbx_db_result_t	result;
@@ -1016,7 +1016,7 @@ static int	topology_manager_commit(zbx_dbconn_t *db)
 }
 
 /* Everything of the PHP normalize stage that is not the load of the reporters, and the start of a full run:
- * the settings, the pseudo port reindex, the decision records, the accepted manual links (ingest.php 380-406, 714-721, 838) */
+ * the settings, the pseudo port reindex, the decision records, the accepted manual links (the PHP run) */
 static int	topology_manager_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		zbx_topology_run_t *run, zbx_topology_model_t *model, int *last_heartbeat)
 {
@@ -1045,7 +1045,7 @@ static int	topology_manager_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 	return topology_manager_commit(work_db);
 }
 
-/* Resolve: the operator records, then Phase 2 (links and observations) in one transaction (ingest.php 969-998) */
+/* Resolve: the operator records, then Phase 2 (links and observations) in one transaction (the PHP run) */
 static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		zbx_topology_run_t *run, int *last_heartbeat)
 {
