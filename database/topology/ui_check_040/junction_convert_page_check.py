@@ -26,7 +26,7 @@ def sql(statement):
 
 
 def remove_made():
-    ids = sql("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) = '%s'" % NAME).split()
+    ids = sql("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) = '%s'" % NAME).split()  # json-ok: a JSON string compared with a string of the check
     for i in ids:
         sql("DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM topo_nodes WHERE device_id = %s) OR dst_id IN (SELECT id FROM topo_nodes WHERE device_id = %s)" % (i, i))
         sql("DELETE FROM topo_nodes WHERE type = 'port' AND device_id = %s" % i)
@@ -35,7 +35,7 @@ def remove_made():
 
 
 def made():
-    return int(sql("SELECT COUNT(*) FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) = '%s'" % NAME) or 0)
+    return int(sql("SELECT COUNT(*) FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) = '%s'" % NAME) or 0)  # json-ok: a JSON string compared with a string of the check
 
 
 remove_made()

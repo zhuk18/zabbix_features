@@ -28,6 +28,7 @@ chrome, ws, js = P.open_page(cookie, 'cf', 9770)
 P.idle(js)
 # the requests that change data are counted and answered with an empty object; the reads go on
 js("""window.__writes = []; (() => { const original = view.request.bind(view); view.request = (action, ...rest) => {
+    if (action === 'topology.devices.delete' && JSON.parse(rest[0]?.body ?? '{}').preview) { return Promise.resolve({manual_links: 2}); }      // D162: the read before the confirmation, nothing is deleted
     if (/^topology\\.(ports\\.unlink|link\\.remove|devices\\.delete|depromote)/.test(String(action))) { window.__writes.push(String(action)); return Promise.resolve({}); }
     return original(action, ...rest); }; })()""")
 writes = lambda: js('window.__writes.length')
@@ -67,7 +68,7 @@ check(info['title'] == 'Delete %s?' % label and info['text'].startswith('Its por
       'Delete Device: the title names the Device, the text the consequences of FR-D O-13', info)
 js("""(() => { window.__device.manual = true; void view.guard(() => view.duplicateAction('delete', {device: window.__device.id})); })()""")
 info = P.confirm_dialog(js, press='cancel')
-check(info['text'] == 'Its ports and its manual links are deleted too.', 'a manual Device: its ports and its manual links', info)
+check(info['text'] == 'Its ports are deleted too. Manual links deleted with it: 2.', 'a manual Device: its ports and the number of its manual links (D162)', info)
 js("window.__device.manual = false")
 check(writes() == 0, 'Cancel sends nothing', writes())
 

@@ -92,7 +92,7 @@ try:
     print('=== part 1: association_type of a hidden host, filter on stale ===')
     all_free = api.call('topologydevice.get', {'output': ['deviceid', 'mgmt_ip'], 'filter': {'association_type': 0}})
     check(len(all_free) > 0 and all(d['deviceid'] for d in all_free), 'filter association_type 0: the Devices without a host (%d)' % len(all_free))
-    check(len(api.call('topologydevice.get', {'output': ['deviceid'], 'filter': {'stale': 0}})) + len(api.call('topologydevice.get', {'output': ['deviceid'], 'filter': {'stale': 1}})) == 95, 'filter stale 0 and stale 1 together are all 95 Devices')
+    check(len(api.call('topologydevice.get', {'output': ['deviceid'], 'filter': {'stale': 0}})) + len(api.call('topologydevice.get', {'output': ['deviceid'], 'filter': {'stale': 1}})) == len(api.call('topologydevice.get', {'output': ['deviceid']})), 'filter stale 0 and stale 1 together are all Devices')
     check(len(api.call('topologydevice.get', {'output': ['deviceid'], 'filter': {'device_class': 2, 'source': 0}})) > 0, 'filter on device_class and source (integers given as numbers)')
     a_free = api.call('topologydevice.get', {'output': ['deviceid', 'mgmt_ip'], 'filter': {'association_type': 0, 'stale': 0}, 'selectAddresses': 'extend'}, token=tok)
     check(len(a_free) > 0, 'A sees Devices without a host (%d)' % len(a_free))
