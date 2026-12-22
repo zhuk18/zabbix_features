@@ -58,7 +58,7 @@
 	" or e.dst_id in (select p.id from topo_nodes p where p.device_id=d.id)))"						\
 	/* an acknowledgement of a manual link that names it */									\
 	" and not exists (select null from topo_edges e where json_extract(e.attrs,'$.shadow_ack[*].device_id') is not null"	\
-	" and json_contains(json_extract(e.attrs,'$.shadow_ack[*].device_id'),cast(d.id as json)))"
+	" and json_contains(json_extract(e.attrs,'$.shadow_ack[*].device_id'),cast(d.id as char)))"
 
 /* the links of rule 2 (alias e; %d: P threshold clock) */
 #define TOPOLOGY_HK_LINK_FILTER														\
