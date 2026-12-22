@@ -40,9 +40,9 @@ foreach ($pdo->query("SELECT id, attrs, represented_by_matched_by AS matched_by 
 	$attrs = json_decode((string) $row['attrs'], true) ?: [];
 	$devices[(int) $row['id']] = ['id' => (int) $row['id'], 'sysname' => (string) ($attrs['sysname'] ?? ''), 'matched_by' => $row['matched_by'], 'keys' => [], 'reporters' => []];
 }
-foreach ($pdo->query('SELECT device_id, `key`, kind, replaced FROM topo_identity_keys WHERE replaced = 0 ORDER BY device_id, `key`') as $row) {
+foreach ($pdo->query('SELECT device_id, key_, kind, replaced FROM topo_identity_keys WHERE replaced = 0 ORDER BY device_id, key_') as $row) {
 	if (isset($devices[(int) $row['device_id']])) {
-		$devices[(int) $row['device_id']]['keys'][] = $row['key'];
+		$devices[(int) $row['device_id']]['keys'][] = $row['key_'];
 	}
 }
 $claims = [];

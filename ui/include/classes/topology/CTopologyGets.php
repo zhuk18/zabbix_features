@@ -1220,7 +1220,7 @@ class CTopologyGets {
 		$holders = [];
 
 		foreach (array_chunk(array_keys($needed), 500) as $chunk) {
-			$result_set = DBselect('SELECT device_id,`key` AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionString('`key`', array_map('strval', $chunk)));
+			$result_set = DBselect('SELECT device_id,key_ AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionString('key_', array_map('strval', $chunk)));
 
 			while ($row = DBfetch($result_set)) {
 				$holders[(string) $row['k']][(string) $row['device_id']] = true;

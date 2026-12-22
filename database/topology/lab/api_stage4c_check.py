@@ -87,7 +87,7 @@ def cleanup():
     for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('role.delete', [r['roleid']])
     # the manual keys of the check's Devices, read before the Devices go (a merged-away Device's keys sit on the kept one)
-    own_keys = [r[0] for r in sql("select k.`key` from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab170%' and k.`key` like 'manual:%'")]
+    own_keys = [r[0] for r in sql("select k.key_ from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab170%' and k.key_ like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab170%'")]
     if ids:
         sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (%s)' % (','.join(ids), ','.join(ids)))

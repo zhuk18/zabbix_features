@@ -237,7 +237,7 @@ static void	topology_targets_no_host(const zbx_vector_ptr_t *cands)
 
 		key_esc = zbx_db_dyn_escape_string(row[0]);
 
-		if (NULL != (holders = zbx_db_select("select distinct device_id from topo_identity_keys where `key`='%s'"
+		if (NULL != (holders = zbx_db_select("select distinct device_id from topo_identity_keys where key_='%s'"
 				" and replaced=0", key_esc)))
 		{
 			while (NULL != (holder = zbx_db_fetch(holders)))

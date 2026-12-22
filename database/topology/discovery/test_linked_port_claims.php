@@ -161,11 +161,11 @@ function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): 
 	$id = (int) $pdo->lastInsertId();
 	// the identity keys of a Device made earlier in segment `server` (topology-1-model.md section 6.7.0)
 	if ($chassis !== null && $chassis !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
 			->execute([$id, preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'chassis:mac:'.strtolower($chassis) : 'chassis:local:server:'.$chassis]);
 	}
 	if ($ip !== null && $ip !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
 	}
 	return $id;
 }

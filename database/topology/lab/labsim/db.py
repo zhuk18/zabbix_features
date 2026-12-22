@@ -184,7 +184,7 @@ def natural_state(conn):
                    'itemids': [], 'pseudo': bool(n['a'].get('pseudo'))}
                   for n in nodes.values() if n['type'] == 'port' and n['device_id'] in nodes]
     keys_of = {}
-    for k in rows(conn, 'SELECT device_id, `key` AS k FROM topo_identity_keys WHERE replaced = 0 ORDER BY `key`'):
+    for k in rows(conn, 'SELECT device_id, key_ AS k FROM topo_identity_keys WHERE replaced = 0 ORDER BY key_'):
         keys_of.setdefault(k['device_id'], []).append(k['k'])
     device_nodes = [{'id': n['id'], 'sysname': n['a'].get('sysname'), 'chassis_id': n['a'].get('chassis_id'), 'mac': n['a'].get('mac'), 'keys': keys_of.get(n['id'], []), 'host': represented_by_id.get(n['id']),
                      'candidates': [{'device_id': c.get('device_id'), 'reason': c.get('reason')} for c in n['a'].get('duplicate_candidates') or []]}

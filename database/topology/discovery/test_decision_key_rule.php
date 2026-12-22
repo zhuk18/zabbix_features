@@ -84,7 +84,7 @@ function device(PDO $pdo, array $attrs, array $keys = [], ?int $represented_by =
 	$pdo->prepare("INSERT INTO topo_nodes (type, attrs, represented_by_node_id, created_at, updated_at) VALUES ('device', ?, ?, ?, ?)")->execute([json_encode($attrs), $represented_by, NOW, NOW]);
 	$id = (int) $pdo->lastInsertId();
 	foreach ($keys as [$key, $kind, $replaced]) {
-		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, ?, ?, ?)')->execute([$id, $key, $kind, NOW, $replaced]);
+		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, ?, ?, ?)')->execute([$id, $key, $kind, NOW, $replaced]);
 	}
 
 	return $id;
@@ -124,7 +124,7 @@ foreach ($records as [$kind, $key_a, $key_b]) {
 }
 
 // --- the run's rule ---
-$run = new IngestRun($pdo, NOW, '`key`');
+$run = new IngestRun($pdo, NOW, 'key_');
 $run->insert_node = $pdo->prepare('INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES (?, ?, ?, ?)');
 $run->data = new IngestData($run);
 $run->keys = new IngestKeys($run);

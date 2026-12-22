@@ -44,7 +44,7 @@ class Hk(Fixture):
     def dev(self, name, last_seen, keys=(), kind='chassis', **more):
         nodeid = self.node('device', dict({'sysname': name, 'last_seen': last_seen}, **more.pop('attrs', {})), **more)
         for key in keys:
-            self.sql("INSERT INTO topo_identity_keys (device_id, `key`, kind, replaced) VALUES (%s, %s, %s, 0)", (nodeid, key, kind))
+            self.sql("INSERT INTO topo_identity_keys (device_id, key_, kind, replaced) VALUES (%s, %s, %s, 0)", (nodeid, key, kind))
         return self.old(nodeid)
 
     def port(self, device, name, if_index=0, updated=1):

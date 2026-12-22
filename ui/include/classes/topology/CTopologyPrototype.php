@@ -1459,7 +1459,7 @@ class CTopologyPrototype {
 		$mac = CTopologyAddress::searchMac($text);
 		if ($mac !== null) {
 			$result = DBselect('SELECT k.device_id FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id AND d.type='.zbx_dbstr('device').
-				' WHERE k.'.self::keyColumn().'='.zbx_dbstr('chassis:mac:'.$mac).' AND k.replaced=0');
+				' WHERE k.key_='.zbx_dbstr('chassis:mac:'.$mac).' AND k.replaced=0');
 			while ($row = DBfetch($result, false)) {
 				$add($device_hits, $row['device_id'], _('hardware ID'));
 				$device_value[(string) $row['device_id']] ??= $mac;
@@ -3469,9 +3469,8 @@ class CTopologyPrototype {
 
 	/** Every identity key the Device holds: [key => replaced (0 or 1)]. */
 	private static function deviceKeyRows(string $device_id): array {
-		$col = self::keyColumn();
 		$keys = [];
-		$result = DBselect('SELECT '.$col.' AS k,replaced FROM topo_identity_keys WHERE device_id='.zbx_dbstr($device_id));
+		$result = DBselect('SELECT key_ AS k,replaced FROM topo_identity_keys WHERE device_id='.zbx_dbstr($device_id));
 		while ($row = DBfetch($result, false)) {
 			$keys[$row['k']] = (int) $row['replaced'];
 		}
@@ -4062,9 +4061,8 @@ class CTopologyPrototype {
 
 	/** The scoped sysname keys of the removed Port become keys of the kept Port: `sysname:<from>:<value>` -> `sysname:<to>:<value>` (§6.7.0); a Device that holds the new key loses the old one. */
 	private static function movePortSysnameKeys(string $from, string $to): void {
-		$col = self::keyColumn();
 		$prefix = 'sysname:'.$from.':';
-		$result = DBselect('SELECT device_id,'.$col.' AS k FROM topo_identity_keys WHERE kind='.zbx_dbstr('sysname').' AND '.$col.' LIKE '.zbx_dbstr(addcslashes($prefix, '%_\\').'%'));
+		$result = DBselect('SELECT device_id,key_ AS k FROM topo_identity_keys WHERE kind='.zbx_dbstr('sysname').' AND key_ LIKE '.zbx_dbstr(addcslashes($prefix, '%_\\').'%'));
 		$rows = [];
 		while ($row = DBfetch($result, false)) {
 			if (str_starts_with($row['k'], $prefix)) {
@@ -4073,11 +4071,11 @@ class CTopologyPrototype {
 		}
 		foreach ($rows as $row) {
 			$new = substr('sysname:'.$to.':'.substr($row['k'], strlen($prefix)), 0, 300);
-			if (DBfetch(DBselect('SELECT device_id FROM topo_identity_keys WHERE device_id='.zbx_dbstr($row['device_id']).' AND '.$col.'='.zbx_dbstr($new), 1), false)) {
-				DBexecute('DELETE FROM topo_identity_keys WHERE device_id='.zbx_dbstr($row['device_id']).' AND '.$col.'='.zbx_dbstr($row['k']));
+			if (DBfetch(DBselect('SELECT device_id FROM topo_identity_keys WHERE device_id='.zbx_dbstr($row['device_id']).' AND key_='.zbx_dbstr($new), 1), false)) {
+				DBexecute('DELETE FROM topo_identity_keys WHERE device_id='.zbx_dbstr($row['device_id']).' AND key_='.zbx_dbstr($row['k']));
 			}
 			else {
-				DBexecute('UPDATE topo_identity_keys SET '.$col.'='.zbx_dbstr($new).' WHERE device_id='.zbx_dbstr($row['device_id']).' AND '.$col.'='.zbx_dbstr($row['k']));
+				DBexecute('UPDATE topo_identity_keys SET key_='.zbx_dbstr($new).' WHERE device_id='.zbx_dbstr($row['device_id']).' AND key_='.zbx_dbstr($row['k']));
 			}
 		}
 	}
@@ -4165,28 +4163,20 @@ class CTopologyPrototype {
 		DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($attrs)).',updated_at='.time().' WHERE id='.zbx_dbstr($device_id));
 
 		// the keys (§6.7.0): the chassis the host reports is the Device's chassis key now; the old chassis keys stay, marked replaced
-		$col = self::keyColumn();
 		$host = DBfetch(DBselect('SELECT host_ref FROM topo_nodes WHERE id='.zbx_dbstr($row['represented_by_node_id']).' AND type='.zbx_dbstr('host')), false);
 		$new_key = self::chassisKeyOf((string) $entry['value'], $host ? (string) $host['host_ref'] : null);
-		DBexecute('UPDATE topo_identity_keys SET replaced=1 WHERE device_id='.zbx_dbstr($device_id).' AND kind='.zbx_dbstr('chassis').' AND '.$col.'<>'.zbx_dbstr($new_key));
-		if (DBfetch(DBselect('SELECT device_id FROM topo_identity_keys WHERE device_id='.zbx_dbstr($device_id).' AND '.$col.'='.zbx_dbstr($new_key), 1), false)) {
-			DBexecute('UPDATE topo_identity_keys SET replaced=0 WHERE device_id='.zbx_dbstr($device_id).' AND '.$col.'='.zbx_dbstr($new_key));
+		DBexecute('UPDATE topo_identity_keys SET replaced=1 WHERE device_id='.zbx_dbstr($device_id).' AND kind='.zbx_dbstr('chassis').' AND key_<>'.zbx_dbstr($new_key));
+		if (DBfetch(DBselect('SELECT device_id FROM topo_identity_keys WHERE device_id='.zbx_dbstr($device_id).' AND key_='.zbx_dbstr($new_key), 1), false)) {
+			DBexecute('UPDATE topo_identity_keys SET replaced=0 WHERE device_id='.zbx_dbstr($device_id).' AND key_='.zbx_dbstr($new_key));
 		}
 		else {
-			DBexecute('INSERT INTO topo_identity_keys (device_id,'.$col.',kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.zbx_dbstr($new_key).','.
+			DBexecute('INSERT INTO topo_identity_keys (device_id,key_,kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.zbx_dbstr($new_key).','.
 				zbx_dbstr('chassis').','.time().',0)');
 		}
 		// §6.7.8: the decision as a record: key_a = the Device before (its natural key), key_b = the new chassis key
 		if ($natural_before !== null && $natural_before !== $new_key) {
 			self::writeDecision(CTopologyDecisionRules::KIND_ACCEPT_CHASSIS, $natural_before, $new_key);
 		}
-	}
-
-	// ---- identity keys (topology-1-model.md §6.7.0) ----
-	public static function keyColumn(): string {
-		global $DB;
-
-		return $DB['TYPE'] === ZBX_DB_POSTGRESQL ? '"key"' : '`key`';
 	}
 
 	/** The chassis value of a chassis key string: `chassis:mac:<mac>` or `chassis:<type>:<segment>:<value>`; null for another kind of key. */
@@ -4222,25 +4212,24 @@ class CTopologyPrototype {
 	 * ($chosen) does not (§6.7.5). R's own rows go with the Device (ON DELETE CASCADE).
 	 */
 	private static function mergeIdentityKeys(string $keep_id, string $remove_id, array $replaced, string $chosen): void {
-		$col = self::keyColumn();
 		$have = [];
-		$result = DBselect('SELECT '.$col.' AS k FROM topo_identity_keys WHERE device_id='.zbx_dbstr($keep_id));
+		$result = DBselect('SELECT key_ AS k FROM topo_identity_keys WHERE device_id='.zbx_dbstr($keep_id));
 		while ($row = DBfetch($result, false)) {
 			$have[$row['k']] = true;
 		}
-		$result = DBselect('SELECT '.$col.' AS k,kind,first_seen,replaced FROM topo_identity_keys WHERE device_id='.zbx_dbstr($remove_id));
+		$result = DBselect('SELECT key_ AS k,kind,first_seen,replaced FROM topo_identity_keys WHERE device_id='.zbx_dbstr($remove_id));
 		while ($row = DBfetch($result, false)) {
 			if (!isset($have[$row['k']])) {
-				DBexecute('INSERT INTO topo_identity_keys (device_id,'.$col.',kind,first_seen,replaced) VALUES ('.zbx_dbstr($keep_id).','.
+				DBexecute('INSERT INTO topo_identity_keys (device_id,key_,kind,first_seen,replaced) VALUES ('.zbx_dbstr($keep_id).','.
 					zbx_dbstr($row['k']).','.zbx_dbstr($row['kind']).','.(int) $row['first_seen'].','.(int) $row['replaced'].')');
 			}
 		}
-		$result = DBselect('SELECT '.$col.' AS k,replaced FROM topo_identity_keys WHERE device_id='.zbx_dbstr($keep_id).' AND kind='.zbx_dbstr('chassis'));
+		$result = DBselect('SELECT key_ AS k,replaced FROM topo_identity_keys WHERE device_id='.zbx_dbstr($keep_id).' AND kind='.zbx_dbstr('chassis'));
 		while ($row = DBfetch($result, false)) {
 			$value = self::chassisOfKey($row['k']);
 			$want = $value !== null && $value !== $chosen && in_array($value, $replaced, true) ? 1 : 0;
 			if ((int) $row['replaced'] !== $want) {
-				DBexecute('UPDATE topo_identity_keys SET replaced='.$want.' WHERE device_id='.zbx_dbstr($keep_id).' AND '.$col.'='.zbx_dbstr($row['k']));
+				DBexecute('UPDATE topo_identity_keys SET replaced='.$want.' WHERE device_id='.zbx_dbstr($keep_id).' AND key_='.zbx_dbstr($row['k']));
 			}
 		}
 	}
@@ -4444,7 +4433,7 @@ class CTopologyPrototype {
 	/** The hardware ID is an identity key (§9.7): another Device that holds the key refuses it. */
 	private static function assertHardwareIdFree(string $mac, ?string $device_id): void {
 		$result = DBselect('SELECT k.device_id FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id'.
-			' WHERE k.'.self::keyColumn().'='.zbx_dbstr('chassis:mac:'.$mac).' AND k.replaced=0'.
+			' WHERE k.key_='.zbx_dbstr('chassis:mac:'.$mac).' AND k.replaced=0'.
 			($device_id !== null ? ' AND k.device_id<>'.zbx_dbstr($device_id) : '').' ORDER BY k.device_id', 1);
 		if ($other = DBfetch($result, false)) {
 			throw new Exception(self::deviceLabel((string) $other['device_id']).' has this hardware ID (Device '.$other['device_id'].').');
@@ -4545,11 +4534,11 @@ class CTopologyPrototype {
 			DBexecute('INSERT INTO topo_nodes (type,attrs,created_at,updated_at) VALUES ('.zbx_dbstr('device').','.zbx_dbstr(json_encode($attrs)).','.time().','.time().')');
 			$device_id = (string) DBfetch(DBselect('SELECT MAX(id) AS id FROM topo_nodes WHERE type='.zbx_dbstr('device')), false)['id'];
 			if ($mac !== '') {
-				DBexecute('INSERT INTO topo_identity_keys (device_id,'.self::keyColumn().',kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
+				DBexecute('INSERT INTO topo_identity_keys (device_id,key_,kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
 					zbx_dbstr('chassis:mac:'.$mac).','.zbx_dbstr('chassis').','.time().',0)');
 			}
 			// 2.126 (§9.7): the key of a manual Device for the records, no scope; no data reports it, so no claim finds the Device by it; it stays when a hardware ID is added later
-			DBexecute('INSERT INTO topo_identity_keys (device_id,'.self::keyColumn().',kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
+			DBexecute('INSERT INTO topo_identity_keys (device_id,key_,kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
 				zbx_dbstr('manual:'.generateUuidV4()).','.zbx_dbstr('manual').','.time().',0)');
 			$created = [];
 			foreach ($ports as [$port_name, $description]) {
@@ -4611,10 +4600,10 @@ class CTopologyPrototype {
 		try {
 			if ($new_mac !== $old_mac) {
 				if ($old_mac !== '') {
-					DBexecute('DELETE FROM topo_identity_keys WHERE device_id='.zbx_dbstr($device_id).' AND '.self::keyColumn().'='.zbx_dbstr('chassis:mac:'.$old_mac));
+					DBexecute('DELETE FROM topo_identity_keys WHERE device_id='.zbx_dbstr($device_id).' AND key_='.zbx_dbstr('chassis:mac:'.$old_mac));
 				}
 				if ($new_mac !== '') {
-					DBexecute('INSERT INTO topo_identity_keys (device_id,'.self::keyColumn().',kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
+					DBexecute('INSERT INTO topo_identity_keys (device_id,key_,kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
 						zbx_dbstr('chassis:mac:'.$new_mac).','.zbx_dbstr('chassis').','.time().',0)');
 				}
 			}

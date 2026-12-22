@@ -150,7 +150,7 @@ def section_proxy_rights():
         if item and port:
             sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, 'lab166:%s', %s, 'lab166:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item[0][0]), item[0][0], dev, port[0][0], dev, dev, int(time.time())))
     for key, kind in (('ip:proxy:%s:10.166.0.1' % p1, 'ip'), ('ip:proxy:%s:10.166.0.2' % p2, 'ip'), ('ip:pg:%s:10.166.0.3' % pg, 'ip'), ('ip:server:10.166.0.4', 'ip')):
-        sqlx("insert into topo_identity_keys (device_id, `key`, kind, first_seen, replaced) values (%s, '%s', '%s', 1, 0)" % (d3, key, kind))
+        sqlx("insert into topo_identity_keys (device_id, key_, kind, first_seen, replaced) values (%s, '%s', '%s', 1, 0)" % (d3, key, kind))
     for who, user, sees_p1, sees_pg in (('reads p1 and the group', reads, True, True), ('reads no proxy', none, False, False)):
         got = {d['deviceid']: d for d in api.call('topologydevice.get', {'deviceids': [d1, d2, d3], 'selectIdentityKeys': 'extend'}, token=user['token'])}
         check(set(got) == {d1, d2, d3}, '%s: the three Devices are seen (the host of A reports them)' % who, sorted(got))
@@ -208,7 +208,7 @@ def section_decision_keys():
     dup1 = add_device({'sysname': 'lab167-dup', 'scope_ports': [int(pa[0][0]), int(pa[1][0])], 'last_seen': now})      # the same name key at two Ports of A's switch: its two port keys
     manual = add_device({'sysname': 'lab167-manual', 'source': 'manual', 'device_class': 'other', 'created_by': 1, 'last_seen': now})
     muuid = 'manual:lab167-0000-4000-8000-000000000001'
-    sqlx("insert into topo_identity_keys (device_id, `key`, kind, first_seen, replaced) values (%s, '%s', 'manual', 1, 0)" % (manual, muuid))
+    sqlx("insert into topo_identity_keys (device_id, key_, kind, first_seen, replaced) values (%s, '%s', 'manual', 1, 0)" % (manual, muuid))
     for dev, host in ((x1, hosts[A[0]]), (x2, hosts[A[0]]), (x3, hosts[A[0]]), (x4, hosts[A[0]]), (xc, hosts[A[0]]), (manual, hosts[A[0]]), (dup1, hosts[A[0]]), (xb, hosts[B[0]])):
         observe(dev, host, {'rem_sysname': 'lab167', 'source': 'lldp'})
     nk = {d['deviceid']: d['natural_key'] for d in api.call('topologydevice.get', {'deviceids': [x1, x2, x3, x4, xb, xc, dup1], 'output': ['deviceid', 'natural_key']})}
@@ -597,7 +597,7 @@ def section_others():
     # the contradicted flag: the shadowing observations of the manual links that the user sees contradicted (the fixture of section 4 is made again, small)
     # decisions: records that find Devices of one tenant, and one that finds none
     def chassis_key(dev):
-        rows = sql("select `key` from topo_identity_keys where device_id = %s and `key` like 'chassis:mac:%%' limit 1" % dev)
+        rows = sql("select key_ from topo_identity_keys where device_id = %s and key_ like 'chassis:mac:%%' limit 1" % dev)
         return rows[0][0]
     ka, kb = chassis_key(s_a), chassis_key(s_b)
     for kind, key_a, key_b in (('merge', ka, ka), ('merge', kb, kb), ('not_same', 'chassis:mac:00:00:00:00:16:66', 'chassis:mac:00:00:00:00:16:67')):

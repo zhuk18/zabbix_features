@@ -82,7 +82,7 @@ def move(proxyid):
 
 
 def summary_keys():
-    return {r[0] for r in sql("select `key` from topo_identity_keys where `key` like 'cdp:%'")}
+    return {r[0] for r in sql("select key_ from topo_identity_keys where key_ like 'cdp:%'")}
 
 
 def link_set():
@@ -123,7 +123,7 @@ try:
     check(len(before) >= 3 * 4, '%d snapshots of the three hosts (device, ports, lldp, cdp: release 1 has no Learned MACs and LAG rules)' % len(before))
     base_run = runner.run_ingest(SETTINGS)
     links_before = link_set()
-    keyed_before = {r[0] for r in sql("select device_id from topo_identity_keys where `key` like '%:server:%'")}      # keys of the segment `server` (cdp:<segment>:..., chassis:local:<segment>:..., ip:<segment>:...)
+    keyed_before = {r[0] for r in sql("select device_id from topo_identity_keys where key_ like '%:server:%'")}      # keys of the segment `server` (cdp:<segment>:..., chassis:local:<segment>:..., ip:<segment>:...)
     keys_before = summary_keys()
     print('=== part 3: the three hosts are monitored by the proxy ===')
     t_move = int(time.time())
@@ -144,7 +144,7 @@ try:
     moved_keys = [k for k in keys_after if k.startswith('cdp:proxy:%s:' % proxyid)]
     check(len(moved_keys) > 0, 'Devices keyed by the segment of the proxy exist (%d keys cdp:proxy:%s:...)' % (len(moved_keys), proxyid), sorted(keys_after)[:5])
     print('  run after the move: %s' % {k: run['summary'].get(k) for k in ('devices_created', 'devices_updated', 'ports_created', 'links_created', 'reporters_processed')})
-    keyed = {r[0] for r in sql("select device_id from topo_identity_keys where `key` like '%%:proxy:%s:%%'" % proxyid)}
+    keyed = {r[0] for r in sql("select device_id from topo_identity_keys where key_ like '%%:proxy:%s:%%'" % proxyid)}
     gone, new = links_before - links_after, links_after - links_before
     check(all(any(d in keyed_before for d in link.split('-')) for link in gone),
           'the %d links that are gone are links of a neighbor that is identified by a key of the segment "server" (a CDP device id or a non-MAC chassis id) (the result of direct monitoring otherwise: %d of %d links are the same)' % (len(gone), len(links_before & links_after), len(links_before)))

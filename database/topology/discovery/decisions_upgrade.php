@@ -27,7 +27,7 @@ require_once __DIR__.'/../topology_json.inc.php';
  * @return array  ['written' => [kind => n], 'skipped_no_natural_key' => [Device id, ...], 'cannot_separate' => [['device_id' =>, 'natural_key' =>, 'replaced_chassis' => []], ...]]
  */
 function decisions_upgrade(PDO $pdo): array {
-	$q_key = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
+	$q_key = 'key_';
 	$now = time();
 	$out = ['written' => ['not_same' => 0, 'associate' => 0, 'merge' => 0], 'manual_keys_added' => 0, 'skipped_no_natural_key' => [], 'cannot_separate' => []];
 

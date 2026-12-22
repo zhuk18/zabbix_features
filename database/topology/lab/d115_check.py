@@ -58,7 +58,7 @@ class Stand:
         self.hosts.remove(hostid)
 
     def key(self, deviceid):
-        return rows(self.conn, "SELECT `key` FROM topo_identity_keys WHERE device_id = %s AND kind = 'manual'", (deviceid,))[0][0]
+        return rows(self.conn, "SELECT key_ FROM topo_identity_keys WHERE device_id = %s AND kind = 'manual'", (deviceid,))[0][0]
 
     def records(self, deviceid):
         return rows(self.conn, "SELECT created_by, created_at FROM topo_decision WHERE kind = 'no_host' AND key_a = %s", (self.key(deviceid),))
@@ -68,7 +68,7 @@ class Stand:
 
     def close(self):
         for d in self.devices:
-            keys = rows(self.conn, 'SELECT `key` FROM topo_identity_keys WHERE device_id = %s', (d,))
+            keys = rows(self.conn, 'SELECT key_ FROM topo_identity_keys WHERE device_id = %s', (d,))
             for k, in keys:
                 rows(self.conn, "DELETE FROM topo_decision WHERE kind IN ('no_host', 'associate') AND key_a = %s", (k,))
         if self.hosts:

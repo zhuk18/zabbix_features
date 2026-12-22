@@ -54,7 +54,7 @@ def test_same_address(tmp_path):
     def device(attrs, mac=None):
         nodeid = f.node('device', dict({'last_seen': now, 'vendor': 'unknown'}, **attrs))
         if mac:
-            f.sql("INSERT INTO topo_identity_keys (device_id, `key`, kind, replaced) VALUES (%s, %s, 'chassis', 0)", (nodeid, 'chassis:mac:' + mac))
+            f.sql("INSERT INTO topo_identity_keys (device_id, key_, kind, replaced) VALUES (%s, %s, 'chassis', 0)", (nodeid, 'chassis:mac:' + mac))
         return nodeid
 
     def seen_at(nodeid, address):

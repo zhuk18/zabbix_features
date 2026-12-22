@@ -124,16 +124,16 @@ def separation():
     decisionid, key_a, key_b = row
     before = view()
     n_before = len(before['devices'])
-    cur.execute("SELECT device_id FROM topo_identity_keys WHERE `key` = %s", (key_b,))
+    cur.execute("SELECT device_id FROM topo_identity_keys WHERE key_ = %s", (key_b,))
     held_before = [r[0] for r in cur.fetchall()]
     cur.execute('DELETE FROM topo_decision WHERE decisionid = %s', (decisionid,))
     conn.commit()
     print('merge record %d (%s = %s) deleted; the key %s was held by Devices %s' % (decisionid, key_a, key_b, key_b, held_before))
     runner.run_ingest(SETTINGS)
     after = view()
-    cur.execute("SELECT device_id FROM topo_identity_keys WHERE `key` = %s AND replaced = 0", (key_b,))
+    cur.execute("SELECT device_id FROM topo_identity_keys WHERE key_ = %s AND replaced = 0", (key_b,))
     holders = [r[0] for r in cur.fetchall()]
-    cur.execute("SELECT device_id FROM topo_identity_keys WHERE `key` = %s", (key_a,))
+    cur.execute("SELECT device_id FROM topo_identity_keys WHERE key_ = %s", (key_a,))
     kept = [r[0] for r in cur.fetchall()]
     ok = True
     def check(cond, text):

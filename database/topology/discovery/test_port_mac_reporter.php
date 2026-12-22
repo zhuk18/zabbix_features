@@ -147,11 +147,11 @@ function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): 
 	$id = (int) $pdo->lastInsertId();
 	// the identity keys of a Device made earlier in segment `server` (topology-1-model.md section 6.7.0)
 	if ($chassis !== null && $chassis !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
 			->execute([$id, preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'chassis:mac:'.strtolower($chassis) : 'chassis:local:server:'.$chassis]);
 	}
 	if ($ip !== null && $ip !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
 	}
 	return $id;
 }
@@ -221,12 +221,12 @@ function five_runs(PDO $pdo, string $dsn, string $user, string $password, string
 	$r = run_ingest($dsn, $user, $password);
 	check(in_array($r['code'], [0, 3], true), "{$label}: run 1 ok");
 	$fp = fingerprint($pdo);
-	$tables = md5(json_encode([$pdo->query('SELECT device_id, `key`, kind, first_seen, replaced FROM topo_identity_keys ORDER BY device_id, `key`')->fetchAll(PDO::FETCH_ASSOC)]));
+	$tables = md5(json_encode([$pdo->query('SELECT device_id, key_, kind, first_seen, replaced FROM topo_identity_keys ORDER BY device_id, key_')->fetchAll(PDO::FETCH_ASSOC)]));
 	for ($i = 2; $i <= 5; $i++) {
 		run_ingest($dsn, $user, $password);
 	}
 	check(fingerprint($pdo) === $fp, "{$label}: five runs give the same topo_nodes, topo_edges and topo_observations (P1)");
-	check(md5(json_encode([$pdo->query('SELECT device_id, `key`, kind, first_seen, replaced FROM topo_identity_keys ORDER BY device_id, `key`')->fetchAll(PDO::FETCH_ASSOC)])) === $tables, "{$label}: and the same topo_identity_keys (P1)");
+	check(md5(json_encode([$pdo->query('SELECT device_id, key_, kind, first_seen, replaced FROM topo_identity_keys ORDER BY device_id, key_')->fetchAll(PDO::FETCH_ASSOC)])) === $tables, "{$label}: and the same topo_identity_keys (P1)");
 	return $r['summary'];
 }
 
@@ -270,7 +270,7 @@ function links(PDO $pdo): int {
 }
 
 function chassis_keys(PDO $pdo, string $mac): int {
-	return (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_identity_keys WHERE `key` = ?', ['chassis:mac:'.$mac]);
+	return (int) scalar($pdo, 'SELECT COUNT(*) FROM topo_identity_keys WHERE key_ = ?', ['chassis:mac:'.$mac]);
 }
 
 function stand(PDO $pdo, array $M, array $extra_9d = [], array $extra_7a = []): void {

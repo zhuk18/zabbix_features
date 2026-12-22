@@ -60,7 +60,7 @@ function normalization_upgrade(PDO $pdo): array {
 	}
 
 	try {
-		$q_key = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
+		$q_key = 'key_';
 		$out['from'] = TopologyRunRow::normVersion($pdo);
 		if ($out['from'] === CTopologyDecisionRules::NORM_VERSION) {
 			$out['ok'] = true;

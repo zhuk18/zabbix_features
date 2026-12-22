@@ -54,7 +54,7 @@ class Fixture:
         columns = {k: v for k, v in more.items() if k == 'represented_by_node_id'}
         nodeid = self.node('device', dict({'sysname': sysname, 'mgmt_ip': '10.215.0.%d' % octet, 'last_seen': self.now}, **more.get('attrs', {})), **columns)
         for key, replaced in keys:
-            self.sql("INSERT INTO topo_identity_keys (device_id, `key`, kind, replaced) VALUES (%s, %s, 'chassis', %s)", (nodeid, key, replaced))
+            self.sql("INSERT INTO topo_identity_keys (device_id, key_, kind, replaced) VALUES (%s, %s, 'chassis', %s)", (nodeid, key, replaced))
         cap = more.get('cap', 'bridge')
         rowid, itemid = self.spare.pop()
         self.observations.append(self.sql("INSERT INTO topo_observations (itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"

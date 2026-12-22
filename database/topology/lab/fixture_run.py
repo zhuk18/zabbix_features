@@ -115,7 +115,7 @@ def device_id_of(conn, key):
     """The Device with an identity key (`chassis:mac:..`, `ip:..`, a host Device: `host:<name>`)."""
     if key.startswith('host:'):
         return one(conn, 'SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON d.represented_by_node_id = h.id JOIN hosts z ON z.hostid = h.host_ref WHERE z.host = %s', (key[5:],))
-    return one(conn, 'SELECT device_id FROM topo_identity_keys WHERE `key` = %s ORDER BY replaced LIMIT 1', (key,))
+    return one(conn, 'SELECT device_id FROM topo_identity_keys WHERE key_ = %s ORDER BY replaced LIMIT 1', (key,))
 
 
 def port_id_of(conn, device_key, name):

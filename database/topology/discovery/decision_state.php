@@ -18,7 +18,7 @@ function state_view(PDO $pdo): array {
 		$nodes[(int) $row['id']] = $row + ['a' => json_decode($row['attrs'], true) ?: []];
 	}
 	$keys = [];
-	foreach ($pdo->query('SELECT device_id, `key` AS k, replaced FROM topo_identity_keys')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+	foreach ($pdo->query('SELECT device_id, key_ AS k, replaced FROM topo_identity_keys')->fetchAll(PDO::FETCH_ASSOC) as $row) {
 		$keys[(int) $row['device_id']][$row['k']] = (int) $row['replaced'];
 	}
 	$natural = [];

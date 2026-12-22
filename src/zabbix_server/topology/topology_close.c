@@ -973,7 +973,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 
 	/* 2.48: a pair is marked only when at least one of the two Devices has no MAC chassis */
 	zbx_dbconn_select_uint64(run->db, "select distinct device_id from topo_identity_keys where kind='chassis'"
-			" and replaced=0 and `key` like 'chassis:mac:%'", &mac_chassis);
+			" and replaced=0 and key_ like 'chassis:mac:%'", &mac_chassis);
 	zbx_vector_uint64_sort(&mac_chassis, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
 	for (int i = 0; i < by_address.order.values_num; i++)

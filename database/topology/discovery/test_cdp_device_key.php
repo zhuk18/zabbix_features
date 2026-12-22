@@ -150,7 +150,7 @@ function others(PDO $pdo): array {
 }
 
 function keys_of(PDO $pdo, int $id, string $kind): array {
-	$stmt = $pdo->prepare('SELECT `key` FROM topo_identity_keys WHERE device_id = ? AND kind = ? ORDER BY `key`');
+	$stmt = $pdo->prepare('SELECT key_ FROM topo_identity_keys WHERE device_id = ? AND kind = ? ORDER BY key_');
 	$stmt->execute([$id, $kind]);
 	return $stmt->fetchAll(PDO::FETCH_COLUMN);
 }
@@ -246,14 +246,14 @@ $pdo->exec('INSERT INTO proxy (proxyid) VALUES (5)');
 $pdo->exec('ALTER TABLE hosts ADD COLUMN monitored_by INT NOT NULL DEFAULT 0, ADD COLUMN proxyid BIGINT UNSIGNED NULL, ADD COLUMN proxy_groupid BIGINT UNSIGNED NULL');
 $pdo->exec('UPDATE hosts SET monitored_by = 1, proxyid = 5 WHERE hostid = 102');
 run3($dsn, $user, $password);
-$all = $pdo->query("SELECT `key` FROM topo_identity_keys WHERE kind = 'cdp' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+$all = $pdo->query("SELECT key_ FROM topo_identity_keys WHERE kind = 'cdp' ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN);
 check($all === ['cdp:proxy:5:core-sw1', 'cdp:server:core-sw1'] && count(others($pdo)) === 2, 'two Devices, keys cdp:server:core-sw1 and cdp:proxy:5:core-sw1');
 
 echo "\n=== a key held by several Devices (old data): the claim is ambiguous ===\n";
 reporters($pdo, [101 => ['10.0.0.1', $C1, [], [nrow(1, 'cdp', ['rem_sysname' => 'Core-SW1'])]]]);
 foreach ([1, 2] as $n) {
 	$id = device($pdo, null, null, 'Core-SW1');
-	$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, 'cdp:server:core-sw1', 'cdp', 1, 0)")->execute([$id]);
+	$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, 'cdp:server:core-sw1', 'cdp', 1, 0)")->execute([$id]);
 }
 $r = run_ingest($dsn, $user, $password);
 check(scalar($pdo, "SELECT outcome FROM topo_observations LIMIT 1") === 'ambiguous' && links($pdo) === 0 && $r['summary']['devices_created'] === 1, 'ambiguous: no Device is made for the claim, no link (only the reporter\'s Device is new)');

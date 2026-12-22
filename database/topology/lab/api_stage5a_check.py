@@ -53,7 +53,7 @@ def cleanup():
         api.try_call('hostgroup.delete', [g['groupid']])
     for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('role.delete', [r['roleid']])
-    own_keys = [r[0] for r in sql("select k.`key` from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab048%' and k.`key` like 'manual:%'")]
+    own_keys = [r[0] for r in sql("select k.key_ from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab048%' and k.key_ like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab048%'")]
     if ids:
         sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (select id from topo_nodes where device_id in (%s))' % (','.join(ids), ','.join(ids)))
@@ -127,7 +127,7 @@ try:
         return int(sql("select count(*) from topo_decision where kind = 'no_host' and key_a = '%s'" % key)[0][0])
 
     dev = new_device(PREFIX + '-d')                  # a manual Device: key `manual:...`, no host, no record
-    keys = [r[0] for r in sql("select `key` from topo_identity_keys where device_id = %s and replaced = 0" % dev)]
+    keys = [r[0] for r in sql("select key_ from topo_identity_keys where device_id = %s and replaced = 0" % dev)]
     check(bool(keys), 'the Device has an identity key (a record needs one)', keys)
     keyless = new_device(PREFIX + '-keyless')
     sqlx('delete from topo_identity_keys where device_id = %s' % keyless)

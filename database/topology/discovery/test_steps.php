@@ -68,7 +68,7 @@ function new_run(PDO $pdo): IngestRun {
 		$pdo->exec("TRUNCATE {$table}");
 	}
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
-	$run = new IngestRun($pdo, NOW, '`key`');
+	$run = new IngestRun($pdo, NOW, 'key_');
 	$run->insert_node = $pdo->prepare('INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES (?, ?, ?, ?)');
 	$run->insert_port_node = $pdo->prepare('INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
 	$run->update_node = $pdo->prepare('UPDATE topo_nodes SET attrs = ?, updated_at = ? WHERE id = ?');
@@ -91,7 +91,7 @@ function make_device(PDO $pdo, array $attrs, ?string $key = null): int {
 	$pdo->prepare("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', ?, ?, ?)")->execute([json_encode($attrs), NOW, NOW]);
 	$id = (int) $pdo->lastInsertId();
 	if ($key !== null) {
-		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, ?, ?, 0)')->execute([$id, $key, 'chassis', NOW]);
+		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, ?, ?, 0)')->execute([$id, $key, 'chassis', NOW]);
 	}
 	($GLOBALS['current_run'] ?? null)?->data->invalidate();      // task 154: written by SQL, the run's structure reads the table again
 

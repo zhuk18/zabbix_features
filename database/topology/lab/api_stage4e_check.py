@@ -63,7 +63,7 @@ def cleanup():
         api.try_call('hostgroup.delete', [g['groupid']])
     for r in api.call('role.get', {'output': ['roleid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('role.delete', [r['roleid']])
-    own_keys = [r[0] for r in sql("select k.`key` from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab232%' and k.`key` like 'manual:%'")]
+    own_keys = [r[0] for r in sql("select k.key_ from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab232%' and k.key_ like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab232%'")]
     if ids:
         sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (select id from topo_nodes where device_id in (%s))' % (','.join(ids), ','.join(ids)))
@@ -204,7 +204,7 @@ try:
     call(U['a'], 'topologyport.update', [{'portid': p1, 'binding': None}])
 
     print('=== topologydevice.allowhost ===')
-    keys = [r[0] for r in sql("select `key` from topo_identity_keys where device_id = %s" % dev)]
+    keys = [r[0] for r in sql("select key_ from topo_identity_keys where device_id = %s" % dev)]
     check(bool(keys), 'the Device has an identity key (a record needs one)', keys)
     sqlx("insert into topo_decision (kind, key_a, created_at, created_by) values ('no_host', '%s', unix_timestamp(), %s)" % (keys[0], U['a']['userid']))
     for who, user in (('a User', U['u']), ('an Admin without manage_topology', U['ao'])):

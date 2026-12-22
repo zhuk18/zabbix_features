@@ -839,8 +839,8 @@ static int	device_keys(zbx_topology_run_t *run, zbx_uint64_t device_id, const ch
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select `key` from topo_identity_keys where device_id="
-			ZBX_FS_UI64 "%s order by `key`", device_id, extra)))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select key_ from topo_identity_keys where device_id="
+			ZBX_FS_UI64 "%s order by key_", device_id, extra)))
 		return FAIL;
 
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -857,7 +857,7 @@ static int	set_key_replaced(zbx_topology_run_t *run, zbx_uint64_t device_id, con
 	int	ret;
 
 	ret = zbx_dbconn_execute(run->db, "update topo_identity_keys set replaced=%d where device_id=" ZBX_FS_UI64
-			" and `key`='%s'", replaced, device_id, esc);
+			" and key_='%s'", replaced, device_id, esc);
 	zbx_topology_store_forget_keys(run);
 	zbx_free(esc);
 
@@ -870,7 +870,7 @@ static int	delete_key(zbx_topology_run_t *run, zbx_uint64_t device_id, const cha
 	int	ret;
 
 	ret = zbx_dbconn_execute(run->db, "delete from topo_identity_keys where device_id=" ZBX_FS_UI64
-			" and `key`='%s'", device_id, esc);
+			" and key_='%s'", device_id, esc);
 	zbx_topology_store_forget_keys(run);
 	zbx_free(esc);
 

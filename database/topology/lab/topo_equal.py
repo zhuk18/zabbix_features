@@ -50,7 +50,7 @@ def _order_key(signature):
 
 def fingerprint(conn):
     cur = conn.cursor()
-    cur.execute('SELECT device_id, `key`, kind, replaced FROM topo_identity_keys')
+    cur.execute('SELECT device_id, key_, kind, replaced FROM topo_identity_keys')
     keys = {}
     for d, k, kind, rep in cur.fetchall():
         keys.setdefault(d, []).append((k, int(rep)))

@@ -258,18 +258,18 @@ function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): 
 	$id = (int) $pdo->lastInsertId();
 	// the identity keys of a Device made earlier in segment `server` (topology-1-model.md section 6.7.0)
 	if ($chassis !== null && $chassis !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
 			->execute([$id, preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'chassis:mac:'.strtolower($chassis) : 'chassis:local:server:'.$chassis]);
 	}
 	if ($ip !== null && $ip !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
 	}
 	return $id;
 }
 
 /** The identity keys of a Device: key => replaced (0/1). */
 function keys_of(PDO $pdo, int $id): array {
-	$stmt = $pdo->prepare('SELECT `key`, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY `key`');
+	$stmt = $pdo->prepare('SELECT key_, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY key_');
 	$stmt->execute([$id]);
 	return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
 }
@@ -623,7 +623,7 @@ function list_of(PDO $pdo, array $ids): array {
 }
 /** Every row of topo_identity_keys, for "the key rows are the same" comparisons. */
 function all_keys(PDO $pdo): array {
-	return $pdo->query('SELECT device_id, `key`, kind, first_seen, replaced FROM topo_identity_keys ORDER BY device_id, `key`')->fetchAll(PDO::FETCH_ASSOC);
+	return $pdo->query('SELECT device_id, key_, kind, first_seen, replaced FROM topo_identity_keys ORDER BY device_id, key_')->fetchAll(PDO::FETCH_ASSOC);
 }
 reset_all($pdo);
 setup_r($pdo, $R);
@@ -969,10 +969,10 @@ reset_all($pdo);
 $k1 = device($pdo, null, null, 'Core-A');
 $k2 = device($pdo, null, null, 'Core-B');
 foreach ([[$k1, 'cdp:server:core-a'], [$k2, 'cdp:server:core-b']] as [$id, $key]) {
-	$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'cdp', 1, 0)")->execute([$id, $key]);
+	$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'cdp', 1, 0)")->execute([$id, $key]);
 }
 CTopologyPrototype::mergeDevices((string) $k1, (string) $k2, 'Admin');
-check(!exists($pdo, $k2) && $pdo->query('SELECT `key` FROM topo_identity_keys WHERE device_id = '.(int) $k1." AND kind = 'cdp' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN) === ['cdp:server:core-a', 'cdp:server:core-b'],
+check(!exists($pdo, $k2) && $pdo->query('SELECT key_ FROM topo_identity_keys WHERE device_id = '.(int) $k1." AND kind = 'cdp' ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN) === ['cdp:server:core-a', 'cdp:server:core-b'],
 	'the kept Device has both device id keys');
 
 echo "\n=== 17: key_shared — a neighbor's chassis key or cdp key on several Devices (model 2.58 section 6.7.5; task 077) ===\n";
@@ -1022,7 +1022,7 @@ run_ingest($dsn, $user, $password);
 $A = device($pdo, null, null, 'Core');
 $B = device($pdo, null, null, 'Core');
 foreach ([$A, $B] as $id) {
-	$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, 'cdp:server:core', 'cdp', 1, 0)")->execute([$id]);
+	$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, 'cdp:server:core', 'cdp', 1, 0)")->execute([$id]);
 }
 snapshot($pdo, 1002, 101, 2, CLOCK + 50, [nbr_row($R, 'Core', null, null, 'Gi0/1', 'cdp')]);
 run_ingest($dsn, $user, $password);

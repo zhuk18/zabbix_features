@@ -156,7 +156,7 @@ function device_of_host(PDO $pdo, int $hostid): ?int {
 }
 
 function keys_of(PDO $pdo, int $device_id): array {
-	$stmt = $pdo->prepare('SELECT `key` FROM topo_identity_keys WHERE device_id = ? ORDER BY `key`');
+	$stmt = $pdo->prepare('SELECT key_ FROM topo_identity_keys WHERE device_id = ? ORDER BY key_');
 	$stmt->execute([$device_id]);
 	return $stmt->fetchAll(PDO::FETCH_COLUMN);
 }
@@ -236,7 +236,7 @@ reset_all($pdo);
 // the Device that CDP-only neighbor reports made earlier: R3 reports the name C13.lab (no chassis, no address of a reporter)
 reporter($pdo, 3, '192.0.2.173', $MAC_B, ['loc_chassis' => $MAC_B, 'loc_chassis_type' => 'macAddress'], [], [cdp_neighbor(2, 'C13.lab', '10.255.0.13')]);
 ingest($dsn, $user, $password);
-$made = (int) scalar($pdo, "SELECT device_id FROM topo_identity_keys WHERE `key` = 'cdp:server:c13'");
+$made = (int) scalar($pdo, "SELECT device_id FROM topo_identity_keys WHERE key_ = 'cdp:server:c13'");
 check($made > 0 && device_of_host($pdo, 3) !== $made, 'set-up: the neighbor made a Device without a host with the key cdp:server:c13');
 // now the reporter R4 with a chassis and the same own CDP device ID
 reporter($pdo, 4, '192.0.2.170', $MAC_A, ['loc_chassis' => $MAC_A, 'loc_chassis_type' => 'macAddress', 'loc_cdp_device_id' => 'C13.lab']);
@@ -251,8 +251,8 @@ check(count($pdo->query("SELECT 1 FROM topo_nodes WHERE type='device' AND id IN 
 ingest($dsn, $user, $password);
 check(count(candidates($pdo, $r4, 'reporter_cdp_key')) === 1, 'the evidence is current: the candidate stays in the next run');
 // the operator merges the other Device into the reporter's: the merge moves the key (CTopologyPrototype::mergeDevices), the candidate is gone
-$pdo->prepare('INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, ?, ?, 0)')->execute([$r4, 'cdp:server:c13', 'cdp', CLOCK]);
-$pdo->prepare('DELETE FROM topo_identity_keys WHERE device_id = ? AND `key` = ?')->execute([$made, 'cdp:server:c13']);
+$pdo->prepare('INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, ?, ?, 0)')->execute([$r4, 'cdp:server:c13', 'cdp', CLOCK]);
+$pdo->prepare('DELETE FROM topo_identity_keys WHERE device_id = ? AND key_ = ?')->execute([$made, 'cdp:server:c13']);
 $pdo->prepare('DELETE FROM topo_nodes WHERE id = ?')->execute([$made]);
 ingest($dsn, $user, $password);
 check(candidates($pdo, $r4, 'reporter_cdp_key') === [], 'after the key moved to the reporter\'s Device (the merge), no candidate');

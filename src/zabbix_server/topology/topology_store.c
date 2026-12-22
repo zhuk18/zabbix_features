@@ -502,7 +502,7 @@ store_pending_t;
 static store_pending_t	store_pending[ZBX_TOPOLOGY_ROWS_NUM];
 static const char	*const store_pending_head[ZBX_TOPOLOGY_ROWS_NUM] = {
 	"insert into topo_nodes (id,type,device_id,host_ref,attrs,created_at,updated_at) values ",
-	"insert into topo_identity_keys (device_id,`key`,kind,first_seen,replaced) values ",
+	"insert into topo_identity_keys (device_id,key_,kind,first_seen,replaced) values ",
 	"insert into topo_edges (id,type,src_id,dst_id,attrs,created_at) values "};
 
 int	zbx_topology_db_flush(void)
@@ -1493,7 +1493,7 @@ static store_keys_t	*store_keys(zbx_topology_run_t *run)
 	if (NULL != cache)
 		return cache;
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select k.device_id,k.`key`,k.kind,k.replaced"
+	if (NULL == (result = zbx_dbconn_select(run->db, "select k.device_id,k.key_,k.kind,k.replaced"
 			" from topo_identity_keys k join topo_nodes d on d.id=k.device_id")))
 		return NULL;
 

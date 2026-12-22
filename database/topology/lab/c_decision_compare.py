@@ -156,7 +156,7 @@ def case_accept_chassis():
     """RMA: the host reports a new chassis (its own LLDP/CDP/loc_chassis rows are changed in the stored snapshot, as the hardware swap would), the Device
     keeps the old one; a run notes the change, the operator accepts it."""
     import hashlib
-    row = q("SELECT k.device_id, k.`key`, h.host_ref FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id"
+    row = q("SELECT k.device_id, k.key_, h.host_ref FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id"
             " WHERE k.kind='chassis' AND k.replaced=0 AND h.type='host' ORDER BY k.device_id LIMIT 1")[0]
     mac = row[1].split('chassis:mac:')[1]
     new_mac = 'de:ad:be:ef:00:01'
@@ -175,7 +175,7 @@ def _edit_snapshots(host, old, new):
 def case_shared_key():
     """Two reporters claim one chassis (the second host's own chassis rows are changed to the first host's): `reporters_share_key`, the candidate on
     their Devices, the key reported as shared; the operator then merges nothing (no action): the state of an unresolved shared key."""
-    rows = q("SELECT k.`key`, h.host_ref FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id"
+    rows = q("SELECT k.key_, h.host_ref FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id"
              " WHERE k.kind='chassis' AND k.replaced=0 AND h.type='host' ORDER BY k.device_id LIMIT 2")
     a, b = rows[0], rows[1]
     n = _edit_snapshots(b[1], b[0].split('chassis:mac:')[1], a[0].split('chassis:mac:')[1])

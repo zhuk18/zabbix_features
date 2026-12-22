@@ -112,12 +112,12 @@ CREATE TABLE IF NOT EXISTS topo_observations (
 -- "accept new chassis"; it finds the Device only when no other key does. Rows go with the Device (ON DELETE CASCADE).
 CREATE TABLE IF NOT EXISTS topo_identity_keys (
 	device_id BIGINT UNSIGNED NOT NULL,
-	`key` VARCHAR(300) NOT NULL,
+	key_ VARCHAR(300) NOT NULL,
 	kind VARCHAR(16) NOT NULL,
 	first_seen INT UNSIGNED NOT NULL DEFAULT 0,
 	replaced TINYINT NOT NULL DEFAULT 0,
-	PRIMARY KEY (device_id, `key`),
-	KEY topo_identity_keys_1 (`key`),
+	PRIMARY KEY (device_id, key_),
+	KEY topo_identity_keys_1 (key_),
 	CONSTRAINT topo_identity_keys_1 FOREIGN KEY (device_id) REFERENCES topo_nodes (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

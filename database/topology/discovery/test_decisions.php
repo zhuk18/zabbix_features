@@ -263,18 +263,18 @@ function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): 
 	$id = (int) $pdo->lastInsertId();
 	// the identity keys of a Device made earlier in segment `server` (topology-1-model.md section 6.7.0)
 	if ($chassis !== null && $chassis !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
 			->execute([$id, preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'chassis:mac:'.strtolower($chassis) : 'chassis:local:server:'.$chassis]);
 	}
 	if ($ip !== null && $ip !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
 	}
 	return $id;
 }
 
 /** The identity keys of a Device: key => replaced (0/1). */
 function keys_of(PDO $pdo, int $id): array {
-	$stmt = $pdo->prepare('SELECT `key`, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY `key`');
+	$stmt = $pdo->prepare('SELECT key_, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY key_');
 	$stmt->execute([$id]);
 	return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
 }
@@ -385,7 +385,7 @@ $view1 = state_view($pdo);
 $stable = static fn (PDO $pdo): string => md5(json_encode([
 	$pdo->query('SELECT id, type, device_id, attrs FROM topo_nodes ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
 	$pdo->query('SELECT id, src_id, dst_id, attrs FROM topo_edges ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
-	$pdo->query('SELECT device_id, `key`, replaced FROM topo_identity_keys ORDER BY device_id, `key`')->fetchAll(PDO::FETCH_ASSOC)]));
+	$pdo->query('SELECT device_id, key_, replaced FROM topo_identity_keys ORDER BY device_id, key_')->fetchAll(PDO::FETCH_ASSOC)]));
 $fp = $stable($pdo);
 $r = run_ingest($dsn, $user, $password);
 check($stable($pdo) === $fp, 'a second run changes nothing (ids and values; the time of the last write is not a value: two claims of one merged Device each refresh its display attributes)');
@@ -403,8 +403,8 @@ $out = $tool('delete-merge', $KEY($BM));
 check(count($out) === 1 && records($pdo, 'merge') === [], 'the tool deletes the merge record', $out);
 $r = run_ingest($dsn, $user, $password);
 $a = device_id($pdo, $AM); $b = device_id($pdo, $BM);
-$keys_a = array_keys($pdo->query('SELECT `key` AS k, 1 FROM topo_identity_keys WHERE device_id='.(int) $a)->fetchAll(PDO::FETCH_KEY_PAIR));
-$keys_b = array_keys($pdo->query('SELECT `key` AS k, 1 FROM topo_identity_keys WHERE device_id='.(int) $b)->fetchAll(PDO::FETCH_KEY_PAIR));
+$keys_a = array_keys($pdo->query('SELECT key_ AS k, 1 FROM topo_identity_keys WHERE device_id='.(int) $a)->fetchAll(PDO::FETCH_KEY_PAIR));
+$keys_b = array_keys($pdo->query('SELECT key_ AS k, 1 FROM topo_identity_keys WHERE device_id='.(int) $b)->fetchAll(PDO::FETCH_KEY_PAIR));
 check($a !== null && $b !== null && $a !== $b, 'two Devices again', [$a, $b]);
 check($keys_a === [$KEY($AM)] && $keys_b === [$KEY($BM)], 'each Device has its own key', [$keys_a, $keys_b]);
 $links = state_view($pdo)['links'];
@@ -530,7 +530,7 @@ foreach ([['kept mac, removed local', true], ['kept local, removed mac', false]]
 	$pdo->exec('DELETE FROM topo_decision');
 	run_ingest($dsn, $user, $password);
 	$dp = device_id($pdo, $AM); $dq = device_id($pdo, 'q-chassis');
-	$rows = $pdo->query("SELECT device_id, `key`, replaced FROM topo_identity_keys WHERE `key` IN ('".$KEY($AM)."', 'chassis:local:server:q-chassis')")->fetchAll(PDO::FETCH_ASSOC);
+	$rows = $pdo->query("SELECT device_id, key_, replaced FROM topo_identity_keys WHERE key_ IN ('".$KEY($AM)."', 'chassis:local:server:q-chassis')")->fetchAll(PDO::FETCH_ASSOC);
 	check($dp !== null && $dq !== null && $dp !== $dq && count($rows) === 2 && !array_filter($rows, static fn (array $r): bool => (int) $r['replaced'] !== 0), "{$label}: Separation after the rebuild: two Devices again, each holds its own key as its chassis (no replaced key left)", $rows);
 	check((dev_attrs($pdo, $dp)['chassis_id'] ?? null) === $AM && (dev_attrs($pdo, $dq)['chassis_id'] ?? null) === 'q-chassis' && !isset(dev_attrs($pdo, $dp)['replaced_chassis']) && !isset(dev_attrs($pdo, $dq)['replaced_chassis']), "{$label}: and the chassis of each Device is its own", [dev_attrs($pdo, $dp), dev_attrs($pdo, $dq)]);
 }
@@ -627,7 +627,7 @@ $make = static function (string $name) use ($pdo): int {
 	return (int) $answer['id'];
 };
 $m1 = $make('ISP-1'); $m2 = $make('ISP-2'); $m3 = $make('ISP-3');
-$manual_key = static fn (int $id): ?string => ($rows = $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$id} AND kind = 'manual'")->fetchAll(PDO::FETCH_COLUMN)) && count($rows) === 1 ? $rows[0] : null;
+$manual_key = static fn (int $id): ?string => ($rows = $pdo->query("SELECT key_ FROM topo_identity_keys WHERE device_id = {$id} AND kind = 'manual'")->fetchAll(PDO::FETCH_COLUMN)) && count($rows) === 1 ? $rows[0] : null;
 $k1 = $manual_key($m1); $k2 = $manual_key($m2); $k3 = $manual_key($m3);
 check($k1 !== null && preg_match('/^manual:[0-9a-f]{32}$/', $k1) === 1 && count(array_unique([$k1, $k2, $k3])) === 3, 'a new manual Device has one key manual:<uuid>, a new one for each Device', [$k1, $k2, $k3]);
 check(array_keys(keys_of($pdo, $m1)) === [$k1], 'it has no other key (no hardware ID given)', keys_of($pdo, $m1));

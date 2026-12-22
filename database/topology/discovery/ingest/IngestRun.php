@@ -14,7 +14,7 @@ require_once __DIR__.'/IngestDb.php';      // the constants of the fetch modes a
 class IngestRun {
 	public $pdo;      // IngestDb (or a PDO in a test)
 	public int $now;
-	/** the quoted name of the column `key` of topo_identity_keys (it is a reserved word) */
+	/** the quoted name of the column key_ of topo_identity_keys (it is a reserved word) */
 	public string $q_key;
 	/** the run summary (the status file: model "Run summary") */
 	public array $summary = [];

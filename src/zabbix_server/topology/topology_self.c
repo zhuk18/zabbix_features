@@ -823,7 +823,7 @@ static int	self_delete_keys(zbx_topology_run_t *run, zbx_uint64_t device_id, con
 
 	if (NULL != escaped)
 		ret = zbx_dbconn_execute(run->db, "delete from topo_identity_keys where device_id=" ZBX_FS_UI64
-				" and kind='%s' and replaced=0 and `key`<>'%s'", device_id, kind, escaped);
+				" and kind='%s' and replaced=0 and key_<>'%s'", device_id, kind, escaped);
 	else
 		ret = zbx_dbconn_execute(run->db, "delete from topo_identity_keys where device_id=" ZBX_FS_UI64
 				" and kind='%s' and replaced=0", device_id, kind);

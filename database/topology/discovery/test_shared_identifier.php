@@ -154,11 +154,11 @@ function device(PDO $pdo, ?string $chassis, ?string $ip, string $sysname = ''): 
 	$id = (int) $pdo->lastInsertId();
 	// the identity keys of a Device made earlier in segment `server` (topology-1-model.md section 6.7.0)
 	if ($chassis !== null && $chassis !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'chassis', 1, 0)")
 			->execute([$id, preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i', $chassis) ? 'chassis:mac:'.strtolower($chassis) : 'chassis:local:server:'.$chassis]);
 	}
 	if ($ip !== null && $ip !== '') {
-		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
+		$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, 'ip', 1, 0)")->execute([$id, 'ip:server:'.$ip]);
 	}
 	return $id;
 }
@@ -390,7 +390,7 @@ $new = (int) scalar($pdo, "SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON h.
 check($new > 0 && $new !== $d1 && $new !== $d2 && dev_count($pdo) === 3, 'a third Device is made for the reporter, represented_by set, matched_by reporter_self');
 check(($r['summary']['reporters_skipped']['identity_key_shared'] ?? 0) === 0 && empty($r['summary']['reporters_skipped']), 'the reporter is not skipped');
 check(dev_attr($pdo, $new, 'chassis_id') === $X, 'the new Device carries the reporter\'s chassis');
-check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_identity_keys WHERE `key` = 'chassis:mac:".strtolower($X)."' AND replaced = 0") === 3, 'the shared key is on all three Devices');
+check((int) scalar($pdo, "SELECT COUNT(*) FROM topo_identity_keys WHERE key_ = 'chassis:mac:".strtolower($X)."' AND replaced = 0") === 3, 'the shared key is on all three Devices');
 foreach ([$new => [$d1, $d2], $d1 => [$new], $d2 => [$new]] as $on => $others) {
 	$have = array_values(array_filter(attrs($pdo, $on)['duplicate_candidates'] ?? [], static fn (array $c): bool => $c['reason'] === 'reporter_key_shared'));
 	$ids = array_column($have, 'device_id');

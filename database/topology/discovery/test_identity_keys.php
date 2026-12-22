@@ -101,7 +101,7 @@ $run = static function () use ($env, $tmp): array {
 	return [$status['summary'] ?? [], $err];
 };
 $keys = static function (int $device) use ($pdo): array {
-	$stmt = $pdo->prepare('SELECT `key`, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY `key`');
+	$stmt = $pdo->prepare('SELECT key_, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY key_');
 	$stmt->execute([$device]);
 	return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
 };

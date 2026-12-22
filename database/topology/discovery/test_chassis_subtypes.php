@@ -126,7 +126,7 @@ function others(PDO $pdo): array {
 }
 
 function keys(PDO $pdo): array {
-	return $pdo->query('SELECT `key` FROM topo_identity_keys ORDER BY `key`')->fetchAll(PDO::FETCH_COLUMN);
+	return $pdo->query('SELECT key_ FROM topo_identity_keys ORDER BY key_')->fetchAll(PDO::FETCH_COLUMN);
 }
 
 foreach (['interfaceName', 'interfaceAlias', 'portComponent'] as $type) {
@@ -204,12 +204,12 @@ reporter($pdo, 101, 'a0:00:00:00:00:01', 'macAddress', [['if_index' => 1, 'rem_c
 $pdo->prepare("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', ?, 1, 1)")
 	->execute([json_encode(['mac' => null, 'chassis_id' => 'sw-x', 'mgmt_ip' => null, 'sysname' => 'SW-X', 'vendor' => 'unknown', 'last_seen' => 1])]);
 $old = (int) $pdo->lastInsertId();
-$pdo->prepare("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, 'ip:server:10.0.0.9', 'ip', 1, 0)")->execute([$old]);
+$pdo->prepare("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, 'ip:server:10.0.0.9', 'ip', 1, 0)")->execute([$old]);
 run_ingest($dsn, $user, $password);
-$of_old = static fn (): array => $pdo->query('SELECT `key` FROM topo_identity_keys WHERE device_id = '.$old)->fetchAll(PDO::FETCH_COLUMN);
+$of_old = static fn (): array => $pdo->query('SELECT key_ FROM topo_identity_keys WHERE device_id = '.$old)->fetchAll(PDO::FETCH_COLUMN);
 $new = array_values(array_filter(array_column(others($pdo), 'id'), static fn ($id): bool => (int) $id !== $old));
 check($of_old() === [] && (int) $pdo->query("SELECT COUNT(*) FROM topo_nodes WHERE id = {$old}")->fetchColumn() === 1, 'the address key is deleted, the Device stays with its text chassis_id and no key');
-check(count($new) === 1 && (int) $pdo->query("SELECT COUNT(*) FROM topo_identity_keys WHERE device_id = {$new[0]} AND `key` = 'chassis:local:server:sw-x'")->fetchColumn() === 1,
+check(count($new) === 1 && (int) $pdo->query("SELECT COUNT(*) FROM topo_identity_keys WHERE device_id = {$new[0]} AND key_ = 'chassis:local:server:sw-x'")->fetchColumn() === 1,
 	'the claim with the same chassis (subtype local) finds no Device by its key: it makes a NEW Device with the key');
 run_ingest($dsn, $user, $password);
 run_ingest($dsn, $user, $password);

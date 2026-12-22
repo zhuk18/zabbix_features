@@ -184,7 +184,7 @@ require_once __DIR__.'/../../../ui/include/classes/topology/CTopologyDecisionRul
 require_once __DIR__.'/normalization_upgrade.php';
 
 function keys_of(PDO $pdo): array {
-	return array_map(static fn (array $r): string => $r[0].'|'.$r[1].'|'.$r[2], $pdo->query('SELECT device_id, `key`, kind FROM topo_identity_keys ORDER BY device_id, `key`')->fetchAll(PDO::FETCH_NUM));
+	return array_map(static fn (array $r): string => $r[0].'|'.$r[1].'|'.$r[2], $pdo->query('SELECT device_id, key_, kind FROM topo_identity_keys ORDER BY device_id, key_')->fetchAll(PDO::FETCH_NUM));
 }
 
 function records_of(PDO $pdo): array {
@@ -219,7 +219,7 @@ $clean_keys = keys_of($pdo);
 $clean_links = active($pdo);
 check((int) scalar($pdo, 'SELECT norm_version FROM topo_run WHERE id = 1') === CTopologyDecisionRules::NORM_VERSION && count($clean_keys) >= 2, 'the stored version is the version of the code after a run; the Devices have their keys', $clean_keys);
 // a key in an older form: with equal values nobody reads it
-$pdo->exec("UPDATE topo_identity_keys SET `key` = UPPER(`key`) WHERE kind = 'chassis' AND `key` LIKE 'chassis:mac:%' LIMIT 1");
+$pdo->exec("UPDATE topo_identity_keys SET key_ = UPPER(key_) WHERE kind = 'chassis' AND key_ LIKE 'chassis:mac:%' LIMIT 1");
 $before = keys_of($pdo);
 $up = normalization_upgrade($pdo);
 check($up['ok'] === true && $up['converted'] === false && $up['from'] === $up['to'] && keys_of($pdo) === $before, 'equal values: ok, converted false, no key read or changed', $up);
@@ -227,12 +227,12 @@ check((string) scalar($pdo, "SELECT owner FROM topo_run WHERE id = 1") === '', '
 
 echo "\n=== 3. an older stored value: the run does not start, and says so; nothing is touched ===\n";
 two_devices($pdo, $dsn, $user, $password);
-$mac_key = (string) scalar($pdo, "SELECT `key` FROM topo_identity_keys WHERE kind = 'chassis' AND `key` LIKE 'chassis:mac:%' ORDER BY device_id LIMIT 1");
-$device_id = (int) scalar($pdo, "SELECT device_id FROM topo_identity_keys WHERE `key` = ?", [$mac_key]);
+$mac_key = (string) scalar($pdo, "SELECT key_ FROM topo_identity_keys WHERE kind = 'chassis' AND key_ LIKE 'chassis:mac:%' ORDER BY device_id LIMIT 1");
+$device_id = (int) scalar($pdo, "SELECT device_id FROM topo_identity_keys WHERE key_ = ?", [$mac_key]);
 $old_form = 'chassis:mac:'.strtoupper(substr($mac_key, strlen('chassis:mac:')));
 // the data as an older rule left it: a key and a record in upper case, and the version of that rule (0 here: the constant starts at 1)
-$pdo->prepare('UPDATE topo_identity_keys SET `key` = ? WHERE `key` = ?')->execute([$old_form, $mac_key]);
-$other = (string) scalar($pdo, "SELECT `key` FROM topo_identity_keys WHERE kind = 'chassis' AND `key` LIKE 'chassis:mac:%' AND `key` <> ? ORDER BY device_id LIMIT 1", [$old_form]);
+$pdo->prepare('UPDATE topo_identity_keys SET key_ = ? WHERE key_ = ?')->execute([$old_form, $mac_key]);
+$other = (string) scalar($pdo, "SELECT key_ FROM topo_identity_keys WHERE kind = 'chassis' AND key_ LIKE 'chassis:mac:%' AND key_ <> ? ORDER BY device_id LIMIT 1", [$old_form]);
 $pdo->prepare("INSERT INTO topo_decision (kind, key_a, key_b, keys_b, created_at) VALUES ('merge', ?, ?, ?, 1)")->execute([$old_form, $other, json_encode([$other])]);
 set_version($pdo, 0);
 $fp = [keys_of($pdo), records_of($pdo), fingerprint($pdo)];
@@ -266,9 +266,9 @@ check($again['ok'] === true && $again['converted'] === false, 'the upgrade can r
 
 echo "\n=== 5. a key that becomes the key of another Device: a collision, nothing converted, the version stays ===\n";
 two_devices($pdo, $dsn, $user, $password);
-$keys = $pdo->query("SELECT device_id, `key` FROM topo_identity_keys WHERE kind = 'chassis' AND `key` LIKE 'chassis:mac:%' ORDER BY device_id")->fetchAll(PDO::FETCH_NUM);
-$pdo->prepare('UPDATE topo_identity_keys SET `key` = ? WHERE device_id = ? AND `key` = ?')->execute(['chassis:mac:'.strtoupper(substr($keys[0][1], 12)), $keys[0][0], $keys[0][1]]);
-$pdo->prepare('INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, ?, 1, 0)')->execute([$keys[1][0], $keys[0][1], 'chassis']);
+$keys = $pdo->query("SELECT device_id, key_ FROM topo_identity_keys WHERE kind = 'chassis' AND key_ LIKE 'chassis:mac:%' ORDER BY device_id")->fetchAll(PDO::FETCH_NUM);
+$pdo->prepare('UPDATE topo_identity_keys SET key_ = ? WHERE device_id = ? AND key_ = ?')->execute(['chassis:mac:'.strtoupper(substr($keys[0][1], 12)), $keys[0][0], $keys[0][1]]);
+$pdo->prepare('INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, ?, 1, 0)')->execute([$keys[1][0], $keys[0][1], 'chassis']);
 set_version($pdo, 0);
 $before = keys_of($pdo);
 $up = normalization_upgrade($pdo);

@@ -63,7 +63,7 @@ def fingerprint():
     result = {}
     for device_id, host_ref, attrs_raw in devices:
         attrs = json.loads(attrs_raw) if attrs_raw else {}
-        cur.execute('SELECT `key`,kind,replaced FROM topo_identity_keys WHERE device_id=%s', (device_id,))
+        cur.execute('SELECT key_,kind,replaced FROM topo_identity_keys WHERE device_id=%s', (device_id,))
         keys = sorted([list(row) for row in cur.fetchall()])
         cur.execute("SELECT id,attrs,lag_id FROM topo_nodes WHERE type='port' AND device_id=%s", (device_id,))
         rows = cur.fetchall()

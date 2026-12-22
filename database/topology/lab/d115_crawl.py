@@ -44,7 +44,7 @@ def device_of(conn, hostid):
 
 
 def records(conn, deviceid):
-    return rows(conn, "SELECT r.created_by, r.created_at FROM topo_decision r JOIN topo_identity_keys k ON k.`key` = r.key_a AND k.replaced = 0"
+    return rows(conn, "SELECT r.created_by, r.created_at FROM topo_decision r JOIN topo_identity_keys k ON k.key_ = r.key_a AND k.replaced = 0"
                       " WHERE r.kind = 'no_host' AND k.device_id = %s", (deviceid,))
 
 
@@ -67,7 +67,7 @@ def other_chassis(api, conn, settings, lab, switch, address, rule):
     """The same switch with another chassis (model 6.7.8: a record finds a Device by its current identity keys only): after the case above, the host of SWITCH is deleted (the record), the
     chassis MAC is changed in the walks of the simulators (no code change), the neighbors are read again: the new Device is a target and gets its host; the record stays."""
     def device_by_key(key):
-        got = rows(conn, "SELECT device_id FROM topo_identity_keys WHERE `key` = %s AND replaced = 0", (key,))
+        got = rows(conn, "SELECT device_id FROM topo_identity_keys WHERE key_ = %s AND replaced = 0", (key,))
         return got[0][0] if got else None
 
     def run_now():
@@ -77,7 +77,7 @@ def other_chassis(api, conn, settings, lab, switch, address, rule):
     host = wait('the host of %s represents its Device' % switch, 900, lambda: [h for h, _ in crawl_host(api, conn, address) if device_of(conn, h)] or (run_now() and None))
     hostid = host[0]
     old = device_of(conn, hostid)
-    old_key = rows(conn, "SELECT `key` FROM topo_identity_keys WHERE device_id = %s AND `key` LIKE 'chassis:mac:%%' AND replaced = 0", (old,))[0][0]
+    old_key = rows(conn, "SELECT key_ FROM topo_identity_keys WHERE device_id = %s AND key_ LIKE 'chassis:mac:%%' AND replaced = 0", (old,))[0][0]
     api.call('host.delete', [str(hostid)])
     check('chassis: the record of the old chassis is written', len(records(conn, old)) == 1, records(conn, old))
     old_mac = old_key[len('chassis:mac:'):].replace(':', '')
@@ -135,7 +135,7 @@ def two_deleted(api, conn, lab, switches, rule):
         time.sleep(CYCLES)
         check('two: neither is made again after %d s' % CYCLES, [crawl_host(api, conn, a) for a in addresses] == [[], []], [crawl_host(api, conn, a) for a in addresses])
         cur = conn.cursor()
-        cur.execute("DELETE r FROM topo_decision r JOIN topo_identity_keys k ON k.`key` = r.key_a AND k.replaced = 0 WHERE r.kind = 'no_host' AND k.device_id = %s", (got[1][1],))
+        cur.execute("DELETE r FROM topo_decision r JOIN topo_identity_keys k ON k.key_ = r.key_a AND k.replaced = 0 WHERE r.kind = 'no_host' AND k.device_id = %s", (got[1][1],))
         print('%s the record of %s removed (%d row)' % (stamp(), switches[1], cur.rowcount), flush=True)
         back = wait('the crawl made the host of %s again' % switches[1], 600, lambda: crawl_host(api, conn, addresses[1]))
         check('two: the host without the record is made again', bool(back), back)

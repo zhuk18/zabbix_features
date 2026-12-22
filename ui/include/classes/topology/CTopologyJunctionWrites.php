@@ -189,7 +189,7 @@ class CTopologyJunctionWrites {
 			$keys[(string) $observation['device_id']] ??= (string) $observation['remote_key'];
 		}
 
-		$cursor = DBselect('SELECT device_id,'.CTopologyPrototype::keyColumn().' AS identity_key FROM topo_identity_keys WHERE '.dbConditionInt('device_id', $device_ids).' AND replaced=0');
+		$cursor = DBselect('SELECT device_id,key_ AS identity_key FROM topo_identity_keys WHERE '.dbConditionInt('device_id', $device_ids).' AND replaced=0');
 
 		while ($key = DBfetch($cursor, false)) {
 			$keys[(string) $key['device_id']] ??= (string) $key['identity_key'];

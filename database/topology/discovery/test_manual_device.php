@@ -330,11 +330,11 @@ function ports_of(PDO $pdo, int $device_id): array {
 
 /** The identity keys of the Device that data can report (the key `manual:<uuid>` of a manual Device, 2.126, is not one: manual_keys()). */
 function key_rows(PDO $pdo, int $device_id): array {
-	return $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$device_id} AND kind <> 'manual' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+	return $pdo->query("SELECT key_ FROM topo_identity_keys WHERE device_id = {$device_id} AND kind <> 'manual' ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN);
 }
 
 function manual_keys(PDO $pdo, int $device_id): array {
-	return $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$device_id} AND kind = 'manual' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+	return $pdo->query("SELECT key_ FROM topo_identity_keys WHERE device_id = {$device_id} AND kind = 'manual' ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN);
 }
 
 $USER_ID = '1';

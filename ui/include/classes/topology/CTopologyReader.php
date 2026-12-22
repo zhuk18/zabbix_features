@@ -55,7 +55,7 @@ class CTopologyReader {
 		}
 
 		$keys = [];
-		$result_set = DBselect('SELECT device_id,`key` AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionInt('device_id', $ids));
+		$result_set = DBselect('SELECT device_id,key_ AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionInt('device_id', $ids));
 
 		while ($row = DBfetch($result_set)) {
 			$keys[(string) $row['device_id']][] = $row['k'];
@@ -230,7 +230,7 @@ class CTopologyReader {
 			return $result;
 		}
 
-		$result_set = DBselect('SELECT device_id,`key` AS k,kind,first_seen,replaced FROM topo_identity_keys WHERE '.dbConditionInt('device_id', array_map('strval', $device_ids)));
+		$result_set = DBselect('SELECT device_id,key_ AS k,kind,first_seen,replaced FROM topo_identity_keys WHERE '.dbConditionInt('device_id', array_map('strval', $device_ids)));
 
 		while ($row = DBfetch($result_set)) {
 			if (!$this->keyHidden((string) $row['k'])) {

@@ -395,7 +395,7 @@ $now = time();
 // chassis subtype and a management IP are scoped to the segment of the reporter that saw them (`chassis:<type>:<segment>:<value>`,
 // `ip:<segment>:<addr>`). Segment of a reporter: its proxy group, else its proxy, else `server` (`pg:<id>`, `proxy:<id>`, `server`).
 // attrs.chassis_id and attrs.mgmt_ip stay what the UI shows; identity is the key set.
-$q_key = $pdo->getAttribute(IngestDb::ATTR_DRIVER_NAME) === 'pgsql' ? '"key"' : '`key`';
+$q_key = 'key_';
 // the state of the run and the step modules (ingest/): what the closures shared is a property of $run
 $run = new IngestRun($pdo, $now, $q_key);
 $run->run_id = INGEST_RUN_ID;

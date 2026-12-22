@@ -46,8 +46,8 @@
 	" and not exists (select null from topo_identity_keys k where k.device_id=d.id and k.kind='manual')"			\
 	/* a merge, `not the same`, chassis or association decision names one of its keys */					\
 	" and not exists (select null from topo_identity_keys k join topo_decision x on x.kind<>'no_host'"			\
-	" and (x.key_a=k.`key` or x.key_b=k.`key` or (x.keys_b is not null and"							\
-	" case when json_valid(x.keys_b) then json_contains(x.keys_b,json_quote(k.`key`)) else 0 end))"			\
+	" and (x.key_a=k.key_ or x.key_b=k.key_ or (x.keys_b is not null and"							\
+	" case when json_valid(x.keys_b) then json_contains(x.keys_b,json_quote(k.key_)) else 0 end))"			\
 	" where k.device_id=d.id)"												\
 	/* no key at all: a decision by a reporter port (`port:` key) may name it, so it stays while one exists */		\
 	" and not (not exists (select null from topo_identity_keys k where k.device_id=d.id)"					\

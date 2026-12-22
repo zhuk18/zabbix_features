@@ -43,7 +43,7 @@ def attrs_json(**values):
 def make_data():
     out = db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0); SELECT LAST_INSERT_ID();" % attrs_json(sysname=NAME, chassis_id=CHASSIS, mgmt_ip=IP))
     device = out.split('\n')[-1]
-    db("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (%s, 'chassis:mac:%s', 'chassis', 0, 0)" % (device, CHASSIS))
+    db("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (%s, 'chassis:mac:%s', 'chassis', 0, 0)" % (device, CHASSIS))
     # the observation of a neighbor row that reports another address for the Device (the observation needs an item: any one)
     # an observation belongs to a row of a rule (task 214): an own row, the observation goes with it
     db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, row_json) SELECT 9000000000100, MIN(itemid), 'find-check', '{}' FROM items")
@@ -70,7 +70,7 @@ def remove_data():
 
 def left_over():
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
-    return db("SELECT (SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%') + (SELECT COUNT(*) FROM topo_identity_keys WHERE `key` LIKE '%aa:bb:cc:00:11:2%') + (SELECT COUNT(*) FROM topo_observations WHERE local_port_ref = 'FIND-CHECK')")
+    return db("SELECT (SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%') + (SELECT COUNT(*) FROM topo_identity_keys WHERE key_ LIKE '%aa:bb:cc:00:11:2%') + (SELECT COUNT(*) FROM topo_observations WHERE local_port_ref = 'FIND-CHECK')")
 
 
 remove_data()

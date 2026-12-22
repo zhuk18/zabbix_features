@@ -100,7 +100,7 @@ def fingerprint():
     cur = conn.cursor()
     cur.execute('SELECT id,type,host_ref,proxy_ref,device_id,lag_id,represented_by_node_id,represented_by_matched_by,attrs FROM topo_nodes ORDER BY id')
     nodes = {r[0]: r for r in cur.fetchall()}
-    cur.execute('SELECT device_id,`key`,kind,replaced FROM topo_identity_keys ORDER BY device_id,`key`')
+    cur.execute('SELECT device_id,key_,kind,replaced FROM topo_identity_keys ORDER BY device_id,key_')
     keys = {}
     for device_id, key, kind, replaced in cur.fetchall():
         keys.setdefault(device_id, []).append((key, kind, replaced))

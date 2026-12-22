@@ -2729,7 +2729,7 @@ c('S-04', 'Правило', function () {
 	// in the new segment, the neighbor gets a new Device and the old one is "not seen" (before 2.55: found by its port and name, the segment was not part of it)
 	global $pdo;
 	ex(h_dev_count() === 3, 'the neighbor has a new Device in the new segment; the old one stays "not seen" (actual: '.h_dev_count().')');
-	exv($pdo->query("SELECT `key` FROM topo_identity_keys WHERE kind = 'cdp' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN), ['cdp:proxy:1:printer', 'cdp:proxy:2:printer'], 'one device id key in each segment');
+	exv($pdo->query("SELECT key_ FROM topo_identity_keys WHERE kind = 'cdp' ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN), ['cdp:proxy:1:printer', 'cdp:proxy:2:printer'], 'one device id key in each segment');
 	ex(count(h_links('R1:Gi0/1', 'PRINTER', null, 'active')) === 1, 'the port has one active link (actual: '.count(h_links('R1:Gi0/1', 'PRINTER', null, 'active')).')');
 });
 
@@ -2748,7 +2748,7 @@ c('S-05', 'Правило', function () {
 	h_note('S-05 CORE devices: '.json_encode($core, JSON_UNESCAPED_UNICODE));
 	ex(h_dev_count() === 3 && count(array_filter(h_state()['links_full'], static fn ($l) => $l['state'] === 'active')) === 2, 'one Device, one link per cable (actual: devices='.h_dev_count().')');
 	global $pdo;
-	$keys = $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = ".(int) ($core[0]['id'] ?? 0)." ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+	$keys = $pdo->query("SELECT key_ FROM topo_identity_keys WHERE device_id = ".(int) ($core[0]['id'] ?? 0)." ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN);
 	ex($keys === ['chassis:mac:'.mac(30)], 'the Device holds the MAC chassis only; the two addresses are attributes, each marked in its segment (actual: '.json_encode($keys).')');
 	ex(dup_candidates_of() === [], 'one address per segment, no second Device with it: no mark');
 });
@@ -2780,7 +2780,7 @@ c('S-07', 'Правило', function () {
 	h_nbrs('R1', [NR(1, null, 'PRINTER', 'Gi0/1', ['rem_mgmt_ip' => '10.0.0.1'])], 'cdp');
 	h_ingest('the group fails over to proxy 2');
 	s_picture('S-07');
-	$keys = $pdo->query("SELECT `key` FROM topo_identity_keys WHERE kind <> 'chassis' ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+	$keys = $pdo->query("SELECT key_ FROM topo_identity_keys WHERE kind <> 'chassis' ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN);
 	ex(h_dev_count() === 2 && $keys === ['cdp:pg:1:printer'], 'a failover inside a proxy group changes nothing: one neighbor Device, the device id key of the group segment (actual: '.json_encode($keys).')');
 });
 
@@ -2792,7 +2792,7 @@ c('S-07', 'Правило', function () {
 /** The keys of the Device called $dev: ['<key>' => replaced]. */
 function a_keys($dev): array {
 	global $pdo;
-	$stmt = $pdo->prepare('SELECT `key`, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY `key`');
+	$stmt = $pdo->prepare('SELECT key_, replaced FROM topo_identity_keys WHERE device_id = ? ORDER BY key_');
 	$stmt->execute([is_int($dev) ? $dev : (h_device_id($dev) ?? 0)]);
 	return array_map('intval', $stmt->fetchAll(PDO::FETCH_KEY_PAIR));
 }
@@ -2806,7 +2806,7 @@ function a_device(?string $chassis, ?string $ip, string $sysname, array $keys): 
 	global $pdo;
 	$id = device($pdo, $chassis, $ip, $sysname);
 	foreach ($keys as $key) {
-		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (?, ?, ?, 1, 0)')
+		$pdo->prepare('INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (?, ?, ?, 1, 0)')
 			->execute([$id, $key, str_starts_with($key, 'ip:') ? 'ip' : 'chassis']);
 	}
 	return $id;
@@ -2897,7 +2897,7 @@ c('A-05', 'Правило', function () {
 	h_nbrs('R', [NR(1, mac(10), 'DX', 'Gi0/24', ['rem_mgmt_ip' => '10.1.1.1'])]);
 	h_ingest('baseline');
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-	$pdo->exec("INSERT INTO topo_identity_keys (device_id, `key`, kind, first_seen, replaced) VALUES (999999, 'ip:server:10.5.5.5', 'ip', 1, 0)");
+	$pdo->exec("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (999999, 'ip:server:10.5.5.5', 'ip', 1, 0)");
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 	h_tick();
 	$summary = h_ingest('a key row without a Device');
@@ -3139,7 +3139,7 @@ c('PH-01', 'Правило', function () {
 		$no_identity = $summary['rows_no_identity'] ?? [];
 		ex(($no_identity['count'] ?? -1) === 2 && count($no_identity['by_rule'] ?? []) === 2 && array_sum($no_identity['by_rule'] ?? []) === 2,
 			'rows_no_identity counts one row per reporter, per rule ('.json_encode($no_identity).')');
-		$keys = (int) scalar($GLOBALS['pdo'], "SELECT COUNT(*) FROM topo_identity_keys WHERE `key` LIKE 'chassis:mac:%' AND (`key` LIKE '%00:00:00:00:00:00' OR `key` LIKE '%ff:ff:ff:ff:ff:ff')");
+		$keys = (int) scalar($GLOBALS['pdo'], "SELECT COUNT(*) FROM topo_identity_keys WHERE key_ LIKE 'chassis:mac:%' AND (key_ LIKE '%00:00:00:00:00:00' OR key_ LIKE '%ff:ff:ff:ff:ff:ff')");
 		ex($keys === 0, 'no chassis:mac: key of a placeholder');
 		ex(($summary['rows_identity_invalid'] ?? []) === [], 'the rows are valid: rows_identity_invalid is empty');
 	}
@@ -3179,7 +3179,7 @@ c('PH-03', 'Правило', function () {
 	$summary = h_ingest('two reporters whose loc_chassis is a placeholder, each with an SNMP IP');
 	ex($summary['reporters_processed'] === 2 && !($summary['reporters_skipped'] ?? []), 'both reporters are processed, none is identity_ambiguous/identity_missing ('.json_encode($summary['reporters_skipped'] ?? null).')');
 	ex(h_dev_count() === 2 && (h_dev('R1')['represented_by'] ?? null) === 'reporter_self', 'each reporter has its own Device by the IP (Devices: '.json_encode(h_devices()).')');
-	ex((int) scalar($GLOBALS['pdo'], "SELECT COUNT(*) FROM topo_identity_keys WHERE `key` LIKE 'chassis:mac:%'") === 0, 'no chassis key at all');
+	ex((int) scalar($GLOBALS['pdo'], "SELECT COUNT(*) FROM topo_identity_keys WHERE key_ LIKE 'chassis:mac:%'") === 0, 'no chassis key at all');
 });
 
 c('PH-04', 'Правило', function () {
@@ -3189,7 +3189,7 @@ c('PH-04', 'Правило', function () {
 	h_nbrs('R', [NR(1, mac(20), 'DX', 'Gi0/24', ['loc_chassis' => mac(1)])]);
 	$summary = h_ingest('loc_chassis: a placeholder in PORTS, a real chassis in NEIGHBORS');
 	ex($summary['reporters_processed'] === 1 && !($summary['reporters_skipped'] ?? []), 'the reporter is processed, no identity_ambiguous ('.json_encode($summary['reporters_skipped'] ?? null).')');
-	ex((int) scalar($GLOBALS['pdo'], "SELECT COUNT(*) FROM topo_identity_keys WHERE `key` = ".$GLOBALS['pdo']->quote('chassis:mac:'.mac(1))) === 1, 'the real chassis is the key of the reporter Device');
+	ex((int) scalar($GLOBALS['pdo'], "SELECT COUNT(*) FROM topo_identity_keys WHERE key_ = ".$GLOBALS['pdo']->quote('chassis:mac:'.mac(1))) === 1, 'the real chassis is the key of the reporter Device');
 });
 
 c('PH-05', 'Правило', function () {

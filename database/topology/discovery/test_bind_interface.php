@@ -337,7 +337,7 @@ function ports_of(PDO $pdo, int $device_id): array {
 }
 
 function key_rows(PDO $pdo, int $device_id): array {
-	return $pdo->query("SELECT `key` FROM topo_identity_keys WHERE device_id = {$device_id} ORDER BY `key`")->fetchAll(PDO::FETCH_COLUMN);
+	return $pdo->query("SELECT key_ FROM topo_identity_keys WHERE device_id = {$device_id} ORDER BY key_")->fetchAll(PDO::FETCH_COLUMN);
 }
 
 $USER_ID = '1';
