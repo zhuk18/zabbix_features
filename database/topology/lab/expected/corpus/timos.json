@@ -6,7 +6,7 @@
 "ports": 14
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"timos\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<timos;1/1/1,1/1/2,2/1/1,2/1/2,3/1/1,3/1/2,A/1,B/1,lag-1,lag-2,lag-3,system,to_bng-a,to_nokia-sw-b>\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"timos\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<timos;1/1/1,1/1/2,2/1/1,2/1/2,3/1/1,3/1/2,A/1,B/1,lag-1,lag-2,lag-3,system,to_bng-a,to_nokia-sw-b>\"}"
 ],
 "edges": [],
 "observations": [],

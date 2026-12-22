@@ -6,8 +6,8 @@
 "ports": 22
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"94:18:65:7f:88:89\", \"last_seen\": true, \"mac\": \"94:18:65:7f:88:89\", \"mgmt_ip\": \"192.168.0.5\", \"sysname\": \"<private>\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:94:18:65:7f:88:89\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:94:18:65:7f:88:89]\"}",
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"ciscosb_c1200-8t-e-2g\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<ciscosb_c1200-8t-e-2g;1,MTPLAP point to point Port 1,Po1,Po2,Po3,Po4,WBANAT-int 1,bluetooth 0,gi1,gi10,gi2,gi3,gi4,gi5,gi6,gi7,gi8,gi9,loopback1,stack-port,tunnel1>\"}"
+"{\"attrs\": {\"chassis_id\": \"94:18:65:7f:88:89\", \"last_seen\": true, \"mac\": \"94:18:65:7f:88:89\", \"mgmt_ip\": \"192.168.0.5\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"<private>\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:94:18:65:7f:88:89\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:94:18:65:7f:88:89]\"}",
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"ciscosb_c1200-8t-e-2g\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<ciscosb_c1200-8t-e-2g;1,MTPLAP point to point Port 1,Po1,Po2,Po3,Po4,WBANAT-int 1,bluetooth 0,gi1,gi10,gi2,gi3,gi4,gi5,gi6,gi7,gi8,gi9,loopback1,stack-port,tunnel1>\"}"
 ],
 "edges": [
 "{\"attrs\": {\"discovered_via\": \"lldp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true}, \"sig\": \"physical_link(P(D<ciscosb_c1200-8t-e-2g;1,MTPLAP point to point Port 1,Po1,Po2,Po3,Po4,WBANAT-int 1,bluetooth 0,gi1,gi10,gi2,gi3,gi4,gi5,gi6,gi7,gi8,gi9,loopback1,stack-port,tunnel1>;8;gi8)>P(D[chassis:mac:94:18:65:7f:88:89];-847084;g8))\", \"superseded\": false}"

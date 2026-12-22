@@ -6,7 +6,7 @@
 "ports": 20
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"jetstream_sg2218p\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<jetstream_sg2218p;Vlan-interface1,Vlan-interface255,gigabitEthernet 1/0/1,gigabitEthernet 1/0/10,gigabitEthernet 1/0/11,gigabitEthernet 1/0/12,gigabitEthernet 1/0/13,gigabitEthernet 1/0/14,gigabitEthernet 1/0/15,gigabitEthernet 1/0/16,gigabitEthernet 1/0/17,gigabitEthernet 1/0/18,gigabitEthernet 1/0/2,gigabitEthernet 1/0/3,gigabitEthernet 1/0/4,gigabitEthernet 1/0/5,gigabitEthernet 1/0/6,gigabitEthernet 1/0/7,gigabitEthernet 1/0/8,gigabitEthernet 1/0/9>\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"jetstream_sg2218p\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<jetstream_sg2218p;Vlan-interface1,Vlan-interface255,gigabitEthernet 1/0/1,gigabitEthernet 1/0/10,gigabitEthernet 1/0/11,gigabitEthernet 1/0/12,gigabitEthernet 1/0/13,gigabitEthernet 1/0/14,gigabitEthernet 1/0/15,gigabitEthernet 1/0/16,gigabitEthernet 1/0/17,gigabitEthernet 1/0/18,gigabitEthernet 1/0/2,gigabitEthernet 1/0/3,gigabitEthernet 1/0/4,gigabitEthernet 1/0/5,gigabitEthernet 1/0/6,gigabitEthernet 1/0/7,gigabitEthernet 1/0/8,gigabitEthernet 1/0/9>\"}"
 ],
 "edges": [],
 "observations": [],

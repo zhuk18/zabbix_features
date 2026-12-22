@@ -6,9 +6,9 @@
 "ports": 16
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"78:85:17:84:0b:80\", \"last_seen\": true, \"mac\": \"78:85:17:84:0b:80\", \"mgmt_ip\": \"10.46.101.110\", \"sysname\": \"DE-XXX-XXX-FAC-MP-SW110\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:78:85:17:84:0b:80\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:78:85:17:84:0b:80]\"}",
-"{\"attrs\": {\"chassis_id\": \"pls\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"192.168.100.3\", \"sysname\": \"\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:local:server:pls\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:local:server:pls]\"}",
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"iosxe_ie32008t2s-ios17-12\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<iosxe_ie32008t2s-ios17-12;Ap1/1,Gi1/1,Gi1/10,Gi1/2,Gi1/3,Gi1/4,Gi1/5,Gi1/6,Gi1/7,Gi1/8,Gi1/9,Nu0,Vl1,Vl101>\"}"
+"{\"attrs\": {\"chassis_id\": \"78:85:17:84:0b:80\", \"last_seen\": true, \"mac\": \"78:85:17:84:0b:80\", \"mgmt_ip\": \"10.46.101.110\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"DE-XXX-XXX-FAC-MP-SW110\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:78:85:17:84:0b:80\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:78:85:17:84:0b:80]\"}",
+"{\"attrs\": {\"chassis_id\": \"pls\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"192.168.100.3\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:local:server:pls\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:local:server:pls]\"}",
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"iosxe_ie32008t2s-ios17-12\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<iosxe_ie32008t2s-ios17-12;Ap1/1,Gi1/1,Gi1/10,Gi1/2,Gi1/3,Gi1/4,Gi1/5,Gi1/6,Gi1/7,Gi1/8,Gi1/9,Nu0,Vl1,Vl101>\"}"
 ],
 "edges": [
 "{\"attrs\": {\"discovered_via\": \"lldp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true}, \"sig\": \"physical_link(P(D<iosxe_ie32008t2s-ios17-12;Ap1/1,Gi1/1,Gi1/10,Gi1/2,Gi1/3,Gi1/4,Gi1/5,Gi1/6,Gi1/7,Gi1/8,Gi1/9,Nu0,Vl1,Vl101>;1;Gi1/1)>P(D[chassis:mac:78:85:17:84:0b:80];-74999;Gi1/25))\", \"superseded\": false}",

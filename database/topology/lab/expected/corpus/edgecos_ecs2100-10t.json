@@ -6,10 +6,10 @@
 "ports": 17
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"90:a4:de:ac:de:a1\", \"last_seen\": true, \"mac\": \"90:a4:de:ac:de:a1\", \"mgmt_ip\": \"10.0.0.12\", \"sysname\": \"Klubovna-d\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:90:a4:de:ac:de:a1\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:90:a4:de:ac:de:a1]\"}",
+"{\"attrs\": {\"chassis_id\": \"90:a4:de:ac:de:a1\", \"last_seen\": true, \"mac\": \"90:a4:de:ac:de:a1\", \"mgmt_ip\": \"10.0.0.12\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"Klubovna-d\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:90:a4:de:ac:de:a1\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:90:a4:de:ac:de:a1]\"}",
 "{\"attrs\": {\"chassis_id\": \"94:de:80:b3:13:68\", \"last_seen\": true, \"mac\": \"94:de:80:b3:13:68\", \"mgmt_ip\": null, \"sysname\": \"\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:94:de:80:b3:13:68\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:94:de:80:b3:13:68]\"}",
 "{\"attrs\": {\"chassis_id\": \"e0:d5:5e:22:94:36\", \"last_seen\": true, \"mac\": \"e0:d5:5e:22:94:36\", \"mgmt_ip\": null, \"sysname\": \"\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:e0:d5:5e:22:94:36\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:e0:d5:5e:22:94:36]\"}",
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"edgecos_ecs2100-10t\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<edgecos_ecs2100-10t;Console41,Loopback0,Port1,Port10,Port2,Port3,Port4,Port5,Port6,Port7,Port8,Port9,VLAN1,VLAN3>\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"edgecos_ecs2100-10t\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<edgecos_ecs2100-10t;Console41,Loopback0,Port1,Port10,Port2,Port3,Port4,Port5,Port6,Port7,Port8,Port9,VLAN1,VLAN3>\"}"
 ],
 "edges": [],
 "observations": [

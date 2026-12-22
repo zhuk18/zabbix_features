@@ -6,9 +6,9 @@
 "ports": 16
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"01:02:03:04:05:06\", \"last_seen\": true, \"mac\": \"01:02:03:04:05:06\", \"mgmt_ip\": \"10.2.8.33\", \"sysname\": \"<private>\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:01:02:03:04:05:06\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:01:02:03:04:05:06]\"}",
+"{\"attrs\": {\"chassis_id\": \"01:02:03:04:05:06\", \"last_seen\": true, \"mac\": \"01:02:03:04:05:06\", \"mgmt_ip\": \"10.2.8.33\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"<private>\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:01:02:03:04:05:06\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:01:02:03:04:05:06]\"}",
 "{\"attrs\": {\"chassis_id\": \"e4:18:6b:fb:2e:ad\", \"last_seen\": true, \"mac\": \"e4:18:6b:fb:2e:ad\", \"mgmt_ip\": null, \"sysname\": \"ks-office-sw-d\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:e4:18:6b:fb:2e:ad\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:e4:18:6b:fb:2e:ad]\"}",
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"zynos_mgs3712\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<zynos_mgs3712;enet0,swp00,swp01,swp02,swp03,swp04,swp05,swp06,swp07,swp08,swp09,swp10,swp11>\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"zynos_mgs3712\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<zynos_mgs3712;enet0,swp00,swp01,swp02,swp03,swp04,swp05,swp06,swp07,swp08,swp09,swp10,swp11>\"}"
 ],
 "edges": [
 "{\"attrs\": {\"discovered_via\": \"lldp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true}, \"sig\": \"physical_link(P(D<zynos_mgs3712;enet0,swp00,swp01,swp02,swp03,swp04,swp05,swp06,swp07,swp08,swp09,swp10,swp11>;4;swp03)>P(D[chassis:mac:01:02:03:04:05:06];-702294;LAN-1))\", \"superseded\": false}",

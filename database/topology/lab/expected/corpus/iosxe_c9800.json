@@ -6,8 +6,8 @@
 "ports": 14
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.183.8.11\", \"sysname\": \"MAR-COR-SW-1.int.nutriasia.com.ph\", \"value_source\": {\"mgmt_ip\": \"cdp\", \"sysname\": \"cdp\"}, \"vendor\": \"unknown\"}, \"keys\": [[\"cdp:server:mar-cor-sw-1\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[cdp:server:mar-cor-sw-1]\"}",
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"iosxe_c9800\", \"vendor\": \"unknown\"}, \"keys\": [[\"cdp:server:mar-wlc-c9800\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[cdp:server:mar-wlc-c9800]\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.183.8.11\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"MAR-COR-SW-1.int.nutriasia.com.ph\", \"value_source\": {\"mgmt_ip\": \"cdp\", \"sysname\": \"cdp\"}, \"vendor\": \"unknown\"}, \"keys\": [[\"cdp:server:mar-cor-sw-1\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[cdp:server:mar-cor-sw-1]\"}",
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"iosxe_c9800\", \"vendor\": \"unknown\"}, \"keys\": [[\"cdp:server:mar-wlc-c9800\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[cdp:server:mar-wlc-c9800]\"}"
 ],
 "edges": [
 "{\"attrs\": {\"discovered_via\": \"cdp\", \"last_seen\": true, \"last_seen_dst\": true, \"last_seen_port\": true}, \"sig\": \"physical_link(P(D[cdp:server:mar-cor-sw-1];-765735;TenGigabitEthernet1/0/9)>P(D[cdp:server:mar-wlc-c9800];6;Te0/1/1))\", \"superseded\": false}",
