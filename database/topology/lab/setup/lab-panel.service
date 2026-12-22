@@ -1,0 +1,19 @@
+# The web panel of the lab stands as a systemd USER unit (task 237 part 5), in the style of topology-worker.service: a file for the documentation, not a package.
+# Install: copy to ~/.config/systemd/user/lab-panel.service, adjust WorkingDirectory, then `systemctl --user daemon-reload && systemctl --user enable --now lab-panel`.
+# The token and the password are NOT in this file: put them in the environment of the user manager, in memory only:
+#   systemctl --user set-environment ZBX_TOKEN=... LABPANEL_PASSWORD=...        (gone at the next login: set them again)
+# Without LABPANEL_PASSWORD the panel binds to 127.0.0.1 only; with it, change --listen to the LAN address.
+[Unit]
+Description=Lab panel (web front of labsim)
+
+[Service]
+Type=simple
+WorkingDirectory=%h/work/branches/zabbix/database/topology/lab
+ExecStart=%h/work/labenv/bin/python -m panel --listen 127.0.0.1 --port 8080
+# a job is its own session and survives a restart of the panel: stop only the panel
+KillMode=process
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

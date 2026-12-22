@@ -41,6 +41,8 @@ ZBX_TOKEN=... python -m labsim remove UX3 [--yes]   # the hosts of a stand (by t
 ZBX_TOKEN=... python -m labsim show D1 --step 3 --reset   # a stand that stays up for a person (lab spec 6.4a): steps 0..3, no assertions
 python -m labsim show --ingest-only     # ingest and the summary again for the show that is up
 python -m labsim status / down          # which stand is up (name, scenario, step); down also puts the freshness macro back after a show
+python -m labsim lock take --note TEXT / release / break --reason TEXT   # the owner lock (task 236; "The owner lock" below)
+python -m labsim status --json          # the state as one JSON object (task 236; fields below); files and processes only, no database, no API, no token
 python -m labsim compare-reports a.json b.json    # equal except clocks and ids
 python -m labsim compare-transports lld.json push.json   # one scenario run on each transport: state by natural keys, identity bytes
 ZBX_TOKEN=... python -m labsim provision S1 --transport push   # every monitored host on one transport (or settings.transport in the scenario)
@@ -51,6 +53,68 @@ python3 -m unittest tests/test_labmultiplex.py    # the snmpsim variation module
 
 `run` needs `zabbix_server` running and the lab hosts provisioned. The API token is read **only** from the `ZBX_TOKEN`
 environment variable; it is never written to a file. Exit code 0 only if every non-pending assertion passed and no step had an error.
+
+## `labsim status --json` (task 236)
+
+One JSON object on stdout, exit 0, also when nothing is up (then `stand`, `scenario`, `step`, `mode`, `lab` are null, `devices` is empty). It reads `run/state.json` and the other files of `run/`, the
+processes and `reports/`; no database, no Zabbix API, no `ZBX_TOKEN`. The text output of `status` is unchanged. Keys are sorted. Each field is **stable** (the panel may rely on it) unless marked.
+
+| field | content | |
+|---|---|---|
+| `stand` | the stand that is up (`lab`, `lab-office`, ...), or null | stable |
+| `scenario`, `step` | the scenario and its current step, or null | stable |
+| `mode` | `run` (a test run owns it) or `show` (a person looks at it), null when nothing is up | stable |
+| `lab` | the lab file of the stand that is up (a path) | stable |
+| `devices` | one row per snmpsim process: `name`, `ip`, `pid`, `alive` (the process exists and is not a zombie), `fault` (null, `unreachable`, `slow`, `wrong_community`) | stable |
+| `freshness_macro` | `pending`: `run/freshness.json` exists (a value is waiting to be put back); `value`: the saved value (null: the macro did not exist) | stable |
+| `restore_pending` | the files of `restore` that exist: `schedule`, `sources`, `freshness` | stable |
+| `proxies` | `lab-proxy-a`, `lab-proxy-b`: `running`, `pid` (null when not running); read from `run/proxies/<name>.pid` the way `setup/lab-proxies.sh status` reads it | stable |
+| `lock` | the owner lock (below), with `age` in seconds, or null | stable |
+| `reports` | the last 20 files of `reports/`, newest first: `name`, `mtime` (epoch seconds), `size` (bytes) | stable |
+| (any new field) | added fields are not stable until this table says so | not stable |
+
+## The owner lock (task 236)
+
+The lab has at most one owner, so that two people, or a person and the agent, do not work on it at once (a `run --reset` empties `topo_*` under another's `show`; the freshness macro is global).
+It lives in `labsim`, so it holds for the command line, the scripts and the panel alike.
+
+- The owner is `LABSIM_OWNER` from the environment, else `<user>@<host>`. The agent sets `LABSIM_OWNER=agent`.
+- `labsim lock take [--note TEXT]` holds the lab until `labsim lock release`. `labsim lock break --reason TEXT` removes the lock of another owner and appends a line (time, who, whose lock, reason) to
+  `run/lock.log`. The lock is the file `run/lock.json` (owner, note, since, pid of the taker, implicit), written atomically. A lock taken with `lock take` is never cleared by itself (a person may be looking at a
+  `show`); `status --json` shows its `age`.
+- These commands change the lab or Zabbix and check the lock: `up`, `down`, `show`, `step`, `fault`, `provision`, `run`, `restore`, `remove`, `bench` (`provision`, `push`, `run`, `remove`), `c1 run`,
+  `corpus-smoke` (not with `--dry-run`). Another owner holds it: exit 3 and "the lab is held by <owner> since <time>: <note>", nothing is changed. These never check it: `status`, `lock`, `export-walks`,
+  `compare-reports`, `compare-transports`, `gen`, `c1 baseline|compare|analyze`, `bench gen|shares`.
+- A command that finds nobody holding the lock takes it for its own duration and releases it at the end, also on an error, on SIGINT and on SIGTERM. A lock that a command took by itself and whose taker
+  is dead (SIGKILL) is cleared by the next command.
+- The lock is about the owner, not about which commands may run together: what lab spec 6.4a and the address plan allow stays allowed for one owner. The scripts (`run_level3.sh`, `run_c1_core.sh`,
+  `run_php_tests.sh`) take the lock with `lock take` at their start and release it in a `trap`; their `labsim` calls are then the same owner's.
+- Scripts (task 236 part 3): `run_level3.sh`, `run_c1_core.sh`, `../run_php_tests.sh` and `setup/lab-proxies.sh` / `setup/lab-proxy.sh` (create, start, stop, remove) source `lock.sh`: `lab_lock_take` at the start
+  (`labsim lock take --if-needed`: a lock of the same owner is left to its caller) and `lab_lock_release` in the `trap`. A `*_check.py` or `c_*.py` file that calls `labsim` is covered by `labsim` itself; one
+  that writes `topo_*` or the lab hosts by itself (SQL or API) does not take the lock: it runs under `run_php_tests.sh` / `run_level3.sh`, or by hand next to `labsim lock take`.
+
+## The web panel (task 237)
+
+`panel/`: a small web front of `labsim` for testers without a shell (Python standard library only, plus PyYAML as the rest of the lab). It changes the lab only by running `python -m labsim ...` (and
+`setup/lab-proxies.sh start|stop`) as a job, reads state only from `labsim status --json` and `reports/`, and does not import `labsim` or touch the database or the Zabbix API.
+
+```
+ZBX_TOKEN=... panel/start.sh start                         # http://127.0.0.1:8080/ (loopback only: no password)
+ZBX_TOKEN=... LABPANEL_PASSWORD=... panel/start.sh start --listen 192.0.2.10 --port 8080     # on the LAN: a shared password is asked
+panel/start.sh status | stop                               # log: run/panel/panel.log; jobs: run/panel/jobs/<id>.{json,log,exit}
+python -m panel --listen 127.0.0.1 --port 8080             # in the foreground;  setup/lab-panel.service: a systemd user unit
+```
+
+- Variables: `ZBX_TOKEN` (passed to the jobs only; never written to a file or shown: every log line is masked, `***`), `LABPANEL_PASSWORD` (one shared password; without it the panel refuses a non-loopback
+  `--listen`), `LABPY` (the lab python), `LABPANEL_TOPOLOGY_URL` (the link to the topology view; default: the Zabbix url of the lab file, as `labsim show` prints it).
+- At login a person gives a name. Every command runs with `LABSIM_OWNER=<name>`, so the owner lock applies to people in the panel as to the CLI and the agent. A refusal of the lock (exit 3) is shown as
+  "refused: the lab is held", not as an error.
+- One job at a time. A job is one command in its own session with its output straight into `run/panel/jobs/<id>.log`; it survives a restart of the panel (the panel finds it by its pid and the exit code a small
+  wrapper writes to `<id>.exit`). A job can be stopped: SIGINT first (labsim restores what a run changed; its message is in the log), SIGTERM after 30 s.
+- **A tester can:** take, release and break the lock; `show <scenario> [--step n] [--reset]`, `show --ingest-only`, `down`, `step n`, `fault <device> unreachable|none`; `run <scenario> --reset` (the panel always
+  adds `--reset`; both ask to confirm); `restore`; start and stop `lab-proxy-a` and `lab-proxy-b`; read the reports, one as a page (steps, failed assertions and why), and compare two.
+- **Needs a shell:** `bench`, `c1`, `corpus-smoke`, `provision --prune`, `gen`, editing YAML; and a stand whose data a script of its `tools/` builds (`office-demo`: `cd database/topology/lab/stands/office-demo &&
+  python3 tools/add_demo_rows.py`): the panel shows that command when the data is not built.
 
 ## Rules the tool keeps
 

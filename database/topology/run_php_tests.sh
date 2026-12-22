@@ -33,6 +33,10 @@ failed=0
 labpy=${LABPY:-$HOME/work/labenv/bin/python}
 phpunit=${PHPUNIT:-$HOME/work/tools/phpunit-8.5.phar}
 results=$(mktemp)
+# task 236: the lab has one owner; the checks below change the lab and the topo_* tables. A caller of the same owner (run_level3.sh) keeps its lock.
+py=$labpy; lab_dir=$here/lab
+. "$here/lab/lock.sh"
+[ $list_only = 1 ] || lab_lock_take "run_php_tests.sh"
 # the legend state of Admin (the page checks toggle it): saved at the start, put back at the end, also after a failure (task 100 §4)
 # task 161 (D46 item 4): the page checks log in as ZBX_UI_USER, a second Super admin, so the rows they write are of that user, not of Admin
 ui_user=${ZBX_UI_USER:-Admin}; ui_user=${ui_user//\'/}
@@ -120,7 +124,7 @@ restore_automatic_runs() {
 }
 [ -z "$auto_stopped_saved" ] || mysql -u"$user" zabbix -e "UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1" 2>/dev/null
 # one trap: a second `trap ... EXIT` replaces the first (the legend and the results file were not cleaned before task 161)
-trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; restore_automatic_runs; rm -f "$results"' EXIT
+trap 'restore_kept_filter; restore_legend; clean_ui_user_rows; restore_automatic_runs; lab_lock_release; rm -f "$results"' EXIT
 
 save_kept_filter      # before the first test: a test of any area may change the rows
 
@@ -284,7 +288,7 @@ fi
 
 # ---- 4. lab unit tests and the converter of the corpus (PyYAML, mysql-connector: the lab venv) ----
 if [ -x "$labpy" ]; then
-	exec_test "lab/tests (unittest discover, 19 files)" /tmp/topo_t_lab_unit.log bash -c "cd '$here/lab' && '$labpy' -m unittest discover -s tests"
+	exec_test "lab/tests (unittest discover)" /tmp/topo_t_lab_unit.log bash -c "cd '$here/lab' && '$labpy' -m unittest discover -s tests"
 	exec_test corpus/test_corpus_walk.py /tmp/topo_t_corpus_walk.log bash -c "cd '$here/corpus' && '$labpy' -m unittest test_corpus_walk.py"
 else
 	skip "lab/tests (unittest discover)" "no python with PyYAML at $labpy (LABPY)"
@@ -464,6 +468,8 @@ else
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"
+		# task 238 part 1: a real click on Delete link of two Ports with an active and a superseded link: only the active link goes (API 0.43 §6.3, model §9.1 F-3)
+		page_test "page: Delete link of two Ports with an active and a superseded link (only the active goes; task 238)" /tmp/topo_t_unlink_superseded.log python3 "$here/ui_check_040/unlink_superseded_check.py"
 		# the Junction projection (§12.6, 104): one node on the anchor Port, lines to the Devices behind it, its read-only panel, Back, the selection ring
 		page_test "page: Junction projection (node, lines, panel, Back)" /tmp/topo_t_junction_page.log python3 "$here/ui_check_040/junction_check.py"
 		# a manual Device: the create dialog, the panel, a manual port, a link, edit, delete (099; the database login of the harness, `mysql -uzabbix zabbix`)

@@ -5,8 +5,12 @@ import json
 import os
 import subprocess
 
+import sys
+
 import pytest
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 from labsim import db, model
 from test_topology_targets_db import Fixture, build
 
@@ -175,7 +179,7 @@ def test_housekeeping(tmp_path):
         stays = [inside, merged_a, merged_b, notsame, accept, in_keys_b, manual_dev, manual_link_dev, acked, rep, hosted_gone, ack_edge_a, gone_p, in_snap, recent, linked]
         assert f.exists('topo_nodes', stays) == set(stays)
         assert f.exists('topo_edges', [l_new, l_manual, l_live]) == {l_new, l_manual, l_live}
-        assert f.sql("SELECT COUNT(*) FROM topo_edges WHERE JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.discovered_via')) = 'manual' AND id IN (%s)" % ','.join(str(i) for i in f.edges))[0][0] == 3
+        assert f.sql("SELECT COUNT(*) FROM topo_edges WHERE " + tj.text('attrs', '$.discovered_via') + " = 'manual' AND id IN (%s)" % ','.join(str(i) for i in f.edges))[0][0] == 3
         assert f.sql("SELECT COUNT(*) FROM topo_decision WHERE kind = 'no_host' AND key_a = %s", (mac % 14,))[0][0] == 1      # the record of a deleted Device stays
         audit = f.sql("SELECT details, username FROM auditlog WHERE resourcetype = 62 AND clock = %s", (NOW,))
         assert len(audit) == 1 and audit[0][1] == 'Zabbix server'

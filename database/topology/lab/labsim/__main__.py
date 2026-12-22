@@ -1,10 +1,11 @@
 """python -m labsim <command>   (run from database/topology/lab/)"""
 import argparse
+import contextlib
 import json
 import os
 import sys
 
-from . import bench, c1, corpus, ctl, db, gen, model, runner, show as show_mode, zbx
+from . import bench, c1, corpus, ctl, db, gen, model, runner, show as show_mode, lock, statusjson, zbx
 from .model import LabError
 
 
@@ -21,7 +22,8 @@ def main(argv=None):
     p.add_argument('--out', default='walks')
     p = sub.add_parser('up'); p.add_argument('scenario', nargs='?', default='S0')
     sub.add_parser('down', help='stop the stand that is up (after a show: also put the freshness macro back)')
-    sub.add_parser('status', help='the stand that is up, its scenario and step, and its processes')
+    p = sub.add_parser('status', help='the stand that is up, its scenario and step, and its processes')
+    p.add_argument('--json', action='store_true', help='one JSON object (task 236): files and processes only, no database, no API, no ZBX_TOKEN; exit 0 also when nothing is up')
     p = sub.add_parser('show', help='put a stand into Zabbix and leave it there for a person to look at (lab spec 6.4a); no assertions, no report')
     p.add_argument('scenario', nargs='?')
     p.add_argument('--step', type=int, default=None, help='run the steps 0 to n (default: step 0) and stay at step n')
@@ -57,11 +59,67 @@ def main(argv=None):
     p.add_argument('--files', help='run: comma-separated walk names (without .snmprec); default: every walk')
     p.add_argument('--core', action='store_true', help='C1-core: the walks of stands/corpus/core.txt (run), its own result reports/C1-core.json and its own baseline baseline-core.json (baseline, compare)')
     p.add_argument('--result', default=None); p.add_argument('--timeout', type=int, default=150)
+    p = sub.add_parser('lock', help='the owner lock of the lab (task 236): take | release | break')
+    p.add_argument('action', choices=['take', 'release', 'break'])
+    p.add_argument('--note', default='', help='take: why (shown to the others)')
+    p.add_argument('--if-needed', action='store_true', help='take: when you hold the lock already, leave it as it is and exit %d (a script that must not release its caller\'s lock)' % lock.EXIT_MINE)
+    p.add_argument('--reason', default='', help='break: why (written to run/lock.log)')
     sub.add_parser('restore', help='restore what an interrupted run changed in Zabbix (item intervals, freshness macro)')
     p = sub.add_parser('compare-reports', help='compare two run reports, ignoring clocks and ids'); p.add_argument('a'); p.add_argument('b')
     p = sub.add_parser('compare-transports', help='compare the reports of one scenario run on lld and on push (equivalence, identity bytes)')
     p.add_argument('lld'); p.add_argument('push')
     a = ap.parse_args(argv)
+    try:
+        with (lock.guard() if changes_lab(a) else contextlib.nullcontext()):
+            return _dispatch(a)
+    except lock.LockHeld as e:
+        print('error: %s' % e, file=sys.stderr)
+        return lock.EXIT_HELD
+
+
+def changes_lab(a):
+    """The commands that change the lab or Zabbix take the owner lock (task 236, lab README "The owner lock"); the others (status, lock, export-walks, compare-*, gen, c1 baseline/compare/analyze,
+    bench gen/shares, corpus-smoke --dry-run) never check it."""
+    if a.cmd in ('up', 'down', 'show', 'step', 'fault', 'provision', 'run', 'restore', 'remove'):
+        return True
+    if a.cmd == 'bench':
+        return a.action not in ('shares', 'gen')
+    if a.cmd == 'c1':
+        return a.action == 'run'
+    if a.cmd == 'corpus-smoke':
+        return not a.dry_run
+    return False
+
+
+def lock_command(a):
+    try:
+        if a.action == 'take':
+            held = lock.take(a.note, if_needed=a.if_needed)
+            if held is None:
+                print('the lab is held by you already')
+                return lock.EXIT_MINE
+            print('the lab is held by %s: %s' % (held['owner'], held.get('note') or '(no note)'))
+        elif a.action == 'release':
+            held = lock.release()
+            print('released the lock of %s' % held['owner'] if held else 'nobody holds the lab')
+        else:
+            held = lock.break_lock(a.reason)
+            print('broke the lock of %s (logged in run/lock.log)' % held['owner'] if held else 'nobody holds the lab')
+    except lock.LockHeld as e:
+        print('error: %s' % e, file=sys.stderr)
+        return lock.EXIT_HELD
+    except LabError as e:
+        print('error: %s' % e, file=sys.stderr)
+        return 2
+    return 0
+
+
+def _dispatch(a):
+    if a.cmd == 'lock':
+        return lock_command(a)
+    if a.cmd == 'status' and a.json:
+        print(json.dumps(statusjson.build(), indent=1, sort_keys=True))
+        return 0
     try:
         a.lab = (getattr(a, 'show_lab', None) or a.lab)
         if a.cmd in ('down', 'status', 'restore') and not a.lab:

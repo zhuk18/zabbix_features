@@ -101,23 +101,29 @@ try:
     row = {'{#IFINDEX}': '1'}
     values = {'steps': {'data': [dict(row, **{'{#SECTION}': 'port'})], 'topology': {'sources': [{'source': 'cdp', 'mib': 'not_found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 2},
                                                                                               {'source': 'ports', 'mib': 'found', 'dropped': 0}]}},
-              'plain': [row]}
+              'plain': [row],
+              # task 239 part 1: the five sources of the step since D137 (mndp), in the order of the step parameter; a source with no rows of its own (device) has its line too
+              'five': {'data': [dict(row, **{'{#SECTION}': 'port'})], 'topology': {'sources': [{'source': 'ports', 'mib': 'found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 1}, {'source': 'cdp', 'mib': 'not_found', 'dropped': 0},
+                                                                                              {'source': 'mndp', 'mib': 'not_found', 'dropped': 0}, {'source': 'device', 'mib': 'found', 'dropped': 0}]}}}
     extra = {}
     for name in values:
         extra[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Source lines ' + name, 'key_': 'rowcon.sources.' + name, 'type': 2})['itemids'][0]
         api('topologyprototype.create', [{'itemid': extra[name], 'sections': [{'section': 1}]}])
     now = int(time.time())
     check(send(['%s\trowcon.sources.%s\t%d\t%s\n' % (HOST, n, now, json.dumps(v, separators=(',', ':'))) for n, v in values.items()]), 'the two values are sent')
-    end = time.time() + 120
+    end = time.time() + 240
     errors = {}
     while time.time() < end:
         errors = {r['itemid']: r['error'] for r in api('discoveryrule.get', {'itemids': list(extra.values()), 'output': ['itemid', 'error']})}
-        if errors.get(extra['steps']):
+        if errors.get(extra['steps']) and errors.get(extra['five']):
             break
         time.sleep(2)
     lines = [l for l in errors.get(extra['steps'], '').split('\n') if l.startswith('Topology source')]
     check(lines == ['Topology source cdp: MIB not found', 'Topology source lldp: MIB found, 2 rows dropped', 'Topology source ports: MIB found, 0 rows dropped'],
           'a rule with the native step: one line per source, in the order of the step parameter', errors.get(extra['steps']))
+    five = [l for l in errors.get(extra['five'], '').split('\n') if l.startswith('Topology source')]
+    check(five == ['Topology source ports: MIB found, 0 rows dropped', 'Topology source lldp: MIB found, 1 rows dropped', 'Topology source cdp: MIB not found', 'Topology source mndp: MIB not found',
+                   'Topology source device: MIB found, 0 rows dropped'], 'a rule with the five sources of D137: one line per source, mndp and device included, in the order of the step parameter', errors.get(extra['five']))
     check('Topology source' not in errors.get(extra['plain'], ''), 'a rule without the native step has no such line', errors.get(extra['plain']))
 
     print('=== the frontend: the same table through CTopologySection::checkRows() ===')

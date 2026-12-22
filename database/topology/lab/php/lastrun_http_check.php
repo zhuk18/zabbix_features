@@ -100,7 +100,10 @@ $by_port = $admin->json('topology.observations.get&limit=5000&port_id='.$port.'&
 check($by_port !== [] && count($by_port) < count($all) && count(array_filter($by_port, static fn (array $o): bool => (string) $o['local_port']['id'] !== (string) $port && $o['edge_id'] === null)) === 0
 	&& count(array_filter($by_port, static fn (array $o): bool => (string) $o['local_port']['id'] === (string) $port)) === count(array_filter($all, static fn (array $o): bool => (string) $o['local_port']['id'] === (string) $port)),
 	'port_id: the observations reported on that Port and the claims of the links that end at it', count($by_port));
-$device = $all[0]['remote_device']['id'] ?? null;
+// task 239 part 2: an observation that HAS a remote Device (the first one may have none: then no device_id is sent and nothing is filtered)
+$with_device = array_values(array_filter($all, static fn (array $o): bool => isset($o['remote_device']['id'])));
+check($with_device !== [], 'the lab has an observation with a remote Device');
+$device = $with_device[0]['remote_device']['id'] ?? null;
 $by_device = $admin->json('topology.observations.get&limit=5000&device_id='.$device.'&outcome[]=applied&outcome[]=device_only&outcome[]=shadowed&outcome[]=conflict&outcome[]=ambiguous')['observations'] ?? [];
 check($by_device !== [] && count(array_filter($by_device, static fn (array $o): bool => (string) ($o['remote_device']['id'] ?? '') !== (string) $device)) === 0, 'device_id still gives the observations about that Device');
 $bad = $admin->json('topology.observations.get&reporter_hostid=abc');
