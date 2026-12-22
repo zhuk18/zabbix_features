@@ -58,7 +58,7 @@ r1() {
 
 echo "level 3 start $(date +%T), logs in $logs"
 item R1-reset r1
-item harness ../run_php_tests.sh "$user"
+item harness env FENCE_CHECK=1 ../run_php_tests.sh "$user"
 down
 item D1 "$py" expected_check.py D1 --run
 for s in S8:4 S9:1 S10:3 S12:4 S13:1; do

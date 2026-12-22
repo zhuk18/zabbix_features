@@ -1,0 +1,40 @@
+#!/bin/bash
+# task 240_fix item 5: c_fence_check.py needs a server built with the failpoint (-DZBX_TOPOLOGY_MANAGER_DEBUG). This builds it in place, runs the check and ALWAYS puts the normal binary back and
+# starts the server again (also when the check or the build fails). It stops the zabbix_server of this machine. Needs ZBX_TOKEN and a stand up (R1). Exit code: that of the check.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+conf=conf/zabbix_server.conf
+out=${1:-$(mktemp -d)}
+py=${LABPY:-$HOME/work/labenv/bin/python}
+
+stop_server() {
+	pkill -TERM -x zabbix_server
+	for _ in $(seq 120); do pgrep -x zabbix_server >/dev/null || return 0; sleep 1; done
+	echo "the server does not stop" >&2
+	return 1
+}
+
+build() {   # build [extra CFLAGS]: the object of the topology manager is built again, then the server is linked
+	local flags
+	touch "$root/src/zabbix_server/topology/topology_manager.c"
+	if [ -n "${1:-}" ]; then
+		flags=$(make -C "$root/src/zabbix_server" -pn 2>/dev/null | sed -n 's/^CFLAGS = //p' | head -1)
+		make -C "$root" -j4 CFLAGS="$flags $1" >"$out/build.log" 2>&1
+	else
+		make -C "$root" -j4 >"$out/build.log" 2>&1
+	fi
+}
+
+install_and_start() { stop_server && cp "$root/src/zabbix_server/zabbix_server" "$root/sbin/zabbix_server" && (cd "$root" && ./sbin/zabbix_server -c $conf); }
+
+restore() {
+	build && install_and_start && echo "the normal server is built, installed and started again" || { echo "RESTORE OF THE NORMAL SERVER FAILED, see $out/build.log" >&2; exit 2; }
+}
+
+mkdir -p "$out"
+trap restore EXIT
+build -DZBX_TOPOLOGY_MANAGER_DEBUG || { echo "the build with the failpoint failed, see $out/build.log" >&2; exit 2; }
+install_and_start || exit 2
+sleep 30      # the configuration cache of the server
+CF_SERVER_ROOT=$root CF_SERVER_CONF=$conf "$py" "$here/c_fence_check.py" "$out"

@@ -567,6 +567,18 @@ for c in 3 3b 4a 4c 4d; do
 	fi
 done
 
+# task 240_fix item 5: the fence of the C run (task 192, D101). It builds the server with the failpoint, runs c_fence_check.py and puts the normal binary back (about two builds and three restarts of
+# the server), so it is asked for: FENCE_CHECK=1, which run_level3.sh sets.
+if [ "${FENCE_CHECK:-}" = 1 ]; then
+	if [ -n "${ZBX_TOKEN:-}" ]; then
+		exec_test lab/c_fence_check.py /tmp/topo_t_c_fence.log "$here/lab/c_fence_run.sh"
+	else
+		skip lab/c_fence_check.py "ZBX_TOKEN is not set"
+	fi
+else
+	skip lab/c_fence_check.py "FENCE_CHECK=1 is not set (level 3 sets it; it builds and restarts the server)"
+fi
+
 # ---- 8. the path through a Zabbix proxy and what the blind-spot badge reads (task 128 parts 3 and 4; model §6.7.0, §4.8). Not in a default run: it runs ingest on R1 after three reporters moved to the proxy, so R1 must be restored after it
 #         (a new Device for every CDP-only neighbor of those reporters, in the segment of the proxy). Set LAB_PROXY=1; the proxy is made once with lab/setup/lab-proxy.sh create and started and stopped by the check ----
 if [ "${LAB_PROXY:-}" = 1 ]; then
