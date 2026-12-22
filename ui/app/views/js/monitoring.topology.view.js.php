@@ -3640,7 +3640,9 @@ const view = new class {
 		// "Possible duplicates only" and the focus host draw the others. A Host without a Device and without a drawn link follows the same rule (091); a Proxy is in the view by the view scope rules.
 		const focus_id = this.focusNodeId(nodes);
 		// (the rule is for every node: a Host without a Device too; a Proxy is in the view by the view scope rules)
-		nodes = nodes.filter(node => G.isDrawn(node, {has_link: link_count.has(String(node.id)), show_unlinked: this.show_unlinked, only_duplicates: this.only_duplicates,
+		// V-1 item 1: a Device that is in a Junction (or the reporter of one) is drawn without a link of its own, also with "Show devices without links" off
+		const in_junction = new Set(junction_nodes.flatMap(junction_node => [String(junction_node.parent), ...junction_node.devices.map(String)]));
+		nodes = nodes.filter(node => G.isDrawn(node, {has_link: link_count.has(String(node.id)) || in_junction.has(String(node.id)), show_unlinked: this.show_unlinked, only_duplicates: this.only_duplicates,
 			is_focus: String(node.id) === focus_id, is_pinned: this.pinned.has(String(node.id))}));
 		nodes.push(...group_nodes.filter(group_node => nodes.some(node => String(node.id) === group_node.parent)));
 		// a projection is drawn with its reporter and at least two of its Devices (the others of the view may be folded into a group or hidden)
