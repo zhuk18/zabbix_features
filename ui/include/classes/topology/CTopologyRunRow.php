@@ -1,10 +1,9 @@
 <?php
 
-require_once __DIR__.'/../../../../database/topology/topology_run.inc.php';
 
 /**
  * The run row of the topology reconciliation (topology-1-model.md §6.1, 2.65; FR-C O-7, O-14, V-21), through the frontend database layer: the UI only requests a run (the scheduled
- * CLI job executes it), reads the state and the last run from the row, and takes the run lock around a write action. The constants are in database/topology/topology_run.inc.php,
+ * CLI job executes it), reads the state and the last run from the row, and takes the run lock around a write action. The constants are in CTopologyRunRules,
  * the same file that ingest.php uses.
  */
 class CTopologyRunRow {
@@ -41,9 +40,9 @@ class CTopologyRunRow {
 		return $row ?: null;
 	}
 
-	/** The state of the run and the request (topology_run_state). */
+	/** The state of the run and the request (CTopologyRunRules::state). */
 	public static function state(): array {
-		return topology_run_state(self::row(), time());
+		return CTopologyRunRules::state(self::row(), time());
 	}
 
 	/**
@@ -53,7 +52,7 @@ class CTopologyRunRow {
 		self::ensure();
 		$now = time();
 		// 2.146 (D44): the frontend's request has the reason `user`; a waiting request of a weaker reason (a server's `timer` or `data`) becomes a `user` request and keeps its time
-		DBexecute(topology_request_statement('user', $username ?? (string) (CWebUser::$data['username'] ?? ''), $now, static fn (string $value): string => zbx_dbstr($value)));
+		DBexecute(CTopologyRunRules::requestStatement('user', $username ?? (string) (CWebUser::$data['username'] ?? ''), $now, static fn (string $value): string => zbx_dbstr($value)));
 
 		return (int) (self::row()['requested_at'] ?? $now);
 	}
@@ -64,7 +63,7 @@ class CTopologyRunRow {
 	 */
 	public static function requestData(): void {
 		self::ensure();
-		DBexecute(topology_request_statement('data', '', time(), static fn (string $value): string => zbx_dbstr($value)));
+		DBexecute(CTopologyRunRules::requestStatement('data', '', time(), static fn (string $value): string => zbx_dbstr($value)));
 	}
 
 	/**
@@ -77,7 +76,7 @@ class CTopologyRunRow {
 			return ['status' => 'idle', 'started_at' => null, 'finished_at' => null, 'summary' => null,
 				'automatic_runs_stopped' => 0, 'crash' => null];
 		}
-		$state = topology_run_state($row, time());
+		$state = CTopologyRunRules::state($row, time());
 		$summary = $row['summary'] !== null && $row['summary'] !== '' ? json_decode((string) $row['summary'], true) : null;
 
 		return [
@@ -124,16 +123,16 @@ class CTopologyRunRow {
 	}
 
 	/**
-	 * Takes the run lock for a write action: waits up to TOPOLOGY_ACTION_WAIT seconds, then gives up. The lock is released by release() and, whatever happens to the request, at its end.
+	 * Takes the run lock for a write action: waits up to CTopologyRunRules::ACTION_WAIT seconds, then gives up. The lock is released by release() and, whatever happens to the request, at its end.
 	 */
 	public static function lock(): bool {
 		self::ensure();
 		$owner = 'action:'.(gethostname() ?: 'host').':'.getmypid().':'.bin2hex(random_bytes(4));
-		$deadline = microtime(true) + TOPOLOGY_ACTION_WAIT;
+		$deadline = microtime(true) + CTopologyRunRules::ACTION_WAIT;
 		do {
 			$now = time();
 			DBexecute('UPDATE topo_run SET owner='.zbx_dbstr($owner).', heartbeat='.zbx_dbstr($now).
-				' WHERE id=1 AND (owner='.zbx_dbstr('').' OR heartbeat<'.zbx_dbstr($now - TOPOLOGY_RUN_LOCK_TIMEOUT).')');
+				' WHERE id=1 AND (owner='.zbx_dbstr('').' OR heartbeat<'.zbx_dbstr($now - CTopologyRunRules::RUN_LOCK_TIMEOUT).')');
 			if ((self::row()['owner'] ?? '') === $owner) {
 				if (self::$held === null) {
 					register_shutdown_function([self::class, 'release']);
@@ -157,11 +156,11 @@ class CTopologyRunRow {
 
 	/**
 	 * The fence (D101): the token of this request into topo_run_mark.owner, one statement, so a transaction of its own (no transaction is open here: the caller closed the client's transaction).
-	 * Waits TOPOLOGY_ACTION_WAIT seconds at most for a step of the old owner that holds the row; false: it timed out or failed (the action is refused as busy). The fence stays when the lock is released.
+	 * Waits CTopologyRunRules::ACTION_WAIT seconds at most for a step of the old owner that holds the row; false: it timed out or failed (the action is refused as busy). The fence stays when the lock is released.
 	 */
 	private static function writeFence(string $owner): bool {
 		try {
-			DBexecute('SET SESSION innodb_lock_wait_timeout='.(int) TOPOLOGY_ACTION_WAIT);
+			DBexecute('SET SESSION innodb_lock_wait_timeout='.(int) CTopologyRunRules::ACTION_WAIT);
 			$written = DBexecute('INSERT INTO topo_run_mark (id,owner) VALUES (1,'.zbx_dbstr($owner).') ON DUPLICATE KEY UPDATE owner=VALUES(owner)');
 		}
 		catch (Throwable $e) {
@@ -207,7 +206,7 @@ class CTopologyRunRow {
 	}
 
 	/**
-	 * Runs $action while this request holds the run lock (the transaction of the action is inside). When a run holds the lock for more than TOPOLOGY_ACTION_WAIT seconds, the action
+	 * Runs $action while this request holds the run lock (the transaction of the action is inside). When a run holds the lock for more than CTopologyRunRules::ACTION_WAIT seconds, the action
 	 * is refused with an Exception whose message is the text of the model (§6.1); the controllers show it in the JSON error form of the other topology errors.
 	 *
 	 * @throws Exception
@@ -222,7 +221,7 @@ class CTopologyRunRow {
 		}
 
 		if (!self::lock()) {
-			throw new Exception(TOPOLOGY_BUSY_MESSAGE);
+			throw new Exception(CTopologyRunRules::BUSY_MESSAGE);
 		}
 		try {
 			// D101: the action runs in a transaction of its own that starts with the check of the fence (an API call has its own: CTopologyApiService::withRunLock)
@@ -231,7 +230,7 @@ class CTopologyRunRow {
 			if (!self::fenceHolds((string) self::$held)) {
 				DBend(false);
 
-				throw new Exception(TOPOLOGY_BUSY_MESSAGE);
+				throw new Exception(CTopologyRunRules::BUSY_MESSAGE);
 			}
 
 			try {

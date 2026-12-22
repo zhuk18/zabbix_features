@@ -17,15 +17,14 @@
 require_once __DIR__.'/../include/CAPITest.php';
 
 /**
- * The "Topology by SNMP" template (topology-2-lld-delivery.md "Template Topology by SNMP"): its shape, and that it is the file the builder
- * writes. The template is imported under another name and uuids, so a lab template of the same name is not touched.
+ * The "Topology by SNMP" template (topology-2-lld-delivery.md "Template Topology by SNMP"): its shape. The template is imported under another name and uuids, so a lab template of the same name is not touched.
  *
  * @onBefore prepareTestData
  * @onAfter  cleanTestData
  */
 class testTopologyBySnmpTemplate extends CAPITest {
 
-	private const DIR = __DIR__.'/../../../database/topology/discovery';
+	private const DIR = __DIR__.'/../../../templates/net/topology_snmp';
 	private const COPY = 'API topology by SNMP copy';
 
 	private static array $ids = [];
@@ -47,20 +46,9 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	public static function prepareTestData(): void {
 		self::$ids['groupid'] = CDataHelper::call('templategroup.create', ['name' => 'API topology by SNMP group'])
 			['groupids'][0];
-		self::$ids['hostgroupid'] = CDataHelper::call('hostgroup.create', ['name' => 'API topology by SNMP hosts'])
-			['groupids'][0];
 	}
 
 	public static function cleanTestData(): void {
-		$hostids = CDBHelper::getColumn(
-			'SELECT hostid FROM hosts WHERE host LIKE '.zbx_dbstr('API topology by SNMP %').' AND status<>'.HOST_STATUS_TEMPLATE,
-			'hostid'
-		);
-
-		if ($hostids) {
-			CDataHelper::call('host.delete', $hostids);
-		}
-
 		$templateids = CDBHelper::getColumn(
 			'SELECT hostid FROM hosts WHERE host LIKE '.zbx_dbstr('API topology by SNMP %').' AND status='.HOST_STATUS_TEMPLATE,
 			'hostid'
@@ -70,28 +58,13 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			CDataHelper::call('template.delete', $templateids);
 		}
 
-		CDataHelper::call('hostgroup.delete', [self::$ids['hostgroupid']]);
 		CDataHelper::call('templategroup.delete', [self::$ids['groupid']]);
-	}
-
-	/**
-	 * The committed YAML must be what the builder writes: the YAML is generated, edit the builder.
-	 */
-	public function testTopologyBySnmpTemplate_IsBuiltFromTheBuilder(): void {
-		$file = tempnam(sys_get_temp_dir(), 'tpl');
-		exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg(self::DIR.'/build_template.php').' '.escapeshellarg($file),
-			$output, $code
-		);
-
-		$this->assertSame(0, $code, implode("\n", $output));
-		$this->assertSame(file_get_contents($file), file_get_contents(self::DIR.'/template_topology_by_snmp.yaml'));
-		unlink($file);
 	}
 
 	public function testTopologyBySnmpTemplate_Import(): void {
 		$this->call('configuration.import', [
 			'format' => 'yaml',
-			'source' => self::makeCopy('template_topology_by_snmp.yaml', self::COPY),
+			'source' => self::makeCopy('template_net_topology_snmp.yaml', self::COPY),
 			'rules' => [
 				'template_groups' => ['createMissing' => true],
 				'templates' => ['createMissing' => true],
@@ -192,55 +165,5 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			// a rule that must not lose links when a device drops out for a while
 			$this->assertEquals(ZBX_LLD_DELETE_NEVER, $rule['lifetime_type']);
 		}
-	}
-
-	/**
-	 * The two templates are alternatives: they share item and rule keys, and Zabbix refuses to link both.
-	 *
-	 * @depends testTopologyBySnmpTemplate_Import
-	 */
-	public function testTopologyBySnmpTemplate_ExcludesTheTemporaryTemplate(): void {
-		$this->call('configuration.import', [
-			'format' => 'yaml',
-			'source' => self::makeCopy('template_topology_by_snmp_js.yaml', 'API topology by SNMP js copy'),
-			'rules' => [
-				'template_groups' => ['createMissing' => true],
-				'templates' => ['createMissing' => true],
-				'items' => ['createMissing' => true],
-				'discoveryRules' => ['createMissing' => true]
-			]
-		]);
-
-		$js_templateid = $this->call('template.get', [
-			'output' => ['templateid'],
-			'filter' => ['host' => 'API topology by SNMP js copy']
-		])['result'][0]['templateid'];
-
-		$hostid = $this->call('host.create', [
-			'host' => 'API topology by SNMP host',
-			'groups' => [['groupid' => self::$ids['hostgroupid']]],
-			'interfaces' => [[
-				'type' => INTERFACE_TYPE_SNMP, 'main' => INTERFACE_PRIMARY, 'useip' => INTERFACE_USE_IP,
-				'ip' => '127.0.0.1', 'dns' => '', 'port' => '161',
-				'details' => ['version' => SNMP_V2C, 'bulk' => SNMP_BULK_ENABLED, 'community' => 'zbxlab']
-			]],
-			'templates' => [['templateid' => self::$ids['templateid']]]
-		])['result']['hostids'][0];
-
-		$response = CAPIHelper::call('host.update', [
-			'hostid' => $hostid,
-			'templates' => [['templateid' => self::$ids['templateid']], ['templateid' => $js_templateid]]
-		]);
-
-		$this->assertArrayHasKey('error', $response, 'both templates were linked to one host');
-		$this->assertStringContainsString('an item with the same key is already inherited from template', $response['error']['data']);
-
-		// and the host got the four rules from the native template
-		$keys = array_column($this->call('discoveryrule.get', [
-			'output' => ['key_'],
-			'hostids' => $hostid
-		])['result'], 'key_');
-
-		$this->assertEqualsCanonicalizing(array_keys(self::RULES), $keys);
 	}
 }

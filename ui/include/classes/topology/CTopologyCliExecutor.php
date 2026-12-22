@@ -3,7 +3,6 @@
 ** Zabbix topology: the executor of today (task 168; D23): the run row and the lock through CTopologyRunRow, the run as a child process of `ingest.php`.
 **/
 
-require_once __DIR__.'/../../../../database/topology/topology_run.inc.php';
 
 /**
  * Implements ITopologyExecutor with the code that exists: the request, the lock and the state are CTopologyRunRow (the frontend database layer, the same constants as ingest.php); `run()` starts
@@ -53,7 +52,7 @@ class CTopologyCliExecutor implements ITopologyExecutor {
 
 	public function lock(): string {
 		if (!CTopologyRunRow::lock()) {
-			throw new CTopologyBusyException(TOPOLOGY_BUSY_MESSAGE);
+			throw new CTopologyBusyException(CTopologyRunRules::BUSY_MESSAGE);
 		}
 
 		return (string) CTopologyRunRow::owner();

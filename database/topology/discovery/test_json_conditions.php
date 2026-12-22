@@ -8,7 +8,7 @@ require_once __DIR__.'/../topology_json.inc.php';
 /**
  * test_json_conditions.php — task 133, topology-1-model.md §18 (2.111): a JSON value is never compared with a value of another type, so that the result is the same on MariaDB and on MySQL 8.4.
  *
- * (1) The source: the topology code has no raw `JSON_EXTRACT`, `JSON_UNQUOTE`, `JSON_CONTAINS`, `JSON_VALUE` or `->>` outside topology_json.inc.php (and its twin topology_json.py); a place that
+ * (1) The source: the topology code has no raw `JSON_EXTRACT`, `JSON_UNQUOTE`, `JSON_CONTAINS`, `JSON_VALUE` or `->>` outside CTopologyJson.php (and its Python twin topology_json.py); a place that
  *     must keep one says `json-ok: <reason>` on the line or the line before. Test files, `.sql` migrations (typed, one-time) and documents are not read. This is the check that MariaDB can make:
  *     on MariaDB the raw form `JSON_EXTRACT(attrs, '$.if_index') = '5'` is TRUE, so no query on MariaDB can fail for it; the raw form is what failed on MySQL 8.4 (`findPort` made a second Port without
  *     a name), and this test fails for each of the 13 raw places that the code had before the helper.
@@ -57,7 +57,7 @@ foreach (glob($root.'/ui/app/views/js/*topology*') as $file) {
 	$files[] = $file;
 }
 // task 144 (D9 item 1, report 139 proposal 1): `LIKE` on the text of a JSON column has no function name to find, but on MySQL 8.4 the text of a JSON column is its normalized form (a space after a colon
-// and a comma), on MariaDB the text as written: a pattern with punctuation matches on one and not on the other. A "has this member" condition is TopologyJson::exists(); a search for a value in the
+// and a comma), on MariaDB the text as written: a pattern with punctuation matches on one and not on the other. A "has this member" condition is CTopologyJson::exists(); a search for a value in the
 // text (an address, a name) that is decoded and verified in PHP says `json-ok: <reason>`.
 $like = '/\b(?:attrs|summary|remote_attrs|rows_json)\b(?:\s+AS\s+\w+)?\)*\s+(?:NOT\s+)?LIKE\b/i';
 $found_like = [];
@@ -69,7 +69,7 @@ foreach ($files as $path) {
 	}
 	// task 178 (D64 item 3): the tests whose own helper queries read the JSON of the tables follow the rule too (they were false on MySQL 8.4, report server/004), and so does lab/tests
 	$checked_test = in_array($name, TESTS_BY_THE_RULE, true) || str_contains($path, '/lab/tests/');
-	if ($skipped || !preg_match('/\.(php|py|js|c|h|sh)$/', $name) || (str_starts_with($name, 'test_') && !$checked_test) || $name === 'topology_json.inc.php' || $name === 'topology_json.py'
+	if ($skipped || !preg_match('/\.(php|py|js|c|h|sh)$/', $name) || (str_starts_with($name, 'test_') && !$checked_test) || $name === 'CTopologyJson.php' || $name === 'topology_json.py'
 			|| str_contains($path, '/step_golden/')) {
 		continue;
 	}

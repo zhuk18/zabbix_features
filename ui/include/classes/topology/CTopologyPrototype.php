@@ -1,10 +1,5 @@
 <?php
 
-// The one definition of the hidden neighbor of a contradicted manual link, shared with database/topology/discovery/ingest.php.
-require_once __DIR__.'/../../../../database/topology/topology_contradiction.inc.php';
-require_once __DIR__.'/../../../../database/topology/topology_freshness.inc.php';
-require_once __DIR__.'/../../../../database/topology/topology_json.inc.php';        // the SQL conditions on the JSON attrs that give one result on MariaDB and MySQL 8.4 (model §18)
-
 class CTopologyPrototype {
 
 	// topology-1-model.md "`device_link` (Port → Device)": why a device_link ends at a Device and not at a Port. fdb_mac_only is
@@ -51,8 +46,8 @@ class CTopologyPrototype {
 
 	private static function freshSeconds(): int {
 		if (self::$fresh_seconds === null) {
-			$macro = DBfetch(DBselect('SELECT value FROM globalmacro WHERE macro='.zbx_dbstr(TOPOLOGY_FRESH_MACRO), 1), false);
-			[self::$fresh_seconds, $warning] = topology_fresh_seconds($macro ? (string) $macro['value'] : null);
+			$macro = DBfetch(DBselect('SELECT value FROM globalmacro WHERE macro='.zbx_dbstr(CTopologyFreshness::FRESH_MACRO), 1), false);
+			[self::$fresh_seconds, $warning] = CTopologyFreshness::freshSeconds($macro ? (string) $macro['value'] : null);
 			if ($warning !== null) {
 				CMessageHelper::addWarning($warning);
 			}
@@ -545,7 +540,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').($include_superseded ? '' : ' AND '.TopologyJson::missing('link.attrs', '$.superseded_at'));
+			' WHERE link.type='.zbx_dbstr('physical_link').($include_superseded ? '' : ' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at'));
 		if ($node_ids !== null) {
 			$link_sql .= $node_ids
 				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('dst_port.device_id', $node_ids)
@@ -717,7 +712,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_device ON dst_device.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('device_link').($include_superseded ? '' : ' AND '.TopologyJson::missing('link.attrs', '$.superseded_at'));
+			' WHERE link.type='.zbx_dbstr('device_link').($include_superseded ? '' : ' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at'));
 		if ($node_ids !== null) {
 			$sql .= $node_ids
 				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('link.dst_id', $node_ids)
@@ -836,7 +831,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.TopologyJson::missing('link.attrs', '$.superseded_at')      // 2.138: a superseded link is no hop
+			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at')      // 2.138: a superseded link is no hop
 		);
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];
@@ -847,7 +842,7 @@ class CTopologyPrototype {
 			'SELECT src_port.device_id AS device_a,link.dst_id AS device_b'.
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' WHERE link.type='.zbx_dbstr('device_link').' AND '.TopologyJson::missing('link.attrs', '$.superseded_at')
+			' WHERE link.type='.zbx_dbstr('device_link').' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at')
 		);
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];
@@ -951,7 +946,7 @@ class CTopologyPrototype {
 			return $why('never_ran', '');
 		}
 		// 4. the last full run left a Device with a link that is not superseded
-		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']).' AND '.TopologyJson::missing('attrs', '$.superseded_at'), 1), false)) {
+		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']).' AND '.CTopologyJson::missing('attrs', '$.superseded_at'), 1), false)) {
 			return $why('no_links', $lastrun->getUrl());
 		}
 
@@ -1005,13 +1000,13 @@ class CTopologyPrototype {
 		$others = [];
 		$result = DBselect('SELECT src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.TopologyJson::exists('link.attrs', '$.superseded_at').
+			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.CTopologyJson::exists('link.attrs', '$.superseded_at').
 			' AND ('.dbConditionId('src_port.device_id', $own).' OR '.dbConditionId('dst_port.device_id', $own).')');
 		while ($row = DBfetch($result, false)) {
 			$others[] = (string) (in_array((string) $row['device_a'], $own, true) ? $row['device_b'] : $row['device_a']);
 		}
 		$result = DBselect('SELECT src_port.device_id AS device_a,link.dst_id AS device_b FROM topo_edges link JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' WHERE link.type='.zbx_dbstr('device_link').' AND '.TopologyJson::exists('link.attrs', '$.superseded_at').
+			' WHERE link.type='.zbx_dbstr('device_link').' AND '.CTopologyJson::exists('link.attrs', '$.superseded_at').
 			' AND ('.dbConditionId('src_port.device_id', $own).' OR '.dbConditionId('link.dst_id', $own).')');
 		while ($row = DBfetch($result, false)) {
 			$others[] = (string) (in_array((string) $row['device_a'], $own, true) ? $row['device_b'] : $row['device_a']);
@@ -1240,7 +1235,7 @@ class CTopologyPrototype {
 			return [];
 		}
 		$found = [];
-		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.TopologyJson::exists('attrs', '$.created_by'));
+		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.CTopologyJson::exists('attrs', '$.created_by'));
 		while ($row = DBfetch($cursor, false)) {
 			$attrs = self::attrs($row);
 			if (($attrs['source'] ?? null) === 'manual' && CTopologyAddress::nameKey((string) ($attrs['sysname'] ?? '')) === $key) {
@@ -1260,7 +1255,7 @@ class CTopologyPrototype {
 		$super = ($user['type'] ?? null) == USER_TYPE_SUPER_ADMIN;
 		$linked = self::getTopologyLinkCounts();
 		$ids = [];
-		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id IS NULL AND '.TopologyJson::exists('attrs', '$.created_by'));
+		$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id IS NULL AND '.CTopologyJson::exists('attrs', '$.created_by'));
 		while ($row = DBfetch($cursor, false)) {
 			$attrs = self::attrs($row);
 			if (($attrs['source'] ?? null) !== 'manual' || isset($linked[(string) $row['id']])) {
@@ -1309,7 +1304,7 @@ class CTopologyPrototype {
 	 */
 	public static function duplicatesScope(?array $node_ids): array {
 		$seeds = [];
-		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.TopologyJson::exists('attrs', '$.duplicate_candidates'));
+		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.CTopologyJson::exists('attrs', '$.duplicate_candidates'));
 		while ($row = DBfetch($result)) {
 			foreach (self::attrs($row)['duplicate_candidates'] ?? [] as $candidate) {
 				$seeds[$row['id']] = true;
@@ -1392,7 +1387,7 @@ class CTopologyPrototype {
 		}
 		$own_caps = [];
 		foreach (DBfetchArray(DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.dbConditionId('id', $device_ids).
-				' AND '.TopologyJson::exists('attrs', '$.sys_cap'))) as $own_row) {
+				' AND '.CTopologyJson::exists('attrs', '$.sys_cap'))) as $own_row) {
 			$own_attrs = json_decode((string) $own_row['attrs'], true);
 
 			if (is_array($own_attrs) && isset($own_attrs['sys_cap']) && is_string($own_attrs['sys_cap']) && trim($own_attrs['sys_cap']) !== '') {
@@ -1402,7 +1397,7 @@ class CTopologyPrototype {
 
 		return CTopologyDeviceClass::ofObservations(DBfetchArray(DBselect(
 			'SELECT device_id,remote_attrs FROM topo_observations WHERE device_id IS NOT NULL AND '.dbConditionId('device_id', $device_ids).
-			' AND '.TopologyJson::exists('remote_attrs', '$.rem_sys_cap')
+			' AND '.CTopologyJson::exists('remote_attrs', '$.rem_sys_cap')
 		)), $own_caps);
 	}
 
@@ -2172,7 +2167,7 @@ class CTopologyPrototype {
 		$result = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.TopologyJson::exists('link.attrs', '$.superseded_at').
+			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.CTopologyJson::exists('link.attrs', '$.superseded_at').
 			' AND (src_port.device_id='.zbx_dbstr($deviceid).' OR dst_port.device_id='.zbx_dbstr($deviceid).' OR (link.type='.zbx_dbstr('device_link').' AND link.dst_id='.zbx_dbstr($deviceid).'))');
 		while ($row = DBfetch($result, false)) {
 			$rows[] = $row;
@@ -2196,7 +2191,7 @@ class CTopologyPrototype {
 		if ($near_ports) {
 			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
 				' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-				' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.TopologyJson::missing('link.attrs', '$.superseded_at').
+				' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at').
 				' AND ('.dbConditionId('link.src_id', $near_ports).' OR (link.type='.zbx_dbstr('physical_link').' AND '.dbConditionId('link.dst_id', $near_ports).'))');
 			while ($link = DBfetch($cursor, false)) {
 				$near = in_array((string) $link['src_id'], $near_ports, true) ? (string) $link['src_id'] : (string) $link['dst_id'];
@@ -3203,7 +3198,7 @@ class CTopologyPrototype {
 
 			// The Ports and Devices the manual link itself joins. A neighbor that is one of those Devices is this link's own far
 			// end seen at another precision (topology-1-model.md "Confirmation by discovery"): not a hidden neighbor, so not
-			// a contradiction. The hidden neighbor itself is decided by topo_hidden_neighbor(), shared with ingest.php.
+			// a contradiction. The hidden neighbor itself is decided by CTopologyContradiction::hiddenNeighbor(), shared with ingest.php.
 			$device_level = $link['row']['type'] === 'device_link';
 			$end_ports = [(int) $link['row']['src_id']];
 			if (!$device_level) {
@@ -3223,7 +3218,7 @@ class CTopologyPrototype {
 				}
 				$remote_attrs = json_decode((string) $observation['remote_attrs'], true) ?: [];
 				$local_device = $ports[$observation['local_port_id']]['device_id'] ?? null;
-				$verdict = topo_hidden_neighbor((int) $observation['local_port_id'],
+				$verdict = CTopologyContradiction::hiddenNeighbor((int) $observation['local_port_id'],
 					$local_device === null ? null : (int) $local_device,
 					$observation['device_id'] === null ? null : (int) $observation['device_id'], $end_ports, $end_devices);
 				if ($verdict['kind'] === 'own') {
@@ -3244,7 +3239,7 @@ class CTopologyPrototype {
 					'hidden_name' => $hidden !== null ? ($devices[$hidden] ?? null) : null,
 					// A third-party acknowledgment records the natural key of the reporter's local port (model "Acknowledgments").
 					'remote_key' => $verdict['third_party']
-						? topo_reporter_port_key($device_attrs[$local_device] ?? [], $ports[$observation['local_port_id']]['if_index'] ?? null)
+						? CTopologyContradiction::reporterPortKey($device_attrs[$local_device] ?? [], $ports[$observation['local_port_id']]['if_index'] ?? null)
 						: $observation['remote_key'],
 					'remote_port' => $remote_attrs['rem_port_desc'] ?? ($remote_attrs['rem_port'] ?? null),
 					'first_seen' => (int) $observation['first_seen'],
@@ -3814,7 +3809,7 @@ class CTopologyPrototype {
 			DBexecute('UPDATE IGNORE topo_edges SET dst_id='.zbx_dbstr($keep_id).' WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
 			DBexecute('DELETE FROM topo_edges WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
 			DBexecute('UPDATE topo_observations SET device_id='.zbx_dbstr($keep_id).' WHERE device_id='.zbx_dbstr($remove_id));
-			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.TopologyJson::exists('attrs', '$.shadow_ack'));
+			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.CTopologyJson::exists('attrs', '$.shadow_ack'));
 			while ($edge = DBfetch($result, false)) {
 				$attrs = self::attrs($edge);
 				$changed = false;
@@ -4325,7 +4320,7 @@ class CTopologyPrototype {
 		try {
 			// the entries that name the Device elsewhere
 			$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND id<>'.zbx_dbstr($device_id).
-				' AND ('.TopologyJson::exists('attrs', '$.duplicate_dismissed').' OR '.TopologyJson::exists('attrs', '$.duplicate_candidates').')');
+				' AND ('.CTopologyJson::exists('attrs', '$.duplicate_dismissed').' OR '.CTopologyJson::exists('attrs', '$.duplicate_candidates').')');
 			while ($row = DBfetch($result, false)) {
 				$attrs = self::attrs($row);
 				$changed = false;
@@ -4355,7 +4350,7 @@ class CTopologyPrototype {
 				}
 			}
 
-			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE '.TopologyJson::exists('attrs', '$.shadow_ack'));
+			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE '.CTopologyJson::exists('attrs', '$.shadow_ack'));
 			while ($edge = DBfetch($result, false)) {
 				$attrs = self::attrs($edge);
 				$kept = array_values(array_filter($attrs['shadow_ack'] ?? [],
@@ -5343,7 +5338,7 @@ class CTopologyPrototype {
 			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
 		while ($row = DBfetch($result, false)) {
 			// 2.107 (§12.7 part 3): the state `old` is computed for every topology type, with the allowed age of the rule (display only: ingest uses the age for the NEIGHBORS rows only, §6.2)
-			$allowed_age = topology_allowed_age(topology_rule_base($select, (int) $row['itemid']), $fresh);
+			$allowed_age = CTopologyFreshness::allowedAge(CTopologyFreshness::ruleBase($select, (int) $row['itemid']), $fresh);
 			if ((int) $row['rule_status'] !== ITEM_STATUS_ACTIVE || (int) $row['host_status'] !== HOST_STATUS_MONITORED) {
 				$row_state = 'not_used';
 			}
@@ -5467,7 +5462,7 @@ class CTopologyPrototype {
 			$rows[] = $row;
 		}
 		// Acknowledgments of the manual links that shadow these rows (attrs.shadow_ack, by hidden Device), and the Ports and
-		// Devices each manual link joins: the hidden neighbor of a row is decided by topo_hidden_neighbor(), the definition
+		// Devices each manual link joins: the hidden neighbor of a row is decided by CTopologyContradiction::hiddenNeighbor(), the definition
 		// shared with ingest.php and getContradictions() (third party: the reporter, not the end of the link it reports).
 		$acknowledged_devices = [];
 		$edge_ends = [];
@@ -5512,7 +5507,7 @@ class CTopologyPrototype {
 			$acknowledged = false;
 			$not_hidden = false;      // a shadow of the link's own far end at another precision: not contradicting
 			if ($row['outcome'] === 'shadowed' && $row['edge_id'] !== null && isset($edge_ends[$row['edge_id']])) {
-				$verdict = topo_hidden_neighbor((int) $row['local_port_id'],
+				$verdict = CTopologyContradiction::hiddenNeighbor((int) $row['local_port_id'],
 					$row['local_device_id'] === null ? null : (int) $row['local_device_id'],
 					$row['device_id'] === null ? null : (int) $row['device_id'],
 					$edge_ends[$row['edge_id']]['ports'], $edge_ends[$row['edge_id']]['devices']);

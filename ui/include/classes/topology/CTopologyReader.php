@@ -3,7 +3,6 @@
 ** Zabbix topology: the objects of the API reads (task 165, plan D18 stage 3; API spec §4.1 to §4.3, §7.1; access spec §3.2 to §3.4, §3.12).
 **/
 
-require_once __DIR__.'/../../../../database/topology/topology_json.inc.php';
 
 /**
  * Builds the Device, Port and link objects of API spec §4 for one user, from the rows of `topo_*` that CTopologyVisibility lets the user see. The answer gives ids, ints and times as strings

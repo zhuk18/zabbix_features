@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * Builds template_topology_by_snmp.yaml ("Topology by SNMP") — topology-2-lld-delivery.md "Template Topology by SNMP".
+ * Builds templates/net/topology_snmp/template_net_topology_snmp.yaml ("Topology by SNMP") — topology-2-lld-delivery.md "Template Topology by SNMP".
  *
  * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
  * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with exactly one preprocessing step "SNMP walk to topology rows" of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no
@@ -13,10 +13,10 @@ declare(strict_types=1);
  * It replaces "Topology by SNMP (temporary JS)" (template_topology_by_snmp_js.yaml, built from lld_js/). The two use
  * the same master item key on purpose: Zabbix refuses to link both to one host.
  *
- * Usage: build_template.php [output-file]   (default: template_topology_by_snmp.yaml next to this script)
+ * Usage: build_template.php [output-file]   (default: the file in templates/net/topology_snmp)
  */
 
-$output = $argv[1] ?? __DIR__.'/template_topology_by_snmp.yaml';
+$output = $argv[1] ?? __DIR__.'/../../../templates/net/topology_snmp/template_net_topology_snmp.yaml';
 
 // The walk of the master item (LLD spec 2.31 §5).
 $walk_oids = ['1.3.6.1.2.1.1.5', '1.3.6.1.2.1.2.2.1', '1.3.6.1.2.1.31.1.1.1.1', '1.3.6.1.2.1.31.1.1.1.15', '1.3.6.1.2.1.31.1.1.1.18',

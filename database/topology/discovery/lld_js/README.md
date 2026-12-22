@@ -5,7 +5,7 @@ master items feed four dependent discovery rules, one per `topology_type` (PORTS
 rule's JavaScript turns the walk text into the rows of the macro contract of that topology type (see `CTopologySection.php`).
 
 This JavaScript is the reference implementation for the preset preprocessing step of topology-2-lld-delivery.md (`../step_golden/` holds the
-golden comparison). The native template `../template_topology_by_snmp.yaml` (`../build_template.php`) replaces this
+golden comparison). The native template `templates/net/topology_snmp/template_net_topology_snmp.yaml` (`../build_template.php`) replaces this
 one; the JS stays until the end-to-end equivalence check of topology-2-lld-delivery.md "Acceptance criteria" has passed.
 
 | File | What |

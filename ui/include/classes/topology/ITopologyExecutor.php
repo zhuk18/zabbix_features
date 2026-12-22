@@ -27,9 +27,9 @@ interface ITopologyExecutor {
 	public function getRun(): array;
 
 	/**
-	 * The run lock for a write action (model §6.1): waits up to TOPOLOGY_ACTION_WAIT seconds (5, one place: database/topology/topology_run.inc.php), then throws CTopologyBusyException.
+	 * The run lock for a write action (model §6.1): waits up to CTopologyRunRules::ACTION_WAIT seconds (5, one place: CTopologyRunRules), then throws CTopologyBusyException.
 	 *
-	 * @return string  the owner token, for release(); a holder that died is freed by the time limit (TOPOLOGY_RUN_LOCK_TIMEOUT, 120 s, the heartbeat)
+	 * @return string  the owner token, for release(); a holder that died is freed by the time limit (CTopologyRunRules::RUN_LOCK_TIMEOUT, 120 s, the heartbeat)
 	 *
 	 * @throws CTopologyBusyException
 	 */

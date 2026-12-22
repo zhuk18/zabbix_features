@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from labsim import zbx  # noqa: E402
 
-FILES = {'snmp': 'template_topology_by_snmp.yaml', 'push': 'template_topology_by_push.yaml'}
+FILES = {'snmp': 'topology_snmp/template_net_topology_snmp.yaml', 'push': 'topology_push/template_net_topology_push.yaml'}
 RULES = {
     'template_groups': {'createMissing': True, 'updateExisting': False},
     'templates': {'createMissing': True, 'updateExisting': True},
@@ -28,7 +28,7 @@ def main():
     for key, name in FILES.items():
         if which not in ('both', key):
             continue
-        path = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'discovery', name)
+        path = os.path.join(HERE, '..', '..', '..', '..', 'templates', 'net', name)
         with open(path) as f:
             api.call('configuration.import', {'format': 'yaml', 'source': f.read(), 'rules': RULES})
         print('imported %s' % name)

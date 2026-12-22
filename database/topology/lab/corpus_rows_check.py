@@ -27,7 +27,7 @@ from labsim import gen
 
 STEP_DIR = os.path.join(HERE, '..', 'discovery', 'step_golden')
 STEP = os.path.join(STEP_DIR, 'topo_step')
-TEMPLATE = os.path.join(HERE, '..', 'discovery', 'template_topology_by_snmp.yaml')
+TEMPLATE = os.path.join(HERE, '..', '..', '..', 'templates', 'net', 'topology_snmp', 'template_net_topology_snmp.yaml')
 EXPECTED = os.path.join(HERE, 'expected', 'corpus-rows')
 SHOWN = 5      # differing rows printed per walk and source
 SECTIONS = {'device': 'device', 'ports': 'port', 'lldp': 'neighbor', 'cdp': 'neighbor'}

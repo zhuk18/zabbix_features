@@ -47,7 +47,7 @@ columns (they are `longtext` on the old server), and the Python version for snmp
 8. **Start the server by hand** (nothing is a service): `cd ~/work/branches/zabbix && sbin/zabbix_server -c etc/zabbix_server.conf`. It does not start by itself after a reboot.
 9. **Environment variable:** `export ZBX_TOKEN=<the API token>` in `~/.bashrc` (never in a file of the repository). The lab reads the token only from there.
 10. **Hosts and templates.** The lab needs the templates `Topology by SNMP`, `Topology by push` and `Network Generic Device by SNMP` and the host group `Test` (`../lab.yaml`). Import
-    `database/topology/discovery/template_topology_by_snmp.yaml` and `template_topology_by_push.yaml` (Data collection -> Templates -> Import) and create the group `Test`. If you loaded a dump (step 4), they are in it.
+    `templates/net/topology_snmp/template_net_topology_snmp.yaml` and `templates/net/topology_push/template_net_topology_push.yaml` (Data collection -> Templates -> Import) and create the group `Test`. If you loaded a dump (step 4), they are in it.
     `provision` creates the lab hosts; it adopts `Router1`, `Switch1`, `Switch2`, `UPS1`, `AccessSwitch1` if they exist (`settings.adopt`).
 11. **First lab run** (from `database/topology/lab`):
     ```

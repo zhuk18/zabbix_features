@@ -23,7 +23,7 @@ SUBTREES = {
 }
 CONTROL_SUFFIX = (99999, 0)
 
-# OID roots of the master item of "Topology by SNMP" (template_topology_by_snmp.yaml; the template is the source). The simulator answers the FDB and LAG OIDs too: no item walks them.
+# OID roots of the master item of "Topology by SNMP" (templates/net/topology_snmp/template_net_topology_snmp.yaml; the template is the source). The simulator answers the FDB and LAG OIDs too: no item walks them.
 CORE_ROOTS = [(1, 3, 6, 1, 2, 1, 1, 5), (1, 3, 6, 1, 2, 1, 2, 2, 1), (1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 1),
               (1, 3, 6, 1, 2, 1, 31, 1, 1, 1, 15), (1, 0, 8802, 1, 1, 2, 1, 3, 2), (1, 0, 8802, 1, 1, 2, 1, 3, 7),
               (1, 0, 8802, 1, 1, 2, 1, 4, 1), (1, 0, 8802, 1, 1, 2, 1, 4, 2),

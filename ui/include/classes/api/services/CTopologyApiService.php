@@ -33,7 +33,7 @@ abstract class CTopologyApiService extends CApiService {
 
 	/**
 	 * The run lock for a write method (API spec §6 first rule, model §6.1, FR-C O-14), the common wrapper of every write method of stage 4: takes the lock through the executor for the call's own
-	 * transaction, waits up to TOPOLOGY_ACTION_WAIT seconds (5: one place, database/topology/topology_run.inc.php), then fails with "A reconciliation is in progress. Try again." (API §8), and releases the
+	 * transaction, waits up to CTopologyRunRules::ACTION_WAIT seconds (5: one place, CTopologyRunRules), then fails with "A reconciliation is in progress. Try again." (API §8), and releases the
 	 * lock in every path (done, failed, exception). Nothing of the action is run when the lock is not taken.
 	 *
 	 * @param callable $action  the write, inside the lock and the transaction
@@ -69,7 +69,7 @@ abstract class CTopologyApiService extends CApiService {
 			// D101: the first statement of the transaction is the check of the fence; another token means another run or action holds the lease now, and nothing was written
 			if (!CTopologyRunRow::fenceHolds($owner)) {
 				DBend(false);
-				self::exception(ZBX_API_ERROR_PARAMETERS, TOPOLOGY_BUSY_MESSAGE);
+				self::exception(ZBX_API_ERROR_PARAMETERS, CTopologyRunRules::BUSY_MESSAGE);
 			}
 
 			try {

@@ -338,7 +338,7 @@ class TestExportImport(Base):
 
     def test_template_file_has_prototypes(self):
         # task 214: the template of the repo is "Topology by SNMP" with prototypes; imported under a test name it has one rule with one prototype of three sections (task 223)
-        path = os.path.join(HERE, '..', '..', 'discovery', 'template_topology_by_snmp.yaml')
+        path = os.path.join(HERE, '..', '..', '..', '..', 'templates', 'net', 'topology_snmp', 'template_net_topology_snmp.yaml')
         with open(path) as f:
             body = f.read()
         self.assertNotIn('topology_type', body)

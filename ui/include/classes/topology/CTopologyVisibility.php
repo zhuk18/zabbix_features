@@ -3,7 +3,6 @@
 ** Zabbix topology: the visibility core of the API reads (task 165, plan D18 stage 3, row "144b"; access spec §3.1 to §3.4, §3.12; API spec §7.1).
 **/
 
-require_once __DIR__.'/../../../../database/topology/topology_json.inc.php';
 
 /**
  * Who sees what, by the rules of access spec §3, for one user (the `userData` of the API service):
@@ -321,7 +320,7 @@ class CTopologyVisibility {
 	private function addManualGroups(array $ev): array {
 		$manual = [];
 		$all_manual = [];
-		$result_set = DBselect('SELECT d.id FROM topo_nodes d WHERE d.type='.zbx_dbstr('device').' AND '.TopologyJson::text('d.attrs', '$.source').'='.zbx_dbstr('manual'));
+		$result_set = DBselect('SELECT d.id FROM topo_nodes d WHERE d.type='.zbx_dbstr('device').' AND '.CTopologyJson::text('d.attrs', '$.source').'='.zbx_dbstr('manual'));
 
 		while ($row = DBfetch($result_set)) {
 			$all_manual[(string) $row['id']] = true;
@@ -340,7 +339,7 @@ class CTopologyVisibility {
 		$result_set = DBselect(
 			'SELECT sp.device_id AS d1,CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END AS d2'.
 			' FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id LEFT JOIN topo_nodes dp ON dp.id=e.dst_id'.
-			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.TopologyJson::text('e.attrs', '$.discovered_via').'='.zbx_dbstr('manual')
+			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.CTopologyJson::text('e.attrs', '$.discovered_via').'='.zbx_dbstr('manual')
 		);
 
 		while ($row = DBfetch($result_set)) {
