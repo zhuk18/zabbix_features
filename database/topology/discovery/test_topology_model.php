@@ -221,10 +221,12 @@ CTopologyLoad::$history_period = 86400;      // the setting HISTORY_PERIOD (the 
 // ---- helpers ----
 
 function node(PDO $pdo, string $type, array $attrs, ?int $device_id = null): int {
-	$pdo->prepare('INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES (?, ?, ?, 0, 0)')
-		->execute([$type, $device_id, json_encode($attrs)]);
+	// task 241: the id from the allocator the frontend uses, so that the rows made here and by the code under test do not collide
+	$id = (int) DB::reserveIds('topo_nodes', 1);
+	$pdo->prepare('INSERT INTO topo_nodes (id, type, device_id, attrs, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)')
+		->execute([$id, $type, $device_id, json_encode($attrs)]);
 
-	return (int) $pdo->lastInsertId();
+	return $id;
 }
 
 function device(PDO $pdo, string $name): int {
@@ -236,10 +238,11 @@ function port(PDO $pdo, int $device_id, int $if_index, string $name): int {
 }
 
 function edge(PDO $pdo, string $type, int $src, int $dst, array $attrs): int {
-	$pdo->prepare('INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES (?, ?, ?, ?, 0)')
-		->execute([$type, $src, $dst, json_encode($attrs)]);
+	$id = (int) DB::reserveIds('topo_edges', 1);
+	$pdo->prepare('INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (?, ?, ?, ?, ?, 0)')
+		->execute([$id, $type, $src, $dst, json_encode($attrs)]);
 
-	return (int) $pdo->lastInsertId();
+	return $id;
 }
 
 /** task 110 (§3.2): the interface items of a port are found when the graph is read: the Device of the port gets a host, and the stub of item.get gives these items as the discovered interface of the port's index */

@@ -20,6 +20,10 @@ declare(strict_types=1);
 function standin_create_row_tables(PDO $pdo): void {
 	// server/055: topo_crawl_target has a foreign key to drules; a test with the foreign keys on (not SET FOREIGN_KEY_CHECKS = 0 around the schema) needs the table
 	$pdo->exec('CREATE TABLE IF NOT EXISTS drules (druleid BIGINT UNSIGNED NOT NULL PRIMARY KEY)');
+	// task 241: the frontend takes the ids of the topology rows with DB::reserveIds(), which keeps them in the table ids
+	$pdo->exec('DROP TABLE IF EXISTS ids');
+	$pdo->exec("CREATE TABLE ids (table_name VARCHAR(64) NOT NULL DEFAULT '', field_name VARCHAR(64) NOT NULL DEFAULT '', nextid BIGINT UNSIGNED NOT NULL,".
+		' PRIMARY KEY (table_name, field_name))');
 	foreach (['topo_lld_row', 'topology_prototype'] as $table) {
 		$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 		$pdo->exec("DROP TABLE IF EXISTS {$table}");

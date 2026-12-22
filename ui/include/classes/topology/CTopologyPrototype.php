@@ -2855,13 +2855,12 @@ class CTopologyPrototype {
 			return (string) $existing['id'];
 		}
 
-		DBexecute('INSERT INTO topo_edges (type,src_id,dst_id,attrs,created_at) VALUES ('.
+		$id = DB::reserveIds('topo_edges', 1);
+		DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES ('.zbx_dbstr($id).','.
 			zbx_dbstr('device_link').','.zbx_dbstr($port_id).','.zbx_dbstr($device_id).','.
 			zbx_dbstr(json_encode(['discovered_via' => 'manual', 'far_port_reason' => 'manual', 'last_seen' => time(),
 				'created_by' => $userid, 'created_at' => time()])).','.time().')');
 
-		$id = (string) DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('device_link').
-			' AND src_id='.zbx_dbstr($port_id).' AND dst_id='.zbx_dbstr($device_id), 1))['id'];
 		self::setReplacedBy($superseded, $id);
 
 		return $id;
@@ -3077,7 +3076,7 @@ class CTopologyPrototype {
 			return;
 		}
 
-		DBexecute('INSERT INTO topo_edges (type,src_id,dst_id,attrs,created_at) VALUES ('.
+		DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES ('.zbx_dbstr(DB::reserveIds('topo_edges', 1)).','.
 			zbx_dbstr('physical_link').','.zbx_dbstr($port_a).','.zbx_dbstr($port_b).','.
 			zbx_dbstr(json_encode(['discovered_via' => $discovered_via, 'last_seen' => time()]
 				+ ($discovered_via === 'manual' && $userid !== null ? ['created_by' => $userid, 'created_at' => time()] : []))).','.time().')');
@@ -3091,10 +3090,10 @@ class CTopologyPrototype {
 			return $existing['id'];
 		}
 
-		DBexecute('INSERT INTO topo_nodes (type,'.$ref_column.',attrs,created_at,updated_at) VALUES ('.
+		$id = DB::reserveIds('topo_nodes', 1);
+		DBexecute('INSERT INTO topo_nodes (id,type,'.$ref_column.',attrs,created_at,updated_at) VALUES ('.zbx_dbstr($id).','.
 			zbx_dbstr($type).','.zbx_dbstr($ref_value).','.zbx_dbstr('{}').','.time().','.time().')');
-		return DBfetch(DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr($type).
-			' AND '.$ref_column.'='.zbx_dbstr($ref_value)))['id'];
+		return $id;
 	}
 
 	private static function isProxyOnline($proxy_state): bool {
@@ -3646,8 +3645,8 @@ class CTopologyPrototype {
 		// the page has a web session; an API call (task 170) has the user of the call
 		$userid = class_exists('CWebUser', false) && isset(CWebUser::$data['userid']) ? (string) CWebUser::$data['userid']
 			: (class_exists('CApiService', false) && isset(CApiService::$userData['userid']) ? (string) CApiService::$userData['userid'] : null);
-		DBexecute('INSERT INTO topo_decision (kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by) VALUES ('.
-			zbx_dbstr($kind).','.zbx_dbstr($key_a).','.($key_b === null ? 'NULL' : zbx_dbstr($key_b)).','.($hostid === null ? 'NULL' : zbx_dbstr($hostid)).','.
+		DBexecute('INSERT INTO topo_decision (decisionid,kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by) VALUES ('.
+			zbx_dbstr(DB::reserveIds('topo_decision', 1)).','.zbx_dbstr($kind).','.zbx_dbstr($key_a).','.($key_b === null ? 'NULL' : zbx_dbstr($key_b)).','.($hostid === null ? 'NULL' : zbx_dbstr($hostid)).','.
 			($proxyid === null ? 'NULL' : zbx_dbstr($proxyid)).','.($keys_b === null ? 'NULL' : zbx_dbstr(json_encode(array_values($keys_b)))).','.time().','.
 			($userid === null ? 'NULL' : zbx_dbstr($userid)).')');
 
@@ -4487,10 +4486,11 @@ class CTopologyPrototype {
 		if ($description !== '') {
 			$attrs['description'] = $description;
 		}
-		DBexecute('INSERT INTO topo_nodes (type,device_id,attrs,created_at,updated_at) VALUES ('.zbx_dbstr('port').','.zbx_dbstr($device_id).','.
+		$id = DB::reserveIds('topo_nodes', 1);
+		DBexecute('INSERT INTO topo_nodes (id,type,device_id,attrs,created_at,updated_at) VALUES ('.zbx_dbstr($id).','.zbx_dbstr('port').','.zbx_dbstr($device_id).','.
 			zbx_dbstr(json_encode($attrs)).','.time().','.time().')');
 
-		return (string) DBfetch(DBselect('SELECT MAX(id) AS id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id)), false)['id'];
+		return $id;
 	}
 
 	/**
@@ -4531,8 +4531,9 @@ class CTopologyPrototype {
 
 		$tx = self::txStart();
 		try {
-			DBexecute('INSERT INTO topo_nodes (type,attrs,created_at,updated_at) VALUES ('.zbx_dbstr('device').','.zbx_dbstr(json_encode($attrs)).','.time().','.time().')');
-			$device_id = (string) DBfetch(DBselect('SELECT MAX(id) AS id FROM topo_nodes WHERE type='.zbx_dbstr('device')), false)['id'];
+			$device_id = DB::reserveIds('topo_nodes', 1);
+			DBexecute('INSERT INTO topo_nodes (id,type,attrs,created_at,updated_at) VALUES ('.zbx_dbstr($device_id).','.zbx_dbstr('device').','.
+				zbx_dbstr(json_encode($attrs)).','.time().','.time().')');
 			if ($mac !== '') {
 				DBexecute('INSERT INTO topo_identity_keys (device_id,key_,kind,first_seen,replaced) VALUES ('.zbx_dbstr($device_id).','.
 					zbx_dbstr('chassis:mac:'.$mac).','.zbx_dbstr('chassis').','.time().',0)');
