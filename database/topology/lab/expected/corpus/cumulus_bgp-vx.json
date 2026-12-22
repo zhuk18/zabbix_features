@@ -6,9 +6,9 @@
 "ports": 16
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"48:b0:2d:00:00:00\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sys_cap\": \"router\", \"sysname\": \"leaf01\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:48:b0:2d:00:00:00\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:48:b0:2d:00:00:00]\"}",
-"{\"attrs\": {\"chassis_id\": \"48:b0:2d:00:02:58\", \"last_seen\": true, \"mac\": \"48:b0:2d:00:02:58\", \"mgmt_ip\": \"10.10.10.2\", \"sysname\": \"peer01\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:48:b0:2d:00:02:58\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:48:b0:2d:00:02:58]\"}",
-"{\"attrs\": {\"chassis_id\": \"48:b0:2d:00:06:86\", \"last_seen\": true, \"mac\": \"48:b0:2d:00:06:86\", \"mgmt_ip\": \"fe80::4ac2:b0ff:fe2d:106\", \"sysname\": \"oob-mgmt-switch-leaf-1\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:48:b0:2d:00:06:86\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:48:b0:2d:00:06:86]\"}"
+"{\"attrs\": {\"chassis_id\": \"48:b0:2d:00:00:00\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sys_cap\": \"router\", \"sysname\": \"leaf01\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:48:b0:2d:00:00:00\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:48:b0:2d:00:00:00]\"}",
+"{\"attrs\": {\"chassis_id\": \"48:b0:2d:00:02:58\", \"last_seen\": true, \"mac\": \"48:b0:2d:00:02:58\", \"mgmt_ip\": \"10.10.10.2\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"peer01\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:48:b0:2d:00:02:58\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:48:b0:2d:00:02:58]\"}",
+"{\"attrs\": {\"chassis_id\": \"48:b0:2d:00:06:86\", \"last_seen\": true, \"mac\": \"48:b0:2d:00:06:86\", \"mgmt_ip\": \"fe80::4ac2:b0ff:fe2d:106\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"oob-mgmt-switch-leaf-1\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:48:b0:2d:00:06:86\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:48:b0:2d:00:06:86]\"}"
 ],
 "edges": [
 "{\"attrs\": {\"discovered_via\": \"lldp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true}, \"sig\": \"physical_link(P(D[chassis:mac:48:b0:2d:00:00:00];2;eth0)>P(D[chassis:mac:48:b0:2d:00:06:86];-48590;swp1))\", \"superseded\": false}",

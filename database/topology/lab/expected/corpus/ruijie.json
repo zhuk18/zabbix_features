@@ -6,7 +6,7 @@
 "ports": 57
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"ruijie\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<ruijie;Ag1,Fo0/65,Fo0/66,Fo0/67,Fo0/68,Lo0,Mg 0,Nu0,Te0/1,Te0/10,Te0/11,Te0/12,Te0/13,Te0/14,Te0/15,Te0/16,Te0/17,Te0/18,Te0/19,Te0/2,Te0/20,Te0/21,Te0/22,Te0/23,Te0/24,Te0/25,Te0/26,Te0/27,Te0/28,Te0/29,Te0/3,Te0/30,Te0/31,Te0/32,Te0/33,Te0/34,Te0/35,Te0/36,Te0/37,Te0/38,Te0/39,Te0/4,Te0/40,Te0/41,Te0/42,Te0/43,Te0/44,Te0/45,Te0/46,Te0/47,Te0/48,Te0/5,Te0/6,Te0/7,Te0/8,Te0/9,Vl1543>\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"ruijie\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<ruijie;Ag1,Fo0/65,Fo0/66,Fo0/67,Fo0/68,Lo0,Mg 0,Nu0,Te0/1,Te0/10,Te0/11,Te0/12,Te0/13,Te0/14,Te0/15,Te0/16,Te0/17,Te0/18,Te0/19,Te0/2,Te0/20,Te0/21,Te0/22,Te0/23,Te0/24,Te0/25,Te0/26,Te0/27,Te0/28,Te0/29,Te0/3,Te0/30,Te0/31,Te0/32,Te0/33,Te0/34,Te0/35,Te0/36,Te0/37,Te0/38,Te0/39,Te0/4,Te0/40,Te0/41,Te0/42,Te0/43,Te0/44,Te0/45,Te0/46,Te0/47,Te0/48,Te0/5,Te0/6,Te0/7,Te0/8,Te0/9,Vl1543>\"}"
 ],
 "edges": [],
 "observations": [],

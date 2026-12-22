@@ -6,8 +6,8 @@
 "ports": 25
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"00:0e:d8:1a:85:b2\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sys_cap\": \"bridge\", \"sysname\": \"host-name-gam\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:00:0e:d8:1a:85:b2\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:00:0e:d8:1a:85:b2]\"}",
-"{\"attrs\": {\"chassis_id\": \"00:0e:d8:1a:87:c2\", \"last_seen\": true, \"mac\": \"00:0e:d8:1a:87:c2\", \"mgmt_ip\": \"10.1.123.176\", \"sysname\": \"host-name-gam\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:00:0e:d8:1a:87:c2\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:00:0e:d8:1a:87:c2]\"}",
+"{\"attrs\": {\"chassis_id\": \"00:0e:d8:1a:85:b2\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sys_cap\": \"bridge\", \"sysname\": \"host-name-gam\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:00:0e:d8:1a:85:b2\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:00:0e:d8:1a:85:b2]\"}",
+"{\"attrs\": {\"chassis_id\": \"00:0e:d8:1a:87:c2\", \"last_seen\": true, \"mac\": \"00:0e:d8:1a:87:c2\", \"mgmt_ip\": \"10.1.123.176\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"host-name-gam\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:00:0e:d8:1a:87:c2\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:00:0e:d8:1a:87:c2]\"}",
 "{\"attrs\": {\"chassis_id\": \"e8:c5:7a:d4:cd:10\", \"last_seen\": true, \"mac\": \"e8:c5:7a:d4:cd:10\", \"mgmt_ip\": null, \"sysname\": \"host.name\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:e8:c5:7a:d4:cd:10\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:e8:c5:7a:d4:cd:10]\"}"
 ],
 "edges": [

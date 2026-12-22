@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Task 216 part 3: the C run over the vendor corpus, one walk at a time, without SNMP.
 
-For every walk of corpus/librenms/ (but for the sources of NOT_PUSHED): reset the topology tables; make one host with the name and the interface address that C1 gives it, with four trapper discovery rules that have the keys and the topology
+For every walk of corpus/librenms/ (but for the sources of NOT_PUSHED): reset the topology tables; make one host with the name and the interface address that C1 gives it, with five trapper discovery rules (device, ports, cdp, lldp, mndp: the sources of the step parameter, D137) that have the keys and the topology
 prototypes of "Topology by SNMP"; push with `zabbix_sender` what the native step (`topo_step`, the parameters of the template) gives for each source; wait for the snapshots; request one C run; compare the
 stored topology with `expected/corpus/<walk>.json`, the fingerprint of the same walk replayed through SNMP (task 215). A source that the step rejects gets no value, as its rule gets none in C1. The server
 stays up. The automatic runs are stopped for the time of the check, as in expected_check.py.
 
-    corpus_run_check.py [--files a,b] [--save DIR]     exit 0 equal, 1 differences (by natural key) or a walk that failed, 2 usage or setup error
+    corpus_run_check.py [--files a,b | --core] [--save DIR]     --core: the walks of stands/corpus/core.txt (C1-core, 50 walks; task 240_fix); exit 0 equal, 1 differences (by natural key) or a walk that failed, 2 usage or setup error
 
 Needs ZBX_TOKEN, the server with StartTopologyManagers >= 1, bin/zabbix_sender and topo_step. It empties the topology tables of the lab database: restore the stand that was there afterwards
 (`labsim run R1 --reset`).
@@ -30,7 +30,8 @@ from labsim import bench, c1, corpus, db, model, runner, zbx
 NOT_PUSHED = {'smartax': ('ports',)}
 # The topology prototype of the rule topology.<source> (kind: 5 Device, 1 Ports, 2 Neighbors). The order matters: the C run reads the neighbor rows by itemid, and a link that LLDP and CDP both report
 # keeps the protocol read first. On a host linked to "Topology by SNMP" the CDP rule is the older one (37 of 39 such hosts of the lab), so it is created first here.
-KINDS = {'device': 5, 'ports': 1, 'cdp': 2, 'lldp': 2}
+# mndp (D137, server/041): the template has the source in its step parameter, so the corpus host gets the rule too; its neighbor rows are read after those of the protocols that the table of the claim prefers
+KINDS = {'device': 5, 'ports': 1, 'cdp': 2, 'lldp': 2, 'mndp': 2}
 SERVER_CONF = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'))
 SERVER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'src', 'zabbix_server', 'zabbix_server'))
 
@@ -120,6 +121,8 @@ def one(path, api, conn, settings, groupid, parameters, roots, scratch, resends)
 
 def main(argv):
     files = argv[argv.index('--files') + 1].split(',') if '--files' in argv else None
+    if '--core' in argv:
+        files = list(c1.core_list())
     save = argv[argv.index('--save') + 1] if '--save' in argv else None
     if not os.environ.get('ZBX_TOKEN'):
         print('ZBX_TOKEN is not set')
