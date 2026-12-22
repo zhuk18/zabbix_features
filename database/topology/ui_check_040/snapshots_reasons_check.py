@@ -8,7 +8,7 @@ A host SNAPREASON-CHECK (its own host group) with six Zabbix trapper discovery r
   filtered  Ports of a lab switch, an LLD filter that keeps one port     -> <N> rows removed by the LLD filter
   refused   Neighbors, rows without the remote identity                  -> 2 rows refused by the row contract
   own       Neighbors, the same rows as a bare array, no native step      -> 2 rows refused by the row contract, no line of the MIB and of the dropped rows (mib_state 0)
-and the rules of R1 (C-298 on the real stand): SW12 has no CDP-MIB (its CDP rule: The walk has no CDP MIB), SW14 has the CDP table without neighbors (no line), both supported and empty;
+and the rules of R1 (C-298 on the real stand): SW12 has no CDP-MIB and no MNDP-MIB (one line for each: The walk has no CDP MIB, The walk has no MNDP MIB), SW14 has the CDP table without neighbors (no line), both supported and empty;
 the LLDP rule of SW12 has rows refused by the contract. The lines are read in the table #topology-snapshot-list and the fields in GET /topo/snapshots; a screenshot of each part
 (179-snapshots-reasons.png, 179-snapshots-r1.png in --shots, default the scratch folder of the run). Needs ZBX_TOKEN, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome, bin/zabbix_sender,
 step_golden/topo_step and R1. Removes its host and group in a `finally`. Exit code 1 when a check fails."""
@@ -188,7 +188,8 @@ try:
             'the rules of SW12 and SW14 are listed')
     rows = {(r['host'], r['rule']): r['reasons'] for r in table(js)}
     refused = (sw12.get('rows_total') or 0) - (sw12.get('rows_valid') or 0)
-    lines = ['The walk has no CDP MIB'] + (['%d rows refused by the row contract' % refused] if refused > 0 else [])
+    check(states(sw12).get('mndp') == 2, 'SW12: the MNDP MIB is not found', sw12)
+    lines = ['The walk has no CDP MIB', 'The walk has no MNDP MIB'] + (['%d rows refused by the row contract' % refused] if refused > 0 else [])
     check(rows.get(('SW12-10-CORE-6000-48G', 'Topology discovery')) == lines, 'the view: SW12 says %s' % ' | '.join(lines), rows.get(('SW12-10-CORE-6000-48G', 'Topology discovery')))
     check('The walk has no CDP MIB' not in rows.get(('SW14-10-ACC-6000-48G', 'Topology discovery'), [None]), 'the view: SW14 has no line about CDP (no neighbors is not a reason)',
           rows.get(('SW14-10-ACC-6000-48G', 'Topology discovery')))
