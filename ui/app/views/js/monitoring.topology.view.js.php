@@ -1118,13 +1118,14 @@ const view = new class {
 			stay = data.a;
 		}
 		else if (action === 'delete') {
-			// Delete Device (§6.7.5, 2.47): the operator deletes for real; the server refuses a Device with an association or a manual link
-			// a manual Device (§9.7, 2.80) takes its manual links with it
+			// Delete Device (§6.7.5): the operator deletes for real; the server refuses a Device with an association, and a discovered Device with a manual link
+			// a manual Device (§9.7) takes its manual links with it (D162): the confirmation says how many
 			const doomed = this.nodes.get(String(data.device));
 			const manual = doomed?.manual === true;
+			const manual_links = manual ? (await post('topology.devices.delete', {id: data.device, preview: 1})).manual_links : 0;
 			// the dialog of sheet 13: the title names the Device, the text says what goes with it (FR-D O-13)
 			if (!await this.confirmAction(<?= json_encode(_('Delete %1$s?')) ?>.replace('%1$s', () => doomed?.label ?? doomed?.name ?? '?'),
-					manual ? <?= json_encode(_('Its ports and its manual links are deleted too.')) ?>
+					manual ? <?= json_encode(_('Its ports are deleted too. Manual links deleted with it: %1$d.')) ?>.replace('%1$d', () => manual_links)
 						: <?= json_encode(_('Its ports and discovered links are deleted. Its "Not the same device" and "Keep manual" decisions are deleted too. If it is reported again, Zabbix creates a new Device.')) ?>,
 					<?= json_encode(_('Delete device')) ?>)) {
 				return;

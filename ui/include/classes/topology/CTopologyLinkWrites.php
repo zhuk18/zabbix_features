@@ -107,6 +107,19 @@ class CTopologyLinkWrites {
 		self::audit($user, CAudit::ACTION_UPDATE, $new, $old);
 	}
 
+	/**
+	 * For a writer that removes links with something else (D162, topologydevice.delete): the rights of topologylink.delete on them (write evidence on the Devices of both ends), and their audit
+	 * objects, linkid => object, to read before the removal and to give to auditDeleted() after it.
+	 */
+	public static function requireDeletable(array $ids, array $user): array {
+		return array_map([self::class, 'auditObject'], self::requireLinks($ids, $user));
+	}
+
+	/** The record "Topology link" (delete) of each link of requireDeletable(). */
+	public static function auditDeleted(array $user, array $objects): void {
+		self::audit($user, CAudit::ACTION_DELETE, [], $objects);
+	}
+
 	/** Write evidence on every Device given (API §7.2); a Device that the user can't see or change gives the permission error. */
 	private static function requireWrite(array $device_ids, array $user): void {
 		$device_ids = array_values(array_unique(array_map('strval', $device_ids)));

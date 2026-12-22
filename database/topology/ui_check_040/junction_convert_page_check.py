@@ -1,6 +1,6 @@
 """server/240 follow-up (FR-C O-20, D161, UI §12.6): "Convert to device" on the real page, 1500 x 900. The panel of a Junction has the button; it opens the form (the name, Convert, Cancel); with the name of
 a manual Device that exists the form asks (D147 item 6): Cancel makes nothing, Continue goes on; Convert makes one manual Device, the Junction is gone and the new Device is drawn and selected in its
-panel. The stand decides which Junction exists (the biggest one is used). The Device is removed at the end (its links first) and a run is requested so that the Junction comes back.
+panel; Delete Device then names the number of its manual links and deletes it with them (D162). The stand decides which Junction exists (the biggest one is used). The Device is removed at the end (its links first) and a run is requested so that the Junction comes back.
 Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome and a stand with a Junction in the database. Exit code 1 when a check fails.
 """
 import json, os, subprocess, sys, time
@@ -92,6 +92,17 @@ try:
     check(str(selected) in [str(d) for d in drawn] and 'Not a Zabbix host' in js("document.getElementById('topology-panel').innerText"), 'and selected: its panel is open (a manual Device, not a Zabbix host)', selected)
     gone = js("view.drawn_nodes.filter(n => n.id === '%s').length" % node_id)
     check(gone == 0, 'the Junction node is not drawn any more', gone)
+
+    print('=== Delete Device: the confirmation names the manual links (D162) ===')
+    links = len(junction['devices'])      # at least one link for each anchor Port
+    count = int(sql("SELECT COUNT(*) FROM topo_edges e, topo_nodes p WHERE p.device_id = %s AND (e.src_id = p.id OR e.dst_id = p.id)" % selected))
+    js("(() => { view.guard(() => view.duplicateAction('delete', {device: '%s'})); return 1; })()" % selected)
+    P.until(js, "!!document.querySelector('.topology-confirm .topology-confirm-text')", 'the confirmation', timeout=15)
+    text = js("document.querySelector('.topology-confirm .topology-confirm-text').textContent")
+    check(count >= 1 and links >= 1 and ('Manual links deleted with it: %d.' % count) in text, 'the confirmation says how many manual links go', [count, text])
+    js("document.querySelector('.topology-confirm .dialogue-widget-save').click()")
+    P.until(js, "!view.nodes.has('%s')" % selected, 'the Device is gone from the page', timeout=30)
+    check(made() == 1 and int(sql("SELECT COUNT(*) FROM topo_nodes WHERE id = %s OR device_id = %s" % (selected, selected))) == 0, 'the Device is deleted', made())
 finally:
     remove_made()
     # the Junction comes back with the next run (the links of the new Device are gone): the page's own "Run" is started and given time to ask

@@ -4264,25 +4264,44 @@ class CTopologyPrototype {
 		return trim((string) preg_replace('/ {2,}/', ' ', $name), ' ');
 	}
 
-	/**
-	 * A manual link on the Device or on one of its Ports (model §6.7.5, FR-C O-13): Delete Device is refused for it, for a manual Device too ("delete the link first"). Used by the API
-	 * (CTopologyDeviceWrites::delete, task 175); the page still calls deleteDevice(), which takes the manual links of a manual Device with it (§9.7 as built; the page changes in stage 6).
-	 */
-	public static function hasManualLink(string $device_id): bool {
+	/** The manual links of a Device: on its Ports or to the Device itself. */
+	private static function manualLinkIds(string $device_id): array {
 		$ends = [$device_id];
 		$result = DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id));
 		while ($row = DBfetch($result, false)) {
 			$ends[] = (string) $row['id'];
 		}
+		$links = [];
 		$result = DBselect('SELECT id,type,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND ('.
 			dbConditionInt('src_id', $ends).' OR '.dbConditionInt('dst_id', $ends).')');
 		while ($edge = DBfetch($result, false)) {
 			if (!self::isDiscovered($edge)) {
-				return true;
+				$links[] = (string) $edge['id'];
 			}
 		}
 
-		return false;
+		return $links;
+	}
+
+	/**
+	 * D162: the manual links that go with deleteDevice() of these Devices, those of the manual ones. A discovered Device with a manual link is refused here, before anything of the call is removed:
+	 * in one call with the manual Device at the other end of the link, that one would take the link away first.
+	 */
+	public static function manualLinksDeletedWith(array $device_ids): array {
+		$links = [];
+
+		foreach ($device_ids as $id) {
+			$manual = (self::attrs(self::getDeviceRow($id))['source'] ?? null) === 'manual';
+			$own = self::manualLinkIds($id);
+
+			if ($own && !$manual) {
+				throw new Exception('The Device has a manual link: delete the link first.');
+			}
+
+			$links = array_merge($links, $own);
+		}
+
+		return array_values(array_unique($links));
 	}
 
 	public static function deleteDevice(string $device_id, string $username): array {
