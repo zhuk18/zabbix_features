@@ -104,7 +104,7 @@ class CTopologyCrawlState {
 			$objects[] = [
 				'druleid' => $id, 'name' => $rule['name'], 'iprange' => $rule['iprange'], 'state' => $state, 'delay' => $rule['delay'], 'last_cycle' => $last[$id] ?? 0, 'hosts' => (int) $hosts,
 				'reasons' => $reasons, 'keep' => $wants_keep, 'actionid' => isset($actions[$id]) ? (string) $actions[$id]['actionid'] : null,
-				'rule_url' => (new CUrl('zabbix.php'))->setArgument('action', 'discovery.edit')->setArgument('druleid', $id)->getUrl(),
+				'rule_url' => (new CUrl('zabbix.php'))->setArgument('action', 'discovery.list')->setArgument('filter_name', $rule['name'])->setArgument('filter_set', '1')->getUrl(),
 				'action_url' => isset($actions[$id]) ? (new CUrl('zabbix.php'))->setArgument('action', 'action.list')->setArgument('eventsource', EVENT_SOURCE_DISCOVERY)
 					->setArgument('filter_name', $actions[$id]['name'])->setArgument('filter_set', '1')->getUrl() : null,
 				'hosts_url' => (new CUrl('zabbix.php'))->setArgument('action', 'host.list')->setArgument('filter_tags', [['tag' => CTopologyCrawlSetup::TAG, 'operator' => (string) TAG_OPERATOR_EQUAL,
