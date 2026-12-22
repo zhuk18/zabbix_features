@@ -1118,13 +1118,14 @@ const view = new class {
 			stay = data.a;
 		}
 		else if (action === 'delete') {
-			// Delete Device (§6.7.5, 2.47): the operator deletes for real; the server refuses a Device with an association or a manual link
-			// a manual Device (§9.7, 2.80) takes its manual links with it
+			// Delete Device (§6.7.5): the operator deletes for real; the server refuses a Device with an association, and a discovered Device with a manual link
+			// a manual Device (§9.7) takes its manual links with it (D162): the confirmation says how many
 			const doomed = this.nodes.get(String(data.device));
 			const manual = doomed?.manual === true;
+			const manual_links = manual ? (await post('topology.devices.delete', {id: data.device, preview: 1})).manual_links : 0;
 			// the dialog of sheet 13: the title names the Device, the text says what goes with it (FR-D O-13)
 			if (!await this.confirmAction(<?= json_encode(_('Delete %1$s?')) ?>.replace('%1$s', () => doomed?.label ?? doomed?.name ?? '?'),
-					manual ? <?= json_encode(_('Its ports and its manual links are deleted too.')) ?>
+					manual ? <?= json_encode(_('Its ports are deleted too. Manual links deleted with it: %1$d.')) ?>.replace('%1$d', () => manual_links)
 						: <?= json_encode(_('Its ports and discovered links are deleted. Its "Not the same device" and "Keep manual" decisions are deleted too. If it is reported again, Zabbix creates a new Device.')) ?>,
 					<?= json_encode(_('Delete device')) ?>)) {
 				return;
@@ -3114,10 +3115,52 @@ const view = new class {
 			input.focus();
 			input.select();
 			holder.querySelector('[data-junction-convert="cancel"]').addEventListener('click', show_button);
+			// D147 item 6: a manual Device with this name exists: the form asks, as the create form does (Continue / Cancel, "Show it"); discovered Devices with the same name are not asked about
+			let confirmed_name = null;
+			const ask_same_name = (existing_devices, name) => new Promise(resolve => {
+				const box = document.createElement('div');
+				box.className = 'topology-same-name';
+				const message = <?= json_encode(_('A device named %1$s already exists. Create another one?')) ?>.split('%1$s');
+				const link = Object.assign(document.createElement('a'), {href: '#', textContent: <?= json_encode(_('Show it')) ?>});
+				link.addEventListener('click', event => {
+					event.preventDefault();
+					box.remove();
+					resolve(false);
+					this.guard(() => this.chooseFound({node: existing_devices[0].id, include: [existing_devices[0].id]}));
+				});
+				const go_on = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Continue')) ?>, className: 'topology-same-name-continue'});
+				const cancel = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Cancel')) ?>, className: 'btn-alt topology-same-name-cancel'});
+				go_on.addEventListener('click', () => {
+					box.remove();
+					resolve(true);
+				});
+				cancel.addEventListener('click', () => {
+					box.remove();
+					resolve(false);
+				});
+				box.append(message[0], Object.assign(document.createElement('b'), {textContent: name}), message[1] ?? '', ' ', link, document.createElement('br'), go_on, ' ', cancel);
+				holder.querySelectorAll('.topology-same-name').forEach(element => element.remove());
+				holder.append(box);
+			});
 			holder.querySelector('[data-junction-convert="go"]').addEventListener('click', () => this.guard(async () => {
 				const name = input.value.trim();
 				if (name === '') {
 					return;
+				}
+				if (confirmed_name !== name) {
+					let existing_devices = [];
+					try {
+						existing_devices = (await this.request('topology.devices.samename', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})})).existing ?? [];
+					}
+					catch (exception) {
+						existing_devices = [];      // the question is a help: when it fails the form goes on as before
+					}
+					if (existing_devices.length > 0) {
+						if (!(await ask_same_name(existing_devices, name))) {
+							return;
+						}
+						confirmed_name = name;
+					}
 				}
 				const answer = await this.request('topology.junction.convert', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, parts})});
 				const device_id = String(answer.device_id);

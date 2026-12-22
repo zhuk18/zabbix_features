@@ -239,19 +239,19 @@ try:
     check(denied(r), 'B can not see the Device: refused', r)
     r = call(U['u'], 'topologydevice.delete', [m1])
     check(denied(r), 'a User: refused', r)
-    # task 175 part 3 (model §6.7.5, FR-C O-13, D57 item 4): a Device with a manual link is refused, a manual Device too; was (task 170): the link went with it
-    before_audit = audit_ids(59)
-    r = call(U['a'], 'topologydevice.delete', [m1])
-    check((not r[0]) and 'manual link' in r[1] and 'delete the link first' in r[1] and api.call('topologydevice.get', {'deviceids': [m1]}) != []
-          and sql('select id from topo_edges where src_id = %s or dst_id = %s' % (port_m1, port_m1)) and audit(59, before_audit, '2') == [],
-          'a manual Device with a manual link: refused (delete the link first), the Device and the link stay, no audit record (§6.7.5)', r)
+    # D162 (model §6.7.5 2.202, API §6.1): a manual Device is deleted with its manual links; was (task 175, D57 item 4): refused while it had one
+    links_m1 = [row[0] for row in sql('select id from topo_edges where src_id = %s or dst_id = %s' % (port_m1, port_m1))]
+    before_audit, before_links = audit_ids(59), audit_ids(61)
     r = call(U['a'], 'topologydevice.delete', [sw_a, m1])
-    check((not r[0]) and api.call('topologydevice.get', {'deviceids': [m1]}) != [], 'in a batch too: nothing is deleted', r)
-    sqlx('delete from topo_edges where src_id = %s or dst_id = %s' % (port_m1, port_m1))      # the link is deleted first (a link write of the API is stage 5: the table here)
+    check((not r[0]) and api.call('topologydevice.get', {'deviceids': [m1]}) != [] and sql('select id from topo_edges where id in (%s)' % ','.join(links_m1))
+          and audit(61, before_links, '2') == [], 'in a batch with an associated Device: nothing is deleted, the link stays, no audit record', r)
     r = call(U['a'], 'topologydevice.delete', [m1])
-    check(r[0] and r[1]['deviceids'] == [m1] and api.call('topologydevice.get', {'deviceids': [m1]}) == [], 'without the link: A deletes the manual Device (the answer: its id)', r)
+    check(links_m1 and r[0] and r[1]['deviceids'] == [m1] and api.call('topologydevice.get', {'deviceids': [m1]}) == []
+          and not sql('select id from topo_edges where id in (%s)' % ','.join(links_m1)), 'a manual Device with a manual link: the Device and the link are deleted (D162)', r)
     new = audit(59, before_audit, '2')
-    check(len(new) == 1 and new[0]['username'] == U['a']['name'], 'the audit record: delete, the user', new[:1])
+    check(len(new) == 1 and new[0]['username'] == U['a']['name'], 'the audit record of the Device: delete, the user', new[:1])
+    new = audit(61, before_links, '2')
+    check(len(new) == len(links_m1) and all(x['username'] == U['a']['name'] for x in new), 'and one delete record for each link', new[:2])
 
     print('=== topologydevice.merge (O-5), dismissduplicate, revokedismissal (O-12) ===')
     d1 = call(U['a'], 'topologydevice.create', [{'sysname': 'lab170-k', 'device_class': '2'}])[1]['deviceids'][0]

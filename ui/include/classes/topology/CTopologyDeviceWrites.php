@@ -297,16 +297,15 @@ class CTopologyDeviceWrites {
 		self::writable($visibility, $ids);
 		$before = self::facts($ids);
 
-		foreach ($ids as $id) {
-			self::call($visibility, static function () use ($id, $user) {
-				// model §6.7.5, FR-C O-13 (task 175, D57 item 4): refused for any Device with a manual link, a manual Device too (the text of the page for a discovered one)
-				if (CTopologyPrototype::hasManualLink($id)) {
-					throw new Exception('The Device has a manual link: delete the link first.');
-				}
+		// D162: a manual Device takes its manual links (with their acknowledgments) along; the rights of topologylink.delete on each, checked before anything is removed
+		$links = CTopologyLinkWrites::requireDeletable(self::call($visibility, static fn () => CTopologyPrototype::manualLinksDeletedWith($ids)), $user);
 
-				return CTopologyPrototype::deleteDevice($id, (string) $user['username']);
-			});
+		foreach ($ids as $id) {
+			// refused: an associated Device (a discovered Device with a manual link is refused above; model §6.7.5, FR-C O-13)
+			self::call($visibility, static fn () => CTopologyPrototype::deleteDevice($id, (string) $user['username']));
 		}
+
+		CTopologyLinkWrites::auditDeleted($user, $links);
 
 		$old = [];
 

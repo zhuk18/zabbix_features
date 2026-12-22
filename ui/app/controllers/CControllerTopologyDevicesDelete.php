@@ -1,8 +1,8 @@
 <?php
 
 /**
- * POST topology.devices.delete {id} — Delete Device (topology-1-model.md §6.7.5, 2.47; FR-C O-13): the operator deletes a Device that has no association and no manual
- * link. The same permission as manual link editing (not a guest). The refusals come back as a message for the operator.
+ * POST topology.devices.delete {id} — Delete Device (topology-1-model.md §6.7.5; FR-C O-13, D162): the page's call of `topologydevice.delete`. A manual Device goes with its manual links.
+ * With `preview` nothing is deleted: the answer is {manual_links: n}, the number that the confirmation names. The refusals come back as a message for the operator.
  */
 class CControllerTopologyDevicesDelete extends CController {
 	use CTopologyJsonInput;
@@ -13,7 +13,7 @@ class CControllerTopologyDevicesDelete extends CController {
 	}
 
 	protected function checkInput(): bool {
-		return $this->validateJsonInput(['id' => 'required|id']);
+		return $this->validateJsonInput(['id' => 'required|id', 'preview' => 'in 1']);
 	}
 
 	// the same permission as manual link editing
@@ -21,9 +21,16 @@ class CControllerTopologyDevicesDelete extends CController {
 
 	protected function doAction() {
 		try {
-			$result = CTopologyRunRow::guard(fn () => CTopologyPrototype::deleteDevice($this->getInput('id'), (string) CWebUser::$data['username']));
+			if ($this->hasInput('preview')) {
+				$links = self::apiResult(API::TopologyLink()->get(['deviceids' => [$this->getInput('id')], 'manual' => true, 'output' => ['linkid']]));
+				$result = ['manual_links' => count($links)];
+			}
+			else {
+				self::apiResult(API::TopologyDevice()->delete([$this->getInput('id')]));
+				$result = ['success' => true];
+			}
 
-			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
+			$this->setResponse(new CControllerResponseData(['main_block' => json_encode($result)]));
 		}
 		catch (Exception $exception) {
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode([
