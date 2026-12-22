@@ -1478,9 +1478,9 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 	{
 		zbx_db_insert_t	hdr;
 
-		zbx_db_insert_prepare(&hdr, "topo_lld_snapshot", "itemid", "hostid", "clock", "rows_hash", "rows_json",
+		zbx_db_insert_prepare(&hdr, "topo_lld_snapshot", "itemid", "hostid", "clock", "rows_hash",
 				"rows_total", "rows_valid", "rows_received", "rows_lost", "generation", (char *)NULL);
-		zbx_db_insert_add_values(&hdr, itemid, hostid, now, hash, "", rows_total, rows->values_num,
+		zbx_db_insert_add_values(&hdr, itemid, hostid, now, hash, rows_total, rows->values_num,
 				topo_result->rows_received, lost_now, (zbx_uint64_t)1);
 
 		if (ZBX_DB_OK > zbx_db_insert_execute(&hdr))

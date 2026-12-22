@@ -150,7 +150,7 @@ def test_housekeeping(tmp_path):
         linked = f.port(rep, 'linked', if_index=97, updated=NOW - P - 10)
         f.edge(linked, peer, discovered_via='lldp')
         stale_snap_clock = NOW - 30 * DAY
-        f.sql("INSERT INTO topo_lld_snapshot (itemid, hostid, clock, rows_json) VALUES (%s, %s, %s, '[]')", (itemid, hostid, stale_snap_clock))
+        f.sql("INSERT INTO topo_lld_snapshot (itemid, hostid, clock) VALUES (%s, %s, %s)", (itemid, hostid, stale_snap_clock))
         f.snapshots.append(itemid)
         f.sql("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, section, raw_key, if_index, row_json) VALUES (%s, %s, 1, 'd056', 1, '{}')", (HOST_ITEM_ROW, itemid))
         f.rows.append(HOST_ITEM_ROW)

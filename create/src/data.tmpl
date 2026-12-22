@@ -1347,6 +1347,10 @@ ROW   |40         |3     |0   |profile.redirect.enforce      |0        |        
 ROW   |41         |3     |1   |profile.redirect.url          |0        |         |NULL          |NULL           |
 ROW   |42         |4     |0   |profile.redirect.enforce      |0        |         |NULL          |NULL           |
 ROW   |43         |4     |1   |profile.redirect.url          |0        |         |NULL          |NULL           |
+ROW   |44         |2     |0   |actions.manage_topology            |1        |         |NULL          |NULL           |
+ROW   |45         |2     |0   |actions.run_topology_reconciliation|1        |         |NULL          |NULL           |
+ROW   |46         |3     |0   |actions.manage_topology            |1        |         |NULL          |NULL           |
+ROW   |47         |3     |0   |actions.run_topology_reconciliation|1        |         |NULL          |NULL           |
 
 TABLE |settings
 FIELDS|name                        |type|value_str                         |value_int|value_usrgrpid|value_hostgroupid|value_userdirectoryid|value_mfaid|
@@ -1536,3 +1540,14 @@ FIELDS|cep_operation_scope_conditionid|cep_operationid|type|operator|tag |tag_va
 ROW   |1                              |9              |33  |10      |    |         |
 ROW   |2                              |10             |33  |11      |    |         |
 
+--
+-- the run row and the crash mark row of the topology manager
+--
+
+TABLE |topo_run
+FIELDS|id|
+ROW   |1 |
+
+TABLE |topo_run_mark
+FIELDS|id|
+ROW   |1 |

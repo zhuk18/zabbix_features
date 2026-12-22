@@ -165,7 +165,7 @@ class TestApi(Base):
         pid = self.create(r, section(PORT))
 
         def seed():
-            for q in ('delete from topo_lld_snapshot where itemid=%d', "insert into topo_lld_snapshot (itemid,hostid,clock,rows_hash,rows_json) select itemid,hostid,1,'x','' from items where itemid=%d",
+            for q in ('delete from topo_lld_snapshot where itemid=%d', "insert into topo_lld_snapshot (itemid,hostid,clock,rows_hash) select itemid,hostid,1,'x' from items where itemid=%d",
                       "insert into topo_lld_source (itemid,source,mib_state,rows_dropped) values (%d,'ports',1,0)"):
                 sql(q % int(r))
 

@@ -81,7 +81,7 @@ h1 = api('host.create', {'host': PREFIX + '-H1', 'groups': [{'groupid': group}]}
 h2 = api('host.create', {'host': PREFIX + '-H2', 'groups': [{'groupid': group}]})['hostids'][0]
 rule = api('discoveryrule.create', {'name': PREFIX, 'key_': 'pbmenu.t', 'hostid': h2, 'type': 2})['itemids'][0]
 api('topologyprototype.create', [{'itemid': rule, 'sections': [{'section': 2}]}])
-db("INSERT INTO topo_lld_snapshot (itemid, hostid, clock, rows_json) VALUES (%s, %s, UNIX_TIMESTAMP(), '[]')" % (rule, h2))
+db("INSERT INTO topo_lld_snapshot (itemid, hostid, clock) VALUES (%s, %s, UNIX_TIMESTAMP())" % (rule, h2))
 now = int(time.time())
 
 

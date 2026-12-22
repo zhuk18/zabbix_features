@@ -104,7 +104,7 @@ def main():
         clock = int(time.time())
         sent = bench.send(net['rows_at'](0), clock, log=lambda *x: None)
         bench.wait_snapshots(conn, sent, clock, log=lambda *x: None)
-        cur.execute("SELECT COUNT(*), ROUND(SUM(LENGTH(rows_json))/1048576, 1) FROM topo_lld_snapshot")
+        cur.execute("SELECT COUNT(*), ROUND((SELECT SUM(LENGTH(row_json)) FROM topo_lld_row)/1048576, 1) FROM topo_lld_snapshot")
         result['snapshots'] = cur.fetchone()
         out = lambda n: os.path.join(a.out, '%d-%s.profile.json' % (a.reporters, n))
         if 'full' in a.runs:

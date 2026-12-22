@@ -61,8 +61,8 @@ def load_rule(conn, itemid, hostid, section, load, now):
     cur.execute('SELECT generation FROM topo_lld_snapshot WHERE itemid = %s', (itemid,))
     old = cur.fetchone()
     generation = (old[0] if old else 0) + 1
-    cur.execute('INSERT INTO topo_lld_snapshot (itemid, hostid, clock, rows_hash, rows_json, rows_total, rows_valid, generation, rows_received) '
-                "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s) ON DUPLICATE KEY UPDATE clock = VALUES(clock), rows_hash = VALUES(rows_hash), rows_total = VALUES(rows_total), "
+    cur.execute('INSERT INTO topo_lld_snapshot (itemid, hostid, clock, rows_hash, rows_total, rows_valid, generation, rows_received) '
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON DUPLICATE KEY UPDATE clock = VALUES(clock), rows_hash = VALUES(rows_hash), rows_total = VALUES(rows_total), "
                 'rows_valid = VALUES(rows_valid), generation = VALUES(generation), rows_received = VALUES(rows_received)',
                 (itemid, hostid, clock, hashlib.sha256(text.encode()).hexdigest(), len(rows), len(rows), generation, len(rows)))
     # a row of a rule with several sections names its section; else it has that of the rule

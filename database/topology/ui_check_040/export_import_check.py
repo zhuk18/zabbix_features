@@ -101,7 +101,7 @@ try:
     api('topologyprototype.create', [{'itemid': macs, 'sections': [{'section': 1}]}])      # the host rule gets it by inheritance
     sql('UPDATE topology_prototype_section s JOIN topology_prototype p ON p.topology_prototypeid=s.topology_prototypeid SET s.section=3 WHERE p.itemid IN (%s, %s)' % (macs, host_macs))
     for item, owner in ((macs, tid), (host_macs, hid)):
-        sql("INSERT INTO topo_lld_snapshot (itemid,hostid,clock,rows_hash,rows_json,rows_total,rows_valid) VALUES (%s,%s,1,'h','[]',0,0)" % (item, owner))
+        sql("INSERT INTO topo_lld_snapshot (itemid,hostid,clock,rows_hash,rows_total,rows_valid) VALUES (%s,%s,1,'h',0,0)" % (item, owner))
     page = Page()
 
     print('=== frontend export of a template with a stored prototype of section 3 ===')
