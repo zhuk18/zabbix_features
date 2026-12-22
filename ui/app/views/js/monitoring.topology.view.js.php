@@ -2989,8 +2989,6 @@ const view = new class {
 			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Device')) ?>)}</th><th>${this.escape(<?= json_encode(_('Local port')) ?>)}</th>` +
 			`<th>${this.escape(<?= json_encode(_('Remote port')) ?>)}</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 		this.wireFoldButtons();
-		this.details.insertAdjacentHTML('beforeend', `<div class="topology-junction-convert"><button type="button" class="btn-alt" data-junction-convert="open">${this.escape(<?= json_encode(_('Convert to device')) ?>)}</button></div>`);
-		this.wireJunctionConvert(junction_node, options.convert === true);
 		this.details.querySelectorAll('.topology-group-row').forEach(row => row.addEventListener('click', () => {
 			const device = this.nodes.get(row.dataset.deviceId);
 			if (device) {
@@ -3080,6 +3078,8 @@ const view = new class {
 					`<tbody>${part_rows}</tbody></table></section>`;
 			}).join('') : `<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Port')) ?>)}</th></tr></thead><tbody><tr class="topology-junction-port"><td>${this.escape(junction.port_name ?? '–')}</td></tr></tbody></table></section>` +
 				`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Devices behind the port')) ?>)} (${junction.devices.length})</th></tr></thead><tbody>${rows}</tbody></table></section>`);
+		this.details.insertAdjacentHTML('beforeend', `<div class="topology-junction-convert"><button type="button" class="btn-alt" data-junction-convert="open">${this.escape(<?= json_encode(_('Convert to device')) ?>)}</button></div>`);
+		this.wireJunctionConvert(junction_node, options.convert === true);
 		this.details.querySelectorAll('.topology-group-row').forEach(row => row.addEventListener('click', () => {
 			const device = this.nodes.get(row.dataset.deviceId);
 			if (device) {
