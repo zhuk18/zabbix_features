@@ -1,8 +1,7 @@
 <?php
 
 /**
- * POST topology.junction.convert {name, parts: [{port_id, device_ids: []}]} — "Convert to device" on a Junction (FR-0 Later 18, D146, UI §12.6): a manual switch Device, a manual link from each
- * anchor Port, "Keep manual" for each Device behind the Port. Answers {success, device_id, links}.
+ * POST topology.junction.convert {name, parts: [{port_id, device_ids: []}]} — "Convert to device" on a Junction (FR-0 Later 18, D146, UI §12.6): the page's call of `topologydevice.convertjunction` (all or nothing, in one transaction). Answers {success, device_id, links}.
  */
 class CControllerTopologyJunctionConvert extends CController {
 	use CTopologyJsonInput;
@@ -19,7 +18,10 @@ class CControllerTopologyJunctionConvert extends CController {
 
 	protected function doAction() {
 		try {
-			$result = (new CTopologyJunctionConvert())->convert($this->getInput('name'), $this->getInput('parts'));
+			// one API method (D161): the page only calls it
+			$parts = array_map(static fn (array $part): array => ['portid' => (string) ($part['port_id'] ?? ''), 'deviceids' => array_map('strval', (array) ($part['device_ids'] ?? []))], $this->getInput('parts'));
+			$answer = self::apiResult(API::TopologyDevice()->convertjunction(['sysname' => $this->getInput('name'), 'parts' => $parts]));
+			$result = ['device_id' => $answer['deviceids'][0], 'links' => $answer['linkids']];
 
 			$this->setResponse(new CControllerResponseData(['main_block' => json_encode(['success' => true] + $result)]));
 		}

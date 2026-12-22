@@ -29,7 +29,8 @@ class CTopologyDevice extends CTopologyApiService {
 		'revokedismissal' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
 		'acceptchassis' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
 		'allowhost' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
-		'denyhost' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY]
+		'denyhost' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY],
+		'convertjunction' => ['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY]
 	];
 
 	protected $tableName = 'topo_nodes';
@@ -136,5 +137,19 @@ class CTopologyDevice extends CTopologyApiService {
 
 	public function denyhost(array $params) {
 		return self::withRunLock(static fn () => CTopologyDeviceWrites::denyHost($params, self::$userData));
+	}
+
+	/**
+	 * "Convert to device" on a Junction (FR-C O-20, D161): one manual Device with a Port and a manual link for each anchor Port and "Keep manual" for every Device of the segment, in one
+	 * transaction and one call.
+	 *
+	 * @param array $params  {sysname, device_class?, parts: [{portid, deviceids: []}, ...]}
+	 *
+	 * @throws APIException
+	 *
+	 * @return array  {deviceids, portids, linkids}
+	 */
+	public function convertjunction(array $params) {
+		return self::withRunLock(static fn () => CTopologyJunctionWrites::convert($params, self::$userData));
 	}
 }
