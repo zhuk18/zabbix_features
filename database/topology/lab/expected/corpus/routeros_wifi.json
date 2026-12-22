@@ -6,7 +6,7 @@
 "ports": 4
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"sysname\": \"routeros_wifi\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>\"}"
+"{\"attrs\": {\"chassis_id\": null, \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"198.51.100.201\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"routeros_wifi\", \"vendor\": \"unknown\"}, \"keys\": [], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>\"}"
 ],
 "edges": [],
 "observations": [
@@ -17,7 +17,7 @@
 "local_port_unresolved": 2
 },
 "ports": [
-"{\"attrs\": {\"admin_status\": \"up\", \"alias\": \"defconf\", \"if_index\": 3, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"b8:69:f4:80:2f:c1\", \"name\": \"bridge\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>;3;bridge)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"alias\": \"defconf\", \"if_index\": 3, \"if_type\": \"virtual\", \"learned_macs\": [], \"mac\": \"b8:69:f4:80:2f:c1\", \"name\": \"bridge\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>;3;bridge)\"}",
 "{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"b8:69:f4:80:2f:c2\", \"name\": \"wlan60-1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>;1;wlan60-1)\"}",
 "{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"b8:69:f4:80:2f:c1\", \"name\": \"ether1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>;2;ether1)\"}",
 "{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 4, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"b8:69:f4:80:2f:c2\", \"name\": \"wlan60-station-1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D<routeros_wifi;bridge,ether1,wlan60-1,wlan60-station-1>;4;wlan60-station-1)\"}"
