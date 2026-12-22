@@ -468,6 +468,8 @@ else
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"
+		# task 238 part 1: a real click on Delete link of two Ports with an active and a superseded link: only the active link goes (API 0.43 §6.3, model §9.1 F-3)
+		page_test "page: Delete link of two Ports with an active and a superseded link (only the active goes; task 238)" /tmp/topo_t_unlink_superseded.log python3 "$here/ui_check_040/unlink_superseded_check.py"
 		# the Junction projection (§12.6, 104): one node on the anchor Port, lines to the Devices behind it, its read-only panel, Back, the selection ring
 		page_test "page: Junction projection (node, lines, panel, Back)" /tmp/topo_t_junction_page.log python3 "$here/ui_check_040/junction_check.py"
 		# a manual Device: the create dialog, the panel, a manual port, a link, edit, delete (099; the database login of the harness, `mysql -uzabbix zabbix`)

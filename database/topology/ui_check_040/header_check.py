@@ -70,7 +70,9 @@ l = js(HEADER)
 chrome.close()
 check(g['title'] == 'Topology' and l['title'] == 'Topology', 'the title is "Topology" in both views', [g['title'], l['title']])
 check(not g['old_title'] and not l['old_title'], 'no "Topology prototype", "Topology: last run" or "Physical topology" in either view', [g['old_title'], l['old_title']])
-check([i['text'] for i in g['items']][1:2] == [i['text'] for i in l['items']][1:2] == ['Run reconciliation'] and g['items'][-1]['text'] == '' and l['items'][-1]['text'] == '' and g['switch_text'] == l['switch_text'] == 'GraphLast runSnapshots',
+# server/055 part 4 (UI 0.16 §12.12): the graph view has "Discover network" after the run state; the last run view has not; "Run reconciliation" follows in both
+g_texts = [i['text'] for i in g['items'] if i['text'] != 'Discover network']
+check(g_texts[1:2] == [i['text'] for i in l['items']][1:2] == ['Run reconciliation'] and g_texts[-1] == '' and l['items'][-1]['text'] == '' and g['switch_text'] == l['switch_text'] == 'GraphLast runSnapshots',
       'the same controls in the same order: run state with its dot, "Run reconciliation" (["Create device" in the graph view,] kiosk icon last); the switch is a row of its own under the header (task 188)', [g['items'], l['items'], g['switch_text']])
 check(g['switch_top'] > max(i['top'] for i in g['items']) and l['switch_top'] > max(i['top'] for i in l['items']) and g['dot'] and l['dot'] and g['state'] in ('idle', 'new-data') and l['state'] in ('idle', 'new-data') and g['run_disabled'] is False,
       'the switch is under the header; the run state has a dot (sheet 11: idle or new data, with the time of the last run) and the button is enabled', [g['switch_top'], g['state'], l['state'], g['run_disabled']])
