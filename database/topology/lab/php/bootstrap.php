@@ -147,7 +147,7 @@ class API {
 	}
 }
 
-foreach (['debug', 'gettextwrapper', 'defines', 'func', 'html', 'perm', 'users', 'validate', 'locales', 'db'] as $file) {
+foreach (['debug', 'gettextwrapper', 'defines', 'func', 'html', 'perm', 'users', 'validate', 'locales', 'translateDefines', 'db'] as $file) {
 	require_once "include/{$file}.inc.php";
 }
 $loader = new CAutoloader();
