@@ -51,6 +51,9 @@
 {"{#LOC_PORT_ID}": "1/1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "52", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "52", "{#REM_SYSNAME}": "port-description", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "mgmt", "{#LOC_PORT_NUM}": "4000", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_MAN_ADDRS}": "lldp:6.6.144.32.194.6.132.128", "{#REM_PORT_DESC}": "oob interface", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1/46", "{#REM_SYSNAME}": "port-description", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "VSX ISL", "{#IFDESCR}": "1/1/55", "{#IFINDEX}": "55", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "1/1/55", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "VSX ISL", "{#IFDESCR}": "1/1/56", "{#IFINDEX}": "56", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "1/1/56", "{#IFTYPE}": "6"},

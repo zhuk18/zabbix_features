@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "994", "{#LOC_PORT_NUM}": "994", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:0f:4e:40", "{#REM_PORT_DESC}": "Interface Description", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "518", "{#REM_SYSNAME}": "core.example.org", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "996", "{#LOC_PORT_NUM}": "996", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:0f:4e:40", "{#REM_PORT_DESC}": "Interface Description", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "533", "{#REM_SYSNAME}": "core.example.org", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Customer:  [GE/T]", "{#IFDESCR}": "ge-0/0/0", "{#IFINDEX}": "539", "{#IFNAME}": "ge-0/0/0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Customer:  [GE/T]", "{#IFDESCR}": "ge-0/0/1", "{#IFINDEX}": "540", "{#IFNAME}": "ge-0/0/1", "{#IFTYPE}": "6"},

@@ -30,6 +30,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "FortyGigabitEthernet1/2/0/1", "{#IFINDEX}": "52", "{#IFMAC}": "b8:a3:77:cb:1f:02", "{#IFNAME}": "Fo1/2/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "FortyGigabitEthernet1/2/0/10", "{#IFINDEX}": "61", "{#IFMAC}": "b8:a3:77:cb:1f:02", "{#IFNAME}": "Fo1/2/0/10", "{#IFTYPE}": "6"},

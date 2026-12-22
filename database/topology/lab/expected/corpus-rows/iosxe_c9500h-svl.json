@@ -22,6 +22,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "GigabitEthernet0/0", "{#IFINDEX}": "1", "{#IFMAC}": "f4:db:e6:19:04:80", "{#IFNAME}": "Gi0/0", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "HundredGigE1/0/49", "{#IFINDEX}": "51", "{#IFMAC}": "f4:db:e6:19:05:1f", "{#IFNAME}": "Hu1/0/49", "{#IFTYPE}": "6"},

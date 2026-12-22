@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "ae5", "{#IFINDEX}": "500050000", "{#IFNAME}": "ae5", "{#IFTYPE}": "161"},
 {"{#IFDESCR}": "ae5.10", "{#IFINDEX}": "500050010", "{#IFNAME}": "ae5.10", "{#IFTYPE}": "161"},

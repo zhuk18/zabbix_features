@@ -210,6 +210,9 @@
 {"{#LOC_PORT_ID}": "301049", "{#LOC_PORT_NUM}": "6193", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:e9:d4:b6:de:42", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f4:e9:d4:b6:de:42", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "301049", "{#LOC_PORT_NUM}": "6193", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:e9:d4:b6:de:42", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f4:e9:d4:b6:de:42", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Downlink rox-lugoj-19", "{#IFDESCR}": "Dynamic Aggregate Number 6 ref 40000006 size 1", "{#IFINDEX}": "40000006", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "0/6", "{#IFTYPE}": "161"},
 {"{#IFALIAS}": "EMP-CMMA-CHAS1", "{#IFDESCR}": "EMP", "{#IFINDEX}": "38940001", "{#IFMAC}": "2c:fa:a2:49:5c:24", "{#IFNAME}": "EMP-CMMA-CHAS1", "{#IFTYPE}": "1"},

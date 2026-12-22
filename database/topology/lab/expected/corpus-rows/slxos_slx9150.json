@@ -59,6 +59,9 @@
 {"{#LOC_PORT_ID}": "Ethernet 0/6", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "vmnic2", "{#REM_MAN_ADDRS}": "lldp:1.0.0.0.0", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "eth0", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet 0/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "vmnic2", "{#REM_MAN_ADDRS}": "lldp:1.0.0.0.0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "vmnic2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "C", "{#IFDESCR}": "Ethernet 0/3", "{#IFINDEX}": "201351168", "{#IFMAC}": "00:04:96:b7:f7:24", "{#IFNAME}": "Ethernet 0/3", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "C", "{#IFDESCR}": "Ethernet 0/4", "{#IFINDEX}": "201359360", "{#IFMAC}": "00:04:96:b7:f7:25", "{#IFNAME}": "Ethernet 0/4", "{#IFTYPE}": "6"},

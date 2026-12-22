@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "10/100 Ethernet TX", "{#IFDESCR}": "A/1, 10/100 Ethernet TX", "{#IFINDEX}": "67141632", "{#IFMAC}": "cc:66:b2:b4:09:cb", "{#IFNAME}": "A/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "10/100 Ethernet TX", "{#IFDESCR}": "B/1, 10/100 Ethernet TX", "{#IFINDEX}": "100696064", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "B/1", "{#IFTYPE}": "6"},

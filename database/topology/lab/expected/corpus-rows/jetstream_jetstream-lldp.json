@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "LAN-Arpi", "{#IFDESCR}": "gigabitEthernet 1/0/6", "{#IFINDEX}": "49158", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/6", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "LAN-Bane", "{#IFDESCR}": "gigabitEthernet 1/0/10", "{#IFINDEX}": "49162", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/10", "{#IFTYPE}": "6"},

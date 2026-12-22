@@ -29,6 +29,9 @@
 {"{#LOC_PORT_ID}": "te1/0/2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:0e:1e:d6:82:69", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:0e:1e:d6:82:69", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te2/0/2", "{#LOC_PORT_NUM}": "102", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:0e:1e:d6:82:68", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:0e:1e:d6:82:68", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "2", "{#IFDESCR}": "GigabitEthernet1/0/4", "{#IFINDEX}": "4", "{#IFMAC}": "b0:8b:d0:95:33:8d", "{#IFNAME}": "gi1/0/4", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "a1", "{#IFDESCR}": "GigabitEthernet1/0/2", "{#IFINDEX}": "2", "{#IFMAC}": "b0:8b:d0:95:33:8b", "{#IFNAME}": "gi1/0/2", "{#IFTYPE}": "6"},

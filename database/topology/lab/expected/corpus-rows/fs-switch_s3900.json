@@ -14,6 +14,9 @@
 {"{#LOC_PORT_ID}": "Eth 1/25", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "04:bf:6d:23:90:6b", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.249", "{#REM_PORT_DESC}": "SFP fiber vlan trunk to S3900", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "10", "{#REM_SYSNAME}": "GS1900-TVSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth 1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:52:82:17:63:35", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "3c:52:82:17:63:35", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "To 60E WAN1", "{#IFDESCR}": "Ethernet Port on unit 1, port 21", "{#IFINDEX}": "21", "{#IFMAC}": "64:9d:99:11:92:3d", "{#IFNAME}": "Port21", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "To 60E", "{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "64:9d:99:11:92:29", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

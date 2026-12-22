@@ -28,6 +28,9 @@
 {"{#LOC_PORT_ID}": "70:72:cf:66:bf:25", "{#LOC_PORT_NUM}": "21", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "70:72:cf:15:a2:b7", "{#REM_MAN_ADDRS}": "lldp:1.5.172.16.251.44.0", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "70:72:cf:15:a2:d0", "{#REM_SYSNAME}": "kotlarevskogo2-4-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "70:72:cf:66:bf:28", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "cc:37:ab:f6:d1:0e", "{#REM_MAN_ADDRS}": "lldp:6.7.204.55.171.246.209.14.0", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "cc:37:ab:f6:d1:11", "{#REM_SYSNAME}": "core2.kv-molodigna-44-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "cementnikiv12-1-1", "{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "70:72:cf:66:bf:11", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "cementnikiv12-3-1", "{#IFDESCR}": "Ethernet Port on unit 1, port 18", "{#IFINDEX}": "18", "{#IFMAC}": "70:72:cf:66:bf:22", "{#IFNAME}": "Port18", "{#IFTYPE}": "6"},

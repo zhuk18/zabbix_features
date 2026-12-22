@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "None", "{#IFDESCR}": "Cambium 10/100/1000 Ethernet Main", "{#IFINDEX}": "1", "{#IFMAC}": "0a:00:3e:45:59:e4", "{#IFNAME}": "et0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "None", "{#IFDESCR}": "Canopy MultiPoint", "{#IFINDEX}": "2", "{#IFMAC}": "1a:00:3e:45:59:e4", "{#IFNAME}": "rf1", "{#IFTYPE}": "6"}

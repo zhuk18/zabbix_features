@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "ethernet0/8/0", "{#LOC_PORT_NUM}": "234946560", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:4c:7f:24:1a:f0", "{#REM_PORT_DESC}": "holt02-uz", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/17", "{#REM_SYSNAME}": "HW01-UZ", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "HUAWEI, SmartAX Series, InLoopBack0 Interface", "{#IFDESCR}": "InLoopBack0", "{#IFINDEX}": "128", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "InLoopBack0", "{#IFTYPE}": "24"},
 {"{#IFALIAS}": "HUAWEI, SmartAX Series, meth0 Interface", "{#IFDESCR}": "meth0", "{#IFINDEX}": "263", "{#IFMAC}": "04:f9:38:b2:d9:77", "{#IFNAME}": "meth0", "{#IFTYPE}": "6"},

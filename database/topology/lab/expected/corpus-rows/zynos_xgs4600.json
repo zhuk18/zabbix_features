@@ -10,6 +10,9 @@
 {"{#LOC_PORT_ID}": "29", "{#LOC_PORT_NUM}": "129", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "0", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0", "{#REM_PORT_DESC}": "Uplink", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1/0/26", "{#REM_SYSNAME}": "office", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "30", "{#LOC_PORT_NUM}": "130", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "0", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0", "{#REM_PORT_DESC}": "Custome", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "619", "{#REM_SYSNAME}": "qfx", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Custome", "{#IFDESCR}": "swp28", "{#IFINDEX}": "129", "{#IFMAC}": "bc:99:11:a7:36:f2", "{#IFNAME}": "swp28", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Custome", "{#IFDESCR}": "swp29", "{#IFINDEX}": "130", "{#IFMAC}": "bc:99:11:a7:36:f2", "{#IFNAME}": "swp29", "{#IFTYPE}": "6"},

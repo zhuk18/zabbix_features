@@ -24,6 +24,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "AppGigabitEthernet1/3/0/1", "{#IFINDEX}": "107", "{#IFMAC}": "70:6d:15:46:07:74", "{#IFNAME}": "Ap1/3/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "AppGigabitEthernet1/3/0/2", "{#IFINDEX}": "108", "{#IFMAC}": "70:6d:15:46:07:75", "{#IFNAME}": "Ap1/3/0/2", "{#IFTYPE}": "6"},

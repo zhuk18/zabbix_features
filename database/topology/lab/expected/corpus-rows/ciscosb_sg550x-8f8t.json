@@ -29,6 +29,9 @@
 {"{#LOC_PORT_ID}": "te1/0/6", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:a6:e8:ea:0d:13", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.177.20 lldp:2.16.254.128.0.0.0.0.0.0.66.166.232.255.254.234.13.19", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/1", "{#REM_SYSNAME}": "Serverraum", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "0c:27:24:c4:da:4c", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi28", "{#REM_SYSNAME}": "KircheuntenLueftung", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "a0:f8:49:f0:eb:08", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
 {"{#IFDESCR}": "10", "{#IFINDEX}": "100009", "{#IFMAC}": "a0:f8:49:f0:eb:08", "{#IFNAME}": "10", "{#IFTYPE}": "53"},

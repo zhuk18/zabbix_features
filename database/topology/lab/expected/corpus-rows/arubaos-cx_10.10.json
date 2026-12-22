@@ -10,6 +10,9 @@
 {"{#LOC_PORT_ID}": "1/1/14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "20:4c:03:81:00:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.0.2.1", "{#REM_PORT_DESC}": "LINK to Loft Switch", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GE0/0/1", "{#REM_SYSNAME}": "XXgw01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/1/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:64:24:c0:00:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.100.101", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:64:24:00:00:00", "{#REM_SYSNAME}": "XXam01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "LINK - InstantOn Rogue AP", "{#IFDESCR}": "1/1/5", "{#IFINDEX}": "5", "{#IFMAC}": "38:10:f0:38:00:0b", "{#IFNAME}": "1/1/5", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "LINK - THam01", "{#IFDESCR}": "1/1/2", "{#IFINDEX}": "2", "{#IFMAC}": "38:10:f0:38:00:0e", "{#IFNAME}": "1/1/2", "{#IFTYPE}": "6"},

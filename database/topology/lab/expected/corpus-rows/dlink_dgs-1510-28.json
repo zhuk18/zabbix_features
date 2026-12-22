@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "1/24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "10:be:f5:ac:87:a0", "{#REM_PORT_DESC}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 24 on Unit 1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "eth1/0/24", "{#REM_SYSNAME}": "Kos16c", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/26", "{#LOC_PORT_NUM}": "26", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:03:0f:82:c9:02", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "10", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 1", "{#IFINDEX}": "1024", "{#IFNAME}": "L2VLAN 1", "{#IFTYPE}": "135"},
 {"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 2011", "{#IFINDEX}": "3034", "{#IFNAME}": "L2VLAN 2011", "{#IFTYPE}": "135"},

@@ -24,6 +24,9 @@
 {"{#LOC_PORT_ID}": "gi25", "{#LOC_PORT_NUM}": "73", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d1:73:bd:c6:a1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi9", "{#REM_SYSNAME}": "AP Name 16", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "gi3", "{#LOC_PORT_NUM}": "51", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "38:ff:36:20:7e:a0", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.176.174", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "38:ff:36:20:7e:a0", "{#REM_SYSNAME}": "AP Name 3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "0c:f5:a4:be:71:05", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
 {"{#IFDESCR}": "1", "{#IFINDEX}": "300000", "{#IFMAC}": "0c:f5:a4:be:71:05", "{#IFNAME}": "1", "{#IFTYPE}": "53"},

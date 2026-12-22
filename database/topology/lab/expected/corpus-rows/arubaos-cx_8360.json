@@ -10,6 +10,9 @@
 {"{#LOC_PORT_ID}": "1/1/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ec:67:94:50:4d:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.102.6 lldp:2.16.42.2.212.128.4.128.238.0.0.0.0.0.0.0.0.6", "{#REM_PORT_DESC}": "ISL-lag1-2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1/2", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "mgmt", "{#LOC_PORT_NUM}": "4000", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ec:67:94:50:4d:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.102.122", "{#REM_PORT_DESC}": "mgmt", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "mgmt", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "ISL", "{#IFDESCR}": "lag1", "{#IFINDEX}": "769", "{#IFMAC}": "9c:37:08:72:ad:c0", "{#IFNAME}": "lag1", "{#IFTYPE}": "161"},
 {"{#IFALIAS}": "ISL-lag1-1", "{#IFDESCR}": "1/1/1", "{#IFINDEX}": "1", "{#IFMAC}": "9c:37:08:72:ad:d4", "{#IFNAME}": "1/1/1", "{#IFTYPE}": "6"},

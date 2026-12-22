@@ -38,6 +38,9 @@
 {"{#LOC_PORT_ID}": "4/5", "{#LOC_PORT_NUM}": "197", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:4e:2a:26:53:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.35.2 lldp:1.4.192.168.10.10 lldp:2.16.254.128.0.0.0.0.0.0.22.78.42.255.254.38.83.4 lldp:2.16.254.128.0.0.0.0.0.0.22.78.42.255.254.38.83.7", "{#REM_PORT_DESC}": "10 Gig Ethernet Port", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "31", "{#REM_SYSNAME}": "5170", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "4/6", "{#LOC_PORT_NUM}": "198", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:4e:2a:26:53:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.35.2 lldp:1.4.192.168.10.10 lldp:2.16.254.128.0.0.0.0.0.0.22.78.42.255.254.38.83.4 lldp:2.16.254.128.0.0.0.0.0.0.22.78.42.255.254.38.83.7", "{#REM_PORT_DESC}": "10 Gig Ethernet Port", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "32", "{#REM_SYSNAME}": "5170", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Acme Inc", "{#IFDESCR}": "Ciena 3916 10/100/G 1", "{#IFINDEX}": "10001", "{#IFMAC}": "ec:b0:e1:50:00:00", "{#IFNAME}": "1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "LAB-QFX5110-1", "{#IFDESCR}": "Ciena 3916 GigEthernet 6", "{#IFINDEX}": "10006", "{#IFMAC}": "ec:b0:e1:50:00:00", "{#IFNAME}": "6", "{#IFTYPE}": "6"},

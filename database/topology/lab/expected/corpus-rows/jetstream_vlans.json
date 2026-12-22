@@ -12,6 +12,9 @@
 {"{#LOC_PORT_ID}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D", "{#LOC_PORT_NUM}": "18", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "“AC:84:C6:00:C\n42 3A 43 31 E2 80 9D ", "{#REM_PORT_DESC}": "“FiberEthernet\n31 2F 30 2F 31 38 20 49 6E 74 65 72 66 61 63 65 \nE2 80 9D ", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D ", "{#REM_SYSNAME}": "“SW-27”", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D", "{#LOC_PORT_NUM}": "18", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "“E4:8D:8C:53:F\n34 3A 39 38 E2 80 9D ", "{#REM_PORT_DESC}": "“”", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "“BR-Lan/eth5-P\n31 37 E2 80 9D ", "{#REM_SYSNAME}": "“soada”", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "BANKA", "{#IFDESCR}": "gigabitEthernet 1/0/14 : copper", "{#IFINDEX}": "49166", "{#IFMAC}": "b0:4e:26:7c:45:cf", "{#IFNAME}": "gigabitEthernet 1/0/14 : copper", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "LPA", "{#IFDESCR}": "gigabitEthernet 1/0/10 : copper", "{#IFINDEX}": "49162", "{#IFMAC}": "b0:4e:26:7c:45:cf", "{#IFNAME}": "gigabitEthernet 1/0/10 : copper", "{#IFTYPE}": "6"},

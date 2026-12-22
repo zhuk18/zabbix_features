@@ -9,6 +9,9 @@
 {"{#LOC_PORT_NUM}": "10", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:E8:54:FB:7C:76", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: switch (br1)/trunk: MzMol (eoip1)", "{#REM_SYSNAME}": "r1.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "E8:28:C1:3C:1C:D8", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Up (p24)", "{#REM_SYSNAME}": "sw11.mzmol", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Guest", "{#IFDESCR}": "Vlan2", "{#IFINDEX}": "12", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "Vlan2", "{#IFTYPE}": "135"},
 {"{#IFALIAS}": "Mgmn", "{#IFDESCR}": "Vlan255", "{#IFINDEX}": "14", "{#IFMAC}": "64:d1:54:9a:51:40", "{#IFNAME}": "Vlan255", "{#IFTYPE}": "135"},

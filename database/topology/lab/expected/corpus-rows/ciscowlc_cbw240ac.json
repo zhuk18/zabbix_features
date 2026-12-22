@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "Unit: 0 Slot: 0 Port: 1 Gigabit - Level 0x8010001", "{#IFINDEX}": "1", "{#IFMAC}": "70:f0:96:86:70:40", "{#IFNAME}": "GigabitEthernet0/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "Virtual Interface", "{#IFINDEX}": "2", "{#IFMAC}": "70:f0:96:86:70:40", "{#IFNAME}": "Virtual Interface", "{#IFTYPE}": "6"}

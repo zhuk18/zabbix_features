@@ -17,6 +17,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "te1/0/7", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "84:8a:8d:2f:d8:36", "{#REM_MAN_ADDRS}": "lldp:1.4.10.205.0.129 lldp:2.16.254.128.0.0.0.0.0.0.134.138.141.255.254.47.216.54", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi9", "{#REM_SYSNAME}": "KALBAK-LG521005-ITV", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "KALBAK-LG521005-ITV", "{#IFDESCR}": "TenGigabitEthernet1/0/7", "{#IFINDEX}": "7", "{#IFMAC}": "a0:f8:49:f2:18:1d", "{#IFNAME}": "te1/0/7", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "KALBAK-LG521006-ITV", "{#IFDESCR}": "TenGigabitEthernet1/0/2", "{#IFINDEX}": "2", "{#IFMAC}": "a0:f8:49:f2:18:18", "{#IFNAME}": "te1/0/2", "{#IFTYPE}": "6"},

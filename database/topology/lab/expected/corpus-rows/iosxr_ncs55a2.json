@@ -12,6 +12,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": ">OOB001 Net2", "{#IFDESCR}": "GigabitEthernet0/0/0/6", "{#IFINDEX}": "74", "{#IFMAC}": "e8:5c:0a:48:90:06", "{#IFNAME}": "GigabitEthernet0/0/0/6", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "DC>SWI001 Eth1/1", "{#IFDESCR}": "TenGigE0/0/0/0", "{#IFINDEX}": "51", "{#IFMAC}": "e8:5c:0a:48:90:00", "{#IFNAME}": "TenGigE0/0/0/0", "{#IFTYPE}": "6"},

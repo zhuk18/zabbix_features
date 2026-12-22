@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "01", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "switch.example.com", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.159.66", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "FastEthernet0/22", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Customer", "{#IFDESCR}": "Port  2", "{#IFINDEX}": "2", "{#IFMAC}": "b8:38:61:68:8b:2a", "{#IFNAME}": "GigabitEthernet 1/2", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Customer", "{#IFDESCR}": "VLAN    5", "{#IFINDEX}": "200000005", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Customer", "{#IFTYPE}": "135"},

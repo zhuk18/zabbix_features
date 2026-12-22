@@ -44,6 +44,9 @@
 {"{#LOC_PORT_ID}": "gi1/0/8", "{#LOC_PORT_NUM}": "56", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:30:59:20:52:03", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:30:59:20:52:03", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "gi1/0/9", "{#LOC_PORT_NUM}": "57", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "CAP6-0d986a", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.75.75", "{#REM_PORT_DESC}": "eth0/0/3", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "eth0/0/3", "{#REM_SYSNAME}": "Zapad", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "CISCO_AP_INDOOR", "{#IFDESCR}": "gigabitethernet1/0/16", "{#IFINDEX}": "64", "{#IFMAC}": "e4:5a:d4:3c:02:d0", "{#IFNAME}": "gi1/0/16", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "CISCO_AP_INDOOR", "{#IFDESCR}": "gigabitethernet1/0/17", "{#IFINDEX}": "65", "{#IFMAC}": "e4:5a:d4:3c:02:d1", "{#IFNAME}": "gi1/0/17", "{#IFTYPE}": "6"},

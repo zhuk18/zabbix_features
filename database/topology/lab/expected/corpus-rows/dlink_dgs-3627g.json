@@ -24,6 +24,9 @@
 {"{#LOC_PORT_ID}": "00:1e:58:5c:09:ff", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:9b:cd:db:41:e0", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.121.142", "{#REM_PORT_DESC}": "D-Link DGS-1510-28XMP/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "40:9b:cd:db:41:f9", "{#REM_SYSNAME}": "PCM F9 WLAN SW 121.142", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "00:1e:58:5c:09:ff", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:9b:cd:db:2b:a0", "{#REM_PORT_DESC}": "D-Link DGS-1510-28X/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "40:9b:cd:db:2b:b9", "{#REM_SYSNAME}": "PCM F9 SW 121.140", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 1002", "{#IFINDEX}": "2025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 1002", "{#IFTYPE}": "135"},

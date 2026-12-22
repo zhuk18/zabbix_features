@@ -9,6 +9,9 @@
 {"{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "01:d7:01:cf:af:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.0.11.4", "{#REM_PORT_DESC}": "fw60f-wan1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1/38", "{#REM_SYSNAME}": "cx6300-a1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "01:60:01:1b:75:c0", "{#REM_PORT_DESC}": "Uplink Aggregatie", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1/50", "{#REM_SYSNAME}": "cx6100testp01a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "CCTV", "{#IFINDEX}": "23", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "CCTV", "{#IFTYPE}": "135"},
 {"{#IFALIAS}": "Data", "{#IFINDEX}": "25", "{#IFMAC}": "ac:71:2e:f9:b3:ec", "{#IFNAME}": "Data", "{#IFTYPE}": "135"},

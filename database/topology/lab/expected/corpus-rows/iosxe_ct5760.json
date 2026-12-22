@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "Capwap0", "{#IFINDEX}": "17", "{#IFNAME}": "Ca0", "{#IFTYPE}": "1"},
 {"{#IFDESCR}": "GigabitEthernet0/0", "{#IFINDEX}": "1", "{#IFMAC}": "20:bb:c0:a2:93:80", "{#IFNAME}": "Gi0/0", "{#IFTYPE}": "6"},

@@ -13,6 +13,9 @@
 {"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp5", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp5", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp5", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp5", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"},
 {"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp6", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp6", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp6", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp6", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "RED", "{#IFDESCR}": "RED", "{#IFINDEX}": "10", "{#IFMAC}": "76:0a:6b:07:22:ef", "{#IFNAME}": "RED", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
 {"{#IFALIAS}": "eth0", "{#IFDESCR}": "eth0", "{#IFINDEX}": "2", "{#IFMAC}": "48:b0:2d:00:00:00", "{#IFNAME}": "eth0", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},

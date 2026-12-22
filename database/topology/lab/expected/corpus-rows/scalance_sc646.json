@@ -12,6 +12,9 @@
 {"{#LOC_PORT_ID}": "port-005", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc4-xm408", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.10.24", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, SFP992-1LD, 6GK5 992-1AM00-8AA0, HW: Version 2, FW: Version -, S-, Ethernet Port, R0/S1/X1 P8", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-008-00001", "{#REM_SYSNAME}": "NWC4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "port-006", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "nwc1-xm408", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.10.21", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, SFP992-1LD, 6GK5 992-1AM00-8AA0, HW: Version 2, FW: Version -, S-, Ethernet Port, R0/S1/X1 P7", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-007-00001", "{#REM_SYSNAME}": "NWC1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "INT", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN1", "{#IFINDEX}": "450", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan1", "{#IFTYPE}": "136"},
 {"{#IFALIAS}": "vlan10", "{#IFDESCR}": "Siemens, SIMATIC NET, L3 VLAN, VLAN10", "{#IFINDEX}": "430", "{#IFMAC}": "d4:f5:27:5f:e9:10", "{#IFNAME}": "vlan10", "{#IFTYPE}": "136"},

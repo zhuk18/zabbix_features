@@ -23,6 +23,9 @@
 {"{#LOC_PORT_ID}": "eth-0-8", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "68:21:5f:2b:d8:80", "{#REM_MAN_ADDRS}": "lldp:1.4.42.0.14.96", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "68:21:5f:2b:d8:99", "{#REM_SYSNAME}": "sw11598", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "eth-0-9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "34:ef:b6:0f:59:10", "{#REM_MAN_ADDRS}": "lldp:1.4.42.0.14.96", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 27", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "34:ef:b6:0f:59:2b", "{#REM_SYSNAME}": "sw11730", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "<private>", "{#IFDESCR}": "eth-0-1", "{#IFINDEX}": "1", "{#IFMAC}": "64:9d:99:00:b0:32", "{#IFNAME}": "eth-0-1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "<private>", "{#IFDESCR}": "eth-0-10", "{#IFINDEX}": "10", "{#IFMAC}": "64:9d:99:00:b0:3b", "{#IFNAME}": "eth-0-10", "{#IFTYPE}": "6"},

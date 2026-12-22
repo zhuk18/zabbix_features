@@ -11,6 +11,9 @@
 {"{#LOC_PORT_ID}": "3c:2c:99:3c:f0:28", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "54:bf:64:8f:57:fe", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "54:bf:64:8f:57:fe", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "3c:2c:99:3c:f0:39", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:2c:99:04:83:40", "{#REM_MAN_ADDRS}": "lldp:1.4.10.0.5.11", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 11", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "3c:2c:99:04:83:4b", "{#REM_SYSNAME}": "A-SWC/S/1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "Console port", "{#IFINDEX}": "41", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console41", "{#IFTYPE}": "33"},
 {"{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "3c:2c:99:3c:f0:21", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

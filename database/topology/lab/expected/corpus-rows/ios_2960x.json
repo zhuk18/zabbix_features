@@ -14,6 +14,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": " *** DECT ***", "{#IFDESCR}": "GigabitEthernet3/0/1", "{#IFINDEX}": "11101", "{#IFMAC}": "ac:7e:8a:19:7d:01", "{#IFNAME}": "Gi3/0/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": " *** DECT ***", "{#IFDESCR}": "GigabitEthernet3/0/2", "{#IFINDEX}": "11102", "{#IFMAC}": "ac:7e:8a:19:7d:02", "{#IFNAME}": "Gi3/0/2", "{#IFTYPE}": "6"},

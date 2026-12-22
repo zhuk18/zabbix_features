@@ -10,6 +10,9 @@
 {"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:de:80:b3:13:68", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:de:80:b3:13:68", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d5:5e:22:94:36", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "e0:d5:5e:22:94:36", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "Console port", "{#IFINDEX}": "41", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console41", "{#IFTYPE}": "33"},
 {"{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "3c:2c:99:7a:5d:81", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

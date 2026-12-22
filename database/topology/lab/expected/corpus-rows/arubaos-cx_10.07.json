@@ -77,6 +77,9 @@
 {"{#LOC_PORT_ID}": "1/1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:00:00:00:00:00", "{#REM_SYSNAME}": "aruba-ap-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:00:00:00:00:00", "{#REM_SYSNAME}": "aruba-ap-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "management", "{#IFDESCR}": "vlany", "{#IFINDEX}": "16777280", "{#IFMAC}": "8c:85:c1:62:c7:40", "{#IFNAME}": "vlany", "{#IFTYPE}": "53"},
 {"{#IFALIAS}": "to idf", "{#IFDESCR}": "1/1/47", "{#IFINDEX}": "47", "{#IFMAC}": "8c:85:c1:62:c7:51", "{#IFNAME}": "1/1/47", "{#IFTYPE}": "6"},

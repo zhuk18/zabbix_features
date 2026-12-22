@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Eth 1/28", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:0a:5a:64:d5:cc", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "port e0/1/4", "{#REM_SYSNAME}": "sw11379.f1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "X-Direct Group GmbH - 100M", "{#IFDESCR}": "Ethernet Port on unit 1, port 23", "{#IFINDEX}": "23", "{#IFMAC}": "ec:d6:8a:36:9b:31", "{#IFNAME}": "Port23", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "X-Direct Group GmbH - 1G", "{#IFDESCR}": "Ethernet Port on unit 1, port 24", "{#IFINDEX}": "24", "{#IFMAC}": "ec:d6:8a:36:9b:32", "{#IFNAME}": "Port24", "{#IFTYPE}": "6"},

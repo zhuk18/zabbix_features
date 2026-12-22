@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "01", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "20-4C-9E-6E-08-FE", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "20-4C-9E-6E-09-00", "{#REM_SYSNAME}": "US8Location", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Gi 1/1", "{#IFINDEX}": "1000001", "{#IFNAME}": "GigabitEthernet 1/1"},
 {"{#IFALIAS}": "Gi 1/2", "{#IFINDEX}": "1000002", "{#IFNAME}": "GigabitEthernet 1/2"},

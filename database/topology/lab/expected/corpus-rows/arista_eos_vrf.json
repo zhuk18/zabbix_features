@@ -11,6 +11,9 @@
 {"{#LOC_PORT_ID}": "Ethernet24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1c:73:b3:af:bb", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.1.2", "{#REM_PORT_DESC}": "MLAG-SW1-SW2 #2of2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet24", "{#REM_SYSNAME}": "switchname3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Management1", "{#LOC_PORT_NUM}": "97", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:24:a8:e1:d0:80", "{#REM_MAN_ADDRS}": "lldp:6.6.0.36.168.225.208.128", "{#REM_PORT_DESC}": "41", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "41", "{#REM_SYSNAME}": "switchname4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "MLAG-SW1-SW2 #1of2", "{#IFDESCR}": "Ethernet23", "{#IFINDEX}": "23", "{#IFMAC}": "00:1c:73:b3:bd:88", "{#IFNAME}": "Ethernet23", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "MLAG-SW1-SW2 #2of2", "{#IFDESCR}": "Ethernet24", "{#IFINDEX}": "24", "{#IFMAC}": "00:1c:73:b3:bd:89", "{#IFNAME}": "Ethernet24", "{#IFTYPE}": "6"},

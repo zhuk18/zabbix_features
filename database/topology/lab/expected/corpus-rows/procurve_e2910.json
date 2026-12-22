@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "41", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "41", "{#REM_SYSNAME}": "switch-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "42", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "42", "{#REM_SYSNAME}": "switch-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "DEFAULT_VLAN", "{#IFDESCR}": "DEFAULT_VLAN", "{#IFINDEX}": "174", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "DEFAULT_VLAN", "{#IFTYPE}": "53"},
 {"{#IFALIAS}": "lo0", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12461", "{#IFNAME}": "lo0", "{#IFTYPE}": "24"},

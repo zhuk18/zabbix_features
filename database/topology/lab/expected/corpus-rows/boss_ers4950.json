@@ -10,6 +10,9 @@
 {"{#LOC_PORT_ID}": "1/49", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:43:44:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbCX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp8k1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/50", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:42:fc:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbCX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp8k2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "fa: uplink", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 49", "{#IFINDEX}": "49", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/49", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "fa: uplink", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 50", "{#IFINDEX}": "50", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/50", "{#IFTYPE}": "6"},

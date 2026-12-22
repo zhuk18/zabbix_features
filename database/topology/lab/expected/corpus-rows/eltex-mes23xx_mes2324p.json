@@ -15,6 +15,9 @@
 {"{#LOC_PORT_ID}": "gi1/0/7", "{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "01:0a:77:1f:0e", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:0b:82:f6:1e:68", "{#REM_SYSNAME}": "GXP1625_00:0b:82:f6:1e:68", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/1", "{#LOC_PORT_NUM}": "105", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:01:7a:fd:b2:1c", "{#REM_MAN_ADDRS}": "lldp:1.4.10.119.236.19", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "port e0/1/1", "{#REM_SYSNAME}": "AVRIP", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "HOTSPOT_UES2", "{#IFDESCR}": "gigabitethernet1/0/22", "{#IFINDEX}": "70", "{#IFMAC}": "e0:d9:e3:2f:74:96", "{#IFNAME}": "gi1/0/22", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "MIKHOLAP", "{#IFDESCR}": "gigabitethernet1/0/4", "{#IFINDEX}": "52", "{#IFMAC}": "e0:d9:e3:2f:74:84", "{#IFNAME}": "gi1/0/4", "{#IFTYPE}": "6"},

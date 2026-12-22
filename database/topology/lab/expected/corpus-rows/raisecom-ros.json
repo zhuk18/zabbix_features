@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "tengigabitethern\n65 74 31 2F 31 2F 31 00 ", "{#LOC_PORT_NUM}": "272637955", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:13:08:52:e4:65", "{#REM_MAN_ADDRS}": "lldp:1.10.49.55.50.46.49.55.46.48.46.56", "{#REM_PORT_DESC}": "1/6/10, 1-Gig/10-Gig Ethernet, \\to_goe-lab-rax-a\\", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1292566538", "{#REM_SYSNAME}": "goe-0-service-rt-a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "tengigabitethern\n65 74 31 2F 31 2F 32 00 ", "{#LOC_PORT_NUM}": "272637959", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:13:08:4b:c4:65", "{#REM_MAN_ADDRS}": "lldp:1.10.49.55.50.46.49.55.46.48.46.57", "{#REM_PORT_DESC}": "1/6/10, 1-Gig/10-Gig Ethernet, \\to_goe-lab-rax-a:TGE1/1/2\\", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1292566538", "{#REM_SYSNAME}": "goe-0-service-rt-b", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Outband MGMT", "{#IFDESCR}": "fastethernet1/0/1", "{#IFINDEX}": "268435456", "{#IFMAC}": "a8:6d:5f:0b:88:4d", "{#IFNAME}": "fastethernet1/0/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "to_goe-0-service-rt-a:1/6/10", "{#IFDESCR}": "tengigabitethernet1/1/1", "{#IFINDEX}": "272637955", "{#IFMAC}": "a8:6d:5f:0b:88:4e", "{#IFNAME}": "tengigabitethernet1/1/1", "{#IFTYPE}": "6"},

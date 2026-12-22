@@ -11,6 +11,9 @@
 {"{#LOC_PORT_ID}": "fortyGigE 1/53", "{#LOC_PORT_NUM}": "2105349", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/53", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "fortyGigE 1/54", "{#LOC_PORT_NUM}": "2105861", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/54", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "..", "{#IFDESCR}": "ManagementEthernet 2/1", "{#IFINDEX}": "10485761", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ManagementEthernet 2/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "..", "{#IFDESCR}": "ManagementEthernet 3/1", "{#IFINDEX}": "11534337", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ManagementEthernet 3/1", "{#IFTYPE}": "6"},

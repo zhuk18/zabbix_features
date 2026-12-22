@@ -14,6 +14,9 @@
 {"{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:80:2c:ba:5e:2f", "{#REM_MAN_ADDRS}": "lldp:1.172.24.92.21", "{#REM_PORT_DESC}": "port9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port9", "{#REM_SYSNAME}": "01-04-U32-22431", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:80:2c:ba:93:f3", "{#REM_PORT_DESC}": "port9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port9", "{#REM_SYSNAME}": "03-01-U32-22430", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "_FlInK1_MLAG0_", "{#IFDESCR}": "_FlInK1_MLAG0_(primary)", "{#IFINDEX}": "55", "{#IFMAC}": "78:18:ec:d4:8d:f3", "{#IFNAME}": "_FlInK1_MLAG0_", "{#IFTYPE}": "54"},
 {"{#IFALIAS}": "internal", "{#IFDESCR}": "internal", "{#IFINDEX}": "54", "{#IFMAC}": "78:18:ec:d4:8d:c0", "{#IFNAME}": "internal", "{#IFTYPE}": "6"},

@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:12:34", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:12:34", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:56:78", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:56:78", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "(Management Loopback Port of EtherDevice Switch)", "{#IFINDEX}": "130", "{#IFMAC}": "00:00:00:00:00:00", "{#IFTYPE}": "24"},
 {"{#IFDESCR}": "Ethernet Port G1", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G1", "{#IFTYPE}": "6"},

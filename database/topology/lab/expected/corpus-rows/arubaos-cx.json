@@ -25,6 +25,9 @@
 {"{#LOC_PORT_ID}": "1/1/8", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:50:d7:12:68:68", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:50:d7:12:68:68", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:50:d7:12:63:f0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:50:d7:12:63:f0", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "40G-Link_To_aruba-iscsi-2", "{#IFDESCR}": "1/1/53", "{#IFINDEX}": "53", "{#IFMAC}": "b8:d4:e7:40:e0:95", "{#IFNAME}": "1/1/53", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "40G-Link_to_aruba-iscsi-2", "{#IFDESCR}": "1/1/54", "{#IFINDEX}": "54", "{#IFMAC}": "b8:d4:e7:40:e0:8d", "{#IFNAME}": "1/1/54", "{#IFTYPE}": "6"},

@@ -12,6 +12,9 @@
 {"{#LOC_PORT_ID}": "XGigabitEthernet0/0/2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:61:60", "{#REM_PORT_DESC}": "XGigabitEthernet0/0/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/1", "{#REM_SYSNAME}": "Zrih", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "XGigabitEthernet0/0/4", "{#LOC_PORT_NUM}": "52", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:f9:ad:b8:81", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "10GE1/0/41", "{#REM_SYSNAME}": "CE-NG", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "*** PC ip, gw .254 ***", "{#IFDESCR}": "GigabitEthernet0/0/38", "{#IFINDEX}": "43", "{#IFMAC}": "48:8e:ef:71:66:e0", "{#IFNAME}": "GigabitEthernet0/0/38", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "do not modify", "{#IFDESCR}": "GigabitEthernet0/0/2.1", "{#IFINDEX}": "61", "{#IFMAC}": "48:8e:ef:71:66:e0", "{#IFNAME}": "GigabitEthernet0/0/2.1", "{#IFTYPE}": "135"},

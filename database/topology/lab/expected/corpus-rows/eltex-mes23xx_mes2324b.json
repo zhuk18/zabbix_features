@@ -39,6 +39,9 @@
 {"{#LOC_PORT_ID}": "te1/0/1", "{#LOC_PORT_NUM}": "105", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:a9:8a:79:ba:05", "{#REM_MAN_ADDRS}": "lldp:1.4.198.19.2.1 lldp:2.16.0.0.0.0.0.0.0.0.0.0.0.0.169.254.2.1 lldp:2.16.253.253.0.0.0.2.0.1.0.0.0.0.0.0.0.1 lldp:2.16.254.128.0.0.0.0.0.0.0.100.50.255.254.159.188.2", "{#REM_PORT_DESC}": "trunk: switch (br1)/trunk: sw22 (sfp)", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: sw22 (sfp)", "{#REM_SYSNAME}": "r1.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/3", "{#LOC_PORT_NUM}": "107", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4:5a:d4:d8:c4:c0", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.2.39", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te 0/4", "{#REM_SYSNAME}": "sw39.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Bond1-UP", "{#IFDESCR}": "Po1", "{#IFINDEX}": "1000", "{#IFMAC}": "e8:28:c1:26:b9:c1", "{#IFNAME}": "Po1", "{#IFTYPE}": "161"},
 {"{#IFALIAS}": "Bond2-SRV_V", "{#IFDESCR}": "Po2", "{#IFINDEX}": "1001", "{#IFMAC}": "e8:28:c1:26:b9:c1", "{#IFNAME}": "Po2", "{#IFTYPE}": "161"},

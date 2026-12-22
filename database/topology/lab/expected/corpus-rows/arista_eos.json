@@ -13,6 +13,9 @@
 {"{#LOC_PORT_ID}": "Ethernet5", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1b:21:bb:e6:f6", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1b:21:bb:e6:f6", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet6", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1b:21:bb:e6:f5", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1b:21:bb:e6:f5", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "\\A 3750E-Estudio1 Te1/0/1\\", "{#IFDESCR}": "Ethernet47", "{#IFINDEX}": "47", "{#IFMAC}": "00:1c:73:65:8e:68", "{#IFNAME}": "Ethernet47", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "\\A 3750E-Estudio2 Te1/0/1\\", "{#IFDESCR}": "Ethernet46", "{#IFINDEX}": "46", "{#IFMAC}": "00:1c:73:65:8e:67", "{#IFNAME}": "Ethernet46", "{#IFTYPE}": "6"},

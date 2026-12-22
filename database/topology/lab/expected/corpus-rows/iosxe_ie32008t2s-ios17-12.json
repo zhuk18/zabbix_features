@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "port-001", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "78:85:17:84:0b:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.46.101.110", "{#REM_PORT_DESC}": "### SW113 - Protamyl ###", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/25", "{#REM_SYSNAME}": "DE-XXX-XXX-FAC-MP-SW110", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "port-003", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "pls", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.100.3", "{#REM_PORT_DESC}": "Siemens, SIMATIC NET, CP 443-1, 6GK7 443-1EX30-0XE0 , HW: V2.0.0, FW: V3.2.17, Ethernet Port, X1 P1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-001", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "### PLC ###", "{#IFDESCR}": "GigabitEthernet1/3", "{#IFINDEX}": "3", "{#IFMAC}": "48:a1:70:ad:7a:e3", "{#IFNAME}": "Gi1/3", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "### PLC ###", "{#IFDESCR}": "GigabitEthernet1/4", "{#IFINDEX}": "4", "{#IFMAC}": "48:a1:70:ad:7a:e4", "{#IFNAME}": "Gi1/4", "{#IFTYPE}": "6"},

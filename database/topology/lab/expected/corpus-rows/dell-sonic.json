@@ -30,6 +30,9 @@
 {"{#LOC_PORT_ID}": "Eth1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxxBH5VDK3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:91:a1:81:8f:d5", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "eth0", "{#LOC_PORT_NUM}": "1000", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:8e:38:3b:99:69", "{#REM_PORT_DESC}": "Uplink to management network", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/42", "{#REM_SYSNAME}": "xxxxx-xxx-xxx-sw-acc-warehouse01", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Management0", "{#IFDESCR}": "eth0", "{#IFINDEX}": "1000", "{#IFMAC}": "e8:65:5f:f5:ee:41", "{#IFNAME}": "eth0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "xxxxx Help Desk", "{#IFDESCR}": "Vlan1", "{#IFINDEX}": "30001", "{#IFMAC}": "e8:65:5f:f5:ee:41", "{#IFNAME}": "Vlan1", "{#IFTYPE}": "136"},

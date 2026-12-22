@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "10:62:eb:b0:c7:18", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1e:58:5c:09:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B47 Port 3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1e:58:5c:09:ff", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 2002", "{#IFINDEX}": "3025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 2002", "{#IFTYPE}": "135"},

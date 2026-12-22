@@ -20,6 +20,9 @@
 {"{#LOC_PORT_ID}": "e9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "bc:ae:c5:39:45:32", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "bc:ae:c5:39:45:32", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "g2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:15:47:e2:e1:00", "{#REM_PORT_DESC}": "Avaya Virtual Services Platform 4450GSX-PWR+ - GbicOther Port 1/30", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f8:15:47:e2:e1:1d", "{#REM_SYSNAME}": "v44-i1i2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "Ethernet Interface", "{#IFINDEX}": "1", "{#IFMAC}": "00:12:cf:c4:96:c1", "{#IFNAME}": "e1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "Ethernet Interface", "{#IFINDEX}": "10", "{#IFMAC}": "00:12:cf:c4:96:ca", "{#IFNAME}": "e10", "{#IFTYPE}": "6"},

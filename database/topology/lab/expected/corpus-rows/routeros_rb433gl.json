@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "00:80:48:70:70:49", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "6C:3B:6B:AD:A2:29", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Switch (br1)/trunk: Silos (wifi1)", "{#REM_SYSNAME}": "mkt202.hemiko", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "D4:CA:6D:EA:FE:91", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "5C:62:8B:37:A5:87", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: mkt71", "{#REM_SYSNAME}": "sw72.hemiko", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Guest7", "{#IFDESCR}": "Vlan2", "{#IFINDEX}": "12", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan2", "{#IFTYPE}": "135"},
 {"{#IFALIAS}": "Kam_brazda", "{#IFDESCR}": "Vlan7", "{#IFINDEX}": "11", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan7", "{#IFTYPE}": "135"},

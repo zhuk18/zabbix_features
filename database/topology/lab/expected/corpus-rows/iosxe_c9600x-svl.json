@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "FiftyGigE1/1/0/1", "{#IFINDEX}": "5", "{#IFMAC}": "6c:29:d2:a4:c8:85", "{#IFNAME}": "Fif1/1/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "FiftyGigE1/1/0/10", "{#IFINDEX}": "14", "{#IFMAC}": "6c:29:d2:a4:c8:85", "{#IFNAME}": "Fif1/1/0/10", "{#IFTYPE}": "6"},

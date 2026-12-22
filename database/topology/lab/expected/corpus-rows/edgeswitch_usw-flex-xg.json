@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "te4", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "10:da:43:da:3c:41", "{#REM_PORT_DESC}": "<private>", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "<private>", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te4", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "10:da:43:da:3c:41", "{#REM_PORT_DESC}": "TengigabitEthernet9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "xmg9", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "<private>", "{#IFDESCR}": "GigabitEthernet1", "{#IFINDEX}": "1", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "gi1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "<private>", "{#IFDESCR}": "TenGigabitEthernet1", "{#IFINDEX}": "2", "{#IFMAC}": "24:5a:4c:19:bf:13", "{#IFNAME}": "te1", "{#IFTYPE}": "6"},

@@ -21,6 +21,9 @@
 {"{#LOC_PORT_ID}": "6/1", "{#LOC_PORT_NUM}": "512", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:2d:56:96:f0:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8608 Module 8606CQ - 100GbLR4 Port 6/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "6/1", "{#REM_SYSNAME}": "ppark.c2.8k", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "6/2", "{#LOC_PORT_NUM}": "516", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:2d:56:95:f0:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8608 Module 8606CQ - 100GbSR4 Port 2/2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "2/2", "{#REM_SYSNAME}": "cdc.s2.8k", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "aura.podfx.uplinks", "{#IFDESCR}": "Extreme Networks Virtual Services Platform 8608 Module 8624XS - 10GbSR Port 3/1", "{#IFINDEX}": "320", "{#IFMAC}": "b4:2d:56:95:70:c0", "{#IFNAME}": "3/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "aura.podfx.uplinks", "{#IFDESCR}": "Extreme Networks Virtual Services Platform 8608 Module 8624XS - 10GbSR Port 4/1", "{#IFINDEX}": "384", "{#IFMAC}": "b4:2d:56:95:71:20", "{#IFNAME}": "4/1", "{#IFTYPE}": "6"},

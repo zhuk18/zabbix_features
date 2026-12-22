@@ -37,6 +37,9 @@
 {"{#LOC_PORT_ID}": "Eth7/4(Port4)", "{#LOC_PORT_NUM}": "4", "{#REM_MAN_ADDRS}": "lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45", "{#REM_PORT_DESC}": "PCI-E Slot 3, Port 2", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "eth0", "{#LOC_PORT_NUM}": "1000", "{#REM_MAN_ADDRS}": "lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1", "{#REM_PORT_DESC}": "removed", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "Eth4(Port4)", "{#REM_SYSNAME}": "removed", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Management Port", "{#IFDESCR}": "eth0", "{#IFINDEX}": "1000", "{#IFMAC}": "d0:77:ce:4b:bd:7a", "{#IFNAME}": "eth0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Server: removed", "{#IFDESCR}": "Ethernet10", "{#IFINDEX}": "11", "{#IFMAC}": "d0:77:ce:4b:bd:7a", "{#IFNAME}": "Eth11/1(Port11)", "{#IFTYPE}": "6"},

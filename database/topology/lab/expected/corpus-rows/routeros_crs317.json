@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "esxi2.jason.corp.local - iSCSI", "{#IFDESCR}": "sfp-sfpplus10", "{#IFINDEX}": "10", "{#IFMAC}": "cc:2d:e0:a3:3d:de", "{#IFNAME}": "sfp-sfpplus10", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "esxi2.jason.corp.local", "{#IFDESCR}": "sfp-sfpplus9", "{#IFINDEX}": "9", "{#IFMAC}": "cc:2d:e0:a3:3d:dd", "{#IFNAME}": "sfp-sfpplus9", "{#IFTYPE}": "6"},

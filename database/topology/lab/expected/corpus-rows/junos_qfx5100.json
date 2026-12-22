@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "513", "{#LOC_PORT_NUM}": "513", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "50:c5:8d:12:34:56", "{#REM_PORT_DESC}": "ifa", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2150", "{#REM_SYSNAME}": "devicea", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "518", "{#LOC_PORT_NUM}": "518", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:71:1f:12:34:56", "{#REM_PORT_DESC}": "ifb", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2447", "{#REM_SYSNAME}": "deviceb", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "bme0", "{#IFINDEX}": "37", "{#IFMAC}": "02:00:00:00:00:0a", "{#IFNAME}": "bme0", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "bme0.0", "{#IFINDEX}": "220", "{#IFMAC}": "02:00:00:00:00:0a", "{#IFNAME}": "bme0.0", "{#IFTYPE}": "53"},

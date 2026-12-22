@@ -9,6 +9,9 @@
 {"{#LOC_PORT_ID}": "520", "{#LOC_PORT_NUM}": "520", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1a:c1:40:90:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.1.2.241", "{#REM_PORT_DESC}": "GigabitEthernet1/0/3", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet1/0/3", "{#REM_SYSNAME}": "gsm-core-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "525", "{#LOC_PORT_NUM}": "525", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "6c:c2:17:94:82:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.1.2.242", "{#REM_PORT_DESC}": "Port #3", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "3", "{#REM_SYSNAME}": "J9660A", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "KPN Uplink", "{#IFDESCR}": "ge-0/0/6", "{#IFINDEX}": "526", "{#IFMAC}": "7c:39:53:e3:85:28", "{#IFNAME}": "ge-0/0/6", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Tunnel Interface PADNET #1", "{#IFDESCR}": "st0.1", "{#IFINDEX}": "508", "{#IFNAME}": "st0.1", "{#IFTYPE}": "53"},

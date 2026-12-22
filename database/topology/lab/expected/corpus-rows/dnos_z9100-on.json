@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "hundredGigE 1/32", "{#LOC_PORT_NUM}": "2113038", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c 2c 30 16 74 80", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "hundredGigE 1/9", "{#REM_SYSNAME}": "swrr309a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "P1;A1;teisl1-1,79", "{#IFDESCR}": "TenGigabitEthernet 1/1/1", "{#IFINDEX}": "2097156", "{#IFMAC}": "0c:29:ef:a0:a1:22", "{#IFNAME}": "TenGigabitEthernet 1/1/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "P1;A1;teisl2-1,80", "{#IFDESCR}": "TenGigabitEthernet 1/1/2", "{#IFINDEX}": "2097284", "{#IFMAC}": "0c:29:ef:a0:a1:22", "{#IFNAME}": "TenGigabitEthernet 1/1/2", "{#IFTYPE}": "6"},

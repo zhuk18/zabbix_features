@@ -9,6 +9,9 @@
 {"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2", "{#LOC_PORT_DESC}": "10GigabitEthernet 1/1", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "E8-C5-7A-D4-CD-10", "{#REM_PORT_DESC}": "xe23", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "xe23", "{#REM_SYSNAME}": "host.name", "{#REM_SYS_CAP}": "bridge router", "{#SOURCE}": "lldp"},
 {"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2", "{#LOC_PORT_DESC}": "10GigabitEthernet 1/2", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00-0E-D8-1A-87-C2", "{#REM_MAN_ADDRS}": "lldp:1.4.10.1.123.176", "{#REM_PORT_DESC}": "10GigabitEthernet 1/1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "13", "{#REM_SYSNAME}": "host-name-gam", "{#REM_SYS_CAP}": "bridge", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFDESCR}": "Port 10G-1", "{#IFINDEX}": "1000013", "{#IFMAC}": "00:0e:d8:1a:85:bf", "{#IFNAME}": "10GigabitEthernet 1/1", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
 {"{#IFDESCR}": "Port 10G-2", "{#IFINDEX}": "1000014", "{#IFMAC}": "00:0e:d8:1a:85:c0", "{#IFNAME}": "10GigabitEthernet 1/2", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},

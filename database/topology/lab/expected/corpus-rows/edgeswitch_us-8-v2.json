@@ -8,6 +8,9 @@
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Port 1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "20:4c:9e:6e:08:fe", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi1", "{#REM_SYSNAME}": "US8v2Location", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
+"mndp": {"rows": [
+
+]},
 "ports": {"rows": [
 {"{#IFALIAS}": "Port 1", "{#IFDESCR}": "Slot: 0 Port: 1 Gigabit - Level", "{#IFINDEX}": "1", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Port 2", "{#IFDESCR}": "Slot: 0 Port: 2 Gigabit - Level", "{#IFINDEX}": "2", "{#IFMAC}": "f0:9f:c2:c7:ac:f3", "{#IFNAME}": "0/2", "{#IFTYPE}": "6"},
