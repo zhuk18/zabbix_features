@@ -8188,7 +8188,7 @@ uwMrOBKatg7CZ1Uenv1K3ioD5w==
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
 				"fdb\nempty\n20",
 				'/1/params',
-				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "device".'
+				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "mndp", "device".'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
@@ -8206,7 +8206,7 @@ uwMrOBKatg7CZ1Uenv1K3ioD5w==
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
 				"lag\nerror\n20",
 				'/1/params',
-				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "device".'
+				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "mndp", "device".'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
@@ -8218,7 +8218,7 @@ uwMrOBKatg7CZ1Uenv1K3ioD5w==
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
 				"routes",
 				'/1/params',
-				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "device".'
+				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "mndp", "device".'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
