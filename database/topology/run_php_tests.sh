@@ -423,6 +423,13 @@ else
 	skip discovery/test_snapshot_result.py "needs ZBX_TOKEN in the environment and bin/zabbix_sender"
 fi
 
+# ---- 6d. the ids of the topology rows: a run, a manual Device with 200 ports, a run (task 241, D165 item 4; makes and deletes one host and three Devices) ----
+if [ -n "${ZBX_TOKEN:-}" ] && [ -x "$repo/bin/zabbix_sender" ]; then
+	exec_test lab/id_collision_check.py /tmp/topo_t_id_collision.log python3 "$here/lab/id_collision_check.py"
+else
+	skip lab/id_collision_check.py "needs ZBX_TOKEN in the environment and bin/zabbix_sender"
+fi
+
 # ---- 6d. the topology prototype on the running Zabbix: API, inheritance, export and import, the server's mapping, rights (task 210 part 6; in the harness by D117 item 6). Its template and hosts are its own
 # (prefix tp210-, its own uuids: the lab template "Topology by SNMP" is not touched) and are deleted at the end ----
 t=lab/prototype_api/test_topology_prototype_api.py
