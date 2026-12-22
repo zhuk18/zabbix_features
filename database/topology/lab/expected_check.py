@@ -251,6 +251,19 @@ def one_pass_fingerprints(scenario, steps):
                 yield 'step%d' % n, json.load(f)
 
 
+class Failed(str):
+    """In place of a fingerprint: why a walk of the corpus gave none (or must not be compared)."""
+
+
+def walk_results(result, asked):
+    """{walk: Failed} of the walks of a C1 result file that are not `ok`, and of the asked walks that have no record."""
+    with open(result) as f:
+        walks = {w['file']: w for w in json.load(f)['walks']}
+    failed = {name: Failed('%s: %s' % (w.get('status'), str(w.get('error') or w.get('errors'))[:300])) for name, w in walks.items() if w.get('status') != 'ok'}
+    failed.update({name: Failed('no record in the C1 result (no walk of this name?)') for name in asked or () if name not in walks})
+    return failed
+
+
 def step_fingerprints(scenario, steps):
     """Yield (name, masked fingerprint) of the C run for each step; a scenario of the stepped kind is stood up, read and put down at every step."""
     spec = SCENARIOS[scenario]
@@ -281,9 +294,13 @@ def step_fingerprints(scenario, steps):
             env = dict(os.environ, C1_FP_DIR=tmp)
             with runs_stopped():      # task 216: a run of the server itself in a walk makes C1 refuse the walk
                 labsim(None, 'c1', 'run', '--result', os.path.join(tmp, 'C1.json'), *(['--files', ','.join(steps)] if steps else []), env=env)
+            failed = walk_results(os.path.join(tmp, 'C1.json'), steps)      # C1 goes on after a failed walk and exits 0 (task 240_fix)
+            yield from sorted(failed.items())
             for p in sorted(glob.glob(os.path.join(tmp, '*.fp.json'))):
-                with open(p) as f:
-                    yield os.path.basename(p)[:-len('.fp.json')], mask(json.load(f))
+                name = os.path.basename(p)[:-len('.fp.json')]
+                if name not in failed:
+                    with open(p) as f:
+                        yield name, mask(json.load(f))
 
 
 def diff_dirs(a, b):
@@ -357,6 +374,10 @@ def main(argv):
         os.makedirs(save, exist_ok=True)
     for name, fp in results:
         total += 1
+        if isinstance(fp, Failed):      # neither compared nor stored
+            bad += 1
+            print('%s %s: FAILED (%s)' % (scenario, name, fp))
+            continue
         if save:
             store(os.path.join(save, name), fp)
             print('%s %s: saved' % (scenario, name))
@@ -377,6 +398,9 @@ def main(argv):
                     print('   ', l)
             else:
                 print('%s %s: equal (%s)' % (scenario, name, ', '.join('%s %d' % (k, v) for k, v in fp['counts'].items())))
+    if not total:      # task 240_fix: "0 of 0 equal" is not a pass
+        print('%s: nothing was compared' % scenario)
+        return 1
     if not save and not write:
         print('%s: %d of %d equal' % (scenario, total - bad, total))
     return 1 if bad else 0
