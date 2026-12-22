@@ -41,10 +41,11 @@ function method(string $name): ReflectionMethod {
 
 function node(string $type, array $columns, array $attrs): string {
 	$columns += ['attrs' => json_encode($attrs, JSON_FORCE_OBJECT)];
-	DBexecute('INSERT INTO topo_nodes (type,'.implode(',', array_keys($columns)).',created_at,updated_at) VALUES ('.zbx_dbstr($type).','.
+	$id = (string) DB::reserveIds('topo_nodes', 1);
+	DBexecute('INSERT INTO topo_nodes (id,type,'.implode(',', array_keys($columns)).',created_at,updated_at) VALUES ('.$id.','.zbx_dbstr($type).','.
 		implode(',', array_map(static fn ($value): string => zbx_dbstr((string) $value), $columns)).','.time().','.time().')');
 
-	return (string) DBfetch(DBselect('SELECT MAX(id) AS id FROM topo_nodes'), false)['id'];
+	return $id;
 }
 
 function attrs_of(string $id): array {

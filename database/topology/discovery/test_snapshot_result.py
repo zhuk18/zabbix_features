@@ -3,7 +3,7 @@
 §4.3; FR-B D-58; case C-300), against a live server. In the harness (area `native`, next to test_snapshot_clock.py).
 
 Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment, bin/zabbix_sender and the MySQL login of the lab (`mysql -uzabbix zabbix`: the columns are read from
-`topo_lld_snapshot`, the run request from `topo_run`). Makes the host SNAPRESULT-CHECK with one Zabbix trapper discovery rule of the topology type Ports and an LLD filter
+`topo_lld_snapshot`, the run request from `topo_run`). Makes a host SNAPRESULT-CHECK-<pid> with one Zabbix trapper discovery rule of the topology type Ports and an LLD filter
 ({#IFNAME} matches ^keep) and removes it in a `finally`; the run request (`topo_run.requested_*`) is put back as it was.
 
   a bare array (a rule without the native step): mib_state 0, rows_dropped 0; rows_received the rows before the LLD filter, rows_total after it
@@ -19,7 +19,10 @@ import json, os, subprocess, sys, tempfile, time, urllib.request
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 SENDER = os.path.join(REPO, 'bin', 'zabbix_sender')
-HOST, KEY, GROUP = 'SNAPRESULT-CHECK', 'snapresult.ports', 'SNAPRESULT-CHECK-GROUP'
+# A name of its own for each run: for some seconds after host.delete the server's cache still has the deleted host, and a value sent to a host of the same name
+# goes to the deleted item and is lost ("processed: 1" all the same).
+PREFIX, KEY, GROUP = 'SNAPRESULT-CHECK', 'snapresult.ports', 'SNAPRESULT-CHECK-GROUP'
+HOST = '%s-%d' % (PREFIX, os.getpid())
 if not os.environ.get('ZBX_TOKEN'):
     print('ZBX_TOKEN is needed')
     sys.exit(2)
@@ -105,7 +108,7 @@ def no_request(action):
     return ok, at == '0' or reason != 'data', (at, reason)
 
 
-for h in api('host.get', {'filter': {'host': HOST}, 'output': ['hostid']}):
+for h in api('host.get', {'search': {'host': PREFIX}, 'startSearch': True, 'output': ['hostid']}):
     api('host.delete', [h['hostid']])
 groups = api('hostgroup.get', {'filter': {'name': [GROUP]}, 'output': ['groupid']})
 groupid = groups[0]['groupid'] if groups else api('hostgroup.create', {'name': GROUP})['groupids'][0]

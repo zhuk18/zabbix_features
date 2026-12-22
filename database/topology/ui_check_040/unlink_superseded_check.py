@@ -4,11 +4,13 @@ pickers, as stack_check.py does), then a superseded link between the same two Po
 and superseded_by). Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome and the office stand data. Cleans up the rows it made. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 import page_shot as P
 
 
 def sql(statement):
-    r = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True)
+    r = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', topo_ids.with_id(statement)], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr)
     return r.stdout.strip()

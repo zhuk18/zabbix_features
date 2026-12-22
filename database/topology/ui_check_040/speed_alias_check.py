@@ -10,6 +10,8 @@ Exit code 1 when a check fails."""
 import atexit, json, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
@@ -39,12 +41,17 @@ def make_pair(left, right):
     """Two Devices with one port each and a physical link; `left`/`right` = (device name, port name, speed in Mbit/s, oper_status, alias). Returns the link id."""
     ports = []
     for name, port, speed, status, alias in (left, right):
-        device = db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0); SELECT LAST_INSERT_ID();" % sql_json(sysname=name)).split('\n')[-1]
+        device = topo_ids.reserve_cli(db, 'topo_nodes')
+        db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%d, 'device', '%s', 0, 0)" % (device, sql_json(sysname=name)))
         attrs = dict(if_index=1, name=port, pseudo=False, if_type='physical', admin_status='up', oper_status=status, speed=str(speed))
         if alias:
             attrs['alias'] = alias
-        ports.append(db("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES ('port', %s, '%s', 0, 0); SELECT LAST_INSERT_ID();" % (device, sql_json(**attrs))).split('\n')[-1])
-    return db("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES ('physical_link', %s, %s, '%s', %d); SELECT LAST_INSERT_ID();" % (ports[0], ports[1], sql_json(discovered_via='lldp', last_seen=int(time.time())), int(time.time()))).split('\n')[-1]
+        ports.append(str(topo_ids.reserve_cli(db, 'topo_nodes')))
+        db("INSERT INTO topo_nodes (id, type, device_id, attrs, created_at, updated_at) VALUES (%s, 'port', %d, '%s', 0, 0)" % (ports[-1], device, sql_json(**attrs)))
+    edgeid = topo_ids.reserve_cli(db, 'topo_edges')
+    db("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%d, 'physical_link', %s, %s, '%s', %d)"
+       % (edgeid, ports[0], ports[1], sql_json(discovered_via='lldp', last_seen=int(time.time())), int(time.time())))
+    return str(edgeid)
 
 
 def remove_data():
@@ -70,8 +77,8 @@ links = {
 }
 # a port of MM-A that has no link: the Ports section lists the ports that are not connected, with the alias
 # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
-db("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) SELECT 'port', id, '%s', 0, 0 FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%%\"MM-A\"%%'"
-   % sql_json(if_index=7, name='ge-7', pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000', alias='spare uplink'))
+db("INSERT INTO topo_nodes (id, type, device_id, attrs, created_at, updated_at) SELECT %d, 'port', id, '%s', 0, 0 FROM topo_nodes WHERE type = 'device' AND attrs LIKE '%%\"MM-A\"%%'"
+   % (topo_ids.reserve_cli(db, 'topo_nodes'), sql_json(if_index=7, name='ge-7', pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000', alias='spare uplink')))
 chrome, ws, js = P.open_page(cookie, 'speed', 9850)
 # task 151: the Devices of this check have no host and no host group, so the filter of R1 does not reach them (a scope walks links from hosts): ask for them as Find a device does (they are linked to each other)
 # json-ok: a page-check fixture found by its marker text, not a comparison of a typed value

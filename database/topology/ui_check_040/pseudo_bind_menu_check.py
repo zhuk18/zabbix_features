@@ -10,6 +10,8 @@ Exit code 1 when a check fails."""
 import atexit, json, os, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 
 for var in ('ZBX_UI_USER', 'ZBX_UI_PASSWORD', 'ZBX_TOKEN'):
     if not os.environ.get(var):
@@ -47,7 +49,9 @@ def api(method, params):
 def node(kind, attrs, **columns):
     names = ', '.join(['type'] + list(columns) + ['attrs', 'created_at', 'updated_at'])
     values = ', '.join(["'%s'" % kind] + [str(v) for v in columns.values()] + ["'%s'" % attrs, '0', '0'])
-    return db('INSERT INTO topo_nodes (%s) VALUES (%s); SELECT LAST_INSERT_ID();' % (names, values)).split('\n')[-1]
+    nodeid = topo_ids.reserve_cli(db, 'topo_nodes')
+    db('INSERT INTO topo_nodes (id, %s) VALUES (%d, %s)' % (names, nodeid, values))
+    return str(nodeid)
 
 
 def cleanup():
@@ -104,7 +108,8 @@ pp2 = port(da, if_index=-2, name='pp2', pseudo=True, bind_if_index=3, interface_
 rp1 = port(db_, if_index=-1, name='rp1', pseudo=True)
 rep = port(db_, if_index=5, name='rep5', pseudo=False, if_type='physical', admin_status='up', oper_status='up')     # a Port that a PORTS row reported: the Device is a reporter
 c1 = port(dc, if_index=1, name='c1', pseudo=False, if_type='physical', admin_status='up', oper_status='up')
-edge = db("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES ('physical_link', %s, %s, '%s', %d); SELECT LAST_INSERT_ID();" % (pp1, c1, sql_json(discovered_via='lldp', last_seen=now), now)).split('\n')[-1]
+edge = str(topo_ids.reserve_cli(db, 'topo_edges'))
+db("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%s, 'physical_link', %s, %s, '%s', %d)" % (edge, pp1, c1, sql_json(discovered_via='lldp', last_seen=now), now))
 
 chrome, ws, js = P.open_page(cookie, 'pbmenu', 9860)
 P.include_nodes(js, [da, db_, dc], 'the Devices of the check are in the view')

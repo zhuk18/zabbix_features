@@ -11,6 +11,7 @@ import time
 import pytest
 
 from labsim import db, model
+import topo_ids
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
@@ -44,8 +45,9 @@ class Fixture:
         return cur.fetchall() if cur.with_rows else cur.lastrowid
 
     def node(self, kind, attrs, **columns):
-        names = ['type', 'attrs'] + list(columns)
-        nodeid = self.sql('INSERT INTO topo_nodes (%s) VALUES (%s)' % (', '.join(names), ', '.join(['%s'] * len(names))), [kind, json.dumps(attrs)] + list(columns.values()))
+        names = ['id', 'type', 'attrs'] + list(columns)
+        nodeid = topo_ids.reserve(self.sql, 'topo_nodes')
+        self.sql('INSERT INTO topo_nodes (%s) VALUES (%s)' % (', '.join(names), ', '.join(['%s'] * len(names))), [nodeid, kind, json.dumps(attrs)] + list(columns.values()))
         self.nodes.append(nodeid)
         return nodeid
 
@@ -57,13 +59,17 @@ class Fixture:
             self.sql("INSERT INTO topo_identity_keys (device_id, key_, kind, replaced) VALUES (%s, %s, 'chassis', %s)", (nodeid, key, replaced))
         cap = more.get('cap', 'bridge')
         rowid, itemid = self.spare.pop()
-        self.observations.append(self.sql("INSERT INTO topo_observations (itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
-                                          " VALUES (%s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
-                                          (itemid, rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), nodeid, self.now, self.now)))
+        observationid = topo_ids.reserve(self.sql, 'topo_observations')
+        self.sql("INSERT INTO topo_observations (id, itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
+                                          " VALUES (%s, %s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
+                 (observationid, itemid, rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), nodeid, self.now, self.now))
+        self.observations.append(observationid)
         return nodeid
 
     def no_host(self, key):
-        self.decisions.append(self.sql("INSERT INTO topo_decision (kind, key_a, created_at) VALUES ('no_host', %s, %s)", (key, self.now)))
+        decisionid = topo_ids.reserve(self.sql, 'topo_decision')
+        self.sql("INSERT INTO topo_decision (decisionid, kind, key_a, created_at) VALUES (%s, 'no_host', %s, %s)", (decisionid, key, self.now))
+        self.decisions.append(decisionid)
 
     def close(self):
         for table, column, ids in (('topo_decision', 'decisionid', self.decisions), ('topo_observations', 'id', self.observations), ('topo_nodes', 'id', self.nodes[::-1])):

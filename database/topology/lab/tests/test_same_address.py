@@ -13,6 +13,7 @@ import time
 import pytest
 
 from labsim import db, model
+import topo_ids
 from test_topology_targets_db import Fixture, ROOT, TOPO
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,8 +60,10 @@ def test_same_address(tmp_path):
 
     def seen_at(nodeid, address):
         rowid, itemid = f.spare.pop()
-        f.observations.append(f.sql("INSERT INTO topo_observations (itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
-                                    " VALUES (%s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)", (itemid, rowid, 'sa-%d' % nodeid, json.dumps({'rem_mgmt_ip': address}), nodeid, now, now)))
+        observationid = topo_ids.reserve(f.sql, 'topo_observations')
+        f.sql("INSERT INTO topo_observations (id, itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
+                                    " VALUES (%s, %s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)", (observationid, itemid, rowid, 'sa-%d' % nodeid, json.dumps({'rem_mgmt_ip': address}), nodeid, now, now))
+        f.observations.append(observationid)
 
     try:
         a_x = device({'sysname': 'sa-a-x', 'mgmt_ip': '10.243.0.1', 'mgmt_ip_scope': 'server'}, 'a2:43:00:00:00:01')

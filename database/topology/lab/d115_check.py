@@ -16,6 +16,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from labsim import db, model, zbx
+import topo_ids
 
 GROUP = 'D115 check'
 failures = []
@@ -95,7 +96,13 @@ def case_record(s):
     check('record: the Device stays, without a host', rows(s.conn, 'SELECT represented_by_node_id FROM topo_nodes WHERE id = %s', (dev,)) == [(None,)])
     # none if it exists already
     s.associate(dev2, shared)
-    rows(s.conn, "INSERT INTO topo_decision (kind, key_a, created_at, created_by) VALUES ('no_host', %s, 1, NULL)", (s.key(dev2),))
+    def run(statement):
+        cur = s.conn.cursor()
+        cur.execute(statement)
+        return cur.fetchall() if cur.with_rows else None
+
+    rows(s.conn, "INSERT INTO topo_decision (decisionid, kind, key_a, created_at, created_by) VALUES (%s, 'no_host', %s, 1, NULL)",
+         (topo_ids.reserve(run, 'topo_decision'), s.key(dev2)))
     s.delete_host(shared)
     got = s.records(dev2)
     check('record: an existing record is not written twice', len(got) == 1 and got[0][1] == 1, got)

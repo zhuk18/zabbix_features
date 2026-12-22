@@ -8,6 +8,8 @@ import json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
@@ -34,7 +36,7 @@ try:
     for number, reason in enumerate(REASONS, 1):
         # an observation belongs to a row of the rule (task 214): own rows, the observations go with them
         db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, row_json) VALUES (%d, %s, 'unresolved-check-%d', '{}')" % (9000000000000 + number, itemid, number))
-        db("INSERT INTO topo_observations (itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, far_port_reason, first_seen, last_seen) VALUES (%s, %d, 'name:Gi9/%d', NULL, 'unresolved-check-%d', '{\"rem_sysname\":\"UNRESOLVED-CHECK-%d\"}', 'local_port_unresolved', '%s', 1, 2)" % (itemid, 9000000000000 + number, number, number, number, reason))
+        db("INSERT INTO topo_observations (id, itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, far_port_reason, first_seen, last_seen) VALUES (%d, %s, %d, 'name:Gi9/%d', NULL, 'unresolved-check-%d', '{\"rem_sysname\":\"UNRESOLVED-CHECK-%d\"}', 'local_port_unresolved', '%s', 1, 2)" % (topo_ids.reserve_cli(db, 'topo_observations'), itemid, 9000000000000 + number, number, number, number, reason))
     chrome, ws, js = P.open_page(cookie, 'unres', 9850, action='topology.view&view=lastrun&filter_set=1&filter_outcomes[]=local_port_unresolved',
                                  ready="document.readyState === 'complete' && !!document.getElementById('topology-lastrun-list')")
     rows = js("""Array.from(document.querySelectorAll('#topology-lastrun-list tbody tr')).map(r => Array.from(r.children).map(c => c.textContent.trim()))""")

@@ -10,6 +10,8 @@ Screenshots when SHOTS_DIR is set: 120-mark.png, 120-mark-bundle.png (names kept
 import atexit, base64, json, os, subprocess, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
@@ -42,19 +44,25 @@ devices = {}
 
 def device(name):
     if name not in devices:
-        devices[name] = last(db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0); SELECT LAST_INSERT_ID();" % sql_json(sysname=name)))
+        nodeid = topo_ids.reserve_cli(db, 'topo_nodes')
+        db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%d, 'device', '%s', 0, 0)" % (nodeid, sql_json(sysname=name)))
+        devices[name] = str(nodeid)
     return devices[name]
 
 
 def port(name, port_name, speed, status='up', if_index=1, lag=None, if_type='physical'):
     attrs = dict(if_index=if_index, name=port_name, pseudo=False, if_type=if_type, admin_status='up', oper_status=status, speed=str(speed))
-    return last(db("INSERT INTO topo_nodes (type, device_id, lag_id, attrs, created_at, updated_at) VALUES ('port', %s, %s, '%s', 0, 0); SELECT LAST_INSERT_ID();"
-                   % (device(name), lag if lag else 'NULL', sql_json(**attrs))))
+    nodeid = topo_ids.reserve_cli(db, 'topo_nodes')
+    db("INSERT INTO topo_nodes (id, type, device_id, lag_id, attrs, created_at, updated_at) VALUES (%d, 'port', %s, %s, '%s', 0, 0)"
+       % (nodeid, device(name), lag if lag else 'NULL', sql_json(**attrs)))
+    return str(nodeid)
 
 
 def link(a, b):
-    return last(db("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES ('physical_link', %s, %s, '%s', %d); SELECT LAST_INSERT_ID();"
-                   % (a, b, sql_json(discovered_via='lldp', last_seen=int(time.time())), int(time.time()))))
+    edgeid = topo_ids.reserve_cli(db, 'topo_edges')
+    db("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%d, 'physical_link', %s, %s, '%s', %d)"
+       % (edgeid, a, b, sql_json(discovered_via='lldp', last_seen=int(time.time())), int(time.time())))
+    return str(edgeid)
 
 
 def remove_data():

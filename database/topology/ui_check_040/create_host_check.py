@@ -11,6 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'lab', 'access_probe'))
 import page_shot as P            # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 from zapi import Api, Session    # noqa: E402,F401
 
 if not os.environ.get('ZBX_TOKEN'):
@@ -62,8 +64,9 @@ def cleanup():
 
 
 def device(sysname, ip, extra=None):
-    out = db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0); SELECT LAST_INSERT_ID();" % attrs_json(sysname=sysname, mgmt_ip=ip, **(extra or {})))
-    return out.split('\n')[-1]
+    nodeid = topo_ids.reserve_cli(db, 'topo_nodes')
+    db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%d, 'device', '%s', 0, 0)" % (nodeid, attrs_json(sysname=sysname, mgmt_ip=ip, **(extra or {}))))
+    return str(nodeid)
 
 
 ROWIDS = itertools.count(9000000000300)
@@ -73,8 +76,8 @@ def observe(item, dev, **remote):
     """An observation belongs to a row of a rule (task 214): an own row for each."""
     rowid = next(ROWIDS)
     db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, section, row_json) VALUES (%d, %s, 'lab172:%d', 2, '{}')" % (rowid, item, rowid))
-    db("INSERT INTO topo_observations (row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%d, %s, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
-       % (rowid, item, dev, attrs_json(**remote), dev))
+    db("INSERT INTO topo_observations (id, row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%d, %d, %s, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
+       % (topo_ids.reserve_cli(db, 'topo_observations'), rowid, item, dev, attrs_json(**remote), dev))
 
 
 def shot(ws, name):

@@ -12,6 +12,8 @@ import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'access_probe'))
 from zapi import *   # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..'))
+import topo_ids   # noqa: E402
 
 if not os.environ.get('ZBX_TOKEN'):
     print('ZBX_TOKEN is needed')
@@ -34,7 +36,7 @@ def sql(q):
 
 
 def sqlx(q):
-    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', q], capture_output=True, text=True, check=True)
+    subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', topo_ids.with_id(q)], capture_output=True, text=True, check=True)
 
 
 _admin_role = []

@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 from labsim import db, model
+import topo_ids
 from test_topology_targets_db import Fixture, build
 
 NOW = 1500000000
@@ -52,17 +53,22 @@ class Hk(Fixture):
         return self.old(nodeid, updated=updated)
 
     def edge(self, a, b, **attrs):
-        i = self.sql("INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES ('link', %s, %s, %s, 1)", (a, b, json.dumps(attrs)))
+        i = topo_ids.reserve(self.sql, 'topo_edges')
+        self.sql("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%s, 'link', %s, %s, %s, 1)", (i, a, b, json.dumps(attrs)))
         self.edges.append(i)
         return i
 
     def decision(self, kind, a, b=None, keys_b=None):
-        self.decisions.append(self.sql("INSERT INTO topo_decision (kind, key_a, key_b, keys_b, created_at) VALUES (%s, %s, %s, %s, 1)", (kind, a, b, keys_b)))
+        decisionid = topo_ids.reserve(self.sql, 'topo_decision')
+        self.sql("INSERT INTO topo_decision (decisionid, kind, key_a, key_b, keys_b, created_at) VALUES (%s, %s, %s, %s, %s, 1)", (decisionid, kind, a, b, keys_b))
+        self.decisions.append(decisionid)
 
     def observe(self, port, tag):
         rowid, itemid = self.spare.pop()
-        self.observations.append(self.sql("INSERT INTO topo_observations (itemid, row_id, local_port_id, local_port_ref, remote_key, remote_attrs, outcome, first_seen, last_seen)"
-                                          " VALUES (%s, %s, %s, 'num:1', %s, '{}', 'applied', 1, 1)", (itemid, rowid, port, tag)))
+        observationid = topo_ids.reserve(self.sql, 'topo_observations')
+        self.sql("INSERT INTO topo_observations (id, itemid, row_id, local_port_id, local_port_ref, remote_key, remote_attrs, outcome, first_seen, last_seen)"
+                 " VALUES (%s, %s, %s, %s, 'num:1', %s, '{}', 'applied', 1, 1)", (observationid, itemid, rowid, port, tag))
+        self.observations.append(observationid)
 
     def exists(self, table, ids):
         if not ids:

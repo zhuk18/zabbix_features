@@ -11,6 +11,8 @@ import re
 import atexit, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_ids  # noqa: E402
 
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD'):
     print('ZBX_UI_USER and ZBX_UI_PASSWORD are needed')
@@ -40,21 +42,26 @@ def attrs_json(**values):
     return json.dumps(values).replace("'", "''").replace('\\', '\\\\')
 
 
+def new_node():
+    return topo_ids.reserve_cli(db, 'topo_nodes')
+
+
 def make_data():
-    out = db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0); SELECT LAST_INSERT_ID();" % attrs_json(sysname=NAME, chassis_id=CHASSIS, mgmt_ip=IP))
-    device = out.split('\n')[-1]
+    device = str(new_node())
+    db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%s, 'device', '%s', 0, 0)" % (device, attrs_json(sysname=NAME, chassis_id=CHASSIS, mgmt_ip=IP)))
     db("INSERT INTO topo_identity_keys (device_id, key_, kind, first_seen, replaced) VALUES (%s, 'chassis:mac:%s', 'chassis', 0, 0)" % (device, CHASSIS))
     # the observation of a neighbor row that reports another address for the Device (the observation needs an item: any one)
     # an observation belongs to a row of a rule (task 214): an own row, the observation goes with it
     db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, row_json) SELECT 9000000000100, MIN(itemid), 'find-check', '{}' FROM items")
-    db("INSERT INTO topo_observations (row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) SELECT 9000000000100, MIN(itemid), 'FIND-CHECK', 'find-check', '%s', 'linked', %s, 0, 0 FROM items"
-       % (attrs_json(rem_mgmt_ip=REPORTED_IP, rem_sysname=NAME), device))
-    db("INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES ('port', %s, '%s', 0, 0)" % (device, attrs_json(if_index=1, name='ge-0/0/9', mac=PORT_MAC, pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000')))
-    db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0)" % attrs_json(sysname=MARKUP))
+    db("INSERT INTO topo_observations (id, row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) SELECT %d, 9000000000100, MIN(itemid), 'FIND-CHECK', 'find-check', '%s', 'linked', %s, 0, 0 FROM items"
+       % (topo_ids.reserve_cli(db, 'topo_observations'), attrs_json(rem_mgmt_ip=REPORTED_IP, rem_sysname=NAME), device))
+    db("INSERT INTO topo_nodes (id, type, device_id, attrs, created_at, updated_at) VALUES (%d, 'port', %s, '%s', 0, 0)" % (new_node(), device, attrs_json(if_index=1, name='ge-0/0/9', mac=PORT_MAC, pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000')))
+    db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%d, 'device', '%s', 0, 0)" % (new_node(), attrs_json(sysname=MARKUP)))
     # task 125 part 1 (model 2.104 §12.1): the order: an exact address first, then a name that starts with the text, then a name that contains it
     for sysname, ip in ((ORDER_IP + ' FIND-CHECK-ORD starts', None), ('FIND-CHECK-ORD mid ' + ORDER_IP + ' contains', None), ('FIND-CHECK-ORD-Z exact', ORDER_IP), ('FIND-CHECK-ORD-A contains ' + ORDER_IP, None)):
-        db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES ('device', '%s', 0, 0)" % (attrs_json(sysname=sysname, mgmt_ip=ip) if ip else attrs_json(sysname=sysname)))
-    db("INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES %s" % ', '.join("('device', '%s', 0, 0)" % attrs_json(sysname='FIND-LIMIT-%02d' % i) for i in range(1, 23)))
+        db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%d, 'device', '%s', 0, 0)" % (new_node(), attrs_json(sysname=sysname, mgmt_ip=ip) if ip else attrs_json(sysname=sysname)))
+    first = topo_ids.reserve_cli(db, 'topo_nodes', 22)
+    db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES %s" % ', '.join("(%d, 'device', '%s', 0, 0)" % (first + i - 1, attrs_json(sysname='FIND-LIMIT-%02d' % i)) for i in range(1, 23)))
     return device
 
 
