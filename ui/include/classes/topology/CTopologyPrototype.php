@@ -4190,7 +4190,7 @@ class CTopologyPrototype {
 	}
 
 	// ---- identity keys (topology-1-model.md §6.7.0) ----
-	private static function keyColumn(): string {
+	public static function keyColumn(): string {
 		global $DB;
 
 		return $DB['TYPE'] === ZBX_DB_POSTGRESQL ? '"key"' : '`key`';
