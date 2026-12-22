@@ -547,6 +547,16 @@ else
 	fi
 fi
 
+# task 240_fix part 5: the API checks of stages 3 and 4 on R1 (own users, groups and Devices, removed at the end). api_stage4d_check.py runs last: it makes hosts for the Devices of R1 and runs the
+# reconciliation, so restore R1 (--reset) after a run of the harness. api_stage4b_check.py is retired (its header says why).
+for c in 3 3b 4a 4c 4d; do
+	if [ -n "${ZBX_TOKEN:-}" ]; then
+		exec_test "lab/api_stage${c}_check.py" /tmp/topo_t_api_stage$c.log "${labpy}" "$here/lab/api_stage${c}_check.py"
+	else
+		skip "lab/api_stage${c}_check.py" "ZBX_TOKEN is not set"
+	fi
+done
+
 # ---- 8. the path through a Zabbix proxy and what the blind-spot badge reads (task 128 parts 3 and 4; model §6.7.0, §4.8). Not in a default run: it runs ingest on R1 after three reporters moved to the proxy, so R1 must be restored after it
 #         (a new Device for every CDP-only neighbor of those reporters, in the segment of the proxy). Set LAB_PROXY=1; the proxy is made once with lab/setup/lab-proxy.sh create and started and stopped by the check ----
 if [ "${LAB_PROXY:-}" = 1 ]; then

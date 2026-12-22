@@ -2,9 +2,9 @@
 """Task 168 (API stage 4, part 1; API spec 0.19 §4.6, §5.6, §6.4, §7.2, §9; model §6.1; FR-C O-14, V-20), on R1, by API token:
   1. `topologyrun.request`: an Admin with the rule `run_topology_reconciliation` (recorded: `requested_by` is the userid, `requested_reason` `user`), an Admin without it and a User (refused), a second
      request while one waits (the same request is returned, nothing is recorded again), a Super admin;
-  2. the worker then executes the request, and `topologyrun.get` shows `started_by` 1 and the reason `user`;
+  2. the topology manager then executes the request (task 240_fix: the C run; the run lock of the write methods, the former section 4 through the frozen PHP executor, is checked by
+     api_stage4c_check.py, api_stage4e_check.py and api_stage4f_check.py, the fence by c_fence_check.py), and `topologyrun.get` shows `started_by` 1 and the reason `user`;
   3. the audit record of a request, in Reports > Audit log (the resource "Topology run") and by `auditlog.get`: the resource, the user, the action add;
-  4. the run lock that the write methods will take (cases C-241 and C-242): `lab/php/run_lock_check.php`, the real runs started through the executor.
 Needs ZBX_TOKEN (a Super admin) and the worker script of the lab. It makes users, roles and tokens and removes them in a `finally`; the worker is stopped at the end; the run row is put back. The audit
 records of the checks stay in the audit log (Zabbix does not delete them). Tokens and passwords stay in memory. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
@@ -65,11 +65,6 @@ def make_user(key, roleid, usrgrpid):
     return {'key': key, 'userid': userid, 'name': PREFIX + '-' + key, 'token': api.call('token.generate', [tokenid])[0]['token']}
 
 
-def worker(action, opts=''):
-    env = dict(os.environ, TOPOLOGY_WORKER_OPTS=opts)
-    return subprocess.run(['bash', os.path.join(HERE, 'setup', 'topology-worker.sh'), action], capture_output=True, text=True, env=env).stdout.strip()
-
-
 saved = sql("select requested_at, requested_by, requested_reason from topo_run where id = 1")[0]
 cleanup()
 try:
@@ -81,6 +76,8 @@ try:
     admin_off = make_user('admin-off', off, group)
     user = make_user('user', user_role, group)
     sqlx("update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1")
+    # the manager takes a user request at once: the check holds the lease of the run row (as a working run does) while it looks at the waiting request, and gives it back in section 2
+    sqlx("update topo_run set owner = 'alive:168:holder', heartbeat = %d where id = 1" % int(time.time()))
     before = len(api.call('auditlog.get', {'output': ['auditid'], 'filter': {'resourcetype': 62}}))
     for who, u in (('Admin without the rule', admin_off), ('User', user)):
         ok, text = api.try_call('topologyrun.request', [], token=u['token'])
@@ -114,9 +111,8 @@ try:
     if page:
         check('Topology run' in page, 'Reports > Audit log: the resource "Topology run" is in the filter')
 
-    print('=== 2. the worker executes the request (model §6.1) ===')
-    check(worker('status') == 'not running', 'the worker is stopped before the check')
-    out = worker('start', '--worker-poll 2 --worker-min-interval 60')
+    print('=== 2. the topology manager executes the request (model §6.1) ===')
+    sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1")
     deadline = time.time() + 90
     done = None
     while time.time() < deadline:
@@ -125,23 +121,13 @@ try:
             done = g
             break
         time.sleep(2)
-    worker('stop')
-    check(done is not None, 'the worker started a run for the request and it ended done', api.call('topologyrun.get', {}))
+    check(done is not None, 'the manager started a run for the request and it ended done', api.call('topologyrun.get', {}))
     if done:
         check(done['started_by'] == '1' and done['started_reason'] == 'user', 'topologyrun.get: started_by 1 (a user request) and started_reason `user`', done)
         row = sql("select started_by from topo_run where id = 1")[0]
         check(row[0] == admin['name'], 'the run row: started_by is the user who requested (%s)' % row[0], row)
-    check(worker('status') == 'not running', 'the worker is stopped at the end')
-
-    print('=== 4. the run lock for the write methods (C-241, C-242; API spec §6, §8; model §6.1) ===')
-    proc = subprocess.run(['php', os.path.join(HERE, 'php', 'run_lock_check.php')], capture_output=True, text=True, timeout=300)
-    lines = proc.stdout.splitlines()
-    for line in lines:
-        if line.startswith('  ok:') or line.startswith('  FAIL:'):
-            check(line.startswith('  ok:'), 'run_lock_check.php' + line[4 if line.startswith('  ok') else 6:].replace(': ', ': ', 1)[:200], line)
-    check(proc.returncode == 0 and any(l.startswith('ALL OK') for l in lines), 'run_lock_check.php: ALL OK', lines[-3:])
 finally:
-    worker('stop')
+    sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1 and owner = 'alive:168:holder'")
     cleanup()
     sqlx("update topo_run set requested_at = %s, requested_by = '%s', requested_reason = '%s' where id = 1" % tuple(('' if v == 'NULL' else v) for v in saved))
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# D109 (task 215): a frozen tool of the PHP-run era. Its section on the run lock (C-241) holds a real run through the PHP executor (php/executor_cli.php, pgrep of ingest.php); the rest of the file is an API check and is kept as it is; whether the lock section moves to the C run is for Dima. The PHP part is not run any more and is not changed (README rule 8).
+# task 240_fix: the run-lock section (C-241) holds the lease of the run row itself; it ran a real run through the PHP executor until D109.
 """Task 170 (API stage 4, part 2; API spec 0.20 §6.1, §7.2, §8, §9; access spec 0.20 §2.4, §4, §5; model §6.7.5, §9.7, §10.3; FR-C O-5, O-6, O-11, O-12, O-13, O-15, A-9, A-10; cases C-271, C-272, C-278,
 C-280, C-241), on R1, by API token: the write methods of Devices as each kind of user.
 Users (the lab of task 165): A, A2 (Admin, the same group: read-write on A's three switches), B (Admin, B's three switches), AD (Admin, read-only on A's switches), AO (Admin with the role rule
@@ -54,6 +54,21 @@ def admin_role():
     if not _admin_role:
         _admin_role.append(api.call('role.create', {'name': PREFIX + '-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': 'manage_topology', 'status': '1'}]}})['roleids'][0])
     return _admin_role[0]
+
+
+ROW_BASE = 9170000000           # topo_lld_rowid of the observation rows of this check (topo_observations.row_id is NOT NULL and names a topo_lld_row, one observation per row)
+_rows = []
+
+
+def lld_row(item):
+    rowid = ROW_BASE + len(_rows)
+    _rows.append(rowid)
+    sqlx("insert into topo_lld_row (topo_lld_rowid, itemid, section, raw_key, if_index, row_json) values (%d, %s, 1, 'lab170-%d', 1, '{}')" % (rowid, item, rowid))
+    return rowid
+
+
+def drop_lld_rows():
+    sqlx('delete from topo_lld_row where topo_lld_rowid between %d and %d' % (ROW_BASE, ROW_BASE + 999))
 
 
 def cleanup():
@@ -142,7 +157,7 @@ try:
     def observe(device, host):
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % host)[0][0]
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(host))[0][0]
-        sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%s, 'lab170:%s', %s, 'lab170:%s', '{}', 'applied', %s, 1, %d)" % (item, device, port, device, device, now))
+        sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, 'lab170:%s', %s, 'lab170:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item), item, device, port, device, device, now))
 
     print('=== topologydevice.create: the rows of API §7.2 ===')
     row = {'sysname': 'lab170-m1', 'device_class': '2', 'chassis_id': '02:17:00:00:00:11', 'mgmt_ip': '10.170.0.11', 'ports': [{'name': 'p1'}, {'name': 'p2', 'description': 'second'}]}
@@ -303,25 +318,14 @@ try:
 
     print('=== the run lock for a real method (C-241) ===')
     count0 = sql("select count(*) from topo_nodes where type = 'device'")[0][0]
-    holder = subprocess.Popen(['php', os.path.join(HERE, 'php', 'executor_cli.php'), 'run'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    pid = None
-    for _ in range(600):
-        time.sleep(0.01)
-        row = sql("select status, owner from topo_run where id = 1")[0]
-        out = subprocess.run(['pgrep', '-f', '[d]iscovery/ingest.php'], capture_output=True, text=True).stdout.split()
-        if out and row[0] == 'running' and len(row) > 1 and row[1] != '':
-            pid = int(out[-1])
-            os.kill(pid, 19)      # SIGSTOP: the real run holds the lock
-            break
-    check(pid is not None, 'a real run (through the executor) holds the lock')
+    # the lease of the run row is held by the check (what a run does while it works; a live heartbeat, so nobody takes it over)
+    sqlx("update topo_run set owner = 'alive:170:holder', heartbeat = %d where id = 1" % int(time.time()))
     t = time.time()
     r = call(U['a'], 'topologydevice.create', [{'sysname': 'lab170-locked', 'device_class': '1'}])
     waited = time.time() - t
     check((not r[0]) and 'A reconciliation is in progress. Try again.' in r[1] and waited >= 4.8, 'topologydevice.create waits 5 s and fails with the message (%.1f s)' % waited, r)
     check(sql("select count(*) from topo_nodes where type = 'device'")[0][0] == count0, 'nothing is written')
-    if pid:
-        os.kill(pid, 18)      # SIGCONT
-    holder.communicate(timeout=120)
+    sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1")
 
     print('=== the rows of API §7.2: a Super admin ===')
     r = call(S, 'topologydevice.create', [{'sysname': 'lab170-s', 'device_class': '3'}])
@@ -329,8 +333,10 @@ try:
     r2 = call(S, 'topologydevice.delete', r[1]['deviceids'])
     check(r2[0], 'and deletes', r2)
 finally:
+    sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1 and owner = 'alive:170:holder'")
     cleanup()
     sqlx("delete from topo_observations where remote_key like 'lab170:%'")
+    drop_lld_rows()
 
 left = [u['username'] for u in api.call('user.get', {'output': ['username'], 'search': {'username': PREFIX}, 'startSearch': True})]
 left += [h['host'] for h in api.call('host.get', {'output': ['host'], 'search': {'host': PREFIX}, 'startSearch': True})]

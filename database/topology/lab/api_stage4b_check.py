@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# RETIRED (task 240_fix): no level runs it. It checks the audit record of each full run, which only the frozen PHP run writes; the C run writes none (question of report 240_fix). The record of a run
+# request is checked by api_stage4a_check.py.
 # D109 (task 215): a frozen tool of the PHP-run era. Its failed run is made with `ingest.php --fail-pass-b`, a hook of the PHP run; the C run has no such hook. The rest of the file (the API of the run record) is kept as it is; whether it moves to the C run is for Dima. The PHP part is not run any more and is not changed (README rule 8).
 """Task 169 (D53; API spec 0.20 §6.4, §9; model §6.1, §6.11; FR-C V-18 item 1, V-20 item 1; case C-280), on R1:
   1. the audit record of each full run: a run requested by a user through the API (topologyrun.request, executed through the executor), a run of a `timer` request, of a `data` request, a failed run, a run

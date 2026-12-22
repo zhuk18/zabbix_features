@@ -33,9 +33,17 @@ def script(token, groupid, *extra):
     return p.returncode, [l.split('\t') for l in p.stdout.splitlines()], p.stderr
 
 
+sys.path.insert(0, HERE)
+
+
 def run_reconciliation():
-    p = subprocess.run(['php', os.path.join(HERE, 'php', 'executor_cli.php'), 'run'], capture_output=True, text=True, timeout=300)
-    return p.returncode == 0
+    # the C run of the server, requested and waited for as the runner does it (task 240_fix; the PHP executor is frozen, D109)
+    from labsim import model, runner
+    try:
+        return runner.run_ingest(model.load_lab(None).settings, timeout=300)['status'] == 'done'
+    except model.LabError as e:
+        print('    run: %s' % e)
+        return False
 
 
 _admin_role = []

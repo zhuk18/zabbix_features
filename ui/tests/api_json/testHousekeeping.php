@@ -30,6 +30,8 @@ class testHousekeeping extends CAPITest {
 		'hk_events_autoreg' => '2d',
 		'hk_services_mode' => '1',
 		'hk_services' => '300d',
+		'hk_topology_mode' => '1',
+		'hk_topology' => '300d',
 		'hk_audit_mode' => '1',
 		'hk_audit' => '200d',
 		'hk_sessions_mode' => '1',

@@ -51,7 +51,23 @@ def admin_role():
     return _admin_role[0]
 
 
+ROW_BASE = 9166000000           # topo_lld_rowid of the observation rows of this check (topo_observations.row_id is NOT NULL and names a topo_lld_row, one observation per row)
+_rows = []
+
+
+def lld_row(item):
+    rowid = ROW_BASE + len(_rows)
+    _rows.append(rowid)
+    sqlx("insert into topo_lld_row (topo_lld_rowid, itemid, section, raw_key, if_index, row_json) values (%d, %s, 1, 'lab166-%d', 1, '{}')" % (rowid, item, rowid))
+    return rowid
+
+
+def drop_lld_rows():
+    sqlx('delete from topo_lld_row where topo_lld_rowid between %d and %d' % (ROW_BASE, ROW_BASE + 999))
+
+
 def cleanup():
+    _admin_role.clear()      # the role of admin_role() is deleted below
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('token.delete', [t['tokenid']])
     for u in api.call('user.get', {'output': ['userid'], 'search': {'username': PREFIX}, 'startSearch': True}):
@@ -69,6 +85,7 @@ def cleanup():
         api.try_call('proxygroup.delete', [g['proxy_groupid']])
     ids = [r[0] for r in sql("select id from topo_nodes where json_unquote(json_extract(attrs,'$.lab166')) = 'true'")]
     sqlx("delete from topo_observations where remote_key like 'lab166:%' or remote_key like 'lab167:%'")
+    drop_lld_rows()
     sqlx("delete from topo_decision where key_a like 'manual:lab167%' or key_a like 'port:%lab167%' or key_a like 'port:%zzz:never'")
     sqlx("delete from topo_nodes where type = 'proxy' and json_unquote(json_extract(attrs,'$.lab166')) = 'true'")
     if ids:
@@ -131,7 +148,7 @@ def section_proxy_rights():
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hosts[A[0]])
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(hosts[A[0]]))
         if item and port:
-            sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%s, 'lab166:%s', %s, 'lab166:%s', '{}', 'applied', %s, 1, %d)" % (item[0][0], dev, port[0][0], dev, dev, int(time.time())))
+            sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, 'lab166:%s', %s, 'lab166:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item[0][0]), item[0][0], dev, port[0][0], dev, dev, int(time.time())))
     for key, kind in (('ip:proxy:%s:10.166.0.1' % p1, 'ip'), ('ip:proxy:%s:10.166.0.2' % p2, 'ip'), ('ip:pg:%s:10.166.0.3' % pg, 'ip'), ('ip:server:10.166.0.4', 'ip')):
         sqlx("insert into topo_identity_keys (device_id, `key`, kind, first_seen, replaced) values (%s, '%s', '%s', 1, 0)" % (d3, key, kind))
     for who, user, sees_p1, sees_pg in (('reads p1 and the group', reads, True, True), ('reads no proxy', none, False, False)):
@@ -383,7 +400,7 @@ def observe(device, hostid, remote, outcome='applied', suffix=''):
     item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hostid)[0][0]
     port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(hostid))[0][0]
     ref = 'lab166:%s:%s%s' % (device, hostid, suffix)
-    sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%s, '%s', %s, 'lab166:%s%s', '%s', '%s', %s, 1, %d)" % (item, ref, port, device, suffix, json.dumps(remote), outcome, device, int(time.time())))
+    sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, '%s', %s, 'lab166:%s%s', '%s', '%s', %s, 1, %d)" % (lld_row(item), item, ref, port, device, suffix, json.dumps(remote), outcome, device, int(time.time())))
 
 
 def tenants():
@@ -491,7 +508,7 @@ def section_links():
     for host, dev, suffix in ((hosts[A[0]], s_a, 'a'), (hosts[B[0]], s_b, 'b')):
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % host)[0][0]
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % dev)[0][0]
-        sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%s, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (item, suffix, port, suffix, ml, sw12, now))
+        sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, %s, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (lld_row(item), item, suffix, port, suffix, ml, sw12, now))
     sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'), json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-a:1', 'at', %d, 'by', 'lab166-t-a'))) where id = %s" % (s_b, now, s_a, now, ml))
     # A's acknowledgment of its own reporter: removed again, so that A's contradiction is open: only B's is acknowledged
     sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'))) where id = %s" % (s_b, now, ml))
@@ -569,7 +586,7 @@ def section_others():
     b_link = api.call('topologylink.get', {'deviceids': [s_b], 'active': True, 'limit': 1, 'output': ['linkid']}, token=tb)[0]['linkid']
     item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hosts[A[0]])[0][0]
     port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % s_a)[0][0]
-    sqlx("insert into topo_observations (itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%s, 'lab166:o1', %s, 'lab166:o1', '{}', 'conflict', %s, %s, 1, %d)" % (item, port, b_link, s_a, now))
+    sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, %s, 'lab166:o1', %s, 'lab166:o1', '{}', 'conflict', %s, %s, 1, %d)" % (lld_row(item), item, port, b_link, s_a, now))
     oid = sql("select id from topo_observations where remote_key = 'lab166:o1'")[0][0]
     check(api.call('topologyobservation.get', {'observationids': [oid], 'output': ['observationid']}, token=ta) == [] and [o['observationid'] for o in api.call('topologyobservation.get', {'observationids': [oid], 'output': ['observationid']})] == [oid], 'an observation of A\'s reporter that names a link of B\'s switches: not given to A (the link is not visible), given to a Super admin')
     one = api.call('topologyobservation.get', {'outcomes': [3], 'selectDevice': ['deviceid'], 'selectLocalPort': ['portid'], 'selectLink': ['linkid']}, token=ta)
