@@ -2085,6 +2085,7 @@ const view = new class {
 					return this.selectNode(entry.member);
 				}));
 			}
+			item(<?= json_encode(_('Convert to device')) ?>, () => this.guard(() => this.showJunction(entry.junction_node, {convert: true})));
 			const merged_parts = junction.parts?.length > 1 ? junction.parts : null;
 			(merged_parts ?? (junction.port_id ? [junction] : [])).forEach(part => {
 				const place = merged_parts ? `${this.nodes.get(String(part.device_id))?.label ?? part.device_name ?? ''} ${part.port_name ?? ''}`.trim() : this.junctionPlace(entry.junction_node);
@@ -2988,6 +2989,8 @@ const view = new class {
 			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Device')) ?>)}</th><th>${this.escape(<?= json_encode(_('Local port')) ?>)}</th>` +
 			`<th>${this.escape(<?= json_encode(_('Remote port')) ?>)}</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 		this.wireFoldButtons();
+		this.details.insertAdjacentHTML('beforeend', `<div class="topology-junction-convert"><button type="button" class="btn-alt" data-junction-convert="open">${this.escape(<?= json_encode(_('Convert to device')) ?>)}</button></div>`);
+		this.wireJunctionConvert(junction_node, options.convert === true);
 		this.details.querySelectorAll('.topology-group-row').forEach(row => row.addEventListener('click', () => {
 			const device = this.nodes.get(row.dataset.deviceId);
 			if (device) {
@@ -3046,7 +3049,7 @@ const view = new class {
 	}
 
 	// The side panel of a Junction projection (§12.6): the anchor Port and the Devices behind it, read only. A click on a line opens the panel of that Device. It has no id, no name of its own and no action.
-	showJunction(junction_node) {
+	showJunction(junction_node, options = {}) {
 		this.select_token = (this.select_token ?? 0) + 1;
 		const junction = junction_node.junction;
 		const title = this.junctionTitle(junction_node);
@@ -3087,6 +3090,48 @@ const view = new class {
 			const current = (this.drawn_nodes ?? []).find(candidate => candidate.id === `junction:${junction.port_id}`);
 			return current ? this.showJunction(current) : undefined;
 		}, {kind: 'junction', id: `junction:${junction.port_id}`, parent: String(junction_node.parent)});
+	}
+
+	// "Convert to device" (FR-0 Later 18, D146, §12.6): the button of the panel opens a small form (the name, the class is Switch); "Convert" makes a manual Device of the switch with one Port and one
+	// manual link for each anchor Port of the Junction and "Keep manual" for the Devices behind it, in one step; an error undoes it (the server). The Junction goes: a manual link on its anchor
+	// Port suppresses the projection. The new Device is drawn and selected.
+	wireJunctionConvert(junction_node, open_form) {
+		const holder = this.details.querySelector('.topology-junction-convert');
+		const junction = junction_node.junction;
+		const parts = (junction.parts?.length > 1 ? junction.parts : [{port_id: junction.port_id, device_ids: junction.devices.map(device => String(device.id))}])
+			.map(part => ({port_id: String(part.port_id), device_ids: (part.device_ids ?? []).map(String)}));
+		const show_button = () => {
+			holder.innerHTML = `<button type="button" class="btn-alt" data-junction-convert="open">${this.escape(<?= json_encode(_('Convert to device')) ?>)}</button>`;
+			holder.querySelector('[data-junction-convert="open"]').addEventListener('click', show_form);
+		};
+		const show_form = () => {
+			const default_name = <?= json_encode(_('Switch behind %1$s')) ?>.replace('%1$s', this.junctionPlace(junction_node));
+			holder.innerHTML = `<p class="topology-group-help">${this.escape(<?= json_encode(_('Makes a manual Device of the switch (class Switch) with a link from each port of this Junction, and keeps these links against the neighbors that are seen behind them. Unlink or delete the Device to undo it.')) ?>)}</p>` +
+				`<label>${this.escape(<?= json_encode(_('Name')) ?>)} <input type="text" class="topology-junction-convert-name" maxlength="255" value="${this.escape(default_name)}"></label>` +
+				`<div class="topology-decision-buttons"><button type="button" data-junction-convert="go">${this.escape(<?= json_encode(_('Convert')) ?>)}</button> ` +
+				`<button type="button" class="btn-alt" data-junction-convert="cancel">${this.escape(<?= json_encode(_('Cancel')) ?>)}</button></div>`;
+			const input = holder.querySelector('.topology-junction-convert-name');
+			input.focus();
+			input.select();
+			holder.querySelector('[data-junction-convert="cancel"]').addEventListener('click', show_button);
+			holder.querySelector('[data-junction-convert="go"]').addEventListener('click', () => this.guard(async () => {
+				const name = input.value.trim();
+				if (name === '') {
+					return;
+				}
+				const answer = await this.request('topology.junction.convert', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, parts})});
+				const device_id = String(answer.device_id);
+				this.include_ids.add(device_id);
+				this.new_manual.add(device_id);
+				await this.loadDevices({reselect_device: device_id});
+			}));
+		};
+		if (open_form) {
+			show_form();
+		}
+		else {
+			holder.querySelector('[data-junction-convert="open"]').addEventListener('click', show_form);
+		}
 	}
 
 	// "Fold <N> devices" in a panel (the parent's, and the group's): one delegated lookup after the panel is built.

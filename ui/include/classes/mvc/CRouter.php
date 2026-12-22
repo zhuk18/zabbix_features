@@ -432,6 +432,7 @@ final class CRouter {
 		'topology.link.convert'						=> [CControllerTopologyLinkConvert::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.manual.accept'					=> [CControllerTopologyManualAccept::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.manual.keep'						=> [CControllerTopologyManualKeep::class,						ZBX_LAYOUT_JSON,		null],
+		'topology.junction.convert'					=> [CControllerTopologyJunctionConvert::class,				ZBX_LAYOUT_JSON,		null],
 		'topology.manual.revoke'					=> [CControllerTopologyManualRevoke::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.devices.merge'					=> [CControllerTopologyDevicesMerge::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.devices.mergegroup'				=> [CControllerTopologyDevicesMergeGroup::class,				ZBX_LAYOUT_JSON,		null],

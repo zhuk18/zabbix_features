@@ -3327,6 +3327,13 @@ class CTopologyPrototype {
 		return $row;
 	}
 
+	/** The ids of the Devices that a manual link hides (the neighbors that data shows on its Port; "Keep manual" is for each of them), in the order of the contradiction. */
+	public static function hiddenNeighborIds(string $edge_id): array {
+		$entry = self::getContradictionOf($edge_id);
+
+		return $entry === null ? [] : array_values(array_unique(array_map(static fn (array $shadow): string => (string) $shadow['hidden_device_id'], $entry['shadows'] ?? [])));
+	}
+
 	private static function getContradictionOf(string $edge_id): ?array {
 		foreach (self::getContradictions() as $entry) {
 			if ((string) $entry['edge_id'] === $edge_id) {
