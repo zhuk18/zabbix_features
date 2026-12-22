@@ -1,0 +1,31 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_SYSNAME}": "leaf01", "{#LOC_SYS_CAP}": "router"}
+]},
+"lldp": {"rows": [
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "eth0", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "eth0", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:06:86", "{#REM_MAN_ADDRS}": "lldp:1.4.127.0.1.1 lldp:2.16.254.128.0.0.0.0.0.0.74.194.176.255.254.45.1.6", "{#REM_PORT_DESC}": "swp1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp1", "{#REM_SYSNAME}": "oob-mgmt-switch-leaf-1", "{#REM_SYS_CAP}": "bridge router", "{#SOURCE}": "lldp"},
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp1", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp1", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp1", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"},
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp2", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp2", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp2", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"},
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp4", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp4", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp4", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp4", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"},
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp5", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp5", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp5", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp5", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"},
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00", "{#LOC_PORT_DESC}": "swp6", "{#LOC_PORT_ID_TYPE}": "interfaceName", "{#LOC_PORT_ID}": "swp6", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:b0:2d:00:02:58", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.10.2 lldp:2.16.253.0.0.18.0.0.0.0.0.0.0.0.0.0.0.3", "{#REM_PORT_DESC}": "swp6", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "swp6", "{#REM_SYSNAME}": "peer01", "{#REM_SYS_CAP}": "router", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "RED", "{#IFDESCR}": "RED", "{#IFINDEX}": "10", "{#IFMAC}": "76:0a:6b:07:22:ef", "{#IFNAME}": "RED", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "eth0", "{#IFDESCR}": "eth0", "{#IFINDEX}": "2", "{#IFMAC}": "48:b0:2d:00:00:00", "{#IFNAME}": "eth0", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "lo", "{#IFDESCR}": "lo", "{#IFINDEX}": "1", "{#IFNAME}": "lo", "{#IFTYPE}": "24", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "mgmt", "{#IFDESCR}": "mgmt", "{#IFINDEX}": "9", "{#IFMAC}": "ae:27:e9:27:b9:41", "{#IFNAME}": "mgmt", "{#IFTYPE}": "126", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "swp1", "{#IFDESCR}": "swp1", "{#IFINDEX}": "3", "{#IFMAC}": "48:b0:2d:00:00:01", "{#IFNAME}": "swp1", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "swp2", "{#IFDESCR}": "swp2", "{#IFINDEX}": "4", "{#IFMAC}": "48:b0:2d:00:00:02", "{#IFNAME}": "swp2", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "swp3", "{#IFDESCR}": "swp3", "{#IFINDEX}": "5", "{#IFMAC}": "48:b0:2d:00:00:03", "{#IFNAME}": "swp3", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "swp4", "{#IFDESCR}": "swp4", "{#IFINDEX}": "6", "{#IFMAC}": "48:b0:2d:00:00:04", "{#IFNAME}": "swp4", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "swp5", "{#IFDESCR}": "swp5", "{#IFINDEX}": "7", "{#IFMAC}": "48:b0:2d:00:00:05", "{#IFNAME}": "swp5", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"},
+{"{#IFALIAS}": "swp6", "{#IFDESCR}": "swp6", "{#IFINDEX}": "8", "{#IFMAC}": "48:b0:2d:00:00:06", "{#IFNAME}": "swp6", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "48:b0:2d:00:00:00"}
+]}
+}

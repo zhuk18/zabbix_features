@@ -27,6 +27,8 @@
 #include "zbx_host_constants.h"
 #include "zbx_discoverer_constants.h"
 #include "../server_constants.h"
+#include "../topology/topology_targets.h"
+#include "zbxdiscovery.h"
 
 typedef enum
 {
@@ -252,6 +254,20 @@ static unsigned char	get_host_monitored_by(zbx_uint64_t src_proxyid, zbx_uint64_
 	return HOST_MONITORED_BY_PROXY_GROUP;
 }
 
+/* SUCCEED when the rule takes its targets from the topology and the Device of the address is marked to have no host */
+static int	is_no_host_address(zbx_uint64_t druleid, const char *ip)
+{
+	zbx_db_result_t	result;
+	int		ret;
+
+	result = zbx_db_select("select null from drules where druleid=" ZBX_FS_UI64 " and target_type=%d", druleid,
+			ZBX_DRULE_TARGET_TOPOLOGY);
+	ret = (NULL != zbx_db_fetch(result) ? SUCCEED : FAIL);
+	zbx_db_free_result(result);
+
+	return SUCCEED == ret ? zbx_topology_targets_address_no_host(ip) : FAIL;
+}
+
 /******************************************************************************
  *                                                                            *
  * Purpose: adds discovered host if it was not added already                  *
@@ -434,6 +450,15 @@ static zbx_uint64_t	add_discovered_host(const zbx_db_event *event, const zbx_con
 				}
 
 				zbx_db_free_result(result2);
+			}
+
+			/* server/034: the check stands here, where a host would be made: every operation that needs one */
+			if (0 == h->hostid && SUCCEED == is_no_host_address(druleid, d_if->ip))
+			{
+				zabbix_log(LOG_LEVEL_WARNING, "no host added for discovered address \"%s\": its topology"
+						" Device is marked to have no host", d_if->ip);
+				zbx_free(d_if);
+				break;
 			}
 
 			if (0 == h->hostid)

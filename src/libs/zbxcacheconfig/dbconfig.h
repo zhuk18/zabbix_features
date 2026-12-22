@@ -1070,6 +1070,7 @@ typedef struct
 								/* value during next configuration sync	      */
 	int			proxy_lastonline;	/* last server connection timestamp - proxy only */
 	zbx_uint32_t		sync_status;
+	zbx_dc_topology_run_t	topology_run;		/* the copy of the topology run row - server only (task 176) */
 }
 zbx_dc_config_t;
 

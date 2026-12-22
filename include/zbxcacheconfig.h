@@ -603,12 +603,14 @@ typedef struct
 	int	events_autoreg;
 	int	events_service;
 	int	services;
+	int	topology;
 	int	audit;
 	int	sessions;
 	int	trends;
 	int	history;
 
 	int	services_mode;
+	int	topology_mode;
 	int	audit_mode;
 	int	sessions_mode;
 	int	events_mode;
@@ -890,6 +892,8 @@ typedef struct
 	zbx_uint64_t			revision;
 	char				*name;
 	zbx_uint64_t			unique_dcheckid;
+	unsigned char			target_type;	/* ZBX_DRULE_TARGET_* */
+	unsigned char			wake;		/* run again as soon as possible (a topology run made a new target) */
 	zbx_vector_dc_dcheck_ptr_t	dchecks;
 	int				concurrency_max;
 }
@@ -1202,6 +1206,42 @@ void	zbx_proxy_discovery_get(char **data);
 void	zbx_proxy_group_discovery_get(char **data);
 int	zbx_proxy_proxy_list_discovery_get(const zbx_vector_uint64_t *proxyids, char **data, char **error);
 
+
+/* the copy of the topology run row that timer #1 keeps every 5 seconds (model 2.160 section 6.1, D60 item 2) */
+#define ZBX_DC_TOPO_RUN_UNKNOWN		0	/* not read yet */
+#define ZBX_DC_TOPO_RUN_READ		1	/* the row as read at clock */
+#define ZBX_DC_TOPO_RUN_NO_ROW		2	/* the table or its row is not there */
+
+#define ZBX_DC_TOPO_STATUS_IDLE		0
+#define ZBX_DC_TOPO_STATUS_RUNNING	1
+#define ZBX_DC_TOPO_STATUS_DONE		2
+#define ZBX_DC_TOPO_STATUS_ERROR	3
+#define ZBX_DC_TOPO_STATUS_INTERRUPTED	4	/* the run was stopped by a stop of the server (topology-12 7.1) */
+
+/* the outcomes of an observation that the item zabbix[topology,observations,<outcome>] counts (model section 7.2; fdb_not_used is release 3) */
+#define ZBX_DC_TOPO_OUTCOMES_NUM	8
+
+typedef struct
+{
+	unsigned char	state;			/* ZBX_DC_TOPO_RUN_* */
+	unsigned char	status;			/* ZBX_DC_TOPO_STATUS_*, as stored (the heartbeat rule is applied at the check) */
+	int		clock;			/* when timer #1 read the row */
+	int		heartbeat;
+	int		requested_at;
+	int		finished_at;
+	int		executor_seen_at;
+	unsigned char	automatic_runs_stopped;	/* 1: the automatic runs are stopped (an error ended a run) */
+	char		run_id[33];		/* topo_run.run_id of the run whose summary gave the counters */
+	zbx_uint64_t	devices_created;	/* the summary of the last run that ended done, 0 before the first (2.159) */
+	zbx_uint64_t	links_superseded;
+	zbx_uint64_t	links_created;		/* 0.5, D88: the same summary: links created, */
+	zbx_uint64_t	reporters_skipped;	/* the reporters skipped (the sum over the reasons), */
+	zbx_uint64_t	observations[ZBX_DC_TOPO_OUTCOMES_NUM];	/* and the observations per outcome, in the order of topo_outcomes[] of lld_topology.c */
+}
+zbx_dc_topology_run_t;
+
+void	zbx_dc_topology_run_set(const zbx_dc_topology_run_t *run);
+void	zbx_dc_topology_run_get(zbx_dc_topology_run_t *run);
 unsigned int	zbx_dc_get_internal_action_count(void);
 unsigned int	zbx_dc_get_auto_registration_action_count(void);
 
@@ -1487,6 +1527,8 @@ int	zbx_dc_drule_get_values(zbx_dc_drule_t *dc_drule);
 int	zbx_dc_dcheck_get_uniq(const zbx_uint64_t dcheckid, unsigned char *uniq);
 void	zbx_dc_drules_get(time_t now, zbx_vector_dc_drule_ptr_t *drules, time_t *nextcheck);
 void	zbx_dc_drule_queue(time_t now, zbx_uint64_t druleid, int delay);
+void	zbx_dc_drule_wake(zbx_uint64_t druleid);
+void	zbx_dc_drule_wake_clear(zbx_uint64_t druleid);
 int	zbx_dc_drule_revisions_get(zbx_uint64_t *rev_last, zbx_vector_uint64_pair_t *revisions);
 
 int	zbx_dc_httptest_next(time_t now, zbx_uint64_t *httptestid, time_t *nextcheck);

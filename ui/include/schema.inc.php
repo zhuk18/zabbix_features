@@ -639,6 +639,12 @@ return [
 				'type' => DB::FIELD_TYPE_CHAR,
 				'length' => 2048,
 				'default' => ''
+			],
+			'target_type' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
 			]
 		]
 	],
@@ -10647,6 +10653,97 @@ return [
 			]
 		]
 	],
+	'topo_nodes' => [
+		'key' => 'id',
+		'fields' => [
+			'id' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20
+			],
+			'type' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 32,
+				'default' => ''
+			],
+			'host_ref' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'default' => NULL,
+				'ref_table' => 'hosts',
+				'ref_field' => 'hostid'
+			],
+			'proxy_ref' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'default' => NULL,
+				'ref_table' => 'proxy',
+				'ref_field' => 'proxyid'
+			],
+			'attrs' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_JSON,
+				'length' => 134217728
+			],
+			'created_at' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'updated_at' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			]
+		]
+	],
+	'topo_edges' => [
+		'key' => 'id',
+		'fields' => [
+			'id' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20
+			],
+			'type' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 32,
+				'default' => ''
+			],
+			'src_id' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_nodes',
+				'ref_field' => 'id'
+			],
+			'dst_id' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_nodes',
+				'ref_field' => 'id'
+			],
+			'attrs' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_JSON,
+				'length' => 134217728,
+				'default' => '{}'
+			],
+			'created_at' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			]
+		]
+	],
 	'trigger_rtdata' => [
 		'key' => 'triggerid',
 		'fields' => [
@@ -11139,6 +11236,242 @@ return [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_CHAR,
 				'length' => 255,
+				'default' => ''
+			]
+		]
+	],
+	'topo_lld_snapshot' => [
+		'key' => 'itemid',
+		'fields' => [
+			'itemid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'items',
+				'ref_field' => 'itemid'
+			],
+			'hostid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'hosts',
+				'ref_field' => 'hostid'
+			],
+			'clock' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'rows_hash' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 64,
+				'default' => ''
+			],
+			'rows_json' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_TEXT,
+				'length' => 65535,
+				'default' => ''
+			],
+			'rows_total' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'rows_valid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			]
+		]
+	],
+	'topo_lld_source' => [      // task 223: the result of the native step per source
+		'key' => 'itemid,source',
+		'fields' => [
+			'itemid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_lld_snapshot',
+				'ref_field' => 'itemid'
+			],
+			'source' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 16,
+				'default' => ''
+			],
+			'mib_state' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'rows_dropped' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			]
+		]
+	],
+	'topo_lld_row' => [      // task 213: the rows of a topology rule (observations), written by LLD only; `disabled` by the API
+		'key' => 'topo_lld_rowid',
+		'fields' => [
+			'topo_lld_rowid' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 20],
+			'itemid' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 20, 'ref_table' => 'items', 'ref_field' => 'itemid'],
+			'topology_prototypeid' => ['null' => true, 'type' => DB::FIELD_TYPE_ID, 'length' => 20, 'ref_table' => 'topology_prototype', 'ref_field' => 'topology_prototypeid'],
+			'raw_key' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 400, 'default' => ''],
+			'section' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'name' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 255, 'default' => ''],
+			'row_json' => ['null' => false, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535, 'default' => ''],
+			'if_index' => ['null' => false, 'type' => DB::FIELD_TYPE_UINT, 'default' => '0'],
+			'status' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'first_seen' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'last_seen' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'ts_delete' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'disabled' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0']
+		]
+	],
+	'topo_run' => [      // task 168: the run row (database/topology/mysql_schema.sql), for the audit record of a run request (CAudit::RESOURCE_TOPOLOGY_RUN); the table itself is not changed
+		'key' => 'id',
+		'fields' => [
+			'id' => ['null' => false, 'type' => DB::FIELD_TYPE_ID, 'length' => 3],
+			'status' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 16, 'default' => 'idle'],
+			'owner' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 190, 'default' => ''],
+			'heartbeat' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'requested_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'requested_by' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 100, 'default' => ''],
+			'requested_reason' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 16, 'default' => ''],
+			'executor_seen_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'started_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'finished_at' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '0'],
+			'started_by' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 100, 'default' => ''],
+			'started_reason' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 16, 'default' => ''],
+			'run_id' => ['null' => false, 'type' => DB::FIELD_TYPE_CHAR, 'length' => 32, 'default' => ''],
+			'error' => ['null' => true, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535],
+			'summary' => ['null' => true, 'type' => DB::FIELD_TYPE_TEXT, 'length' => 65535],
+			'norm_version' => ['null' => false, 'type' => DB::FIELD_TYPE_INT, 'length' => 10, 'default' => '1']
+		]
+	],
+	'topology_prototype' => [
+		'key' => 'topology_prototypeid',
+		'fields' => [
+			'topology_prototypeid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20
+			],
+			'itemid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'items',
+				'ref_field' => 'itemid'
+			],
+			'templateid' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topology_prototype',
+				'ref_field' => 'topology_prototypeid'
+			],
+			'discover' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'uuid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 32,
+				'default' => ''
+			],
+			'description' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_TEXT,
+				'length' => 65535,
+				'default' => ''
+			]
+		]
+	],
+	'topology_prototype_section' => [
+		'key' => 'topology_prototype_sectionid',
+		'fields' => [
+			'topology_prototype_sectionid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20
+			],
+			'topology_prototypeid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topology_prototype',
+				'ref_field' => 'topology_prototypeid'
+			],
+			'section' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'source' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'source_macro' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			],
+			'name_template' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			],
+			'key_template' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			]
+		]
+	],
+	'topology_prototype_field' => [
+		'key' => 'topology_prototype_fieldid',
+		'fields' => [
+			'topology_prototype_fieldid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20
+			],
+			'topology_prototype_sectionid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topology_prototype_section',
+				'ref_field' => 'topology_prototype_sectionid'
+			],
+			'name' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 64,
+				'default' => ''
+			],
+			'value' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 2048,
 				'default' => ''
 			]
 		]

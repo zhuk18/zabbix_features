@@ -1,0 +1,37 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_NUM}": "16", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:12:34:56:78:9a", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.1.2", "{#REM_PORT_DESC}": "port12", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port12", "{#REM_SYSNAME}": "forti-60f-3g4g", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "DCN", "{#IFDESCR}": "To yyyy", "{#IFINDEX}": "20", "{#IFMAC}": "d4:76:a0:5b:47:5c", "{#IFNAME}": "VLANxxxx", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "SSL VPN interface", "{#IFINDEX}": "5", "{#IFNAME}": "ssl.root", "{#IFTYPE}": "131"},
+{"{#IFALIAS}": "TEMP LINK TO FORTI SWITCH", "{#IFINDEX}": "16", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "wan2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "XXXX", "{#IFDESCR}": "To xxxx", "{#IFINDEX}": "10", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "Cabinet", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "onboarding.Cabinet", "{#IFDESCR}": "NAC Onboarding VLAN", "{#IFINDEX}": "17", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "onboarding", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "rspan.Cabinet", "{#IFDESCR}": "Sniffer VLAN", "{#IFINDEX}": "15", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "rspan", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "video.Cabinet", "{#IFDESCR}": "Forticamera VLAN", "{#IFINDEX}": "14", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "video", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "voice.Cabinet", "{#IFDESCR}": "Fortivoice VLAN", "{#IFINDEX}": "2", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "voice", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "Quarantine VLAN", "{#IFINDEX}": "12", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "qtn.XXXX", "{#IFTYPE}": "135"},
+{"{#IFINDEX}": "1", "{#IFMAC}": "d4:76:a0:5b:47:5c", "{#IFNAME}": "wan1", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "11", "{#IFMAC}": "d4:76:a0:5b:47:5e", "{#IFNAME}": "internal1", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "13", "{#IFMAC}": "d4:76:a0:5b:47:5f", "{#IFNAME}": "internal2", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "18", "{#IFNAME}": "ipsec_vpn_a", "{#IFTYPE}": "131"},
+{"{#IFINDEX}": "21", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "Vlan 10", "{#IFTYPE}": "135"},
+{"{#IFINDEX}": "22", "{#IFNAME}": "XXXXLAN", "{#IFTYPE}": "209"},
+{"{#IFINDEX}": "3", "{#IFMAC}": "72:1f:8f:c5:7f:83", "{#IFNAME}": "wwan", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "4", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "modem", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "6", "{#IFNAME}": "internal", "{#IFTYPE}": "209"},
+{"{#IFINDEX}": "7", "{#IFMAC}": "d4:76:a0:5b:47:5d", "{#IFNAME}": "vsw.XXXX", "{#IFTYPE}": "135"},
+{"{#IFINDEX}": "8", "{#IFMAC}": "d4:76:a0:5b:47:61", "{#IFNAME}": "internal4", "{#IFTYPE}": "6"},
+{"{#IFINDEX}": "9", "{#IFMAC}": "d4:76:a0:5b:47:60", "{#IFNAME}": "internal3", "{#IFTYPE}": "6"}
+]}
+}

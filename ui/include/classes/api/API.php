@@ -496,6 +496,76 @@ class API {
 	}
 
 	/**
+	 * @return CTopologyCrawl
+	 */
+	public static function TopologyCrawl() {
+		return self::getApi('topologycrawl');
+	}
+
+	/**
+	 * @return CTopologyDecision
+	 */
+	public static function TopologyDecision() {
+		return self::getApi('topologydecision');
+	}
+
+	/**
+	 * @return CTopologyDevice
+	 */
+	public static function TopologyDevice() {
+		return self::getApi('topologydevice');
+	}
+
+	/**
+	 * @return CTopologyLink
+	 */
+	public static function TopologyLink() {
+		return self::getApi('topologylink');
+	}
+
+	/**
+	 * @return CTopologyObservation
+	 */
+	public static function TopologyObservation() {
+		return self::getApi('topologyobservation');
+	}
+
+	/**
+	 * @return CTopologyObservationRow
+	 */
+	public static function TopologyObservationRow() {
+		return self::getApi('topologyobservationrow');
+	}
+
+	/**
+	 * @return CTopologyPort
+	 */
+	public static function TopologyPort() {
+		return self::getApi('topologyport');
+	}
+
+	/**
+	 * @return CTopologyRulePrototype
+	 */
+	public static function TopologyPrototype() {
+		return self::getApi('topologyprototype');
+	}
+
+	/**
+	 * @return CTopologyRun
+	 */
+	public static function TopologyRun() {
+		return self::getApi('topologyrun');
+	}
+
+	/**
+	 * @return CTopologySnapshot
+	 */
+	public static function TopologySnapshot() {
+		return self::getApi('topologysnapshot');
+	}
+
+	/**
 	 * @return CTrend
 	 */
 	public static function Trend() {

@@ -1,0 +1,26 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1/5", "{#LOC_PORT_NUM}": "196", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:42:fc:00", "{#REM_MAN_ADDRS}": "lldp:1.4.198.18.15.2", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbSR Port 1/35", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/35", "{#REM_SYSNAME}": "cox-base-vsp8k2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/6", "{#LOC_PORT_NUM}": "197", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:43:44:00", "{#REM_MAN_ADDRS}": "lldp:1.4.198.18.15.1", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbSR Port 1/37", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/37", "{#REM_SYSNAME}": "cox-base-vsp8k1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "nni", "{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 10GbSR Port 1/5", "{#IFINDEX}": "196", "{#IFMAC}": "48:9b:d5:e3:68:04", "{#IFNAME}": "1/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 1000BaseTX Port 1/1", "{#IFINDEX}": "192", "{#IFMAC}": "48:9b:d5:e3:68:00", "{#IFNAME}": "1/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 1000BaseTX Port 1/2", "{#IFINDEX}": "193", "{#IFMAC}": "48:9b:d5:e3:68:01", "{#IFNAME}": "1/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 1000BaseTX Port 1/3", "{#IFINDEX}": "194", "{#IFMAC}": "48:9b:d5:e3:68:02", "{#IFNAME}": "1/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 1000BaseTX Port 1/4", "{#IFINDEX}": "195", "{#IFMAC}": "48:9b:d5:e3:68:03", "{#IFNAME}": "1/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 1000BaseTX Port 1/7", "{#IFINDEX}": "198", "{#IFMAC}": "48:9b:d5:e3:68:06", "{#IFNAME}": "1/7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 1000BaseTX Port 1/8", "{#IFINDEX}": "199", "{#IFMAC}": "48:9b:d5:e3:68:07", "{#IFNAME}": "1/8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Virtual Services Platform 1440 - 10GbSR Port 1/6", "{#IFINDEX}": "197", "{#IFMAC}": "48:9b:d5:e3:68:05", "{#IFNAME}": "1/6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Mgmt-clip", "{#IFINDEX}": "1", "{#IFMAC}": "aa:bb:cc:dd:ee:01", "{#IFTYPE}": "24"}
+]}
+}

@@ -32,6 +32,13 @@ void	zbx_discovery_update_service_server(void *handle, zbx_uint64_t druleid, zbx
 		zbx_add_event_func_t add_event_cb);
 void	zbx_discovery_update_service_down_server(const zbx_uint64_t dhostid, const char *ip, const time_t now,
 		const zbx_vector_uint64_t *dserviceids, const zbx_add_event_func_t add_event_cb);
+/* the discovery manager's callbacks (server/034): in topology mode, status events only for the probed hosts */
+void	zbx_discovery_update_hosts_discoverer(const zbx_uint64_t druleid, const time_t now,
+		zbx_add_event_func_t add_event_cb);
+void	zbx_discovery_update_service_discoverer(void *handle, zbx_uint64_t druleid, zbx_uint64_t dcheckid,
+		zbx_uint64_t unique_dcheckid, zbx_db_dhost *dhost, const char *ip, const char *dns, int port,
+		int status, const char *value, time_t now, zbx_vector_uint64_t *dserviceids,
+		zbx_add_event_func_t add_event_cb);
 void	zbx_discovery_update_drule_server(void *handle, zbx_uint64_t druleid, const char *error, time_t now);
 void	zbx_discovery_close_server(void *handle);
 

@@ -1244,6 +1244,89 @@ class CConfigurationImport {
 		unset($discovery_rules);
 	}
 
+	/**
+	 * Topology prototypes of the imported discovery rules and rule prototypes (task 210): a rule with a topology prototype in the file gets it (created or
+	 * updated). The prototype of a rule that is not in the file is kept: a rule has at most one and it has no identity apart from the rule.
+	 */
+	private function processTopologyPrototypes(): void {
+		$to_create = [];
+		$to_update = [];
+		$kinds = array_flip(CTopologyRulePrototype::getKindExportStrings());
+		$sections = array_flip(CTopologyRulePrototype::getSectionExportStrings());
+		$sources = array_flip(CTopologyRulePrototype::getSourceExportStrings());
+
+		$rules = [];
+
+		foreach ($this->topology_prototypes as $host => $by_key) {
+			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
+
+			foreach ($by_key as $key => $topology_prototype) {
+				$itemid = $this->referencer->findItemidByKey($hostid, $key);
+
+				if ($itemid !== null) {
+					$rules[$itemid] = $topology_prototype;
+				}
+			}
+		}
+
+		$this->topology_prototypes = [];
+
+		if (!$rules) {
+			return;
+		}
+
+		$db = API::TopologyPrototype()->get([
+			'output' => ['topology_prototypeid', 'itemid', 'templateid'],
+			'discoveryids' => array_keys($rules)
+		]);
+		$db = array_column($db, null, 'itemid');
+
+		foreach ($rules as $itemid => $tp) {
+			// task 223: the older form of a prototype (and of `topology_type`, below) is one section of its type
+			$list = !empty($tp['sections'])
+				? $tp['sections']
+				: (array_key_exists('kind', $tp) ? [['section' => is_numeric($tp['kind']) ? (int) $tp['kind'] : $kinds[$tp['kind']]] + $tp] : []);
+
+			$values = [
+				'discover' => (int) $tp['discover'],
+				'description' => $tp['description'] ?? '',
+				'sections' => array_map(static fn(array $section): array => [
+					'section' => is_numeric($section['section']) ? (int) $section['section'] : $sections[$section['section']],
+					'source' => is_numeric($section['source']) ? (int) $section['source'] : $sources[$section['source']],
+					'source_macro' => $section['source_macro'],
+					'name_template' => $section['name_template'],
+					'key_template' => $section['key_template'],
+					// D132: an entry equal to the default macro of its section and field is dropped (an older file with the whole mapping)
+					'fields' => array_values(array_filter($section['fields'] ?? [], static fn(array $f): bool =>
+						($f['value'] ?? '') !== CTopologySection::getDefaultMacro(
+							is_numeric($section['section']) ? (int) $section['section'] : $sections[$section['section']], $f['name']
+						)
+					))
+				], array_values($list))
+			];
+
+			if (array_key_exists($itemid, $db)) {
+				// an inherited prototype follows its template: only the flag can differ
+				if (bccomp((string) $db[$itemid]['templateid'], '0') != 0) {
+					$values = ['discover' => $values['discover']];
+				}
+
+				$to_update[] = ['topology_prototypeid' => $db[$itemid]['topology_prototypeid']] + $values;
+			}
+			else {
+				$to_create[] = ['itemid' => $itemid] + (array_key_exists('uuid', $tp) ? ['uuid' => $tp['uuid']] : []) + $values;
+			}
+		}
+
+		if ($to_update) {
+			API::TopologyPrototype()->update($to_update);
+		}
+
+		if ($to_create) {
+			API::TopologyPrototype()->create($to_create);
+		}
+	}
+
 	private function processChildPrototypes(array $discovery_rules_by_hosts): void {
 		$order_tree = $this->getOrderedItemPrototypes($discovery_rules_by_hosts);
 
@@ -1509,6 +1592,8 @@ class CConfigurationImport {
 			API::HostPrototype()->create($host_prototypes_to_create);
 		}
 
+		$this->processTopologyPrototypes();
+
 		// Refresh prototypes because templated ones can be inherited to host and used in triggers prototypes or graph
 		//   prototypes.
 		$this->referencer->refreshItems();
@@ -1745,7 +1830,29 @@ class CConfigurationImport {
 		}
 	}
 
+	/**
+	 * Topology prototypes of the imported rules by host and rule key: the rule is passed to the API without them.
+	 */
+	private array $topology_prototypes = [];
+
 	private function prepareDiscoveryRuleForApi(string $host, array &$discovery_rule): void {
+		if (!empty($discovery_rule['topology_prototypes'])) {
+			$this->topology_prototypes[$host][$discovery_rule['key_']] = reset($discovery_rule['topology_prototypes']);
+		}
+		// task 214, the import converter: a file of an earlier version has `topology_type` on the rule and no topology prototype; the type
+		// becomes one topology prototype with one section of that type (no field mappings, the source of Neighbors stays the {#SOURCE} macro, discovered)
+		elseif (array_key_exists('topology_type', $discovery_rule)
+				&& (int) $discovery_rule['topology_type'] != ZBX_TOPOLOGY_SECTION_NONE) {
+			$this->topology_prototypes[$host][$discovery_rule['key_']] = [
+				'discover' => CTopologyRulePrototype::DISCOVER,
+				'sections' => [['section' => (int) $discovery_rule['topology_type'], 'source' => CTopologyRulePrototype::SOURCE_MACRO,
+					'source_macro' => '', 'name_template' => '', 'key_template' => '', 'fields' => []
+				]]
+			];
+		}
+
+		unset($discovery_rule['topology_type']);
+		unset($discovery_rule['topology_prototypes']);
 		unset($discovery_rule['item_prototypes'], $discovery_rule['trigger_prototypes'],
 			$discovery_rule['graph_prototypes'], $discovery_rule['host_prototypes'],
 			$discovery_rule['discovery_prototypes']

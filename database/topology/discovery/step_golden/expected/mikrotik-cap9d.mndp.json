@@ -1,0 +1,10 @@
+[
+    {
+        "{#IFINDEX}": "2",
+        "{#REM_CHASSIS_TYPE}": "macAddress",
+        "{#REM_CHASSIS}": "48:8f:5a:f2:77:7a",
+        "{#REM_MGMT_IP}": "10.88.0.12",
+        "{#REM_SYSNAME}": "cap-7A",
+        "{#SOURCE}": "mndp"
+    }
+]

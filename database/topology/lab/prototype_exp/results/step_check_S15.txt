@@ -1,0 +1,73 @@
+scenario S15
+step 0 (baseline - T1 and T2 name each other by the MAC of the sending port): 8 reporters, run: 12 Devices, 9 links
+  resolve.py against the run: devices 2/0, ports 2/0, links 1/0   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     20
+  P2 (1 pass)        0/24     0/24     2/24     20
+  P2 1 cycle         0/24     0/24     2/24     20
+  P2 3 cycles        0/24     0/24     24/24     1
+  +mac 1 cycle       0/24     0/24     2/24     20
+  +mac 3 cycles      0/24     0/24     24/24     1
+  +join 1 cycle      0/24     0/24     2/24     20
+  +join 3 cycles     0/24     0/24     24/24     1
+  +claim 1 cycle     0/24     0/24     2/24     20
+  +claim 3 cycles    0/24     0/24     24/24     1
+  +corr 1 cycle      0/24     0/24     2/24     22
+  +corr 3 cycles     0/24     0/24     24/24     1
+  +merge 1 cycle     0/24     0/24     2/24     22
+  +merge 3 cycles    0/24     0/24     24/24     1
+  +several 1 cycle   0/24     0/24     2/24     22
+  +several 3 cycles  0/24     0/24     24/24     1
+  +repport 1 cycle   0/24     0/24     2/24     23
+  +repport 3 cycles  0/24     0/24     24/24     1
+  +obs 1 cycle       0/24     0/24     2/24     23
+  +obs 3 cycles      0/24     0/24     24/24     1
+step 1 (T3 gets the MAC of T2:ether1 on its port ether4 (a virtual MAC on two reporters)): 8 reporters, run: 13 Devices, 9 links
+  resolve.py against the run: devices 1/0, ports 1/0, links 1/0   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     20
+  P2 (1 pass)        0/24     0/24     2/24     20
+  P2 1 cycle         0/24     0/24     2/24     20
+  P2 3 cycles        0/24     0/24     24/24     1
+  +mac 1 cycle       0/24     0/24     2/24     20
+  +mac 3 cycles      0/24     0/24     24/24     1
+  +join 1 cycle      0/24     0/24     2/24     20
+  +join 3 cycles     0/24     0/24     24/24     1
+  +claim 1 cycle     0/24     0/24     2/24     20
+  +claim 3 cycles    0/24     0/24     24/24     1
+  +corr 1 cycle      0/24     0/24     2/24     22
+  +corr 3 cycles     0/24     0/24     24/24     1
+  +merge 1 cycle     0/24     0/24     2/24     22
+  +merge 3 cycles    0/24     0/24     24/24     1
+  +several 1 cycle   0/24     0/24     2/24     22
+  +several 3 cycles  0/24     0/24     24/24     1
+  +repport 1 cycle   0/24     0/24     2/24     23
+  +repport 3 cycles  0/24     0/24     24/24     1
+  +obs 1 cycle       0/24     0/24     2/24     23
+  +obs 3 cycles      0/24     0/24     24/24     1
+step 2 (the port MAC of T3 as in step 0; T1 gets a second cable T1:ether3 - T1:ether4 (a loop through itself)): 8 reporters, run: 15 Devices, 11 links
+  resolve.py against the run: devices 1/0, ports 1/0, links 1/0   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     20
+  P2 (1 pass)        0/24     0/24     2/24     20
+  P2 1 cycle         0/24     0/24     2/24     20
+  P2 3 cycles        0/24     0/24     24/24     1
+  +mac 1 cycle       0/24     0/24     2/24     20
+  +mac 3 cycles      0/24     0/24     24/24     1
+  +join 1 cycle      0/24     0/24     2/24     20
+  +join 3 cycles     0/24     0/24     24/24     1
+  +claim 1 cycle     0/24     0/24     2/24     20
+  +claim 3 cycles    0/24     0/24     24/24     1
+  +corr 1 cycle      0/24     0/24     2/24     22
+  +corr 3 cycles     0/24     0/24     24/24     1
+  +merge 1 cycle     0/24     0/24     2/24     22
+  +merge 3 cycles    0/24     0/24     24/24     1
+  +several 1 cycle   0/24     0/24     2/24     22
+  +several 3 cycles  0/24     0/24     24/24     1
+  +repport 1 cycle   0/24     0/24     2/24     23
+  +repport 3 cycles  0/24     0/24     24/24     1
+  +obs 1 cycle       0/24     0/24     2/24     23
+  +obs 3 cycles      0/24     0/24     24/24     1

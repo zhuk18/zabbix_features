@@ -1,0 +1,49 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "10:62:eb:b0:c7:18", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1e:58:5c:09:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B47 Port 3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1e:58:5c:09:ff", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 2002", "{#IFINDEX}": "3025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 2002", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 3040", "{#IFINDEX}": "4063", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 3040", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "802.1Q Encapsulation Tag 3972", "{#IFINDEX}": "4995", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 3972", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 1 on Unit 1", "{#IFINDEX}": "1", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/1", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 10 on Unit 1", "{#IFINDEX}": "10", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/10", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 11 on Unit 1", "{#IFINDEX}": "11", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/11", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 12 on Unit 1", "{#IFINDEX}": "12", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/12", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 13 on Unit 1", "{#IFINDEX}": "13", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/13", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 14 on Unit 1", "{#IFINDEX}": "14", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/14", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 15 on Unit 1", "{#IFINDEX}": "15", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/15", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 16 on Unit 1", "{#IFINDEX}": "16", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/16", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 17 on Unit 1", "{#IFINDEX}": "17", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/17", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 18 on Unit 1", "{#IFINDEX}": "18", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/18", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 19 on Unit 1", "{#IFINDEX}": "19", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/19", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 2 on Unit 1", "{#IFINDEX}": "2", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/2", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 20 on Unit 1", "{#IFINDEX}": "20", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/20", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 21 on Unit 1", "{#IFINDEX}": "21", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/21", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 22 on Unit 1", "{#IFINDEX}": "22", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/22", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 23 on Unit 1", "{#IFINDEX}": "23", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/23", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 24 on Unit 1", "{#IFINDEX}": "24", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/24", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 25 on Unit 1", "{#IFINDEX}": "25", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/25", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 26 on Unit 1", "{#IFINDEX}": "26", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 27 on Unit 1", "{#IFINDEX}": "27", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 28 on Unit 1", "{#IFINDEX}": "28", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 3 on Unit 1", "{#IFINDEX}": "3", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/3", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 4 on Unit 1", "{#IFINDEX}": "4", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/4", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 5 on Unit 1", "{#IFINDEX}": "5", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/5", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 6 on Unit 1", "{#IFINDEX}": "6", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/6", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 7 on Unit 1", "{#IFINDEX}": "7", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/7", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 8 on Unit 1", "{#IFINDEX}": "8", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/8", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "D-Link DGS-3420-28TC R1.50.018 Port 9 on Unit 1", "{#IFINDEX}": "9", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "1/9", "{#IFTYPE}": "117"},
+{"{#IFDESCR}": "rif0(143.160.121.132)", "{#IFINDEX}": "5121", "{#IFMAC}": "10:62:eb:b0:c6:00", "{#IFNAME}": "System", "{#IFTYPE}": "142"}
+]}
+}

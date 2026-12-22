@@ -1,0 +1,39 @@
+id: S14
+title: Three cables move in one step (the counters of the last run)
+base: lab.yaml
+# Task 176 (C-303; model 2.159 §6.1, FR-C O-18): three end devices move to spare ports of Switch1 in one step, so the run supersedes three links (links_superseded 3, each with its cause,
+# model §4.2); the next step changes nothing (links_superseded 0). lab/o18_cases_check.py reads zabbix[topology,links_superseded] between the two steps.
+patch:
+  devices:
+    Switch1:
+      add_ports:
+        - {ifindex: 4, name: Gi0/4}
+        - {ifindex: 5, name: Gi0/5}
+        - {ifindex: 6, name: Gi0/6}
+steps:
+  - id: 0
+    note: baseline - Printer1 on Router1:Gi0/1, UPS2 on Switch2:Gi0/2, AP1 on Switch2:Gi0/4
+    assert:
+      - link: [Router1:Gi0/1, Printer1]
+        state: active
+      - link: [Switch2:Gi0/2, UPS2]
+        state: active
+      - link: [Switch2:Gi0/4, AP1]
+        state: active
+  - id: 1
+    note: the three cables move to Switch1 Gi0/4, Gi0/5, Gi0/6
+    cables:
+      remove: [[Router1:Gi0/1, Printer1:Gi0/1], [Switch2:Gi0/2, UPS2:Gi0/1], [Switch2:Gi0/4, AP1:wlan0]]
+      add:    [[Switch1:Gi0/4, Printer1:Gi0/1], [Switch1:Gi0/5, UPS2:Gi0/1], [Switch1:Gi0/6, AP1:wlan0]]
+    # topology-1-model.md "Replacement of discovered links" (far-end occupancy): nothing else supports the old links -> superseded, the new ones created
+    assert:
+      - replaced: {link: [Router1:Gi0/1, Printer1], by: [Switch1:Gi0/4, Printer1], reporter: Switch1, run: true}
+      - replaced: {link: [Switch2:Gi0/2, UPS2], by: [Switch1:Gi0/5, UPS2], reporter: Switch1, run: true}
+      - replaced: {link: [Switch2:Gi0/4, AP1], by: [Switch1:Gi0/6, AP1], reporter: Switch1, run: true}
+      - status: {field: links_superseded, equals: 3}
+      - status: {field: devices_created, equals: 0}
+  - id: 2
+    note: no change
+    assert:
+      - status: {field: links_superseded, equals: 0}
+      - status: {field: links_created, equals: 0}

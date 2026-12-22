@@ -60,8 +60,17 @@ class CControllerHostMassDelete extends CController {
 		if ($result) {
 			$success = ['title' => _n('Host deleted', 'Hosts deleted', $hosts_count)];
 
-			if ($messages = get_and_clear_messages()) {
+			// D142 item 3: a warning (the topology could not record the deletion of a host: D140 item 3) is a warning box of its own, not a line of the "Host deleted" box
+			$messages = get_and_clear_messages();
+			$warnings = array_filter($messages, static fn (array $message): bool => ($message['type'] ?? null) === CMessageHelper::MESSAGE_TYPE_WARNING);
+			$messages = array_filter($messages, static fn (array $message): bool => ($message['type'] ?? null) !== CMessageHelper::MESSAGE_TYPE_WARNING);
+
+			if ($messages) {
 				$success['messages'] = array_column($messages, 'message');
+			}
+
+			if ($warnings) {
+				$output['warning'] = ['title' => implode(' ', array_column($warnings, 'message'))];
 			}
 
 			$success['action'] = 'delete';

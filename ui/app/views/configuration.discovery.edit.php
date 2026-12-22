@@ -73,7 +73,18 @@ $form_grid = (new CFormGrid())
 		))->addClass('js-field-proxy')
 	)
 	->addItem([
-		(new CLabel(_('IP range'), 'iprange'))->setAsteriskMark(),
+		new CLabel(_('Targets'), 'target_type'),
+		new CFormField(
+			(new CRadioButtonList('target_type', (int) $data['drule']['target_type']))
+				->addValue(_('IP range'), ZBX_DRULE_TARGET_IPRANGE)
+				->addValue(_('Topology neighbors'), ZBX_DRULE_TARGET_TOPOLOGY)
+				->setModern()
+		)
+	])
+	->addItem([
+		(new CLabel($data['drule']['target_type'] == ZBX_DRULE_TARGET_TOPOLOGY ? _('Allowed subnets') : _('IP range'), 'iprange'))
+			->setId('iprange-label')
+			->setAsteriskMark(),
 		new CFormField(
 			(new CTextArea('iprange', $this->data['drule']['iprange'], ['maxlength' => 2048]))
 				->addStyle('width: '.ZBX_TEXTAREA_STANDARD_WIDTH.'px')

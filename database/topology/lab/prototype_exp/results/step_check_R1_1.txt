@@ -1,0 +1,25 @@
+scenario R1
+step 1 (CDP removed from the six HP switches): 14 reporters, run: 94 Devices, 95 links
+  resolve.py against the run: devices 0/1, ports 0/1   (resolve.py only / run only)
+  equal in how many of the 24 orders; "all": Devices, links and every Port; "rep": Devices, links and the Ports of the Devices of monitored hosts (the sense of the offline experiment)
+  variant            run, all   run, rep   resolve, rep graphs
+  P1                 0/24     0/24     0/24     22
+  P2 (1 pass)        0/24     0/24     0/24      1
+  P2 1 cycle         0/24     0/24     0/24      1
+  P2 3 cycles        0/24     0/24     0/24      1
+  +mac 1 cycle       0/24     0/24     0/24      1
+  +mac 3 cycles      0/24     0/24     0/24      1
+  +join 1 cycle      0/24     0/24     0/24      1
+  +join 3 cycles     0/24     0/24     0/24      1
+  +claim 1 cycle     0/24     0/24     0/24      1
+  +claim 3 cycles    0/24     0/24     0/24      1
+  +corr 1 cycle      0/24     0/24     0/24      1
+  +corr 3 cycles     0/24     0/24     0/24      1
+  +merge 1 cycle     0/24     0/24     0/24      1
+  +merge 3 cycles    0/24     0/24     0/24      1
+  +several 1 cycle   0/24     0/24     24/24     1
+  +several 3 cycles  0/24     0/24     24/24     1
+  +repport 1 cycle   0/24     0/24     12/24    12
+  +repport 3 cycles  0/24     0/24     24/24     1
+  +obs 1 cycle       0/24     0/24     12/24    12
+  +obs 3 cycles      0/24     0/24     24/24     1

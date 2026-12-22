@@ -52,7 +52,7 @@ class CControllerDiscoveryEdit extends CController {
 
 		if ($this->hasInput('druleid')) {
 			$drules = API::DRule()->get([
-				'output' => ['name', 'proxyid', 'iprange', 'delay', 'status', 'concurrency_max'],
+				'output' => ['name', 'proxyid', 'iprange', 'delay', 'status', 'concurrency_max', 'target_type'],
 				'druleids' => $this->getInput('druleid'),
 				'selectDChecks' => [
 					'type', 'key_', 'snmp_community', 'ports', 'snmpv3_securityname', 'snmpv3_securitylevel',
@@ -103,6 +103,7 @@ class CControllerDiscoveryEdit extends CController {
 			'name' => DB::getDefault('drules', 'name'),
 			'dchecks' => [],
 			'iprange' => '192.168.0.1-254',
+			'target_type' => DB::getDefault('drules', 'target_type'),
 			'delay' => DB::getDefault('drules', 'delay'),
 			'status' => DB::getDefault('drules', 'status'),
 			'concurrency_max' => DB::getDefault('drules', 'concurrency_max'),

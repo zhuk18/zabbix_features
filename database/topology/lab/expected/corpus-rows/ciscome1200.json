@@ -1,0 +1,25 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "01", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "switch.example.com", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.159.66", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "FastEthernet0/22", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "Customer", "{#IFDESCR}": "Port  2", "{#IFINDEX}": "2", "{#IFMAC}": "b8:38:61:68:8b:2a", "{#IFNAME}": "GigabitEthernet 1/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Customer", "{#IFDESCR}": "VLAN    5", "{#IFINDEX}": "200000005", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Customer", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "Manage", "{#IFDESCR}": "VLAN   61", "{#IFINDEX}": "200000061", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Manage", "{#IFTYPE}": "135"},
+{"{#IFALIAS}": "SW-Uplink", "{#IFDESCR}": "Port  1", "{#IFINDEX}": "1", "{#IFMAC}": "b8:38:61:68:8b:29", "{#IFNAME}": "GigabitEthernet 1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "default", "{#IFDESCR}": "VLAN    1", "{#IFINDEX}": "200000001", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "default", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "Port  3", "{#IFINDEX}": "3", "{#IFMAC}": "b8:38:61:68:8b:2b", "{#IFNAME}": "GigabitEthernet 1/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Port  4", "{#IFINDEX}": "4", "{#IFMAC}": "b8:38:61:68:8b:2c", "{#IFNAME}": "GigabitEthernet 1/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Port  5", "{#IFINDEX}": "5", "{#IFMAC}": "b8:38:61:68:8b:2d", "{#IFNAME}": "GigabitEthernet 1/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Port  6", "{#IFINDEX}": "6", "{#IFMAC}": "b8:38:61:68:8b:2e", "{#IFNAME}": "GigabitEthernet 1/6", "{#IFTYPE}": "6"}
+]}
+}

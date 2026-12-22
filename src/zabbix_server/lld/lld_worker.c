@@ -289,6 +289,18 @@ static int	lld_compare_value(const zbx_ipc_message_t *message, zbx_lld_value_t *
 	if (SUCCEED == (ret = lld_extract_entries(&entries, NULL, &json, &lld_value->macro_paths, &error)))
 		ret = lld_compare_entries(&lld_value->entries, &entries);
 
+	/* the same rows with another result of the collection (LLD spec 2.25 section 4.3, D56: [] with and without */
+	/* the source table) are not a duplicate: the snapshot keeps the result (model 2.156 section 5.5 rule 5)    */
+	if (SUCCEED == ret)
+	{
+		zbx_lld_topo_result_t	cached, received;
+
+		lld_topology_result_get(&lld_value->source, &cached);
+		lld_topology_result_get(&json, &received);
+
+		ret = lld_topology_result_equal(&cached, &received);
+	}
+
 	zbx_jsonobj_clear(&json);
 out:
 	zbx_free(value);
@@ -309,7 +321,8 @@ static void	lld_process_value(zbx_lld_value_t *lld_value)
 	char		*error = NULL;
 	unsigned char	state;
 
-	if (SUCCEED == lld_process_discovery_rule(&lld_value->item, &lld_value->entries_sorted, &error))
+	if (SUCCEED == lld_process_discovery_rule(&lld_value->item, &lld_value->entries_sorted, &lld_value->source,
+			&lld_value->ts, &error))
 		state = ITEM_STATE_NORMAL;
 	else
 		state = ITEM_STATE_NOTSUPPORTED;
@@ -324,6 +337,7 @@ ZBX_THREAD_ENTRY(lld_worker_thread, args)
 	char			*error = NULL;
 	zbx_ipc_socket_t	lld_socket;
 	zbx_ipc_message_t	message;
+	unsigned char		changed;
 	double			time_stat, time_idle = 0, time_now, time_read;
 	zbx_uint64_t		processed_num = 0;
 	zbx_thread_info_t	*info = &((zbx_thread_args_t *)args)->info;
@@ -425,7 +439,8 @@ ZBX_THREAD_ENTRY(lld_worker_thread, args)
 			case ZBX_IPC_LLD_PROCESS:
 				lld_process_value(&lld_value);
 				lld_value_clear(&lld_value);
-				zbx_ipc_socket_write(&lld_socket, ZBX_IPC_LLD_DONE, NULL, 0);
+				changed = (unsigned char)lld_topology_changed_take();
+				zbx_ipc_socket_write(&lld_socket, ZBX_IPC_LLD_DONE, &changed, sizeof(changed));
 				processed_num++;
 				break;
 			case ZBX_RTC_SHUTDOWN:

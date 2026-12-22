@@ -1,0 +1,73 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "Eth 1/28", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:0a:5a:64:d5:cc", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "port e0/1/4", "{#REM_SYSNAME}": "sw11379.f1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "X-Direct Group GmbH - 100M", "{#IFDESCR}": "Ethernet Port on unit 1, port 23", "{#IFINDEX}": "23", "{#IFMAC}": "ec:d6:8a:36:9b:31", "{#IFNAME}": "Port23", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "X-Direct Group GmbH - 1G", "{#IFDESCR}": "Ethernet Port on unit 1, port 24", "{#IFINDEX}": "24", "{#IFMAC}": "ec:d6:8a:36:9b:32", "{#IFNAME}": "Port24", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "mgmt", "{#IFDESCR}": "VLAN ID 2000", "{#IFINDEX}": "3000", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN2000", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "Console port", "{#IFINDEX}": "363", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console363", "{#IFTYPE}": "33"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "ec:d6:8a:36:9b:1b", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 10", "{#IFINDEX}": "10", "{#IFMAC}": "ec:d6:8a:36:9b:24", "{#IFNAME}": "Port10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 11", "{#IFINDEX}": "11", "{#IFMAC}": "ec:d6:8a:36:9b:25", "{#IFNAME}": "Port11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 12", "{#IFINDEX}": "12", "{#IFMAC}": "ec:d6:8a:36:9b:26", "{#IFNAME}": "Port12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 13", "{#IFINDEX}": "13", "{#IFMAC}": "ec:d6:8a:36:9b:27", "{#IFNAME}": "Port13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 14", "{#IFINDEX}": "14", "{#IFMAC}": "ec:d6:8a:36:9b:28", "{#IFNAME}": "Port14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 15", "{#IFINDEX}": "15", "{#IFMAC}": "ec:d6:8a:36:9b:29", "{#IFNAME}": "Port15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 16", "{#IFINDEX}": "16", "{#IFMAC}": "ec:d6:8a:36:9b:2a", "{#IFNAME}": "Port16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 17", "{#IFINDEX}": "17", "{#IFMAC}": "ec:d6:8a:36:9b:2b", "{#IFNAME}": "Port17", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 18", "{#IFINDEX}": "18", "{#IFMAC}": "ec:d6:8a:36:9b:2c", "{#IFNAME}": "Port18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 19", "{#IFINDEX}": "19", "{#IFMAC}": "ec:d6:8a:36:9b:2d", "{#IFNAME}": "Port19", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 2", "{#IFINDEX}": "2", "{#IFMAC}": "ec:d6:8a:36:9b:1c", "{#IFNAME}": "Port2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 20", "{#IFINDEX}": "20", "{#IFMAC}": "ec:d6:8a:36:9b:2e", "{#IFNAME}": "Port20", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 21", "{#IFINDEX}": "21", "{#IFMAC}": "ec:d6:8a:36:9b:2f", "{#IFNAME}": "Port21", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 22", "{#IFINDEX}": "22", "{#IFMAC}": "ec:d6:8a:36:9b:30", "{#IFNAME}": "Port22", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 25", "{#IFINDEX}": "25", "{#IFMAC}": "ec:d6:8a:36:9b:33", "{#IFNAME}": "Port25", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 26", "{#IFINDEX}": "26", "{#IFMAC}": "ec:d6:8a:36:9b:34", "{#IFNAME}": "Port26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 27", "{#IFINDEX}": "27", "{#IFMAC}": "ec:d6:8a:36:9b:35", "{#IFNAME}": "Port27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 28", "{#IFINDEX}": "28", "{#IFMAC}": "ec:d6:8a:36:9b:36", "{#IFNAME}": "Port28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 3", "{#IFINDEX}": "3", "{#IFMAC}": "ec:d6:8a:36:9b:1d", "{#IFNAME}": "Port3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 4", "{#IFINDEX}": "4", "{#IFMAC}": "ec:d6:8a:36:9b:1e", "{#IFNAME}": "Port4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 5", "{#IFINDEX}": "5", "{#IFMAC}": "ec:d6:8a:36:9b:1f", "{#IFNAME}": "Port5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 6", "{#IFINDEX}": "6", "{#IFMAC}": "ec:d6:8a:36:9b:20", "{#IFNAME}": "Port6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 7", "{#IFINDEX}": "7", "{#IFMAC}": "ec:d6:8a:36:9b:21", "{#IFNAME}": "Port7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 8", "{#IFINDEX}": "8", "{#IFMAC}": "ec:d6:8a:36:9b:22", "{#IFNAME}": "Port8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port on unit 1, port 9", "{#IFINDEX}": "9", "{#IFMAC}": "ec:d6:8a:36:9b:23", "{#IFNAME}": "Port9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Loopback Interface 0", "{#IFINDEX}": "746", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Loopback0", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "VLAN ID 0001", "{#IFINDEX}": "1001", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN1", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3197", "{#IFINDEX}": "4197", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3197", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3198", "{#IFINDEX}": "4198", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3198", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3199", "{#IFINDEX}": "4199", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3199", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3200", "{#IFINDEX}": "4200", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3200", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3201", "{#IFINDEX}": "4201", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3201", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3202", "{#IFINDEX}": "4202", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3202", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3203", "{#IFINDEX}": "4203", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3203", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3204", "{#IFINDEX}": "4204", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3204", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3205", "{#IFINDEX}": "4205", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3205", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3206", "{#IFINDEX}": "4206", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3206", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3207", "{#IFINDEX}": "4207", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3207", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3208", "{#IFINDEX}": "4208", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3208", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3209", "{#IFINDEX}": "4209", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3209", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3210", "{#IFINDEX}": "4210", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3210", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3211", "{#IFINDEX}": "4211", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3211", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3212", "{#IFINDEX}": "4212", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3212", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3213", "{#IFINDEX}": "4213", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3213", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3214", "{#IFINDEX}": "4214", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3214", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3215", "{#IFINDEX}": "4215", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3215", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3216", "{#IFINDEX}": "4216", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3216", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3217", "{#IFINDEX}": "4217", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3217", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3218", "{#IFINDEX}": "4218", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3218", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3219", "{#IFINDEX}": "4219", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3219", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3220", "{#IFINDEX}": "4220", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3220", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "VLAN ID 3320", "{#IFINDEX}": "4320", "{#IFMAC}": "ec:d6:8a:36:9b:1a", "{#IFNAME}": "VLAN3320", "{#IFTYPE}": "135"}
+]}
+}

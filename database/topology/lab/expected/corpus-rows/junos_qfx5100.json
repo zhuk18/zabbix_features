@@ -1,0 +1,67 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "513", "{#LOC_PORT_NUM}": "513", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "50:c5:8d:12:34:56", "{#REM_PORT_DESC}": "ifa", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2150", "{#REM_SYSNAME}": "devicea", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "518", "{#LOC_PORT_NUM}": "518", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:71:1f:12:34:56", "{#REM_PORT_DESC}": "ifb", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2447", "{#REM_SYSNAME}": "deviceb", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "bme0", "{#IFINDEX}": "37", "{#IFMAC}": "02:00:00:00:00:0a", "{#IFNAME}": "bme0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "bme0.0", "{#IFINDEX}": "220", "{#IFMAC}": "02:00:00:00:00:0a", "{#IFNAME}": "bme0.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "bme1", "{#IFINDEX}": "109", "{#IFMAC}": "28:a2:4b:41:a6:d1", "{#IFNAME}": "bme1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "dsc", "{#IFINDEX}": "5", "{#IFNAME}": "dsc", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "em0", "{#IFINDEX}": "17", "{#IFMAC}": "28:a2:4b:41:a1:e1", "{#IFNAME}": "em0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "em0.0", "{#IFINDEX}": "18", "{#IFMAC}": "28:a2:4b:41:a1:e1", "{#IFNAME}": "em0.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "em1", "{#IFINDEX}": "23", "{#IFMAC}": "28:a2:4b:41:a6:d9", "{#IFNAME}": "em1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "em2", "{#IFINDEX}": "116", "{#IFMAC}": "28:a2:4b:41:a6:d0", "{#IFNAME}": "em2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "em2.32768", "{#IFINDEX}": "118", "{#IFMAC}": "28:a2:4b:41:a6:d0", "{#IFNAME}": "em2.32768", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "esi", "{#IFINDEX}": "501", "{#IFNAME}": "esi", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "ge-0/0/45", "{#IFINDEX}": "529", "{#IFMAC}": "28:a2:4b:41:a2:10", "{#IFNAME}": "ge-0/0/45", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ge-0/0/45.0", "{#IFINDEX}": "533", "{#IFMAC}": "28:a2:4b:41:a2:10", "{#IFNAME}": "ge-0/0/45.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "ge-0/0/46", "{#IFINDEX}": "530", "{#IFMAC}": "28:a2:4b:41:a2:11", "{#IFNAME}": "ge-0/0/46", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ge-0/0/46.0", "{#IFINDEX}": "531", "{#IFMAC}": "28:a2:4b:41:a2:11", "{#IFNAME}": "ge-0/0/46.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "ge-0/0/47", "{#IFINDEX}": "512", "{#IFMAC}": "28:a2:4b:41:a2:12", "{#IFNAME}": "ge-0/0/47", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "ge-0/0/47.0", "{#IFINDEX}": "532", "{#IFMAC}": "28:a2:4b:41:a2:12", "{#IFNAME}": "ge-0/0/47.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "gr-0/0/0", "{#IFINDEX}": "502", "{#IFNAME}": "gr-0/0/0", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "gre", "{#IFINDEX}": "8", "{#IFNAME}": "gre", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "ipip", "{#IFINDEX}": "9", "{#IFNAME}": "ipip", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "irb", "{#IFINDEX}": "503", "{#IFMAC}": "28:a2:4b:41:a1:e0", "{#IFNAME}": "irb", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "irb.23", "{#IFINDEX}": "515", "{#IFMAC}": "28:a2:4b:41:a1:e0", "{#IFNAME}": "irb.23", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "jsrv", "{#IFINDEX}": "504", "{#IFMAC}": "28:a2:4b:41:a1:e0", "{#IFNAME}": "jsrv", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "jsrv.1", "{#IFINDEX}": "505", "{#IFMAC}": "28:a2:4b:41:a1:e0", "{#IFNAME}": "jsrv.1", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "lo0", "{#IFINDEX}": "6", "{#IFNAME}": "lo0", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "lo0.16385", "{#IFINDEX}": "22", "{#IFNAME}": "lo0.16385", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "lsi", "{#IFINDEX}": "4", "{#IFNAME}": "lsi", "{#IFTYPE}": "150"},
+{"{#IFDESCR}": "mtun", "{#IFINDEX}": "12", "{#IFNAME}": "mtun", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "pfe-0/0/0", "{#IFINDEX}": "508", "{#IFNAME}": "pfe-0/0/0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "pfe-0/0/0.16383", "{#IFINDEX}": "510", "{#IFNAME}": "pfe-0/0/0.16383", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "pfh-0/0/0", "{#IFINDEX}": "509", "{#IFNAME}": "pfh-0/0/0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "pfh-0/0/0.16383", "{#IFINDEX}": "511", "{#IFNAME}": "pfh-0/0/0.16383", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "pimd", "{#IFINDEX}": "11", "{#IFNAME}": "pimd", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "pime", "{#IFINDEX}": "10", "{#IFNAME}": "pime", "{#IFTYPE}": "131"},
+{"{#IFDESCR}": "rtg0", "{#IFINDEX}": "516", "{#IFNAME}": "rtg0", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "rtg0.16383", "{#IFINDEX}": "517", "{#IFNAME}": "rtg0.16383", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "tap", "{#IFINDEX}": "7", "{#IFNAME}": "tap", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "vme", "{#IFINDEX}": "35", "{#IFMAC}": "28:a2:4b:41:a1:e1", "{#IFNAME}": "vme", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "vtep", "{#IFINDEX}": "506", "{#IFNAME}": "vtep", "{#IFTYPE}": "1"},
+{"{#IFDESCR}": "xe-0/0/0", "{#IFINDEX}": "513", "{#IFMAC}": "28:a2:4b:41:a1:e3", "{#IFNAME}": "xe-0/0/0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "xe-0/0/0.0", "{#IFINDEX}": "514", "{#IFMAC}": "28:a2:4b:41:a1:e3", "{#IFNAME}": "xe-0/0/0.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "xe-0/0/1", "{#IFINDEX}": "518", "{#IFMAC}": "28:a2:4b:41:a1:e4", "{#IFNAME}": "xe-0/0/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "xe-0/0/1.0", "{#IFINDEX}": "519", "{#IFMAC}": "28:a2:4b:41:a1:e4", "{#IFNAME}": "xe-0/0/1.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "xe-0/0/2", "{#IFINDEX}": "520", "{#IFMAC}": "28:a2:4b:41:a1:e5", "{#IFNAME}": "xe-0/0/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "xe-0/0/2.0", "{#IFINDEX}": "528", "{#IFMAC}": "28:a2:4b:41:a1:e5", "{#IFNAME}": "xe-0/0/2.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "xe-0/0/3", "{#IFINDEX}": "522", "{#IFMAC}": "28:a2:4b:41:a1:e6", "{#IFNAME}": "xe-0/0/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "xe-0/0/3.0", "{#IFINDEX}": "523", "{#IFMAC}": "28:a2:4b:41:a1:e6", "{#IFNAME}": "xe-0/0/3.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "xe-0/0/4", "{#IFINDEX}": "524", "{#IFMAC}": "28:a2:4b:41:a1:e7", "{#IFNAME}": "xe-0/0/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "xe-0/0/4.0", "{#IFINDEX}": "525", "{#IFMAC}": "28:a2:4b:41:a1:e7", "{#IFNAME}": "xe-0/0/4.0", "{#IFTYPE}": "53"},
+{"{#IFDESCR}": "xe-0/0/5", "{#IFINDEX}": "526", "{#IFMAC}": "28:a2:4b:41:a1:e8", "{#IFNAME}": "xe-0/0/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "xe-0/0/5.0", "{#IFINDEX}": "527", "{#IFMAC}": "28:a2:4b:41:a1:e8", "{#IFNAME}": "xe-0/0/5.0", "{#IFTYPE}": "53"}
+]}
+}

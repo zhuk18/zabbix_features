@@ -1,0 +1,26 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:15:47:e3:22:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 4450GSX-PWR+ - 1000BaseTX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp4k1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "core: cox-base-ibr1150", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 8", "{#IFINDEX}": "8", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "fap: cox-base-vsp4k1", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 1", "{#IFINDEX}": "1", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "mhmv", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 7", "{#IFINDEX}": "7", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "mhmv-wap-downstairs", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 6", "{#IFINDEX}": "6", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "mhmv-wap-upstairs", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 5", "{#IFINDEX}": "5", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "server: nuc-esxi_192.168.1.150", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 2", "{#IFINDEX}": "2", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "server: synology-iscsi_192.168.1.10", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 3", "{#IFINDEX}": "3", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 10", "{#IFINDEX}": "10", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 4", "{#IFINDEX}": "4", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 9", "{#IFINDEX}": "9", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/9", "{#IFTYPE}": "6"}
+]}
+}

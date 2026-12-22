@@ -43,6 +43,8 @@
 #include "discovery/discovery_server.h"
 #include "autoreg/autoreg_server.h"
 #include "dbconfigworker/dbconfigworker.h"
+#include "topology/topology_manager.h"
+#include "topology/topology_targets.h"
 
 #include "zbxdiscovery.h"
 #include "zbxdiscoverer.h"
@@ -300,7 +302,8 @@ int	config_forks[ZBX_PROCESS_TYPE_COUNT] = {
 	10, /* ZBX_PROCESS_TYPE_CEP_WORKER */
 	1, /* ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER */
 	0, /* ZBX_PROCESS_TYPE_APM_MANAGER */
-	0  /* ZBX_PROCESS_TYPE_APM_WORKER */
+	0, /* ZBX_PROCESS_TYPE_APM_WORKER */
+	0  /* ZBX_PROCESS_TYPE_TOPOLOGYMANAGER */
 };
 
 static int	get_config_forks(unsigned char process_type)
@@ -328,6 +331,9 @@ static char	*zbx_config_listen_ip		= NULL;
 static char	*config_server		= NULL;		/* not used in zabbix_server, required for linking */
 
 static int	config_housekeeping_frequency	= 1;
+static int	config_topology_run_period	= SEC_PER_HOUR;	/* TopologyRunPeriod: the server asks for a topology run this often, 300 s to a week (model 2.148 section 6.1) */
+static int	config_topology_settle_time	= 30;	/* TopologySettleTime: a run is asked for when the topology data has not changed for this long (server/033) */
+static int	config_topology_settle_max	= 300;	/* TopologySettleMax: and at the latest this long after the first change */
 static int	config_max_housekeeper_delete	= 5000;		/* applies for every separate field value */
 static int	config_confsyncer_frequency	= 10;
 
@@ -654,6 +660,11 @@ static int	get_process_info_by_thread(int local_server_num, unsigned char *local
 		*local_process_type = ZBX_PROCESS_TYPE_DBCONFIGWORKER;
 		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_DBCONFIGWORKER];
 	}
+	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_TOPOLOGYMANAGER]))
+	{
+		*local_process_type = ZBX_PROCESS_TYPE_TOPOLOGYMANAGER;
+		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_TOPOLOGYMANAGER];
+	}
 	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_INTERNAL_POLLER]))
 	{
 		*local_process_type = ZBX_PROCESS_TYPE_INTERNAL_POLLER;
@@ -787,6 +798,13 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "\"TrendFunctionCacheSize\" configuration parameter must be either 0"
 				" or greater than 128KB");
+		err = 1;
+	}
+
+	if (config_topology_settle_max < config_topology_settle_time)
+	{
+		zabbix_log(LOG_LEVEL_CRIT, "\"TopologySettleMax\" configuration parameter must not be less than"
+				" \"TopologySettleTime\"");
 		err = 1;
 	}
 
@@ -983,6 +1001,8 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 		{"StartDBSyncers",		&config_forks[ZBX_PROCESS_TYPE_HISTSYNCER],
 											ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	1,			100},
+		{"StartTopologyManagers",	&config_forks[ZBX_PROCESS_TYPE_TOPOLOGYMANAGER], ZBX_CFG_TYPE_INT,
+				ZBX_CONF_PARM_OPT,	0,			1},
 		{"StartDiscoverers",		&config_forks[ZBX_PROCESS_TYPE_DISCOVERER],
 											ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000},
@@ -1037,6 +1057,12 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 				ZBX_CONF_PARM_OPT,	1,			SEC_PER_HOUR},
 		{"HousekeepingFrequency",	&config_housekeeping_frequency,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			24},
+		{"TopologyRunPeriod",		&config_topology_run_period,		ZBX_CFG_TYPE_INT,
+				ZBX_CONF_PARM_OPT,	5 * SEC_PER_MIN,	SEC_PER_WEEK},	/* no 0: data gets old without new snapshots and only a run shows it (D45); the lowest is 300 s (task 161, D46) */
+		{"TopologySettleTime",		&config_topology_settle_time,		ZBX_CFG_TYPE_INT,
+				ZBX_CONF_PARM_OPT,	5,			SEC_PER_HOUR},
+		{"TopologySettleMax",		&config_topology_settle_max,		ZBX_CFG_TYPE_INT,
+				ZBX_CONF_PARM_OPT,	5,			SEC_PER_HOUR},	/* and not below TopologySettleTime (zbx_validate_config) */
 		{"MaxHousekeeperDelete",	&config_max_housekeeper_delete,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000000},
 		{"TmpDir",			&zbx_config_tmpdir,			ZBX_CFG_TYPE_STRING,
@@ -1805,10 +1831,11 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 			.discovery_open_cb = zbx_discovery_open_server,
 			.discovery_close_cb = zbx_discovery_close_server,
 			.discovery_find_host_cb = zbx_discovery_find_host_server,
+			.discovery_targets_cb = zbx_topology_targets_discovery,
 			.discovery_update_interface_cb = zbx_discovery_update_interface_server,
 			.discovery_update_host_cb = zbx_discovery_update_host_server,
-			.discovery_update_hosts_cb = zbx_discovery_update_hosts_server,
-			.discovery_update_service_cb = zbx_discovery_update_service_server,
+			.discovery_update_hosts_cb = zbx_discovery_update_hosts_discoverer,
+			.discovery_update_service_cb = zbx_discovery_update_service_discoverer,
 			.discovery_update_service_down_cb = zbx_discovery_update_service_down_server,
 			.discovery_update_drule_cb = zbx_discovery_update_drule_server
 		};
@@ -1917,7 +1944,9 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 
 	zbx_thread_lld_manager_args	lld_manager_args =
 		{
-			.get_process_forks_cb_arg = get_config_forks
+			.get_process_forks_cb_arg = get_config_forks,
+			.topology_settle_time = config_topology_settle_time,
+			.topology_settle_max = config_topology_settle_max
 		};
 
 	zbx_thread_connector_manager_args	connector_manager_args =
@@ -1944,7 +1973,8 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 
 	zbx_thread_timer_args		timer_args =
 		{
-			.get_process_forks_cb_arg = get_config_forks
+			.get_process_forks_cb_arg = get_config_forks,
+			.topology_run_period = config_topology_run_period
 		};
 
 	zbx_thread_snmptrapper_args	snmptrapper_args =
@@ -2142,6 +2172,10 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 			case ZBX_PROCESS_TYPE_DBCONFIGWORKER:
 				threads_flags[i] = ZBX_THREAD_PRIORITY_WORKER;
 				zbx_thread_start(zbx_dbconfig_worker_thread, &thread_args, &zbx_threads[i]);
+				break;
+			case ZBX_PROCESS_TYPE_TOPOLOGYMANAGER:
+				threads_flags[i] = ZBX_THREAD_PRIORITY_WORKER;
+				zbx_thread_start(zbx_topology_manager_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_REPORTMANAGER:
 				thread_args.args = &report_manager_args;

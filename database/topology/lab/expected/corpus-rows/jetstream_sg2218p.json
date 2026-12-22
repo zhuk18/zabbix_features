@@ -1,0 +1,36 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "ac31: DVR (p11)", "{#IFDESCR}": "gigabitEthernet 1/0/11", "{#IFINDEX}": "49163", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/11", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p1)", "{#IFDESCR}": "gigabitEthernet 1/0/1", "{#IFINDEX}": "49153", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p10)", "{#IFDESCR}": "gigabitEthernet 1/0/10", "{#IFINDEX}": "49162", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p12)", "{#IFDESCR}": "gigabitEthernet 1/0/12", "{#IFINDEX}": "49164", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/12", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p2)", "{#IFDESCR}": "gigabitEthernet 1/0/2", "{#IFINDEX}": "49154", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p3)", "{#IFDESCR}": "gigabitEthernet 1/0/3", "{#IFINDEX}": "49155", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p4)", "{#IFDESCR}": "gigabitEthernet 1/0/4", "{#IFINDEX}": "49156", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p5)", "{#IFDESCR}": "gigabitEthernet 1/0/5", "{#IFINDEX}": "49157", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p6)", "{#IFDESCR}": "gigabitEthernet 1/0/6", "{#IFINDEX}": "49158", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p7)", "{#IFDESCR}": "gigabitEthernet 1/0/7", "{#IFINDEX}": "49159", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p8)", "{#IFDESCR}": "gigabitEthernet 1/0/8", "{#IFINDEX}": "49160", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "ac31: Kam (p9)", "{#IFDESCR}": "gigabitEthernet 1/0/9", "{#IFINDEX}": "49161", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "mgmn", "{#IFDESCR}": "Vlan-interface255", "{#IFINDEX}": "255", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "Vlan-interface255", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "trunk: sw22", "{#IFDESCR}": "gigabitEthernet 1/0/18", "{#IFINDEX}": "49170", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/18", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "trunk: w104", "{#IFDESCR}": "gigabitEthernet 1/0/16", "{#IFINDEX}": "49168", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "trunk: w131", "{#IFDESCR}": "gigabitEthernet 1/0/15", "{#IFINDEX}": "49167", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Vlan-interface1", "{#IFINDEX}": "1", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "Vlan-interface1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitEthernet 1/0/13", "{#IFINDEX}": "49165", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitEthernet 1/0/14", "{#IFINDEX}": "49166", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "gigabitEthernet 1/0/17", "{#IFINDEX}": "49169", "{#IFMAC}": "30:de:4b:f5:f7:e2", "{#IFNAME}": "gigabitEthernet 1/0/17", "{#IFTYPE}": "6"}
+]}
+}

@@ -28,6 +28,7 @@
 #include "zbxnum.h"
 #include "zbxtime.h"
 #include "zbx_host_constants.h"
+#include "zbx_item_constants.h"
 
 /* addition data for event maintenance calculations to pair with zbx_event_suppress_query_t */
 typedef struct
@@ -730,13 +731,43 @@ static int	update_host_maintenances(void)
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: tells whether an enabled host has an enabled topology rule        *
+ *                                                                            *
+ * Return value: SUCCEED - there is one; FAIL - there is none                 *
+ *                                                                            *
+ * Comments: a discovery rule that has a topology prototype that is not       *
+ *           disabled (task 214: the Topology type of the rule is gone; the   *
+ *           sections are on the prototype). One query once a run period    *
+ *           (task 173, model 6.1, D55).                                      *
+ *                                                                            *
+ ******************************************************************************/
+static int	timer_topology_rules_enabled(void)
+{
+	zbx_db_result_t	result;
+	int		ret = FAIL;
+
+	result = zbx_db_select("select 1 from topology_prototype tp join items i on i.itemid=tp.itemid"
+			" join hosts h on h.hostid=i.hostid where tp.discover=0 and i.status=%d and h.status=%d"
+			" and i.flags=%d", ITEM_STATUS_ACTIVE, HOST_STATUS_MONITORED, ZBX_FLAG_DISCOVERY_RULE);
+
+	if (NULL != zbx_db_fetch(result))
+		ret = SUCCEED;
+
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: periodically processes maintenance                                *
  *                                                                            *
  ******************************************************************************/
 ZBX_THREAD_ENTRY(timer_thread, args)
 {
 #define ZBX_MAINTENANCE_TIMER_DELAY	SEC_PER_MIN
-	time_t			schedule_time = 0, update_time = 0;
+#define ZBX_TOPOLOGY_RUN_READ_DELAY	5
+	time_t			schedule_time = 0, update_time = 0, topology_request_time, topology_read_time = 0;
 	char			*info = NULL;
 	size_t			info_alloc = 0, info_offset = 0;
 	const zbx_thread_info_t	*thread_info = &((zbx_thread_args_t *)args)->info;
@@ -753,6 +784,9 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 
 	zbx_update_selfmon_counter(thread_info, ZBX_PROCESS_STATE_BUSY);
 
+	/* the timer of the topology run (model 2.146 section 6.1, D44): the first request is one period after the start */
+	topology_request_time = time(NULL);
+
 	zbx_setproctitle("%s #%d [connecting to the database]", get_process_type_string(process_type), process_num);
 	zbx_strcpy_alloc(&info, &info_alloc, &info_offset, "started");
 
@@ -766,6 +800,27 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 		if (1 == process_num)
 		{
 			zbx_maintenance_timer_t	maintenance_timer;
+
+			/* every run period the server asks for a topology run, also without new data (data gets old, */
+			/* model 6.2); timer #1 holds it: it exists once, and the server processes run on the active   */
+			/* HA node only (server.c: server_startup() after ZBX_NODE_STATUS_ACTIVE)                      */
+			if (0 < args_in->topology_run_period && args_in->topology_run_period <= sec - (double)topology_request_time)
+			{
+				topology_request_time = (time_t)sec;
+
+				/* D55: no request while no enabled host has an enabled topology rule (a rule with a   */
+				/* topology prototype, task 214: the kind is no more a field of the rule: one query once a period) */
+				if (SUCCEED == timer_topology_rules_enabled())
+					zbx_topology_run_request("timer");
+			}
+
+			/* model 2.160 section 6.1 (D60 item 2): the copy of the run row in the configuration cache, */
+			/* for the internal item zabbix[topology,<mode>], every 5 seconds over this connection        */
+			if (ZBX_TOPOLOGY_RUN_READ_DELAY <= sec - (double)topology_read_time)
+			{
+				topology_read_time = (time_t)sec;
+				zbx_topology_run_read();
+			}
 
 			if (ZBX_MAINTENANCE_TIMER_DELAY <= sec - (double)schedule_time)
 				maintenance_timer = MAINTENANCE_TIMER_PENDING;
@@ -856,4 +911,5 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 	while (1)
 		zbx_sleep(SEC_PER_MIN);
 #undef ZBX_MAINTENANCE_TIMER_DELAY
+#undef ZBX_TOPOLOGY_RUN_READ_DELAY
 }

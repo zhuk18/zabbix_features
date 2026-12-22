@@ -1,0 +1,35 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:12:34", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:12:34", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:56:78", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:56:78", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "(Management Loopback Port of EtherDevice Switch)", "{#IFINDEX}": "130", "{#IFMAC}": "00:00:00:00:00:00", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "Ethernet Port G1", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G10", "{#IFINDEX}": "10", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G11", "{#IFINDEX}": "11", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G12", "{#IFINDEX}": "12", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G13", "{#IFINDEX}": "13", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G14", "{#IFINDEX}": "14", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G15", "{#IFINDEX}": "15", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G16", "{#IFINDEX}": "16", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G2", "{#IFINDEX}": "2", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G3", "{#IFINDEX}": "3", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G4", "{#IFINDEX}": "4", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G5", "{#IFINDEX}": "5", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G6", "{#IFINDEX}": "6", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G7", "{#IFINDEX}": "7", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G8", "{#IFINDEX}": "8", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Ethernet Port G9", "{#IFINDEX}": "9", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port G9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Management Port of EtherDevice Server", "{#IFINDEX}": "129", "{#IFMAC}": "00:90:e8:af:12:34", "{#IFTYPE}": "6"}
+]}
+}

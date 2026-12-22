@@ -1,0 +1,40 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2", "{#LOC_SYSNAME}": "host-name-gam", "{#LOC_SYS_CAP}": "bridge"}
+]},
+"lldp": {"rows": [
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2", "{#LOC_PORT_DESC}": "10GigabitEthernet 1/1", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "E8-C5-7A-D4-CD-10", "{#REM_PORT_DESC}": "xe23", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "xe23", "{#REM_SYSNAME}": "host.name", "{#REM_SYS_CAP}": "bridge router", "{#SOURCE}": "lldp"},
+{"{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2", "{#LOC_PORT_DESC}": "10GigabitEthernet 1/2", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00-0E-D8-1A-87-C2", "{#REM_MAN_ADDRS}": "lldp:1.4.10.1.123.176", "{#REM_PORT_DESC}": "10GigabitEthernet 1/1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "13", "{#REM_SYSNAME}": "host-name-gam", "{#REM_SYS_CAP}": "bridge", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "Port 10G-1", "{#IFINDEX}": "1000013", "{#IFMAC}": "00:0e:d8:1a:85:bf", "{#IFNAME}": "10GigabitEthernet 1/1", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port 10G-2", "{#IFINDEX}": "1000014", "{#IFMAC}": "00:0e:d8:1a:85:c0", "{#IFNAME}": "10GigabitEthernet 1/2", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-1", "{#IFINDEX}": "1000001", "{#IFMAC}": "00:0e:d8:1a:85:b3", "{#IFNAME}": "G.hn 1/1", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-10", "{#IFINDEX}": "1000010", "{#IFMAC}": "00:0e:d8:1a:85:bc", "{#IFNAME}": "G.hn 1/10", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-11", "{#IFINDEX}": "1000011", "{#IFMAC}": "00:0e:d8:1a:85:bd", "{#IFNAME}": "G.hn 1/11", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-12", "{#IFINDEX}": "1000012", "{#IFMAC}": "00:0e:d8:1a:85:be", "{#IFNAME}": "G.hn 1/12", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-2", "{#IFINDEX}": "1000002", "{#IFMAC}": "00:0e:d8:1a:85:b4", "{#IFNAME}": "G.hn 1/2", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-3", "{#IFINDEX}": "1000003", "{#IFMAC}": "00:0e:d8:1a:85:b5", "{#IFNAME}": "G.hn 1/3", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-4", "{#IFINDEX}": "1000004", "{#IFMAC}": "00:0e:d8:1a:85:b6", "{#IFNAME}": "G.hn 1/4", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-5", "{#IFINDEX}": "1000005", "{#IFMAC}": "00:0e:d8:1a:85:b7", "{#IFNAME}": "G.hn 1/5", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-6", "{#IFINDEX}": "1000006", "{#IFMAC}": "00:0e:d8:1a:85:b8", "{#IFNAME}": "G.hn 1/6", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-7", "{#IFINDEX}": "1000007", "{#IFMAC}": "00:0e:d8:1a:85:b9", "{#IFNAME}": "G.hn 1/7", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-8", "{#IFINDEX}": "1000008", "{#IFMAC}": "00:0e:d8:1a:85:ba", "{#IFNAME}": "G.hn 1/8", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port G.hn-9", "{#IFINDEX}": "1000009", "{#IFMAC}": "00:0e:d8:1a:85:bb", "{#IFNAME}": "G.hn 1/9", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "Port MGMT", "{#IFINDEX}": "1000015", "{#IFMAC}": "00:0e:d8:1a:85:c1", "{#IFNAME}": "GigabitEthernet 1/1", "{#IFTYPE}": "6", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN    1", "{#IFINDEX}": "1", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN    2", "{#IFINDEX}": "2", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN    8", "{#IFINDEX}": "8", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN   88", "{#IFINDEX}": "88", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN  120", "{#IFINDEX}": "120", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN 4060", "{#IFINDEX}": "4060", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN 4093", "{#IFINDEX}": "4093", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"},
+{"{#IFDESCR}": "VLAN 4094", "{#IFINDEX}": "4094", "{#IFMAC}": "00:0e:d8:1a:85:b2", "{#IFTYPE}": "135", "{#LOC_CHASSIS_TYPE}": "macAddress", "{#LOC_CHASSIS}": "00-0E-D8-1A-85-B2"}
+]}
+}

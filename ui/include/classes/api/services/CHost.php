@@ -1364,6 +1364,10 @@ class CHost extends CHostGeneral {
 	public function delete(array $hostids): array {
 		$this->validateDelete($hostids, $db_hosts);
 
+		// only a host that the user deletes itself: the Devices that it represents get the decision `no_host` while represented_by is still set (D115, D118 item 2). A host that goes with
+		// a deleted host prototype, LLD rule, template or parent host comes to deleteForce() without it and writes none.
+		CTopologyPrototype::recordNoHost(array_keys($db_hosts), self::$userData);
+
 		self::deleteForce($db_hosts);
 
 		return ['hostids' => $hostids];

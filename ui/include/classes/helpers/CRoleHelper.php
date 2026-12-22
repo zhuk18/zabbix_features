@@ -25,6 +25,7 @@ class CRoleHelper {
 	public const UI_MONITORING_LATEST_DATA = 'ui.monitoring.latest_data';
 	public const UI_MONITORING_MAPS = 'ui.monitoring.maps';
 	public const UI_MONITORING_DISCOVERY = 'ui.monitoring.discovery';
+	public const UI_MONITORING_TOPOLOGY = 'ui.monitoring.topology';
 	public const UI_APM_TRACES = 'ui.apm.traces';
 	public const UI_APM_METRICS = 'ui.apm.metrics';
 	public const UI_APM_LOGS = 'ui.apm.logs';
@@ -83,6 +84,8 @@ class CRoleHelper {
 	public const ACTIONS_MANAGE_API_TOKENS = 'actions.manage_api_tokens';
 	public const ACTIONS_MANAGE_SCHEDULED_REPORTS = 'actions.manage_scheduled_reports';
 	public const ACTIONS_MANAGE_SLA = 'actions.manage_sla';
+	public const ACTIONS_MANAGE_TOPOLOGY = 'actions.manage_topology';
+	public const ACTIONS_RUN_TOPOLOGY_RECONCILIATION = 'actions.run_topology_reconciliation';
 	public const ACTIONS_INVOKE_EXECUTE_NOW = 'actions.invoke_execute_now';
 	public const ACTIONS_CHANGE_PROBLEM_RANKING = 'actions.change_problem_ranking';
 	public const ACTIONS_EDIT_OWN_MEDIA = 'actions.edit_own_media';
@@ -270,6 +273,7 @@ class CRoleHelper {
 			self::UI_MONITORING_HOSTS,
 			self::UI_MONITORING_LATEST_DATA,
 			self::UI_MONITORING_MAPS,
+			self::UI_MONITORING_TOPOLOGY,
 			self::UI_APM_TRACES,
 			self::UI_APM_METRICS,
 			self::UI_APM_LOGS,
@@ -347,6 +351,8 @@ class CRoleHelper {
 			$rules[] = self::ACTIONS_MANAGE_SCHEDULED_REPORTS;
 			$rules[] = self::ACTIONS_MANAGE_SLA;
 			$rules[] = self::ACTIONS_SELECT_SERVER_FOR_MONITORING;
+			$rules[] = self::ACTIONS_MANAGE_TOPOLOGY;
+			$rules[] = self::ACTIONS_RUN_TOPOLOGY_RECONCILIATION;
 		}
 
 		$rules = array_merge($rules, [self::ACTIONS_INVOKE_EXECUTE_NOW, self::ACTIONS_CHANGE_PROBLEM_RANKING,
@@ -424,7 +430,8 @@ class CRoleHelper {
 					self::UI_MONITORING_PROBLEMS => _('Problems'),
 					self::UI_MONITORING_HOSTS => _('Hosts'),
 					self::UI_MONITORING_LATEST_DATA => _('Latest data'),
-					self::UI_MONITORING_MAPS => _('Maps')
+					self::UI_MONITORING_MAPS => _('Maps'),
+					self::UI_MONITORING_TOPOLOGY => _('Topology')
 				];
 
 				if ($user_type === USER_TYPE_ZABBIX_ADMIN || $user_type === USER_TYPE_SUPER_ADMIN) {
@@ -619,7 +626,9 @@ class CRoleHelper {
 
 		if ($user_type === USER_TYPE_ZABBIX_ADMIN || $user_type === USER_TYPE_SUPER_ADMIN) {
 			$labels += [
-				self::ACTIONS_SELECT_SERVER_FOR_MONITORING => _('Select "Server" for monitoring and discovery')
+				self::ACTIONS_SELECT_SERVER_FOR_MONITORING => _('Select "Server" for monitoring and discovery'),
+				self::ACTIONS_MANAGE_TOPOLOGY => _('Manage topology'),
+				self::ACTIONS_RUN_TOPOLOGY_RECONCILIATION => _('Run topology reconciliation')
 			];
 		}
 

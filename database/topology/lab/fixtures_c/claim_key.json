@@ -1,0 +1,496 @@
+{
+ "name": "claim_key",
+ "from": "database/topology/discovery/test_claim_key.php (task 079; model 2.62 §7.1), ported in task 215 part 5",
+ "macros": {
+  "{$TOPOLOGY.LINK.FRESH.SECONDS}": "60"
+ },
+ "macros_note": "the test sets the freshness threshold to 60 s so that a snapshot of `now-3600` is old (the server default is a week); the runner sets the global macro for the fixture and puts it back",
+ "hosts": {
+  "R101": {
+   "ip": "10.215.9.1",
+   "rules": [
+    "ports",
+    "lldp"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "two_unresolved_refs",
+   "note": "model 2.62 §7.1; test_claim_key.php case 1: one rule, the same neighbor on two local ports that do not resolve: two observations (refs num:91, num:92), no Port, old_snapshot; a third run changes nothing",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r4",
+         "name": "",
+         "if_index": 4,
+         "row_json": {
+          "if_index": 4,
+          "name": "Gi0/4",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-3600",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "91"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "92"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 3,
+     "expect": {
+      "summary": {
+       "rows_duplicate_claim.count": 0
+      },
+      "observations_stable": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "same_reference_twice",
+   "note": "test_claim_key.php case 1, second half: two rows with one claim key (the same local_port_ref): a result for each row, the second one duplicate_claim, counted in rows_duplicate_claim",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r4",
+         "name": "",
+         "if_index": 4,
+         "row_json": {
+          "if_index": 4,
+          "name": "Gi0/4",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-3600",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "91",
+          "rem_sysname": "A"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "91",
+          "rem_sysname": "B"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "summary": {
+       "rows_duplicate_claim.count": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "two_refs_one_port",
+   "note": "test_claim_key.php case 2: two rows with different local_port_ref (ifindex:1, num:77) that resolve to one Port: two observations of that Port; a second run gives the same rows",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r4",
+         "name": "",
+         "if_index": 4,
+         "row_json": {
+          "if_index": 4,
+          "name": "Gi0/4",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "if_index": 1
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "77",
+          "loc_port_id": "Gi0/1",
+          "loc_port_id_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "observations_stable": true
+     }
+    }
+   ]
+  },
+  {
+   "name": "resolution_changes",
+   "note": "test_claim_key.php case 3: the reporter has no port Gi0/3: not resolved; then its PORTS snapshot has Gi0/3 (the same rows are updated, not replaced): the observation keeps its id and first_seen, the Port is set",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 9,
+          "name": "Gi0/9",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-3600",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "3",
+          "loc_port_id": "Gi0/3",
+          "loc_port_id_type": "interfaceName"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1
+    },
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r4",
+         "name": "",
+         "if_index": 4,
+         "row_json": {
+          "if_index": 4,
+          "name": "Gi0/4",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 1,
+     "expect": {
+      "observations_keep_ids_of_step": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "old_rows_with_and_without_port",
+   "note": "test_claim_key.php case 4: old snapshot rows, one with its Port and one without: the same ids, references and times after two more runs",
+   "steps": [
+    {
+     "load": {
+      "R101/ports": {
+       "clock": "now",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r4",
+         "name": "",
+         "if_index": 4,
+         "row_json": {
+          "if_index": 4,
+          "name": "Gi0/4",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-3600",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "if_index": 1
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "rem_chassis": "c0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "rem_port": "p1",
+          "rem_port_type": "interfaceName",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "91"
+         }
+        }
+       ]
+      }
+     },
+     "runs": 3,
+     "expect": {
+      "observations_stable": true
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -30,6 +30,14 @@ $form = (new CForm())
 	->addVar('show_final_result', $data['show_final_result'])
 	->addStyle('display: none;');
 
+foreach ($data['topology_sections'] as $i => $section) {
+	$form->addItem((new CVar('topology_sections['.$i.']', $section))->removeId());
+}
+
+foreach ($data['topology_macros'] as $i => $macro) {
+	$form->addItem((new CVar('topology_macros['.$i.']', $macro))->removeId());
+}
+
 if ($data['show_prev']) {
 	$form
 		->addVar('upd_last', '')
@@ -562,6 +570,16 @@ if ($data['show_final_result']) {
 		))
 			->addClass(CFormField::ZBX_STYLE_FORM_FIELD_FLUID)
 			->addClass('item-final-result')
+			->addStyle('display: none')
+	]);
+}
+
+if ($data['show_final_result'] && $data['topology_sections']) {
+	$form_grid->addItem([
+		(new CLabel(_('Topology contract')))->addClass('js-topology-check')->addStyle('display: none'),
+		(new CFormField())
+			->addClass(CFormField::ZBX_STYLE_FORM_FIELD_FLUID)
+			->addClass('js-topology-check')
 			->addStyle('display: none')
 	]);
 }

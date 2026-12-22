@@ -1106,12 +1106,18 @@ static void	lld_lifetime_init(zbx_lld_lifetime_t *lifetime, const char *key, zbx
  *                                                                            *
  * Parameters: item        - [IN] discovery rule                              *
  *             lld_entries - [IN] discovery entries (rows)                    *
+ *             source      - [IN] the parsed LLD value (its "topology" key is  *
+ *                               the result of the native topology step)      *
+ *             ts          - [IN] timestamp of the discovery value (the time  *
+ *                               it was collected: for a trapper rule the     *
+ *                               one sent with zabbix_sender -T)              *
  *             error       - [OUT] Error or informational message. Will be    *
  *                               set to empty string on successful discovery  *
  *                               without additional information.              *
  *                                                                            *
  ******************************************************************************/
-int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries, char **error)
+int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *lld_entries, const zbx_jsonobj_t *source,
+		const zbx_timespec_t *ts, char **error)
 {
 	zbx_db_result_t			result;
 	zbx_db_row_t			row;
@@ -1126,6 +1132,8 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
 	zbx_vector_lld_macro_t		exported_macros;
+	int				has_proto = 0;
+	zbx_lld_topo_proto_t		topo_proto;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
 
@@ -1163,6 +1171,10 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		goto out;
 	}
 
+	/* task 214: the topology of a rule is its topology prototype */
+	if (SUCCEED == lld_topology_proto_load(item->itemid, &topo_proto))
+		has_proto = 1;
+
 	if (SUCCEED != lld_filter_load(&filter, item, error))
 	{
 		ret = FAIL;
@@ -1185,6 +1197,28 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	*error = zbx_strdup(*error, "");
 
 	now = time(NULL);
+
+	/* rows are stored only after successful processing; problems are reported, the rule stays supported */
+	if (0 != has_proto && 0 == topo_proto.discover)
+	{
+		char			*topology_info = NULL;
+		zbx_lld_topo_result_t	topo_result;
+
+		/* LLD spec 2.25 section 3.3 (D56): the result of the step from the "topology" key, the rows before the LLD filter */
+		lld_topology_result_get(source, &topo_result);
+		topo_result.rows_received = lld_entries->values_num;
+
+		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
+		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
+		lld_topology_snapshot_update(item->itemid, hostid, &lld_rows, &topo_result,
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &topo_proto, &lifetime);
+
+		if (NULL != topology_info)
+		{
+			*error = zbx_strdcat(*error, topology_info);
+			zbx_free(topology_info);
+		}
+	}
 
 	if (SUCCEED != lld_update_items(hostid, item->itemid, &lld_rows, error, &lifetime, &enabled_lifetime, now,
 			ZBX_FLAG_DISCOVERY_NORMAL, NULL, NULL, cfg.auditlog_enabled, cfg.auditlog_mode))
@@ -1219,6 +1253,9 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	if (NULL != info)
 		*error = zbx_strdcat(*error, info);
 out:
+	if (0 != has_proto)
+		lld_topology_proto_clear(&topo_proto);
+
 	zbx_config_clean(&cfg);
 	zbx_free(info);
 	zbx_free(discovery_key);

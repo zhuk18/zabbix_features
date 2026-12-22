@@ -534,6 +534,27 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 			$http_tests->addClass(ZBX_STYLE_SELECTED);
 		}
 		$content_menu->addItem($http_tests);
+
+		// topology observations (task 213): the objects that the topology rules of the host create. The count comes from the API, with its rights of the host (task 214 part 7);
+		// a user for whom the API gives nothing (no right to read the host) gets no tab
+		if (!$is_template) {
+			$observations_num = API::TopologyObservationRow()->get(['hostids' => [$db_host['hostid']], 'countOutput' => true]);
+
+			if ($observations_num !== false) {
+				$observations = new CSpan([
+					new CLink(_('Topology observations'),
+						(new CUrl('zabbix.php'))
+							->setArgument('action', 'topologyobservation.list')
+							->setArgument('hostid', $db_host['hostid'])
+					),
+					CViewHelper::showNum((int) $observations_num)
+				]);
+				if ($current_element === 'topology_observations') {
+					$observations->addClass(ZBX_STYLE_SELECTED);
+				}
+				$content_menu->addItem($observations);
+			}
+		}
 	}
 	else {
 		$discovery_rule = (new CSpan())->addItem(
@@ -670,6 +691,26 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 		}
 
 		$content_menu->addItem($item_prototypes);
+
+		// topology prototypes: of a discovery rule and of a discovery rule prototype
+		$topology_prototypes = new CSpan([
+			new CLink(_('Topology prototypes'),
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'topologyprototype.list')
+					->setArgument('parent_discoveryid', $db_discovery_rule['itemid'])
+					->setArgument('context', $context)
+			),
+			CViewHelper::showNum(API::TopologyPrototype()->get([
+				'countOutput' => true,
+				'discoveryids' => [$db_discovery_rule['itemid']]
+			]))
+		]);
+
+		if ($current_element === 'topology_prototypes') {
+			$topology_prototypes->addClass(ZBX_STYLE_SELECTED);
+		}
+
+		$content_menu->addItem($topology_prototypes);
 	}
 
 	$list->addItem($content_menu);

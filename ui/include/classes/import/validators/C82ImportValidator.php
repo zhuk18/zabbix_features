@@ -68,7 +68,8 @@ class C82ImportValidator extends CImportValidatorGeneral {
 		CXmlConstantValue::XML_TO_JSON => CXmlConstantName::XML_TO_JSON,
 		CXmlConstantValue::SNMP_WALK_VALUE => CXmlConstantName::SNMP_WALK_VALUE,
 		CXmlConstantValue::SNMP_WALK_TO_JSON => CXmlConstantName::SNMP_WALK_TO_JSON,
-		CXmlConstantValue::SNMP_GET_VALUE => CXmlConstantName::SNMP_GET_VALUE
+		CXmlConstantValue::SNMP_GET_VALUE => CXmlConstantName::SNMP_GET_VALUE,
+		CXmlConstantValue::SNMP_WALK_TO_TOPOLOGY => CXmlConstantName::SNMP_WALK_TO_TOPOLOGY
 	];
 
 	private $PREPROCESSING_STEP_TYPE_PARAMS = [
@@ -94,7 +95,8 @@ class C82ImportValidator extends CImportValidatorGeneral {
 		CXmlConstantValue::CHECK_NOT_SUPPORTED => CXmlConstantName::CHECK_NOT_SUPPORTED,
 		CXmlConstantValue::SNMP_WALK_VALUE => CXmlConstantName::SNMP_WALK_VALUE,
 		CXmlConstantValue::SNMP_WALK_TO_JSON => CXmlConstantName::SNMP_WALK_TO_JSON,
-		CXmlConstantValue::SNMP_GET_VALUE => CXmlConstantName::SNMP_GET_VALUE
+		CXmlConstantValue::SNMP_GET_VALUE => CXmlConstantName::SNMP_GET_VALUE,
+		CXmlConstantValue::SNMP_WALK_TO_TOPOLOGY => CXmlConstantName::SNMP_WALK_TO_TOPOLOGY
 	];
 
 	private $PREPROCESSING_STEP_TYPE_ERROR_HANDLING_SUBSET = [
@@ -1073,6 +1075,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 															]],
 															['else' => true, 'type' => XML_IGNORE_TAG]
 							]],
+							'topology_type' =>			['type' => XML_STRING, 'default' => (string) ZBX_TOPOLOGY_SECTION_NONE, 'in' => CTopologySection::getImportAcceptedStrings(), 'export_in' => CTopologySection::getExportAllStrings()],
 							'description' =>			['type' => XML_STRING, 'default' => ''],
 							'interface_ref' =>			['type' => XML_MULTIPLE, 'rules' => [
 															['if' => ['tag' => 'type', 'in' => $this->ITEM_TYPE_INTERFACE], 'type' => XML_STRING],
@@ -1422,6 +1425,39 @@ class C82ImportValidator extends CImportValidatorGeneral {
 										]]
 									]],
 									'discover' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::GRAPH_DISCOVER, 'in' => [CXmlConstantValue::GRAPH_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::GRAPH_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]]
+								]]
+							]],
+							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
+								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
+									// `sections`, or the older form of one section: `kind` with its source, templates and fields (task 223)
+									'kind' =>					['type' => XML_STRING, 'in' => CTopologyRulePrototype::getKindImportStrings(), 'export_in' => CTopologyRulePrototype::getKindExportStrings()],
+									'sections' =>				['type' => XML_INDEXED_ARRAY, 'prefix' => 'section', 'rules' => [
+										'section' =>				['type' => XML_ARRAY, 'rules' => [
+											'section' =>				['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getSectionImportStrings(), 'export_in' => CTopologyRulePrototype::getSectionExportStrings()],
+											'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
+											'source_macro' =>			['type' => XML_STRING, 'default' => ''],
+											'name_template' =>			['type' => XML_STRING, 'default' => ''],
+											'key_template' =>			['type' => XML_STRING, 'default' => ''],
+											'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
+												'field' =>					['type' => XML_ARRAY, 'rules' => [
+													'name' =>					['type' => XML_STRING | XML_REQUIRED],
+													'value' =>					['type' => XML_STRING, 'default' => '']
+												]]
+											]]
+										]]
+									]],
+									'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
+									'source_macro' =>			['type' => XML_STRING, 'default' => ''],
+									'name_template' =>			['type' => XML_STRING, 'default' => ''],
+									'key_template' =>			['type' => XML_STRING, 'default' => ''],
+									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'description' =>			['type' => XML_STRING, 'default' => ''],
+									'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
+										'field' =>					['type' => XML_ARRAY, 'rules' => [
+											'name' =>					['type' => XML_STRING | XML_REQUIRED],
+											'value' =>					['type' => XML_STRING, 'default' => '']
+										]]
+									]]
 								]]
 							]],
 							'host_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'host_prototype', 'rules' => [
@@ -2358,6 +2394,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 															]],
 															['else' => true, 'type' => XML_IGNORE_TAG]
 							]],
+							'topology_type' =>			['type' => XML_STRING, 'default' => (string) ZBX_TOPOLOGY_SECTION_NONE, 'in' => CTopologySection::getImportAcceptedStrings(), 'export_in' => CTopologySection::getExportAllStrings()],
 							'description' =>			['type' => XML_STRING, 'default' => ''],
 							'item_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'item_prototype', 'rules' => [
 								'item_prototype' =>			['type' => XML_ARRAY, 'rules' => [
@@ -2703,6 +2740,40 @@ class C82ImportValidator extends CImportValidatorGeneral {
 										]]
 									]],
 									'discover' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::GRAPH_DISCOVER, 'in' => [CXmlConstantValue::GRAPH_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::GRAPH_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]]
+								]]
+							]],
+							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
+								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
+									'uuid' =>					['type' => XML_STRING, 'flags' => CImportDataNormalizer::LOWERCASE],
+									// `sections`, or the older form of one section: `kind` with its source, templates and fields (task 223)
+									'kind' =>					['type' => XML_STRING, 'in' => CTopologyRulePrototype::getKindImportStrings(), 'export_in' => CTopologyRulePrototype::getKindExportStrings()],
+									'sections' =>				['type' => XML_INDEXED_ARRAY, 'prefix' => 'section', 'rules' => [
+										'section' =>				['type' => XML_ARRAY, 'rules' => [
+											'section' =>				['type' => XML_STRING | XML_REQUIRED, 'in' => CTopologyRulePrototype::getSectionImportStrings(), 'export_in' => CTopologyRulePrototype::getSectionExportStrings()],
+											'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
+											'source_macro' =>			['type' => XML_STRING, 'default' => ''],
+											'name_template' =>			['type' => XML_STRING, 'default' => ''],
+											'key_template' =>			['type' => XML_STRING, 'default' => ''],
+											'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
+												'field' =>					['type' => XML_ARRAY, 'rules' => [
+													'name' =>					['type' => XML_STRING | XML_REQUIRED],
+													'value' =>					['type' => XML_STRING, 'default' => '']
+												]]
+											]]
+										]]
+									]],
+									'source' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::SOURCE_MACRO, 'in' => CTopologyRulePrototype::getSourceExportStrings()],
+									'source_macro' =>			['type' => XML_STRING, 'default' => ''],
+									'name_template' =>			['type' => XML_STRING, 'default' => ''],
+									'key_template' =>			['type' => XML_STRING, 'default' => ''],
+									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'description' =>			['type' => XML_STRING, 'default' => ''],
+									'fields' =>					['type' => XML_INDEXED_ARRAY, 'prefix' => 'field', 'rules' => [
+										'field' =>					['type' => XML_ARRAY, 'rules' => [
+											'name' =>					['type' => XML_STRING | XML_REQUIRED],
+											'value' =>					['type' => XML_STRING, 'default' => '']
+										]]
+									]]
 								]]
 							]],
 							'host_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'host_prototype', 'rules' => [

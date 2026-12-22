@@ -1,0 +1,46 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "LAN-Arpi", "{#IFDESCR}": "gigabitEthernet 1/0/6", "{#IFINDEX}": "49158", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "LAN-Bane", "{#IFDESCR}": "gigabitEthernet 1/0/10", "{#IFINDEX}": "49162", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "LAN-Dusan", "{#IFDESCR}": "gigabitEthernet 1/0/7", "{#IFINDEX}": "49159", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "LAN-Dusica", "{#IFDESCR}": "gigabitEthernet 1/0/8", "{#IFINDEX}": "49160", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "LAN-Eva", "{#IFDESCR}": "gigabitEthernet 1/0/9", "{#IFINDEX}": "49161", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "LAN-Miroslav", "{#IFDESCR}": "gigabitEthernet 1/0/5", "{#IFINDEX}": "49157", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Lan-Blank", "{#IFDESCR}": "gigabitEthernet 1/0/11", "{#IFINDEX}": "49163", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/11", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Lan-Blank", "{#IFDESCR}": "gigabitEthernet 1/0/12", "{#IFINDEX}": "49164", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/12", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Lan-Blank", "{#IFDESCR}": "gigabitEthernet 1/0/13", "{#IFINDEX}": "49165", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/13", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Lan-Blank", "{#IFDESCR}": "gigabitEthernet 1/0/14", "{#IFINDEX}": "49166", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/14", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "MGMN", "{#IFDESCR}": "Vlan-interface254", "{#IFINDEX}": "254", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "Vlan-interface254", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "PRN-DIS", "{#IFDESCR}": "gigabitEthernet 1/0/3", "{#IFINDEX}": "49155", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "PRN-DIS", "{#IFDESCR}": "gigabitEthernet 1/0/4", "{#IFINDEX}": "49156", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "PRN-K34", "{#IFDESCR}": "gigabitEthernet 1/0/2", "{#IFINDEX}": "49154", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "PRN-K35", "{#IFDESCR}": "gigabitEthernet 1/0/1", "{#IFINDEX}": "49153", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "SysVlan", "{#IFDESCR}": "Vlan-interface1", "{#IFINDEX}": "1", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "Vlan-interface1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "TRUNK", "{#IFDESCR}": "gigabitEthernet 1/0/25", "{#IFINDEX}": "49177", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/25", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "TRUNK", "{#IFDESCR}": "gigabitEthernet 1/0/26", "{#IFINDEX}": "49178", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/26", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "TRUNK", "{#IFDESCR}": "gigabitEthernet 1/0/27", "{#IFINDEX}": "49179", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/27", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk-AP10", "{#IFDESCR}": "gigabitEthernet 1/0/20", "{#IFINDEX}": "49172", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/20", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk-AP11", "{#IFDESCR}": "gigabitEthernet 1/0/21", "{#IFINDEX}": "49173", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/21", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk-AP33", "{#IFDESCR}": "gigabitEthernet 1/0/22", "{#IFINDEX}": "49174", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/22", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk-AP35", "{#IFDESCR}": "gigabitEthernet 1/0/24", "{#IFINDEX}": "49176", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/24", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk-AP49", "{#IFDESCR}": "gigabitEthernet 1/0/23", "{#IFINDEX}": "49175", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/23", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Trunk-UP", "{#IFDESCR}": "gigabitEthernet 1/0/28", "{#IFINDEX}": "49180", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/28", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "blank", "{#IFDESCR}": "gigabitEthernet 1/0/15", "{#IFINDEX}": "49167", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/15", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "blank", "{#IFDESCR}": "gigabitEthernet 1/0/16", "{#IFINDEX}": "49168", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "blank", "{#IFDESCR}": "gigabitEthernet 1/0/17", "{#IFINDEX}": "49169", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/17", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "blank", "{#IFDESCR}": "gigabitEthernet 1/0/18", "{#IFINDEX}": "49170", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/18", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "blank", "{#IFDESCR}": "gigabitEthernet 1/0/19", "{#IFINDEX}": "49171", "{#IFMAC}": "74:da:88:68:2a:d7", "{#IFNAME}": "gigabitEthernet 1/0/19", "{#IFTYPE}": "6"}
+]}
+}

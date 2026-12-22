@@ -960,6 +960,7 @@ class CConfigurationExport {
 			$item['graphPrototypes'] = [];
 			$item['triggerPrototypes'] = [];
 			$item['hostPrototypes'] = [];
+			$item['topologyPrototypes'] = [];
 
 			// Unset unnecessary condition fields.
 			foreach ($item['filter']['conditions'] as &$condition) {
@@ -1212,6 +1213,21 @@ class CConfigurationExport {
 			$parent_lld = $host_prototype['discoveryRule'] ?: $host_prototype['discoveryRulePrototype'];
 
 			$items[$parent_lld['itemid']]['hostPrototypes'][] = $host_prototype;
+		}
+
+		// gather topology prototypes of the rules or rule prototypes
+		$options = [
+			'discoveryids' => array_keys($items),
+			'output' => ['itemid', 'uuid', 'discover', 'description'],
+			'selectSections' => API_OUTPUT_EXTEND
+		];
+
+		if (!$this->unlink_templates_data) {
+			$options += ['inherited' => false];
+		}
+
+		foreach (API::TopologyPrototype()->get($options) as $topology_prototype) {
+			$items[$topology_prototype['itemid']]['topologyPrototypes'][] = $topology_prototype;
 		}
 
 		$this->gatherDiscoveryRulePrototypes($items, $is_lld_rule_prototype);

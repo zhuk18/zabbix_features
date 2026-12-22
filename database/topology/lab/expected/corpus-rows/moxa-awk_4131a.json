@@ -1,0 +1,19 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "5", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:6b:d9:7d:0d:c0", "{#REM_MAN_ADDRS}": "lldp:1.4.2.0.0.10", "{#REM_PORT_DESC}": "GigabitEthernet1/1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "port-001", "{#REM_SYSNAME}": "NAR90L", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "ath00", "{#IFINDEX}": "7", "{#IFMAC}": "00:90:e8:a8:12:96", "{#IFNAME}": "ath00", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "ath01", "{#IFINDEX}": "8", "{#IFMAC}": "06:90:e8:a8:12:96", "{#IFNAME}": "ath01", "{#IFTYPE}": "71"},
+{"{#IFDESCR}": "eth0", "{#IFINDEX}": "5", "{#IFMAC}": "00:90:e8:a8:12:96", "{#IFNAME}": "eth0", "{#IFTYPE}": "6"}
+]}
+}

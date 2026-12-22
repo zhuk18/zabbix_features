@@ -149,6 +149,10 @@ class CLldRulePrototypeHelper extends CItemGeneralHelper {
 			}
 		}
 
+		if (!CLldRuleHelper::copyTopologyPrototypes(array_keys($src_items), $dst_itemids, $dst_hosts)) {
+			return false;
+		}
+
 		$src_options = ['discoveryids' => array_keys($src_items)];
 		$dst_options = reset($dst_hosts)['status'] == HOST_STATUS_TEMPLATE
 			? ['templateids' => array_keys($dst_hosts)]

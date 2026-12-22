@@ -1,0 +1,83 @@
+id: S3
+title: Neighbor without a known far port
+base: lab.yaml
+patch:
+  devices:
+    Switch1:
+      add_ports:
+        - {ifindex: 6, name: Gi0/6}
+        - {ifindex: 7, name: Gi0/7}
+        - {ifindex: 8, name: Gi0/8}
+    AP1:                                   # monitored in this scenario: it reports Switch1 and Switch2 itself
+      ip: 192.0.2.107
+      port_mac_prefix: "02:00:00:07"
+      add_ports:
+        - {ifindex: 2, name: eth0}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    AP2:                                   # never monitored; advertises its chassis MAC as the port id on both ports
+      chassis: {subtype: mac, value: "00:11:22:33:44:0c"}
+      lldp_local_port_subtype: macAddress
+      ports:
+        - {ifindex: 1, name: eth0, mac: "00:11:22:33:44:0c"}
+        - {ifindex: 2, name: eth1, mac: "00:11:22:33:44:0c"}
+      zabbix: {monitored: false}
+  cables:
+    add: [[Switch1:Gi0/6, AP1:eth0]]
+steps:
+  - id: 0
+    note: Switch1:Gi0/6 - AP1:eth0, both monitored
+    assert:
+      - link: [Switch1:Gi0/6, AP1:eth0]
+        type: physical_link
+        state: active
+  - id: 1
+    note: AP1 unreachable; Switch1 still sees AP1 on Gi0/6
+    faults: {AP1: unreachable}
+    # topology-1-model.md "Reporters and usable snapshots": an unsupported rule keeps its last good snapshot
+    assert:
+      - snapshot_unchanged: {host: AP1, since_step: 0}
+      - link: [Switch1:Gi0/6, AP1:eth0]
+        type: physical_link
+        state: active
+  - id: 2
+    note: AP2 (not monitored) on Switch1:Gi0/7
+    cables:
+      add: [[Switch1:Gi0/7, AP2:eth0]]
+    # topology-1-model.md "Port-level or device-level": AP2 is not a reporter and only one local port names it, so nothing makes the link
+    # device-level; the port is created from the advertisement and the link is port-level ("non-reporter far end")
+    assert:
+      - link: [Switch1:Gi0/7, AP2]
+        type: physical_link
+        state: active
+  - id: 3
+    note: AP2 also on Switch1:Gi0/8; the same MAC is advertised as the port id on both ports
+    cables:
+      add: [[Switch1:Gi0/8, AP2:eth1]]
+    # topology-1-model.md "Lost precision" and the interaction rule of topology-1-model.md "Port-level or device-level": Gi0/7 already has a port-level link to AP2, so it keeps
+    # it (lost precision: precision_lower, last_seen_port not advanced); Gi0/8 has none, so port_shared_id gives it a device_link
+    assert:
+      - edge_id_same_as: {step: 2, link: [Switch1:Gi0/7, AP2]}
+      - link: [Switch1:Gi0/7, AP2]
+        type: physical_link
+        state: active
+      - observation: {reporter: Switch1, port: Gi0/7, remote: AP2}
+        outcome: applied
+        precision_lower: true
+      - link_attr: {link: [Switch1:Gi0/7, AP2], attr: last_seen_port, vs_step: 2, is: eq}
+      - link: [Switch1:Gi0/8, AP2]
+        type: device_link
+        far_port_reason: port_shared_id
+        state: active
+  - id: 4
+    note: shared id removed (AP2 no longer on Switch1:Gi0/8)
+    cables:
+      remove: [[Switch1:Gi0/8, AP2:eth1]]
+    assert:
+      - edge_id_same_as: {step: 2, link: [Switch1:Gi0/7, AP2]}
+      - link: [Switch1:Gi0/7, AP2]
+        type: physical_link
+        state: active
+      - observation: {reporter: Switch1, port: Gi0/7, remote: AP2}
+        outcome: applied
+        precision_lower: false
+      - link_attr: {link: [Switch1:Gi0/7, AP2], attr: last_seen_port, vs_step: 3, is: gt}

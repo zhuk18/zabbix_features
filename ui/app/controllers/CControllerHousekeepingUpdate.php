@@ -49,6 +49,11 @@ class CControllerHousekeepingUpdate extends CController {
 				'when' => ['hk_services_mode', 'in' => [1]],
 				'use' => [CTimeUnitValidator::class, ['min' => SEC_PER_DAY, 'max' => 25 * SEC_PER_YEAR]]
 			],
+			'hk_topology_mode' => ['boolean', 'required'],
+			'hk_topology' => ['setting hk_topology', 'required', 'not_empty',
+				'when' => ['hk_topology_mode', 'in' => [1]],
+				'use' => [CTimeUnitValidator::class, ['min' => SEC_PER_DAY, 'max' => 25 * SEC_PER_YEAR]]
+			],
 			'hk_sessions_mode' => ['boolean', 'required'],
 			'hk_sessions' => ['setting hk_sessions', 'required', 'not_empty',
 				'when' => ['hk_sessions_mode', 'in' => [1]],

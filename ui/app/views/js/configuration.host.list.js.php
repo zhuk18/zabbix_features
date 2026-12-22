@@ -39,11 +39,22 @@
 			this.#applied_filter_groupids = applied_filter_groupids;
 			this.#csrf_token = csrf_token;
 
+			this.#showDeletionWarning();
 			this.#initFilter();
 			this.#initEvents();
 			this.#initPopupListeners();
 			this.#initDataTable({filter, page, default_sort_field, default_sort_order, sort_field, sort_order,
 				storage_idx, user_configs});
+		}
+
+		// D142 item 3: the warning of a host deletion that the topology could not record (D140 item 3) is a warning box of its own, kept over the reload of the page
+		#showDeletionWarning() {
+			const warning = sessionStorage.getItem('topology-host-delete-warning');
+
+			if (warning !== null) {
+				sessionStorage.removeItem('topology-host-delete-warning');
+				addMessage(makeMessageBox('warning', [], JSON.parse(warning).title));
+			}
 		}
 
 		enable(target, parameters, callback) {
@@ -105,6 +116,10 @@
 			}
 			else if ('success' in result) {
 				postMessageOk(result.success.title);
+
+				if ('warning' in result) {
+					sessionStorage.setItem('topology-host-delete-warning', JSON.stringify(result.warning));
+				}
 
 				if ('messages' in result.success) {
 					postMessageDetails('success', result.success.messages);

@@ -1,0 +1,1804 @@
+{
+ "file": "SW16-09-ACC-2530-48G Access.walk",
+ "device": "SW16-09-ACC-2530-48G Access",
+ "snmp_ip": "192.168.17.6",
+ "exported": "2026-10-14 15:31:48 +0300",
+ "sysDescr": "HP J9775A 2530-48G Switch, revision YA.16.11.0013, ROM YA.15.20 (/ws/swbuildm/rel_beluru_qaoff/code/build/lakes(swbuildm_rel_beluru_qaoff_rel_beluru)) (Formerly ProCurve)",
+ "sysObjectID": ".1.3.6.1.4.1.11.2.3.7.11.139",
+ "sysName": "SW16-09-ACC-2530-48G",
+ "loc_chassis": {
+  "{#LOC_CHASSIS_TYPE}": "macAddress",
+  "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+ },
+ "ports": [
+  {
+   "{#IFINDEX}": "1",
+   "{#IFNAME}": "1",
+   "{#IFDESCR}": "1",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:3f",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "2",
+   "{#IFNAME}": "2",
+   "{#IFDESCR}": "2",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:3e",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "3",
+   "{#IFNAME}": "3",
+   "{#IFDESCR}": "3",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:3d",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4",
+   "{#IFNAME}": "4",
+   "{#IFDESCR}": "4",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:3c",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "5",
+   "{#IFNAME}": "5",
+   "{#IFDESCR}": "5",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:3b",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "6",
+   "{#IFNAME}": "6",
+   "{#IFDESCR}": "6",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:3a",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "7",
+   "{#IFNAME}": "7",
+   "{#IFDESCR}": "7",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:39",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "8",
+   "{#IFNAME}": "8",
+   "{#IFDESCR}": "8",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:38",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "9",
+   "{#IFNAME}": "9",
+   "{#IFDESCR}": "9",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:37",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "10",
+   "{#IFNAME}": "10",
+   "{#IFDESCR}": "10",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:36",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "11",
+   "{#IFNAME}": "11",
+   "{#IFDESCR}": "11",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:35",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "12",
+   "{#IFNAME}": "12",
+   "{#IFDESCR}": "12",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:34",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "13",
+   "{#IFNAME}": "13",
+   "{#IFDESCR}": "13",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:33",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "14",
+   "{#IFNAME}": "14",
+   "{#IFDESCR}": "14",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:32",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "15",
+   "{#IFNAME}": "15",
+   "{#IFDESCR}": "15",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:31",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "16",
+   "{#IFNAME}": "16",
+   "{#IFDESCR}": "16",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:30",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "17",
+   "{#IFNAME}": "17",
+   "{#IFDESCR}": "17",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:2f",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "18",
+   "{#IFNAME}": "18",
+   "{#IFDESCR}": "18",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:2e",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "19",
+   "{#IFNAME}": "19",
+   "{#IFDESCR}": "19",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:2d",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "20",
+   "{#IFNAME}": "20",
+   "{#IFDESCR}": "20",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:2c",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "21",
+   "{#IFNAME}": "21",
+   "{#IFDESCR}": "21",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:2b",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "22",
+   "{#IFNAME}": "22",
+   "{#IFDESCR}": "22",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:2a",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "23",
+   "{#IFNAME}": "23",
+   "{#IFDESCR}": "23",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:29",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "24",
+   "{#IFNAME}": "24",
+   "{#IFDESCR}": "24",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:28",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "25",
+   "{#IFNAME}": "25",
+   "{#IFDESCR}": "25",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:27",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "26",
+   "{#IFNAME}": "26",
+   "{#IFDESCR}": "26",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:26",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "27",
+   "{#IFNAME}": "27",
+   "{#IFDESCR}": "27",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:25",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "28",
+   "{#IFNAME}": "28",
+   "{#IFDESCR}": "28",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:24",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "29",
+   "{#IFNAME}": "29",
+   "{#IFDESCR}": "29",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:23",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "30",
+   "{#IFNAME}": "30",
+   "{#IFDESCR}": "30",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:22",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "31",
+   "{#IFNAME}": "31",
+   "{#IFDESCR}": "31",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:21",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "32",
+   "{#IFNAME}": "32",
+   "{#IFDESCR}": "32",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:20",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "33",
+   "{#IFNAME}": "33",
+   "{#IFDESCR}": "33",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:1f",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "34",
+   "{#IFNAME}": "34",
+   "{#IFDESCR}": "34",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:1e",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "35",
+   "{#IFNAME}": "35",
+   "{#IFDESCR}": "35",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:1d",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "36",
+   "{#IFNAME}": "36",
+   "{#IFDESCR}": "36",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:1c",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "37",
+   "{#IFNAME}": "37",
+   "{#IFDESCR}": "37",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:1b",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "38",
+   "{#IFNAME}": "38",
+   "{#IFDESCR}": "38",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:1a",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "39",
+   "{#IFNAME}": "39",
+   "{#IFDESCR}": "39",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:19",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "40",
+   "{#IFNAME}": "40",
+   "{#IFDESCR}": "40",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:18",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "41",
+   "{#IFNAME}": "41",
+   "{#IFDESCR}": "41",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:17",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "42",
+   "{#IFNAME}": "42",
+   "{#IFDESCR}": "42",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:16",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "43",
+   "{#IFNAME}": "43",
+   "{#IFDESCR}": "43",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:15",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "44",
+   "{#IFNAME}": "44",
+   "{#IFDESCR}": "44",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:14",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "45",
+   "{#IFNAME}": "45",
+   "{#IFDESCR}": "45",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:13",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "46",
+   "{#IFNAME}": "46",
+   "{#IFDESCR}": "46",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:12",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "47",
+   "{#IFNAME}": "47",
+   "{#IFDESCR}": "47",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:11",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#IFNAME}": "48",
+   "{#IFDESCR}": "48",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:10",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "1000",
+   "_ifalias": "Trunk from SW18-09-ACC-2530-48G",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "49",
+   "{#IFNAME}": "49",
+   "{#IFDESCR}": "49",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:0f",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "50",
+   "{#IFNAME}": "50",
+   "{#IFDESCR}": "50",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:0e",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "51",
+   "{#IFNAME}": "51",
+   "{#IFDESCR}": "51",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:0d",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "52",
+   "{#IFNAME}": "52",
+   "{#IFDESCR}": "52",
+   "{#IFTYPE}": "6",
+   "{#IFMAC}": "f4:03:43:e8:ba:0c",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "102",
+   "{#IFNAME}": "DEFAULT_VLAN",
+   "{#IFDESCR}": "DEFAULT_VLAN",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "DEFAULT_VLAN",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "109",
+   "{#IFNAME}": "VLAN8",
+   "{#IFDESCR}": "VLAN8",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN8-WIFI-CLIENTS",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "117",
+   "{#IFNAME}": "VLAN16",
+   "{#IFDESCR}": "VLAN16",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN16-WIFI-AP-MGMT",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "118",
+   "{#IFNAME}": "VLAN17",
+   "{#IFDESCR}": "VLAN17",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "SW-MGMT",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "221",
+   "{#IFNAME}": "VLAN120",
+   "{#IFDESCR}": "VLAN120",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN120-DEV-QA",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "224",
+   "{#IFNAME}": "VLAN123",
+   "{#IFDESCR}": "VLAN123",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN123-ADMINISTRATIVE",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "225",
+   "{#IFNAME}": "VLAN124",
+   "{#IFDESCR}": "VLAN124",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN124-SUPPORT",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "226",
+   "{#IFNAME}": "VLAN125",
+   "{#IFDESCR}": "VLAN125",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN125-ITSECOPS",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "227",
+   "{#IFNAME}": "VLAN126",
+   "{#IFDESCR}": "VLAN126",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN126-DEVOPS",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "228",
+   "{#IFNAME}": "VLAN127",
+   "{#IFDESCR}": "VLAN127",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN127-MARKETING",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "229",
+   "{#IFNAME}": "VLAN128",
+   "{#IFDESCR}": "VLAN128",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN128-INTEGRATION",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "233",
+   "{#IFNAME}": "VLAN132",
+   "{#IFDESCR}": "VLAN132",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN132-SANDBOX",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "1402",
+   "{#IFNAME}": "VLAN1301",
+   "{#IFDESCR}": "VLAN1301",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN1301-SERVERS",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "1412",
+   "{#IFNAME}": "VLAN1311",
+   "{#IFDESCR}": "VLAN1311",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN1311-PRINTERS",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "1413",
+   "{#IFNAME}": "VLAN1312",
+   "{#IFDESCR}": "VLAN1312",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN1312-TV-MISC",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "1414",
+   "{#IFNAME}": "VLAN1313",
+   "{#IFDESCR}": "VLAN1313",
+   "{#IFTYPE}": "53",
+   "{#IFMAC}": "f4:03:43:e8:ba:00",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "VLAN1313-NOC-TV",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4324",
+   "{#IFNAME}": "lo0",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "1",
+   "{#IFOPERSTATUS}": "1",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo0",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4325",
+   "{#IFNAME}": "lo1",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo1",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4326",
+   "{#IFNAME}": "lo2",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo2",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4327",
+   "{#IFNAME}": "lo3",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo3",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4328",
+   "{#IFNAME}": "lo4",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo4",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4329",
+   "{#IFNAME}": "lo5",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo5",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4330",
+   "{#IFNAME}": "lo6",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo6",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "4331",
+   "{#IFNAME}": "lo7",
+   "{#IFDESCR}": "Switch loopback interface",
+   "{#IFTYPE}": "24",
+   "{#IFADMINSTATUS}": "2",
+   "{#IFOPERSTATUS}": "2",
+   "{#IFSPEED}": "0",
+   "_ifalias": "lo7",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  }
+ ],
+ "neighbors_lldp": [
+  {
+   "{#LOC_PORT_NUM}": "3",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "3",
+   "{#LOC_PORT_DESC}": "3",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD3053MWT",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "7c:4d:8f:1d:f7:20",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "6",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "6",
+   "{#LOC_PORT_DESC}": "6",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD1479M2G",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "c8:5a:cf:a4:45:ab",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "7",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "7",
+   "{#LOC_PORT_DESC}": "7",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD2246HLV",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "84:69:93:74:cb:ec",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "13",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "13",
+   "{#LOC_PORT_DESC}": "13",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD2461LDQ",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "7c:57:58:70:f8:18",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "15",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "15",
+   "{#LOC_PORT_DESC}": "15",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD432G3QZ",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "24:6a:0e:26:f8:3d",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "19",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "19",
+   "{#LOC_PORT_DESC}": "19",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD2246HLQ",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "84:69:93:74:cb:e8",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "21",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "21",
+   "{#LOC_PORT_DESC}": "21",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD3053MWR",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "7c:4d:8f:1d:f7:1e",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "32",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "32",
+   "{#LOC_PORT_DESC}": "32",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD3053MWP",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "7c:4d:8f:1d:f7:1c",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "37",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "37",
+   "{#LOC_PORT_DESC}": "37",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-4RMLGG4",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "98:ee:cb:bc:5d:eb",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "40",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "40",
+   "{#LOC_PORT_DESC}": "40",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD3221K0Y",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "bc:0f:f3:7b:1c:53",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "44",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "44",
+   "{#LOC_PORT_DESC}": "44",
+   "{#REM_CHASSIS_TYPE}": "local",
+   "{#REM_CHASSIS}": "ZBX-5CD432G3QY",
+   "{#REM_PORT_TYPE}": "macAddress",
+   "{#REM_PORT}": "24:6a:0e:1a:64:7c",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  },
+  {
+   "{#LOC_PORT_NUM}": "48",
+   "{#LOC_PORT_ID_TYPE}": "local",
+   "{#LOC_PORT_ID}": "48",
+   "{#LOC_PORT_DESC}": "48",
+   "{#REM_CHASSIS_TYPE}": "macAddress",
+   "{#REM_CHASSIS}": "ec:eb:b8:b1:7a:40",
+   "{#REM_PORT_TYPE}": "local",
+   "{#REM_PORT}": "44",
+   "{#REM_PORT_DESC}": "44",
+   "{#REM_SYSNAME}": "SW18-09-ACC-2530-48G",
+   "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.17.8",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "lldp"
+  }
+ ],
+ "neighbors_cdp": [
+  {
+   "{#IFINDEX}": "3",
+   "{#REM_SYSNAME}": "ZBX-5CD3053MWT",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "3",
+   "{#REM_PORT}": "7c:4d:8f:1d:f7:20",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "6",
+   "{#REM_SYSNAME}": "ZBX-5CD1479M2G",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "6",
+   "{#REM_PORT}": "c8:5a:cf:a4:45:ab",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "7",
+   "{#REM_SYSNAME}": "ZBX-5CD2246HLV",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "7",
+   "{#REM_PORT}": "84:69:93:74:cb:ec",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "13",
+   "{#REM_SYSNAME}": "ZBX-5CD2461LDQ",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "13",
+   "{#REM_PORT}": "7c:57:58:70:f8:18",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "15",
+   "{#REM_SYSNAME}": "ZBX-5CD432G3QZ",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "15",
+   "{#REM_PORT}": "24:6a:0e:26:f8:3d",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "19",
+   "{#REM_SYSNAME}": "ZBX-5CD2246HLQ",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "19",
+   "{#REM_PORT}": "84:69:93:74:cb:e8",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "21",
+   "{#REM_SYSNAME}": "ZBX-5CD3053MWR",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "21",
+   "{#REM_PORT}": "7c:4d:8f:1d:f7:1e",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "32",
+   "{#REM_SYSNAME}": "ZBX-5CD3053MWP",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "32",
+   "{#REM_PORT}": "7c:4d:8f:1d:f7:1c",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "37",
+   "{#REM_SYSNAME}": "ZBX-4RMLGG4",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "37",
+   "{#REM_PORT}": "98:ee:cb:bc:5d:eb",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "40",
+   "{#REM_SYSNAME}": "ZBX-5CD3221K0Y",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "40",
+   "{#REM_PORT}": "bc:0f:f3:7b:1c:53",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "44",
+   "{#REM_SYSNAME}": "ZBX-5CD432G3QY",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "44",
+   "{#REM_PORT}": "24:6a:0e:1a:64:7c",
+   "{#REM_MAN_ADDRS}": "cdp:65535:",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#REM_SYSNAME}": "ec:eb:b8:b1:7a:40",
+   "{#REM_PORT_TYPE}": "interfaceName",
+   "{#IFNAME}": "48",
+   "{#REM_PORT}": "44",
+   "{#REM_MAN_ADDRS}": "cdp:1:c0:a8:11:08",
+   "{#LOC_CHASSIS_TYPE}": "macAddress",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00",
+   "{#SOURCE}": "cdp"
+  }
+ ],
+ "cdp_globalrun": "1",
+ "fdb": {
+  "source": "dot1q",
+  "status_counts": {
+   "4": 16,
+   "3": 92
+  },
+  "dropped_unmapped": 0
+ },
+ "learned_macs_full": [
+  {
+   "{#IFINDEX}": "3",
+   "{#MAC}": "7c:4d:8f:1d:f7:20",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "6",
+   "{#MAC}": "c8:5a:cf:a4:45:ab",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "7",
+   "{#MAC}": "84:69:93:74:cb:ec",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "11",
+   "{#MAC}": "44:67:52:2b:e4:a4",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "13",
+   "{#MAC}": "7c:57:58:70:f8:18",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "15",
+   "{#MAC}": "24:6a:0e:26:f8:3d",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "19",
+   "{#MAC}": "84:69:93:74:cb:e8",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "21",
+   "{#MAC}": "7c:4d:8f:1d:f7:1e",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "32",
+   "{#MAC}": "7c:4d:8f:1d:f7:1c",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "37",
+   "{#MAC}": "98:ee:cb:bc:5d:eb",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "40",
+   "{#MAC}": "bc:0f:f3:7b:1c:53",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "44",
+   "{#MAC}": "24:6a:0e:1a:64:7c",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "10",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "11",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "12",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "13",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "14",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "16",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "3",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "8",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "00:09:0f:09:38:06",
+   "{#VLAN}": "9",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "08:00:27:b6:32:ab",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "08:00:27:b7:85:ee",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "08:00:27:e7:af:a5",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "10:b6:76:94:6f:b3",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "10:b6:76:99:a1:f0",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "10:b6:76:99:a2:0e",
+   "{#VLAN}": "11",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "14:98:77:50:7d:c3",
+   "{#VLAN}": "12",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "24:6a:0e:d0:82:4e",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "24:6a:0e:d0:82:51",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "2c:59:e5:77:10:70",
+   "{#VLAN}": "14",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "30:13:8b:92:bc:f6",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "30:13:8b:92:bc:fb",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "34:99:71:d9:ad:5e",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "34:99:71:e4:43:2c",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "34:99:71:e6:2b:e5",
+   "{#VLAN}": "8",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "34:99:71:e6:34:b2",
+   "{#VLAN}": "10",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "38:7c:76:18:7c:0e",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "44:67:52:00:49:d9",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "44:67:52:00:70:24",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "44:67:52:00:70:35",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "44:67:52:00:c9:a8",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "44:67:52:1b:b4:f1",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "48:9e:bd:2d:64:0b",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "48:ea:62:9e:b4:5b",
+   "{#VLAN}": "11",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "4c:cf:7c:12:e4:26",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4b:ad:09",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4d:cf:de",
+   "{#VLAN}": "9",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4d:cf:e7",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4e:de:b6",
+   "{#VLAN}": "9",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4e:e3:5c",
+   "{#VLAN}": "9",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4e:e3:7c",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "60:6d:3c:4e:e3:7d",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "64:d1:54:69:9f:cf",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:4d:8f:1d:f7:21",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:4d:8f:1d:f7:22",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:57:58:70:f8:19",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:a6:2a:7f:72:82",
+   "{#VLAN}": "8",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:a8:ec:7f:28:c0",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:a8:ec:7f:b9:00",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "7c:a8:ec:7f:f9:80",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "84:2a:fd:ce:64:32",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "84:39:8f:37:3a:7d",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "84:69:93:74:cb:e6",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "90:09:d0:90:43:f9",
+   "{#VLAN}": "8",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "94:bd:be:96:47:c6",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "98:e7:f4:bb:7b:23",
+   "{#VLAN}": "12",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "98:ee:cb:bc:87:62",
+   "{#VLAN}": "8",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "9c:ae:d3:df:19:f8",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "a8:52:d4:4e:8f:c0",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "a8:52:d4:53:11:00",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "ac:f4:66:c8:54:01",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "b8:87:88:e4:43:9d",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "b8:87:88:e4:43:a5",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "bc:0f:f3:7b:1c:59",
+   "{#VLAN}": "6",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "be:c6:4d:66:25:df",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:10:95:2e",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:10:c3:82",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:19:e3:19",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:19:e3:2e",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:1c:0c:28",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:1c:36:b1",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:1c:4f:62",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "c4:63:fb:1c:4f:67",
+   "{#VLAN}": "15",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "ec:50:aa:5e:38:00",
+   "{#VLAN}": "4",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "f4:6b:8c:94:b3:66",
+   "{#VLAN}": "5",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  },
+  {
+   "{#IFINDEX}": "48",
+   "{#MAC}": "f8:e4:3b:0c:1b:a9",
+   "{#VLAN}": "7",
+   "{#LOC_CHASSIS}": "f4:03:43:e8:ba:00"
+  }
+ ],
+ "lag": [],
+ "lag_mib_present": false
+}

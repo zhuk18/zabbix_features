@@ -417,6 +417,7 @@ ui/tests/bootstrap.php
 ui/tests/composer.*
 ui/tests/vendor
 ui/tests/.phpunit.result.cache
+database/topology/discovery/reporters.json
 .cache
 tests/libs/zbxproxybuffer/zbx_pb_parse_mode
 tests/libs/zbxsysinfo/common/cpus_test
@@ -428,3 +429,18 @@ tests/libs/zbxvault/zbx_cyberark_dbcredid_compare
 tests/libs/zbxvault/zbx_hashicorp_dbcredid_compare
 tests/libs/zbxvault/zbx_vault_get_kvs
 tests/libs/zbxvault/zbx_vault_path_normalize
+
+# topology tests and tools: generated output
+__pycache__/
+*.pyc
+database/topology/discovery/scenario_catalog_results.json
+database/topology/discovery/step_golden/topo_step
+tests/zabbix_server/topology/topology_normalize_test
+
+# backup files of editors and of autotools (configure~, config.h.in~)
+*~
+
+# task 199 part 5: the file beside a binary that says the commit it was built from (database/topology/lab/setup/build_server.sh)
+/bin/*.commit
+/sbin/*.commit
+/src/*/*.commit

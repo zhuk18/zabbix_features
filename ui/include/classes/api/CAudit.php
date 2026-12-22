@@ -89,6 +89,12 @@ class CAudit {
 	public const RESOURCE_LLD_RULE_PROTOTYPE = 56;
 	public const RESOURCE_DEVICE = 57;
 	public const RESOURCE_CEP_RULE = 58;
+	public const RESOURCE_TOPOLOGY_DEVICE = 59;
+	public const RESOURCE_TOPOLOGY_PORT = 60;
+	public const RESOURCE_TOPOLOGY_LINK = 61;
+	public const RESOURCE_TOPOLOGY_RUN = 62;
+	public const RESOURCE_TOPOLOGY_PROTOTYPE = 63;
+	public const RESOURCE_TOPOLOGY_OBSERVATION = 64;
 
 	/**
 	 * Audit details actions.
@@ -120,6 +126,12 @@ class CAudit {
 		self::RESOURCE_CORRELATION => 'correlation',
 		self::RESOURCE_DASHBOARD => 'dashboard',
 		self::RESOURCE_DEVICE => 'device',
+		self::RESOURCE_TOPOLOGY_DEVICE => 'topo_nodes',
+		self::RESOURCE_TOPOLOGY_PORT => 'topo_nodes',
+		self::RESOURCE_TOPOLOGY_LINK => 'topo_edges',
+		self::RESOURCE_TOPOLOGY_RUN => 'topo_run',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototype',
+		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topo_lld_row',
 		self::RESOURCE_LLD_RULE => 'items',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'items',
 		self::RESOURCE_HOST => 'hosts',
@@ -157,7 +169,12 @@ class CAudit {
 	 * @var array
 	 */
 	private const ID_FIELD_NAMES = [
-		self::RESOURCE_TEMPLATE => 'templateid'
+		self::RESOURCE_TEMPLATE => 'templateid',
+		self::RESOURCE_TOPOLOGY_DEVICE => 'deviceid',
+		self::RESOURCE_TOPOLOGY_PORT => 'portid',
+		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototypeid',
+		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topo_lld_rowid'
 	];
 
 	/**
@@ -174,6 +191,12 @@ class CAudit {
 		self::RESOURCE_CORRELATION => 'name',
 		self::RESOURCE_DASHBOARD => 'name',
 		self::RESOURCE_DEVICE => 'name',
+		self::RESOURCE_TOPOLOGY_DEVICE => 'name',
+		self::RESOURCE_TOPOLOGY_PORT => 'name',
+		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
+		self::RESOURCE_TOPOLOGY_RUN => 'name',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'name',
+		self::RESOURCE_TOPOLOGY_OBSERVATION => 'name',
 		self::RESOURCE_LLD_RULE => 'name',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'name',
 		self::RESOURCE_HOST => 'host',
@@ -220,6 +243,12 @@ class CAudit {
 		self::RESOURCE_CORRELATION => 'correlation',
 		self::RESOURCE_DASHBOARD => 'dashboard',
 		self::RESOURCE_DEVICE => 'device',
+		self::RESOURCE_TOPOLOGY_DEVICE => 'topologydevice',
+		self::RESOURCE_TOPOLOGY_PORT => 'topologyport',
+		self::RESOURCE_TOPOLOGY_LINK => 'topologylink',
+		self::RESOURCE_TOPOLOGY_RUN => 'topologyrun',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topologyprototype',
+		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topologyobservationrow',
 		self::RESOURCE_LLD_RULE => 'discoveryrule',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'discoveryruleprototype',
 		self::RESOURCE_HOST => 'host',
@@ -528,6 +557,8 @@ class CAudit {
 		'templatedashboard.pages.widgets' => 'widget',
 		'templatedashboard.pages.widgets.fields' => 'widget_field',
 		'templategroup.templates' => 'hosts_groups',
+		'topologyprototype.sections' => 'topology_prototype_section',
+		'topologyprototype.sections.fields' => 'topology_prototype_field',
 		'user.medias' => 'media',
 		'user.usrgrps' => 'users_groups',
 		'userdirectory.provision_media' => 'userdirectory_media',
@@ -679,6 +710,8 @@ class CAudit {
 		'templatedashboard.pages.widgets' => 'widgetid',
 		'templatedashboard.pages.widgets.fields' => 'widget_fieldid',
 		'templategroup.templates' => 'hostgroupid',
+		'topologyprototype.sections' => 'topology_prototype_sectionid',
+		'topologyprototype.sections.fields' => 'topology_prototype_fieldid',
 		'user.medias' => 'mediaid',
 		'user.usrgrps' => 'id',
 		'userdirectory.provision_media' => 'userdirectory_mediaid',

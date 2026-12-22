@@ -1,0 +1,28 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "port-008", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:41:0e:e8:4b:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.11.4", "{#REM_PORT_DESC}": "GigabitEthernet1/0/16", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/16", "{#REM_SYSNAME}": "C3560", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "po1", "{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Aggregation, AG1", "{#IFINDEX}": "53", "{#IFMAC}": "d4:f5:27:66:5a:d9", "{#IFNAME}": "AG1", "{#IFTYPE}": "161"},
+{"{#IFALIAS}": "vlan10", "{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, L3 VLAN, VLAN10", "{#IFINDEX}": "61", "{#IFMAC}": "d4:f5:27:66:5a:d0", "{#IFNAME}": "vlan10", "{#IFTYPE}": "136"},
+{"{#IFALIAS}": "vlan99", "{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, L3 VLAN, VLAN99", "{#IFINDEX}": "63", "{#IFMAC}": "d4:f5:27:66:5a:d0", "{#IFNAME}": "vlan99", "{#IFTYPE}": "136"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, 3rd Party SFP opt. 1 GBit/s, -, HW: Version A0, FW: Version -, S-, Ethernet Port, R0/S0/X1 P7", "{#IFINDEX}": "7", "{#IFMAC}": "d4:f5:27:66:5a:d7", "{#IFNAME}": "P0.7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Ethernet Port, R0/S0/X1 P1", "{#IFINDEX}": "1", "{#IFMAC}": "d4:f5:27:66:5a:d1", "{#IFNAME}": "P0.1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Ethernet Port, R0/S0/X1 P2", "{#IFINDEX}": "2", "{#IFMAC}": "d4:f5:27:66:5a:d2", "{#IFNAME}": "P0.2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Ethernet Port, R0/S0/X1 P3", "{#IFINDEX}": "3", "{#IFMAC}": "d4:f5:27:66:5a:d3", "{#IFNAME}": "P0.3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Ethernet Port, R0/S0/X1 P4", "{#IFINDEX}": "4", "{#IFMAC}": "d4:f5:27:66:5a:d4", "{#IFNAME}": "P0.4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Ethernet Port, R0/S0/X1 P5", "{#IFINDEX}": "5", "{#IFMAC}": "d4:f5:27:66:5a:d5", "{#IFNAME}": "P0.5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Ethernet Port, R0/S0/X1 P6", "{#IFINDEX}": "6", "{#IFMAC}": "d4:f5:27:66:5a:d6", "{#IFNAME}": "P0.6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, loopback", "{#IFINDEX}": "105", "{#IFNAME}": "loopback0", "{#IFTYPE}": "24"},
+{"{#IFDESCR}": "Siemens, SIMATIC NET, SFP992-1LD, 6GK5 992-1AM00-8AA0, HW: Version 2, FW: Version -, S-, Ethernet Port, R0/S0/X1 P8", "{#IFINDEX}": "8", "{#IFMAC}": "d4:f5:27:66:5a:d8", "{#IFNAME}": "P0.8", "{#IFTYPE}": "6"}
+]}
+}

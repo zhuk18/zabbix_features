@@ -1,0 +1,18 @@
+{
+"cdp": {"rows": [
+{"{#IFINDEX}": "1", "{#IFNAME}": "GigabitEthernet0/0/1", "{#REM_MAN_ADDRS}": "cdp:1:0a:19:02:01", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet1/0/1", "{#REM_SYSNAME}": "switch", "{#SOURCE}": "cdp"}
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "Unit: 0 Slot: 0 Port: 1 Gigabit - Level 0x8010001", "{#IFINDEX}": "1", "{#IFMAC}": "70:f0:96:86:70:40", "{#IFNAME}": "GigabitEthernet0/0/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Virtual Interface", "{#IFINDEX}": "2", "{#IFMAC}": "70:f0:96:86:70:40", "{#IFNAME}": "Virtual Interface", "{#IFTYPE}": "6"}
+]}
+}

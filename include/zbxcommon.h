@@ -338,7 +338,8 @@ const char	*get_program_type_string(unsigned char program_type);
 #define ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER	51
 #define ZBX_PROCESS_TYPE_APM_MANAGER		52
 #define ZBX_PROCESS_TYPE_APM_WORKER		53
-#define ZBX_PROCESS_TYPE_COUNT			54	/* number of process types */
+#define ZBX_PROCESS_TYPE_TOPOLOGYMANAGER	54
+#define ZBX_PROCESS_TYPE_COUNT			55	/* number of process types */
 
 /* special processes that are not present worker list */
 #define ZBX_PROCESS_TYPE_MAIN			126
@@ -748,6 +749,7 @@ int	zbx_alarm_timed_out(void);
 #define ZBX_PREPROC_SNMP_WALK_VALUE		28
 #define ZBX_PREPROC_SNMP_WALK_TO_JSON		29
 #define ZBX_PREPROC_SNMP_GET_VALUE		30
+#define ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY	31
 
 /* custom on fail actions */
 #define ZBX_PREPROC_FAIL_DEFAULT	0

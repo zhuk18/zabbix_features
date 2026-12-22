@@ -1,0 +1,27 @@
+{
+"counts": {
+"devices": 2,
+"edges": 2,
+"observations": 1,
+"ports": 3
+},
+"devices": [
+"{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": null, \"mgmt_ip\": \"10.231.9.1\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}",
+"{\"attrs\": {\"chassis_id\": \"c0:00:00:00:00:03\", \"last_seen\": true, \"mac\": \"c0:00:00:00:00:03\", \"mgmt_ip\": null, \"sysname\": \"\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:c0:00:00:00:00:03\", 0]], \"matched\": null, \"rb\": null, \"sig\": \"D[chassis:mac:c0:00:00:00:00:03]\"}"
+],
+"edges": [
+"{\"attrs\": {\"created_at\": true, \"created_by\": \"1\", \"discovered_via\": \"manual\", \"last_seen\": true}, \"sig\": \"physical_link(P(D[chassis:mac:a0:00:00:00:00:01];2;Gi0/2)>P(D[chassis:mac:c0:00:00:00:00:03];-663128;p1))\", \"superseded\": false}",
+"{\"attrs\": {\"discovered_via\": \"lldp\", \"last_seen\": true, \"last_seen_port\": true, \"last_seen_src\": true, \"superseded_at\": true, \"superseded_by\": \"#\", \"superseded_user\": \"1\"}, \"sig\": \"physical_link(P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)>P(D[chassis:mac:c0:00:00:00:00:03];-663128;p1))\", \"superseded\": true}"
+],
+"observations": [
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:03\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": \"D[chassis:mac:c0:00:00:00:00:03]\", \"edge\": \"physical_link(P(D[chassis:mac:a0:00:00:00:00:01];2;Gi0/2)>P(D[chassis:mac:c0:00:00:00:00:03];-663128;p1))\", \"item\": \"#\", \"local_port\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\", \"lower\": 0, \"outcome\": \"shadowed\", \"precision\": \"port\", \"reason\": null, \"ref\": \"num:1\", \"remote\": \"chassis:mac:c0:00:00:00:00:03\"}"
+],
+"observations_by_outcome": {
+"shadowed": 1
+},
+"ports": [
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": -663128, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": \"c0:00:00:00:00:03\", \"name\": \"p1\", \"oper_status\": \"up\", \"pseudo\": true, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:c0:00:00:00:00:03];-663128;p1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\"}",
+"{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 2, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/2\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];2;Gi0/2)\"}"
+]
+}

@@ -1,0 +1,50 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "GigabitEthernet0/0/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "50:6f:77:ea:dc:a0", "{#REM_PORT_DESC}": "HUAWEI, AP Series, MultiGE0/0/0 Interface", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "MultiGE0/0/0", "{#REM_SYSNAME}": "TestAP-NAME", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "GigabitEthernet0/0/24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:62:60", "{#REM_PORT_DESC}": "Cust: acme-PM7-1er [Access;Test-Ctrl-Wifi] (Wireless Test AP)", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet2/0/47", "{#REM_SYSNAME}": "acme-pm7-s-110", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "HUAWEI, AC Series, Ethernet0/0/47 Interface", "{#IFDESCR}": "Ethernet0/0/47", "{#IFINDEX}": "38", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "Ethernet0/0/47", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/10 Interface", "{#IFDESCR}": "GigabitEthernet0/0/10", "{#IFINDEX}": "12", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/11 Interface", "{#IFDESCR}": "GigabitEthernet0/0/11", "{#IFINDEX}": "13", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/11", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/12 Interface", "{#IFDESCR}": "GigabitEthernet0/0/12", "{#IFINDEX}": "14", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/12", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/13 Interface", "{#IFDESCR}": "GigabitEthernet0/0/13", "{#IFINDEX}": "15", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/13", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/14 Interface", "{#IFDESCR}": "GigabitEthernet0/0/14", "{#IFINDEX}": "16", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/14", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/15 Interface", "{#IFDESCR}": "GigabitEthernet0/0/15", "{#IFINDEX}": "17", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/15", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/16 Interface", "{#IFDESCR}": "GigabitEthernet0/0/16", "{#IFINDEX}": "18", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/17 Interface", "{#IFDESCR}": "GigabitEthernet0/0/17", "{#IFINDEX}": "19", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/17", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/18 Interface", "{#IFDESCR}": "GigabitEthernet0/0/18", "{#IFINDEX}": "20", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/18", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/19 Interface", "{#IFDESCR}": "GigabitEthernet0/0/19", "{#IFINDEX}": "21", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/19", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/2 Interface", "{#IFDESCR}": "GigabitEthernet0/0/2", "{#IFINDEX}": "4", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/20 Interface", "{#IFDESCR}": "GigabitEthernet0/0/20", "{#IFINDEX}": "22", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/20", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/21 Interface", "{#IFDESCR}": "GigabitEthernet0/0/21", "{#IFINDEX}": "23", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/21", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/22 Interface", "{#IFDESCR}": "GigabitEthernet0/0/22", "{#IFINDEX}": "24", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/22", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/23 Interface", "{#IFDESCR}": "GigabitEthernet0/0/23", "{#IFINDEX}": "25", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/23", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/24 Interface", "{#IFDESCR}": "GigabitEthernet0/0/24", "{#IFINDEX}": "26", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/24", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/3 Interface", "{#IFDESCR}": "GigabitEthernet0/0/3", "{#IFINDEX}": "5", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/3", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/4 Interface", "{#IFDESCR}": "GigabitEthernet0/0/4", "{#IFINDEX}": "6", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/4", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/5 Interface", "{#IFDESCR}": "GigabitEthernet0/0/5", "{#IFINDEX}": "7", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/5", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/6 Interface", "{#IFDESCR}": "GigabitEthernet0/0/6", "{#IFINDEX}": "8", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/6", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/7 Interface", "{#IFDESCR}": "GigabitEthernet0/0/7", "{#IFINDEX}": "9", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/7", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/8 Interface", "{#IFDESCR}": "GigabitEthernet0/0/8", "{#IFINDEX}": "10", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/8", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/9 Interface", "{#IFDESCR}": "GigabitEthernet0/0/9", "{#IFINDEX}": "11", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, InLoopBack0 Interface", "{#IFDESCR}": "InLoopBack0", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "InLoopBack0", "{#IFTYPE}": "24"},
+{"{#IFALIAS}": "HUAWEI, AC Series, MEth0/0/1 Interface", "{#IFDESCR}": "MEth0/0/1", "{#IFINDEX}": "29", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "MEth0/0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, NULL0 Interface", "{#IFDESCR}": "NULL0", "{#IFINDEX}": "2", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "NULL0", "{#IFTYPE}": "1"},
+{"{#IFALIAS}": "HUAWEI, AC Series, Vlanif1 Interface", "{#IFDESCR}": "Vlanif1", "{#IFINDEX}": "39", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "Vlanif1", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "HUAWEI, AC Series, Vlanif391 Interface", "{#IFDESCR}": "Vlanif391", "{#IFINDEX}": "30", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "Vlanif391", "{#IFTYPE}": "53"},
+{"{#IFALIAS}": "HUAWEI, AC Series, XGigabitEthernet0/0/1 Interface", "{#IFDESCR}": "XGigabitEthernet0/0/1", "{#IFINDEX}": "27", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "XGigabitEthernet0/0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "HUAWEI, AC Series, XGigabitEthernet0/0/2 Interface", "{#IFDESCR}": "XGigabitEthernet0/0/2", "{#IFINDEX}": "28", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "XGigabitEthernet0/0/2", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "Interface 0/0/1 desc", "{#IFDESCR}": "GigabitEthernet0/0/1", "{#IFINDEX}": "3", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/1", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "radius test", "{#IFDESCR}": "Vlanif70", "{#IFINDEX}": "37", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "Vlanif70", "{#IFTYPE}": "53"}
+]}
+}

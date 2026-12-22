@@ -1,0 +1,20 @@
+[
+    {
+        "{#LOC_CHASSIS}": "00:11:22:33:44:07",
+        "{#LOC_PORT_NUM}": "1",
+        "{#REM_CHASSIS}": "00:11:22:33:44:12",
+        "{#REM_PORT_DESC}": "GigabitEthernet0/3",
+        "{#REM_PORT}": "Gi0/3",
+        "{#REM_SYSNAME}": "Switch2",
+        "{#SOURCE}": "lldp"
+    },
+    {
+        "{#LOC_CHASSIS}": "00:11:22:33:44:07",
+        "{#LOC_PORT_NUM}": "2",
+        "{#REM_CHASSIS}": "00:11:22:33:44:08",
+        "{#REM_PORT_DESC}": "GigabitEthernet0/1",
+        "{#REM_PORT}": "Gi0/1",
+        "{#REM_SYSNAME}": "AccessSwitch2",
+        "{#SOURCE}": "lldp"
+    }
+]

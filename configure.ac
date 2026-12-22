@@ -2372,6 +2372,7 @@ AC_CONFIG_FILES([
 	src/zabbix_server/ha/Makefile
 	src/zabbix_server/housekeeper/Makefile
 	src/zabbix_server/lld/Makefile
+	src/zabbix_server/topology/Makefile
 	src/zabbix_server/pgmanager/Makefile
 	src/zabbix_server/operations/Makefile
 	src/zabbix_server/poller/Makefile

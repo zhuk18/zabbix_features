@@ -37,6 +37,8 @@ class CHousekeepingHelper {
 	public const HK_SERVICES_MODE = 'hk_services_mode';
 	public const HK_SESSIONS = 'hk_sessions';
 	public const HK_SESSIONS_MODE = 'hk_sessions_mode';
+	public const HK_TOPOLOGY = 'hk_topology';
+	public const HK_TOPOLOGY_MODE = 'hk_topology_mode';
 	public const HK_TRENDS = 'hk_trends';
 	public const HK_TRENDS_GLOBAL = 'hk_trends_global';
 	public const HK_TRENDS_MODE = 'hk_trends_mode';
@@ -64,7 +66,7 @@ class CHousekeepingHelper {
 				'output' => [
 					'hk_events_mode', 'hk_events_trigger', 'hk_events_service', 'hk_events_internal',
 					'hk_events_discovery', 'hk_events_autoreg', 'hk_services_mode', 'hk_services', 'hk_audit_mode',
-					'hk_audit', 'hk_sessions_mode', 'hk_sessions', 'hk_history_mode', 'hk_history_global', 'hk_history',
+					'hk_topology_mode', 'hk_topology', 'hk_audit', 'hk_sessions_mode', 'hk_sessions', 'hk_history_mode', 'hk_history_global', 'hk_history',
 					'hk_trends_mode', 'hk_trends_global', 'hk_trends', 'db_extension', 'compression_status',
 					'compress_older'
 				]

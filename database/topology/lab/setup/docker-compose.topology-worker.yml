@@ -1,0 +1,17 @@
+# The worker of the topology reconciliation as a docker-compose service (task 159 part 6; model 2.146 §6.1; D44). A file of the lab, for the documentation: not a package.
+# It runs in the web image (FR-0 open question 13, option 2: the executor on the frontend side): the image has the frontend and its database extensions (mysqli or pgsql), no PDO is needed.
+# Merge the service into the compose file of the installation: it needs the same image, the same volume of `ui/conf/zabbix.conf.php` (the worker connects as the frontend does) and the
+# directory database/topology of the tree. `docker compose stop topology-worker` sends SIGTERM: the worker stops between runs (stop_grace_period gives a run time to end).
+services:
+  topology-worker:
+    image: zabbix/zabbix-web-nginx-mysql:latest
+    command: ["php", "/usr/share/zabbix/database/topology/discovery/ingest.php", "--worker"]
+    restart: unless-stopped
+    stop_signal: SIGTERM
+    stop_grace_period: 15m
+    environment:
+      # the run needs about 0.4 GB at 300 reporters and 0.8 GB at 600 (task 154): the default of the worker's child runs is 2G; a lower value ends a run with an error, not the worker
+      TOPOLOGY_MEMORY_LIMIT: 2G
+    volumes:
+      - ./zabbix.conf.php:/usr/share/zabbix/conf/zabbix.conf.php:ro
+      - ./topology:/usr/share/zabbix/database/topology:ro

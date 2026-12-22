@@ -1,0 +1,53 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1/24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "10:be:f5:ac:87:a0", "{#REM_PORT_DESC}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 24 on Unit 1", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "eth1/0/24", "{#REM_SYSNAME}": "Kos16c", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/26", "{#LOC_PORT_NUM}": "26", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:03:0f:82:c9:02", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "10", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 1", "{#IFINDEX}": "1024", "{#IFNAME}": "L2VLAN 1", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 2011", "{#IFINDEX}": "3034", "{#IFNAME}": "L2VLAN 2011", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 430", "{#IFINDEX}": "1453", "{#IFNAME}": "L2VLAN 430", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 990", "{#IFINDEX}": "2013", "{#IFNAME}": "L2VLAN 990", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 L2VLAN 991", "{#IFINDEX}": "2014", "{#IFNAME}": "L2VLAN 991", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 1 on Unit 1", "{#IFINDEX}": "1", "{#IFMAC}": "10:62:eb:d1:a6:c1", "{#IFNAME}": "eth1/0/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 10 on Unit 1", "{#IFINDEX}": "10", "{#IFMAC}": "10:62:eb:d1:a6:ca", "{#IFNAME}": "eth1/0/10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 11 on Unit 1", "{#IFINDEX}": "11", "{#IFMAC}": "10:62:eb:d1:a6:cb", "{#IFNAME}": "eth1/0/11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 12 on Unit 1", "{#IFINDEX}": "12", "{#IFMAC}": "10:62:eb:d1:a6:cc", "{#IFNAME}": "eth1/0/12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 13 on Unit 1", "{#IFINDEX}": "13", "{#IFMAC}": "10:62:eb:d1:a6:cd", "{#IFNAME}": "eth1/0/13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 14 on Unit 1", "{#IFINDEX}": "14", "{#IFMAC}": "10:62:eb:d1:a6:ce", "{#IFNAME}": "eth1/0/14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 15 on Unit 1", "{#IFINDEX}": "15", "{#IFMAC}": "10:62:eb:d1:a6:cf", "{#IFNAME}": "eth1/0/15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 16 on Unit 1", "{#IFINDEX}": "16", "{#IFMAC}": "10:62:eb:d1:a6:d0", "{#IFNAME}": "eth1/0/16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 17 on Unit 1", "{#IFINDEX}": "17", "{#IFMAC}": "10:62:eb:d1:a6:d1", "{#IFNAME}": "eth1/0/17", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 18 on Unit 1", "{#IFINDEX}": "18", "{#IFMAC}": "10:62:eb:d1:a6:d2", "{#IFNAME}": "eth1/0/18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 19 on Unit 1", "{#IFINDEX}": "19", "{#IFMAC}": "10:62:eb:d1:a6:d3", "{#IFNAME}": "eth1/0/19", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 2 on Unit 1", "{#IFINDEX}": "2", "{#IFMAC}": "10:62:eb:d1:a6:c2", "{#IFNAME}": "eth1/0/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 20 on Unit 1", "{#IFINDEX}": "20", "{#IFMAC}": "10:62:eb:d1:a6:d4", "{#IFNAME}": "eth1/0/20", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 21 on Unit 1", "{#IFINDEX}": "21", "{#IFMAC}": "10:62:eb:d1:a6:d5", "{#IFNAME}": "eth1/0/21", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 22 on Unit 1", "{#IFINDEX}": "22", "{#IFMAC}": "10:62:eb:d1:a6:d6", "{#IFNAME}": "eth1/0/22", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 23 on Unit 1", "{#IFINDEX}": "23", "{#IFMAC}": "10:62:eb:d1:a6:d7", "{#IFNAME}": "eth1/0/23", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 24 on Unit 1", "{#IFINDEX}": "24", "{#IFMAC}": "10:62:eb:d1:a6:d8", "{#IFNAME}": "eth1/0/24", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 25 on Unit 1", "{#IFINDEX}": "25", "{#IFMAC}": "10:62:eb:d1:a6:d9", "{#IFNAME}": "eth1/0/25", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 26 on Unit 1", "{#IFINDEX}": "26", "{#IFMAC}": "10:62:eb:d1:a6:da", "{#IFNAME}": "eth1/0/26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 27 on Unit 1", "{#IFINDEX}": "27", "{#IFMAC}": "10:62:eb:d1:a6:db", "{#IFNAME}": "eth1/0/27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 28 on Unit 1", "{#IFINDEX}": "28", "{#IFMAC}": "10:62:eb:d1:a6:dc", "{#IFNAME}": "eth1/0/28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 3 on Unit 1", "{#IFINDEX}": "3", "{#IFMAC}": "10:62:eb:d1:a6:c3", "{#IFNAME}": "eth1/0/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 4 on Unit 1", "{#IFINDEX}": "4", "{#IFMAC}": "10:62:eb:d1:a6:c4", "{#IFNAME}": "eth1/0/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 5 on Unit 1", "{#IFINDEX}": "5", "{#IFMAC}": "10:62:eb:d1:a6:c5", "{#IFNAME}": "eth1/0/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 6 on Unit 1", "{#IFINDEX}": "6", "{#IFMAC}": "10:62:eb:d1:a6:c6", "{#IFNAME}": "eth1/0/6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 7 on Unit 1", "{#IFINDEX}": "7", "{#IFMAC}": "10:62:eb:d1:a6:c7", "{#IFNAME}": "eth1/0/7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 8 on Unit 1", "{#IFINDEX}": "8", "{#IFMAC}": "10:62:eb:d1:a6:c8", "{#IFNAME}": "eth1/0/8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 Port 9 on Unit 1", "{#IFINDEX}": "9", "{#IFMAC}": "10:62:eb:d1:a6:c9", "{#IFNAME}": "eth1/0/9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "D-Link Corporation DGS-1510-28 HW A1 firmware 1.50.021 rif0(10.20.11.5)", "{#IFINDEX}": "5121", "{#IFMAC}": "10:62:eb:d1:a6:c0", "{#IFNAME}": "Interface vlan2011", "{#IFTYPE}": "142"},
+{"{#IFDESCR}": "D-Link Corporation NOT_EXIST HW A1 firmware 1.50.021 L2VLAN 211", "{#IFINDEX}": "1234", "{#IFNAME}": "L2VLAN 211", "{#IFTYPE}": "135"},
+{"{#IFDESCR}": "D-Link CorporationDGS-1510-28 HW A1 firmware 1.50.021 CPU Port Interface", "{#IFINDEX}": "40000", "{#IFNAME}": "cpu0", "{#IFTYPE}": "53"}
+]}
+}

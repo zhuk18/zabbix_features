@@ -65,6 +65,14 @@ class CMenuHelper {
 				? (new CMenuItem(_('Discovery')))->setAction('discovery.view')
 				: null
 		];
+		// topology-1-model.md §12.7: Monitoring → Topology, after Maps; Super admin only in release 1 (the page itself refuses everyone else)
+		// task 164 (FR-C A-1): the role element Monitoring > Topology decides too; until the visibility of the reads (D18 stage 3, model §12.9) the page stays Super admin only
+		if (CWebUser::getType() == USER_TYPE_SUPER_ADMIN && CWebUser::checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY)) {
+			array_splice($submenu_monitoring, 4, 0, [
+				(new CMenuItem(_('Topology')))
+					->setAction('topology.view')
+			]);
+		}
 		$submenu_monitoring = array_filter($submenu_monitoring);
 
 		if ($submenu_monitoring) {
@@ -201,6 +209,7 @@ class CMenuHelper {
 						'lldrule.list?context=template', 'item.prototype.list?context=template',
 						'trigger.prototype.list?context=template', 'graph.prototype.list?context=template',
 						'host.prototype.list?context=template', 'httpconf.php?context=template',
+						'topologyprototype.list?context=template', 'topologyprototype.edit?context=template',
 						'lldrule.prototype.list?context=template'
 					])
 				: null,
@@ -212,6 +221,7 @@ class CMenuHelper {
 						'lldrule.list?context=host', 'item.prototype.list?context=host',
 						'trigger.prototype.list?context=host', 'graph.prototype.list?context=host',
 						'host.prototype.list?context=host', 'httpconf.php?context=host',
+						'topologyprototype.list?context=host', 'topologyprototype.edit?context=host', 'topologyobservation.list',
 						'lldrule.prototype.list?context=host'
 					])
 				: null,

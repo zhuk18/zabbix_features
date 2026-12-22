@@ -1,0 +1,36 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "esxi2.jason.corp.local - iSCSI", "{#IFDESCR}": "sfp-sfpplus10", "{#IFINDEX}": "10", "{#IFMAC}": "cc:2d:e0:a3:3d:de", "{#IFNAME}": "sfp-sfpplus10", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "esxi2.jason.corp.local", "{#IFDESCR}": "sfp-sfpplus9", "{#IFINDEX}": "9", "{#IFMAC}": "cc:2d:e0:a3:3d:dd", "{#IFNAME}": "sfp-sfpplus9", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "nas.jason.corp.local - iSCSI", "{#IFDESCR}": "sfp-sfpplus11", "{#IFINDEX}": "11", "{#IFMAC}": "cc:2d:e0:a3:3d:df", "{#IFNAME}": "sfp-sfpplus11", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "nas.jason.corp.local - iSCSI", "{#IFDESCR}": "sfp-sfpplus12", "{#IFINDEX}": "12", "{#IFMAC}": "cc:2d:e0:a3:3d:e0", "{#IFNAME}": "sfp-sfpplus12", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "server-sw.jason.corp.local - SFP+1", "{#IFDESCR}": "sfp-sfpplus15", "{#IFINDEX}": "15", "{#IFMAC}": "cc:2d:e0:a3:3d:e3", "{#IFNAME}": "sfp-sfpplus15", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "server-sw.jason.corp.local - SFP+2", "{#IFDESCR}": "sfp-sfpplus16", "{#IFINDEX}": "16", "{#IFMAC}": "cc:2d:e0:a3:3d:e3", "{#IFNAME}": "sfp-sfpplus16", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "shop-sw.jason.corp.local - SFP+1", "{#IFDESCR}": "sfp-sfpplus13", "{#IFINDEX}": "13", "{#IFMAC}": "cc:2d:e0:a3:3d:e1", "{#IFNAME}": "sfp-sfpplus13", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "shop-sw.jason.corp.local - SFP+2", "{#IFDESCR}": "sfp-sfpplus14", "{#IFINDEX}": "14", "{#IFMAC}": "cc:2d:e0:a3:3d:e1", "{#IFNAME}": "sfp-sfpplus14", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "to port 8 on router.jason.corp.local", "{#IFDESCR}": "ether1", "{#IFINDEX}": "17", "{#IFMAC}": "cc:2d:e0:a3:3d:e5", "{#IFNAME}": "ether1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "bridge1", "{#IFINDEX}": "18", "{#IFMAC}": "cc:2d:e0:a3:3d:d5", "{#IFNAME}": "bridge1", "{#IFTYPE}": "209"},
+{"{#IFDESCR}": "server-trunk", "{#IFINDEX}": "22", "{#IFMAC}": "cc:2d:e0:a3:3d:e3", "{#IFNAME}": "server-trunk", "{#IFTYPE}": "161"},
+{"{#IFDESCR}": "sfp-sfpplus1", "{#IFINDEX}": "1", "{#IFMAC}": "cc:2d:e0:a3:3d:d5", "{#IFNAME}": "sfp-sfpplus1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus2", "{#IFINDEX}": "2", "{#IFMAC}": "cc:2d:e0:a3:3d:d6", "{#IFNAME}": "sfp-sfpplus2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus3", "{#IFINDEX}": "3", "{#IFMAC}": "cc:2d:e0:a3:3d:d7", "{#IFNAME}": "sfp-sfpplus3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus4", "{#IFINDEX}": "4", "{#IFMAC}": "cc:2d:e0:a3:3d:d8", "{#IFNAME}": "sfp-sfpplus4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus5", "{#IFINDEX}": "5", "{#IFMAC}": "cc:2d:e0:a3:3d:d9", "{#IFNAME}": "sfp-sfpplus5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus6", "{#IFINDEX}": "6", "{#IFMAC}": "cc:2d:e0:a3:3d:da", "{#IFNAME}": "sfp-sfpplus6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus7", "{#IFINDEX}": "7", "{#IFMAC}": "cc:2d:e0:a3:3d:db", "{#IFNAME}": "sfp-sfpplus7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "sfp-sfpplus8", "{#IFINDEX}": "8", "{#IFMAC}": "cc:2d:e0:a3:3d:dc", "{#IFNAME}": "sfp-sfpplus8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "shop-trunk", "{#IFINDEX}": "21", "{#IFMAC}": "cc:2d:e0:a3:3d:e1", "{#IFNAME}": "shop-trunk", "{#IFTYPE}": "161"}
+]}
+}

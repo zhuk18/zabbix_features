@@ -22,6 +22,7 @@ SUBDIRS = \
 	connector \
 	dbconfigworker \
 	lld \
+	topology \
 	reporter \
 	service \
 	trapper \
@@ -83,6 +84,7 @@ zabbix_server_LDADD = \
 	$(top_builddir)/src/libs/zbxexport/libzbxexport.a \
 	poller/libzbxpoller_server.a \
 	lld/libzbxlld.a \
+	topology/libzbx_topology.a \
 	operations/libzbxoperations.a \
 	stats/libzbxstats_server.a \
 	ha/libzbxha.a \

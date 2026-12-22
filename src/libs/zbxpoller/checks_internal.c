@@ -535,6 +535,7 @@ int	get_value_internal(const zbx_dc_item_t *item, AGENT_RESULT *result, const zb
 			case ZBX_PROCESS_TYPE_TIMER:
 			case ZBX_PROCESS_TYPE_CEP_MANAGER:
 			case ZBX_PROCESS_TYPE_CEP_WORKER:
+			case ZBX_PROCESS_TYPE_TOPOLOGYMANAGER:
 				if (0 == (program_type & ZBX_PROGRAM_TYPE_SERVER))
 					process_type = ZBX_PROCESS_TYPE_UNKNOWN;
 				break;

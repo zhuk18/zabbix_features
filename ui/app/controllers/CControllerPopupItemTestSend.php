@@ -270,6 +270,8 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 				)
 			],
 			'timeout' => ['string'],
+			'topology_sections' => ['array', 'field' => ['integer', 'in' => CTopologyRulePrototype::getSections()]],
+			'topology_macros' => ['array', 'field' => ['string']],
 			'username' => ['string'],
 			'url' => ['string'],
 			'value_type' => ['integer',
@@ -553,11 +555,101 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 				}
 			}
 
+			if (array_key_exists('result', $result_preproc)) {
+				$this->addTopologyCheck($result_preproc['result'], $output);
+			}
+			elseif (!$steps_data) {
+				$this->addTopologyCheck($output['value'] ?? $this->getInput('value', ''), $output);
+			}
+
 			if (array_key_exists('final', $output) && $output['final']['action'] !== '') {
 				$output['final']['action'] = (new CSpan($output['final']['action']))
 					->addClass(ZBX_STYLE_GREY)
 					->toString();
 			}
 		}
+	}
+
+	/**
+	 * Check the tested LLD rule value against the macro contract of the kind of the rule's topology prototype.
+	 * Informational only; macros defined on the LLD macros tab are treated as available without evaluating paths.
+	 */
+	private function addTopologyCheck(string $value, array &$output): void {
+		$sections = array_map('intval', $this->getInput('topology_sections', []));
+
+		if (!$sections || !in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])) {
+			return;
+		}
+
+		// LLD spec 2.25 section 2.7: an array of rows, or an object with the rows in "data" (the native step adds its result in "topology")
+		$parsed = CTopologySection::parseValue($value);
+
+		if ($parsed === null) {
+			$output['topology_check'] = (new CDiv(
+				_('Result is not LLD JSON: an array of rows, or an object with the rows in "data".')
+			))
+				->addClass(ZBX_STYLE_RED)
+				->toString();
+
+			return;
+		}
+
+		$lines = [];
+
+		// the result of the native step per source (LLD spec 2.27 sections 2.7 and 4.3, D56, D81, D121): the MIB found or not, and the dropped rows
+		foreach ($parsed['sources'] as $source) {
+			$label = CTopologySection::sourceLabel($source['source']);
+
+			$lines[] = new CDiv($source['mib'] === 'not_found'
+				? _s('The walk has no %1$s MIB.', $label)
+				: _s('The %1$s MIB is in the walk.', $label)
+			);
+
+			if ($source['dropped'] > 0) {
+				$lines[] = new CDiv(_n('%2$s: %1$s row dropped by the step.', '%2$s: %1$s rows dropped by the step.', $source['dropped'], $label));
+			}
+		}
+
+		// per section, by {#SECTION} of each row (model §5.1 rules 1 to 3)
+		$split = CTopologySection::splitBySection($parsed['rows'], $sections);
+
+		if ($split['without'] > 0) {
+			$lines[] = (new CDiv(_n('%1$s row without %2$s.', '%1$s rows without %2$s.', $split['without'], '{#SECTION}')))->addClass(ZBX_STYLE_RED);
+		}
+
+		foreach ($split['unknown'] as $name => $count) {
+			$lines[] = (new CDiv(_n('%1$s row of section %2$s, which the prototype does not have.', '%1$s rows of section %2$s, which the prototype does not have.', $count, $name)))
+				->addClass(ZBX_STYLE_RED);
+		}
+
+		foreach ($split['sections'] as $section => $rows) {
+			$check = CTopologySection::checkRows($section, $rows, $this->getInput('topology_macros', []));
+			$label = CTopologySection::getLabel($section);
+
+			$lines[] = new CDiv(_s('%1$s rows: %2$s, passing: %3$s, failing: %4$s.', $label, $check['rows'], $check['passed'],
+				$check['failed']
+			));
+
+			foreach ($check['failures'] as $requirement => $row_indexes) {
+				$shown = implode(', ', array_slice($row_indexes, 0, 5)).(count($row_indexes) > 5 ? ', ...' : '');
+
+				$lines[] = (new CDiv(_n('%4$s: missing %1$s in %3$s row: %2$s', '%4$s: missing %1$s in %3$s rows: %2$s',
+					$requirement, $shown, count($row_indexes), $label
+				)))->addClass(ZBX_STYLE_RED);
+			}
+
+			if ($check['snmpindex_fallback_rows'] > 0) {
+				$lines[] = new CDiv(_n('%1$s used as %2$s in %3$s row.', '%1$s used as %2$s in %3$s rows.',
+					CTopologySection::SNMPINDEX_MACRO, '{#IFINDEX}', $check['snmpindex_fallback_rows']
+				));
+			}
+
+			if ($check['path_macros']) {
+				$lines[] = (new CDiv(_s('Via LLD macro path (not evaluated): %1$s.', implode(', ', $check['path_macros']))))
+					->addClass(ZBX_STYLE_GREY);
+			}
+		}
+
+		$output['topology_check'] = (new CDiv($lines))->toString();
 	}
 }

@@ -33,6 +33,7 @@ class CControllerDiscoveryUpdate extends CController {
 			'proxyid' => ['db drules.proxyid', 'required',
 				'when' => ['discovery_by', 'in' => [ZBX_DISCOVERY_BY_PROXY]]
 			],
+			'target_type' => ['db drules.target_type', 'in' => [ZBX_DRULE_TARGET_IPRANGE, ZBX_DRULE_TARGET_TOPOLOGY]],
 			'iprange' => ['db drules.iprange', 'required', 'not_empty',
 				'use' => [CIPRangeValidator::class, [
 					'v6' => ZBX_HAVE_IPV6, 'dns' => false, 'max_ipv4_cidr' => 30, 'max' => ZBX_DISCOVERER_IPRANGE_LIMIT

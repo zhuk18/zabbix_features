@@ -14,7 +14,9 @@
 
 #include "lld_manager.h"
 
+#include "lld.h"
 #include "lld_protocol.h"
+#include "lld_settle.h"
 
 #include "zbxtimekeeper.h"
 #include "zbxalgo.h"
@@ -23,6 +25,7 @@
 #include "zbxlog.h"
 #include "zbxipcservice.h"
 #include "zbxstr.h"
+#include "zbxdb.h"
 #include "zbxtime.h"
 #include "zbx_rtc_constants.h"
 #include "zbxrtc.h"
@@ -622,6 +625,7 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 	zbx_lld_manager_t	manager;
 	zbx_uint64_t		processed_num = 0;
 	zbx_timespec_t		timeout = {1, 0};
+	zbx_lld_settle_t	settle = {0, 0};
 	const zbx_thread_info_t	*info = &((zbx_thread_args_t *)args)->info;
 	int			ret, server_num = ((zbx_thread_args_t *)args)->info.server_num,
 				process_num = ((zbx_thread_args_t *)args)->info.process_num;
@@ -644,6 +648,9 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 	zbx_rtc_subscribe_service(ZBX_PROCESS_TYPE_LLDMANAGER, 0, NULL, 0, SEC_PER_MIN, ZBX_IPC_SERVICE_LLD);
 
 	lld_manager_init(&manager, args_in->get_process_forks_cb_arg);
+
+	/* the manager writes the request of a topology run (the run row) when the topology data has settled */
+	zbx_db_connect(ZBX_DB_CONNECT_NORMAL);
 
 	/* initialize statistics */
 	time_stat = zbx_time();
@@ -692,6 +699,10 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 					lld_process_queue(&manager);
 					break;
 				case ZBX_IPC_LLD_DONE:
+					/* one byte: the worker stored changed topology rows for this value */
+					if (1 == message->size && 0 != message->data[0])
+						zbx_lld_settle_change(&settle, (int)time(NULL));
+
 					lld_process_result(&manager, client);
 					processed_num++;
 					break;
@@ -720,9 +731,23 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 		if (NULL != client)
 			zbx_ipc_client_release(client);
 
+		{
+			const char	*cause = zbx_lld_settle_reason(&settle, (int)time(NULL), args_in->topology_settle_max);
+
+			if (SUCCEED == zbx_lld_settle_due(&settle, (int)time(NULL), args_in->topology_settle_time,
+					args_in->topology_settle_max))
+			{
+				zbx_topology_run_request_data(cause);
+			}
+		}
+
 		if (1 == shutdown)
 			break;
 	}
+
+	/* changes that still wait are not lost at a stop of the server: the request is written now */
+	if (0 != settle.first)
+		zbx_topology_run_request_data("stop of the server");
 
 	lld_manager_shutdown_workers(&manager);
 	zbx_ipc_service_close(&lld_service);

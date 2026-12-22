@@ -387,7 +387,7 @@ class CControllerHostCreate extends CControllerHostUpdateGeneral {
 		$output = [];
 
 		if ($result) {
-			$success = ['title' => _('Host added')];
+			$success = ['title' => _('Host added'), 'hostid' => $host['hostid']];      // the topology page takes the id of the host that it opened the form for
 
 			if ($messages = get_and_clear_messages()) {
 				$success['messages'] = array_column($messages, 'message');

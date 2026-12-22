@@ -15,12 +15,15 @@ libzbxlld_a_SOURCES = \
 	lld_manager.h \
 	lld_protocol.c \
 	lld_protocol.h \
+	lld_settle.c \
+	lld_settle.h \
 	lld_trigger.c \
 	lld_worker.c \
 	lld_worker.h \
 	lld_entry.c \
 	lld_macro.c \
-	lld_rule.c
+	lld_rule.c \
+	lld_topology.c
 
 libzbxlld_a_CFLAGS = \
 	$(LIBXML2_CFLAGS) \

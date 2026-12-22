@@ -816,6 +816,7 @@ define('ZBX_PREPROC_XML_TO_JSON',				27);
 define('ZBX_PREPROC_SNMP_WALK_VALUE',			28);
 define('ZBX_PREPROC_SNMP_WALK_TO_JSON',			29);
 define('ZBX_PREPROC_SNMP_GET_VALUE',			30);
+define('ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY',		31);
 
 // Item pre-processing error handlers.
 define('ZBX_PREPROC_FAIL_DEFAULT',			0);
@@ -873,6 +874,27 @@ define('ZBX_LLD_STATUS_DISCOVERED',		0);
 define('ZBX_LLD_STATUS_LOST',			1);
 
 define('ZBX_LLD_RULE_ENABLED_LIFETIME',	'1h');
+
+define('ZBX_TOPOLOGY_SECTION_NONE',			0);
+define('ZBX_TOPOLOGY_SECTION_PORT',			1);
+define('ZBX_TOPOLOGY_SECTION_NEIGHBOR',		2);
+define('ZBX_TOPOLOGY_SECTION_LEARNED_MACS',	3);
+define('ZBX_TOPOLOGY_SECTION_LAG',				4);
+define('ZBX_TOPOLOGY_SECTION_DEVICE',			5);
+
+// "SNMP walk to topology rows" preprocessing step: source table set and what to do when its MIB is absent.
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS',	'ports');
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_LLDP',	'lldp');
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_CDP',	'cdp');
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_FDB',	'fdb');
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_LAG',	'lag');
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_DEVICE',	'device');
+define('ZBX_PREPROC_TOPOLOGY_SOURCE_MNDP',	'mndp');
+define('ZBX_PREPROC_TOPOLOGY_MISSING_ERROR',	'error');
+define('ZBX_PREPROC_TOPOLOGY_MISSING_EMPTY',	'empty');
+define('ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT',	20);
+// The sources of the step "SNMP walk to topology" in release 1 (LLD spec 2.22 §4.2, `mndp`: 2.41): `fdb` and `lag` are release 3
+define('ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1', [ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS, ZBX_PREPROC_TOPOLOGY_SOURCE_LLDP, ZBX_PREPROC_TOPOLOGY_SOURCE_CDP, ZBX_PREPROC_TOPOLOGY_SOURCE_MNDP, ZBX_PREPROC_TOPOLOGY_SOURCE_DEVICE]);
 define('ZBX_LLD_RULE_DELAY_DEFAULT',	'1h');
 
 define('GRAPH_DISCOVER',	0);
@@ -1144,6 +1166,9 @@ define('ZBX_DISCOVERY_CHECKS_UNLIMITED',	0);
 define('ZBX_DISCOVERY_CHECKS_ONE',          1);
 define('ZBX_DISCOVERY_CHECKS_CUSTOM',       -1);
 define('ZBX_DISCOVERY_CHECKS_MAX',          999);
+
+define('ZBX_DRULE_TARGET_IPRANGE',	0);
+define('ZBX_DRULE_TARGET_TOPOLOGY',	1);	// iprange holds the allowed subnets; the targets come from the topology
 
 define('USER_TYPE_ZABBIX_USER',		1);
 define('USER_TYPE_ZABBIX_ADMIN',	2);

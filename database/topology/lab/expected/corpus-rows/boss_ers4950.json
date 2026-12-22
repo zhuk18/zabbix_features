@@ -1,0 +1,70 @@
+{
+"cdp": {"rows": [
+
+]},
+"device": {"rows": [
+
+]},
+"lldp": {"rows": [
+{"{#LOC_PORT_ID}": "1/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b8:50:01:f0:b7:83", "{#REM_PORT_DESC}": "ge1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ge1", "{#REM_SYSNAME}": "hole-ap8432-F0B783", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/49", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:43:44:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbCX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp8k1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/50", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:42:fc:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbCX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp8k2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+]},
+"mndp": {"rows": [
+
+]},
+"ports": {"rows": [
+{"{#IFALIAS}": "fa: uplink", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 49", "{#IFINDEX}": "49", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/49", "{#IFTYPE}": "6"},
+{"{#IFALIAS}": "fa: uplink", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 50", "{#IFINDEX}": "50", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/50", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Out-of-band Port 1", "{#IFINDEX}": "55001", "{#IFMAC}": "60:49:c1:4a:bf:00", "{#IFNAME}": "ifc55001 OOB #0", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 1", "{#IFINDEX}": "1", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/1", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 10", "{#IFINDEX}": "10", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/10", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 11", "{#IFINDEX}": "11", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/11", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 12", "{#IFINDEX}": "12", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/12", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 13", "{#IFINDEX}": "13", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/13", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 14", "{#IFINDEX}": "14", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/14", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 15", "{#IFINDEX}": "15", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/15", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 16", "{#IFINDEX}": "16", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/16", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 17", "{#IFINDEX}": "17", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/17", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 18", "{#IFINDEX}": "18", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/18", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 19", "{#IFINDEX}": "19", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/19", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 2", "{#IFINDEX}": "2", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/2", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 20", "{#IFINDEX}": "20", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/20", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 21", "{#IFINDEX}": "21", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/21", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 22", "{#IFINDEX}": "22", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/22", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 23", "{#IFINDEX}": "23", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/23", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 24", "{#IFINDEX}": "24", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/24", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 25", "{#IFINDEX}": "25", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/25", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 26", "{#IFINDEX}": "26", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/26", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 27", "{#IFINDEX}": "27", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/27", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 28", "{#IFINDEX}": "28", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/28", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 29", "{#IFINDEX}": "29", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/29", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 3", "{#IFINDEX}": "3", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/3", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 30", "{#IFINDEX}": "30", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/30", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 31", "{#IFINDEX}": "31", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/31", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 32", "{#IFINDEX}": "32", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/32", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 33", "{#IFINDEX}": "33", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/33", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 34", "{#IFINDEX}": "34", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/34", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 35", "{#IFINDEX}": "35", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/35", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 36", "{#IFINDEX}": "36", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/36", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 37", "{#IFINDEX}": "37", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/37", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 38", "{#IFINDEX}": "38", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/38", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 39", "{#IFINDEX}": "39", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/39", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 4", "{#IFINDEX}": "4", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/4", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 40", "{#IFINDEX}": "40", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/40", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 41", "{#IFINDEX}": "41", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/41", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 42", "{#IFINDEX}": "42", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/42", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 43", "{#IFINDEX}": "43", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/43", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 44", "{#IFINDEX}": "44", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/44", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 45", "{#IFINDEX}": "45", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/45", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 46", "{#IFINDEX}": "46", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/46", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 47", "{#IFINDEX}": "47", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/47", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 48", "{#IFINDEX}": "48", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/48", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 5", "{#IFINDEX}": "5", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/5", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 6", "{#IFINDEX}": "6", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/6", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 7", "{#IFINDEX}": "7", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/7", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 8", "{#IFINDEX}": "8", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/8", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 9", "{#IFINDEX}": "9", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/9", "{#IFTYPE}": "6"},
+{"{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Trunk 1", "{#IFINDEX}": "8193", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "11/2", "{#IFTYPE}": "161"}
+]}
+}
