@@ -23,6 +23,7 @@
 
 /* FK flags */
 #define ZBX_FK_CASCADE_DELETE	0x01
+#define ZBX_FK_SET_NULL		0x02	/* the field must be nullable */
 
 /* field types */
 #define	ZBX_TYPE_INT		0

@@ -354,6 +354,8 @@ static void	DBadd_foreign_key_sql(char **sql, size_t *sql_alloc, size_t *sql_off
 					id, field->name, field->fk_table, field->fk_field);
 	if (0 != (field->fk_flags & ZBX_FK_CASCADE_DELETE))
 		zbx_strcpy_alloc(sql, sql_alloc, sql_offset, " on delete cascade");
+	else if (0 != (field->fk_flags & ZBX_FK_SET_NULL))
+		zbx_strcpy_alloc(sql, sql_alloc, sql_offset, " on delete set null");
 }
 
 static void	DBdrop_foreign_key_sql(char **sql, size_t *sql_alloc, size_t *sql_offset,

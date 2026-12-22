@@ -231,6 +231,17 @@ sub process_table($)
 	}
 }
 
+# a foreign key that sets the referencing field to NULL needs a field that can hold it
+sub check_set_null($$)
+{
+	my ($name, $null) = @_;
+
+	if ($null ne "NULL")
+	{
+		die("table '$table_name' field '$name': foreign key with SET NULL flag requires a nullable field");
+	}
+}
+
 sub process_field($)
 {
 	my $line = shift;
@@ -307,6 +318,12 @@ sub process_field($)
 			{
 				$fk_flags = "0";
 			}
+			elsif (rtrim($fk_flags) eq "SET NULL")
+			{
+				check_set_null($name, $null);
+				$delete_cascade = 1;
+				$fk_flags = "ZBX_FK_SET_NULL";
+			}
 		}
 		else
 		{
@@ -370,6 +387,12 @@ sub process_field($)
 			elsif ($fk_flags eq "RESTRICT")
 			{
 				$fk_flags = "";
+			}
+			elsif ($fk_flags eq "SET NULL")
+			{
+				check_set_null($name, $null);
+				$delete_cascade = 1;
+				$fk_flags = " ON DELETE SET NULL";
 			}
 
 			if ($output{"database"} eq "postgresql")
