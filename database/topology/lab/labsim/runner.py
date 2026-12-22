@@ -837,12 +837,10 @@ def effective_timeout(cli, settings):
     return value
 
 
-def reset_report(conn, mon, report, reset, log=print, settings=None):
+def reset_report(conn, mon, report, reset, log=print):
     """`--reset` (lab spec 8.2) and its line in the report (8.4): the row count of each topo_* table right after it. Without `--reset` the report has no counts."""
     if not reset:
         return
-    if settings is not None:
-        db.apply_migrations(settings, log)       # server/014 part 3: before the clean, so the tables and columns are there
     db.reset_topo(conn, mon)
     report['topo_rows_after_reset'] = db.topo_counts(conn)
     log('reset: topo_* cleared')
@@ -893,7 +891,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
         if reset:
             # after the schedule is suspended and the rules are set: a poll Zabbix made on its own before that, with the old
             # rules, would otherwise leave a snapshot behind (an empty one for a rule that is now off)
-            reset_report(conn, mon, report, reset, log, settings)
+            reset_report(conn, mon, report, reset, log)
             report['problems_closed'] = zbx.close_problems(api, log)
         for i, step in enumerate(scenario.steps):
             if show and i > show_step:
