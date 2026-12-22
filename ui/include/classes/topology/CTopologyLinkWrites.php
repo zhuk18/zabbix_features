@@ -91,6 +91,22 @@ class CTopologyLinkWrites {
 		}
 	}
 
+	/** For the other writers of links (CTopologyJunctionWrites): the audit objects of the links as they are now, linkid => object (the same object as the record "Topology link" of create and keep). */
+	public static function auditFacts(array $ids): array {
+		$objects = [];
+
+		foreach (self::facts($ids) as $id => $link) {
+			$objects[$id] = self::auditObject($link);
+		}
+
+		return $objects;
+	}
+
+	/** The record "Topology link" (update) of a writer outside this class, with the objects of auditFacts() before and after. */
+	public static function auditChanged(array $user, array $old, array $new): void {
+		self::audit($user, CAudit::ACTION_UPDATE, $new, $old);
+	}
+
 	/** Write evidence on every Device given (API §7.2); a Device that the user can't see or change gives the permission error. */
 	private static function requireWrite(array $device_ids, array $user): void {
 		$device_ids = array_values(array_unique(array_map('strval', $device_ids)));

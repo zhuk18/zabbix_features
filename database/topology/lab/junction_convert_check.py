@@ -161,6 +161,10 @@ try:
     check(after - audit_before >= 3, 'audit records were written for the objects made (%d new records of the resources 59, 60, 61)' % (after - audit_before), after - audit_before)
     last = sql("select resourcetype, resourceid, action from auditlog where resourcetype in (59,60,61) order by clock desc, auditid desc limit %d" % (2 + len(parts) * 2))
     check({x[0] for x in last} >= {'59', '60', '61'}, 'one record of each kind: Device, Port, link', last)
+    link_audit = sql("select action, details from auditlog where resourcetype = 61 and resourceid in (%s) order by clock, auditid" % ids)
+    adds = [x for x in link_audit if x[0] == '0']
+    check(adds and all(('topologylink.type' in x[1] or 'dst_deviceid' in x[1]) and 'superseded_linkids' in x[1] or 'dst_deviceid' in x[1] for x in adds), 'the audit object of the links is the one of topologylink.create (type, dst_deviceid)', link_audit[:1])
+    check(any(x[0] == '1' and 'acks' in x[1] for x in link_audit), 'and the acknowledgments are one record of update', link_audit[-1:])
     ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
     check(not ok and 'changed' in m and made() == 1, 'the same Junction again: refused (it is gone), nothing more made', m)
 

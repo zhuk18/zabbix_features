@@ -116,14 +116,24 @@ class CTopologyJunctionWrites {
 				'ports' => array_map(static fn (int $n): array => ['name' => 'port '.$n], range(1, count($parts)))], $userid);
 			$device_id = (string) $created['id'];
 			$new_ports = array_column($created['ports'], 'id');
-			$link_ids = [];
+			// the links through the same method as topologylink.create: its rights, its refusals and its audit object (type, dst_deviceid, superseded_linkids) (D161 item 1)
+			$rows = [];
 			$n = 0;
 
 			foreach (array_keys($parts) as $anchor) {
-				$link_id = CTopologyPrototype::linkPorts($anchor, (string) $new_ports[$n++], $userid);
-				$link_ids[] = $link_id;
-				self::acknowledge($link_id, $anchor, array_values(array_diff($segment, [$reporters[$anchor]])), (string) $user['username']);
+				$rows[] = ['src_portid' => $anchor, 'dst_portid' => (string) $new_ports[$n++]];
 			}
+
+			$link_ids = CTopologyLinkWrites::create($rows, $user)['linkids'];
+			$before = CTopologyLinkWrites::auditFacts($link_ids);
+			$n = 0;
+
+			foreach (array_keys($parts) as $anchor) {
+				self::acknowledge((string) $link_ids[$n++], $anchor, array_values(array_diff($segment, [$reporters[$anchor]])), (string) $user['username']);
+			}
+
+			// "Keep manual" is a change of the new links: one record "Topology link" (update) with the acknowledgments, as topologylink.keep writes it
+			CTopologyLinkWrites::auditChanged($user, $before, CTopologyLinkWrites::auditFacts($link_ids));
 		}
 		catch (APIException $e) {
 			throw $e;
@@ -132,7 +142,7 @@ class CTopologyJunctionWrites {
 			self::fail($e->getMessage());
 		}
 
-		self::audit($user, $device_id, $new_ports, $link_ids);
+		self::audit($user, $device_id, $new_ports);
 
 		return ['deviceids' => [$device_id], 'portids' => array_map('strval', $new_ports), 'linkids' => $link_ids];
 	}
@@ -194,8 +204,8 @@ class CTopologyJunctionWrites {
 		DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($link_id));
 	}
 
-	/** One record for each object made: the Device, each Port, each link (with the Devices it keeps). */
-	private static function audit(array $user, string $device_id, array $port_ids, array $link_ids): void {
+	/** One record for the Device and one for its Ports; the links are audited by CTopologyLinkWrites (create, then the acknowledgments as an update). */
+	private static function audit(array $user, string $device_id, array $port_ids): void {
 		$ip = (string) ($user['userip'] ?? '');
 		$device = DBfetch(DBselect('SELECT attrs FROM topo_nodes WHERE id='.zbx_dbstr($device_id)), false);
 		$attrs = json_decode((string) $device['attrs'], true) ?: [];
@@ -210,17 +220,5 @@ class CTopologyJunctionWrites {
 		}
 
 		CAudit::log($user['userid'], $ip, (string) $user['username'], CAudit::ACTION_ADD, CAudit::RESOURCE_TOPOLOGY_PORT, $ports, []);
-		$links = [];
-		$cursor = DBselect('SELECT id,type,src_id,dst_id,attrs FROM topo_edges WHERE '.dbConditionInt('id', $link_ids));
-
-		while ($row = DBfetch($cursor, false)) {
-			$link = json_decode((string) $row['attrs'], true) ?: [];
-			$acks = array_map(static fn (array $ack): string => (string) ($ack['device_id'] ?? ''), $link['shadow_ack'] ?? []);
-			sort($acks);
-			$links[(string) $row['id']] = ['linkid' => (string) $row['id'], 'type' => (string) $row['type'], 'src_portid' => (string) $row['src_id'], 'dst_portid' => (string) $row['dst_id'],
-				'dst_deviceid' => '', 'discovered_via' => 'manual', 'accepted' => '0', 'acks' => implode(',', $acks), 'superseded' => '0'];
-		}
-
-		CAudit::log($user['userid'], $ip, (string) $user['username'], CAudit::ACTION_ADD, CAudit::RESOURCE_TOPOLOGY_LINK, $links, []);
 	}
 }

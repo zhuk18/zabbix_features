@@ -3114,10 +3114,52 @@ const view = new class {
 			input.focus();
 			input.select();
 			holder.querySelector('[data-junction-convert="cancel"]').addEventListener('click', show_button);
+			// D147 item 6: a manual Device with this name exists: the form asks, as the create form does (Continue / Cancel, "Show it"); discovered Devices with the same name are not asked about
+			let confirmed_name = null;
+			const ask_same_name = (existing_devices, name) => new Promise(resolve => {
+				const box = document.createElement('div');
+				box.className = 'topology-same-name';
+				const message = <?= json_encode(_('A device named %1$s already exists. Create another one?')) ?>.split('%1$s');
+				const link = Object.assign(document.createElement('a'), {href: '#', textContent: <?= json_encode(_('Show it')) ?>});
+				link.addEventListener('click', event => {
+					event.preventDefault();
+					box.remove();
+					resolve(false);
+					this.guard(() => this.chooseFound({node: existing_devices[0].id, include: [existing_devices[0].id]}));
+				});
+				const go_on = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Continue')) ?>, className: 'topology-same-name-continue'});
+				const cancel = Object.assign(document.createElement('button'), {type: 'button', textContent: <?= json_encode(_('Cancel')) ?>, className: 'btn-alt topology-same-name-cancel'});
+				go_on.addEventListener('click', () => {
+					box.remove();
+					resolve(true);
+				});
+				cancel.addEventListener('click', () => {
+					box.remove();
+					resolve(false);
+				});
+				box.append(message[0], Object.assign(document.createElement('b'), {textContent: name}), message[1] ?? '', ' ', link, document.createElement('br'), go_on, ' ', cancel);
+				holder.querySelectorAll('.topology-same-name').forEach(element => element.remove());
+				holder.append(box);
+			});
 			holder.querySelector('[data-junction-convert="go"]').addEventListener('click', () => this.guard(async () => {
 				const name = input.value.trim();
 				if (name === '') {
 					return;
+				}
+				if (confirmed_name !== name) {
+					let existing_devices = [];
+					try {
+						existing_devices = (await this.request('topology.devices.samename', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name})})).existing ?? [];
+					}
+					catch (exception) {
+						existing_devices = [];      // the question is a help: when it fails the form goes on as before
+					}
+					if (existing_devices.length > 0) {
+						if (!(await ask_same_name(existing_devices, name))) {
+							return;
+						}
+						confirmed_name = name;
+					}
 				}
 				const answer = await this.request('topology.junction.convert', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name, parts})});
 				const device_id = String(answer.device_id);

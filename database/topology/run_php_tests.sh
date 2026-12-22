@@ -63,7 +63,7 @@ areas_of() {
 	case "$1" in
 		*test_bind_interface*|*"Bind to interface"*|*bind_check*) a="bind" ;;
 		*test_manual_device*|*manual_device_check*|*"manual Device"*) a="manual" ;;
-		*test_junction*|*"Junction projection"*|*junction_check*) a="junction" ;;
+		*test_junction*|*"Junction projection"*|*junction_check*|*junction_convert*|*"Convert to device"*) a="junction" ;;
 		*test_closing_ticks*|*test_clean_fast_path*|*test_ingest_connection*|*test_worker_decision*|*test_topology_type_form*|*test_zabbix_links*|*test_contract_tables*|*test_host_name*|*test_json_compare*|*test_profile*|*test_reporting_unit*|*test_norm_version*|*test_json_conditions*|*test_scenario_catalog*|*test_snapshot_ingest*|*test_ingest_lock*|*test_stable_ingest*|*test_ingest_identity*|*test_old_snapshot*|*test_run_*|*test_two_ports_rules*|*test_port_*|*test_far_*|*test_claim_key*|*test_linked_port_claims*|*test_steps*|*test_device_row*|*test_allowed_age*|*test_pseudo_port_index*|*test_remote_attrs_cap*|*test_manual_link_busy_port*|*test_accept_discovery*) a="ingest" ;;
 		*test_device_link*|*test_link_replacement*|*test_manual_contradiction*|*test_contradiction_rule*|*test_topology_model*) a="links" ;;
 		*test_identity*|*test_shared_identifier*|*test_cdp_device_key*|*test_chassis_subtypes*|*test_normalization*|*test_duplicate_candidates*|*test_addresses*|*test_device_last_seen*|*test_decision*|*test_device_class*) a="identity" ;;
@@ -343,6 +343,14 @@ else
 	skip lab/api_stage4f_check.py "ZBX_TOKEN is not set"
 fi
 
+# FR-C O-20 (D161): topologydevice.convertjunction by token and through the page's controller: all or nothing, the rights, Keep manual for the whole segment, audit, the next run (about 2 min; it needs a Junction on the stand;
+# own data, removed at the end; it asks for two runs)
+if [ -n "${ZBX_TOKEN:-}" ]; then
+	exec_test "lab/junction_convert_check.py (API topologydevice.convertjunction: all or nothing, rights, Keep manual for the segment, audit, the next run, the controller)" /tmp/topo_t_junction_convert.log python3 "$here/lab/junction_convert_check.py"
+else
+	skip lab/junction_convert_check.py "ZBX_TOKEN is not set"
+fi
+
 # ---- 5a. the expected results of the C run (task 215, D109): the stored topology of R1 now (the end of `labsim run R1 --reset`, step 4) against lab/expected/R1/step4.json; a difference is printed by natural key.
 # The other scenarios stand up their own stands and leave R1 down: EXPECTED_STANDS=1 adds R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2); restore R1 after it (`labsim run R1 --reset`). The
 # vendor corpus is `lab/expected_check.py corpus --run` (about 50 minutes; replaces the C1 baseline compare of C1-core / full C1 for the topology of every walk).
@@ -472,6 +480,8 @@ else
 		page_test "page: Delete link of two Ports with an active and a superseded link (only the active goes; task 238)" /tmp/topo_t_unlink_superseded.log python3 "$here/ui_check_040/unlink_superseded_check.py"
 		# the Junction projection (§12.6, 104): one node on the anchor Port, lines to the Devices behind it, its read-only panel, Back, the selection ring
 		page_test "page: Junction projection (node, lines, panel, Back)" /tmp/topo_t_junction_page.log python3 "$here/ui_check_040/junction_check.py"
+		# Convert to device on a Junction (FR-C O-20, D161): the button, the form, the question about a name that exists, Convert, the new Device drawn and selected; the Device is removed after it
+		page_test "page: Convert to device on a Junction (button, form, same-name question, Convert, the new Device; D161)" /tmp/topo_t_junction_convert_page.log python3 "$here/ui_check_040/junction_convert_page_check.py"
 		# a manual Device: the create dialog, the panel, a manual port, a link, edit, delete (099; the database login of the harness, `mysql -uzabbix zabbix`)
 		page_test "page: manual Device (create, port, link, edit, delete; real mouse and keyboard events)" /tmp/topo_t_manual_device.log python3 "$here/ui_check_040/manual_device_check.py"
 		# Bind to interface (107): create, link, Promote to a lab host, Bind / Unbind with real mouse events, the load of the interface, the refusal, Depromote, Delete; nothing is left
