@@ -41,12 +41,20 @@ class CTopologyObservationRow extends CApiService {
 	];
 
 	/**
-	 * @param array $options  hostids, itemids (the rules), topo_lld_rowids, sections (1 port, 2 neighbor, 5 device), status (0 current, 1 lost), disabled (0/1), search (name), limit, countOutput,
+	 * The filters, the rights of the user and the limit are part of the query (API 0.57 §5.8).
+	 *
+	 * @param array $options  groupids, hostids, itemids (the rules), topo_lld_rowids, sections (1 port, 2 neighbor, 5 device), status (0 current, 1 lost), disabled (0/1), search (the name of the
+	 *                        row, or a value of it), outcomes (numbers of API §4.4, or "none": a Neighbor row without a result), deviceids (the Device of the result; one that the user can't see gives nothing),
+	 *                        portids (the local port of the result), limit, countOutput,
 	 *                        selectResult (extend: outcome, precision, far_port_reason; the Device and the link as far as the user sees them)
 	 */
 	public function get(array $options = []) {
 		$api_input_rules = ['type' => API_OBJECT, 'fields' => [
 			'topo_lld_rowids' =>	['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'groupids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'outcomes' =>			['type' => API_STRINGS_UTF8, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => implode(',', array_merge(array_values(CTopologyGets::OBSERVATION_OUTCOMES), ['none'])), 'default' => null],
+			'deviceids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'portids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'hostids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'itemids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'sections' =>			['type' => API_INTS32, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
@@ -63,16 +71,42 @@ class CTopologyObservationRow extends CApiService {
 			'preservekeys' =>		['type' => API_BOOLEAN, 'default' => false]
 		]];
 
+		// the outcomes are numbers, "none" is a text: the numbers are taken as texts too
+		if (array_key_exists('outcomes', $options) && $options['outcomes'] !== null) {
+			$options['outcomes'] = array_map(static fn ($value) => is_int($value) ? (string) $value : $value, (array) $options['outcomes']);
+		}
+
 		if (!CApiInputValidator::validate($api_input_rules, $options, '/', $error)) {
 			self::exception(ZBX_API_ERROR_PARAMETERS, $error);
 		}
 
+		$empty = $options['countOutput'] ? '0' : [];
+		$super = self::$userData['type'] == USER_TYPE_SUPER_ADMIN;
+		$join = ' JOIN items i ON i.itemid=r.itemid LEFT JOIN topo_lld_snapshot s ON s.itemid=r.itemid';
 		$where = [];
+
+		// the rights of the host of the rule: the readable (or editable) hosts
+		if (!$super) {
+			if (self::$userData['ugsetid'] == 0) {
+				return $empty;
+			}
+
+			$join .= ' JOIN host_hgset hh ON hh.hostid=i.hostid JOIN permission p ON p.hgsetid=hh.hgsetid';
+			$where[] = 'p.ugsetid='.(int) self::$userData['ugsetid'];
+
+			if ($options['editable']) {
+				$where[] = 'p.permission='.PERM_READ_WRITE;
+			}
+		}
 
 		foreach (['topo_lld_rowids' => 'r.topo_lld_rowid', 'itemids' => 'r.itemid', 'hostids' => 'i.hostid'] as $name => $column) {
 			if ($options[$name] !== null) {
 				$where[] = dbConditionId($column, $options[$name]);
 			}
+		}
+
+		if ($options['groupids'] !== null) {
+			$where[] = 'EXISTS (SELECT NULL FROM hosts_groups hg WHERE hg.hostid=i.hostid AND '.dbConditionId('hg.groupid', $options['groupids']).')';
 		}
 
 		if ($options['sections'] !== null) {
@@ -88,63 +122,80 @@ class CTopologyObservationRow extends CApiService {
 		}
 
 		if ($options['search'] !== null && $options['search'] !== '') {
-			$where[] = 'UPPER(r.name) LIKE '.zbx_dbstr('%'.mb_strtoupper(str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $options['search'])).'%').' ESCAPE '.zbx_dbstr('!');
+			// the name of the row, or a value in it (the neighbor's name, hardware ID or address: UI spec §12.11 "Neighbor")
+			$pattern = zbx_dbstr('%'.mb_strtoupper(str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $options['search'])).'%').' ESCAPE '.zbx_dbstr('!');
+			$where[] = '(UPPER(r.name) LIKE '.$pattern.' OR UPPER(r.row_json) LIKE '.$pattern.')';
 		}
 
-		// the rights of the host of the rule: the readable (or editable) hosts
-		$sql = 'SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.raw_key,r.section,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.
-			' FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid LEFT JOIN topo_lld_snapshot s ON s.itemid=r.itemid'.
-			($where ? ' WHERE '.implode(' AND ', $where) : '');
-		$rows = [];
+		if ($options['deviceids'] !== null) {
+			$device_ids = $options['deviceids'];
 
-		$res = DBselect($sql, $options['limit'] === null || $options['sortfield'] || self::$userData['type'] != USER_TYPE_SUPER_ADMIN ? null : $options['limit']);
+			if (!$super && $device_ids) {
+				// a Device that the user can't see gives nothing, no error
+				$visible = (new CTopologyReader(new CTopologyVisibility(self::$userData)))->visibleDevices(array_map('strval', $device_ids));
+				$device_ids = array_values(array_filter($device_ids, static fn ($id): bool => array_key_exists($id, $visible)));
+			}
+
+			if (!$device_ids) {
+				return $empty;
+			}
+		}
+
+		if ($options['outcomes'] !== null || $options['deviceids'] !== null || $options['portids'] !== null) {
+			// one result for each row (unique on row_id)
+			$join .= ' LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid';
+
+			if ($options['outcomes'] !== null) {
+				// numbers as in topologyobservation.get (API §4.4); the column has the names
+				$outcomes = array_keys(array_intersect(CTopologyGets::OBSERVATION_OUTCOMES, $options['outcomes']));
+				$any = $outcomes ? [dbConditionString('o.outcome', $outcomes)] : [];
+
+				if (in_array('none', $options['outcomes'], true)) {
+					$any[] = '(o.id IS NULL AND r.section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR.')';
+				}
+
+				$where[] = $any ? '('.implode(' OR ', $any).')' : '1=0';
+			}
+
+			if ($options['deviceids'] !== null) {
+				$where[] = dbConditionId('o.device_id', $device_ids);
+			}
+
+			if ($options['portids'] !== null) {
+				$where[] = dbConditionId('o.local_port_id', $options['portids']);
+			}
+		}
+
+		$from = ' FROM topo_lld_row r'.$join.($where ? ' WHERE '.implode(' AND ', $where) : '');
+
+		if ($options['countOutput']) {
+			$count = DBfetch(DBselect('SELECT COUNT(*) AS cnt'.$from));
+
+			return (string) ($options['limit'] === null ? $count['cnt'] : min($count['cnt'], $options['limit']));
+		}
+
+		// the last time that a current row was seen is the clock of the header of its rule
+		$sort_columns = ['topo_lld_rowid' => 'r.topo_lld_rowid', 'name' => 'r.name', 'section' => 'r.section', 'status' => 'r.status',
+			'last_seen' => '(CASE WHEN r.status='.self::STATUS_CURRENT.' AND s.clock IS NOT NULL THEN s.clock ELSE r.last_seen END)'
+		];
+		$order = [];
+
+		foreach ($options['sortfield'] as $i => $field) {
+			$direction = is_array($options['sortorder']) ? ($options['sortorder'][$i] ?? ZBX_SORT_UP) : ($options['sortorder'] ?: ZBX_SORT_UP);
+			$order[] = $sort_columns[$field].($direction === ZBX_SORT_DOWN ? ' DESC' : '');
+		}
+
+		if ($order) {
+			$order[] = 'r.topo_lld_rowid';
+		}
+
+		$rows = [];
+		$res = DBselect('SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.raw_key,r.section,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.$from.
+			($order ? ' ORDER BY '.implode(',', $order) : ''), $options['limit']
+		);
 
 		while ($row = DBfetch($res)) {
 			$rows[$row['topo_lld_rowid']] = $row;
-		}
-
-		if ($rows && self::$userData['type'] != USER_TYPE_SUPER_ADMIN) {
-			$hosts = API::Host()->get(['output' => ['hostid'], 'hostids' => array_unique(array_column($rows, 'hostid')), 'editable' => $options['editable'], 'preservekeys' => true]);
-			$rows = array_filter($rows, static fn(array $row): bool => array_key_exists($row['hostid'], $hosts));
-		}
-
-		if ($options['sortfield']) {
-			// last_seen is the clock of the header, so sorting is done here, before the limit
-			$keys = [];
-
-			foreach ($rows as $id => $row) {
-				$key = [];
-
-				foreach ($options['sortfield'] as $field) {
-					$value = $field === 'last_seen' && (int) $row['status'] === self::STATUS_CURRENT && $row['clock'] !== null
-						? $row['clock']
-						: $row[$field];
-					$key[] = in_array($field, ['name'], true) ? (string) $value : (int) $value;
-				}
-
-				$keys[$id] = $key;
-			}
-
-			$order = is_array($options['sortorder']) ? $options['sortorder'] : array_fill(0, count($options['sortfield']), $options['sortorder']);
-			uksort($rows, static function ($a, $b) use ($keys, $options, $order): int {
-				foreach ($options['sortfield'] as $i => $field) {
-					$cmp = $keys[$a][$i] <=> $keys[$b][$i];
-
-					if ($cmp != 0) {
-						return ($order[$i] ?? ZBX_SORT_UP) === ZBX_SORT_DOWN ? -$cmp : $cmp;
-					}
-				}
-
-				return $a <=> $b;
-			});
-		}
-
-		if ($options['limit'] !== null) {
-			$rows = array_slice($rows, 0, $options['limit'], true);
-		}
-
-		if ($options['countOutput']) {
-			return (string) count($rows);
 		}
 
 		foreach ($rows as &$row) {
