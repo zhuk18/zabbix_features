@@ -381,6 +381,42 @@ static int	lld_topology_field_unused(const zbx_lld_topo_section_t *proto, const 
 	return FAIL;
 }
 
+/* FAIL when the text of a mapping names an LLD macro that the row does not have, has empty or cannot be computed by */
+/* its function (LLD spec §2.2, D155): the field is then missing, the macro is never kept as text                   */
+static int	lld_topology_mapping_resolved(const char *text, const zbx_lld_entry_t *entry)
+{
+	zbx_token_t	token;
+	int		pos = 0;
+
+	while (SUCCEED == zbx_token_find(text, pos, &token, ZBX_TOKEN_SEARCH_BASIC))
+	{
+		if (ZBX_TOKEN_LLD_MACRO == token.type || ZBX_TOKEN_LLD_FUNC_MACRO == token.type)
+		{
+			zbx_strloc_t	loc = ZBX_TOKEN_LLD_MACRO == token.type ? token.loc :
+					token.data.lld_func_macro.macro;
+			char		*name, *value = NULL;
+			int		ret;
+
+			name = zbx_dsprintf(NULL, "%.*s", (int)(loc.r - loc.l + 1), text + loc.l);
+			ret = SUCCEED == lld_macro_value_by_name(entry, name, &value) && NULL != value &&
+					'\0' != *value ? SUCCEED : FAIL;
+
+			if (SUCCEED == ret && ZBX_TOKEN_LLD_FUNC_MACRO == token.type)
+				ret = zbx_calculate_macro_function(text, &token.data.lld_func_macro, &value);
+
+			zbx_free(name);
+			zbx_free(value);
+
+			if (SUCCEED != ret)
+				return FAIL;
+		}
+
+		pos = (int)token.loc.r + 1;
+	}
+
+	return SUCCEED;
+}
+
 /* fetches macro value, an empty value counts as missing; returns allocated string or NULL */
 static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_topo_section_t *proto, const char *macro)
 {
@@ -393,6 +429,9 @@ static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const zbx_lld_
 		{
 			if (0 != strcmp(proto->macros.values[i], macro))
 				continue;
+
+			if (SUCCEED != lld_topology_mapping_resolved(proto->values.values[i], entry))
+				return NULL;
 
 			value = zbx_strdup(NULL, proto->values.values[i]);
 			(void)zbx_substitute_lld_macros(&value, entry, ZBX_MACRO_ANY, NULL, 0);

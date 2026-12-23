@@ -62,13 +62,13 @@ def obj(data, mib=None, dropped=0):
     return json.dumps(value, separators=(',', ':'))
 
 
-def snapshot():
+def snapshot(item=None):
     """{clock, rows_hash, rows_total, rows_valid, mib_state, rows_dropped, rows_received} of the rule, or None; the result of the step is in topo_lld_source
     (no row: 0 and 0)."""
     names = ['clock', 'rows_hash', 'rows_total', 'rows_valid', 'mib_state', 'rows_dropped', 'rows_received']
     columns = ['coalesce((select %s(%s) from topo_lld_source o where o.itemid=s.itemid),0)' % ('max' if n == 'mib_state' else 'sum', n)
                if n in ('mib_state', 'rows_dropped') else n for n in names]
-    out = sql('select %s from topo_lld_snapshot s where itemid=%s' % (','.join(columns), itemid))
+    out = sql('select %s from topo_lld_snapshot s where itemid=%s' % (','.join(columns), item or itemid))
     return dict(zip(names, (int(v) if v.isdigit() and n != 'rows_hash' else v for n, v in zip(names, out.split('\t'))))) if out else None
 
 
@@ -77,13 +77,13 @@ def run_request():
     return tuple(out.split('\t')) if out else None
 
 
-def send(lines, settle):
+def send(lines, settle, key=KEY, item=None):
     """Values of one batch [(timestamp, value)], each with its timestamp (-T); a rule the server does not know yet is tried again. `settle`: a function of the snapshot
     that says the server has processed the batch (polled up to 40 s)."""
     for _ in range(40):
         with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:
             for ts, value in lines:
-                f.write('%s\t%s\t%d\t%s\n' % (HOST, KEY, ts, value))
+                f.write('%s\t%s\t%d\t%s\n' % (HOST, key, ts, value))
             f.flush()
             out = subprocess.run([SENDER, '-z', '127.0.0.1', '-p', '10051', '-T', '-i', f.name], capture_output=True, text=True).stdout
         if 'failed: 0' in out:
@@ -93,7 +93,7 @@ def send(lines, settle):
         return False
     end = time.time() + 40
     while time.time() < end:
-        s = snapshot()
+        s = snapshot(item)
         if s is not None and settle(s):
             return True
         time.sleep(1)
@@ -181,6 +181,22 @@ try:
     check(send([(t, obj([], 'found', 3)), (t + 1, obj([], 'found', 3))], lambda s: s['clock'] >= t), 'two equal values of one batch are processed')
     time.sleep(3)
     check(snapshot()['clock'] in (t, t + 1), 'equal values stay one duplicate or two writes; nothing else changes', snapshot())
+
+    print('=== a mapped LLD macro that the row does not have: the field is missing, the macro is not kept as text (task 242 part 6, LLD spec §2.2, D155) ===')
+    mapped = api('discoveryrule.create', {'hostid': hostid, 'name': 'Mapped macros', 'key_': KEY + '.mapped', 'type': 2})['itemids'][0]
+    api('topologyprototype.create', [{'itemid': mapped, 'sections': [{'section': 1, 'fields': [{'name': '{#IFNAME}', 'value': 'p-{#PORTNAME}'},
+                                                                                            {'name': '{#IFTYPE}', 'value': '{#KIND}'},
+                                                                                            {'name': '{#IFINDEX}', 'value': '{#IDX}'}]}]}])
+    rows = [dict(port(1, 'x'), **{'{#PORTNAME}': 'a', '{#KIND}': '6', '{#IDX}': '1'}), dict(port(2, 'x'), **{'{#PORTNAME}': 'b', '{#IDX}': '2'}),
+            dict(port(3, 'x'), **{'{#PORTNAME}': '', '{#KIND}': '6', '{#IDX}': '3'}), dict(port(4, 'x'), **{'{#PORTNAME}': 'd'}),      # no {#IDX}: the required field is missing
+            dict(port(5, 'x'), **{'{#PORTNAME}': 'e', '{#IDX}': ''})]
+    t += 10
+    check(send([(t, json.dumps(rows))], lambda s: s['clock'] == t, KEY + '.mapped', mapped), 'the rows are processed', snapshot(mapped))
+    stored = [json.loads(line) for line in sql('select row_json from topo_lld_row where itemid=%s order by if_index' % mapped).split('\n') if line]
+    got = [(row.get('if_index'), row.get('name'), row.get('if_type')) for row in stored]
+    check(got == [(1, 'p-a', '6'), (2, 'p-b', None), (3, None, '6')],
+          'a row without an optional macro has no such field (the default macro is not used); a row without the required one is skipped', got)
+    check(all('{#' not in json.dumps(row) for row in stored), 'no row keeps a macro as text', stored)
 
     rule = api('discoveryrule.get', {'itemids': [itemid], 'output': ['state', 'error']})[0]
     check(rule['state'] == '0', 'the rule stays supported', rule)
