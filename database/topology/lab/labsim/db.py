@@ -225,9 +225,11 @@ def age_topo(conn, stale_after):
         changed = set()
         for key in SEEN_KEYS:
             path = "'$.%s'" % key
+            # json-ok: a time of the run is a number; the type test and the cast below read it the same way on MySQL and MariaDB
             test = "%s AND JSON_TYPE(JSON_EXTRACT(attrs, %s)) <> 'NULL'" % (where, path)
             cur.execute('SELECT id FROM %s WHERE %s' % (table, test))
             changed.update(r[0] for r in cur.fetchall())
+            # json-ok: the stored number is cast before the subtraction and written back as a number
             cur.execute('UPDATE %s SET attrs = JSON_SET(attrs, %s, CAST(JSON_UNQUOTE(JSON_EXTRACT(attrs, %s)) AS SIGNED) - %%s) WHERE %s'
                         % (table, path, path, test), (seconds,))
         moved[name] = len(changed)

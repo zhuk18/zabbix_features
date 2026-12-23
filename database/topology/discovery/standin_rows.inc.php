@@ -54,7 +54,9 @@ BEGIN
 				t.ord, 0, NEW.clock, NEW.clock
 			FROM JSON_TABLE(NEW.rows_json, '$[*]' COLUMNS (ord FOR ORDINALITY)) t
 		ON DUPLICATE KEY UPDATE kind = VALUES(kind), row_json = VALUES(row_json), if_index = VALUES(if_index), last_seen = VALUES(last_seen), status = 0;
-		DELETE FROM topo_lld_row WHERE itemid = NEW.itemid AND CAST(SUBSTR(raw_key, 2) AS UNSIGNED) > JSON_LENGTH(NEW.rows_json);
+		-- only the rows of the list: a result made by hand has the raw key `o...` (standin_row_id), which MySQL 8.4 refuses to cast
+		DELETE FROM topo_lld_row WHERE itemid = NEW.itemid AND raw_key REGEXP '^r[0-9]+$'
+			AND CAST(REGEXP_SUBSTR(raw_key, '[0-9]+') AS UNSIGNED) > JSON_LENGTH(NEW.rows_json);
 	END IF;
 END
 SQL;

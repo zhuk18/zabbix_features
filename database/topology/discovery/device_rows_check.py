@@ -39,7 +39,8 @@ try:
     check(snap.startswith('0\t2\t[]'), 'two valid rows: empty snapshot (%s)' % snap[:60])
     err = call('discoveryrule.get', {'itemids': [rid], 'output': ['error', 'state']})[0]
     check('Topology (Device): 2 rows, one expected' in err['error'], 'the info text of the rule: %r' % err['error'])
-    send([{'{#LOC_SYSNAME}': 'a'}, {'{#IFINDEX}': '1'}])
+    # (the type of the second row is named: since task 243 a row with only {#IFINDEX} is taken for a Port)
+    send([{'{#LOC_SYSNAME}': 'a'}, {'{#TOPOLOGY.TYPE}': 'device', '{#IFINDEX}': '1'}])
     time.sleep(12)
     snap = sql("select rows_valid, rows_total from topo_lld_snapshot where itemid=%s" % rid)
     check(snap == '1\t2', 'one valid and one invalid row: the valid one is stored (%s)' % snap)

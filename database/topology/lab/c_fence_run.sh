@@ -5,8 +5,9 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
 # the lab's own server configuration (StartTopologyManagers=1; the file in conf/ keeps the default 0, lab/ENVIRONMENT.md)
-conf=database/topology/lab/run/zabbix_server.conf
-[ -f "$root/$conf" ] || conf=conf/zabbix_server.conf
+# LAB_SERVER_CONF: the configuration file of the lab server where it is kept elsewhere (an absolute path)
+conf=${LAB_SERVER_CONF:-database/topology/lab/run/zabbix_server.conf}
+[ -f "$conf" ] || [ -f "$root/$conf" ] || conf=conf/zabbix_server.conf
 out=${1:-$(mktemp -d)}
 py=${LABPY:-$HOME/work/labenv/bin/python}
 
@@ -28,7 +29,9 @@ build() {   # build [extra CFLAGS]: the object of the topology manager is built 
 	fi
 }
 
-install_and_start() { stop_server && cp "$root/src/zabbix_server/zabbix_server" "$root/sbin/zabbix_server" && (cd "$root" && ./sbin/zabbix_server -c $conf); }
+# (where sbin/zabbix_server is a link to the built file, there is nothing to copy and `cp` would refuse)
+install() { [ "$root/src/zabbix_server/zabbix_server" -ef "$root/sbin/zabbix_server" ] || cp "$root/src/zabbix_server/zabbix_server" "$root/sbin/zabbix_server"; }
+install_and_start() { stop_server && install && (cd "$root" && ./sbin/zabbix_server -c "$conf"); }
 
 restore() {
 	build && install_and_start && echo "the normal server is built, installed and started again" || { echo "RESTORE OF THE NORMAL SERVER FAILED, see $out/build.log" >&2; exit 2; }
