@@ -45,7 +45,7 @@ given by the name of the test (function `areas_of` of the script); a test can be
 | `manual` | manual Device | `manual_device_check.py` |
 | `junction` | the Junction projection | `test_junction.php`, `junction_check.py` |
 | `native` | the native step, push | `step_golden/*`, `test_push.py`, `device_rows_check.py`, `test_snapshot_clock.py`, `test_snapshot_result.py`, `test_dialog_value.php`, `lab/c_unit_check.py` |
-| `view` | the graph code without a browser | `test_topology_graph.js`, `test_node_label`, `test_leaf_groups`, `test_freshness`, `test_agent_interface_keys` |
+| `view` | the graph code without a browser | `test_topology_graph.js`, `test_node_label`, `test_leaf_groups`, `test_freshness`, `test_agent_interface_keys`, `test_panel_title.js` |
 | `page` | every check of the real page (headless Chrome) and the HTTP checks of the page | `ui_check_040/*`, `lab/php/*_http_check.php` |
 | `lab` | the lab unit tests, the corpus, the state of R1 | `lab/tests`, `corpus/*`, `view_scope_check.php` |
 | `api` | the API tests of the frontend (phpunit) | `ui/tests/api_json/*` |

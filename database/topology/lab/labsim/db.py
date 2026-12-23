@@ -222,6 +222,9 @@ def reset_topo(conn, keep_hosts=()):
         cur.execute('DELETE FROM topo_lld_snapshot')
     # task 213: the rows of the rules whose header is gone (the rows of a kept header stay with it)
     cur.execute('DELETE FROM topo_lld_row WHERE itemid NOT IN (SELECT itemid FROM topo_lld_snapshot)')
+    # task 242: the foreign keys are off here, so nothing cascades: the sources of the snapshots that are gone, and the targets of Discover network, whose Devices are deleted above
+    cur.execute('DELETE FROM topo_lld_source WHERE itemid NOT IN (SELECT itemid FROM topo_lld_snapshot)')
+    cur.execute('DELETE FROM topo_crawl_target')
     cur.execute('SET FOREIGN_KEY_CHECKS = 1')
 
 

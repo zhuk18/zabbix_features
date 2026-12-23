@@ -68,7 +68,7 @@ areas_of() {
 		*step_golden*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*|*c_unit_check*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
-		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*|*test_agent_interface_keys*) a="view" ;;
+		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*|*test_agent_interface_keys*|*test_panel_title*) a="view" ;;
 		page*|*page_shot*|*_check.py*|*nolink_host*) a="page" ;;
 		*) a="other" ;;
 	esac
@@ -255,6 +255,12 @@ if command -v node >/dev/null; then
 else
 	skip "test_topology_graph.js" "node is not installed"
 fi
+# task 242 part 10: the heading above the panel keeps no text of the panel before it
+if command -v node >/dev/null; then
+	exec_test "test_panel_title.js" /tmp/topo_t_panel_title.log node "$here/test_panel_title.js"
+else
+	skip "test_panel_title.js" "node is not installed"
+fi
 exec_test discovery/test_push.py /tmp/topo_t_test_push.log python3 "$here/discovery/test_push.py"
 # the C unit tests of the topology (task 241): the only run of normalization_cases.json; a build tree of its own (~/work/unittestbuild, a few minutes the first time)
 if [ -e /usr/include/cmocka.h ] && [ -e /usr/include/yaml.h ]; then
@@ -290,7 +296,7 @@ if [ -x "$labpy" ]; then
 	# task 240_fix part 4: the lab tests written as plain `def test_*` functions (pytest style: fixtures, pytest.skip) are not collected by unittest; they run through pytest, with the reason of every skip
 	# printed (-rs) so that a skip is never a silent pass. Four of them read or write the database `zabbix` (their own rows, removed by their ids) and skip when the tree, the database or R1 is missing.
 	if "$labpy" -c "import pytest" 2>/dev/null; then
-		exec_test "lab/tests (pytest: the plain test functions)" /tmp/topo_t_lab_pytest.log bash -c "cd '$here/lab' && '$labpy' -m pytest -q -rs tests/test_bridge_path.py tests/test_port_follows_name.py tests/test_mgmt_ip_scope.py tests/test_same_address.py tests/test_topology_targets.py tests/test_topology_targets_db.py tests/test_topology_housekeeper_db.py tests/test_lld_settle.py tests/test_discovery_no_host.py tests/test_port_class.py tests/test_linklocal.py"
+		exec_test "lab/tests (pytest: the plain test functions)" /tmp/topo_t_lab_pytest.log bash -c "cd '$here/lab' && '$labpy' -m pytest -q -rs tests/test_bridge_path.py tests/test_port_follows_name.py tests/test_mgmt_ip_scope.py tests/test_same_address.py tests/test_topology_targets.py tests/test_topology_targets_db.py tests/test_topology_housekeeper_db.py tests/test_lld_settle.py tests/test_discovery_no_host.py tests/test_port_class.py tests/test_linklocal.py tests/test_topology_config.py tests/test_reset_topo.py"
 	else
 		skip "lab/tests (pytest: the plain test functions)" "no pytest in $labpy (LABPY): pip install pytest"
 	fi

@@ -71,9 +71,11 @@ const view = new class {
 		title.textContent = text;
 	}
 
-	// A node panel has no title of its own (§12.5, 2.75): its header is the title.
+	// A node panel has no title of its own (§12.5, 2.75): its header is the title. The hidden heading keeps no text of the panel before it (a Junction, a group).
 	hideDetailsTitle() {
-		document.getElementById('topology-details-title').hidden = true;
+		const title = document.getElementById('topology-details-title');
+		title.hidden = true;
+		title.textContent = '';
 	}
 
 	async init() {

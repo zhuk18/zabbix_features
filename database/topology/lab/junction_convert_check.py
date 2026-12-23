@@ -50,6 +50,7 @@ def cleanup_device():
 
 
 def cleanup():
+    sql('drop trigger if exists %s_fail' % PREFIX)
     cleanup_device()
     for t in api.call('token.get', {'output': ['tokenid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('token.delete', [t['tokenid']])
@@ -135,6 +136,21 @@ try:
     check(not ok and made() == 0, 'a User type gets nothing', m)
     ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts}, token=users['admin'].token)
     check(not ok and made() == 0 and 'permissions' in m.lower(), 'an Admin without write evidence on the Devices of the anchor Ports: refused as a whole, nothing made', m)
+
+    print('=== an error in the middle of the transaction: nothing stays ===')
+    def state():
+        return sql("select (select count(*) from topo_nodes), (select count(*) from topo_edges), (select count(*) from auditlog where resourcetype in (59,60,61))")[0]
+    before = state()
+    # the last write of the action: the acknowledgments of "Keep manual"; the Device, its Ports and the links are written before it
+    # through stdin with a delimiter of its own (the body has semicolons), and an error stops the check: without the trigger it would prove nothing
+    subprocess.run(['mysql', '-uzabbix', 'zabbix'], text=True, check=True, input="delimiter //\ncreate trigger %s_fail before update on topo_edges for each row "
+                   "begin if json_contains_path(new.attrs, 'one', '$.shadow_ack') then signal sqlstate '45000' set message_text = 'forced by the check'; end if; end//\n" % PREFIX)
+    try:
+        ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
+    finally:
+        sql('drop trigger if exists %s_fail' % PREFIX)
+    check(not ok, 'the call fails', m)
+    check(made() == 0 and state() == before, 'no Device, Port, link or audit record stays', [before, state(), made()])
 
     print('=== convert (the API) ===')
     r = api.call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
