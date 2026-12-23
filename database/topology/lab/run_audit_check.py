@@ -109,7 +109,10 @@ check(records(row[0]) == [], 'a timer run that changes nothing writes no record'
 def delete_a_device():
     device = sql("""select d.id from topo_nodes d where d.type = 'device' and d.represented_by_node_id is null and d.host_ref is null
         and not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and e.type <> 'physical_link')
-        and exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id) order by d.id desc limit 1""")
+        and exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id)
+        and not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) join topo_edges o on p.id in (o.src_id, o.dst_id)
+            or o.src_id in (select q.id from topo_nodes q where q.device_id = p.device_id) or o.dst_id in (select q.id from topo_nodes q where q.device_id = p.device_id)
+            where p.device_id = d.id and json_extract(o.attrs, '$.superseded_at') is not null) order by d.id desc limit 1""")
     if not device:
         raise model.LabError('the stand has no discovered Device that can be deleted')
     wait_idle()
