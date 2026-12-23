@@ -5,7 +5,9 @@
   2. a `timer` run that changes nothing: no record;
   3. a `data` run that creates a Device (a Device is deleted first, the run makes it again): one record;
   4. a run with a failed reporter (a database trigger of the check refuses the write of a node): one record, not "done";
-  5. with the audit log switched off: a user run writes no record.
+  5. with "Log system actions" off (D180): a `data` run that creates a Device writes no record, a user run still writes one;
+  6. a run whose resolve stage fails (a trigger refuses the insert of a link) ends with `error`, the counts of that stage are 0, the record says "failed" (D180);
+  7. with the audit log switched off: a user run writes no record.
 
 Needs ZBX_TOKEN, R1 up and the server with StartTopologyManagers=1. It puts R1 back (a last user run), the trigger and the setting are removed also when a check fails. Exit code 1 when a check fails."""
 import atexit, json, os, sys, time
@@ -139,7 +141,32 @@ check((summary.get('reporters_failed') or {}).get('count', 0) > 0, 'the run has 
 found = records(row[0])
 check(len(found) == 1 and json.loads(found[0][5])['topologyrun.status'][1] in ('done with warnings', 'failed'), 'a run with a failed reporter writes one record', [row[1], found])
 
-# 5. the audit log switched off
+# 5. "Log system actions" off
+saved = api.call('settings.get', {'output': ['auditlog_mode']})['auditlog_mode']
+try:
+    api.call('settings.update', {'auditlog_mode': '0'})
+    delete_a_device()
+    row = server_run('data')
+    check(json.loads(row[5]).get('devices_created', 0) > 0 and records(row[0]) == [], 'with "Log system actions" off a data run that creates a Device writes no record',
+          [row[1], records(row[0])])
+    result = user_run()
+    check(len(records(result['run_id'])) == 1, 'and a user run still writes one', records(result['run_id']))
+finally:
+    api.call('settings.update', {'auditlog_mode': saved})
+
+# 6. the resolve stage fails
+delete_a_device()
+sql("create trigger %s before insert on topo_edges for each row signal sqlstate '45000' set message_text = 'audit check'" % TRIGGER)
+row = server_run('data')
+remove_trigger()
+summary = json.loads(row[5])
+check(row[1] == 'error', 'a run whose resolve stage fails ends with error', row[:2])
+check(not any(summary.get(k) for k in ('links_created', 'links_superseded', 'links_revived')) and not any((summary.get('observations') or {}).values()),
+      'the counts of the stage that was rolled back are 0', {k: summary.get(k) for k in ('devices_created', 'links_created', 'observations')})
+found = records(row[0])
+check(len(found) == 1 and json.loads(found[0][5])['topologyrun.status'][1] == 'failed', 'and it is recorded as failed', found)
+
+# 7. the audit log switched off
 saved = api.call('settings.get', {'output': ['auditlog_enabled']})['auditlog_enabled']
 try:
     api.call('settings.update', {'auditlog_enabled': '0'})

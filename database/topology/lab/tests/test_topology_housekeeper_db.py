@@ -228,6 +228,19 @@ def test_housekeeping(tmp_path):
         got = run(exe, settings, period=DAY)
         assert got['devices'] == 1 and f.exists('topo_nodes', [d3]) == {d3} and f.exists('topo_nodes', [d8]) == set()
 
+        # D180: the record is a system action, none while "Log system actions" or the audit log is off; the cycle deletes as before
+        for name in ('auditlog_mode', 'auditlog_enabled'):
+            saved = f.sql('SELECT value_int FROM settings WHERE name = %s', (name,))[0][0]
+            quiet = f.dev('d058-' + name, out)
+            f.sql("DELETE FROM auditlog WHERE resourcetype = 62 AND clock = %s", (NOW,))
+            try:
+                f.sql('UPDATE settings SET value_int = 0 WHERE name = %s', (name,))
+                got = run(exe, settings)
+            finally:
+                f.sql('UPDATE settings SET value_int = %s WHERE name = %s', (saved, name))
+            assert got['devices'] == 1 and f.exists('topo_nodes', [quiet]) == set()
+            assert f.sql("SELECT COUNT(*) FROM auditlog WHERE resourcetype = 62 AND clock = %s", (NOW,))[0][0] == 0, name
+
         # the batch: three eligible Devices, a batch of 1 still takes them all in the cycle (one batch after another)
         extra = [f.dev('d056-b%d' % i, out) for i in range(3)]
         got = run(exe, settings, batch=1)

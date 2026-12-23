@@ -671,8 +671,9 @@ static void	topology_manager_audit_field(zbx_jv_t *details, const char *name, co
  *          warnings, or it created a Device, or a link was created,          *
  *          replaced or became active again                                   *
  *                                                                            *
- * Comments: nothing is written when the audit log is off; a failure to write  *
- *           does not fail the run                                            *
+ * Comments: nothing is written when the audit log is off; a run that no user  *
+ *           requested is a system action and needs "Log system actions" too  *
+ *           (D180). A failure to write does not fail the run                 *
  *                                                                            *
  ******************************************************************************/
 static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const zbx_jv_t *summary)
@@ -685,7 +686,7 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 	zbx_jv_t	*details;
 	char		auditid[CUID_LEN], recordsetid[CUID_LEN], number[MAX_ID_LEN + 1], *value, *text, *text_esc,
 			*name_esc;
-	int		changed = 0;
+	int		changed = 0, system_actions = 1;
 
 	if (NULL != (value = topology_manager_read_setting(db, "value_int", "auditlog_enabled")))
 	{
@@ -695,6 +696,12 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 
 		if (0 == enabled)
 			return;
+	}
+
+	if (NULL != (value = topology_manager_read_setting(db, "value_int", "auditlog_mode")))
+	{
+		system_actions = atoi(value);
+		zbx_free(value);
 	}
 
 	if (NULL == (result = zbx_dbconn_select(db, "select run_id,started_at,finished_at,started_by,started_reason"
@@ -714,7 +721,7 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 	for (size_t i = 0; i < ARRSIZE(counts); i++)
 		changed |= 0 != zbx_jv_get_int(summary, counts[i], 0);
 
-	if (0 != strcmp(row[4], "user") && 0 == strcmp(result_name, "done") && 0 == changed)
+	if (0 != strcmp(row[4], "user") && (0 == system_actions || (0 == strcmp(result_name, "done") && 0 == changed)))
 		goto out;
 
 	details = zbx_jv_obj();

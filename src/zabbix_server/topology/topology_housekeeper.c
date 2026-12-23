@@ -589,6 +589,27 @@ int	zbx_topology_housekeeping_deleted(const zbx_topology_hk_result_t *result)
 	return result->devices + result->ports + result->links + result->observations;
 }
 
+/* the audit log and "Log system actions" are both on (D180); a setting without its row counts as on */
+static int	topology_hk_audit_on(void)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	int		on = 1;
+
+	if (NULL == (result = zbx_db_select("select value_int from settings"
+			" where name in ('auditlog_enabled','auditlog_mode')")))
+	{
+		return 0;
+	}
+
+	while (NULL != (row = zbx_db_fetch(result)))
+		on &= 0 != atoi(row[0]);
+
+	zbx_db_free_result(result);
+
+	return on;
+}
+
 /* one record "Topology" (resource 62) of the Zabbix server per cycle that deleted something (model 8.10 "Audit"): the counts */
 static void	topology_hk_audit(const zbx_topology_hk_result_t *result, int now, int period)
 {
@@ -685,7 +706,7 @@ void	zbx_topology_housekeeping(int now, int period, int batch, const zbx_topolog
 		zbx_free(recheck);
 	}
 
-	if (0 != zbx_topology_housekeeping_deleted(result))
+	if (0 != zbx_topology_housekeeping_deleted(result) && 0 != topology_hk_audit_on())
 		topology_hk_audit(result, now, period);
 
 	topology_hk_lease_release(token);

@@ -41,7 +41,7 @@ $audit_settings_tab = (new CFormGrid())
 	->addItem([
 		new CLabel([
 			_('Log system actions'),
-			makeHelpIcon(_('Log changes by low-level discovery, network discovery and autoregistration'))
+			makeHelpIcon(_('Log changes by low-level discovery, network discovery, autoregistration and topology'))
 		], 'auditlog_mode'),
 		new CFormField(
 			(new CCheckBox('auditlog_mode'))
