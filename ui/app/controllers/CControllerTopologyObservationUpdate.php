@@ -21,9 +21,7 @@ class CControllerTopologyObservationUpdate extends CController {
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
-			'rowids' =>			'required|array_db topo_lld_row.topo_lld_rowid',
-			'deviceid' =>		'id',
-			'portid' =>			'id'
+			'rowids' =>			'required|array_db topo_lld_row.topo_lld_rowid'
 		]);
 
 		if (!$ret) {
@@ -44,14 +42,8 @@ class CControllerTopologyObservationUpdate extends CController {
 			static fn(string $id): array => ['topo_lld_rowid' => $id, 'disabled' => $disabled], array_values($this->getInput('rowids'))
 		));
 
-		// the filter of the list is in the profile; the two filters without a field are in the URL
+		// the filter of the list is in the profile
 		$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyobservation.list');
-
-		foreach (['deviceid', 'portid'] as $name) {
-			if ($this->hasInput($name)) {
-				$url->setArgument($name, $this->getInput($name));
-			}
-		}
 
 		$response = new CControllerResponseRedirect($url);
 

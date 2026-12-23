@@ -25,12 +25,6 @@ $filter = $data['filter'];
 
 $url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyobservation.list');
 
-foreach (['deviceid', 'portid'] as $name) {
-	if ($filter[$name] !== null) {
-		$url->setArgument($name, $filter[$name]);
-	}
-}
-
 $type_names = [ZBX_TOPOLOGY_SECTION_DEVICE => _('Device'), ZBX_TOPOLOGY_SECTION_PORT => _('Port'), ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbor')];
 $outcome_names = CTopologyObservationText::outcomes();
 
@@ -61,7 +55,8 @@ $left = (new CFormGrid())
 		['srctbl' => 'hosts', 'srcfld1' => 'hostid']))])
 	->addItem([new CLabel(_('Discovery rule'), 'filter_rule'), new CFormField((new CTextBox('filter_rule', $filter['rule']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))])
 	->addItem([new CLabel(_('Type')), new CFormField((new CCheckBoxList('filter_sections'))->setOptions($check_options($type_names, $filter['sections'])))])
-	->addItem([new CLabel(_('Neighbor'), 'filter_neighbor'), new CFormField((new CTextBox('filter_neighbor', $filter['neighbor']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))]);
+	->addItem([new CLabel(_('Neighbor'), 'filter_neighbor'), new CFormField((new CTextBox('filter_neighbor', $filter['neighbor']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))])
+	->addItem([new CLabel(_('Local port'), 'filter_port'), new CFormField((new CTextBox('filter_port', $filter['port']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))]);
 
 $right = (new CFormGrid())
 	->addClass(CFormGrid::ZBX_STYLE_FORM_GRID_LABEL_WIDTH_TRUE)
@@ -74,38 +69,16 @@ $right = (new CFormGrid())
 	])))]);
 
 $filter_form = (new CFilter())
-	->setResetUrl((clone $url)->removeArgument('deviceid')->removeArgument('portid'))
+	->setResetUrl($url)
 	->setProfile('web.topology.observations.filter')
 	->setActiveTab($data['active_tab'])
 	->addFormItem((new CVar('action', 'topologyobservation.list'))->removeId())
 	->addFilterTab(_('Filter'), [$left, $right]);
 
-foreach (['deviceid', 'portid'] as $name) {
-	if ($filter[$name] !== null) {
-		$filter_form->addFormItem((new CVar($name, $filter[$name]))->removeId());
-	}
-}
-
-// the two filters without a field
-$chips = [];
-
-foreach (['deviceid' => _('Device'), 'portid' => _('Port')] as $name => $label) {
-	if ($filter[$name] !== null) {
-		$chips[] = new CSpan([$label.': ', (string) $data['filter_names'][$name], ' ', new CLink(_('clear'), (clone $url)->removeArgument($name))]);
-		$chips[] = ' ';
-	}
-}
-
 $form = (new CForm())
 	->setName('topology_observations')
 	->setAction((clone $url)->getUrl())
 	->addItem((new CVar(CSRF_TOKEN_NAME, $data['csrf_token']))->removeId());
-
-foreach (['deviceid', 'portid'] as $name) {
-	if ($filter[$name] !== null) {
-		$form->addItem((new CVar($name, $filter[$name]))->removeId());
-	}
-}
 
 $sorting = static fn (string $label, string $field) => make_sorting_header($label, $field, $data['sort'], $data['sortorder'], $url->getUrl());
 
@@ -138,13 +111,13 @@ foreach ($data['rows'] as $row) {
 			], static fn ($part): bool => $part !== null && $part !== ''));
 		}
 
-		// the Device as a link when the user may see it (the API leaves its id out otherwise): the rows about it
+		// the Device as a link when the user may see it (the API leaves its id out otherwise): the list filtered by it
 		$deviceid = $row['result']['device_id'] ?? '';
-		$neighbor = $deviceid !== ''
+		$neighbor = $deviceid !== '' && $row['neighbor_filter'] !== ''
 			? new CLink($neighbor_name !== '' ? $neighbor_name : '#'.$deviceid, (new CUrl('zabbix.php'))
 				->setArgument('action', 'topologyobservation.list')
 				->setArgument('filter_set', 1)
-				->setArgument('deviceid', $deviceid))
+				->setArgument('filter_neighbor', $row['neighbor_filter']))
 			: $neighbor_name;
 	}
 	elseif ($row['section'] == ZBX_TOPOLOGY_SECTION_PORT) {
@@ -214,10 +187,7 @@ if (count($filter['hostids']) == 1) {
 	$page->setNavigation(getHostNavigation('topology_observations', $filter['hostids'][0]));
 }
 
-$page->addItem($filter_form);
-
-if ($chips) {
-	$page->addItem(new CDiv($chips));
-}
-
-$page->addItem($form)->show();
+$page
+	->addItem($filter_form)
+	->addItem($form)
+	->show();

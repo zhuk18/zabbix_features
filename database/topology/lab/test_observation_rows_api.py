@@ -2,18 +2,24 @@
 """Task 245 part 1: `topologyobservationrow.get` with groupids, outcomes, deviceids and portids (API 0.57 §5.8), the rights in the query, and countOutput.
 
 Uses two lab switches that have rows (SW12 and SW13). Makes a host group with SW13, a user group that reads only that group, a user and a token; removes them at the end.
+The last part (task 248) logs into the frontend as a Super admin and as that user and reads the list page with the filter.
 Writes no topology data, except that it puts an address into one row for the search check and puts the row back. Needs ZBX_TOKEN (Super admin) in the environment, and php.
 
     python test_observation_rows_api.py
 """
+import http.cookiejar
 import os
+import re
 import subprocess
 import sys
+import urllib.parse
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from labsim import zbx  # noqa: E402
 
 URL = 'http://localhost/zabbix/ui/api_jsonrpc.php'
+PAGE = 'http://localhost/zabbix/ui/'
 NAME = 'topo-t-245'
 failures = []
 
@@ -42,6 +48,72 @@ def truth(where):
                                           'LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid WHERE ' + where))
 
 
+def login(username, password):
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener.open(PAGE + 'index.php', urllib.parse.urlencode({'name': username, 'password': password, 'enter': 'Sign in'}).encode()).read()
+    return opener
+
+
+def listed(browser, **filters):
+    """The ids of the rows of the list Topology observations with this filter, as the page of the user shows them."""
+    query = [('action', 'topologyobservation.list'), ('filter_set', 1)] + [('filter_' + name, value) for name, value in filters.items()]
+    html = browser.open(PAGE + 'zabbix.php?' + urllib.parse.urlencode(query)).read().decode()
+    assert 'name="filter_neighbor"' in html, 'not the list page'
+    return sorted(int(rowid) for rowid in re.findall(r'name="rowids\[(\d+)\]"', html))
+
+
+def check_filter(api, made, username, password):
+    """Task 248 part 1 (D204): "Neighbor" finds by the Device too, "Local port" by the exact name; through the page, as a Super admin and as the user who reads one host."""
+    admin_password = 'Aa1!' + os.urandom(12).hex()
+    admin_role = sql("SELECT roleid FROM role WHERE type=3 ORDER BY roleid LIMIT 1")[0][0]
+    made['admin'] = api.call('user.create', {'username': NAME + '-admin', 'passwd': admin_password, 'roleid': admin_role, 'rows_per_page': 5000,
+                                              'usrgrps': [{'usrgrpid': made['usrgrp']}]})['userids'][0]
+    admin, user = login(NAME + '-admin', admin_password), login(username, password)
+    devices = dict((d['deviceid'], d) for d in api.call('topologydevice.get', {'output': ['deviceid', 'name', 'chassis_id']}))
+
+    print('=== task 248 part 1: the filter of the page ===')
+    # a Device that LLDP and CDP report, where the CDP row has a MAC and no name
+    pairs = sql("SELECT o.device_id,c.topo_lld_rowid,l.topo_lld_rowid,c.name,c.raw_key,c.row_json FROM topo_observations o JOIN topo_lld_row c ON c.topo_lld_rowid=o.row_id "
+                "JOIN topo_observations o2 ON o2.device_id=o.device_id AND o2.itemid<>o.itemid JOIN topo_lld_row l ON l.topo_lld_rowid=o2.row_id "
+                "WHERE INSTR(c.row_json,CONCAT('source',CHAR(34),':',CHAR(34),'cdp'))>0 AND INSTR(l.row_json,CONCAT('source',CHAR(34),':',CHAR(34),'lldp'))>0")
+    pairs = [p for p in pairs if p[0] in devices and ':' not in devices[p[0]]['name']
+             and not any(devices[p[0]]['name'].lower() in text.lower() for text in p[3:])]
+    if pairs:
+        device, cdp, lldp = pairs[0][:3]
+        got = listed(admin, neighbor=devices[device]['name'])
+        check(int(cdp) in got and int(lldp) in got, 'the name "%s" finds the LLDP row and the CDP row with only a MAC' % devices[device]['name'], (cdp, lldp, got))
+    else:
+        check(False, 'no Device with an LLDP row and a CDP row without a name was found')
+
+    # one of several Devices with one name, by its hardware ID
+    by_name = {}
+    for d in devices.values():
+        if d['chassis_id']:
+            by_name.setdefault(d['name'], []).append(d)
+    name, same = max(by_name.items(), key=lambda item: len(item[1]))
+    of = lambda d: truth('o.device_id=%s' % d['deviceid'])
+    one = next(d for d in same if of(d))
+    got = listed(admin, neighbor=one['chassis_id'])
+    others = set(row for d in same if d is not one for row in of(d))
+    check(len(same) > 1 and set(of(one)) <= set(got) and not others & set(got), 'the hardware ID of one of the %d Devices "%s" finds only its rows' % (len(same), name), got)
+    check(set(listed(admin, neighbor=name)) >= set(row for d in same for row in of(d)), 'the name finds the rows of all of them')
+
+    port = "JSON_UNQUOTE(JSON_EXTRACT(p.attrs,'$.name'))"
+    of_port = lambda where: sorted(int(r[0]) for r in sql('SELECT o.row_id FROM topo_observations o JOIN topo_nodes p ON p.id=o.local_port_id WHERE ' + where))
+    got = listed(admin, port='3')
+    check(got and got == of_port("%s='3'" % port) and not set(got) & set(of_port("%s='13'" % port)) and of_port("%s='13'" % port),
+          '"3" in Local port finds the port "3" and not "13" (%d)' % len(got), got)
+
+    # a Device that the user can't see (no evidence of a readable host)
+    seen = set(d['deviceid'] for d in zbx.Api(URL, made['session']).call('topologydevice.get', {'output': ['deviceid']}))
+    hidden = [d for d in devices.values() if d['deviceid'] not in seen and of(d) and d['name'] and len(by_name.get(d['name'], [])) == 1]
+    if hidden:
+        check(listed(user, neighbor=hidden[0]['name']) == [] and listed(admin, neighbor=hidden[0]['name']) != [],
+              'a user who does not see the Device finds no row by its name')
+    else:
+        check(False, 'no Device that the user can\'t see was found for the check')
+
+
 def main():
     api = zbx.Api(URL)
     hosts = dict((name, hostid) for hostid, name in sql(
@@ -54,10 +126,12 @@ def main():
         api.call('hostgroup.massadd', {'groups': [{'groupid': made['group']}], 'hosts': [{'hostid': b}]})
         made['usrgrp'] = api.call('usergroup.create', {'name': NAME, 'hostgroup_rights': [{'id': made['group'], 'permission': 2}]})['usrgrpids'][0]
         role = sql("SELECT roleid FROM role WHERE type=1 ORDER BY roleid LIMIT 1")[0][0]
-        made['user'] = api.call('user.create', {'username': NAME, 'passwd': 'Aa1!' + os.urandom(12).hex(), 'roleid': role,
+        password = 'Aa1!' + os.urandom(12).hex()
+        made['user'] = api.call('user.create', {'username': NAME, 'passwd': password, 'roleid': role, 'rows_per_page': 5000,
                                                  'usrgrps': [{'usrgrpid': made['usrgrp']}]})['userids'][0]
         made['token'] = api.call('token.create', {'name': NAME, 'userid': made['user']})['tokenids'][0]
-        user = zbx.Api(URL, api.call('token.generate', [made['token']])[0]['token'])
+        made['session'] = api.call('token.generate', [made['token']])[0]['token']
+        user = zbx.Api(URL, made['session'])
 
         print('=== the new parameters (Super admin) ===')
         check(ids(rows(api, groupids=[made['group']])) == truth('i.hostid=%s' % b), 'groupids: the rows of the hosts of the group')
@@ -125,8 +199,9 @@ def main():
             check(found('77.1.2') == [], 'the middle of an address does not')
         finally:
             sql("UPDATE topo_lld_row SET row_json=UNHEX('%s') WHERE topo_lld_rowid=%s" % (old, rowid))
+        check_filter(api, made, NAME, password)
     finally:
-        for method, key in [('token.delete', 'token'), ('user.delete', 'user'), ('usergroup.delete', 'usrgrp'), ('hostgroup.delete', 'group')]:
+        for method, key in [('token.delete', 'token'), ('user.delete', 'admin'), ('user.delete', 'user'), ('usergroup.delete', 'usrgrp'), ('hostgroup.delete', 'group')]:
             if key in made:
                 api.call(method, [made[key]])
 

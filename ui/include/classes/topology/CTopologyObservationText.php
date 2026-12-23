@@ -132,35 +132,6 @@ final class CTopologyObservationText {
 		return $observations;
 	}
 
-	/** The name of the Device for the filter "Device" of the list; "#<id>" when the user can't see it. */
-	public static function deviceName(string $deviceid, array $user_data): string {
-		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
-		$devices = $reader->deviceObjects($reader->visibleDevices([$deviceid]));
-
-		return $devices[$deviceid]['name'] ?? '#'.$deviceid;
-	}
-
-	/** The name of the Port with its Device for the filter "Port" of the list; "#<id>" when the user can't see it. */
-	public static function portName(string $portid, array $user_data): string {
-		$port = DBfetch(DBselect('SELECT device_id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND id='.zbx_dbstr($portid)), false);
-
-		if (!$port || $port['device_id'] === null) {
-			return '#'.$portid;
-		}
-
-		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
-		$visible = $reader->visibleDevices([(string) $port['device_id']]);
-		$ports = $reader->portObjects($visible, $reader->linkObjects(null, null, [$portid], null, false), [$portid]);
-
-		if (!array_key_exists($portid, $ports)) {
-			return '#'.$portid;
-		}
-
-		$devices = $reader->deviceObjects($visible);
-
-		return $devices[$port['device_id']]['name'].' '.($ports[$portid]['name'] !== '' ? $ports[$portid]['name'] : '#'.$portid);
-	}
-
 	/** What a row says about its neighbor: its name, else its hardware ID or address. */
 	private static function claimedName(string $remote_attrs, string $remote_key): string {
 		$attrs = json_decode($remote_attrs, true) ?: [];

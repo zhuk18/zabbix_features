@@ -26,19 +26,6 @@ $check($visible !== [] && $hidden !== [], 'the user sees some Devices and not ot
 
 $seen_id = (string) array_key_first($visible);
 $hidden_id = $hidden[0];
-$check(CTopologyObservationText::deviceName($seen_id, $user) !== '#'.$seen_id, 'the filter "Device" names a Device that the user sees');
-$check(CTopologyObservationText::deviceName($hidden_id, $user) === '#'.$hidden_id, 'and gives "#<id>" for one that the user does not see', CTopologyObservationText::deviceName($hidden_id, $user));
-
-$port_of = static function (array $device_ids): ?string {
-	$row = DBfetch(DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionInt('device_id', $device_ids), 1));
-
-	return $row ? (string) $row['id'] : null;
-};
-$hidden_port = $port_of($hidden);
-$check($hidden_port !== null && CTopologyObservationText::portName($hidden_port, $user) === '#'.$hidden_port, 'the filter "Port" gives "#<id>" for a port of a hidden Device', $hidden_port);
-$own = DBfetch(DBselect('SELECT o.local_port_id FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE o.local_port_id IS NOT NULL AND i.hostid='.zbx_dbstr($hostid), 1));
-$name = CTopologyObservationText::portName((string) $own['local_port_id'], $user);
-$check($name !== '#'.$own['local_port_id'], 'and names a port of the readable host', $name);
 
 // the observations as getObservations() gives them, with a Device and a link of the hidden part
 $link = DBfetch(DBselect('SELECT e.id FROM topo_edges e JOIN topo_nodes s ON s.id=e.src_id LEFT JOIN topo_nodes d ON d.id=e.dst_id WHERE '.dbConditionInt('s.device_id', $hidden).

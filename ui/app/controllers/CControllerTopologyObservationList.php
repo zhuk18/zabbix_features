@@ -17,8 +17,8 @@
 /**
  * The topology observations of the hosts that the user can read (UI spec §12.11, D197): the rows that the topology rules create, with their results.
  *
- * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. `deviceid` (the rows whose result is this Device) and `portid` (the rows of this local port) are
- * filters without a field: they live in the URL only.
+ * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. "Neighbor" also finds the rows whose result is a Device with the text in its name or hardware
+ * ID, "Local port" the rows whose result has a local port of exactly this name (D204).
  */
 class CControllerTopologyObservationList extends CController {
 
@@ -38,11 +38,10 @@ class CControllerTopologyObservationList extends CController {
 			'filter_rule' =>		'string',
 			'filter_sections' =>	'array',
 			'filter_neighbor' =>	'string',
+			'filter_port' =>		'string',
 			'filter_outcomes' =>	'array',
 			'filter_status' =>		'in -1,0,1',
 			'filter_disabled' =>	'in -1,0,1',
-			'deviceid' =>			'id',
-			'portid' =>				'id',
 			'sort' =>				'in host,rule,section,last_seen',
 			'sortorder' =>			'in '.ZBX_SORT_DOWN.','.ZBX_SORT_UP,
 			'page' =>				'ge 1'
@@ -67,8 +66,6 @@ class CControllerTopologyObservationList extends CController {
 		CProfile::update(self::PROFILE.'sortorder', $sortorder, PROFILE_TYPE_STR);
 
 		$filter = $this->readFilter();
-		$filter['deviceid'] = $this->hasInput('deviceid') ? $this->getInput('deviceid') : null;
-		$filter['portid'] = $this->hasInput('portid') ? $this->getInput('portid') : null;
 
 		$limit = CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT) + 1;
 		$rows = $this->getRows($filter, $sort, $sortorder, $limit);
@@ -94,27 +91,11 @@ class CControllerTopologyObservationList extends CController {
 
 		$url = (new CUrl('zabbix.php'))->setArgument('action', $this->getAction());
 
-		foreach (['deviceid', 'portid'] as $name) {
-			if ($filter[$name] !== null) {
-				$url->setArgument($name, $filter[$name]);
-			}
-		}
-
 		$page = $this->getInput('page', 1);
 		CPagerHelper::savePage($this->getAction(), $page);
 		$paging = CPagerHelper::paginate($page, $rows, $sortorder, $url);
 
 		$this->addDetails($rows);
-
-		$names = ['deviceid' => null, 'portid' => null];
-
-		if ($filter['deviceid'] !== null) {
-			$names['deviceid'] = CTopologyObservationText::deviceName($filter['deviceid'], CWebUser::$data);
-		}
-
-		if ($filter['portid'] !== null) {
-			$names['portid'] = CTopologyObservationText::portName($filter['portid'], CWebUser::$data);
-		}
 
 		$response = new CControllerResponseData([
 			'filter' => $filter,
@@ -124,7 +105,6 @@ class CControllerTopologyObservationList extends CController {
 			'filter_hosts' => $filter['hostids'] ? CArrayHelper::renameObjectsKeys(API::Host()->get([
 				'output' => ['hostid', 'name'], 'hostids' => $filter['hostids']
 			]), ['hostid' => 'id']) : [],
-			'filter_names' => $names,
 			'active_tab' => CProfile::get(self::PROFILE.'filter.active', 1),
 			'rows' => $rows,
 			'sort' => $sort,
@@ -143,7 +123,7 @@ class CControllerTopologyObservationList extends CController {
 	 */
 	private function readFilter(): array {
 		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'sections' => PROFILE_TYPE_INT, 'outcomes' => PROFILE_TYPE_STR];
-		$texts = ['rule', 'neighbor'];
+		$texts = ['rule', 'neighbor', 'port'];
 		$states = ['status', 'disabled'];
 
 		// an old URL of the page of one host is a filter by this host
@@ -228,10 +208,6 @@ class CControllerTopologyObservationList extends CController {
 			$options['itemids'] = $itemids;
 		}
 
-		if ($filter['neighbor'] !== '') {
-			$options['search'] = $filter['neighbor'];
-		}
-
 		if ($filter['status'] >= 0) {
 			$options['status'] = $filter['status'];
 		}
@@ -240,15 +216,61 @@ class CControllerTopologyObservationList extends CController {
 			$options['disabled'] = $filter['disabled'];
 		}
 
-		if ($filter['deviceid'] !== null) {
-			$options['deviceids'] = [$filter['deviceid']];
+		if ($filter['port'] !== '') {
+			$portids = $this->getPortIds($filter['port'], $filter['hostids']);
+
+			if (!$portids) {
+				return [];
+			}
+
+			$options['portids'] = $portids;
 		}
 
-		if ($filter['portid'] !== null) {
-			$options['portids'] = [$filter['portid']];
+		if ($filter['neighbor'] !== '') {
+			return $this->getRowsOfNeighbor($filter['neighbor'], $options);
 		}
 
 		return API::TopologyObservationRow()->get($options);
+	}
+
+	/**
+	 * The ports that the user sees with exactly this name, without a difference of upper and lower case.
+	 */
+	private function getPortIds(string $name, array $hostids): array {
+		$ports = API::TopologyPort()->get(['output' => ['portid', 'name'], 'search' => ['name' => $name]]
+			+ ($hostids ? ['hostids' => $hostids] : [])
+		);
+		$name = mb_strtolower($name);
+
+		return array_column(array_filter($ports, static fn (array $port): bool => mb_strtolower($port['name']) === $name), 'portid');
+	}
+
+	/**
+	 * The rows that have the text themselves (API §5.8 `search`) and the rows whose result is a Device with the text in its name or hardware ID; only Devices that the user sees are
+	 * found. Both conditions are read with the other filters and the limit, and the rows of the two together are sorted and limited by the database: the list and its count are those of one
+	 * query with both conditions.
+	 */
+	private function getRowsOfNeighbor(string $text, array $options): array {
+		$devices = API::TopologyDevice()->get([
+			'output' => ['deviceid'],
+			'search' => ['name' => $text, 'chassis_id' => $text, 'chassis_text' => $text],
+			'searchByAny' => true,
+			'preservekeys' => true
+		]);
+
+		if (!$devices) {
+			return API::TopologyObservationRow()->get($options + ['search' => $text]);
+		}
+
+		$ids_only = ['output' => ['topo_lld_rowid'], 'selectResult' => null] + $options;
+		$rowids = array_merge(
+			array_column(API::TopologyObservationRow()->get($ids_only + ['search' => $text]), 'topo_lld_rowid'),
+			array_column(API::TopologyObservationRow()->get($ids_only + ['deviceids' => array_keys($devices)]), 'topo_lld_rowid')
+		);
+
+		return $rowids
+			? API::TopologyObservationRow()->get(['topo_lld_rowids' => array_values(array_unique($rowids))] + $options)
+			: [];
 	}
 
 	/**
@@ -275,6 +297,11 @@ class CControllerTopologyObservationList extends CController {
 			$observations[$observation['row_id']] = $observation;
 		}
 
+		// what the link in the column "Neighbor" filters by: the hardware ID of the Device, else its name
+		$deviceids = array_filter(array_map(static fn (array $row): string => (string) ($row['result']['device_id'] ?? ''), $rows), static fn (string $id): bool => $id !== '');
+		$devices = $deviceids ? API::TopologyDevice()->get([
+			'output' => ['name', 'chassis_id', 'chassis_text'], 'deviceids' => array_values(array_unique($deviceids)), 'preservekeys' => true
+		]) : [];
 		$holders = [];
 
 		foreach ($rows as $row) {
@@ -290,6 +317,8 @@ class CControllerTopologyObservationList extends CController {
 		foreach ($rows as &$row) {
 			$row['values'] = $values[$row['topo_lld_rowid']] ?? [];
 			$row['observation'] = $observations[$row['topo_lld_rowid']] ?? null;
+			$device = $devices[$row['result']['device_id'] ?? ''] ?? null;
+			$row['neighbor_filter'] = $device === null ? '' : ($device['chassis_id'] ?: $device['chassis_text'] ?: $device['name']);
 			$holder = $row['result']['claim_row_id'] ?? '';
 			$row['claim_name'] = $holder !== '' ? ($holder_names[$holder] ?? '#'.$holder) : '';
 		}
