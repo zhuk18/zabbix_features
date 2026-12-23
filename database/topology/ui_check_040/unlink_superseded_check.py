@@ -38,7 +38,7 @@ chrome, ws, js = P.open_page(cookie, 'panel', 9700)
 try:
     def click_node(label):
         js("""(label => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith(label));
-            g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })(%s)""" % json.dumps(label))
+            g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })(%s)""" % json.dumps(label))
         P.after_input(js)
 
     OPEN = "Array.from(document.querySelectorAll('#topology-details details.topology-port-group')).forEach(d => { d.open = true; })"

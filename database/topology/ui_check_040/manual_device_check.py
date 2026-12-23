@@ -166,7 +166,7 @@ try:
     click("(() => { const row = Array.from(document.querySelectorAll('#topology-details .topology-port-row, #topology-details tr')).find(r => r.querySelector('.topology-port-name') && r.querySelector('.topology-port-name').textContent.trim() === 'lan0'); return row.querySelector('.topology-link-button'); })()")
     check(wait("document.getElementById('topology-link-pick').textContent.includes('lan0')"), 'Link on lan0 starts the pick')
     # SW12 is selected by a click on its node in the graph
-    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith('SW12')); return g.querySelector('rect.topology-shape'); })()")
+    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith('SW12')); return g.querySelector('.topology-shape'); })()")
     check(wait("(%s) && (%s).startsWith('SW12')" % (TITLE, TITLE)), 'a click on SW12 opens its panel')
     # open the folded group of free ports and take the first free port
     js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group[data-group=\"no_neighbor\"]')).forEach(d => { d.open = true; })")
@@ -177,7 +177,7 @@ try:
     edge = db("select e.id from topo_edges e join topo_nodes a on a.id = e.src_id join topo_nodes b on b.id = e.dst_id where e.type = 'physical_link' and json_unquote(json_extract(e.attrs, '$.discovered_via')) = 'manual' and "
               "(json_unquote(json_extract(a.attrs, '$.name')) = 'lan0' or json_unquote(json_extract(b.attrs, '$.name')) = 'lan0') limit 1")
     check(edge != '', 'a manual link between the free port %s of SW12 and lan0 is in the database' % port, edge)
-    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'ISP-Router'); return g.querySelector('rect.topology-shape'); })()")
+    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'ISP-Router'); return g.querySelector('.topology-shape'); })()")
     wait("(%s) === 'ISP-Router'" % TITLE)
     P.after_input(js)
     dash = js("(() => { const i = view.drawn_links.findIndex(l => String(l.edge_id) === '%s'); return i < 0 ? null : getComputedStyle(view.link_selection.nodes()[i]).strokeDasharray; })()" % edge)

@@ -12,7 +12,7 @@ import sys
 SHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', 'ui_check_040', 'page_shot.py')
 
 # graph area: the focus host and the depth; the panel: a node picked by its label (--select) or a script run before the shot (--eval)
-CLICK_JUNCTION = "(() => { const g = Array.from(document.querySelectorAll('g.topology-node.junction'))[0]; g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); return 1; })()"
+CLICK_JUNCTION = "(() => { const g = Array.from(document.querySelectorAll('g.topology-node.junction'))[0]; g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); return 1; })()"
 CLICK_LINK = ("(() => { const names = ['SW12-10-CORE-6000-48G', 'SW13-10-ACC-6000-48G']; const e = view.line_entries.find(e => e.link && e.link.type === 'physical_link' "
               "&& names.includes(String(e.link.source.label)) && names.includes(String(e.link.target.label))); e.open(); return 1; })()")
 SHOTS = {

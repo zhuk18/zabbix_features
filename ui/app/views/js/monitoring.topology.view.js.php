@@ -1770,13 +1770,11 @@ const view = new class {
 	// is kept per user in the user profile (topology.legend.state), and comes with the page. Only static text and shapes: nothing from the network.
 	buildLegend(collapsed) {
 		const workspace = document.querySelector('.topology-workspace');
-		// the swatches are the shapes of the graph: a rounded square (a leaf device smaller), a stacked square for a group, a diamond for a junction, circles for the marks
-		const node = (outline, fill, icon, dash) => `<svg width="44" height="30" viewBox="0 0 44 30"><rect x="9" y="1" width="26" height="26" rx="7" style="fill:${fill};stroke:${outline};stroke-width:2;${dash ? 'stroke-dasharray:5 3' : ''}"/>${icon}</svg>`;
-		const stacked = '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="15" y="2" width="22" height="22" rx="6" style="fill:#f3f4f6;stroke:#a3acb9;stroke-width:1.5"/><rect x="12" y="5" width="22" height="22" rx="6" style="fill:#f3f4f6;stroke:#a3acb9;stroke-width:1.5"/><rect x="9" y="8" width="22" height="20" rx="6" style="fill:#f3f4f6;stroke:#697386;stroke-width:2;stroke-dasharray:4 3"/></svg>';
-		const junction = '<svg width="44" height="30" viewBox="0 0 44 30"><circle cx="22" cy="14" r="6" style="fill:#ffffff;stroke:#697386;stroke-width:2"/></svg>';
-		const size = kind => kind === 'large'
-			? '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="10" y="1" width="24" height="24" rx="7" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>'
-			: '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="15" y="7" width="14" height="14" rx="5" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>';
+		// the swatches are the shapes of the graph: a circle (a leaf device smaller), stacked circles for a group, a diamond for a junction, circles for the marks
+		const node = (outline, fill, icon, dash) => `<svg width="44" height="30" viewBox="0 0 44 30"><circle cx="22" cy="15" r="13" style="fill:${fill};stroke:${outline};stroke-width:2;${dash ? 'stroke-dasharray:5 3' : ''}"/>${icon}</svg>`;
+		const stacked = '<svg width="44" height="30" viewBox="0 0 44 30"><circle cx="26" cy="11" r="10" style="fill:#f3f4f6;stroke:#a3acb9;stroke-width:1.5"/><circle cx="23" cy="14" r="10" style="fill:#f3f4f6;stroke:#a3acb9;stroke-width:1.5"/><circle cx="20" cy="17" r="11" style="fill:#f3f4f6;stroke:#697386;stroke-width:2;stroke-dasharray:4 3"/></svg>';
+		const junction = '<svg width="44" height="30" viewBox="0 0 44 30"><path d="M22,6 L30,14 L22,22 L14,14 Z" style="fill:#ffffff;stroke:#697386;stroke-width:2;stroke-linejoin:round"/></svg>';
+		const size = kind => `<svg width="44" height="30" viewBox="0 0 44 30"><circle cx="22" cy="14" r="${kind === 'large' ? 12 : 7}" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`;
 		const host_icon = '<g transform="translate(6,8)" style="fill:none;stroke:#1f2937;stroke-width:1.4"><rect x="0" y="0" width="10" height="7" rx="1"/><path d="M3 10 H7 M5 7 V10"/></g>';
 		const proxy_icon = '<g transform="translate(6,8)" style="fill:none;stroke:#1f2937;stroke-width:1.4"><rect x="2" y="2" width="6" height="6" rx="1"/><path d="M0 5 H2 M8 5 H10 M5 0 V2 M5 8 V10"/></g>';
 		const marks = this.markIcons();
@@ -1805,7 +1803,7 @@ const view = new class {
 				[line('#64748b', 2, '5 3'), <?= json_encode(_('Dashed: manual')) ?>],
 				[line('#e97659', 4, '0'), <?= json_encode(_('Colour: the severity of the problems on the port items')) ?>],
 				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale')) ?>],
-				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3;stroke-dasharray:1 4"/><rect x="30" y="5" width="12" height="16" rx="4" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
+				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3;stroke-dasharray:1 4"/><circle cx="35" cy="13" r="7" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
 					<?= json_encode(_('Device-level link: ends at the node border')) ?>],
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)"><path d="M0,-8 L8,7 L-8,7 Z" style="fill:#374151;stroke:#f9fafb;stroke-width:1.4;stroke-linejoin:round"/><path d="M0,-2.5 V1.5 M0,3.8 V3.9" style="fill:none;stroke:#ffffff;stroke-width:1.6;stroke-linecap:round"/></g></svg>`,
@@ -4636,17 +4634,18 @@ const view = new class {
 			node.element = elements[i];
 		});
 		// the focus host of the filter has a halo (sheet 12 "Halo / ring"): a soft ring around the shape; it has no other meaning
-		node_selection.filter(node => node.type === 'host' && this.applied_hostid !== null && String(node.hostid) === String(this.applied_hostid)).append('rect').attr('class', 'topology-focus-halo')
-			.attr('x', node => -node.shape_w / 2 - 4).attr('y', node => -node.shape_h / 2 - 4).attr('width', node => node.shape_w + 8).attr('height', node => node.shape_h + 8)
-			.attr('rx', node => (node.size === 'small' ? 7 : 10) + 4).style('fill', 'none').style('stroke', '#2f86d6').style('stroke-opacity', 0.3).style('stroke-width', 4).style('pointer-events', 'none');
+		node_selection.filter(node => node.type === 'host' && this.applied_hostid !== null && String(node.hostid) === String(this.applied_hostid)).append('circle').attr('class', 'topology-focus-halo')
+			.attr('r', node => node.shape_w / 2 + 4).style('fill', 'none').style('stroke', '#2f86d6').style('stroke-opacity', 0.3).style('stroke-width', 4).style('pointer-events', 'none');
 		// a group of end devices is a stacked node (sheet 12): two sheets behind the shape
-		[2, 1].forEach(depth => node_selection.filter(node => node.type === 'group').append('rect').attr('class', 'topology-group-sheet')
-			.attr('x', node => -node.shape_w / 2 + depth * 3).attr('y', node => -node.shape_h / 2 - depth * 3).attr('width', node => node.shape_w).attr('height', node => node.shape_h)
-			.attr('rx', node => node.size === 'small' ? 7 : 10).style('fill', '#f3f4f6').style('stroke', '#a3acb9').style('stroke-width', 1.5).style('pointer-events', 'none'));
+		[2, 1].forEach(depth => node_selection.filter(node => node.type === 'group').append('circle').attr('class', 'topology-group-sheet')
+			.attr('cx', depth * 3).attr('cy', -depth * 3).attr('r', node => node.shape_w / 2).style('fill', '#f3f4f6').style('stroke', '#a3acb9').style('stroke-width', 1.5).style('pointer-events', 'none'));
 		// the shape: no text inside it (§12.2 "Label placement")
-		node_selection.append('rect').attr('class', 'topology-shape')
-			.attr('x', node => -node.shape_w / 2).attr('y', node => -node.shape_h / 2).attr('width', node => node.shape_w).attr('height', node => node.shape_h)
-			.attr('rx', node => node.type === 'junction' ? node.shape_w / 2 : (node.size === 'small' ? 7 : 10))
+		// a circle for a Host, a Proxy, a Device and a group (§12.10 item 18); a small diamond for a Junction
+		node_selection.append(node => document.createElementNS('http://www.w3.org/2000/svg', node.type === 'junction' ? 'path' : 'circle'))
+			.attr('class', 'topology-shape')
+			.attr('r', node => node.type === 'junction' ? null : node.shape_w / 2)
+			.attr('d', node => node.type === 'junction' ? `M0,${-node.shape_h / 2 - 1} L${node.shape_w / 2 + 1},0 L0,${node.shape_h / 2 + 1} L${-node.shape_w / 2 - 1},0 Z` : null)
+			.style('stroke-linejoin', 'round')
 			.style('fill', fill_for)
 			.style('stroke', stroke_for)
 			.style('stroke-width', node => (node.type === 'proxy' && node.unreachable) ? 3 : 2)
@@ -4721,7 +4720,8 @@ const view = new class {
 					const slot = mark_slot.get(node.id) ?? 0;
 					mark_slot.set(node.id, slot + 1);
 					const radius = node.size === 'small' ? 6 : 8;
-					return `translate(${node.shape_w / 2 - slot * (radius * 2 + 2)},${-node.shape_h / 2})`;
+					// on the circle, at its top right; the further ones to the left of it
+					return `translate(${node.shape_w * 0.38 - slot * (radius * 2 + 2)},${-node.shape_h * 0.38})`;
 				});
 			group.append('circle').attr('r', node => node.size === 'small' ? 6 : 8).style('fill', marks.fill).style('stroke', halo_colour).style('stroke-width', 1);
 			group.append('text').attr('text-anchor', 'middle').attr('dominant-baseline', 'central').style('font-family', 'zabbix-icons')

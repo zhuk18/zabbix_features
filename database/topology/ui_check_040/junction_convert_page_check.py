@@ -52,7 +52,7 @@ try:
     node_id = 'junction:' + junction['port_id']
 
     print('=== the button and the form ===')
-    js("""(() => { const g = Array.from(document.querySelectorAll('g.topology-node.junction')).find(e => e.__data__.id === '%s'); g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); return 1; })()""" % node_id)
+    js("""(() => { const g = Array.from(document.querySelectorAll('g.topology-node.junction')).find(e => e.__data__.id === '%s'); g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); return 1; })()""" % node_id)
     P.after_input(js)
     check(js("document.querySelector('#topology-details [data-junction-convert=\"open\"]')?.textContent") == 'Convert to device', 'the panel of the Junction has the button "Convert to device"')
     js("document.querySelector('#topology-details [data-junction-convert=\"open\"]').click()")

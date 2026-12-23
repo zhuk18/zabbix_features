@@ -31,7 +31,7 @@ def close_menu(js):
 
 def click_icon(js, label, kind):
     js("""(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === %s && e.__data__.type === %s);
-        g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })()""" % (json.dumps(label), json.dumps(kind)))
+        g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })()""" % (json.dumps(label), json.dumps(kind)))
     P.idle(js)
 
 
@@ -174,7 +174,7 @@ if P.BUNDLE:
     P.until(js, "!document.querySelector('.hintbox')", 'the hint box closes')
 else:
     P.skip_bundle('the hint box of a bundle line')
-box = js("""(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'SW12-10-CORE-6000-48G'); const b = g.querySelector('rect.topology-shape').getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2}; })()""")
+box = js("""(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'SW12-10-CORE-6000-48G'); const b = g.querySelector('.topology-shape').getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2}; })()""")
 hover(box['x'] - 2, box['y'] - 2)
 hover(box['x'], box['y'])
 P.next_frames(js)
@@ -182,7 +182,7 @@ P.idle(js)
 check(js("!document.querySelector('.hintbox')"), 'a node (icon and label) has no hint box: the panel and the menu show the same')
 hover(5, 5)
 # a group node that nothing covers (the legend of the user may be open over one of them)
-grp = js("""(() => { for (const g of document.querySelectorAll('#topology-canvas g.topology-node.group')) { const r = g.querySelector('rect.topology-shape'); const b = r.getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height / 2;
+grp = js("""(() => { for (const g of document.querySelectorAll('#topology-canvas g.topology-node.group')) { const r = g.querySelector('.topology-shape'); const b = r.getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + b.height / 2;
     if (document.elementFromPoint(x, y) === r) { return {x, y}; } } return null; })()""")
 hover(grp['x'] - 2, grp['y'] - 2)
 hover(grp['x'], grp['y'])

@@ -71,7 +71,7 @@ try:
     check(stored == 0, 'nothing of it is stored (no node or edge of another kind)', stored)
 
     print('=== the panel ===')
-    js("""(() => { const g = Array.from(document.querySelectorAll('g.topology-node.junction')).find(e => e.__data__.id === '%s'); g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })()""" % node_id)
+    js("""(() => { const g = Array.from(document.querySelectorAll('g.topology-node.junction')).find(e => e.__data__.id === '%s'); g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })()""" % node_id)
     P.after_input(js)
     title = js(TITLE_ID)
     check(title == 'Junction at %s, port %s' % (junction['device'], junction['port']), 'the click opens the panel "Junction at <Device>, port <port>"', title)

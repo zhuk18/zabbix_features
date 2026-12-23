@@ -123,7 +123,7 @@ try:
     P.after_input(js)
     check(js(BACK) is not None, 'SW18 from SW12: Back is there')
     js("""(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith('SW13'));
-        g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })()""")
+        g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })()""")
     P.after_input(js)
     check(js(TITLE).startswith('SW13') and js(BACK) is None, 'a click on a node in the graph: its panel has no Back', [js(TITLE), js(BACK)])
     # Apply starts a new stack too
@@ -135,10 +135,10 @@ try:
     check(js(BACK) is None, 'Apply: a new stack, the first panel has no Back', js(BACK))
 
     print('=== Selection (model 2.83) ===')
-    RING = """(() => { const g = document.querySelectorAll('#topology-canvas g.topology-node.topology-selected'); if (!g.length) return null; const e = g[0]; const s = getComputedStyle(e.querySelector('rect.topology-shape'));
+    RING = """(() => { const g = document.querySelectorAll('#topology-canvas g.topology-node.topology-selected'); if (!g.length) return null; const e = g[0]; const s = getComputedStyle(e.querySelector('.topology-shape'));
         return {label: String(e.__data__.label), count: g.length, stroke: s.stroke, width: s.strokeWidth, boxes: document.querySelectorAll('#topology-canvas rect.topology-selection').length}; })()"""
     BOX = "(label => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith(label)); const b = g.getBoundingClientRect(); return {left: b.left, right: b.right, top: b.top, bottom: b.bottom}; })(%s)"
-    OUTLINE = "(label => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith(label)); const s = getComputedStyle(g.querySelector('rect.topology-shape')); return [s.fill, s.strokeDasharray, s.opacity, getComputedStyle(g).opacity]; })(%s)"
+    OUTLINE = "(label => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith(label)); const s = getComputedStyle(g.querySelector('.topology-shape')); return [s.fill, s.strokeDasharray, s.opacity, getComputedStyle(g).opacity]; })(%s)"
 
     def ring_on(label):
         # task 117 section 4: the mark is the frame of the icon (the shape of the node) in the accent colour, 4 px; no box around the icon and the label
@@ -147,7 +147,7 @@ try:
 
     def click_node(label):
         js("""(label => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith(label));
-            g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })(%s)""" % json.dumps(label))
+            g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true})); })(%s)""" % json.dumps(label))
         P.after_input(js)
 
     js("(() => { view.unfolded.clear(); view.render(); })()")

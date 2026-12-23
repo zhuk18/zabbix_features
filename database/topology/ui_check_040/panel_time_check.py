@@ -50,7 +50,7 @@ try:
             const key = 'node:' + node.id;
             const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith(label));
             const t0 = performance.now();
-            g.querySelector('rect.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true}));
+            g.querySelector('.topology-shape').dispatchEvent(new MouseEvent('click', {bubbles: true}));
             await new Promise(resolve => { const tick = () => { if (view.current_panel && view.current_panel.key === key) { resolve(); } else { requestAnimationFrame(tick); } }; tick(); });
             return performance.now() - t0;
         })(%s)""" % json.dumps(label))

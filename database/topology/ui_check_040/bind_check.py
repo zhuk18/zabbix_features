@@ -272,7 +272,7 @@ try:
     js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group')).forEach(d => { d.open = true; })")
     click("(%s)('p1').querySelector('.topology-link-button')" % PORTS_ROW)
     wait("document.getElementById('topology-link-pick').textContent.includes('p1')")
-    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith('SW12')); return g.querySelector('rect.topology-shape'); })()")
+    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label).startsWith('SW12')); return g.querySelector('.topology-shape'); })()")
     wait("(%s) && (%s).startsWith('SW12')" % (TITLE, TITLE))
     js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group[data-group=\"no_neighbor\"]')).forEach(d => { d.open = true; })")
     click("(() => { const row = Array.from(document.querySelectorAll('#topology-details details[data-group=\"no_neighbor\"] tbody tr'))[0]; return row.querySelector('.topology-link-button'); })()")
@@ -280,7 +280,7 @@ try:
     check(db("select count(*) from topo_edges e join topo_nodes a on a.id = e.src_id join topo_nodes b on b.id = e.dst_id where e.type = 'physical_link' and (json_unquote(json_extract(a.attrs, '$.name')) = 'p1' or json_unquote(json_extract(b.attrs, '$.name')) = 'p1')") == '1', 'p1 has a manual link to a port of SW12')
 
     print('=== Promote to %s ===' % hostname)
-    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'BIND-TEST'); return g.querySelector('rect.topology-shape'); })()")
+    click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'BIND-TEST'); return g.querySelector('.topology-shape'); })()")
     wait("(%s) === 'BIND-TEST'" % TITLE)
     P.node_menu(js, 'BIND-TEST', choose='Associate', node_type='device')
     type_into('.topology-promote-search', hostname)
