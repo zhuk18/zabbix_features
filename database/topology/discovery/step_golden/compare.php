@@ -13,7 +13,7 @@ declare(strict_types=1);
  * contract of model §5.2 (LLD spec 2.4): --from-step rewrites them from the step, and the diff of that rewrite is the review.
  *
  * Rows are compared as sets: ingest sorts them again before hashing (topology-1-model.md "Snapshot rules"). Since LLD spec 2.34 (D121) the step gives the LLD object
- * {"data":[rows with {#SECTION}],"topology":{"sources":[{"source":…,"mib":…,"dropped":N}]}} (single_source.inc.php): here the step runs with one source at a time (multi_source.py runs it with a
+ * {"data":[rows with {#TOPOLOGY.TYPE}],"topology":{"sources":[{"source":…,"mib":…,"dropped":N}]}} (single_source.inc.php): here the step runs with one source at a time (multi_source.py runs it with a
  * list). Since 2.25 (D56) the step gives a result next to the rows: it is compared with expected/results.json ("<walk> <source>" => {"source","dropped"}); --results rewrites that file from
  * the step. Every drop path of LLD spec §4.5 has a fixture with its count there.
  */
@@ -27,7 +27,7 @@ $write_results = array_key_exists('results', $options);    // rewrite expected/r
 $fixtures = glob(__DIR__.'/fixtures/*.walk');
 sort($fixtures);
 
-// source => whether a walk without an expected file has no such data (the step gives no rows). The C step runs with missing_mib=empty.
+// source => whether a walk without an expected file has no such data (the step gives no rows).
 $sources = ['ports' => false, 'lldp' => false, 'fdb' => false, 'lag' => false, 'cdp' => true, 'device' => true, 'mndp' => true];
 
 $failures = 0;
@@ -63,9 +63,15 @@ function run(array $command): array {
 	return ['code' => $code, 'out' => trim($out), 'err' => trim($err)];
 }
 
-function run_c(string $topo_step, string $walk_file, string $source, string $missing = 'empty', string $limit = ''): array {
-	$result = run($limit === '' ? [$topo_step, $walk_file, $source, $missing] : [$topo_step, $walk_file, $source, $missing, $limit]);
-	// the LLD object of LLD spec 2.34 §4.3 (D121): exactly the two keys, one result of the source, {#SECTION} on every row
+function run_c(string $topo_step, string $walk_file, string $source, string $limit = ''): array {
+	$result = run($limit === '' ? [$topo_step, $walk_file, $source] : [$topo_step, $walk_file, $source, $limit]);
+
+	// a step with one source fails when the walk has not its MIB (LLD spec §4.2); in a list such a source gives no rows, and that is what the expected files hold
+	if ($result['code'] !== 0 && str_contains($result['out'], 'holds no')) {
+		return ['ok' => true, 'rows' => [], 'topology' => ['mib' => 'not_found', 'dropped' => 0], 'text' => $result['out']];
+	}
+
+	// the LLD object of LLD spec §4.3: exactly the two keys, one result of the source, {#TOPOLOGY.TYPE} on every row
 	[$rows, $topology] = single_source(json_decode($result['out'], true), $source);
 	$ok = $result['code'] === 0 && $rows !== null;
 
@@ -145,7 +151,7 @@ foreach ($fixtures as $walk_file) {
 		}
 
 		if (!file_exists($expected_file)) {
-			// where the reference JavaScript gave up, the step may be an error or an empty result depending on missing_mib
+			// where the reference JavaScript gave up, the step must give rows
 			check($c['ok'], "{$name} {$source}: no expectation (the reference rejected the walk), the step must not crash", $c['text']);
 			continue;
 		}

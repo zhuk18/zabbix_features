@@ -6,6 +6,7 @@
         "{#REM_PORT_DESC}": "GigabitEthernet0/0",
         "{#REM_PORT}": "Gi0/0",
         "{#REM_SYSNAME}": "Router1",
+        "{#REM_SYS_DESC}": "Cisco ISR Router",
         "{#SOURCE}": "lldp"
     },
     {
@@ -15,6 +16,7 @@
         "{#REM_PORT_DESC}": "GigabitEthernet0/24",
         "{#REM_PORT}": "Gi0/24",
         "{#REM_SYSNAME}": "Switch2",
+        "{#REM_SYS_DESC}": "Cisco Catalyst Switch",
         "{#SOURCE}": "lldp"
     }
 ]

@@ -72,13 +72,16 @@
 #define OID_LLDP_REM_PORT_DESC		OID_LLDP_REM_TABLE ".8"
 #define OID_LLDP_REM_SYS_CAP_ENABLED	OID_LLDP_REM_TABLE ".12"
 #define OID_LLDP_REM_SYSNAME		OID_LLDP_REM_TABLE ".9"
+#define OID_LLDP_REM_SYS_DESC		OID_LLDP_REM_TABLE ".10"
 #define OID_LLDP_REM_MAN_ADDR		"1.0.8802.1.1.2.1.4.2.1.3"
 
 #define OID_CDP_CACHE_TABLE		"1.3.6.1.4.1.9.9.23.1.2.1.1"
 #define OID_CDP_CACHE_ADDRESS_TYPE	OID_CDP_CACHE_TABLE ".3"
 #define OID_CDP_CACHE_ADDRESS		OID_CDP_CACHE_TABLE ".4"
+#define OID_CDP_CACHE_VERSION		OID_CDP_CACHE_TABLE ".5"
 #define OID_CDP_CACHE_DEVICE_ID		OID_CDP_CACHE_TABLE ".6"
 #define OID_CDP_CACHE_DEVICE_PORT	OID_CDP_CACHE_TABLE ".7"
+#define OID_CDP_CACHE_PLATFORM		OID_CDP_CACHE_TABLE ".8"
 #define OID_CDP_CACHE_CAPABILITIES	OID_CDP_CACHE_TABLE ".9"
 #define OID_CDP_GLOBAL_RUN		"1.3.6.1.4.1.9.9.23.1.3.1.0"
 #define OID_CDP_GLOBAL_DEVICE_ID	"1.3.6.1.4.1.9.9.23.1.3.4"
@@ -86,6 +89,8 @@
 #define OID_MNDP_TABLE			"1.3.6.1.4.1.14988.1.1.11.1.1"
 #define OID_MNDP_IP			OID_MNDP_TABLE ".2"
 #define OID_MNDP_MAC			OID_MNDP_TABLE ".3"
+#define OID_MNDP_VERSION		OID_MNDP_TABLE ".4"
+#define OID_MNDP_PLATFORM		OID_MNDP_TABLE ".5"
 #define OID_MNDP_IDENTITY		OID_MNDP_TABLE ".6"
 #define OID_MNDP_INTERFACE		OID_MNDP_TABLE ".8"
 
@@ -137,11 +142,10 @@ topo_row_t;
 ZBX_PTR_VECTOR_DECL(topo_row_ptr, topo_row_t *)
 ZBX_PTR_VECTOR_IMPL(topo_row_ptr, topo_row_t *)
 
-/* LLD spec 2.34 §4.2: the step takes a list of sources, each with its own action for a missing MIB */
+/* LLD spec §4.2: the step takes a list of sources */
 typedef struct
 {
 	int		sources[TOPO_SOURCES_MAX];
-	int		missing_empty[TOPO_SOURCES_MAX];
 	int		sources_num;
 	zbx_uint64_t	mac_limit;
 }
@@ -544,6 +548,90 @@ static char	*topo_table_binary(const topo_table_t *table, const char *suffix)
 	return NULL != pair ? topo_decode_binary(pair) : zbx_strdup(NULL, "");
 }
 
+/* A description of a neighbor ({#REM_SYS_DESC}, LLD spec §4.4): a text column in which line feeds and carriage returns do not make the value hex (many */
+/* devices send several lines); each run of control characters becomes one space and the value is trimmed                                              */
+static char	*topo_decode_desc(const zbx_snmp_value_pair_t *pair)
+{
+	unsigned char	*in, *src, *dst;
+	int		space = 0;
+
+	if (NULL == pair)
+		return zbx_strdup(NULL, "");
+
+	if (ZBX_SNMP_TYPE_HEX == pair->type)
+	{
+		size_t		len, text_len;
+		unsigned char	*bytes = topo_hex_bytes(pair->value, &len), *check;
+		char		*text;
+
+		for (text_len = len; 0 < text_len && '\0' == bytes[text_len - 1]; text_len--)
+			;
+
+		text = (char *)zbx_malloc(NULL, text_len + 1);
+		memcpy(text, bytes, text_len);
+		text[text_len] = '\0';
+
+		check = (unsigned char *)zbx_strdup(NULL, text);
+
+		for (src = check; '\0' != *src; src++)
+		{
+			if ('\n' == *src || '\r' == *src)
+				*src = ' ';
+		}
+
+		if (strlen(text) != text_len || SUCCEED != zbx_is_utf8(text) ||
+				SUCCEED == topo_has_control(check, text_len))
+		{
+			zbx_free(text);
+			text = topo_hex_form(bytes, len);
+		}
+
+		zbx_free(check);
+		zbx_free(bytes);
+		in = (unsigned char *)text;
+	}
+	else
+	{
+		in = (unsigned char *)zbx_strdup(NULL, pair->value);
+		zbx_replace_invalid_utf8((char *)in);
+	}
+
+	for (src = dst = in; '\0' != *src; src++)
+	{
+		if (0x20 >= *src || 0x7f == *src || (0xc2 == *src && 0x80 <= src[1] && 0x9f >= src[1]))
+		{
+			/* a space of the text stays as it is, a run with a control character becomes one space */
+			if (' ' != *src)
+				space = 1;
+			else if (0 == space && dst != in)
+				*dst++ = ' ';
+
+			if (0xc2 == *src)
+				src++;
+
+			continue;
+		}
+
+		if (0 != space && dst != in)
+		{
+			while (dst != in && ' ' == dst[-1])
+				dst--;
+
+			*dst++ = ' ';
+		}
+
+		space = 0;
+		*dst++ = *src;
+	}
+
+	while (dst != in && ' ' == dst[-1])
+		dst--;
+
+	*dst = '\0';
+
+	return (char *)in;
+}
+
 static const char	*lldp_chassis_subtype_name(long long type)
 {
 	switch (type)
@@ -793,6 +881,19 @@ static void	topo_row_add_chassis(topo_row_t *row, const char *chassis, const cha
 	}
 }
 
+/* {#REM_SYS_DESC} of CDP and MNDP: "<platform>, <version>", or the one that is not empty */
+static void	topo_row_add_platform(topo_row_t *row, const zbx_snmp_value_pair_t *platform,
+		const zbx_snmp_value_pair_t *version)
+{
+	char	*p = topo_decode_desc(platform), *v = topo_decode_desc(version);
+
+	topo_row_add_owned(row, "{#REM_SYS_DESC}",
+			zbx_dsprintf(NULL, "%s%s%s", p, '\0' != *p && '\0' != *v ? ", " : "", v));
+
+	zbx_free(p);
+	zbx_free(v);
+}
+
 static int	topo_row_compare(const void *d1, const void *d2)
 {
 	const topo_row_t	*a = *(const topo_row_t * const *)d1, *b = *(const topo_row_t * const *)d2;
@@ -834,7 +935,7 @@ static const char	*topo_source_name(int source)
 	}
 }
 
-/* {#SECTION} of the rows of a source (model 2.177 §5.1); NULL: the sections of release 3 are not named yet */
+/* {#TOPOLOGY.TYPE} of the rows of a source (model §5.1); NULL: the types of release 3 are not named yet */
 static const char	*topo_source_section(int source)
 {
 	switch (source)
@@ -867,7 +968,7 @@ static void	topo_rows_add(struct zbx_json *json, zbx_vector_topo_row_ptr_t *rows
 			zbx_json_addstring(json, row->fields[j].key, row->fields[j].value, ZBX_JSON_TYPE_STRING);
 
 		if (NULL != section)
-			zbx_json_addstring(json, "{#SECTION}", section, ZBX_JSON_TYPE_STRING);
+			zbx_json_addstring(json, "{#TOPOLOGY.TYPE}", section, ZBX_JSON_TYPE_STRING);
 
 		zbx_json_close(json);
 	}
@@ -1035,7 +1136,7 @@ static void	topo_source_lldp(const zbx_snmp_value_cache_t *cache, const char *ch
 		zbx_vector_topo_row_ptr_t *rows, int *dropped)
 {
 	topo_table_t		rem_chassis_type, rem_chassis, rem_port_type, rem_port, rem_port_desc, rem_sysname,
-				loc_type, loc_id, loc_desc, man_addr, sys_cap;
+				loc_type, loc_id, loc_desc, man_addr, sys_cap, sys_desc;
 	topo_table_t		*columns[6] = {&rem_chassis, &rem_port, &rem_port_desc, &rem_sysname, &rem_chassis_type,
 					&rem_port_type};
 	zbx_vector_ptr_t	suffixes;
@@ -1052,6 +1153,7 @@ static void	topo_source_lldp(const zbx_snmp_value_cache_t *cache, const char *ch
 	topo_table_load(cache, OID_LLDP_LOC_PORT_DESC, &loc_desc);
 	topo_table_load(cache, OID_LLDP_REM_MAN_ADDR, &man_addr);
 	topo_table_load(cache, OID_LLDP_REM_SYS_CAP_ENABLED, &sys_cap);
+	topo_table_load(cache, OID_LLDP_REM_SYS_DESC, &sys_desc);
 
 	zbx_vector_ptr_create(&suffixes);
 
@@ -1154,12 +1256,15 @@ static void	topo_source_lldp(const zbx_snmp_value_cache_t *cache, const char *ch
 		if (NULL != (pair = topo_table_get(&sys_cap, suffix)))
 			topo_row_add_owned(row, "{#REM_SYS_CAP}", topo_caps_lldp(pair));
 
+		topo_row_add_owned(row, "{#REM_SYS_DESC}", topo_decode_desc(topo_table_get(&sys_desc, suffix)));
+
 		topo_row_add_chassis(row, chassis, chassis_type);
 		zbx_vector_topo_row_ptr_append(rows, row);
 	}
 
 	zbx_vector_ptr_destroy(&suffixes);
 
+	topo_table_clear(&sys_desc);
 	topo_table_clear(&sys_cap);
 	topo_table_clear(&rem_chassis_type);
 	topo_table_clear(&rem_chassis);
@@ -1185,7 +1290,7 @@ static void	topo_source_lldp(const zbx_snmp_value_cache_t *cache, const char *ch
 static void	topo_source_cdp(const zbx_snmp_value_cache_t *cache, const char *chassis, const char *chassis_type,
 		zbx_vector_topo_row_ptr_t *rows)
 {
-	topo_table_t		device_id, device_port, address, address_type, names, capabilities;
+	topo_table_t		device_id, device_port, address, address_type, names, capabilities, platform, version;
 	topo_table_t		*columns[4] = {&device_id, &device_port, &address, &address_type};
 	zbx_vector_ptr_t	suffixes;
 	const char		*last = NULL;
@@ -1195,6 +1300,8 @@ static void	topo_source_cdp(const zbx_snmp_value_cache_t *cache, const char *cha
 	topo_table_load(cache, OID_CDP_CACHE_ADDRESS, &address);
 	topo_table_load(cache, OID_CDP_CACHE_ADDRESS_TYPE, &address_type);
 	topo_table_load(cache, OID_CDP_CACHE_CAPABILITIES, &capabilities);
+	topo_table_load(cache, OID_CDP_CACHE_PLATFORM, &platform);
+	topo_table_load(cache, OID_CDP_CACHE_VERSION, &version);
 	topo_table_load(cache, OID_IF_NAME, &names);
 
 	zbx_vector_ptr_create(&suffixes);
@@ -1259,6 +1366,7 @@ static void	topo_source_cdp(const zbx_snmp_value_cache_t *cache, const char *cha
 		if (NULL != (pair = topo_table_get(&capabilities, suffix)))
 			topo_row_add_owned(row, "{#REM_SYS_CAP}", topo_caps_cdp(pair));
 
+		topo_row_add_platform(row, topo_table_get(&platform, suffix), topo_table_get(&version, suffix));
 		topo_row_add(row, "{#SOURCE}", "cdp");
 		topo_row_add_chassis(row, chassis, chassis_type);
 		zbx_vector_topo_row_ptr_append(rows, row);
@@ -1266,6 +1374,8 @@ static void	topo_source_cdp(const zbx_snmp_value_cache_t *cache, const char *cha
 
 	zbx_vector_ptr_destroy(&suffixes);
 
+	topo_table_clear(&platform);
+	topo_table_clear(&version);
 	topo_table_clear(&capabilities);
 	topo_table_clear(&device_id);
 	topo_table_clear(&device_port);
@@ -1618,7 +1728,7 @@ static char	*topo_mndp_ipv4(const zbx_snmp_value_pair_t *pair)
 static void	topo_source_mndp(const zbx_snmp_value_cache_t *cache, const char *chassis, const char *chassis_type,
 		zbx_vector_topo_row_ptr_t *rows)
 {
-	topo_table_t		address, mac, identity, interface;
+	topo_table_t		address, mac, identity, interface, platform, version;
 	topo_table_t		*columns[4] = {&address, &mac, &identity, &interface};
 	zbx_vector_ptr_t	suffixes;
 	const char		*last = NULL;
@@ -1627,6 +1737,8 @@ static void	topo_source_mndp(const zbx_snmp_value_cache_t *cache, const char *ch
 	topo_table_load(cache, OID_MNDP_MAC, &mac);
 	topo_table_load(cache, OID_MNDP_IDENTITY, &identity);
 	topo_table_load(cache, OID_MNDP_INTERFACE, &interface);
+	topo_table_load(cache, OID_MNDP_PLATFORM, &platform);
+	topo_table_load(cache, OID_MNDP_VERSION, &version);
 
 	zbx_vector_ptr_create(&suffixes);
 
@@ -1681,6 +1793,7 @@ static void	topo_source_mndp(const zbx_snmp_value_cache_t *cache, const char *ch
 			topo_row_add_owned(row, "{#REM_MGMT_IP}", topo_mndp_ipv4(pair));
 
 		topo_row_add_owned(row, "{#REM_SYSNAME}", topo_table_name(&identity, suffix));
+		topo_row_add_platform(row, topo_table_get(&platform, suffix), topo_table_get(&version, suffix));
 		topo_row_add(row, "{#SOURCE}", "mndp");
 		topo_row_add_chassis(row, chassis, chassis_type);
 		zbx_vector_topo_row_ptr_append(rows, row);
@@ -1692,6 +1805,8 @@ static void	topo_source_mndp(const zbx_snmp_value_cache_t *cache, const char *ch
 	topo_table_clear(&mac);
 	topo_table_clear(&identity);
 	topo_table_clear(&interface);
+	topo_table_clear(&platform);
+	topo_table_clear(&version);
 }
 
 static int	topo_source_parse(const char *name)
@@ -1705,11 +1820,10 @@ static int	topo_source_parse(const char *name)
 	return 0;
 }
 
-/* params: source \n missing_mib \n mac_limit, all but the first optional; source is a list of different sources, missing_mib one value for all or one per source */
+/* params: source \n mac_limit, the second optional; source is a list of different sources */
 static int	topo_params_parse(const char *params, topo_params_t *out, char **errmsg)
 {
-	char	*copy, *line, *next, *list, *save_source, *save_missing, *save_limit;
-	int	missing[TOPO_SOURCES_MAX], missing_num = 0;
+	char	*copy, *line, *next, *list, *save_source, *save_limit;
 
 	memset(out, 0, sizeof(topo_params_t));
 	out->mac_limit = TOPO_DEFAULT_MAC_LIMIT;
@@ -1724,11 +1838,6 @@ static int	topo_params_parse(const char *params, topo_params_t *out, char **errm
 	save_source = copy;
 
 	if (NULL != (next = strchr(copy, '\n')))
-		*next++ = '\0';
-
-	save_missing = next;
-
-	if (NULL != next && NULL != (next = strchr(next, '\n')))
 		*next++ = '\0';
 
 	save_limit = next;
@@ -1756,36 +1865,6 @@ static int	topo_params_parse(const char *params, topo_params_t *out, char **errm
 
 		out->sources[out->sources_num++] = source;
 	}
-
-	for (list = save_missing; NULL != list;)
-	{
-		line = topo_list_next(&list);
-
-		if (TOPO_SOURCES_MAX == missing_num)
-		{
-			missing_num++;
-			break;
-		}
-
-		if ('\0' == *line || 0 == strcmp(line, "error"))
-			missing[missing_num++] = 0;
-		else if (0 == strcmp(line, "empty"))
-			missing[missing_num++] = 1;
-		else
-		{
-			*errmsg = zbx_dsprintf(*errmsg, "invalid missing MIB action \"%s\"", line);
-			goto fail;
-		}
-	}
-
-	if (1 < missing_num && missing_num != out->sources_num)
-	{
-		*errmsg = zbx_strdup(*errmsg, "invalid missing MIB actions: one for all sources, or one per source");
-		goto fail;
-	}
-
-	for (int i = 0; i < out->sources_num; i++)
-		out->missing_empty[i] = 0 == missing_num ? 0 : missing[1 == missing_num ? 0 : i];
 
 	if (NULL != save_limit)
 	{
@@ -1899,7 +1978,8 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 	struct zbx_json			json;
 	char				*parse_error = NULL, *copy, *result, *chassis;
 	const char			*chassis_type;
-	const char			*missing, *text;
+	const char			*missing, *text, *failed = NULL;
+	int				found = 0, ports_missing = 0;
 
 	if (FAIL == item_preproc_convert_value(value, ZBX_VARIANT_STR, errmsg))
 		return FAIL;
@@ -1922,21 +2002,36 @@ int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params,
 	zbx_free(copy);
 	zbx_free(parse_error);
 
-	/* a source whose MIB is not there and whose action is "error" fails the whole value, before any row is built (LLD spec 2.34 §4.2) */
+	/* LLD spec §4.2: a walk without IF-MIB for the ports, or without any of the selected sources, fails the whole value before any row is built; any */
+	/* other source that is not in the walk gives no rows                                                                                           */
 	for (int i = 0; i < p.sources_num; i++)
 	{
 		results[i].source = p.sources[i];
 		results[i].dropped = 0;
-		results[i].found = NULL == (missing = topo_anchor_missing(p.sources[i], &cache));
 
-		if (0 == results[i].found && 0 == p.missing_empty[i])
+		if (NULL == (missing = topo_anchor_missing(p.sources[i], &cache)))
 		{
-			zbx_snmp_value_cache_clear(&cache);
-			*errmsg = zbx_dsprintf(*errmsg, "the SNMP walk holds no %s (the device does not support the MIB,"
-					" or the walk[] item does not cover it)", missing);
-
-			return FAIL;
+			results[i].found = 1;
+			found++;
+			continue;
 		}
+
+		results[i].found = 0;
+
+		if (NULL == failed || TOPO_SOURCE_PORTS == p.sources[i])
+		{
+			failed = missing;
+			ports_missing |= (TOPO_SOURCE_PORTS == p.sources[i]);
+		}
+	}
+
+	if (0 != ports_missing || 0 == found)
+	{
+		zbx_snmp_value_cache_clear(&cache);
+		*errmsg = zbx_dsprintf(*errmsg, "the SNMP walk holds no %s (the device does not support the MIB,"
+				" or the walk[] item does not cover it)", failed);
+
+		return FAIL;
 	}
 
 	zbx_json_init(&json, ZBX_JSON_STAT_BUF_LEN);

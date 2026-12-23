@@ -9,9 +9,9 @@ The stored results were written from the temporary JavaScript that the step was 
 | `driver.c`, `build.sh` | a standalone driver of the step, linked against the built tree (`make` the server first) |
 | `compare.php` | the golden test: the step on every walk of `fixtures/` against `expected/` |
 | `record_fixture.sh`, `walk_oids.txt` | records the walk of a lab device as a fixture: what the walk item of the template returns |
-| `multi_source.py` | the step with a list of sources (LLD spec 2.34, D121) on three walks of the vendor corpus: the rows are those of the single-source results with `{#SECTION}`; `expected/multi_source.json` (counts and hashes, not the rows) |
-| `single_source.inc.php` | what `compare.php` and `edge_cases.php` take off the result of a step with one source: `{#SECTION}`, `topology.sources` |
-| `edge_cases.php` | topology-2-lld-delivery.md "Edge cases (synthetic walks)": anchors and `missing_mib`, garbage, MAC limit, escaping, parameters |
+| `multi_source.py` | the step with a list of sources (LLD spec 2.34, D121) on three walks of the vendor corpus: the rows are those of the single-source results with `{#TOPOLOGY.TYPE}`; `expected/multi_source.json` (counts and hashes, not the rows) |
+| `single_source.inc.php` | what `compare.php` and `edge_cases.php` take off the result of a step with one source: `{#TOPOLOGY.TYPE}`, `topology.sources` |
+| `edge_cases.php` | topology-2-lld-delivery.md "Edge cases (synthetic walks)": anchors and missing sources, garbage, MAC limit, escaping, parameters |
 | `make_synthetic.php` | writes `fixtures/synthetic-*.walk` (what the lab walks lack: subtypes, FDB, LAG, CDP, Hex-STRING ids) |
 | `expected/*.json` | the rows for each walk and source |
 | `expected/results.json` | LLD spec 2.27 §4.3 (D56, D81): the `topology` of the step's LLD object (`mib`: found or not_found, `dropped`) for each walk and source; `compare.php --results` rewrites it (the diff is the review). Every drop path of §4.5 has its count here: `synthetic-lldp-badindex`, `synthetic-lldp-fourpart` (lldp), `synthetic-fdb-unmapped` (fdb) |
@@ -51,7 +51,7 @@ Additions that do not change any JS output:
 - the LLDP anchor is `lldpLocPortTable` **or** `lldpRemTable` (the JS works on a device that only has the latter);
 - `# comment` and blank lines in front of the walk are ignored, so the bridge master item of the template can keep
   storing `# device has no bridge tables` for a device without bridge tables;
-- an unparsable walk is always an error, whatever `missing_mib` says.
+- an unparsable walk is always an error.
 
 An older proxy that does not know the step type answers "unknown preprocessing step" (`pp_execute.c`): the rule
 becomes unsupported with that message and keeps its last snapshot. Nothing crashes and no step is skipped.
@@ -118,7 +118,7 @@ compared with the originals on the temporary JS template, so neither side was un
 | Test dialog, ports rule, topology type PORTS | Rows: 6, passing: 6, failing: 0 |
 | Test dialog, LLDP rule, topology type NEIGHBORS, no LLD macro paths | Rows: 5, passing: 5, failing: 0 |
 | garbage walk in the Test dialog | step error "cannot parse the SNMP walk: invalid OID format", not `[]` |
-| API rejects the step on items and item prototypes; invalid `source` / `missing_mib` / `mac_limit` | `testDiscoveryRuleTopologyStep` |
+| API rejects the step on items and item prototypes; invalid `source` / `mac_limit` | `testDiscoveryRuleTopologyStep` |
 | export → import round trip of the template | every step and parameter preserved (5 rules) |
 | template: masters without discard steps, one step per rule, no JS, no macro paths | `testTopologyBySnmpTemplate` |
 

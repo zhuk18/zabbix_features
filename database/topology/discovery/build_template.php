@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
  * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with exactly one preprocessing step "SNMP walk to topology rows" of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no
- * LAG), no JavaScript, no LLD macro paths, and one topology prototype with the sections Device, Port and Neighbor.
+ * LAG), no JavaScript, no LLD macro paths, and "Use for topology" on.
  *
  * It replaced a temporary JavaScript template; it uses
  * the same master item key on purpose: Zabbix refuses to link both to one host.
@@ -49,10 +49,8 @@ $uuid = static function (string $seed): string {
 	return substr($hex, 0, 12).'4'.substr($hex, 13, 3).dechex(8 + (hexdec($hex[16]) & 3)).substr($hex, 17, 15);
 };
 
-// An empty result for everything but ports: a template applied to a mixed fleet must not turn "the device has no CDP" into an unsupported rule. Ports stay "error": no IF-MIB means the walk itself is
-// broken. LLD spec 2.22 §5: release 1 has no Learned MACs and LAG (FR-B D-31 [Rel 3]); they come back in release 3 with the sources `fdb` and `lag`, and with their tables in the walk.
+// LLD spec 2.22 §5: release 1 has no Learned MACs and LAG (FR-B D-31 [Rel 3]); they come back in release 3 with the sources `fdb` and `lag`, and with their tables in the walk.
 $sources = 'device,ports,lldp,cdp,mndp';
-$missing = 'empty,error,empty,empty,empty';
 
 $yaml = <<<YAML
 zabbix_export:
@@ -66,8 +64,8 @@ zabbix_export:
       name: 'Topology by SNMP'
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). One SNMP
-        walk[] master item feeds one dependent discovery rule, "Topology discovery": its preprocessing step "SNMP walk to topology rows" reads the sources device, ports, LLDP, CDP and MNDP, and its topology
-        prototype maps the rows to the sections Device, Port and Neighbor. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
+        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has "Use for topology" on: its preprocessing step "SNMP walk to topology rows" reads the sources device, ports,
+        LLDP, CDP and MNDP. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
 
         The rule gives no Device, LLDP or CDP rows when the device does not have that MIB, so the template can be applied to a mixed fleet. It fails when there is no IF-MIB.
 
@@ -83,7 +81,7 @@ YAML;
 $yaml .= implode(',', $walk_oids)."]'\n";
 $yaml .= <<<YAML
           key: topology.walk.core
-          delay: 30m
+          delay: '{\$TOPOLOGY.INTERVAL}'
           history: '0'
           trends: '0'
           value_type: TEXT
@@ -96,18 +94,19 @@ $yaml .= "        - uuid: {$uuid('rule:topology.discovery')}\n";
 $yaml .= "          name: 'Topology discovery'\n";
 $yaml .= "          type: DEPENDENT\n";
 $yaml .= "          key: topology.discovery\n";
-$yaml .= "          lifetime_type: DELETE_NEVER\n";
 $yaml .= "          enabled_lifetime_type: DISABLE_NEVER\n";
 $yaml .= "          description: 'The device itself, its interfaces and its LLDP and CDP neighbors.'\n";
-// no field is mapped: the contract macros of the step are used as they are; the source of a Neighbor row is read from {#SOURCE}, the default
-$yaml .= "          topology_prototypes:\n            - sections:\n                - section: DEVICE\n                - section: PORT\n                - section: NEIGHBOR\n";
+$yaml .= "          topology: 'YES'\n";
 $yaml .= "          master_item:\n            key: topology.walk.core\n";
 $yaml .= "          preprocessing:\n";
 $yaml .= "            - type: SNMP_WALK_TO_TOPOLOGY\n";
 $yaml .= "              parameters:\n";
 $yaml .= "                - '{$sources}'\n";
-$yaml .= "                - '{$missing}'\n";
 $yaml .= "                - '20'\n";
+$yaml .= "      macros:\n";
+$yaml .= "        - macro: '{\$TOPOLOGY.INTERVAL}'\n";
+$yaml .= "          value: 30m\n";
+$yaml .= "          description: 'Update interval of the walk. A longer interval delays the changes of the graph, and data is old after 3 intervals.'\n";
 
 file_put_contents($output, $yaml);
 echo "wrote {$output} (".strlen($yaml)." bytes)\n";

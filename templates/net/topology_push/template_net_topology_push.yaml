@@ -10,10 +10,10 @@ zabbix_export:
       description: |
         Receives the network topology from push.py (topology-3-push-delivery.md). push.py walks the device near
         the segment and sends the rows of each rule with zabbix_sender; every rule is a Zabbix trapper
-        discovery rule with a topology prototype, so the server stores the same topo_lld_snapshot rows as the "Topology by
+        discovery rule with "Use for topology" on, so the server stores the same topo_lld_snapshot rows as the "Topology by
         SNMP" template and the run reconciles both on one path.
 
-        One rule per source (a prototype with one section), LLDP and CDP separately; "Topology by SNMP" has one rule with the three sections.
+        One rule per source, LLDP and CDP separately; "Topology by SNMP" has one rule for all of them.
         Support from another source is counted per rule and source.
         push.py sends a rule only when it was collected: a failed walk sends nothing
         and the last snapshot stays; "[]" means the table was read and has no rows.
@@ -43,9 +43,7 @@ zabbix_export:
           type: TRAP
           key: topology.push.ports
           allowed_hosts: '{$TOPOLOGY.PUSH.ALLOWED_HOSTS}'
-          topology_prototypes:
-            - sections:
-                - section: PORT
+          topology: 'YES'
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'One row per interface, sent by push.py.'
@@ -54,9 +52,7 @@ zabbix_export:
           type: TRAP
           key: topology.push.lldp
           allowed_hosts: '{$TOPOLOGY.PUSH.ALLOWED_HOSTS}'
-          topology_prototypes:
-            - sections:
-                - section: NEIGHBOR
+          topology: 'YES'
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'LLDP neighbors, sent by push.py with {#SOURCE} = lldp.'

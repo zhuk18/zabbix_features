@@ -295,6 +295,22 @@ def text_or_hex(raw: bytes) -> str:
     return _hex_form(raw) if _has_control(text) else text
 
 
+def _desc(row: tuple[str, str]) -> str:
+    """{#REM_SYS_DESC} (LLD spec §4.4), as topo_decode_desc: line feeds and carriage returns do not make a Hex-STRING the hex form; each run with a control
+    character becomes one space; trimmed."""
+    if row[0] == "Hex-STRING":
+        raw = _hex_bytes(row[1])
+        try:
+            text = raw.rstrip(b"\0").decode("utf-8")
+        except UnicodeDecodeError:
+            text = _hex_form(raw)
+        if _has_control(text.replace("\n", " ").replace("\r", " ")):
+            text = _hex_form(raw)
+    else:
+        text = _unquote(row[1])
+    return re.sub("[ ]*[\x00-\x1f\x7f-\x9f][\x00-\x20\x7f-\x9f]*", " ", text).strip(" ")
+
+
 def _unquote(raw: str) -> str:
     """A STRING value as the walk[] text has it: surrounding quotes removed, `\\X` unescaped once (a raw line feed stays); no trim inside."""
     raw = raw.strip()
@@ -404,7 +420,9 @@ def rows_ports(rows: dict) -> list[dict]:
             _put(row, "{#IFOPERSTATUS}", _decode(oper[k]))
         if k in speeds:
             _put(row, "{#IFSPEED}", _decode(speeds[k]))      # ifHighSpeed, Mbit/s
-        out.append(_with_chassis(row, chassis))
+        row = _with_chassis(row, chassis)
+        row["{#TOPOLOGY.TYPE}"] = "port"
+        out.append(row)
     return out
 
 
@@ -449,6 +467,7 @@ def rows_lldp(rows: dict, result: dict | None = None) -> list[dict]:
     rem_port_type, rem_port = _table(rows, rem + ".6"), _table(rows, rem + ".7")
     rem_port_desc, rem_sysname = _table(rows, rem + ".8"), _table(rows, rem + ".9")
     rem_sys_cap = _table(rows, rem + ".12")
+    rem_sys_desc = _table(rows, rem + ".10")
     loc_port_type, loc_port_id, loc_port_desc = _table(rows, loc + ".2"), _table(rows, loc + ".3"), _table(rows, loc + ".4")
     man_addr = _table(rows, "1.0.8802.1.1.2.1.4.2.1.3")
 
@@ -498,7 +517,10 @@ def rows_lldp(rows: dict, result: dict | None = None) -> list[dict]:
             _put(row, "{#REM_PORT_TYPE}", LLDP_PORT_ID_SUBTYPES.get(port_type, ""))
         _put(row, "{#REM_PORT_DESC}", _text(rem_port_desc[sfx]) if sfx in rem_port_desc else "")
         _put(row, "{#REM_SYS_CAP}", _caps_lldp(rem_sys_cap[sfx]) if sfx in rem_sys_cap else "")
-        out.append(_with_chassis(row, chassis))
+        _put(row, "{#REM_SYS_DESC}", _desc(rem_sys_desc[sfx]) if sfx in rem_sys_desc else "")
+        row = _with_chassis(row, chassis)
+        row["{#TOPOLOGY.TYPE}"] = "neighbor"
+        out.append(row)
     return out
 
 
@@ -528,7 +550,7 @@ def rule_value(data: list[dict], mib: str, dropped: int) -> str:
 def build_rule_values(walk_text: str, failed_oids: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
     """{trapper key: LLD object} for every rule that was collected, and the problems of the rules that were not.
     A rule that failed is absent (failed != empty, FR 5.d); an empty table gives `{"data":[],…}`. The `topology` key says `mib: not_found` when the MIB of the source is
-    not in the walk (the template's Missing MIB = Empty result; ports have the `error` anchor: no ifType fails the rule) and counts the dropped rows. `failed_oids` are the walks that
+    not in the walk (a rule of push.py has one source; no ifType fails the ports rule) and counts the dropped rows. `failed_oids` are the walks that
     did not complete (timeout, truncated, non-increasing OID, early endOfMibView): a rule that reads one of them is not
     sent, the other rules are."""
     failed_oids = failed_oids or {}

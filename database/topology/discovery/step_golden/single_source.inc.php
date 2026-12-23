@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The LLD object of LLD spec 2.34 §4.3 (D121) of a step with ONE source, in the terms of the golden tests: every row has the {#SECTION} of the source (none for the sources of
+ * The LLD object of LLD spec 2.34 §4.3 (D121) of a step with ONE source, in the terms of the golden tests: every row has the {#TOPOLOGY.TYPE} of the source (none for the sources of
  * release 3, fdb and lag), which is taken off so that the rows compare with the expected output of the source; `topology` is {mib, dropped} of the one entry of "sources".
  * Returns [rows, topology], null for what is not as the spec says.
  */
@@ -25,11 +25,11 @@ function single_source(?array $object, string $source): array {
 	}
 
 	foreach ($rows as &$row) {
-		if (($row['{#SECTION}'] ?? null) !== $section) {
+		if (($row['{#TOPOLOGY.TYPE}'] ?? null) !== $section) {
 			return [null, null];
 		}
 
-		unset($row['{#SECTION}']);
+		unset($row['{#TOPOLOGY.TYPE}']);
 	}
 	unset($row);
 

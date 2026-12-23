@@ -415,9 +415,6 @@ JAVASCRIPT;
 						'when' => ['type', 'in' => [ZBX_PREPROC_PROMETHEUS_PATTERN]]
 					],
 					['db item_preproc.params', 'when' => ['type', 'in' => [ZBX_PREPROC_CSV_TO_JSON]]],
-					['db item_preproc.params', 'required', 'not_empty',
-						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]]
-					]
 				],
 				'params_0' => [
 					['db item_preproc.params', 'required', 'not_empty', 'allow_macro',
@@ -505,9 +502,6 @@ JAVASCRIPT;
 				'params_2' => [
 					['integer', 'in' => [ZBX_PREPROC_CSV_NO_HEADER, ZBX_PREPROC_CSV_HEADER],
 						'when' => ['type', 'in' => [ZBX_PREPROC_CSV_TO_JSON]]
-					],
-					['integer', 'required', 'min' => 1, 'max' => ZBX_MAX_INT32,
-						'when' => ['type', 'in' => [ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]]
 					],
 					['string', 'required', 'not_empty',
 						'use' => [CPrometheusOutputParser::class, ['usermacros' => true, 'lldmacros' => $allow_lld_macro]],

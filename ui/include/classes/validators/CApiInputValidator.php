@@ -4222,12 +4222,11 @@ class CApiInputValidator {
 				break;
 
 			case ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY:
-				// source, missing MIB action, MAC limit. LLD spec 2.34 §4.2: the source is a list of different sources, the action one value for all of them or one per source. Release 1
-				// (2.22): the sources `fdb` and `lag` are refused with the error of an unknown value; the MAC limit belongs to `fdb` and only its default is accepted (the exports write it)
+				// source, MAC limit. LLD spec §4.2: the source is a list of different sources. Release 1 (2.22): the sources `fdb` and `lag` are refused with the error of an unknown value; the MAC
+				// limit belongs to `fdb` and only its default is accepted (the exports write it)
 				$api_input_rules = ['type' => API_OBJECT, 'fields' => [
 					'1' =>	['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY],
-					'2' =>	['type' => API_STRING_UTF8, 'default' => ZBX_PREPROC_TOPOLOGY_MISSING_ERROR],
-					'3' =>	['type' => API_INT32, 'in' => (string) ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT, 'default' => ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT]
+					'2' =>	['type' => API_INT32, 'in' => (string) ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT, 'default' => ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT]
 				]];
 				break;
 		}
@@ -4246,40 +4245,24 @@ class CApiInputValidator {
 	}
 
 	/**
-	 * The two lists of the "SNMP walk to topology rows" step (LLD spec 2.34 §4.2): every source once, and one action for a missing MIB or one per source. The items are trimmed.
+	 * The sources of the "SNMP walk to topology rows" step (LLD spec §4.2): every source once. The items are trimmed.
 	 *
-	 * @param array  $params  parameters 1 (sources) and 2 (actions) of the step
+	 * @param array  $params  parameters of the step, 1 is the list of sources
 	 */
 	private static function validateTopologySources(array &$params, string $path, string &$error): bool {
-		$lists = [
-			'1' => ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1,
-			'2' => [ZBX_PREPROC_TOPOLOGY_MISSING_ERROR, ZBX_PREPROC_TOPOLOGY_MISSING_EMPTY]
-		];
+		$sources = array_map('trim', explode(',', $params['1']));
 
-		foreach ($lists as $index => $allowed) {
-			$values = array_map('trim', explode(',', $params[$index]));
-
-			foreach ($values as $value) {
-				if (!self::validate(['type' => API_STRING_UTF8, 'in' => implode(',', $allowed)], $value,
-						$path.'/'.$index, $error)) {
-					return false;
-				}
+		foreach ($sources as $source) {
+			if (!self::validate(['type' => API_STRING_UTF8, 'in' => implode(',', ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1)],
+					$source, $path.'/1', $error)) {
+				return false;
 			}
-
-			$params[$index] = implode(',', $values);
 		}
 
-		$sources = explode(',', $params['1']);
-		$actions = explode(',', $params['2']);
+		$params['1'] = implode(',', $sources);
 
 		if (count(array_unique($sources)) != count($sources)) {
 			$error = _s('Invalid parameter "%1$s": %2$s.', $path.'/1', _('each source can be listed once'));
-
-			return false;
-		}
-
-		if (count($actions) != 1 && count($actions) != count($sources)) {
-			$error = _s('Invalid parameter "%1$s": %2$s.', $path.'/2', _('one value for all sources or one per source is expected'));
 
 			return false;
 		}

@@ -26,7 +26,7 @@
                 "dropped": 0
             }
         ],
-        "sha256": "6f0a2ce7d27f597b12ca33e4bc78d82a873fce7bb06ca7dec1b9c30e15febb8c"
+        "sha256": "306e5a0920c356fd389a2f212a7d35ae07495b23d48bab49274a58c97061c6f4"
     },
     "librenms/nxos_n3k-3064pq": {
         "rows": {
@@ -55,7 +55,7 @@
                 "dropped": 0
             }
         ],
-        "sha256": "46fa8001e8e5bd52c7bb3f913f231de712d773526a21810cb457ce4d23f6e079"
+        "sha256": "ac7518b9c9c1b08f378ee9ff38cfc6f414582496d010922cb18f6199bba8101f"
     },
     "librenms/voss_7432cq": {
         "rows": {
@@ -83,6 +83,6 @@
                 "dropped": 0
             }
         ],
-        "sha256": "d08c16354de80e3d221f17a866a3f0bbd6092f32b7d1014a916e4e88f0060f01"
+        "sha256": "1174f228a7ecaac362aa2c1eb9ebc62e890ebaf1a88c5a5c6464d059ab04295d"
     }
 }

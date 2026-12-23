@@ -295,10 +295,6 @@ foreach (get_preprocessing_types(null, true, $data['preprocessing_types']) as $g
 			->setAttribute('placeholder', _s('sources: %1$s', implode(',', ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1)))
 			->setAttribute('title', _('Sources of the rows, separated by commas: device (own identity), ports (IF-MIB), lldp, cdp'))
 			->addClass('js-preproc-param-topology-source')
-			->removeId(),
-		(new CTextBox('preprocessing[#{rowNum}][params_1]', '#{params[1]}'))
-			->setAttribute('placeholder', _('missing MIB: error or empty'))
-			->setAttribute('title', _('What to do when the MIB of a source is not in the walk: error or empty; one value for all sources, or one per source'))
 			->removeId()
 	]))->addClass('preprocessing-steps-parameters-snmp-walk-to-topology-tmpl'),
 	(new CTemplateTag('', [

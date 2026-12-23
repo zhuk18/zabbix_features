@@ -2,7 +2,7 @@
  * Standalone driver of the "SNMP walk to topology rows" step, for the golden tests (compare.php). It runs
  * item_preproc_snmp_walk_to_topology() on a walk file and prints the result, or "ERROR: <message>" with exit code 1.
  *
- *     topo_step <walk-file> <source> [missing_mib] [mac_limit]
+ *     topo_step <walk-file> <source> [mac_limit]
  *
  * Built by build.sh against the libraries of the built tree.
  */
@@ -30,7 +30,7 @@ int	main(int argc, char **argv)
 
 	if (argc < 3 || NULL == (f = fopen(argv[1], "rb")))
 	{
-		fprintf(stderr, "usage: %s <walk-file> <source> [missing_mib] [mac_limit]\n", argv[0]);
+		fprintf(stderr, "usage: %s <walk-file> <source> [mac_limit]\n", argv[0]);
 		return 2;
 	}
 
@@ -45,7 +45,7 @@ int	main(int argc, char **argv)
 	buf[size] = '\0';
 	fclose(f);
 
-	params = zbx_dsprintf(NULL, "%s\n%s\n%s", argv[2], 3 < argc ? argv[3] : "error", 4 < argc ? argv[4] : "");
+	params = zbx_dsprintf(NULL, "%s\n%s", argv[2], 3 < argc ? argv[3] : "");
 	zbx_variant_set_str(&v, buf);
 
 	ret = item_preproc_snmp_walk_to_topology(&v, params, &err);

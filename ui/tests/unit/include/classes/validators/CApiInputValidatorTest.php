@@ -8176,35 +8176,29 @@ uwMrOBKatg7CZ1Uenv1K3ioD5w==
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
 				"ports",
 				'/1/params',
-				"ports\nerror\n20"
+				"ports\n20"
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"device\nempty\n20",
+				"device\n20",
 				'/1/params',
-				"device\nempty\n20"
+				"device\n20"
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"fdb\nempty\n20",
+				"ports, lldp ,cdp\n20",
+				'/1/params',
+				"ports,lldp,cdp\n20"
+			],
+			[
+				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
+				"fdb\n20",
 				'/1/params',
 				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "mndp", "device".'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"lldp\nerror",
-				'/1/params',
-				"lldp\nerror\n20"
-			],
-			[
-				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"cdp\nempty\n20",
-				'/1/params',
-				"cdp\nempty\n20"
-			],
-			[
-				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"lag\nerror\n20",
+				"lag\n20",
 				'/1/params',
 				'Invalid parameter "/1/params/1": value must be one of "ports", "lldp", "cdp", "mndp", "device".'
 			],
@@ -8222,33 +8216,33 @@ uwMrOBKatg7CZ1Uenv1K3ioD5w==
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"ports\nmaybe",
+				"lldp,lldp",
 				'/1/params',
-				'Invalid parameter "/1/params/2": value must be one of "error", "empty".'
+				'Invalid parameter "/1/params/1": each source can be listed once.'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"ports\nerror\n0",
+				"ports\n0",
 				'/1/params',
-				'Invalid parameter "/1/params/3": value must be 20.'
+				'Invalid parameter "/1/params/2": value must be 20.'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"ports\nerror\n7",
+				"ports\n7",
 				'/1/params',
-				'Invalid parameter "/1/params/3": value must be 20.'
+				'Invalid parameter "/1/params/2": value must be 20.'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"ports\nerror\nmany",
+				"ports\nmany",
 				'/1/params',
-				'Invalid parameter "/1/params/3": an integer is expected.'
+				'Invalid parameter "/1/params/2": an integer is expected.'
 			],
 			[
 				['type' => API_PREPROC_PARAMS, 'preproc_type' => ['value' => ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY]],
-				"ports\nerror\n20\nextra",
+				"ports\n20\nextra",
 				'/1/params',
-				'Invalid parameter "/1/params": unexpected parameter "4".'
+				'Invalid parameter "/1/params": unexpected parameter "3".'
 			],
 			[
 				['type' => API_PROMETHEUS_PATTERN],

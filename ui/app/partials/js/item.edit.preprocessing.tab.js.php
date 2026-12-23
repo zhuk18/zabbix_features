@@ -427,7 +427,6 @@ var ItemEditPreprocessingTab = class {
 
 			case '<?= ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY ?>':
 				params[0] = '<?= ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS ?>';
-				params[1] = '<?= ZBX_PREPROC_TOPOLOGY_MISSING_ERROR ?>';
 				break;
 		}
 

@@ -78,6 +78,9 @@ for path in walks:
             check(rule == "ports" and expected == [], f"{name} {rule}: no IF-MIB, nothing sent (JS gives {len(expected)} rows)")
             continue
         compared += 1
+        # the reference files are the step of one source without the row type (single_source.inc.php)
+        row_types = {r.pop("{#TOPOLOGY.TYPE}", None) for r in got}
+        check(row_types <= {"port" if rule == "ports" else "neighbor"}, f"{name} {rule}: the row type", str(row_types))
         check(canonical(got) == canonical(expected), f"{name} {rule}: {len(got)} rows equal the reference",
               f"push: {canonical(got)[:3]}\n        ref:  {canonical(expected)[:3]}")
 check(compared >= 20, f"{compared} fixture x rule comparisons were made")

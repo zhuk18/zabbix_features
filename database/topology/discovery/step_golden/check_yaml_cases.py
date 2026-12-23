@@ -28,7 +28,7 @@ for d in docs:
     params = str(step['params']).split('\n')
     with tempfile.NamedTemporaryFile('w', suffix='.walk', delete=False, encoding='utf-8') as tmp:
         tmp.write(d['in']['value']['data'])
-    r = subprocess.run([a.topo_step, tmp.name, params[0], params[1]] + (params[2:3] if params[0] == 'fdb' else []), capture_output=True, text=True)
+    r = subprocess.run([a.topo_step, tmp.name, params[0]] + (params[1:2] if params[0] == 'fdb' else []), capture_output=True, text=True)
     os.unlink(tmp.name)
     out = d['out']
     want_ok = out['return'] == 'SUCCEED'

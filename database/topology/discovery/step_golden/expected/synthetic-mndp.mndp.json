@@ -5,6 +5,7 @@
         "{#REM_CHASSIS}": "4c:5e:0c:11:22:33",
         "{#REM_MGMT_IP}": "10.0.0.2",
         "{#REM_SYSNAME}": "sw-a",
+        "{#REM_SYS_DESC}": "MikroTik, 7.13.4 (stable)",
         "{#SOURCE}": "mndp"
     },
     {
