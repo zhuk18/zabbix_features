@@ -689,6 +689,8 @@ class CTopologyPrototype {
 					// staleness indicator (topology-1-model.md "Disappearance and staleness"): rides along with whichever row won the discovered_via
 					// collapse above, same precedent — not a separate merge policy of its own.
 					'stale' => self::isLinkStale($last_seen, $superseded_at),
+					// D187: the link panel always says when the link was last confirmed
+					'last_seen' => $last_seen,
 					'superseded_at' => $superseded_at, 'replaced_by_device' => $replaced_by,
 					// 2.159: who replaced it (the host name of the reporter or the name of the user; left out when the user can't see it)
 					'replaced_reporter' => $superseded_at !== null ? ($cause['reporter'] ?? null) : null,

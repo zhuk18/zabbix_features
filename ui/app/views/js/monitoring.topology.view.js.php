@@ -761,7 +761,7 @@ const view = new class {
 			ports_differ: relation.ports_differ ?? null,
 			// the LAG of each end (2.72, §12.3 "LAG bundle"): the id and the name, when known
 			source_lag_id: relation.source_lag_id ?? null, source_lag: relation.source_lag ?? null, target_lag_id: relation.target_lag_id ?? null, target_lag: relation.target_lag ?? null,
-			stale: relation.stale, superseded_at: relation.superseded_at ?? null,
+			stale: relation.stale, superseded_at: relation.superseded_at ?? null, last_seen: relation.last_seen ?? null,
 			// 2.145 (D42): a manual link that Accept discovery marked: drawn as accepted ("Replaced at the next run"); without this key the page dropped the mark and drew a plain manual link
 			accepted_at: relation.accepted_at ?? null,
 			// colour of the line (§12.3): severity of the problems on the items of the end ports
@@ -1298,6 +1298,7 @@ const view = new class {
 			}
 			link.discovered_via = neighbor.discovered_via;
 			link.stale = neighbor.stale;
+			link.last_seen = neighbor.last_seen ?? null;
 			link.superseded_at = neighbor.superseded_at ?? null;
 			link.severity = neighbor.severity ?? null;
 			link.severity_name = neighbor.severity_name ?? null;
@@ -1368,6 +1369,10 @@ const view = new class {
 				link.discovered_via === 'manual'
 					? <?= json_encode(_('Manual')) ?>
 					: this.escape((link.discovery_source || 'lldp').toUpperCase())]);
+			// D187: when data confirmed the link last; a manual link that no data confirms has no such row
+			if (link.discovered_via !== 'manual' && link.last_seen) {
+				rows.push([<?= json_encode(_('Last seen')) ?>, this.formatDate(link.last_seen)]);
+			}
 			if (link.source_status) {
 				rows.push([`${this.escape(link.source.name)} ${<?= json_encode(_('status')) ?>}`,
 					this.statusCell(link.source_status, status_labels), true]);
@@ -1564,6 +1569,9 @@ const view = new class {
 			}
 			rows.push([<?= json_encode(_('Discovered via')) ?>, item.discovered_via === 'manual'
 				? <?= json_encode(_('Manual')) ?> : (item.discovery_source || 'lldp').toUpperCase()]);
+			if (item.discovered_via !== 'manual' && item.last_seen) {
+				rows.push([<?= json_encode(_('Last seen')) ?>, this.formatDate(item.last_seen)]);
+			}
 		});
 		return rows;
 	}
