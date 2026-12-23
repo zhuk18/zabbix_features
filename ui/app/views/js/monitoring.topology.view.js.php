@@ -129,6 +129,17 @@ const view = new class {
 			this.fitToWindow();
 			this.render();
 		});
+		// a message box stands above the page: the graph area is lower by its height, so that the page does not scroll
+		const wrapper = document.querySelector('.wrapper');
+		if (wrapper) {
+			// only the boxes: a hint box is added to the same element
+			const is_box = node => node.nodeType === 1 && node.matches('.msg-good, .msg-bad, .msg-warning');
+			new MutationObserver(changes => {
+				if (changes.some(change => [...change.addedNodes, ...change.removedNodes].some(is_box))) {
+					this.fitToMessages();
+				}
+			}).observe(wrapper, {childList: true});
+		}
 		panel_toggle.addEventListener('click', () => {
 			const collapsed = workspace.classList.toggle('topology-panel-collapsed');
 			panel_toggle.textContent = collapsed ? '«' : '»';      // the glyph shows where the panel goes on a click: expanded »  (to the right), collapsed «  (back to the left)
@@ -1846,6 +1857,13 @@ const view = new class {
 
 	// The page (filter bar, graph area and side panel) ends at the bottom of the window: the graph area has the height that is left, and the side panel
 	// scrolls inside it (topology-1-model.md §12.1 "Layout"). Not below the CSS minimum.
+	// The area takes the height that is left, and its drawing keeps its scale and its place: the viewBox follows the size, from the top left.
+	fitToMessages() {
+		this.fitToWindow();
+		const bounds = this.canvas.node().getBoundingClientRect();
+		this.canvas.attr('viewBox', `0 0 ${Math.round(bounds.width) || 800} ${Math.round(bounds.height) || 500}`);
+	}
+
 	fitToWindow() {
 		const page = document.querySelector('.topology-prototype');
 		if (!page) {
@@ -5335,8 +5353,11 @@ const view = new class {
 		const bottom = Math.max(...nodes.map(node => node.y + node.box.bottom));
 		const bounds = this.canvas.node().getBoundingClientRect();
 		const pad = 24;
-		const k = Math.max(0.15, Math.min(2, (bounds.width - 2 * pad) / (right - left), (bounds.height - 2 * pad) / (bottom - top)));
-		const transform = d3.zoomIdentity.translate(bounds.width / 2 - k * (left + right) / 2, bounds.height / 2 - k * (top + bottom) / 2).scale(k);
+		// the search field and the zoom buttons lie over the top of the area: the graph stays below them
+		const strip = Math.max(0, ...['.topology-find', '.topology-map-controls'].map(selector => document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0)) - bounds.top;
+		const pad_top = Math.max(pad, strip + 8);
+		const k = Math.max(0.15, Math.min(2, (bounds.width - 2 * pad) / (right - left), (bounds.height - pad_top - pad) / (bottom - top)));
+		const transform = d3.zoomIdentity.translate(bounds.width / 2 - k * (left + right) / 2, (pad_top + bounds.height - pad) / 2 - k * (top + bottom) / 2).scale(k);
 		this.user_moved = true;
 		this.canvas.call(this.zoom.transform, transform);
 	}
