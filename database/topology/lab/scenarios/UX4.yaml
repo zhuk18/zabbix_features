@@ -1,0 +1,220 @@
+id: UX4
+title: UX gallery 4 - a ring of 8 switches with 2 end devices each (the trial of the tree, task 246)
+base: lab.yaml
+# Addresses 203.0.113.240-247 (the stands net, lab spec 2.48 §6.1). Run: labsim show UX4 --step 0 --reset ; view: Focus host UX4-SW1, no depth limit.
+patch:
+  settings: {emit_subtypes: true}
+  devices:
+    UX4-SW1:
+      ip: 203.0.113.240
+      chassis: {subtype: mac, value: "00:11:22:44:00:01"}
+      port_mac_prefix: "02:00:04:01"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW2:
+      ip: 203.0.113.241
+      chassis: {subtype: mac, value: "00:11:22:44:00:02"}
+      port_mac_prefix: "02:00:04:02"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW3:
+      ip: 203.0.113.242
+      chassis: {subtype: mac, value: "00:11:22:44:00:03"}
+      port_mac_prefix: "02:00:04:03"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW4:
+      ip: 203.0.113.243
+      chassis: {subtype: mac, value: "00:11:22:44:00:04"}
+      port_mac_prefix: "02:00:04:04"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW5:
+      ip: 203.0.113.244
+      chassis: {subtype: mac, value: "00:11:22:44:00:05"}
+      port_mac_prefix: "02:00:04:05"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW6:
+      ip: 203.0.113.245
+      chassis: {subtype: mac, value: "00:11:22:44:00:06"}
+      port_mac_prefix: "02:00:04:06"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW7:
+      ip: 203.0.113.246
+      chassis: {subtype: mac, value: "00:11:22:44:00:07"}
+      port_mac_prefix: "02:00:04:07"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-SW8:
+      ip: 203.0.113.247
+      chassis: {subtype: mac, value: "00:11:22:44:00:08"}
+      port_mac_prefix: "02:00:04:08"
+      lldp_local_port_subtype: interfaceName
+      lldp_loc_port_num: ifindex
+      lldp_capabilities: [bridge]
+      ports:
+        - {ifindex: 1, name: Gi0/1}
+        - {ifindex: 2, name: Gi0/2}
+        - {ifindex: 11, name: Gi0/11}
+        - {ifindex: 12, name: Gi0/12}
+      zabbix: {monitored: true, transport: lld, proxy: null}
+    UX4-PC1a:
+      chassis: {subtype: mac, value: "00:11:22:44:01:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC1b:
+      chassis: {subtype: mac, value: "00:11:22:44:01:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC2a:
+      chassis: {subtype: mac, value: "00:11:22:44:02:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC2b:
+      chassis: {subtype: mac, value: "00:11:22:44:02:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC3a:
+      chassis: {subtype: mac, value: "00:11:22:44:03:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC3b:
+      chassis: {subtype: mac, value: "00:11:22:44:03:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC4a:
+      chassis: {subtype: mac, value: "00:11:22:44:04:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC4b:
+      chassis: {subtype: mac, value: "00:11:22:44:04:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC5a:
+      chassis: {subtype: mac, value: "00:11:22:44:05:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC5b:
+      chassis: {subtype: mac, value: "00:11:22:44:05:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC6a:
+      chassis: {subtype: mac, value: "00:11:22:44:06:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC6b:
+      chassis: {subtype: mac, value: "00:11:22:44:06:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC7a:
+      chassis: {subtype: mac, value: "00:11:22:44:07:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC7b:
+      chassis: {subtype: mac, value: "00:11:22:44:07:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC8a:
+      chassis: {subtype: mac, value: "00:11:22:44:08:01"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+    UX4-PC8b:
+      chassis: {subtype: mac, value: "00:11:22:44:08:02"}
+      lldp_capabilities: [stationOnly]
+      ports: [{ifindex: 1, name: eth0}]
+      zabbix: {monitored: false}
+  cables:
+    add:
+      - [UX4-SW1:Gi0/2, UX4-SW2:Gi0/1]
+      - [UX4-SW1:Gi0/11, UX4-PC1a:eth0]
+      - [UX4-SW1:Gi0/12, UX4-PC1b:eth0]
+      - [UX4-SW2:Gi0/2, UX4-SW3:Gi0/1]
+      - [UX4-SW2:Gi0/11, UX4-PC2a:eth0]
+      - [UX4-SW2:Gi0/12, UX4-PC2b:eth0]
+      - [UX4-SW3:Gi0/2, UX4-SW4:Gi0/1]
+      - [UX4-SW3:Gi0/11, UX4-PC3a:eth0]
+      - [UX4-SW3:Gi0/12, UX4-PC3b:eth0]
+      - [UX4-SW4:Gi0/2, UX4-SW5:Gi0/1]
+      - [UX4-SW4:Gi0/11, UX4-PC4a:eth0]
+      - [UX4-SW4:Gi0/12, UX4-PC4b:eth0]
+      - [UX4-SW5:Gi0/2, UX4-SW6:Gi0/1]
+      - [UX4-SW5:Gi0/11, UX4-PC5a:eth0]
+      - [UX4-SW5:Gi0/12, UX4-PC5b:eth0]
+      - [UX4-SW6:Gi0/2, UX4-SW7:Gi0/1]
+      - [UX4-SW6:Gi0/11, UX4-PC6a:eth0]
+      - [UX4-SW6:Gi0/12, UX4-PC6b:eth0]
+      - [UX4-SW7:Gi0/2, UX4-SW8:Gi0/1]
+      - [UX4-SW7:Gi0/11, UX4-PC7a:eth0]
+      - [UX4-SW7:Gi0/12, UX4-PC7b:eth0]
+      - [UX4-SW8:Gi0/2, UX4-SW1:Gi0/1]
+      - [UX4-SW8:Gi0/11, UX4-PC8a:eth0]
+      - [UX4-SW8:Gi0/12, UX4-PC8b:eth0]
+steps:
+  - id: 0
+    note: the ring
