@@ -1760,6 +1760,12 @@ const view = new class {
 		return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.4 ? '#1f2937' : '#ffffff';
 	}
 
+	// The marks of a node (§12.10 item 19): glyphs of the icon font "zabbix-icons" (zi-wrench-alt-small, zi-eye-off, zi-copy, zi-tree-top-right-bottom-small,
+	// zi-reload), white on one neutral colour that reads on the light and on the dark theme. The graph and the legend use the same.
+	markIcons() {
+		return {fill: '#5f6b7c', maintenance: '\uea85', blind_spot: '\uea43', duplicate: '\uea39', contradiction: '\uea76', replacement: '\uea61'};
+	}
+
 	// The legend (topology-1-model.md §12.2 "Legend"): the node channels (outline, icon, fill, badges) and the link channels of §12.3. It can be collapsed; the state
 	// is kept per user in the user profile (topology.legend.state), and comes with the page. Only static text and shapes: nothing from the network.
 	buildLegend(collapsed) {
@@ -1773,7 +1779,8 @@ const view = new class {
 			: '<svg width="44" height="30" viewBox="0 0 44 30"><rect x="15" y="7" width="14" height="14" rx="5" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>';
 		const host_icon = '<g transform="translate(6,8)" style="fill:none;stroke:#1f2937;stroke-width:1.4"><rect x="0" y="0" width="10" height="7" rx="1"/><path d="M3 10 H7 M5 7 V10"/></g>';
 		const proxy_icon = '<g transform="translate(6,8)" style="fill:none;stroke:#1f2937;stroke-width:1.4"><rect x="2" y="2" width="6" height="6" rx="1"/><path d="M0 5 H2 M8 5 H10 M5 0 V2 M5 8 V10"/></g>';
-		const badge = (fill, stroke, letter) => `<svg width="44" height="26" viewBox="0 0 44 26"><circle cx="22" cy="13" r="9" style="fill:${fill};stroke:${stroke};stroke-width:2"/><text x="22" y="17" text-anchor="middle" style="font:bold 11px sans-serif;fill:#fff">${letter}</text></svg>`;
+		const marks = this.markIcons();
+		const badge = icon => `<svg width="44" height="26" viewBox="0 0 44 26"><circle cx="22" cy="13" r="9" style="fill:${marks.fill};stroke:#ffffff;stroke-width:1"/><text x="22" y="13" text-anchor="middle" dominant-baseline="central" style="font-family:zabbix-icons;font-size:14px;fill:#ffffff">${icon}</text></svg>`;
 		const line = (stroke, width, dash, opacity = 1) => `<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="42" y2="13" style="stroke:${stroke};stroke-width:${width};stroke-dasharray:${dash};opacity:${opacity}"/></svg>`;
 		const row = (swatch, text) => `<div class="topology-legend-row">${swatch}<span>${text}</span></div>`;
 		const sections = [
@@ -1805,11 +1812,11 @@ const view = new class {
 					<?= json_encode(_('Speed mismatch: the data is wrong, or a device that is not on the graph is between the ports')) ?>]
 			]],
 			[<?= json_encode(_('Marks (top right of the node)')) ?>, [
-				[badge('#475569', '#1e293b', 'M'), <?= json_encode(_('Maintenance')) ?>],
-				[badge('#f59e0b', '#7c2d12', '?'), <?= json_encode(_('Blind spot: the Proxy of the Host is not reachable')) ?>],
-				[badge('#c2410c', '#7c2d12', '!'), <?= json_encode(_('Link hidden by a manual link (contradiction)')) ?>],
-				[badge('#6d28d9', '#4c1d95', '='), <?= json_encode(_('Possible duplicate')) ?>],
-				[badge('#0f766e', '#134e4a', '⇄'), <?= json_encode(_('Possible hardware replacement')) ?>]
+				[badge(marks.maintenance), <?= json_encode(_('Maintenance')) ?>],
+				[badge(marks.blind_spot), <?= json_encode(_('Blind spot: the Proxy of the Host is not reachable')) ?>],
+				[badge(marks.contradiction), <?= json_encode(_('Link hidden by a manual link (contradiction)')) ?>],
+				[badge(marks.duplicate), <?= json_encode(_('Possible duplicate')) ?>],
+				[badge(marks.replacement), <?= json_encode(_('Possible hardware replacement')) ?>]
 			]]
 		];
 		const legend = document.createElement('div');
@@ -4707,7 +4714,8 @@ const view = new class {
 		// each badge is its own group with a tooltip that holds its text.
 		// the marks (sheet 12): small circles at the top right of the node, side by side from the corner to the left, in the order of the calls below
 		const mark_slot = new Map();
-		const badge = (selection, fx, fy, fill, stroke, letter, text_of) => {
+		const marks = this.markIcons();
+		const badge = (selection, fx, fy, icon, text_of) => {
 			const group = selection.append('g').attr('class', 'topology-badge')
 				.attr('transform', node => {
 					const slot = mark_slot.get(node.id) ?? 0;
@@ -4715,16 +4723,17 @@ const view = new class {
 					const radius = node.size === 'small' ? 6 : 8;
 					return `translate(${node.shape_w / 2 - slot * (radius * 2 + 2)},${-node.shape_h / 2})`;
 				});
-			group.append('circle').attr('r', node => node.size === 'small' ? 6 : 8).style('fill', fill).style('stroke', stroke).style('stroke-width', 1.6);
-			group.append('text').attr('y', node => node.size === 'small' ? 3 : 4).attr('text-anchor', 'middle')
-				.style('font-size', node => node.size === 'small' ? '8px' : '11px').style('font-weight', 'bold').style('fill', '#ffffff').style('pointer-events', 'none').text(letter);
+			group.append('circle').attr('r', node => node.size === 'small' ? 6 : 8).style('fill', marks.fill).style('stroke', halo_colour).style('stroke-width', 1);
+			group.append('text').attr('text-anchor', 'middle').attr('dominant-baseline', 'central').style('font-family', 'zabbix-icons')
+				.style('font-size', node => node.size === 'small' ? '10px' : '13px').style('fill', '#ffffff').style('pointer-events', 'none').text(icon);
 			group.on('mouseenter.hint', (event, node) => { event.stopPropagation(); this.showHint(event, event.currentTarget, text_of(node)); })
 				.on('mouseleave.hint', () => this.hideHint());
 			return group;
 		};
-		badge(node_selection.filter(node => node.type === 'host' && node.blind_spot), 1, -1, '#f59e0b', '#7c2d12', '?',
-			() => <?= json_encode(_('Monitoring blind spot: the proxy for this host is unreachable, this does not mean the host itself is down.')) ?>);
-		badge(node_selection.filter(node => node.type === 'host' && node.maintenance && !node.disabled), -1, -1, '#475569', '#1e293b', 'M',
+		badge(node_selection.filter(node => node.type === 'host' && node.blind_spot), 1, -1, marks.blind_spot,
+			() => <?= json_encode(_('Monitoring blind spot: the proxy for this host is unreachable, this does not mean the host itself is down.')) ?>)
+			.attr('class', 'topology-badge topology-blind-badge');
+		badge(node_selection.filter(node => node.type === 'host' && node.maintenance && !node.disabled), -1, -1, marks.maintenance,
 			() => <?= json_encode(_('In maintenance — still monitored, notifications suppressed.')) ?>);
 		// Badge on every unacknowledged hidden neighbor, whether or not it has other links
 		const hidden_tooltips = new Map();
@@ -4738,16 +4747,16 @@ const view = new class {
 				`${<?= json_encode(_('on')) ?>} ${shadow.reporter.name}`;
 			hidden_tooltips.set(display_id, [...(hidden_tooltips.get(display_id) ?? []), line]);
 		});
-		badge(node_selection.filter(node => hidden_tooltips.has(String(node.id))), 1, 1, '#c2410c', '#7c2d12', '!', node => hidden_tooltips.get(String(node.id)).join('\n'))
+		badge(node_selection.filter(node => hidden_tooltips.has(String(node.id))), 1, 1, marks.contradiction, node => hidden_tooltips.get(String(node.id)).join('\n'))
 			.attr('class', 'topology-badge topology-hidden-badge');
 		// Possible duplicates: the reasons are the tooltip
 		const duplicates_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason !== 'reporter_chassis_change');
 		const replacements_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason === 'reporter_chassis_change');
-		badge(node_selection.filter(node => node.type === 'device' && duplicates_of(node).length > 0), -1, 1, '#6d28d9', '#4c1d95', '=',
+		badge(node_selection.filter(node => node.type === 'device' && duplicates_of(node).length > 0), -1, 1, marks.duplicate,
 			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + duplicates_of(node).map(candidate => `${candidate.reason} (${candidate.name ?? candidate.value})`).join(', '))
 			.attr('class', 'topology-badge topology-duplicate-badge');
 		// the mark of a possible hardware replacement (FR-A §8.5; UI spec 0.8 §12.10 item 5.3): its own circle, not the mark of a duplicate
-		badge(node_selection.filter(node => node.type === 'device' && replacements_of(node).length > 0), -1, 1, '#0f766e', '#134e4a', '⇄',
+		badge(node_selection.filter(node => node.type === 'device' && replacements_of(node).length > 0), -1, 1, marks.replacement,
 			node => <?= json_encode(_('Possible hardware replacement')) ?> + ': ' + replacements_of(node).map(candidate => `${candidate.name ?? candidate.value ?? ''}`).filter(Boolean).join(', '))
 			.attr('class', 'topology-badge topology-replacement-badge');
 

@@ -58,7 +58,7 @@ def page_state(cookie, tag):
         P.idle(js)
         return js("""(() => {
             const nodes = Array.from(view.nodes.values()).filter(n => n.type === 'host' && %s.includes(n.label));
-            const drawn = Array.from(document.querySelectorAll('#topology-canvas g.topology-badge')).filter(g => g.textContent.trim() === '?');
+            const drawn = Array.from(document.querySelectorAll('#topology-canvas g.topology-blind-badge'));
             return {hosts: nodes.map(n => ({label: n.label, blind_spot: !!n.blind_spot, severity: n.severity_name || null})),
                     badges: drawn.length, flagged: Array.from(view.nodes.values()).filter(n => n.type === 'host' && n.blind_spot).length};
         })()""" % json.dumps(MOVED))
