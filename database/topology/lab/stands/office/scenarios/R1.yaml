@@ -7,9 +7,8 @@ steps:
   - id: 0
     note: baseline, real capture as received + synthetic gateways
     assert:
-      - status: {field: devices_created, equals: 94}   # 14 reporters + 80: the MikroTik of SW18 is three Devices until the operator merges the group (model 2.50 §6.7.1, §15; lab 2.20)
-      - status: {field: links_created, equals: 95}
-      - pending: "10 rows of SW12 and SW14 (chassis subtype local, 6 zero bytes) are dropped by the server: no identity macro, contract model §5.2. No observation, no link on those ports."
+      - status: {field: devices_created, equals: 104}   # 14 reporters + 90 (10 of them known by the MAC of their port only, D200): the MikroTik of SW18 is three Devices until the operator merges the group (model 2.50 §6.7.1, §15; lab 2.20)
+      - status: {field: links_created, equals: 105}
       - pending: "SW18 CDP port 6: two rows with one claim key; model 2.29 §7.1: the first row makes the observation, rows_duplicate_claim = 1 for the rule"
       - {link: [SW12-10-CORE-6000-48G:1/1/35, SW14-10-ACC-6000-48G:1/1/48], state: active, type: physical_link}   # lldp
       - {link: [SW12-10-CORE-6000-48G:1/1/37, zbx-office-gw1:port1], state: active, type: physical_link}   # lldp

@@ -18,8 +18,8 @@ steps:
     note: the office as it is
     poll_all: true
     assert:
-      - status: {field: devices_created, equals: 97}
-      - status: {field: links_created, equals: 95}
+      - status: {field: devices_created, equals: 107}
+      - status: {field: links_created, equals: 105}
       - junction: {port: "SW17-09-ACC-2530-48G:16", devices: [DEMO-PC1, DEMO-PC2, DEMO-PRN1]}
       - observation: {reporter: SW17-09-ACC-2530-48G, port: "16", remote: {chassis: "DEMO-PC1"}}
         outcome: ambiguous
@@ -94,6 +94,7 @@ steps:
       - {observation: {reporter: SW16-09-ACC-2530-48G, port: "48", remote: SW18-09-ACC-2530-48G}, outcome: applied}
   - id: 9
     note: SW17 stops answering; its snapshot is old, its port 16 has three Devices behind it (model 2.128 12.6 "Old snapshot")
+    freshness_seconds: 180      # server/060: the stored data is made older once per step with the key, so this step needs its own
     faults: {SW17-09-ACC-2530-48G: unreachable}
     delay: 190
     poll_all: true
