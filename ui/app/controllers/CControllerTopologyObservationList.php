@@ -109,11 +109,11 @@ class CControllerTopologyObservationList extends CController {
 		$names = ['deviceid' => null, 'portid' => null];
 
 		if ($filter['deviceid'] !== null) {
-			$names['deviceid'] = CTopologyPrototype::deviceLabel($filter['deviceid']);
+			$names['deviceid'] = CTopologyObservationText::deviceName($filter['deviceid'], CWebUser::$data);
 		}
 
 		if ($filter['portid'] !== null) {
-			$names['portid'] = CTopologyPrototype::portLabel($filter['portid']);
+			$names['portid'] = CTopologyObservationText::portName($filter['portid'], CWebUser::$data);
 		}
 
 		$response = new CControllerResponseData([
@@ -269,7 +269,9 @@ class CControllerTopologyObservationList extends CController {
 
 		$observations = [];
 
-		foreach (CTopologyPrototype::getObservations(CTopologyPrototype::OBSERVATION_OUTCOMES, null, count($rowids), false, null, null, null, $rowids) as $observation) {
+		$found = CTopologyPrototype::getObservations(CTopologyPrototype::OBSERVATION_OUTCOMES, null, count($rowids), false, null, null, null, $rowids);
+
+		foreach (CTopologyObservationText::restrict($found, CWebUser::$data) as $observation) {
 			$observations[$observation['row_id']] = $observation;
 		}
 

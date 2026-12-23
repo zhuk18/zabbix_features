@@ -122,9 +122,10 @@ class CTopologyObservationRow extends CApiService {
 		}
 
 		if ($options['search'] !== null && $options['search'] !== '') {
-			// the name of the row, or a value in it (the neighbor's name, hardware ID or address: UI spec §12.11 "Neighbor")
-			$pattern = zbx_dbstr('%'.mb_strtoupper(str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $options['search'])).'%').' ESCAPE '.zbx_dbstr('!');
-			$where[] = '(UPPER(r.name) LIKE '.$pattern.' OR UPPER(r.row_json) LIKE '.$pattern.')';
+			// UI spec §12.11 "Neighbor": the name of the row, its key (hardware ID, port), or the start of the neighbor's address. Not the whole `row_json`: it has the names of the fields too.
+			$text = mb_strtoupper(str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $options['search']));
+			$like = static fn (string $column, string $pattern): string => 'UPPER('.$column.') LIKE '.zbx_dbstr($pattern).' ESCAPE '.zbx_dbstr('!');
+			$where[] = '('.$like('r.name', '%'.$text.'%').' OR '.$like('r.raw_key', '%'.$text.'%').' OR '.$like('r.row_json', '%"REM!_MGMT!_IP":"'.$text.'%').')';
 		}
 
 		if ($options['deviceids'] !== null) {

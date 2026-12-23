@@ -2,7 +2,7 @@
 """Task 245 part 1: `topologyobservationrow.get` with groupids, outcomes, deviceids and portids (API 0.57 §5.8), the rights in the query, and countOutput.
 
 Uses two lab switches that have rows (SW12 and SW13). Makes a host group with SW13, a user group that reads only that group, a user and a token; removes them at the end.
-Writes no topology data. Needs ZBX_TOKEN (Super admin) in the environment.
+Writes no topology data, except that it puts an address into one row for the search check and puts the row back. Needs ZBX_TOKEN (Super admin) in the environment, and php.
 
     python test_observation_rows_api.py
 """
@@ -101,6 +101,30 @@ def main():
         else:
             check(False, 'no Device that the user can\'t see was found for the check')
         check(len(rows(user, portids=[port])) > 0, 'portids of the readable host')
+
+        print('=== task 246 part 0: the names that the user may see ===')
+        userid = made['user']
+        ugsetid = sql('SELECT ugsetid FROM user_ugset WHERE userid=%s' % userid)[0][0]
+        here = os.path.dirname(os.path.abspath(__file__))
+        check(subprocess.call(['php', os.path.join(here, 'php', 'observation_visibility_check.php'), userid, ugsetid, b]) == 0, 'CTopologyObservationText for this user')
+
+        print('=== task 246 part 0: the search looks in the name, the key and the address ===')
+        def found(text):
+            return api.call('topologyobservationrow.get', {'hostids': [a, b], 'sections': [2], 'search': text, 'output': ['topo_lld_rowid', 'name', 'raw_key']})
+        for text in ['mac', 'chassis', 'lldp', 'rem_port']:
+            got = found(text)
+            check(all(text in (r['name'] + ' ' + r['raw_key']).lower() for r in got), '"%s": no row without it in the name or the key (%d)' % (text, len(got)))
+        rowid, name, key = sql("SELECT r.topo_lld_rowid,r.name,r.raw_key FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid WHERE r.section=2 AND i.hostid=%s "
+                               "AND r.raw_key LIKE '%%macAddress%%' LIMIT 1" % b)[0]
+        for what, text in [('the neighbor name', name.split(' sees ')[-1].split(' ')[0]), ('a MAC', key.split('/')[2]), ('a key with "/"', key)]:
+            check(rowid in [r['topo_lld_rowid'] for r in found(text)], '%s finds its row (%s)' % (what, text))
+        old = sql('SELECT HEX(row_json) FROM topo_lld_row WHERE topo_lld_rowid=%s' % rowid)[0][0]
+        try:
+            sql("""UPDATE topo_lld_row SET row_json=CONCAT('{"rem_mgmt_ip":"10.77.1.2",',SUBSTRING(row_json,2)) WHERE topo_lld_rowid=%s""" % rowid)
+            check([r['topo_lld_rowid'] for r in found('10.77.')] == [rowid], 'the start of an address finds its row')
+            check(found('77.1.2') == [], 'the middle of an address does not')
+        finally:
+            sql("UPDATE topo_lld_row SET row_json=UNHEX('%s') WHERE topo_lld_rowid=%s" % (old, rowid))
     finally:
         for method, key in [('token.delete', 'token'), ('user.delete', 'user'), ('usergroup.delete', 'usrgrp'), ('hostgroup.delete', 'group')]:
             if key in made:
