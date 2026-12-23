@@ -16,7 +16,8 @@ class CTopologyJunction {
 	/**
 	 * @param array      $rows        the usable observation rows: each ['itemid' => the rule, 'port_id' => the reporter Port, 'device_id' => the Device the row resolves to, 'outcome' => the outcome of the observation; `old_snapshot` rows count (2.128) and make the projection stale]
 	 * @param array      $suppressed  Port ids that have an active manual link (the key is the id; the value is ignored)
-	 * @param array|null $visible     Device ids the user can see (the key is the id); null = every Device
+	 * @param array|null $visible     Device ids the user can see (the key is the id); null = every Device. The rows of a Port of a reporter that is not in it make nothing (access spec §3.4): no Junction
+	 *                                there and no part of a merged one, and nothing says that there is one
 	 * @param array      $reporters   Port id => the Device id that reports it (a Device is never a member of the projection on its own Port)
 	 *
 	 * @return array  list of ['port_id' => P, 'device_ids' => [the Devices, sorted by id], 'stale' => bool: every rule of it has an old snapshot], sorted by Port id
@@ -27,7 +28,9 @@ class CTopologyJunction {
 		foreach ($rows as $row) {
 			$port = (string) $row['port_id'];
 			$device = (string) $row['device_id'];
-			if (isset($suppressed[$port]) || ($visible !== null && !isset($visible[$device])) || (($reporters[$port] ?? null) === $device)) {
+			$reporter = $reporters[$port] ?? null;
+			if (isset($suppressed[$port]) || ($visible !== null && (!isset($visible[$device]) || ($reporter !== null && !isset($visible[$reporter]))))
+					|| $reporter === $device) {
 				continue;
 			}
 			$by_rule[$port][(string) $row['itemid']][$device] = true;

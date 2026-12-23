@@ -1792,7 +1792,7 @@ class CTopologyPrototype {
 		}
 
 		// access (§12.6): the Devices the user can see; a Device without association is visible, a Device of a Host is visible with its Host (access spec §3.4 is not implemented for the rest)
-		$device_ids = array_unique(array_column($rows, 'device_id'));
+		$device_ids = array_unique(array_merge(array_column($rows, 'device_id'), array_values($reporters)));
 		$visible_hostids = self::getVisibleHostIds();
 		$represented = self::getRepresentedIds($device_ids);
 		$visible_represented = self::getRepresentingHostIds($device_ids, $visible_hostids);

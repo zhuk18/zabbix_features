@@ -57,13 +57,18 @@ check(count($out) === 3 && isset($out[1]['parts']) && array_column($out[1]['part
 $rows = array_merge(rows(11, [2, 3, 4]), rows(12, [1, 3, 4]), rows(13, [1, 2, 4]));
 $visible = ['1' => true, '2' => true, '4' => true];
 $out = CTopologyJunction::project($rows, [], $visible, $reporters);
-check(count($out) === 2, 'Device 3 hidden: the node of 1 and 2 and the Junction of 3 (its own segment has the hidden anchor)', $ids($out));
+check(count($out) === 1, 'Device 3 hidden: the node of 1 and 2 only; the Port of the hidden reporter 3 makes no Junction (access spec §3.4, task 242 part 7)', $ids($out));
 $merged = array_values(array_filter($out, static fn (array $j): bool => isset($j['parts'])))[0] ?? null;
 check($merged !== null && array_column($merged['parts'], 'reporter') === ['1', '2'] && $merged['device_ids'] === ['2', '4'] && !in_array('3', $merged['device_ids'], true), 'the node shows no hidden Device', $merged);
 // a hidden non-reporter
 $out = CTopologyJunction::project(array_merge(rows(11, [2, 3, 4]), rows(12, [1, 3, 4]), rows(13, [1, 2, 4])), [], ['1' => true, '2' => true, '3' => true], $reporters);
 check(count($out) === 0 || (count($out) === 1 && !in_array('4', $out[0]['device_ids'], true)), 'Device 4 hidden: no hidden Device in the result', $out);
 check(count($out) === 1 && isset($out[0]['parts']) && $out[0]['device_ids'] === ['2', '3'], 'Device 4 hidden: one node of the three reporters (segments equal on the visible Devices)', $out);
+// a hidden reporter whose Port has two visible Devices: no Junction there (nothing hints at it)
+check(CTopologyJunction::project(rows(13, [1, 2]), [], ['1' => true, '2' => true], $reporters) === [], 'the anchor Device is hidden: no Junction, although both Devices behind the Port are visible');
+// with two reporters of the segment hidden, the visible one has a plain Junction, not a merged node
+$out = CTopologyJunction::project(array_merge(rows(11, [2, 3, 4]), rows(12, [1, 3, 4]), rows(13, [1, 2, 4])), [], ['1' => true, '4' => true], $reporters);
+check($out === [], 'one visible reporter with one visible Device behind its Port: no projection', $out);
 // fewer than two visible Devices: none
 check(CTopologyJunction::project(rows(11, [2, 4]), [], ['2' => true], $reporters) === [], 'fewer than two visible Devices: no projection');
 
