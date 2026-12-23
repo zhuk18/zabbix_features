@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 188 part 2 (UI spec 0.7 §12.10 item 2; D96 item 3): the filter of the graph is the filter of the other Monitoring pages: a button "Filter" at the right of the switch (level with it), the form opens
+"""Task 188 part 2 (UI spec 0.7 §12.10 item 2; D96 item 3): the filter of the graph is the filter of the other Monitoring pages: a button "Filter" at the right, the form opens
 below in two columns (Host groups, Focus host, Depth | Possible duplicates only, Show devices without links) with Apply and Reset; the filter opens and closes and the state is kept for the user
 (web.topology.filter.active, as the other filters). The profile keys of the filter, the URL filter, Apply and Reset do not change: selection_check.py, selection_after_apply and the filter checks of the
 page (kept filter rows, Reset) run unchanged in the same harness; here only that Apply writes the same keys. Needs ZBX_UI_USER and ZBX_UI_PASSWORD. Exit code 1 when a check fails."""
@@ -33,10 +33,10 @@ def sql(statement):
 
 
 GEOMETRY = """(() => { const box = e => { const b = e.getBoundingClientRect(); return {l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height)}; };
-    const trig = document.querySelector('#topology-filter-wrap .filter-trigger'), sw = document.getElementById('topology-switch-row'), form = document.querySelector('#topology-filter-wrap .filter-container');
+    const trig = document.querySelector('#topology-filter-wrap .filter-trigger'), form = document.querySelector('#topology-filter-wrap .filter-container');
     const cells = Array.from(document.querySelectorAll('#topology-filter-wrap .row > .cell')).map(box);
     const labels = Array.from(document.querySelectorAll('#topology-filter-wrap .filter-container label')).map(e => e.textContent.trim()).filter(t => t !== '');
-    return {trigger: trig && box(trig), switch: sw && box(sw), form_visible: !!form && form.getBoundingClientRect().height > 0, cells, labels,
+    return {trigger: trig && box(trig), form_visible: !!form && form.getBoundingClientRect().height > 0, cells, labels,
         apply: !!document.getElementById('topology-filter-apply'), reset: !!document.getElementById('topology-filter-clear'), scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth}; })()"""
 READY = "document.readyState === 'complete' && typeof view !== 'undefined' && view.first_load_done && !!document.querySelector('#topology-filter-wrap .filter-trigger')"
 
@@ -47,8 +47,7 @@ g = js(GEOMETRY)
 check(g['form_visible'] and len(g['cells']) == 2 and abs(g['cells'][0]['t'] - g['cells'][1]['t']) < 4 and g['cells'][0]['l'] < g['cells'][1]['l'], 'the filter is open and has two columns side by side', g['cells'])
 check(g['labels'][:3] == ['Host groups', 'Focus host', 'Depth'] and g['labels'][3:5] == ['Possible duplicates only', 'Show devices without links'], 'left column: Host groups, Focus host, Depth; right column: Possible duplicates only, Show devices without links', g['labels'])
 check(g['apply'] and g['reset'], 'Apply and Reset are in the filter')
-check(g['trigger']['l'] > g['switch']['r'] and abs((g['trigger']['t'] + g['trigger']['h'] / 2) - (g['switch']['t'] + g['switch']['h'] / 2)) < 10 and g['trigger']['r'] > 1400,
-      'the button Filter is level with the switch and at the right', [g['trigger'], g['switch']])
+check(g['trigger']['r'] > 1400, 'the button Filter is at the right', g['trigger'])
 check(g['scroll'] <= 0, 'no horizontal scroll at 1500 px', g['scroll'])
 print('=== close and open: kept for the user ===')
 js("document.querySelector('#topology-filter-wrap .filter-trigger').click()")

@@ -3,7 +3,7 @@
 
 The table is discovery/row_contract_cases.json (a row of macros for each case, the topology type, whether the server keeps it). For each case the check makes one Zabbix trapper discovery rule of the type of
 the case on the host ROWCON-CHECK (its own host group), sends the row with `zabbix_sender -T`, and reads the result only through the interfaces of Zabbix, no database: `rows_valid` of the snapshot
-(GET zabbix.php?action=topology.snapshots.get), and the state and the info text of the rule (`discoveryrule.get`: the rule stays supported, the skipped rows are counted: "Topology (PORTS): 1 of 1 rows
+(`topologysnapshot.get`), and the state and the info text of the rule (`discoveryrule.get`: the rule stays supported, the skipped rows are counted: "Topology (PORTS): 1 of 1 rows
 skipped: missing {#IFINDEX} (1)"). The same table goes through CTopologySection::checkRows() (the check of the Test dialog, the only place of the frontend that validates rows; lab/php/row_contract_frontend.php): the same
 row must be valid or invalid on both sides (FR-B D-14). A difference is a finding: the cases that differ say so in the table (`frontend`, `reason`), the check pins them (a difference that is not in the table fails;
 so does a pinned difference that is gone), and it prints them. The two contract tables (src/zabbix_server/lld/lld_topology.c and CTopologySection.php) are compared from the sources; the pinned difference is KNOWN_TABLE_DIFFERENCES.
@@ -40,8 +40,9 @@ def api(method, params):
 
 
 def snapshots(cookie, hostid):
-    request = urllib.request.Request(P.BASE + 'zabbix.php?action=topology.snapshots.get&page_size=1000&hostid=' + hostid, headers={'Cookie': 'zbx_session=' + cookie.value})
-    return {r['rule']: r for r in json.load(urllib.request.urlopen(request))['snapshots']}
+    rules = {r['itemid']: r['name'] for r in api('discoveryrule.get', {'hostids': [hostid], 'output': ['itemid', 'name']})}
+    answer = api('topologysnapshot.get', {'hostids': [hostid], 'output': ['itemid', 'clock', 'rows_valid']})
+    return {rules[r['itemid']]: {'clock': int(r['clock']) or None, 'rows_valid': int(r['rows_valid'])} for r in answer if r['itemid'] in rules}
 
 
 def send(lines, wait=120):

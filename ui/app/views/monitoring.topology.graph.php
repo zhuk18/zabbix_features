@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The graph view of the topology page (topology-1-model.md §12.1). Included by monitoring.topology.view.php, which builds the header (`$html_page`) of both views.
+ * The graph of the topology page (topology-1-model.md §12.1). Included by monitoring.topology.view.php, which builds the header (`$html_page`).
  *
  * @var CView $this
  * @var array $data
@@ -222,7 +222,7 @@ span.topology-neighbor{cursor:default}
 .topology-group-row:hover{background:#eef6fc}
 ';
 
-// The filter (UI spec 0.7 §12.10 item 2, D96 item 3; model §12.1 "Filter in the profile"): the filter of the other Monitoring pages (CFilter), collapsible from the button "Filter" at the right of the switch,
+// The filter (UI spec 0.7 §12.10 item 2, D96 item 3; model §12.1 "Filter in the profile"): the filter of the other Monitoring pages (CFilter), collapsible from the button "Filter" at the right,
 // in two columns: Host groups, Focus host, Depth | Possible duplicates only, Show devices without links. Apply and Reset are the page's own buttons (the same ids, the profile keys web.topology.filter.*
 // and the URL filter do not change); the form is not submitted. Open or closed is kept in web.topology.filter.active, as the other filters do.
 $topology_filter = (new CFilter())
@@ -296,18 +296,13 @@ $topology_filter = (new CFilter())
 		(new CButton('topology-filter-clear', _('Reset')))->addClass(ZBX_STYLE_BTN_ALT)
 	]))->addClass(ZBX_STYLE_FILTER_FORMS));
 
-// the switch Graph | Last run | Snapshots and the button "Filter" are one row: the filter's own row of buttons is at the right, the switch is put over its left end
-$topology_filter = (new CDiv([$switch_row, $topology_filter]))->setId('topology-filter-wrap');
-$html_page->addItem(new CTag('style', true, '
-	#topology-filter-wrap {position: relative; flex: 0 0 auto}
-	#topology-filter-wrap #topology-switch-row {position: absolute; left: 0; top: 0; z-index: 20; margin: 0}
-	#topology-filter-wrap .filter-space {margin-bottom: 8px}
-'));
+$html_page->addItem(new CTag('style', true, '#topology-filter-wrap {flex: 0 0 auto} #topology-filter-wrap .filter-space {margin-bottom: 8px}'));
+$topology_filter = (new CDiv($topology_filter))->setId('topology-filter-wrap');
 
 $html_page
 	->addItem(
 		(new CDiv([
-			// §12.1 "Page header" (2.98): the title, the run state, the switch and the buttons are the header of the page (monitoring.topology.view.php); here only the message of a link in progress
+			// §12.1 "Page header" (2.98): the title, the run state and the buttons are the header of the page (monitoring.topology.view.php); here only the message of a link in progress
 			(new CDiv())->setId('topology-link-pick')->addClass('topology-link-pick'),
 			$topology_filter,
 			// UI §12.12: the state of the topology discovery rules (collapsible); the script fills it and shows it while a rule exists

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Task 166: for a Super admin the answer of every new read equals what the prototype gives today, on the data that is loaded now (R1, D1, B1): observations by outcome (topology.observations.get),
-the snapshots (topology.snapshots.get), the run and its summary (topology.ingest.status), the duplicate candidates and the contradictions with their hidden neighbors (topology.devices.get), the decisions
+the run and its summary (topology.ingest.status), the duplicate candidates and the contradictions with their hidden neighbors (topology.devices.get), the decisions
 (the table: the prototype has no list of them). Prints the counts; exit code 1 on a difference (a finding: the prototype is not changed). `--time` prints the times on B1.
     ZBX_TOKEN=... python3 api_stage3b_equal.py [GROUPNAME_OF_THE_PAGE] [--time]"""
 import json, os, subprocess, sys, time
@@ -59,17 +59,6 @@ try:
             n_api = len([r for r in api_obs if r['outcome'] == NUM[o]])
             check(len(rows) == n_api, 'observations %s: prototype %d, API %d' % (o, len(rows), n_api))
         check(p_ids == {r['observationid'] for r in api_obs}, 'the observations of the API are the observations of the prototype (the same ids)', [len(p_ids), len(api_obs)])
-        snaps = []
-        p = 1
-        while True:
-            r = page.json('topology.snapshots.get', page=p, page_size=1000)
-            snaps += r['snapshots']
-            if len(snaps) >= r['total']:
-                break
-            p += 1
-        api_snaps = api.call('topologysnapshot.get', {'output': ['itemid', 'state', 'clock']})
-        st = {'fresh': '0', 'old': '1', 'not_used': '2', 'none': '3'}
-        check({(str(x['itemid']), st[x['state']]) for x in snaps} == {(x['itemid'], x['state']) for x in api_snaps}, 'snapshots: %d rules, the same states' % len(api_snaps))
         status = page.json('topology.ingest.status')
         run = api.call('topologyrun.get', {'selectSummary': True})
         check((status.get('started_at') or 0) == int(run['started_at']) and (status.get('finished_at') or 0) == int(run['finished_at']) and (status.get('summary') or None) == (run['summary'] or None), 'the run and its summary equal topology.ingest.status', [status.get('status'), run['status']])

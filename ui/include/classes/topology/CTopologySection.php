@@ -123,15 +123,6 @@ class CTopologySection {
 	}
 
 	/**
-	 * The row types of a rule as a list shows them: "Device, Port, Neighbor" (LLD spec §2.6).
-	 */
-	public static function sectionsLabel(array $sections): string {
-		$order = [ZBX_TOPOLOGY_SECTION_DEVICE, ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_LEARNED_MACS, ZBX_TOPOLOGY_SECTION_LAG];
-
-		return implode(', ', array_map([self::class, 'getLabel'], array_values(array_intersect($order, array_map('intval', $sections)))));
-	}
-
-	/**
 	 * Label of a topology type for display; a rule that still has a reserved type (data of an earlier build) is named.
 	 */
 	public static function getLabel(int $kind): string {

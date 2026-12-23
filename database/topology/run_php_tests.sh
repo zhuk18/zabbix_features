@@ -50,7 +50,7 @@ restore_legend() {
 # the page checks end with Reset, but a failed check leaves rows: the UI user keeps no filter (task 161)
 clean_ui_user_rows() {
 	[ -n "${ZBX_UI_USER:-}" ] && [ "$ui_user" != Admin ] || return 0
-	mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '$ui_user') AND (idx LIKE 'web.topology.filter.%' OR idx LIKE 'web.topology.snapshots.%')" 2>/dev/null
+	mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '$ui_user') AND idx LIKE 'web.topology.filter.%'" 2>/dev/null
 }
 start_all=$(date +%s)
 
@@ -109,7 +109,7 @@ restore_kept_filter() {
 	local admin
 	admin=$(mysql -N -u"$user" zabbix -e "SELECT userid FROM users WHERE username = 'Admin'" 2>/dev/null)
 	if [ -n "$admin" ]; then
-		mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE userid = $admin AND (idx LIKE 'web.topology.filter.%' OR idx LIKE 'web.topology.snapshots.%')" 2>/dev/null
+		mysql -u"$user" zabbix -e "DELETE FROM profiles WHERE userid = $admin AND idx LIKE 'web.topology.filter.%'" 2>/dev/null
 		[ -s "$kept_filter_file" ] && mysql -u"$user" zabbix < "$kept_filter_file" 2>/dev/null
 	fi
 	rm -f "$kept_filter_file"; kept_filter_file=""
@@ -483,7 +483,6 @@ else
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: real double click folds a group" /tmp/topo_t_dblclick.log python3 "$here/ui_check_040/dblclick_check.py"
 		page_test "page: selection after Apply (focus host selected; without a focus host nothing, no panel; first load nothing)" /tmp/topo_t_selection.log python3 "$here/ui_check_040/selection_check.py"
-		page_test "page: one header for the graph and the last run view (2.98: title, switch, Back, Neighbor reports, warning box, kiosk, width)" /tmp/topo_t_header.log python3 "$here/ui_check_040/header_check.py"
 		page_test "page: the filter is the standard collapsible filter (button Filter level with the switch, two columns, kept open/closed, Apply and Reset keep the same keys)" /tmp/topo_t_filter_collapse.log python3 "$here/ui_check_040/filter_collapse_check.py"
 		page_test "page: the graph area states and Find a device (empty start, skeleton, groups and kinds, Outside the filter; task 188 part 3)" /tmp/topo_t_graph_area.log python3 "$here/ui_check_040/graph_area_check.py"
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
@@ -520,25 +519,16 @@ else
 		page_test "page: warning mark of a speed mismatch (line, bundle, click, overlap after layout, unfold and drag, legend, Links row)" /tmp/topo_t_speed_mark.log python3 "$here/ui_check_040/speed_mark_check.py"
 		page_test "page: the badge of a contradicted link opens the line menu" /tmp/topo_t_badge.log python3 "$here/ui_check_040/badge_check.py"
 		page_test "page: a real contradiction: badges, Keep manual, Accept discovery by real clicks (C-020, C-205)" /tmp/topo_t_contra.log python3 "$here/ui_check_040/contradiction_click_check.py"
-		page_test "page: rows_chassis_invalid in Needs attention of the last run view (2.112)" /tmp/topo_t_chassis.log python3 "$here/ui_check_040/chassis_invalid_check.py"
 		page_test "page: a Junction of old data is stale (2.128)" /tmp/topo_t_stale_junction.log python3 "$here/ui_check_040/stale_junction_check.py"
 		page_test "page: a click on a group node unfolds it in 500 ms with no task over 200 ms, once (states after Reset)" /tmp/topo_t_unfold_time.log python3 "$here/ui_check_040/unfold_time_check.py"
-		page_test "page: Last run, part Snapshots (the states fresh, old, not_used, none, the ignored value; the API and the page, own host)" /tmp/topo_t_snapshots.log python3 "$here/ui_check_040/snapshots_check.py"
-		page_test "page: Snapshots, the reasons of an empty or partial snapshot (D56, C-298, C-299; own host and R1)" /tmp/topo_t_snapshots_reasons.log python3 "$here/ui_check_040/snapshots_reasons_check.py" --shots /tmp
 		page_test "page: a failed run opens no dialog (D57 item 2; the page polls a run that fails, the page opened with the last run error)" /tmp/topo_t_failed_run.log python3 "$here/ui_check_040/failed_run_check.py" --shots /tmp
 		# the row contract on the server and on the frontend side, the same table (task 128 part 1, model §5.2): trapper rules, zabbix_sender, snapshots.get and the info text; CTopologySection::checkRows
 		page_test "page: row contract (28 cases through trapper rules and CTopologySection::checkRows, own host)" /tmp/topo_t_row_contract.log python3 "$here/ui_check_040/row_contract_check.py"
-		page_test "page: Last run, observations local_port_unresolved (the row, its port reference and reason, the filter by the result)" /tmp/topo_t_unresolved.log python3 "$here/ui_check_040/unresolved_check.py"
 		page_test "page: Bind to interface by name (a host of the agent template: no index, load, refusal, Unbind)" /tmp/topo_t_bind_name_page.log python3 "$here/ui_check_040/bind_check.py" --by-name
 		# task 231 part 4 (D128, D131 item 3): the row menu of a pseudo port (Bind to interface / Unbind, no Rename or Delete), a reporter's pseudo port, the no_binding text of the link panel; own data
 		page_test "page: Bind to interface of a pseudo port (row menu, a reporter's pseudo port, the text of no_binding)" /tmp/topo_t_pseudo_menu_page.log python3 "$here/ui_check_040/pseudo_bind_menu_check.py"
 	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
-	page_test "page: a rule that is not supported (Last run, Snapshots, the filter, the error escaped)" /tmp/topo_t_not_supported.log python3 "$here/ui_check_040/not_supported_check.py"
-	page_test "page: the Snapshots view (three items of the switch, the list, the filters; nothing of it in Last run)" /tmp/topo_t_snapshots_view.log python3 "$here/ui_check_040/snapshots_view_check.py"
-	page_test "page: the filter row of the Snapshots view (fields, Apply, kept filter, link, Reset, width 1460 and 1432; C-255 C-256 C-257 C-283)" /tmp/topo_t_snapshots_filter.log python3 "$here/ui_check_040/snapshots_filter_check.py"
-	page_test "page: Topology observations of a host (columns and filter without the type; task 221)" /tmp/topo_t_topology_observation.log python3 "$here/ui_check_040/topology_observation_check.py"
-	page_test "page: the discovery rule link of a Snapshots row opens the rule" /tmp/topo_t_rule_link.log python3 "$here/ui_check_040/rule_link_check.py"
 	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)
 	page_test "page: a link to an end device: the load of one side, no data on the other (real mouse events)" /tmp/topo_t_nodata.log python3 "$here/ui_check_040/no_data_check.py"
@@ -553,9 +543,6 @@ else
 		page_test "page Addresses of SW12 (count, folded sources)" /tmp/topo_t_addr_sw12.log python3 "$shot" --host $sw12 --depth 1 --eval "(async () => { await view.selectNode(Array.from(view.nodes.values()).find(n => n.type === 'device' && n.label === '$sw12')); document.querySelectorAll('#topology-details details.topology-identity, #topology-details details.topology-addresses').forEach(d => { d.open = true; }); return 1; })()" --width 1500 --height 900 --menu open --check addresses --out /tmp/topo_t_addr_sw12.png
 		page_test "page escaping (labels and cells)" /tmp/topo_t_page_escape.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1460 --height 900 --check escape --out /tmp/topo_t_page_escape.png
 		# the menu item, the last run view and its links, started_by of a run started from the page, the new filters of topology.observations.get, a user that is not a Super admin (076)
-		exec_test "lab/php/lastrun_http_check.php" /tmp/topo_t_lastrun_http.log php "$here/lab/php/lastrun_http_check.php"
-		page_test "page last run view 1500x1100, menu open" /tmp/topo_t_lastrun_1500.log python3 "$shot" --action "topology.view&view=lastrun" --width 1500 --height 1100 --menu open --check lastrun --out /tmp/topo_t_lastrun_1500.png
-		page_test "page last run view 1280x1100, menu collapsed" /tmp/topo_t_lastrun_1280.log python3 "$shot" --action "topology.view&view=lastrun" --width 1280 --height 1100 --menu collapsed --check lastrun --out /tmp/topo_t_lastrun_1280.png
 		# the section Addresses of a Device without association (051): the office stand's SW15 and its neighbor NA12502000654
 		if [ -n "$(mysql -N -u"$user" zabbix -e "select 1 from hosts where host = 'SW15-10-POE-6000-24G' limit 1" 2>/dev/null)" ]; then
 			page_test "page Addresses labels 1280x800, menu collapsed" /tmp/topo_t_addr_1280.log python3 "$shot" --host SW15-10-POE-6000-24G --depth 1 --select NA12502000654 --width 1280 --height 800 --menu collapsed --check addresses --out /tmp/topo_t_addr_1280.png
@@ -616,7 +603,7 @@ fi
 
 restore_kept_filter
 clean_ui_user_rows
-echo "kept filter rows of the UI user $ui_user: $(mysql -N -u"$user" zabbix -e "SELECT COUNT(*) FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '$ui_user') AND (idx LIKE 'web.topology.filter.%' OR idx LIKE 'web.topology.snapshots.%')" 2>/dev/null) at the end"
+echo "kept filter rows of the UI user $ui_user: $(mysql -N -u"$user" zabbix -e "SELECT COUNT(*) FROM profiles WHERE userid = (SELECT userid FROM users WHERE username = '$ui_user') AND idx LIKE 'web.topology.filter.%'" 2>/dev/null) at the end"
 echo "kept filter rows of Admin: $(kept_rows_count) at the end, $kept_rows_start at the start of the run"
 
 # ---- the table ----

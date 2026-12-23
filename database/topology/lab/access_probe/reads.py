@@ -79,8 +79,6 @@ def run(state):
         o = s.json('topology.observations.get')
         r['observations'] = len(o.get('observations', o.get('rows', []))) if isinstance(o, dict) else str(o)[:80]
         r['observations_keys'] = list(o.keys())[:5] if isinstance(o, dict) else None
-        snap = s.json('topology.snapshots.get')
-        r['snapshots'] = 'refused' if ('error' in snap or '_not_json' in snap) else 'allowed'
         st = s.json('topology.ingest.status')
         r['ingest_status'] = {'has_summary': bool(st.get('summary')), 'keys': list(st.keys())[:6]}
         f = s.json('topology.devices.find', q='SW1')

@@ -5,7 +5,7 @@ On R1, with the worker stopped. The page is opened with a counter of window.aler
 returns at once, so a dialog cannot block the check). Then:
   1. the page polls a run: a run is requested in the run row while the automatic runs are stopped (the server leaves the request, the page sees it and polls), a database trigger that refuses the
      run's write to a device node is made, and the stop is taken off: the run of the server ends with the status error (task 223: the PHP ingest of before does not read the schema);
-  2. no dialog was opened; the run row says error; the Last run view says the run failed;
+  2. no dialog was opened; the run row says error;
   3. the page opened again with the last run `error`: no dialog, no error box (page_shot raises on one), the graph is drawn;
   4. with the trigger gone and the attributes of the Devices put back, a normal run of the server puts the run row back to done; the Devices, the stop of the automatic runs and the run request are as
      they were.
@@ -105,13 +105,6 @@ try:
     dialogs = js('window.__dialogs')
     check(dialogs == [], 'no alert, confirm or prompt while the run failed', dialogs)
     shot(ws, '175-failed-run.png')
-    chrome.close()
-
-    print('=== 2. the Last run view says the run failed ===')
-    chrome, ws, js = open_counted(cookie, 'topology.view&view=lastrun', "document.readyState === 'complete'")
-    text = js('document.body.innerText')
-    check('failed' in text.lower(), 'the Last run view shows the status failed (FR-C V-18 item 1.1)', text[:300])
-    check(js('window.__dialogs') == [], 'no dialog on the Last run view', js('window.__dialogs'))
     chrome.close()
 
     print('=== 3. the page opened with the last run error ===')

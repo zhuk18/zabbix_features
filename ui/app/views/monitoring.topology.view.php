@@ -1,8 +1,7 @@
 <?php
 
 /**
- * The topology page (topology-1-model.md 2.98, §12.1 "Page header"): one header for the three views: the graph, the last run and the snapshots (2.140). The body of each view is in its own file
- * (monitoring.topology.graph.php, monitoring.topology.lastrun.body.php), included below.
+ * The topology page (§12.1 "Page header", D197): the header; the graph is in monitoring.topology.graph.php, included below.
  *
  * @var CView $this
  * @var array $data
@@ -12,13 +11,6 @@ $this->addJsFile('layout.mode.js');      // the kiosk mode button of the header
 $this->enableLayoutModes();
 $web_layout_mode = $this->getLayoutMode();
 $data['web_layout_mode'] = $web_layout_mode;
-
-$is_graph = $data['view'] === CControllerTopologyView::VIEW_GRAPH;
-
-$view_url = static fn (string $view): string => (new CUrl('zabbix.php'))
-	->setArgument('action', 'topology.view')
-	->setArgument('view', $view)
-	->getUrl();
 
 // 1. the run state, grey text (§12.1 "Page header", §12.7 "Behind the data"): "<N> reporters have new data since the last run · Last run: <time>", "Reconciliation in progress",
 // "Run requested". The page's script keeps the text up to date (the status action is polled); this is the text at the load of the page.
@@ -51,14 +43,6 @@ if (($data['status']['finished_at'] ?? null) !== null) {
 }
 $run_busy = $data['running'] || ($data['requested'] ?? false) || $data['requested_by_user'];
 
-// the switch of the views (the same control as View | Edit of Monitoring → Services): 2.140 (FR-C V-26, A-6): the third item, Snapshots, is for the Super admin only; the user does not see it otherwise
-$view_names = [CControllerTopologyView::VIEW_GRAPH => _('Graph'), CControllerTopologyView::VIEW_LASTRUN => _('Last run'), CControllerTopologyView::VIEW_SNAPSHOTS => _('Snapshots')];
-$view_switch = (new CRadioButtonList('view', $data['view']))->setId('topology-view-switch');
-foreach (CControllerTopologyView::viewsFor((int) CWebUser::getType()) as $view_value) {
-	$view_switch->addValue($view_names[$view_value], $view_value);
-}
-$view_switch->disableAutocomplete()->setModern(true);
-
 $html_page = (new CHtmlPage())
 	->setTitle(_('Topology'))
 	->setWebLayoutMode($web_layout_mode)
@@ -74,7 +58,7 @@ $html_page = (new CHtmlPage())
 						->setAttribute('data-state', $run_kind)
 						->addClass(ZBX_STYLE_GREY)
 				)
-				->addItem($is_graph && $data['can_discover'] ? (new CSimpleButton(_('Discover network')))->setId('topology-discover') : null)
+				->addItem($data['can_discover'] ? (new CSimpleButton(_('Discover network')))->setId('topology-discover') : null)
 				->addItem($data['runs_stopped'] && !$data['can_run_stopped']
 					? null
 					: (new CSimpleButton(_('Run reconciliation')))
@@ -82,12 +66,12 @@ $html_page = (new CHtmlPage())
 						->setAttribute('data-runs-stopped', $data['runs_stopped'] ? '1' : '0')
 						->setEnabled(!$run_busy)
 				)
-				->addItem($is_graph ? (new CSimpleButton(_('Create device')))->setId('topology-create-device') : null)
+				->addItem((new CSimpleButton(_('Create device')))->setId('topology-create-device'))
 				->addItem(get_icon('kioskmode', ['mode' => $web_layout_mode]))
 		))->setAttribute('aria-label', _('Content controls'))
 	);
 
-// 3. "The reconciliation does not run": a warning under the header, in both views (§12.7); the script shows and hides it with the state of the run
+// 3. "The reconciliation does not run": a warning under the header (§12.7); the script shows and hides it with the state of the run
 $executor_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation does not run. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server and that the server runs.'), false)
 	->setId('topology-executor-missing');
 if (!$data['executor_missing']) {
@@ -111,14 +95,7 @@ if ($data['runs_stopped'] && !$data['can_run_stopped']) {
 	)->setId('topology-runs-stopped'));
 }
 
-// the switch Graph | Last run | Snapshots under the header and the warnings (task 188, sheet 11); the filter button of the graph view is at the right of this row (part 2)
-// the graph view has the Filter button at the right of this row: it puts the row inside its filter (monitoring.topology.graph.php)
-$switch_row = (new CDiv($view_switch))->setId('topology-switch-row');
-if (!$is_graph) {
-	$html_page->addItem($switch_row);
-}
 $html_page->addItem(new CTag('style', true, '
-	#topology-switch-row {display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px}
 	#topology-run-line {display: inline-flex; align-items: center; gap: 6px}
 	#topology-run-line .topology-run-dot {display: none; width: 8px; height: 8px; border-radius: 50%; flex: none; background: #768d99}
 	#topology-run-line[data-state] .topology-run-dot {display: inline-block}
@@ -130,36 +107,11 @@ $html_page->addItem(new CTag('style', true, '
 	@media (prefers-reduced-motion: reduce) {#topology-run-line[data-state="progress"] .topology-run-dot {animation: none}}
 '));
 
-// the switch (the same control as View | Edit of Monitoring → Services): a click on the value that is not selected opens the URL of that view
-$view_urls = [
-	CControllerTopologyView::VIEW_GRAPH => $view_url(CControllerTopologyView::VIEW_GRAPH),
-	CControllerTopologyView::VIEW_LASTRUN => $view_url(CControllerTopologyView::VIEW_LASTRUN),
-	CControllerTopologyView::VIEW_SNAPSHOTS => $view_url(CControllerTopologyView::VIEW_SNAPSHOTS)
-];
-$switch_script = '
-	document.querySelectorAll("input[type=radio][name=view]").forEach(input => {
-		if (!input.checked) {
-			input.addEventListener("click", () => { location.href = '.json_encode($view_urls).'[input.value]; });
-		}
-	});';
-
 $page_after = [];
-if ($is_graph) {
-	include __DIR__.'/monitoring.topology.graph.php';
-}
-else {
-	$this->addJsFile('topology.graph.js');
-	$this->includeJsFile('monitoring.topology.header.js.php');
-	if ($data['view'] === CControllerTopologyView::VIEW_SNAPSHOTS) {
-		$this->includeJsFile('monitoring.topology.snapshots.js.php');      // the popup "Rows" (task 186)
-	}
-	include __DIR__.'/'.($data['view'] === CControllerTopologyView::VIEW_SNAPSHOTS ? 'monitoring.topology.snapshots.body.php' : 'monitoring.topology.lastrun.body.php');
-}
+include __DIR__.'/monitoring.topology.graph.php';
 
 $html_page->show();
 
 foreach ($page_after as $item) {
 	$item->show();
 }
-
-(new CScriptTag($switch_script))->setOnDocumentReady()->show();

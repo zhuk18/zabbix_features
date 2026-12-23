@@ -300,7 +300,7 @@ def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, re
     """Start headless Chrome with its own profile, open the page logged in and wait for its first load (task 116: one start for all checks; task 155: an error message box `.msg-bad` after the load raises, `allow_error_box=True` is for a check that makes one on purpose). Returns (chrome, ws, js); the browser is
     stopped and the profile removed at exit. `js(expr)` evaluates an expression on the page (promises are awaited) and raises RuntimeError when the page script fails."""
     import atexit
-    if (action is None or action.startswith('topology.view')) and 'view=lastrun' not in (action or '') and 'view=snapshots' not in (action or ''):
+    if action is None or action.startswith('topology.view'):
         if FILTER_OPEN is not None:
             set_filter_open(FILTER_OPEN)
     action = action if action is not None else 'topology.view' + r1_filter()      # task 149 part 6: no action = the graph with the whole of R1 (the empty start would draw nothing)
@@ -342,7 +342,7 @@ def open_page(cookie, prefix, port_base, width=1500, height=900, action=None, re
     js.ws = ws      # `until(js, ...)` and `idle(js)` need the connection for the screenshot of a timeout
 
     wait_state(ws, js, ready, 'the page %s is complete and has made its first load' % action)
-    if action.startswith('topology.view') and 'view=lastrun' not in action and 'view=snapshots' not in action:      # the graph view has the script that counts loads and requests (view.idle); the last run view has none
+    if action.startswith('topology.view'):      # the graph has the script that counts loads and requests (view.idle)
         settled(ws, js, 'the first load has finished (no request, no action)')
     if not allow_error_box:      # task 155 part 5 (D40 item 4): a page that shows an error message box after its load is a failed check, whatever the check looks at
         boxes = js("Array.from(document.querySelectorAll('.msg-bad')).map(e => e.textContent.trim().slice(0, 300))")
@@ -420,10 +420,9 @@ CHECKS = {
             panel_headers_out: Array.from(panel.querySelectorAll('table th')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > panel_right + 0.5; }).length,
             headers_cut: Array.from(new Set(Array.from(panel.querySelectorAll('table th')).filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()))),
             // task 090 (model §12.1): the filter bar is one row (every field and button has the same vertical centre) and the page has no "Links" select and no "Clean all" button
-            filter_one_row: (() => { const trig = document.querySelector('#topology-filter-wrap .filter-trigger'), sw = document.getElementById('topology-switch-row'); if (!trig || !sw) return false;
-                const a = trig.getBoundingClientRect(), b = sw.getBoundingClientRect(); const level = Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) < 10 && a.left > b.right;
+            filter_one_row: (() => { const trig = document.querySelector('#topology-filter-wrap .filter-trigger'); if (!trig) return false;
                 const cells = Array.from(document.querySelectorAll('#topology-filter-wrap .row > .cell')).filter(e => e.getBoundingClientRect().width > 0);
-                return level && (cells.length === 0 || (cells.length === 2 && Math.abs(cells[0].getBoundingClientRect().top - cells[1].getBoundingClientRect().top) < 4)); })(),      // task 188: the button Filter is level with the switch and at its right; an open filter has two columns
+                return cells.length === 0 || (cells.length === 2 && Math.abs(cells[0].getBoundingClientRect().top - cells[1].getBoundingClientRect().top) < 4); })(),      // task 188: an open filter has two columns
             removed_controls: ['topology-link-filter', 'topology-clean-all'].filter(id => document.getElementById(id)),
             panel_tables: panel.querySelectorAll('table').length,
             workspace_bottom: Math.round(ws.bottom), below: Math.round((document.querySelector('footer') || {getBoundingClientRect: () => ({top: H})}).getBoundingClientRect().top), canvas_h: Math.round(canvas.height), panel_h: panel.clientHeight,
@@ -457,30 +456,6 @@ CHECKS = {
             && r.filter_one_row && !r.removed_controls.length && !r.header_buttons_out.length && !r.panel_buttons_out && !r.panel_headers_out && !r.headers_cut.length && r.panel_tables > 0
             && r.workspace_bottom <= H && r.workspace_bottom >= Math.min(H, r.below) - 40 && Math.abs(r.canvas_h - r.panel_h) <= 2
             && Object.values(r.toolbar).every(Boolean);
-        return r;
-    })()''',
-    # model §12.7 (task 076): the last run view (--action topology.view&view=lastrun): the run summary, the list "Needs attention", the filter and the observation list are there;
-    # the five outcome numbers are links; no horizontal scroll from the window width where the content area has the Zabbix minimum width (§12.1 "Width"; below it
-    # the page scrolls like every Zabbix page); nothing of the page is outside the window; the text of the neighbors is text (no element made from it)
-    'lastrun': '''(() => {
-        const d = document.documentElement, W = d.clientWidth, H = d.clientHeight;
-        const main = document.querySelector('main'), ms = getComputedStyle(main);
-        const main_min = (parseFloat(ms.minWidth) || 0) + (ms.boxSizing === 'border-box' ? 0 : parseFloat(ms.paddingLeft) + parseFloat(ms.paddingRight)
-            + parseFloat(ms.borderLeftWidth) + parseFloat(ms.borderRightWidth));
-        const wrapper = document.querySelector('.wrapper');
-        const content_w = Math.round(wrapper.clientWidth);
-        const r = {window: W + 'x' + H, doc_scroll: d.scrollWidth + 'x' + d.scrollHeight, content_w, zabbix_min_width: main_min,
-            summary_rows: document.querySelectorAll('#topology-lastrun-summary tr').length,
-            outcome_links: Array.from(document.querySelectorAll('a[id^="topology-lastrun-outcome-"]')).map(a => a.id.replace('topology-lastrun-outcome-', '')),
-            has_attention: !!document.getElementById('topology-lastrun-attention'), has_list: !!document.getElementById('topology-lastrun-list'),
-            list_rows: document.querySelectorAll('#topology-lastrun-list tbody tr').length,
-            outside_window: Array.from(main.querySelectorAll('*')).filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.right > W + 1; }).map(e => e.id || e.className || e.tagName).slice(0, 8),
-            unsafe_nodes: document.querySelectorAll('#topology-lastrun-list img, #topology-lastrun-list script, #topology-lastrun-list b, #topology-lastrun-list i, #topology-lastrun-list iframe, #topology-lastrun-attention img, #topology-lastrun-attention script').length,
-            scroll_x: wrapper.scrollWidth > wrapper.clientWidth + 1 || d.scrollWidth > W};
-        // main has 10 px of margin on each side: the content area needs 1220 px; a page taller than the window loses 15 px to the vertical scrollbar, so a window that is
-        // narrower than that scrolls like every Zabbix page (§12.1 "Width")
-        r.min_width_note = content_w < main_min + 20;
-        r.ok = r.summary_rows >= 5 && r.outcome_links.length === 9 && r.has_attention && r.has_list && !r.unsafe_nodes && (r.min_width_note || (!r.scroll_x && !r.outside_window.length));
         return r;
     })()''',
     # model §12.5 "Addresses" (task 051): with a Device without association selected, the labels of the section are the full text ("System name", "Hardware ID": not cut
