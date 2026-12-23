@@ -1887,6 +1887,7 @@ const view = new class {
 			if ('error' in answer) {
 				throw new Error((answer.error.messages ?? []).join('\n') || answer.error.title);
 			}
+			answer.data.allowed_ui_topology = false;      // on the graph itself "Focus on this host" does this (§12.10 item 22)
 			sections = getMenuPopupHost(answer.data, $anchor);
 		}
 		items = await items;

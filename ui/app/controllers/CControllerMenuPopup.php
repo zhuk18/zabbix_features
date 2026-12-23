@@ -126,6 +126,13 @@ class CControllerMenuPopup extends CController {
 	 *
 	 * @return mixed
 	 */
+	private static function isInTopology(string $hostid): bool {
+		return (bool) DBfetch(DBselect(
+			'SELECT d.id FROM topo_nodes h JOIN topo_nodes d ON d.represented_by_node_id=h.id'.
+			' WHERE h.type='.zbx_dbstr('host').' AND d.type='.zbx_dbstr('device').' AND h.host_ref='.zbx_dbstr($hostid), 1
+		));
+	}
+
 	private static function getMenuDataHost(array $data) {
 		$has_goto = !array_key_exists('has_goto', $data) || $data['has_goto'];
 
@@ -212,6 +219,10 @@ class CControllerMenuPopup extends CController {
 			];
 
 			if ($has_goto) {
+				// "Topology" opens the graph with this Host as the focus host (§12.10 item 22): only for who may open that page, and only for a Host that a Device is represented by
+				$menu_data['allowed_ui_topology'] = CWebUser::getType() == USER_TYPE_SUPER_ADMIN
+					&& CWebUser::checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY)
+					&& self::isInTopology((string) $db_host['hostid']);
 				$menu_data['showGraphs'] = (bool) $db_host['graphs'];
 				$menu_data['showDashboards'] = (bool) $db_host['dashboards'];
 				$menu_data['showWeb'] = (bool) $db_host['httpTests'];

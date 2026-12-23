@@ -656,6 +656,7 @@ $translate_strings = [
 		'Sharing' => _('Sharing'),
 		'Submap' => _('Submap'),
 		'Template' => _('Template'),
+		'Topology' => _('Topology'),
 		'Trigger' => _('Trigger'),
 		'Triggers' => _('Triggers'),
 		'Trigger status "OK"' => _('Trigger status "OK"'),

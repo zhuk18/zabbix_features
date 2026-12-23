@@ -113,6 +113,18 @@ function getMenuPopupHost(options, trigger_element) {
 			});
 		}
 
+		// topology: the graph with this host as the focus host; the URL has no filter_set, so the kept filter is not changed
+		if (options.allowed_ui_topology) {
+			url = new Curl('zabbix.php');
+			url.setArgument('action', 'topology.view');
+			url.setArgument('hostid', options.hostid);
+
+			items.push({
+				label: t('Topology'),
+				url: url.getUrl()
+			});
+		}
+
 		// graphs
 		if (options.allowed_ui_hosts) {
 			url = new Curl('zabbix.php');
