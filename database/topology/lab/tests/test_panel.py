@@ -177,7 +177,7 @@ class Http(Base):
     def test_status_page_from_status_json(self):
         self.set_fake({'status': {'stand': 'lab-office-demo', 'scenario': 'D1', 'step': 2, 'mode': 'show', 'lab': '/x/lab-office-demo.yaml',
                                   'devices': [{'name': 'SW12', 'ip': '192.0.2.2', 'pid': 1, 'alive': True, 'fault': None}, {'name': 'SW13', 'ip': '192.0.2.3', 'pid': 2, 'alive': False, 'fault': 'slow'}],
-                                  'freshness_macro': {'pending': True, 'value': '3600'}, 'restore_pending': ['freshness'], 'proxies': {'lab-proxy-a': {'running': True, 'pid': 77}, 'lab-proxy-b': {'running': False, 'pid': None}},
+                                  'restore_pending': ['schedule'], 'proxies': {'lab-proxy-a': {'running': True, 'pid': 77}, 'lab-proxy-b': {'running': False, 'pid': None}},
                                   'lock': {'owner': 'anna', 'note': 'D1 step 2', 'since': int(time.time()) - 125, 'pid': 1, 'implicit': False, 'age': 125}, 'reports': []}})
         self.serve()
         _, page = self.login()

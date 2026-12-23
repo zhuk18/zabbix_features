@@ -1,69 +1,55 @@
-"""The "Link is stale after" override and its restore (topology-4-lab-simulator.md "Freshness threshold override"), the `wait` forms
+"""How `freshness_seconds` makes the stored data old (server/060), the `wait` forms
 (topology-4-lab-simulator.md "Scenario format") and the assertions that read derived state (stale, contradiction, badge).
-No Zabbix, no database: a fake API and a fake helper.
+No Zabbix, no database: a fake cursor and a fake helper.
 
 Run from database/topology/lab/:  python3 -m unittest discover -s tests
 """
 import copy
 import os
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from labsim import model, runner, zbx  # noqa: E402
+import fixture_run  # noqa: E402
+from labsim import db, model, runner  # noqa: E402
 from labsim.model import LabError  # noqa: E402
 from test_gen import BASE  # noqa: E402
 
 
-class FakeApi:
-    """settings.get and settings.update over one dict."""
+class FakeCursor:
+    def __init__(self, log):
+        self.log, self.rowcount = log, 2
 
-    def __init__(self, value='7d'):
-        self.settings = {zbx.FRESH_SETTING: value}
-        self.calls = []
+    def execute(self, sql, args=()):
+        self.log.append((sql, args))
 
-    def call(self, method, params):
-        self.calls.append(method)
-        if method == 'settings.get':
-            return {k: self.settings[k] for k in params['output']}
-        if method == 'settings.update':
-            self.settings.update(params)
-            return list(params)
-        raise AssertionError(method)
+    def fetchall(self):
+        return [(7,), (8,)]
 
 
-def quiet(*_):
-    pass
+class AgeData(unittest.TestCase):
+    """server/060: `freshness_seconds` makes what is stored older by 7 days minus the value."""
 
+    def test_the_stored_times_move_back_by_seven_days_minus_the_value(self):
+        sql = []
 
-class FreshnessSetting(unittest.TestCase):
-    def setUp(self):
-        self.dir = tempfile.TemporaryDirectory()
-        self.file = os.path.join(self.dir.name, 'freshness.json')
+        class Conn:
+            def cursor(self):
+                return FakeCursor(sql)
 
-    def tearDown(self):
-        self.dir.cleanup()
+        aged = db.age_topo(Conn(), 60)
+        self.assertEqual(aged, {'seconds': 604740, 'rows': {'snapshots': 2, 'observations': 2, 'links': 2, 'devices': 2}})
+        changes = [(q, a) for q, a in sql if q.startswith('UPDATE')]
+        self.assertTrue(all(set(a) == {604740} for _, a in changes))
+        self.assertEqual(len(changes), 2 + 2 * len(db.SEEN_KEYS), 'snapshots, observations, and every time of a link and of a Device')
+        self.assertFalse([q for q, _ in changes if 'topo_lld_row' in q], 'the rows of the snapshots stay: a lost row lives on from them')
 
-    def test_the_value_is_set_and_restored(self):
-        api = FakeApi('1h')
-        before, during = zbx.set_fresh_setting(api, 60, self.file, quiet)
-        self.assertEqual((before, during), ('1h', '60s'))
-        self.assertEqual(zbx.restore_fresh_setting(api, self.file, quiet), '1h')
-        self.assertEqual(api.settings[zbx.FRESH_SETTING], '1h')
-        self.assertFalse(os.path.exists(self.file))
-
-    def test_a_killed_run_is_restored_by_the_next_one(self):
-        api = FakeApi('1h')
-        zbx.set_fresh_setting(api, 60, self.file, quiet)           # ... the run is killed here, nothing restores
-        before, _ = zbx.set_fresh_setting(api, 90, self.file, quiet)
-        self.assertEqual(before, '1h', 'the second run records the ORIGINAL value, not the leftover 60s')
-        zbx.restore_fresh_setting(api, self.file, quiet)
-        self.assertEqual(api.settings[zbx.FRESH_SETTING], '1h')
-
-    def test_nothing_to_restore(self):
-        self.assertIsNone(zbx.restore_fresh_setting(FakeApi(), self.file, quiet))
+    def test_a_fixture_ages_only_a_load_that_is_old(self):
+        self.assertEqual(fixture_run.aged(1000, 1000, 60), 1000)
+        self.assertEqual(fixture_run.aged(940, 1000, 60), 940)
+        self.assertEqual(fixture_run.aged(1000 - 3600, 1000, 60), 1000 - 3600 - 604740)
+        self.assertEqual(fixture_run.aged(1000 - 3600, 1000, None), 1000 - 3600)
 
 
 def scenario(**extra):
@@ -93,12 +79,13 @@ class ScenarioFormat(unittest.TestCase):
         self.assertEqual([i for i, step in enumerate(s.steps) if 'freshness_seconds' in step], [5])
         self.assertEqual(s.steps[5]['freshness_seconds'], 180)
 
-    def test_the_runner_sets_the_step_threshold_when_the_step_runs(self):
+    def test_the_runner_ages_the_data_when_the_step_runs(self):
         import inspect
         from labsim import runner
         src = inspect.getsource(runner.run)
         self.assertIn("step.get('freshness_seconds')", src)
-        self.assertLess(src.index("step.get('freshness_seconds')"), src.index("step.get('delay')"), 'before the delay of the step')
+        self.assertLess(src.index('db.age_topo('), src.index("step.get('delay')"), 'before the delay of the step')
+        self.assertIn('if stale_after is None and i == 1:', src, 'the key of the scenario ages once, at step 1')
         self.assertIn("if show and i > show_step", src, 'show --step n runs the steps 0..n, so the key applies when step <= n')
 
     def test_wait_forms(self):

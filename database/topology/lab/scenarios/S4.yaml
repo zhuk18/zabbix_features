@@ -1,8 +1,8 @@
 id: S4
 title: Link staleness
 base: lab.yaml
-# The freshness threshold is the setting "Link is stale after" (topology-1-model.md "Freshness threshold"); the
-# runner sets it for the run and restores it afterwards (topology-4-lab-simulator.md "Freshness threshold override").
+# "Link is stale after" is a constant of 7 days (D195): for `freshness_seconds` the runner makes what step 0 stored older by 7 days minus this value, at
+# step 1 (server/060).
 # The spec's table puts Printer1 on Switch1:Gi0/2, which carries the Switch2 uplink in the current lab; as in S1, the patch
 # gives Switch1 a spare port and moves Printer1 there.
 settings:

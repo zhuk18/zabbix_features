@@ -4,7 +4,7 @@
  "settings": {
   "topology_link_stale_period": "60s"
  },
- "settings_note": "the test sets \"Link is stale after\" to 60 s so that a snapshot of `now-3600` is old (the default is a week); the runner sets the setting for the fixture and puts it back",
+ "settings_note": "a snapshot of `now-3600` counts as old, as with \"Link is stale after\" of 60 s; that is a constant of 7 days (D195), so the runner moves the clock of such a load back by 7 days minus 60 s (server/060)",
  "hosts": {
   "R101": {
    "ip": "10.215.9.1",

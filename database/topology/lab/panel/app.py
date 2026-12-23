@@ -215,10 +215,8 @@ def status_fragment(panel, st, topology_url):
         out.append('<p>No stand is up. <a href="%s" target="_blank">Topology view</a></p>' % e(topology_url))
     out.append('<p>Lock: %s</p>' % lock_text(st.get('lock')))
     out.append('<p>Proxies: %s</p>' % ', '.join('%s %s' % (e(k), ('running (pid %s)' % v['pid']) if v['running'] else 'not running') for k, v in sorted(st.get('proxies', {}).items())))
-    fm = st.get('freshness_macro') or {}
-    if fm.get('pending') or st.get('restore_pending'):
-        out.append('<div class="warn">A change of an interrupted or kept run is waiting to be put back: %s%s. (A <i>show</i> that is up keeps the freshness macro until <i>down</i>.) Use <b>restore</b> below.</div>' % (
-            e(', '.join(st.get('restore_pending') or [])), ' (freshness macro: saved value %s)' % e(fm.get('value')) if fm.get('pending') else ''))
+    if st.get('restore_pending'):
+        out.append('<div class="warn">A change of an interrupted or kept run is waiting to be put back: %s. Use <b>restore</b> below.</div>' % e(', '.join(st.get('restore_pending'))))
     job = panel.jobs.running() or (panel.jobs.list(1) or [None])[0]
     if job:
         out.append(job_block(panel, job, tail=25))

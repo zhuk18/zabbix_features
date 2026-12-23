@@ -52,9 +52,20 @@ def reserve_ids(conn, count):
     return list(range(base + 1, base + count + 1))
 
 
-def load_rule(conn, itemid, hostid, section, load, now):
+STALE_SETTING = 'topology_link_stale_period'     # gone from the product (D195); a fixture's value now says how old a load must be to count as old
+
+
+def aged(clock, now, stale_after):
+    """"Link is stale after" is a constant of 7 days: a load older than the fixture's `stale_after` seconds is moved back by the difference, so it is old for
+    the product too. A newer load keeps its clock."""
+    if stale_after is None or now - clock <= stale_after:
+        return clock
+    return clock - (db.STALE_AFTER - stale_after)
+
+
+def load_rule(conn, itemid, hostid, section, load, now, stale_after=None):
     """The header and the rows of one rule as the fixture gives them. A row with the same raw_key keeps its id (the result of a row stays with it); rows that are not listed any more are deleted."""
-    clock = clock_of(load['clock'], now)
+    clock = aged(clock_of(load['clock'], now), now, stale_after)
     rows = load['rows']
     text = json.dumps([r['row_json'] for r in rows], sort_keys=True, separators=(',', ':'))
     cur = conn.cursor()
@@ -84,6 +95,11 @@ def load_rule(conn, itemid, hostid, section, load, now):
         cur.execute('DELETE FROM topo_lld_row WHERE itemid = %%s AND raw_key NOT IN (%s)' % ','.join(['%s'] * len(listed)), [itemid] + listed)
     else:
         cur.execute('DELETE FROM topo_lld_row WHERE itemid = %s', (itemid,))
+
+
+def stale_after_of(fx):
+    value = (fx.get('settings') or {}).get(STALE_SETTING)
+    return None if value is None else int(value.rstrip('s'))
 
 
 def observation_state(conn):
@@ -243,7 +259,7 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
     for n, step in enumerate(case['steps']):
         for rule, load in step.get('load', {}).items():
             host, name = rule.split('/')
-            load_rule(conn, itemids[(host, name)], hostids[host], rule_sections(fx, name)[0], load, now)
+            load_rule(conn, itemids[(host, name)], hostids[host], rule_sections(fx, name)[0], load, now, stale_after_of(fx))
         first_summary, after_first = None, None
         problems += api_steps(step, conn, api, hostids, '%s %s step %d' % (fx['name'], case['name'], n))
         for k in range(step.get('runs', 1)):
@@ -256,7 +272,9 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
         label = '%s %s step %d' % (fx['name'], case['name'], n)
         expect = step.get('expect', {})
         path_base = os.path.join(expected_dir, fx['name'], name)
-        if write:
+        if not step.get('fingerprint', True):
+            pass          # the step has its rules in `expect` and no expected graph
+        elif write:
             ec.store(path_base, fp)
         else:
             path = ec.path_of_file(path_base)
@@ -303,7 +321,8 @@ def main(argv):
     problems = []
     saved_settings = {}
     try:
-        settings_of = fx.get('settings') or {}          # settings of Administration -> General -> Topology for the fixture, put back at the end
+        # settings of Administration -> General -> Topology for the fixture, put back at the end
+        settings_of = {k: v for k, v in (fx.get('settings') or {}).items() if k != STALE_SETTING}
         if settings_of:
             saved_settings = api.call('settings.get', {'output': list(settings_of)})
             api.call('settings.update', settings_of)

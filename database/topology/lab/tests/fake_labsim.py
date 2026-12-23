@@ -15,7 +15,7 @@ args = sys.argv[1:]
 while args and args[0] == '--lab':
     args = args[2:]
 if args[:2] == ['status', '--json']:
-    print(json.dumps(cfg.get('status', {'stand': None, 'scenario': None, 'step': None, 'mode': None, 'lab': None, 'devices': [], 'freshness_macro': {'pending': False, 'value': None},
+    print(json.dumps(cfg.get('status', {'stand': None, 'scenario': None, 'step': None, 'mode': None, 'lab': None, 'devices': [],
                                          'restore_pending': [], 'proxies': {'lab-proxy-a': {'running': False, 'pid': None}, 'lab-proxy-b': {'running': False, 'pid': None}}, 'lock': None, 'reports': []})))
     sys.exit(0)
 print('args: %s' % ' '.join(args), flush=True)

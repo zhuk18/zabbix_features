@@ -45,7 +45,6 @@ class StatusJson(Base):
         self.assertEqual(json.loads(json.dumps(out)), out)
         self.assertEqual({k: out[k] for k in ('stand', 'scenario', 'step', 'mode', 'lab', 'devices', 'lock', 'reports', 'restore_pending')},
                          {'stand': None, 'scenario': None, 'step': None, 'mode': None, 'lab': None, 'devices': [], 'lock': None, 'reports': [], 'restore_pending': []})
-        self.assertEqual(out['freshness_macro'], {'pending': False, 'value': None})
         self.assertEqual(set(out['proxies']), {'lab-proxy-a', 'lab-proxy-b'})
         self.assertTrue(all(p == {'running': False, 'pid': None} for p in out['proxies'].values()))
 
@@ -55,8 +54,6 @@ class StatusJson(Base):
                              'A': {'pid': dead_pid(), 'ip': '192.0.2.1', 'port': 1611, 'fault': 'slow', 'mux': {}}}}
         with open(os.path.join(self.run_dir, 'state.json'), 'w') as f:
             json.dump(state, f)
-        with open(os.path.join(self.run_dir, 'freshness.json'), 'w') as f:
-            json.dump({'was': '3600'}, f)
         open(os.path.join(self.run_dir, 'schedule.json'), 'w').close()
         os.makedirs(os.path.join(self.run_dir, 'proxies'))
         with open(os.path.join(self.run_dir, 'proxies', 'lab-proxy-a.pid'), 'w') as f:
@@ -71,8 +68,7 @@ class StatusJson(Base):
         out = statusjson.build(now=2000, run_dir=self.run_dir, reports_dir=self.reports)
         self.assertEqual((out['stand'], out['scenario'], out['step'], out['mode'], out['lab']), ('lab-office-demo', 'D1', 2, 'show', '/x/lab-office.yaml'))
         self.assertEqual([(d['name'], d['alive'], d['fault']) for d in out['devices']], [('A', False, 'slow'), ('B', True, None)])
-        self.assertEqual(out['freshness_macro'], {'pending': True, 'value': '3600'})
-        self.assertEqual(out['restore_pending'], ['schedule', 'freshness'])
+        self.assertEqual(out['restore_pending'], ['schedule'])
         self.assertEqual(out['proxies']['lab-proxy-a'], {'running': True, 'pid': os.getpid()})
         self.assertEqual(out['proxies']['lab-proxy-b'], {'running': False, 'pid': None})
         self.assertEqual([(r['name'], r['size']) for r in out['reports']], [('new.json', 2), ('old.json', 1)])

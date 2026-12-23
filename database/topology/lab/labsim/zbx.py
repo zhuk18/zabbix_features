@@ -439,47 +439,6 @@ def restore_schedule(api, state_file, log=print):
     return True
 
 
-FRESH_SETTING = 'topology_link_stale_period'      # Administration -> General -> Topology, "Link is stale after" (UI spec 12.14)
-FRESH_DEFAULT = '7d'
-
-
-def get_fresh_setting(api):
-    """The setting as it is now (a time period, "7d")."""
-    return api.call('settings.get', {'output': [FRESH_SETTING]})[FRESH_SETTING]
-
-
-def set_fresh_setting(api, seconds, state_file, log=print):
-    """Set "Link is stale after" for a run (topology-4-lab-simulator.md "Freshness threshold override").
-
-    The original value ({'was': text}) is written to state_file first, so restore_fresh_setting() can put it back
-    after a failure or a killed run. Returns (before, during): the value before the change and as read back after it.
-    """
-    if os.path.exists(state_file):
-        restore_fresh_setting(api, state_file, log)
-    before = get_fresh_setting(api)
-    os.makedirs(os.path.dirname(state_file), exist_ok=True)
-    with open(state_file, 'w') as f:
-        json.dump({'setting': FRESH_SETTING, 'was': before}, f)
-    api.call('settings.update', {FRESH_SETTING: '%ds' % seconds})
-    during = get_fresh_setting(api)
-    log('  "Link is stale after" set to %s (was %s)' % (during, before))
-    return before, during
-
-
-def restore_fresh_setting(api, state_file, log=print):
-    """Put the setting back. Returns the value read back, or None when there was nothing to restore."""
-    if not os.path.exists(state_file):
-        return None
-    with open(state_file) as f:
-        saved = json.load(f)
-    # a state file of the macro form (before task 242) has no value to put back when the macro did not exist
-    api.call('settings.update', {FRESH_SETTING: saved['was'] or FRESH_DEFAULT})
-    os.remove(state_file)
-    after = get_fresh_setting(api)
-    log('  "Link is stale after" restored (%s)' % after)
-    return after
-
-
 def reseed_interface_rule(api, template_name, log=print):
     """Make the standard interface discovery rule store its next value. The rule keeps "Discard unchanged with heartbeat" (FR-B D-23), so an unchanged value is
     not stored again, and a rule without a snapshot (a fresh database, a deleted row) would stay without one for the heartbeat time. The server forgets the

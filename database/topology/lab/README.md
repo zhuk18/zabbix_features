@@ -65,8 +65,7 @@ processes and `reports/`; no database, no Zabbix API, no `ZBX_TOKEN`. The text o
 | `mode` | `run` (a test run owns it) or `show` (a person looks at it), null when nothing is up | stable |
 | `lab` | the lab file of the stand that is up (a path) | stable |
 | `devices` | one row per snmpsim process: `name`, `ip`, `pid`, `alive` (the process exists and is not a zombie), `fault` (null, `unreachable`, `slow`, `wrong_community`) | stable |
-| `freshness_macro` | `pending`: `run/freshness.json` exists (a value is waiting to be put back); `value`: the saved value of "Link is stale after" (the key keeps the name of the old macro form) | stable |
-| `restore_pending` | the files of `restore` that exist: `schedule`, `sources`, `freshness` | stable |
+| `restore_pending` | the files of `restore` that exist: `schedule`, `sources` | stable |
 | `proxies` | `lab-proxy-a`, `lab-proxy-b`: `running`, `pid` (null when not running); read from `run/proxies/<name>.pid` the way `setup/lab-proxies.sh status` reads it | stable |
 | `lock` | the owner lock (below), with `age` in seconds, or null | stable |
 | `reports` | the last 20 files of `reports/`, newest first: `name`, `mtime` (epoch seconds), `size` (bytes) | stable |
@@ -132,8 +131,9 @@ python -m panel --listen 127.0.0.1 --port 8080             # in the foreground; 
   (`CTopologyPrototype::linkPorts()`, the UI code path; it refuses unless the database is `zabbix`).
 - `php/derived.php` is read only (a read-only session): it prints the state the UI derives at read time (`stale`, contradiction,
   badges) for the assertions of the same names. The runner calls it only in steps that have such an assertion.
-- **Does not work since task 244 (D195):** the threshold is a constant of 7 days and the setting "Link is stale after" is gone, so a
-  scenario or a step with `freshness_seconds` fails when it sets the setting (S4, S10, UX1, D1).
+- `freshness_seconds` of a scenario or a step (server/060): "Link is stale after" is a constant of 7 days (D195), so the runner makes the stored data older by
+  7 days minus this value, once: the times of the links, Devices and observations and the clock of the snapshots. A step's key does it at that step, the
+  scenario's key at step 1. What was stored before is then old when it is `freshness_seconds` old; what a later poll stores is new.
 - No topology code is changed by the tool.
 
 **The automatic runs (lab spec §8.2, D108; task 205).** `run`, `show` and `show --ingest-only` read `automatic_runs_stopped` of the run row, set it to 1 and put the read value back at their end, also after a failure, SIGINT or SIGTERM. A run that a user requested ends the stop, so the runner writes it again every 0.1 s while it waits for its own run. The read value is kept in `run/runs_stopped.json`; a killed command leaves the file, and `down`, `restore` or the next `run` / `show` puts the value back. When the server recorded a crashed run meanwhile (`crash_mark`), the stop stays. A step in whose window a run ran that the runner did not request fails.

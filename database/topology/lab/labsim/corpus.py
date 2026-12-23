@@ -233,7 +233,6 @@ def run_batch(sc, settings, api, conn, timeout, log, stall=()):
                     raise LabError('host %s has no trapper rules (provision with the push template)' % n)
             elif not ms.get(n) or not ms[n]['core']:
                 raise LabError('host %s has no topology.walk.core item' % n)
-        zbx.restore_fresh_setting(api, runner.FRESH_FILE, log)
         zbx.suspend_schedule(api, ms, runner.SCHEDULE_FILE, log)
         rules = {}          # rule itemid -> (host, key)
         for n in names:

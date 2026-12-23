@@ -21,7 +21,7 @@ def main(argv=None):
     p.add_argument('step', type=int)
     p.add_argument('--out', default='walks')
     p = sub.add_parser('up'); p.add_argument('scenario', nargs='?', default='S0')
-    sub.add_parser('down', help='stop the stand that is up (after a show: also put the freshness setting back)')
+    sub.add_parser('down', help='stop the stand that is up')
     p = sub.add_parser('status', help='the stand that is up, its scenario and step, and its processes')
     p.add_argument('--json', action='store_true', help='one JSON object (task 236): files and processes only, no database, no API, no ZBX_TOKEN; exit 0 also when nothing is up')
     p = sub.add_parser('show', help='put a stand into Zabbix and leave it there for a person to look at (lab spec 6.4a); no assertions, no report')
@@ -64,7 +64,7 @@ def main(argv=None):
     p.add_argument('--note', default='', help='take: why (shown to the others)')
     p.add_argument('--if-needed', action='store_true', help='take: when you hold the lock already, leave it as it is and exit %d (a script that must not release its caller\'s lock)' % lock.EXIT_MINE)
     p.add_argument('--reason', default='', help='break: why (written to run/lock.log)')
-    sub.add_parser('restore', help='restore what an interrupted run changed in Zabbix (item intervals, freshness setting)')
+    sub.add_parser('restore', help='restore what an interrupted run changed in Zabbix (item intervals, sources)')
     p = sub.add_parser('compare-reports', help='compare two run reports, ignoring clocks and ids'); p.add_argument('a'); p.add_argument('b')
     p = sub.add_parser('compare-transports', help='compare the reports of one scenario run on lld and on push (equivalence, identity bytes)')
     p.add_argument('lld'); p.add_argument('push')
@@ -212,14 +212,8 @@ def _dispatch(a):
             conn.close()
             api = zbx.Api(settings['zabbix']['url'])
             schedule = zbx.restore_schedule(api, runner.SCHEDULE_FILE)
-            st = ctl.load_state()
-            if st and st.get('mode') == 'show' and any(ctl.alive(d['pid']) for d in st['devices'].values()):
-                macro = None       # the freshness setting of a show that is up stays until `labsim down` (lab spec 6.4a)
-                print('note: the freshness setting of the show of %s stays; labsim down restores it' % st['scenario'])
-            else:
-                macro = zbx.restore_fresh_setting(api, runner.FRESH_FILE)
             sources = zbx.restore_sources(api, runner.SOURCES_FILE)
-            if not schedule and macro is None and not sources and stopped is None:
+            if not schedule and not sources and stopped is None:
                 print('nothing to restore')
         elif a.cmd == 'compare-transports':
             diffs = runner.compare_transports(json.load(open(a.lld)), json.load(open(a.push)))
@@ -245,7 +239,7 @@ def _dispatch(a):
         elif a.cmd == 'up':
             ctl.up(model.load_scenario(a.scenario, lab), settings)
         elif a.cmd == 'down':
-            show_mode.stop(settings, lambda: zbx.Api(settings['zabbix']['url']))
+            show_mode.stop(settings)
         elif a.cmd == 'status':
             st = ctl.status()
             if st is None:

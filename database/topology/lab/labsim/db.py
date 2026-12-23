@@ -205,6 +205,35 @@ def counts(conn):
 DISCARD_UNCHANGED_HEARTBEAT = 20       # item_preproc.type "Discard unchanged with heartbeat" (ZBX_PREPROC_THROTTLE_TIMED_VALUE)
 
 
+STALE_AFTER = 604800      # "Link is stale after", a constant of the product (D195)
+# the times that say when a link or a Device was seen, inside topo_edges.attrs and topo_nodes.attrs
+SEEN_KEYS = ('last_seen', 'last_seen_src', 'last_seen_dst', 'last_seen_port')
+
+
+def age_topo(conn, stale_after):
+    """Make the stored data old: what was stored before this call is `STALE_AFTER - stale_after` seconds older, so it passes the product's threshold when it is
+    `stale_after` seconds old (the meaning of `freshness_seconds`). Moved: the times of the links and Devices, of the observations, and the clock of the snapshots
+    (`old_snapshot` depends on it). The rows of the snapshots stay: the lifetime of a lost row is counted from them. Returns the seconds and the changed rows."""
+    seconds = STALE_AFTER - stale_after
+    cur = conn.cursor()
+    moved = {}
+    cur.execute('UPDATE topo_lld_snapshot SET clock = clock - %s', (seconds,))
+    moved['snapshots'] = cur.rowcount
+    cur.execute('UPDATE topo_observations SET first_seen = first_seen - %s, last_seen = last_seen - %s', (seconds, seconds))
+    moved['observations'] = cur.rowcount
+    for table, where, name in (('topo_edges', '1=1', 'links'), ('topo_nodes', "type = 'device'", 'devices')):
+        changed = set()
+        for key in SEEN_KEYS:
+            path = "'$.%s'" % key
+            test = "%s AND JSON_TYPE(JSON_EXTRACT(attrs, %s)) <> 'NULL'" % (where, path)
+            cur.execute('SELECT id FROM %s WHERE %s' % (table, test))
+            changed.update(r[0] for r in cur.fetchall())
+            cur.execute('UPDATE %s SET attrs = JSON_SET(attrs, %s, CAST(JSON_UNQUOTE(JSON_EXTRACT(attrs, %s)) AS SIGNED) - %%s) WHERE %s'
+                        % (table, path, path, test), (seconds,))
+        moved[name] = len(changed)
+    return {'seconds': seconds, 'rows': moved}
+
+
 def reset_topo(conn, keep_hosts=()):
     """topology-4-lab-simulator.md "Reset": delete every row of every topo_* table, except the topo_lld_snapshot rows of the rules that have the step "Discard unchanged
     with heartbeat" (FR-B D-23): such a rule does not store an unchanged value again, so after a full clean its ports would have no item ids (model §3.2) until the

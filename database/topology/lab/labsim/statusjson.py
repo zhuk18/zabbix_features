@@ -1,6 +1,6 @@
 """`labsim status --json` (task 236 part 1): the state of the lab as one JSON object, for the web panel (task 237) and for scripts.
 
-It reads files and processes only: run/state.json, run/freshness.json and the other files of `restore`, run/proxies/, run/lock.json and reports/. No database, no Zabbix API, no ZBX_TOKEN.
+It reads files and processes only: run/state.json, the files of `restore`, run/proxies/, run/lock.json and reports/. No database, no Zabbix API, no ZBX_TOKEN.
 """
 import json
 import os
@@ -12,7 +12,7 @@ from .model import HERE
 REPORTS_DIR = os.path.join(HERE, 'reports')
 PROXIES_DIR = os.path.join(ctl.RUN_DIR, 'proxies')
 PROXIES = ('lab-proxy-a', 'lab-proxy-b')
-RESTORE_FILES = {'schedule': 'schedule.json', 'sources': 'sources.json', 'freshness': 'freshness.json'}
+RESTORE_FILES = {'schedule': 'schedule.json', 'sources': 'sources.json'}
 REPORTS_LIMIT = 20
 
 
@@ -68,8 +68,6 @@ def build(now=None, run_dir=None, reports_dir=None):
     if state:
         for name, d in sorted(state.get('devices', {}).items()):
             devices.append({'name': name, 'ip': d.get('ip'), 'pid': d.get('pid'), 'alive': ctl.alive(d['pid']) if d.get('pid') else False, 'fault': d.get('fault')})
-    fresh_path = os.path.join(run_dir, RESTORE_FILES['freshness'])
-    fresh = _read_json(fresh_path) if os.path.exists(fresh_path) else None
     held = lock.read(run_dir)
     if held:
         held = dict(held)
@@ -81,7 +79,6 @@ def build(now=None, run_dir=None, reports_dir=None):
         'mode': (state.get('mode') or 'run') if state else None,
         'lab': state.get('lab') if state else None,
         'devices': devices,
-        'freshness_macro': {'pending': os.path.exists(fresh_path), 'value': fresh.get('was') if isinstance(fresh, dict) else None},
         'restore_pending': [k for k, f in RESTORE_FILES.items() if os.path.exists(os.path.join(run_dir, f))],
         'proxies': _proxies(run_dir),
         'lock': held,

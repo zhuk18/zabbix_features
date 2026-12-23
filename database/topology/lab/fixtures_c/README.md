@@ -43,7 +43,7 @@ operator decisions, no manual links, no old snapshots with a macro, and no faile
 | `test_old_snapshot.php` | 31 | model 2.60 §6.2, §7.2, §8.8: a NEIGHBORS snapshot older than the freshness threshold is kept but gives no link and no Device: observations `old_snapshot` | headers with old clocks + macro | partly: R1 old reporters |
 | `test_port_alias.php` | 13 | model 2.100 §3.2 / §6.6: ifAlias of a PORTS row stored on the Port as given; empty clears it; never the port name | ports rows | partly: R1 ports |
 | `test_port_follows_name.php` | 21 | model 2.65 §6.6: a port follows its name (a row whose name is on one stored Port gives that Port its if_index; swaps) | ports rows over runs | no |
-| `test_port_limit.php` | 22 | model 2.65/2.66 §6.7.7, §7.2, §8.5: more than {$TOPOLOGY.PORT.NEIGHBORS.MAX} (32) identities on a port: no Device; observations `port_limit` | neighbor rows + macro | no |
+| `test_port_limit.php` | 22 | model 2.65/2.66 §6.7.7, §7.2, §8.5: more than 128 identities on a port (was {$TOPOLOGY.PORT.NEIGHBORS.MAX}, 32): no Device; observations `port_limit` | neighbor rows | partly: fixture `port_limit.json` (128 and 129) |
 | `test_port_mac_reporter.php` | 22 | model §6.7.1 row 1 (2.169, D99): a claim whose chassis is a port MAC of exactly one other reporter finds its Device | rows without own chassis | no (its scenario S15 is in the comparison set, not in part 2) |
 | `test_ports_differ.php` | 19 | model 2.104 §4.3, §8.5: LLDP and CDP rows of one port name different remote ports: device_link `lldp_cdp_ports_differ`, mark, refinement | LLDP + CDP rows | no |
 | `test_profile.php` | 25 | task 146: `ingest.php --profile` measures a run and changes nothing else | PHP option | no (PHP only; nothing to move) |
@@ -103,6 +103,7 @@ ROW = {"raw_key": "r1", "name": "", "if_index": 1, "row_json": {...the row as th
   the rule, its prototype, the section, `first_seen` and `last_seen` (the clock of the header). A row that stays in a later `load` of the same rule (same `raw_key`) is updated in place, so its result stays with it; a row that is not
   listed any more is deleted (this is the UPDATE of the PORTS snapshot in `test_claim_key.php` case 3, "a REPLACE of the rule would delete its observations by the foreign key").
 - The header (`topo_lld_snapshot`) gets the clock, the hash of the rows and the counters; `clock` is an integer, `now`, `now-N` or `now+N` (seconds, taken once when the case starts).
+- A step with `"fingerprint": false` has no expected graph: its rules are in `expect` (`port_limit.json`, where the graph is 128 Devices of the same shape).
 - The expected graph is the fingerprint of the whole stored topology after the last run of the step, with the ids masked (`expected_check.py`): Devices, Ports, links, observations by natural key. What a
   fingerprint does not hold (ids, times, counters of the run) is checked by `expect`.
 - The runner is `fixture_run.py <fixture> [--case NAME] [--write] [--expected-dir DIR]`. It resets the topology tables of the lab (`labsim` reset of the `zabbix` database: restore R1 afterwards), makes the hosts with

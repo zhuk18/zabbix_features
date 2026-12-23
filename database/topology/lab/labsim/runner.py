@@ -15,7 +15,6 @@ from . import ctl, db, gen, zbx
 from .model import HERE, LabError, OPERATOR_ACTIONS, operator_actions
 
 SCHEDULE_FILE = os.path.join(ctl.RUN_DIR, 'schedule.json')
-FRESH_FILE = os.path.join(ctl.RUN_DIR, 'freshness.json')
 SOURCES_FILE = os.path.join(ctl.RUN_DIR, 'sources.json')
 STOP_FILE = os.path.join(ctl.RUN_DIR, 'runs_stopped.json')      # the value of automatic_runs_stopped before the run that stopped the automatic runs
 STOP_POLL = 0.1                  # seconds between two writes of the stop while a run of the runner is waited for
@@ -846,14 +845,10 @@ def reset_report(conn, mon, report, reset, log=print):
     log('reset: topo_* cleared')
 
 
-def sys_exc_info_failed():
-    return sys.exc_info()[0] is not None
-
-
 @_with_runs_stopped
 def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log=print, argv=None, show_step=None):
     """`show_step` (lab spec 6.4a, 2.26): steps 0 to n run as in a test, but no assertion is evaluated for the report, the stand is not stopped at the end, the item intervals of the hosts stay as the
-    templates have them and the freshness setting of the scenario stays set (`labsim down` restores it)."""
+    templates have them."""
     show = show_step is not None
     if not server_running():
         raise LabError('zabbix_server is not running; the runner polls through it')
@@ -877,7 +872,6 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                     raise LabError('host %s has no trapper rule %s (run "provision" first, with the push template)' % (dev, ', '.join(missing)))
             elif not ms.get(dev) or not ms[dev]['core']:
                 raise LabError('host %s has no topology.walk.core item (run "provision" first)' % dev)
-        zbx.restore_fresh_setting(api, FRESH_FILE, log)          # what a killed earlier run left
         if scenario.sources is not None:
             zbx.set_sources(api, ms, scenario.sources, SOURCES_FILE, log)
             report['sources'] = scenario.sources
@@ -885,9 +879,6 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
         if not show:
             zbx.suspend_schedule(api, ms, SCHEDULE_FILE, log)
             report['schedule_suspended'] = True
-        if scenario.freshness_seconds is not None:
-            before, during = zbx.set_fresh_setting(api, scenario.freshness_seconds, FRESH_FILE, log)
-            report['freshness_macro'] = {'before': before, 'during': during, 'after': None}
         if reset:
             # after the schedule is suspended and the rules are set: a poll Zabbix made on its own before that, with the old
             # rules, would otherwise leave a snapshot behind (an empty one for a rule that is now off)
@@ -904,11 +895,14 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                 run_operator(scenario, i, history.get(i - 1), log, conn)          # lab spec 4.5 (2.21): after the ingest of the previous step, before this step's collection
             except LabError as e:
                 sr['errors'].append(str(e))
-            if step.get('freshness_seconds') is not None:
-                # lab spec 8.5 (2.28): the threshold from this step on, with the same original-state file and restore as the scenario setting (`down` or the end of the run puts it back)
-                before, during = zbx.set_fresh_setting(api, step['freshness_seconds'], FRESH_FILE, log)
-                previous = report.get('freshness_macro')
-                report['freshness_macro'] = {'before': previous['before'] if previous else before, 'during': during, 'after': None, 'from_step': i}
+            # `freshness_seconds` (server/060): the product's threshold is a constant of 7 days, so what is stored is made older, once. The key of a step ages at
+            # that step; the key of the scenario ages at step 1, when the baseline has stored its data
+            stale_after = step.get('freshness_seconds')
+            if stale_after is None and i == 1:
+                stale_after = scenario.freshness_seconds
+            if stale_after is not None:
+                report['aged'] = dict(db.age_topo(conn, stale_after), from_step=i)
+                log('  stored data made older by %s s: %s' % (report['aged']['seconds'], report['aged']['rows']))
             faults = step.get('faults') or {}
             for dev, f in faults.items():
                 if f in (None, 'none'):
@@ -1197,17 +1191,13 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                 log('  ERROR   ' + e)
     except BaseException:
         if show:
-            ctl.down(log)           # a show that failed on the way leaves no half stand; the macro is restored below
+            ctl.down(log)           # a show that failed on the way leaves no half stand
         raise
     finally:
         if not show:
             ctl.down(log)
         zbx.restore_schedule(api, SCHEDULE_FILE, log)
         zbx.restore_sources(api, SOURCES_FILE, log)
-        if not show or sys_exc_info_failed():
-            after = zbx.restore_fresh_setting(api, FRESH_FILE, log)
-            if after is not None and 'freshness_macro' in report:
-                report['freshness_macro']['after'] = after
     return report
 
 
