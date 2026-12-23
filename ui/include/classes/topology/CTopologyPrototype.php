@@ -52,16 +52,26 @@ class CTopologyPrototype {
 
 		$names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
 		$rules = [];
-		$result = DBselect('SELECT s.itemid,s.clock,so.source,so.mib_state FROM topo_lld_snapshot s'.
+		$result = DBselect('SELECT s.itemid,s.clock,s.rows_total,s.rows_valid,so.source,so.mib_state FROM topo_lld_snapshot s'.
 			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid WHERE '.dbConditionId('s.itemid', $itemids)
 		);
 
 		while ($row = DBfetch($result, false)) {
-			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'sources' => []];
+			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'skipped' => (int) $row['rows_valid'] < (int) $row['rows_total'], 'sources' => []];
 
 			if ($row['source'] !== null && array_key_exists($row['source'], $names)) {
 				$rules[$row['itemid']]['sources'][$row['source']] = (int) $row['mib_state'];
 			}
+		}
+
+		// the rules that have a current neighbor row
+		$with_neighbors = [];
+		$result = DBselect('SELECT DISTINCT itemid FROM topo_lld_row WHERE '.dbConditionId('itemid', $itemids).
+			' AND section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR.' AND status=0'
+		);
+
+		while ($row = DBfetch($result, false)) {
+			$with_neighbors[$row['itemid']] = true;
 		}
 
 		$warnings = [];
@@ -77,6 +87,11 @@ class CTopologyPrototype {
 				$warnings[$itemid][] = _s('The SNMP walk has no %1$s data.',
 					$list ? _s('%1$s or %2$s', implode(', ', $list), $last) : $last
 				);
+			}
+
+			// D200: the step found a neighbor source (mib_state other than 2), but no neighbor of the rule has an identity
+			if (array_diff($rule['sources'], [2]) && !array_key_exists($itemid, $with_neighbors) && $rule['skipped']) {
+				$warnings[$itemid][] = _('No neighbor in the SNMP walk has an ID, an address or a name.');
 			}
 
 			$age = $now - $rule['clock'];

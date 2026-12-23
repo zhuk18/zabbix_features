@@ -393,7 +393,7 @@ static char	*lld_topology_macro_get(const zbx_lld_entry_t *entry, const char *ma
  *                                                                            *
  ******************************************************************************/
 static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contract,
-		const zbx_lld_entry_t *entry, int *reasons, zbx_lld_topo_row_t **row)
+		const zbx_lld_entry_t *entry, int *reasons, int *identity_only, zbx_lld_topo_row_t **row)
 {
 	char		*values[ZBX_LLD_TOPO_MAX_FIELDS] = {NULL};
 	zbx_uint64_t	numbers[ZBX_LLD_TOPO_MAX_FIELDS] = {0}, if_index = 0;
@@ -448,6 +448,9 @@ static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contr
 	{
 		group_ok[1] = 1;
 	}
+
+	*identity_only = (ZBX_TOPOLOGY_SECTION_NEIGHBOR == section && SUCCEED == ret && 0 == group_ok[1] &&
+			(0 == group_seen[2] || 0 != group_ok[2]));
 
 	for (int g = 1; g < 3; g++)
 	{
@@ -1661,7 +1664,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	zbx_vector_lld_topo_row_ptr_t	rows;
 	int				reasons[ZBX_LLD_TOPO_TYPES_NUM][ZBX_LLD_TOPO_MAX_REASONS],
 					total[ZBX_LLD_TOPO_TYPES_NUM] = {0}, valid[ZBX_LLD_TOPO_TYPES_NUM] = {0},
-					duplicates[ZBX_LLD_TOPO_TYPES_NUM] = {0}, rows_total = lld_rows->values_num,
+					duplicates[ZBX_LLD_TOPO_TYPES_NUM] = {0}, silent[ZBX_LLD_TOPO_TYPES_NUM] = {0}, rows_total = lld_rows->values_num,
 					without = 0, unknown_num = 0, device_rows = 0;
 	char				*rows_json = NULL, hash[2 * ZBX_SHA256_DIGEST_SIZE + 1], unknown_first[64] = "";
 	unsigned char			digest[ZBX_SHA256_DIGEST_SIZE];
@@ -1686,7 +1689,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	{
 		zbx_lld_topo_row_t	*row;
 		char			unknown[sizeof(unknown_first)];
-		int			n = 0, section;
+		int			n = 0, section, identity_only;
 
 		if (0 == (section = lld_topology_row_type(lld_rows->values[i]->data, unknown, sizeof(unknown))))
 		{
@@ -1708,10 +1711,17 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		total[n]++;
 
 		if (SUCCEED == lld_topology_row_build(section, lld_topology_contract(section), lld_rows->values[i]->data,
-				reasons[n], &row))
+				reasons[n], &identity_only, &row))
 		{
 			zbx_vector_lld_topo_row_ptr_append(&rows, row);
 			valid[n]++;
+		}
+		else if (0 != identity_only && 0 < topo_result->sources_num)
+		{
+			/* LLD spec 3.5 (D200): a neighbor of the native step that nothing identifies is skipped with no */
+			/* line, it stays counted in rows_total; an own collector keeps the line */
+			reasons[n][2 * ZBX_LLD_TOPO_MAX_FIELDS]--;
+			silent[n]++;
 		}
 	}
 
@@ -1804,13 +1814,13 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 			*info = zbx_strdcat(*info, line);
 			zbx_free(line);
 		}
-		else if (valid[n] != total[n])
+		else if (valid[n] + silent[n] != total[n])
 		{
 			char	*text = NULL, *line;
 
 			lld_topology_reasons_format(lld_topology_contract(section), reasons[n], &text);
 			line = zbx_dsprintf(NULL, "Topology (%s): %d of %d rows skipped: %s\n", name,
-					total[n] - valid[n], total[n], ZBX_NULL2EMPTY_STR(text));
+					total[n] - valid[n] - silent[n], total[n], ZBX_NULL2EMPTY_STR(text));
 			*info = zbx_strdcat(*info, line);
 			zbx_free(line);
 			zbx_free(text);
