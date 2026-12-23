@@ -2683,6 +2683,15 @@ const view = new class {
 		});
 	}
 
+	// a hover on a node of an unfolded group marks its row in the table of the group (§12.8)
+	markGroupRow(node_id, on) {
+		this.details.querySelectorAll('.topology-group-row[data-device-id]').forEach(row => {
+			if (row.dataset.deviceId === String(node_id)) {
+				row.classList.toggle('topology-row-hover', on);
+			}
+		});
+	}
+
 	renderLinkPick() {
 		const container = document.getElementById('topology-link-pick');
 		if (!this.link_pick) {
@@ -3027,13 +3036,8 @@ const view = new class {
 	showGroup(group) {
 		this.select_token = (this.select_token ?? 0) + 1;
 		this.setDetailsTitle(<?= json_encode(_('Device details')) ?>);
-		const rows = group.devices.map(id => {
-			const device = this.nodes.get(String(id));
-			const link = this.links.find(candidate => ['physical_link', 'device_link'].includes(candidate.type)
-				&& (String(candidate.source) === String(id) || String(candidate.target) === String(id)) && !candidate.superseded_at);
-			const leaf_is_source = link && String(link.source) === String(id);
-			const local = link ? (leaf_is_source ? link.target_port : link.source_port) : null;
-			const remote = link ? (leaf_is_source ? link.source_port : link.target_port) : null;
+		const rows = TopologyGraph.groupOrder(group.devices, this.links).map(({id, local, remote}) => {
+			const device = this.nodes.get(id);
 			return `<tr class="topology-group-row" data-device-id="${this.escape(id)}"><td title="${this.escape(device?.label ?? id)}">${this.escape(device?.label ?? device?.name ?? id)}</td>` +
 				`<td>${this.escape(local ?? '–')}</td><td title="${this.escape(remote ?? '')}">${this.escape(remote ?? '–')}</td></tr>`;
 		}).join('');
@@ -3048,12 +3052,23 @@ const view = new class {
 			`<section class="topology-group"><table><thead><tr><th>${this.escape(<?= json_encode(_('Device')) ?>)}</th><th>${this.escape(<?= json_encode(_('Local port')) ?>)}</th>` +
 			`<th>${this.escape(<?= json_encode(_('Remote port')) ?>)}</th></tr></thead><tbody>${rows}</tbody></table></section>`;
 		this.wireFoldButtons();
-		this.details.querySelectorAll('.topology-group-row').forEach(row => row.addEventListener('click', () => {
-			const device = this.nodes.get(row.dataset.deviceId);
-			if (device) {
-				this.guard(() => this.openFromPanel(() => this.selectNode(device)));
-			}
-		}));
+		this.details.querySelectorAll('.topology-group-row').forEach(row => {
+			row.addEventListener('click', () => {
+				const device = this.nodes.get(row.dataset.deviceId);
+				if (device) {
+					this.guard(() => this.openFromPanel(() => this.selectNode(device)));
+				}
+			});
+			// the table and the graph mark each other: a hover on a row marks its node (when the group is unfolded)
+			const mark = on => {
+				const node = (this.drawn_nodes ?? []).find(candidate => String(candidate.id) === row.dataset.deviceId);
+				if (node) {
+					this.highlight(node, on);
+				}
+			};
+			row.addEventListener('mouseenter', () => mark(true));
+			row.addEventListener('mouseleave', () => mark(false));
+		});
 		this.registerPanel('group:' + group.parent, group_title, () => {
 			const current = this.group_nodes.get(String(group.parent));
 			return current ? this.showGroup(current) : undefined;
@@ -4204,7 +4219,7 @@ const view = new class {
 		if (tree) {
 			const dragged = new Map(nodes.filter(node => node.fx !== undefined && node.fx !== null).map(node => [node, [node.fx, node.fy]]));
 			const unfolded = (this.leaf_groups ?? []).filter(group => this.unfolded.has(String(group.parent)))
-				.map(group => ({parent: String(group.parent), members: group.devices.map(String)}));
+				.map(group => ({parent: String(group.parent), members: G.groupOrder(group.devices, this.links).map(row => row.id)}));
 			const placed = G.placeTree(nodes, simulation_links, focus_id, (!relayout && this.tree_anchor) || {x: 0, y: 0}, unfolded);
 			const focus = node_by_id.get(focus_id);
 			tree_frames = placed.frames;
@@ -4247,6 +4262,16 @@ const view = new class {
 				if (placed.bends[i]) {
 					tree_bends.set(`${link.source}|${link.target}`, placed.bends[i]);
 				}
+			});
+			// an unfolded group has one line, from the parent to its frame, the same as the line of the folded group (§12.8); no line to a single Device
+			tree_frames.forEach(frame => {
+				const group = unfolded.find(candidate => candidate.parent === frame.parent);
+				const members = new Set(group.members.filter(id => node_by_id.has(id)));
+				simulation_links = simulation_links.filter(link => !((link.source === frame.parent && members.has(link.target)) || (link.target === frame.parent && members.has(link.source))));
+				const label = <?= json_encode(_('%1$s devices')) ?>.replace('%1$s', String(members.size));
+				const end = {id: `group:${frame.parent}`, type: 'group', parent: frame.parent, devices: [...members], count: members.size, label, name: label, x: frame.x + frame.width / 2, y: frame.y};
+				node_by_id.set(end.id, end);
+				simulation_links.push({type: 'group_link', source: frame.parent, target: end.id});
 			});
 		}
 		this.view_size = {width, height, keep: true};
@@ -4635,8 +4660,14 @@ const view = new class {
 			.attr('class', node => `topology-node ${node.type} topology-size-${node.size}${this.only_duplicates && !is_duplicate_node(node) ? ' topology-context' : ''}`)
 			.style('opacity', node => this.only_duplicates && !is_duplicate_node(node) ? 0.45 : null)
 			// hover (§12.3): the node and its drawn links get a highlight outline; no other channel changes
-			.on('mouseenter', (event, node) => this.highlight(node, true))
-			.on('mouseleave', (event, node) => this.highlight(node, false))
+			.on('mouseenter', (event, node) => {
+				this.highlight(node, true);
+				this.markGroupRow(node.id, true);
+			})
+			.on('mouseleave', (event, node) => {
+				this.highlight(node, false);
+				this.markGroupRow(node.id, false);
+			})
 			// a double click on the parent of an unfolded group, or on one of its leaves, folds the group (§12.8; the panel button "Fold <N> devices" does the same)
 			.on('dblclick', (event, node) => {
 				const group = (this.leaf_groups ?? []).find(candidate => this.unfolded.has(String(candidate.parent))

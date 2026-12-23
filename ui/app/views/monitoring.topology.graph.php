@@ -200,7 +200,7 @@ $page_styles = '
 .topology-link-line1{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
 .topology-link-name{min-width:0;overflow:hidden}
 .topology-link-line2{margin-top:1px}
-.topology-link-row.topology-row-hover td{background:#e3f0fa}
+.topology-link-row.topology-row-hover td,.topology-group-row.topology-row-hover td{background:#e3f0fa}
 .topology-neighbor{cursor:pointer}
 span.topology-neighbor{cursor:default}
 .topology-bundle-toggle{padding:0 3px 0 0}

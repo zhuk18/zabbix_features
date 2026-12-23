@@ -278,8 +278,24 @@
 	}
 
 	/**
+	 * The members of a leaf group in the order of the parent's local port (§12.8), natural: 1/1/2 before 1/1/10; one without a port last, then by id. `links` are the links of the view
+	 * (a member has one that is not superseded). The frame of the tree and the table of the panel use this order. Returns [{id, local, remote}].
+	 */
+	function groupOrder(member_ids, links) {
+		const natural = (a, b) => String(a).localeCompare(String(b), undefined, {numeric: true});
+		const rows = member_ids.map(String).map(id => {
+			const link = links.find(candidate => ['physical_link', 'device_link'].includes(candidate.type) && !candidate.superseded_at
+				&& (String(candidate.source) === id || String(candidate.target) === id));
+			const leaf_is_source = link && String(link.source) === id;
+			return {id, local: (link ? (leaf_is_source ? link.target_port : link.source_port) : null) ?? null,
+				remote: (link ? (leaf_is_source ? link.source_port : link.target_port) : null) ?? null};
+		});
+		return rows.sort((a, b) => (a.local === null) - (b.local === null) || natural(a.local ?? '', b.local ?? '') || natural(a.id, b.id));
+	}
+
+	/**
 	 * The tree with a focus host: row 0 the focus host, row n the nodes at distance n, a node under its parent (with several parents: their mean place), the nodes without a path in the last row;
-	 * the order in a row by the barycentre of the neighbors on the rows next to it. The members of an unfolded group (`groups`: [{parent, members}]) stand in rows of at most 5 in one frame, under
+	 * the order in a row by the barycentre of the neighbors on the rows next to it. The members of an unfolded group (`groups`: [{parent, members}], the members in the order in which they stand: `groupOrder`) stand in rows of at most 5 and straight columns in one frame, under
 	 * the parent. Sets x, y of the nodes (the focus host at `top`). Returns {frames: [{parent, x, y, width, height}], bends: the bend of each link of `links` (0: a straight line; else the line
 	 * joins two nodes of one row and would pass through a node between them: the offset of its middle for `curve`), rows}.
 	 */
@@ -294,19 +310,16 @@
 			if (!members.length || !by_id.has(group.parent)) {
 				return;
 			}
-			members.sort((a, b) => compareNodes(a, b, by_id));
 			const columns = Math.min(TREE_COLUMNS, members.length);
 			const lines = Math.ceil(members.length / TREE_COLUMNS);
 			const cell_w = Math.max(...members.map(node => node.box.w)) + BOX_GAP;
 			const cell_h = Math.max(...members.map(node => node.box.h)) + 3 * BOX_GAP;
-			// every second row is half a cell to the side, so that a line from the parent to a node of a lower row has a way between the nodes above
-			const shift = lines > 1 ? cell_w / 2 : 0;
 			const box = {
-				w: columns * cell_w + shift + 2 * FRAME_PAD,
+				w: columns * cell_w + 2 * FRAME_PAD,
 				top: Math.min(...members.map(node => node.box.top)) - FRAME_PAD,
 				bottom: (lines - 1) * cell_h + Math.max(...members.map(node => node.box.bottom)) + FRAME_PAD
 			};
-			const item = {id: 'block:' + group.parent, block: {parent: group.parent, members, columns, cell_w, cell_h, shift}, box, parents: [group.parent]};
+			const item = {id: 'block:' + group.parent, block: {parent: group.parent, members, columns, cell_w, cell_h}, box, parents: [group.parent]};
 			members.forEach(node => block_of.set(node.id, item));
 			items.push(item);
 		});
@@ -379,10 +392,10 @@
 
 		const frames = [];
 		items.filter(item => item.block).forEach(item => {
-			const {members, columns, cell_w, cell_h, shift, parent} = item.block;
+			const {members, columns, cell_w, cell_h, parent} = item.block;
 			members.forEach((node, i) => {
 				const line = Math.floor(i / TREE_COLUMNS);
-				node.x = item.x - (columns * cell_w + shift) / 2 + cell_w / 2 + (i % TREE_COLUMNS) * cell_w + (line % 2) * shift;
+				node.x = item.x - columns * cell_w / 2 + cell_w / 2 + (i % TREE_COLUMNS) * cell_w;
 				node.y = item.y + line * cell_h;
 			});
 			frames.push({parent, x: item.x - item.box.w / 2, y: item.y + item.box.top, width: item.box.w, height: item.box.bottom - item.box.top});
@@ -1524,5 +1537,5 @@
 		return rows.sort((a, b) => natural(first(a).port, first(b).port));
 	}
 
-	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeTree, curve, parallelIndex};
+	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeTree, groupOrder, curve, parallelIndex};
 });

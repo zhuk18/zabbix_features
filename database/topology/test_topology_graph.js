@@ -585,5 +585,10 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(lines.size === 3 && [...lines].every(y => members.filter(id => grouped.by.get(id).y === y).length <= 5), 'tree: its rows have at most 5 Devices');
 	ok(Math.min(...lines) > grouped.by.get('a').y && overlap_free(grouped.nodes), 'tree: the group is under its parent, without overlap');
 	ok(['f', 'a', 'b'].every(id => !inside(grouped.by.get(id))), 'tree: no other node is in the frame');
+	const columns = [...new Set(members.map(id => Math.round(grouped.by.get(id).x)))];
+	ok(columns.length === 5 && members.every((id, i) => Math.round(grouped.by.get(id).x) === columns.sort((a, b) => a - b)[i % 5]), 'tree: the Devices of a group stand in straight columns, in the given order', columns);
+	const view_links = [['p', 'u', '1/1/10'], ['p', 'v', '1/1/2'], ['w', 'p', null]].map(([source, target, port]) => ({type: 'physical_link', source, target,
+		source_port: source === 'p' ? port : 'eth0', target_port: source === 'p' ? 'eth0' : port}));
+	ok(G.groupOrder(['u', 'w', 'v'], view_links).map(row => row.id).join() === 'v,u,w', 'groupOrder: by the port of the parent, natural (1/1/2 before 1/1/10), without a port last');
 }
 console.log('\nAll ' + n + ' topology graph checks passed.');
