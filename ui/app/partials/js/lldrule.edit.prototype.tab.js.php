@@ -155,6 +155,12 @@ var LldRuleEditPrototypeTab = class {
 		new CViewSwitcher('http_authtype', 'change', this.#field_switches.for_http_auth_type);
 		new CViewSwitcher('type', 'change', this.#field_switches.for_type);
 
+		// The preprocessing tab is a sibling of this one: its changes and the removal of a step reach the form.
+		['change', 'click'].forEach(event => this.#form_element.addEventListener(event,
+			() => setTimeout(() => this.#updateTopologyNotes())
+		));
+		setTimeout(() => this.#updateTopologyNotes());
+
 		const input_selectors = ['[name="authtype"]', '[name="custom_timeout"]', '[name="lifetime_type"]',
 			'[name="enabled_lifetime_type"]', '[name="key"]', '[name="request_method"]', '[name="evaltype"]'
 		];
@@ -257,6 +263,17 @@ var LldRuleEditPrototypeTab = class {
 
 	getContainer() {
 		return this.#container;
+	}
+
+	#updateTopologyNotes() {
+		const topology = this.#container.querySelector('[name="topology"][type="checkbox"]').checked;
+		const heartbeat = [...this.#form_element.querySelectorAll('[name^="preprocessing["][name$="[type]"]')]
+			.some(type => type.value == <?= ZBX_PREPROC_THROTTLE_TIMED_VALUE ?>);
+
+		this.#container.querySelector('.js-topology-lifetime-note')
+			.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !topology);
+		this.#container.querySelector('.js-topology-heartbeat-note')
+			.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !topology || !heartbeat);
 	}
 
 	#update() {

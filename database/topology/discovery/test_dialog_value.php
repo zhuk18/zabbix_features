@@ -37,8 +37,8 @@ function check(bool $ok, string $what, $detail = null): void {
 	echo ($ok ? '  ok: ' : '  FAIL: ').$what.(!$ok && $detail !== null ? "\n        ".json_encode($detail) : '')."\n";
 }
 
-function step(string $topo_step, string $walk, string $source, string $missing): string {
-	$process = proc_open([$topo_step, $walk, $source, $missing], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+function step(string $topo_step, string $walk, string $source): string {
+	$process = proc_open([$topo_step, $walk, $source], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
 	$out = trim(stream_get_contents($pipes[1]));
 	stream_get_contents($pipes[2]);
 	proc_close($process);
@@ -51,16 +51,15 @@ $lab = __DIR__.'/step_golden/fixtures/';
 
 echo "=== the step's LLD object in the Test dialog ===\n";
 $cases = [
-	// walk, source, missing_mib, topology type, expected mib, expected dropped, expected rows, what
-	[$lab.'lab-switch1.walk', 'ports', 'error', ZBX_TOPOLOGY_SECTION_PORT, 'found', 0, null, 'ports of a lab switch: the MIB is found, nothing dropped'],
-	[$fixtures.'synthetic-lldp-badindex.walk', 'lldp', 'error', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 1, 2, 'an lldpRemTable row with a 1-part index (F14): 1 dropped, 2 rows'],
-	[$fixtures.'synthetic-lldp-nolldp.walk', 'lldp', 'empty', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'not_found', 0, 0, 'no LLDP-MIB, Missing MIB = Empty result: the MIB is not found, no rows'],
-	[$fixtures.'synthetic-lldp-empty.walk', 'lldp', 'error', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 0, 0, 'LLDP-MIB without neighbors: the MIB is found, no rows'],
-	[$fixtures.'synthetic-fdb-unmapped.walk', 'fdb', 'error', ZBX_TOPOLOGY_SECTION_LEARNED_MACS, 'found', 2, 1, 'two FDB entries on a bridge port without an ifIndex: 2 dropped, 1 row']
+	// walk, source, row type, expected mib, expected dropped, expected rows, what
+	[$lab.'lab-switch1.walk', 'ports', ZBX_TOPOLOGY_SECTION_PORT, 'found', 0, null, 'ports of a lab switch: the MIB is found, nothing dropped'],
+	[$fixtures.'synthetic-lldp-badindex.walk', 'lldp', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 1, 2, 'an lldpRemTable row with a 1-part index (F14): 1 dropped, 2 rows'],
+	[$fixtures.'synthetic-lldp-empty.walk', 'lldp', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 0, 0, 'LLDP-MIB without neighbors: the MIB is found, no rows'],
+	[$fixtures.'synthetic-fdb-unmapped.walk', 'fdb', ZBX_TOPOLOGY_SECTION_LEARNED_MACS, 'found', 2, 1, 'two FDB entries on a bridge port without an ifIndex: 2 dropped, 1 row']
 ];
 
-foreach ($cases as [$walk, $source, $missing, $type, $want_mib, $want_dropped, $want_rows, $what]) {
-	$out = step($topo_step, $walk, $source, $missing);
+foreach ($cases as [$walk, $source, $type, $want_mib, $want_dropped, $want_rows, $what]) {
+	$out = step($topo_step, $walk, $source);
 	$parsed = CTopologySection::parseValue($out);
 	$rows = json_decode($out, true)['data'] ?? null;
 	$check = $parsed !== null ? CTopologySection::checkRows($type, $parsed['rows'], []) : null;
@@ -93,14 +92,11 @@ foreach ($values as [$value, $want, $what]) {
 	check(CTopologySection::parseValue($value) === $want, $what, CTopologySection::parseValue($value));
 }
 
-echo "\n=== the rows of each section ===\n";
-$rows = [['{#SECTION}' => 'port', '{#IFINDEX}' => '1'], ['{#SECTION}' => 'neighbor'], ['{#IFINDEX}' => '2'], ['{#SECTION}' => 'lag'], ['{#SECTION}' => 'device']];
-$split = CTopologySection::splitBySection($rows, [ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR]);
-check(array_map('array_keys', $split['sections']) === [ZBX_TOPOLOGY_SECTION_PORT => [0], ZBX_TOPOLOGY_SECTION_NEIGHBOR => [1]] && $split['without'] === 1
-	&& $split['unknown'] === ['lag' => 1, 'device' => 1], 'several sections: rows by {#SECTION}, one without it, two of sections that the prototype does not have', $split);
-$split = CTopologySection::splitBySection($rows, [ZBX_TOPOLOGY_SECTION_PORT]);
-check(array_keys($split['sections'][ZBX_TOPOLOGY_SECTION_PORT]) === [0, 2] && $split['without'] === 0 && $split['unknown'] === ['neighbor' => 1, 'lag' => 1, 'device' => 1],
-	'one section: a row without {#SECTION} is its row', $split);
+echo "\n=== the type of a row ===\n";
+foreach ([[['{#TOPOLOGY.TYPE}' => 'port'], ZBX_TOPOLOGY_SECTION_PORT], [['{#REM_PORT}' => 'x', '{#IFINDEX}' => '1'], ZBX_TOPOLOGY_SECTION_NEIGHBOR],
+		[['{#TOPOLOGY.TYPE}' => 'lag'], -1], [['{#IFNAME}' => 'x'], 0]] as [$row, $type]) {
+	check(CTopologySection::rowType($row) === $type, 'the type of '.json_encode($row), CTopologySection::rowType($row));
+}
 $check = CTopologySection::checkRows(ZBX_TOPOLOGY_SECTION_PORT, [3 => ['{#IFNAME}' => 'x']], []);
 check($check['failures'] === ['{#IFINDEX}' => [3]], 'a failure names the row by its index in the value', $check);
 

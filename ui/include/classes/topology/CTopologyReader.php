@@ -125,14 +125,14 @@ class CTopologyReader {
 			$manual = $device['manual'];
 			$values = [
 				'sysname' => (string) ($attrs['sysname'] ?? ''), 'chassis_id' => (string) ($attrs['chassis_id'] ?? ''), 'mgmt_ip' => (string) ($attrs['mgmt_ip'] ?? ''),
-				'vendor' => (string) ($attrs['vendor'] ?? ''), 'last_seen' => (int) ($attrs['last_seen'] ?? 0), 'class' => null
+				'vendor' => (string) ($attrs['vendor'] ?? ''), 'sys_desc' => (string) ($attrs['sys_desc'] ?? ''), 'last_seen' => (int) ($attrs['last_seen'] ?? 0), 'class' => null
 			];
 			$own_caps = isset($attrs['sys_cap']) && is_string($attrs['sys_cap']) ? [$id => $attrs['sys_cap']] : [];
 			$addresses = [];
 
 			if (isset($restricted[$id])) {
 				// access spec §3.12: what the user's own reporters heard, nothing of the Device's own report
-				$values = ['sysname' => '', 'chassis_id' => '', 'mgmt_ip' => '', 'vendor' => '', 'last_seen' => 0, 'class' => null];
+				$values = ['sysname' => '', 'chassis_id' => '', 'mgmt_ip' => '', 'vendor' => '', 'sys_desc' => '', 'last_seen' => 0, 'class' => null];
 				$use = $restricted_rows[$id] ?? [];
 				usort($use, static fn (array $a, array $b): int => (int) $b['last_seen'] <=> (int) $a['last_seen']);
 
@@ -141,6 +141,7 @@ class CTopologyReader {
 					$values['sysname'] = $values['sysname'] !== '' ? $values['sysname'] : (string) ($remote['rem_sysname'] ?? '');
 					$values['mgmt_ip'] = $values['mgmt_ip'] !== '' ? $values['mgmt_ip'] : (string) ($remote['rem_mgmt_ip'] ?? '');
 					$values['chassis_id'] = $values['chassis_id'] !== '' ? $values['chassis_id'] : (string) ($remote['rem_chassis'] ?? '');
+					$values['sys_desc'] = $values['sys_desc'] !== '' ? $values['sys_desc'] : (string) ($remote['rem_sys_desc'] ?? '');
 					$values['last_seen'] = max($values['last_seen'], (int) $row['last_seen']);
 
 					if (($remote['rem_mgmt_ip'] ?? '') !== '') {
@@ -189,6 +190,7 @@ class CTopologyReader {
 				'chassis_text' => $is_mac ? '' : $chassis,
 				'mgmt_ip' => $values['mgmt_ip'],
 				'vendor' => $values['vendor'],
+				'sys_desc' => $values['sys_desc'],
 				'device_class' => self::DEVICE_CLASSES[$class_name] ?? '0',
 				'source' => $manual ? '1' : '0',
 				'hostid' => $host_visible ? (string) $device['represented_hostid'] : '0',

@@ -2417,7 +2417,11 @@ const view = new class {
 		const class_bits = device.manual ? [] : (device.device_class_bits ?? []);
 		const class_html = device.manual || !class_bits.length ? esc(class_text)
 			: `${esc(this.classLabel(name))} (${class_bits.map((bit, i) => `<span class="topology-nowrap">${esc(bit)}${i < class_bits.length - 1 ? ',' : ''}</span>`).join(' ')})`;
-		const rows = [[<?= json_encode(_('System name')) ?>, addresses?.sysname, true], [<?= json_encode(_('Hardware ID')) ?>, addresses?.chassis_id, true], [<?= json_encode(_('Device class')) ?>, class_text, true, class_html]]
+		const rows = [[<?= json_encode(_('System name')) ?>, addresses?.sysname, true], [<?= json_encode(_('Hardware ID')) ?>, addresses?.chassis_id, true],
+			// what the neighbors say about a Device without a host (§12.5): one line, the full text in the hint
+			[<?= json_encode(_('Description')) ?>, node.type === 'device' ? addresses?.sys_desc : null, true,
+				addresses?.sys_desc ? `<span class="topology-sys-desc">${esc(addresses.sys_desc)}</span>` : null],
+			[<?= json_encode(_('Device class')) ?>, class_text, true, class_html]]
 			.filter(([, value]) => value).map(([label, value, can_copy, html]) => `<label>${esc(label)}</label><div class="form-field topology-address-value${html ? ' topology-class-value' : ''}" title="${esc(value)}">${html ?? esc(value)}${can_copy ? ' ' + copy(value, label) : ''}</div>`).join('');
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
 		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';

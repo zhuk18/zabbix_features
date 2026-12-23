@@ -890,6 +890,7 @@ char	*zbx_topology_normalize_row_json(const char *row, char **problem)
 				(0 == strcmp(pairs[i].name, "name") || 0 == strcmp(pairs[i].name, "descr") ||
 				 0 == strcmp(pairs[i].name, "if_name") || 0 == strcmp(pairs[i].name, "rem_sysname") ||
 				 0 == strcmp(pairs[i].name, "rem_port_desc") || 0 == strcmp(pairs[i].name, "loc_port_desc") ||
+				 0 == strcmp(pairs[i].name, "rem_sys_desc") ||
 				 0 == strcmp(pairs[i].name, "loc_sysname")))
 		{
 			char	*clean = zbx_topology_normalize_clean(pairs[i].value);

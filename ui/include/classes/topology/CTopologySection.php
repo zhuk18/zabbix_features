@@ -112,23 +112,8 @@ class CTopologySection {
 	 */
 	private const SNMPINDEX_FALLBACK = [ZBX_TOPOLOGY_SECTION_PORT];
 
-	/**
-	 * Topology types that are reserved for release 3 (model 2.105 §5.1, 2.121; FR-B D-9, D-31; LLD spec 2.22): LEARNED_MACS and LAG. Their contract stays in TYPES (the server processes them and the
-	 * contract tables are compared with the server's), their constants stay, but in release 1 the API refuses them on create, update and import with the error of an unknown value, and the
-	 * rule form does not offer them.
-	 */
-	private const RESERVED = [ZBX_TOPOLOGY_SECTION_LEARNED_MACS, ZBX_TOPOLOGY_SECTION_LAG];
-
-	/**
-	 * The topology types that a rule may have in release 1: NONE, PORTS, NEIGHBORS, DEVICE.
-	 */
-	public static function getTypes(): array {
-		return array_merge([ZBX_TOPOLOGY_SECTION_NONE], array_values(array_diff(array_keys(self::TYPES), self::RESERVED)));
-	}
-
 	private static function getAllLabels(): array {
 		return [
-			ZBX_TOPOLOGY_SECTION_NONE => _('None'),
 			ZBX_TOPOLOGY_SECTION_PORT => _('Port'),
 			ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbor'),
 			ZBX_TOPOLOGY_SECTION_LEARNED_MACS => _('Learned MACs'),
@@ -138,7 +123,7 @@ class CTopologySection {
 	}
 
 	/**
-	 * The sections of a topology prototype as a list shows them: "Device, Port, Neighbor" (LLD spec §2.6).
+	 * The row types of a rule as a list shows them: "Device, Port, Neighbor" (LLD spec §2.6).
 	 */
 	public static function sectionsLabel(array $sections): string {
 		$order = [ZBX_TOPOLOGY_SECTION_DEVICE, ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_LEARNED_MACS, ZBX_TOPOLOGY_SECTION_LAG];
@@ -147,35 +132,10 @@ class CTopologySection {
 	}
 
 	/**
-	 * Labels of the topology types that the rule form offers.
-	 */
-	public static function getLabels(): array {
-		return array_intersect_key(self::getAllLabels(), array_flip(self::getTypes()));
-	}
-
-	/**
 	 * Label of a topology type for display; a rule that still has a reserved type (data of an earlier build) is named.
 	 */
 	public static function getLabel(int $kind): string {
 		return self::getAllLabels()[$kind] ?? _('Unknown');
-	}
-
-	/**
-	 * The strings that the IMPORT accepts for `topology_type` of a discovery rule in an old export (the import converter makes a topology prototype of that kind, task 214), indexed by topology type value, NONE included: the types of release 1
-	 * (NONE, PORTS, NEIGHBORS, DEVICE). LEARNED_MACS and LAG are refused as an unknown value (LLD spec 2.29 §2.5). The export must not use
-	 * this list: see getExportAllStrings().
-	 */
-	public static function getImportAcceptedStrings(): array {
-		return array_intersect_key(self::getExportAllStrings(), array_flip(self::getTypes()));
-	}
-
-	/**
-	 * The strings of the topology types (the export of a rule writes topology prototypes since task 214, not a type), indexed by topology type value, NONE included: all six values of model §5.1,
-	 * the reserved LEARNED_MACS and LAG too, so that a stored value never makes the export fail (LLD spec 2.29 §2.5). The import must not
-	 * use this list: see getImportAcceptedStrings().
-	 */
-	public static function getExportAllStrings(): array {
-		return [ZBX_TOPOLOGY_SECTION_NONE => 'NONE'] + array_map(static fn(array $definition) => $definition['export'], self::TYPES);
 	}
 
 	/**
@@ -269,45 +229,6 @@ class CTopologySection {
 		}
 
 		return ['rows' => $rows, 'sources' => $sources];
-	}
-
-	/**
-	 * The rows of each section of a prototype, as the server takes them (model §5.1 rules 1 to 3): by {#SECTION} of the row; a prototype with one section takes a row without it.
-	 *
-	 * @param array $rows      Decoded LLD rows.
-	 * @param array $sections  The sections of the prototype.
-	 *
-	 * @return array  ['sections' => [section => [row index => row]], 'without' => int, 'unknown' => [name of {#SECTION} => int]]
-	 */
-	public static function splitBySection(array $rows, array $sections): array {
-		$result = ['sections' => array_fill_keys($sections, []), 'without' => 0, 'unknown' => []];
-		$by_name = array_flip(self::SECTION_NAMES);
-
-		foreach (array_values($rows) as $index => $row) {
-			$name = is_array($row) && is_scalar($row['{#SECTION}'] ?? null) ? (string) $row['{#SECTION}'] : '';
-
-			if ($name === '') {
-				if (count($sections) == 1) {
-					$result['sections'][reset($sections)][$index] = $row;
-				}
-				else {
-					$result['without']++;
-				}
-
-				continue;
-			}
-
-			$section = $by_name[$name] ?? null;
-
-			if ($section !== null && array_key_exists($section, $result['sections'])) {
-				$result['sections'][$section][$index] = $row;
-			}
-			else {
-				$result['unknown'][$name] = ($result['unknown'][$name] ?? 0) + 1;
-			}
-		}
-
-		return $result;
 	}
 
 	/**

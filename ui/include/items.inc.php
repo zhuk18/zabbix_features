@@ -2151,7 +2151,7 @@ function getMainItemFieldNames(array $input): array {
 			if ($input['templateid'] == 0) {
 				$field_names = ['name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
 					'enabled_lifetime','description', 'status', 'preprocessing', 'lld_macro_paths',
-					'overrides'
+					'overrides', 'topology'
 				];
 			}
 			else {
@@ -2170,7 +2170,7 @@ function getMainItemFieldNames(array $input): array {
 			if ($input['templateid'] == 0) {
 				$field_names = ['name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
 					'enabled_lifetime','description', 'status', 'discover', 'preprocessing',
-					'lld_macro_paths', 'overrides'
+					'lld_macro_paths', 'overrides', 'topology'
 				];
 			}
 			else {

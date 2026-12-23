@@ -285,7 +285,6 @@
 			itemid: <?= array_key_exists('itemid', $data) ? (int) $data['itemid'] : 0 ?>,
 			valuemapid: form_data['valuemapid'],
 			interfaceid: form_data['interfaceid'] || 0,
-			topology_sections: <?= json_encode(array_key_exists('topology_sections', $data) ? $data['topology_sections'] : []) ?>,
 			topology_macros: Object.values(form_data['lld_macro_paths'] || {})
 				.map((macro_path) => macro_path.lld_macro)
 				.filter((macro) => macro !== undefined && macro !== '')

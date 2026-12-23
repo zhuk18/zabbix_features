@@ -270,7 +270,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 				)
 			],
 			'timeout' => ['string'],
-			'topology_sections' => ['array', 'field' => ['integer', 'in' => CTopologyRulePrototype::getSections()]],
+			'topology' => ['integer', 'in' => [0, 1]],
 			'topology_macros' => ['array', 'field' => ['string']],
 			'username' => ['string'],
 			'url' => ['string'],
@@ -571,13 +571,11 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 	}
 
 	/**
-	 * Check the tested LLD rule value against the macro contract of the kind of the rule's topology prototype.
+	 * Check the tested value of a topology rule against the macro contract of the type of each row.
 	 * Informational only; macros defined on the LLD macros tab are treated as available without evaluating paths.
 	 */
 	private function addTopologyCheck(string $value, array &$output): void {
-		$sections = array_map('intval', $this->getInput('topology_sections', []));
-
-		if (!$sections || !in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])) {
+		if (!$this->getInput('topology', 0) || !in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])) {
 			return;
 		}
 
@@ -610,20 +608,39 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 			}
 		}
 
-		// per section, by {#SECTION} of each row (model §5.1 rules 1 to 3)
-		$split = CTopologySection::splitBySection($parsed['rows'], $sections);
+		// the rows of each type (model §5.1); the macros of the LLD macros tab are not evaluated
+		$path_macros = $this->getInput('topology_macros', []);
+		$split = [];
+		$without = 0;
+		$by_path = 0;
 
-		if ($split['without'] > 0) {
-			$lines[] = (new CDiv(_n('%1$s row without %2$s.', '%1$s rows without %2$s.', $split['without'], '{#SECTION}')))->addClass(ZBX_STYLE_RED);
+		foreach (array_values($parsed['rows']) as $index => $row) {
+			$type = CTopologySection::rowType(is_array($row) ? $row : [], $path_macros);
+
+			if ($type === null) {
+				$by_path++;
+			}
+			elseif ($type <= 0) {
+				$without++;
+			}
+			else {
+				$split[$type][$index] = $row;
+			}
 		}
 
-		foreach ($split['unknown'] as $name => $count) {
-			$lines[] = (new CDiv(_n('%1$s row of section %2$s, which the prototype does not have.', '%1$s rows of section %2$s, which the prototype does not have.', $count, $name)))
+		if ($without > 0) {
+			$lines[] = (new CDiv(_n('%1$s row without a type.', '%1$s rows without a type.', $without)))
 				->addClass(ZBX_STYLE_RED);
 		}
 
-		foreach ($split['sections'] as $section => $rows) {
-			$check = CTopologySection::checkRows($section, $rows, $this->getInput('topology_macros', []));
+		if ($by_path > 0) {
+			$lines[] = (new CDiv(_n('%1$s row: the type depends on a macro of the LLD macros tab (not evaluated).',
+				'%1$s rows: the type depends on a macro of the LLD macros tab (not evaluated).', $by_path
+			)))->addClass(ZBX_STYLE_GREY);
+		}
+
+		foreach ($split as $section => $rows) {
+			$check = CTopologySection::checkRows($section, $rows, $path_macros);
 			$label = CTopologySection::getLabel($section);
 
 			$lines[] = new CDiv(_s('%1$s rows: %2$s, passing: %3$s, failing: %4$s.', $label, $check['rows'], $check['passed'],

@@ -326,7 +326,8 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 		int seen_at, int for_reporter, const zbx_vector_uint64_t *exclude, int force_new, int *no_create_hit,
 		int *failed)
 {
-	static const char	*const display_keys[] = {"mac", "chassis_id", "chassis_text", "mgmt_ip", "sysname", "vendor"};
+	static const char	*const display_keys[] = {"mac", "chassis_id", "chassis_text", "mgmt_ip", "sysname", "vendor",
+			"sys_desc"};
 	resolve_t		match;
 	const char		*lookup_value = NULL, *lookup_raw = NULL, *lookup_kind = "chassis_id";
 	zbx_uint64_t		device_id = 0;
@@ -543,6 +544,9 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 		if (NULL != (v = member(incoming, "chassis_text")))
 			zbx_jv_set(attrs, "chassis_text", zbx_jv_clone(v));	/* not a hardware ID (2.60): an attribute, no key */
 
+		if (NULL != (v = member(incoming, "sys_desc")))
+			zbx_jv_set(attrs, "sys_desc", zbx_jv_clone(v));
+
 		if (NULL != member(incoming, "scope_port"))
 		{
 			zbx_jv_t	*ports = zbx_jv_set(attrs, "scope_ports", zbx_jv_arr());
@@ -552,7 +556,8 @@ zbx_uint64_t	zbx_topology_identify_device(zbx_topology_run_t *run, const zbx_jv_
 
 		if (0 != strcmp(source, "lldp"))
 		{
-			static const char	*const noted[] = {"mac", "chassis_id", "mgmt_ip", "sysname"};
+			static const char	*const noted[] = {"mac", "chassis_id", "mgmt_ip", "sysname",
+					"sys_desc"};
 
 			/* the values of a non-lldp row are noted as such: a later lldp row replaces them */
 			for (size_t k = 0; k < ARRSIZE(noted); k++)

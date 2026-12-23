@@ -2498,7 +2498,7 @@ class CTopologyPrototype {
 	 *
 	 * Every string comes from the network (sysname, chassis id, host and port names): data, escaped by whoever renders it (§13).
 	 *
-	 * @return array  ['sysname' => ?string, 'chassis_id' => ?string, 'mgmt_ip' => ?string, 'addresses' => [...]]
+	 * @return array  ['sysname' => ?string, 'chassis_id' => ?string, 'sys_desc' => ?string, 'mgmt_ip' => ?string, 'addresses' => [...]]
 	 */
 	public static function getAddresses(string $device_id): array {
 		$row = DBfetch(DBselect('SELECT attrs FROM topo_nodes WHERE id='.zbx_dbstr($device_id).' AND type='.zbx_dbstr('device')), false);
@@ -2506,6 +2506,7 @@ class CTopologyPrototype {
 		$sysname = ($attrs['sysname'] ?? '') !== '' ? (string) $attrs['sysname'] : null;
 		$chassis_id = ($attrs['chassis_id'] ?? '') !== '' ? self::chassisLabel((string) $attrs['chassis_id']) : null;
 		$mgmt_ip = ($attrs['mgmt_ip'] ?? '') !== '' ? (string) $attrs['mgmt_ip'] : null;
+		$sys_desc = ($attrs['sys_desc'] ?? '') !== '' ? (string) $attrs['sys_desc'] : null;
 		if ($mgmt_ip !== null && (CTopologyAddress::ipText($mgmt_ip) === null || CTopologyAddress::isHidden($mgmt_ip))) {
 			$mgmt_ip = null;
 		}
@@ -2563,7 +2564,8 @@ class CTopologyPrototype {
 				'sources' => $sources];
 		}
 
-		return ['sysname' => $sysname, 'chassis_id' => $chassis_id, 'mgmt_ip' => $mgmt_ip, 'addresses' => $addresses];
+		return ['sysname' => $sysname, 'chassis_id' => $chassis_id, 'sys_desc' => $sys_desc, 'mgmt_ip' => $mgmt_ip,
+			'addresses' => $addresses];
 	}
 
 	/**

@@ -115,7 +115,8 @@ static zbx_jv_t	*nb_pick(const zbx_jv_t *row, const char *const *keys)
 }
 
 static const char *const	nb_claim_keys[] = {"rem_chassis", "rem_chassis_type", "rem_mgmt_ip", "rem_man_addrs",
-		"rem_sysname", "rem_port", "rem_port_type", "rem_port_desc", "rem_sys_cap", "source", NULL};
+		"rem_sysname", "rem_port", "rem_port_type", "rem_port_desc", "rem_sys_cap",
+		"rem_sys_desc", "source", NULL};
 static const char *const	nb_addr_keys[] = {"rem_mgmt_ip", "rem_man_addrs", NULL};
 static const char *const	nb_hint_keys[] = {"rem_port", "rem_port_desc", "rem_port_type", NULL};
 
@@ -1494,6 +1495,15 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		zbx_jv_set(incoming, "sysname", nb_jstr_or_null(nb_sn(row, "rem_sysname")));
 		zbx_jv_set(incoming, "vendor", zbx_jv_str("unknown"));
 		zbx_jv_set(incoming, "source", zbx_jv_str(source));
+
+		if (!nb_empty(row, "rem_sys_desc"))	/* model 3.2 (D189): shown only, cut at 512 characters */
+		{
+			char	*desc = zbx_strdup(NULL, nb_s(row, "rem_sys_desc"));
+
+			desc[zbx_strlen_utf8_nchars(desc, 512)] = '\0';
+			zbx_jv_set(incoming, "sys_desc", zbx_jv_str(desc));
+			zbx_free(desc);
+		}
 
 		/* 2.55, 4.9: a CDP device id that is no MAC and no default name is an identity key of the claim */
 		if (NULL == row_chassis_key && 0 == strcmp(source, "cdp") && '\0' != *sysname)

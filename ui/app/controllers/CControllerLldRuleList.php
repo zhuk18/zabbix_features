@@ -216,20 +216,6 @@ class CControllerLldRuleList extends CController {
 		$discoveries = API::DiscoveryRule()->get($options);
 		$discoveries = expandItemNamesWithMasterItems($discoveries, 'items');
 
-		// task 210: the number of topology prototypes of each rule (the column "Topology prototypes")
-		$tp_counts = [];
-
-		if ($discoveries) {
-			foreach (API::TopologyPrototype()->get(['output' => ['itemid'], 'discoveryids' => array_column($discoveries, 'itemid')]) as $tp) {
-				$tp_counts[$tp['itemid']] = ($tp_counts[$tp['itemid']] ?? 0) + 1;
-			}
-		}
-
-		foreach ($discoveries as &$discovery) {
-			$discovery['topologyPrototypes'] = $tp_counts[$discovery['itemid']] ?? 0;
-		}
-		unset($discovery);
-
 		$lld_parentids = [];
 
 		foreach ($discoveries as $discovery) {

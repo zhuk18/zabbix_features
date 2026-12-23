@@ -994,6 +994,16 @@ $lld_lifetime_help_icons = makeHelpIcon(_('The value should be greater than LLD 
 
 $formgrid
 	->addItem([
+		new CLabel([_('Use for topology'), makeHelpIcon(_('Zabbix uses the rows of this rule to build the network topology.'))],
+			'topology'
+		),
+		new CFormField((new CCheckBox('topology'))
+			->setChecked($lldrule['topology'] == 1)
+			->setEnabled(!$readonly)
+			->setUncheckedValue(0)
+		)
+	])
+	->addItem([
 		(new CLabel([_('Delete lost resources'), $lld_lifetime_help_icons], 'lifetime'))->setAsteriskMark(),
 		new CFormField([
 			(new CRadioButtonList('lifetime_type', (int) $lldrule['lifetime_type']))
@@ -1025,6 +1035,16 @@ $formgrid
 				->setAriaRequired()
 		]))->addClass('js-item-disable-resources')
 	])
+	->addItem(
+		new CFormField([
+			(new CDiv(_('Lost topology observations are kept for this time. Links are kept by the topology run, not by this setting.')))
+				->addClass('js-topology-lifetime-note')
+				->addClass(ZBX_STYLE_DISPLAY_NONE),
+			(new CDiv(_('The time when topology data was last seen is accurate only to the heartbeat.')))
+				->addClass('js-topology-heartbeat-note')
+				->addClass(ZBX_STYLE_DISPLAY_NONE)
+		])
+	)
 	->addItem([
 		(new CLabel(_('Enable trapping'), 'allow_traps'))->setId('js-item-allow-traps-label'),
 		(new CFormField((new CCheckBox('allow_traps', HTTPCHECK_ALLOW_TRAPS_ON))

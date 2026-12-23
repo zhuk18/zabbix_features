@@ -30,9 +30,7 @@ $form = (new CForm())
 	->addVar('show_final_result', $data['show_final_result'])
 	->addStyle('display: none;');
 
-foreach ($data['topology_sections'] as $i => $section) {
-	$form->addItem((new CVar('topology_sections['.$i.']', $section))->removeId());
-}
+$form->addItem((new CVar('topology', $data['topology']))->removeId());
 
 foreach ($data['topology_macros'] as $i => $macro) {
 	$form->addItem((new CVar('topology_macros['.$i.']', $macro))->removeId());
@@ -574,7 +572,7 @@ if ($data['show_final_result']) {
 	]);
 }
 
-if ($data['show_final_result'] && $data['topology_sections']) {
+if ($data['show_final_result'] && $data['topology']) {
 	$form_grid->addItem([
 		(new CLabel(_('Topology contract')))->addClass('js-topology-check')->addStyle('display: none'),
 		(new CFormField())
