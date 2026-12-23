@@ -5449,7 +5449,7 @@ class CTopologyPrototype {
 	 */
 	public static function getObservations(?array $outcomes = null, ?string $device_id = null,
 			int $limit = 500, bool $contradicted_only = false, ?string $precision = null, ?string $reporter_hostid = null,
-			?string $port_id = null): array {
+			?string $port_id = null, ?array $row_ids = null): array {
 		$outcomes ??= array_values(array_diff(self::OBSERVATION_OUTCOMES, ['applied']));
 		if ($contradicted_only) {
 			// topology-1-model.md "API" (contradicted filter): shadowed and not acknowledged.
@@ -5460,7 +5460,7 @@ class CTopologyPrototype {
 			return [];
 		}
 
-		$sql = 'SELECT o.id,o.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,'.
+		$sql = 'SELECT o.id,o.row_id,o.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,'.
 				'o.link_precision,o.far_port_reason,o.precision_lower,o.first_seen,o.last_seen,i.name AS rule_name,h.hostid,h.name AS host_name,port.attrs AS port_attrs,'.
 				'port.device_id AS local_device_id,'.
 				'remote.attrs AS device_attrs'.
@@ -5475,6 +5475,9 @@ class CTopologyPrototype {
 			' LEFT JOIN topo_nodes remote ON remote.id=o.device_id'.
 			' WHERE '.dbConditionString('o.outcome', $outcomes).
 				' AND '.dbConditionId('h.hostid', $visible_hostids);
+		if ($row_ids !== null) {
+			$sql .= ' AND '.dbConditionId('o.row_id', $row_ids);
+		}
 		if ($device_id !== null) {
 			$sql .= ' AND o.device_id='.zbx_dbstr($device_id);
 		}
@@ -5559,6 +5562,7 @@ class CTopologyPrototype {
 			$device_attrs = json_decode((string) $row['device_attrs'], true) ?: [];
 			$result[] = [
 				'id' => $row['id'],
+				'row_id' => $row['row_id'],
 				'outcome' => $row['outcome'],
 				'reporter' => ['hostid' => $row['hostid'], 'name' => $row['host_name']],
 				'rule' => ['itemid' => $row['itemid'], 'name' => $row['rule_name']],

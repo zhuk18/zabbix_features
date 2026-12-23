@@ -15,11 +15,14 @@
 
 
 /**
- * The topology observations of a host (task 213): the objects that the topology rules of the host create, as the discovered items of a host. Visible to a user who can read the host.
+ * The topology observations of the hosts that the user can read (UI spec §12.11, D197): the rows that the topology rules create, with their results.
+ *
+ * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. `deviceid` (the rows whose result is this Device) and `portid` (the rows of this local port) are
+ * filters without a field: they live in the URL only.
  */
 class CControllerTopologyObservationList extends CController {
 
-	private array $host = [];
+	private const PROFILE = 'web.topology.observations.';
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -27,10 +30,22 @@ class CControllerTopologyObservationList extends CController {
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
-			'hostid' =>			'required|db hosts.hostid',
-			'filter_name' =>	'string',
-			'filter_status' =>	'in -1,0,1',
-			'filter_disabled' =>	'in -1,0,1'
+			'hostid' =>				'db hosts.hostid',
+			'filter_set' =>			'in 1',
+			'filter_rst' =>			'in 1',
+			'filter_groupids' =>	'array_db hosts_groups.groupid',
+			'filter_hostids' =>		'array_db hosts.hostid',
+			'filter_rule' =>		'string',
+			'filter_sections' =>	'array',
+			'filter_neighbor' =>	'string',
+			'filter_outcomes' =>	'array',
+			'filter_status' =>		'in -1,0,1',
+			'filter_disabled' =>	'in -1,0,1',
+			'deviceid' =>			'id',
+			'portid' =>				'id',
+			'sort' =>				'in host,rule,section,last_seen',
+			'sortorder' =>			'in '.ZBX_SORT_DOWN.','.ZBX_SORT_UP,
+			'page' =>				'ge 1'
 		]);
 
 		if (!$ret) {
@@ -41,36 +56,180 @@ class CControllerTopologyObservationList extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		$hosts = API::Host()->get([
-			'output' => ['hostid', 'name', 'status', 'flags'],
-			'hostids' => $this->getInput('hostid')
-		]);
-
-		if (!$hosts) {
-			return false;
-		}
-
-		$this->host = $hosts[0];
-
-		return true;
+		// the rights to the rows are those of the API: the hosts that the user can read
+		return $this->getUserType() >= USER_TYPE_ZABBIX_USER;
 	}
 
 	protected function doAction(): void {
-		$filter = [
-			'name' => trim($this->getInput('filter_name', '')),
-			'status' => (int) $this->getInput('filter_status', -1),
-			'disabled' => (int) $this->getInput('filter_disabled', -1)
-		];
+		$sort = $this->getInput('sort', CProfile::get(self::PROFILE.'sort', 'host'));
+		$sortorder = $this->getInput('sortorder', CProfile::get(self::PROFILE.'sortorder', ZBX_SORT_UP));
+		CProfile::update(self::PROFILE.'sort', $sort, PROFILE_TYPE_STR);
+		CProfile::update(self::PROFILE.'sortorder', $sortorder, PROFILE_TYPE_STR);
 
+		$filter = $this->readFilter();
+		$filter['deviceid'] = $this->hasInput('deviceid') ? $this->getInput('deviceid') : null;
+		$filter['portid'] = $this->hasInput('portid') ? $this->getInput('portid') : null;
+
+		$limit = CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT) + 1;
+		$rows = $this->getRows($filter, $sort, $sortorder, $limit);
+
+		$hosts = $rows ? API::Host()->get([
+			'output' => ['name', 'status'], 'hostids' => array_unique(array_column($rows, 'hostid')), 'preservekeys' => true
+		]) : [];
+		$rules = $rows ? API::DiscoveryRule()->get([
+			'output' => ['name', 'status'], 'itemids' => array_unique(array_column($rows, 'itemid')), 'preservekeys' => true
+		]) : [];
+
+		foreach ($rows as &$row) {
+			$row['host'] = $hosts[$row['hostid']]['name'] ?? '';
+			$row['host_status'] = $hosts[$row['hostid']]['status'] ?? HOST_STATUS_MONITORED;
+			$row['rule'] = $rules[$row['itemid']]['name'] ?? '';
+			$row['rule_status'] = $rules[$row['itemid']]['status'] ?? ITEM_STATUS_ACTIVE;
+		}
+		unset($row);
+
+		if ($sort === 'host' || $sort === 'rule') {
+			order_result($rows, $sort, $sortorder);
+		}
+
+		$url = (new CUrl('zabbix.php'))->setArgument('action', $this->getAction());
+
+		foreach (['deviceid', 'portid'] as $name) {
+			if ($filter[$name] !== null) {
+				$url->setArgument($name, $filter[$name]);
+			}
+		}
+
+		$page = $this->getInput('page', 1);
+		CPagerHelper::savePage($this->getAction(), $page);
+		$paging = CPagerHelper::paginate($page, $rows, $sortorder, $url);
+
+		$this->addDetails($rows);
+
+		$names = ['deviceid' => null, 'portid' => null];
+
+		if ($filter['deviceid'] !== null) {
+			$names['deviceid'] = CTopologyPrototype::deviceLabel($filter['deviceid']);
+		}
+
+		if ($filter['portid'] !== null) {
+			$names['portid'] = CTopologyPrototype::portLabel($filter['portid']);
+		}
+
+		$response = new CControllerResponseData([
+			'filter' => $filter,
+			'filter_groups' => $filter['groupids'] ? CArrayHelper::renameObjectsKeys(API::HostGroup()->get([
+				'output' => ['groupid', 'name'], 'groupids' => $filter['groupids']
+			]), ['groupid' => 'id']) : [],
+			'filter_hosts' => $filter['hostids'] ? CArrayHelper::renameObjectsKeys(API::Host()->get([
+				'output' => ['hostid', 'name'], 'hostids' => $filter['hostids']
+			]), ['hostid' => 'id']) : [],
+			'filter_names' => $names,
+			'active_tab' => CProfile::get(self::PROFILE.'filter.active', 1),
+			'rows' => $rows,
+			'sort' => $sort,
+			'sortorder' => $sortorder,
+			'paging' => $paging,
+			'can_update' => $this->getUserType() >= USER_TYPE_ZABBIX_ADMIN && $this->checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS),
+			'csrf_token' => CCsrfTokenHelper::get('topologyobservation'),
+			'user' => ['debug_mode' => $this->getDebugMode()]
+		]);
+		$response->setTitle(_('Topology observations'));
+		$this->setResponse($response);
+	}
+
+	/**
+	 * The kept filter, after the change that the URL asks for. Without a kept filter: the type Neighbor and every result but "applied". An empty list means no restriction.
+	 */
+	private function readFilter(): array {
+		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'sections' => PROFILE_TYPE_INT, 'outcomes' => PROFILE_TYPE_STR];
+		$texts = ['rule', 'neighbor'];
+		$states = ['status', 'disabled'];
+
+		// an old URL of the page of one host is a filter by this host
+		if ($this->hasInput('filter_set') || $this->hasInput('hostid')) {
+			CProfile::update(self::PROFILE.'filter.set', 1, PROFILE_TYPE_INT);
+
+			foreach ($ids as $name => $type) {
+				$values = array_values((array) $this->getInput('filter_'.$name, []));
+
+				if ($name === 'hostids' && $this->hasInput('hostid')) {
+					$values = [$this->getInput('hostid')];
+				}
+
+				$values ? CProfile::updateArray(self::PROFILE.'filter.'.$name, $values, $type) : CProfile::deleteIdx(self::PROFILE.'filter.'.$name);
+			}
+
+			foreach ($texts as $name) {
+				CProfile::update(self::PROFILE.'filter.'.$name, trim($this->getInput('filter_'.$name, '')), PROFILE_TYPE_STR);
+			}
+
+			foreach ($states as $name) {
+				CProfile::update(self::PROFILE.'filter.'.$name, $this->getInput('filter_'.$name, -1), PROFILE_TYPE_INT);
+			}
+
+			CPagerHelper::resetPage();
+		}
+		elseif ($this->hasInput('filter_rst')) {
+			foreach (array_merge(array_keys($ids), $texts, $states, ['set']) as $name) {
+				CProfile::deleteIdx(self::PROFILE.'filter.'.$name);
+			}
+
+			CPagerHelper::resetPage();
+		}
+
+		$filter = [];
+
+		foreach (array_keys($ids) as $name) {
+			$filter[$name] = array_values(CProfile::getArray(self::PROFILE.'filter.'.$name, []));
+		}
+
+		foreach ($texts as $name) {
+			$filter[$name] = (string) CProfile::get(self::PROFILE.'filter.'.$name, '');
+		}
+
+		foreach ($states as $name) {
+			$filter[$name] = (int) CProfile::get(self::PROFILE.'filter.'.$name, -1);
+		}
+
+		if (!CProfile::get(self::PROFILE.'filter.set', 0)) {
+			$filter['sections'] = [ZBX_TOPOLOGY_SECTION_NEIGHBOR];
+			$filter['outcomes'] = array_merge(
+				array_values(array_diff(CTopologyGets::OBSERVATION_OUTCOMES, [CTopologyGets::OBSERVATION_OUTCOMES['applied']])), ['none']
+			);
+		}
+
+		return $filter;
+	}
+
+	private function getRows(array $filter, string $sort, string $sortorder, int $limit): array {
 		$options = [
-			'hostids' => [$this->host['hostid']],
 			'selectResult' => API_OUTPUT_EXTEND,
-			'sortfield' => 'name',
-			'limit' => 5000
+			'sortfield' => $sort === 'last_seen' || $sort === 'section' ? $sort : 'name',
+			'sortorder' => $sort === 'last_seen' || $sort === 'section' ? $sortorder : ZBX_SORT_UP,
+			'limit' => $limit
 		];
 
-		if ($filter['name'] !== '') {
-			$options['search'] = $filter['name'];
+		foreach (['groupids', 'hostids', 'sections', 'outcomes'] as $name) {
+			if ($filter[$name]) {
+				$options[$name] = $filter[$name];
+			}
+		}
+
+		if ($filter['rule'] !== '') {
+			$itemids = array_keys(API::DiscoveryRule()->get([
+				'output' => [], 'search' => ['name' => $filter['rule']], 'preservekeys' => true
+			]));
+
+			if (!$itemids) {
+				return [];
+			}
+
+			$options['itemids'] = $itemids;
+		}
+
+		if ($filter['neighbor'] !== '') {
+			$options['search'] = $filter['neighbor'];
 		}
 
 		if ($filter['status'] >= 0) {
@@ -81,26 +240,57 @@ class CControllerTopologyObservationList extends CController {
 			$options['disabled'] = $filter['disabled'];
 		}
 
-		$rows = API::TopologyObservationRow()->get($options);
+		if ($filter['deviceid'] !== null) {
+			$options['deviceids'] = [$filter['deviceid']];
+		}
 
-		$rules = $rows ? API::DiscoveryRule()->get([
-			'output' => ['itemid', 'name'],
-			'itemids' => array_unique(array_column($rows, 'itemid')),
-			'preservekeys' => true
-		]) : [];
+		if ($filter['portid'] !== null) {
+			$options['portids'] = [$filter['portid']];
+		}
 
-		$response = new CControllerResponseData([
-			'host' => $this->host,
-			'filter' => $filter,
-			'observations' => $rows,
-			'rules' => $rules,
-			'can_update' => CWebUser::getType() >= USER_TYPE_ZABBIX_ADMIN && API::Host()->get([
-				'output' => [], 'hostids' => [$this->host['hostid']], 'editable' => true
-			]) !== [],
-			'csrf_token' => CCsrfTokenHelper::get('topologyobservation'),
-			'user' => ['debug_mode' => $this->getDebugMode()]
-		]);
-		$response->setTitle(_('Topology observations'));
-		$this->setResponse($response);
+		return API::TopologyObservationRow()->get($options);
+	}
+
+	/**
+	 * For the rows of the page: the values of the row, the observation with its reason, and the name of the row that holds a duplicate claim.
+	 */
+	private function addDetails(array &$rows): void {
+		if (!$rows) {
+			return;
+		}
+
+		$rowids = array_column($rows, 'topo_lld_rowid');
+		$values = [];
+		$result = DBselect('SELECT topo_lld_rowid,row_json FROM topo_lld_row WHERE '.dbConditionId('topo_lld_rowid', $rowids));
+
+		while ($row = DBfetch($result)) {
+			$values[$row['topo_lld_rowid']] = json_decode($row['row_json'], true) ?: [];
+		}
+
+		$observations = [];
+
+		foreach (CTopologyPrototype::getObservations(CTopologyPrototype::OBSERVATION_OUTCOMES, null, count($rowids), false, null, null, null, $rowids) as $observation) {
+			$observations[$observation['row_id']] = $observation;
+		}
+
+		$holders = [];
+
+		foreach ($rows as $row) {
+			if (($row['result']['claim_row_id'] ?? '') !== '') {
+				$holders[] = $row['result']['claim_row_id'];
+			}
+		}
+
+		$holder_names = $holders ? array_column(API::TopologyObservationRow()->get([
+			'output' => ['topo_lld_rowid', 'name'], 'topo_lld_rowids' => $holders
+		]), 'name', 'topo_lld_rowid') : [];
+
+		foreach ($rows as &$row) {
+			$row['values'] = $values[$row['topo_lld_rowid']] ?? [];
+			$row['observation'] = $observations[$row['topo_lld_rowid']] ?? null;
+			$holder = $row['result']['claim_row_id'] ?? '';
+			$row['claim_name'] = $holder !== '' ? ($holder_names[$holder] ?? '#'.$holder) : '';
+		}
+		unset($row);
 	}
 }

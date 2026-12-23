@@ -21,8 +21,9 @@ class CControllerTopologyObservationUpdate extends CController {
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
-			'hostid' =>			'required|db hosts.hostid',
-			'rowids' =>			'required|array_db topo_lld_row.topo_lld_rowid'
+			'rowids' =>			'required|array_db topo_lld_row.topo_lld_rowid',
+			'deviceid' =>		'id',
+			'portid' =>			'id'
 		]);
 
 		if (!$ret) {
@@ -43,10 +44,16 @@ class CControllerTopologyObservationUpdate extends CController {
 			static fn(string $id): array => ['topo_lld_rowid' => $id, 'disabled' => $disabled], array_values($this->getInput('rowids'))
 		));
 
-		$response = new CControllerResponseRedirect((new CUrl('zabbix.php'))
-			->setArgument('action', 'topologyobservation.list')
-			->setArgument('hostid', $this->getInput('hostid'))
-		);
+		// the filter of the list is in the profile; the two filters without a field are in the URL
+		$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyobservation.list');
+
+		foreach (['deviceid', 'portid'] as $name) {
+			if ($this->hasInput($name)) {
+				$url->setArgument($name, $this->getInput($name));
+			}
+		}
+
+		$response = new CControllerResponseRedirect($url);
 
 		if ($result) {
 			CMessageHelper::setSuccessTitle($disabled ? _('Topology observations disabled') : _('Topology observations enabled'));
