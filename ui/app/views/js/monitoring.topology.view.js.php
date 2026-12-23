@@ -4238,7 +4238,7 @@ const view = new class {
 			const dragged = new Map(nodes.filter(node => node.fx !== undefined && node.fx !== null).map(node => [node, [node.fx, node.fy]]));
 			const unfolded = (this.leaf_groups ?? []).filter(group => this.unfolded.has(String(group.parent)))
 				.map(group => ({parent: String(group.parent), members: G.groupOrder(group.devices, this.links).map(row => row.id)}));
-			const placed = G.placeTree(nodes, simulation_links, focus_id, (!relayout && this.tree_anchor) || {x: 0, y: 0}, unfolded, view_width - 2 * padding);
+			const placed = G.placeTree(nodes, simulation_links, focus_id, (!relayout && this.tree_anchor) || {x: 0, y: 0}, unfolded);
 			const focus = node_by_id.get(focus_id);
 			tree_frames = placed.frames;
 			if (relayout || !this.tree_anchor) {
@@ -4357,10 +4357,7 @@ const view = new class {
 		simulation_links.forEach((link, i) => {
 			link.parallel = parallel[i];
 			// a line of the tree inside a row that would pass through a node is a curve
-			const back = tree_bends.get(`${link.target.id}|${link.source.id}`) ?? 0;
-				// the bend of the other direction: the curve on the other side, the knee at the other end of the line
-				link.bend = tree_bends.get(`${link.source.id}|${link.target.id}`)
-					?? (typeof back === 'object' ? {...back, end: back.end === 'target' ? 'source' : 'target'} : -back);
+			link.bend = tree_bends.get(`${link.source.id}|${link.target.id}`) ?? -(tree_bends.get(`${link.target.id}|${link.source.id}`) ?? 0);
 		});
 		// the frame of an unfolded group in the tree: a thin outline, under the lines
 		scene.append('g').selectAll('rect').data(tree_frames).join('rect').attr('class', 'topology-group-frame')

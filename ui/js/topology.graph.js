@@ -244,26 +244,17 @@
 	}
 
 	// ---- the tree: the layout with a focus host (§12.10 item 23) ----
-	// the room between the label of an upper node and the middle of a lower node of a row on two heights: its line passes there
-	const LINE_ROOM = 10;
 	const TREE_ROW_GAP = 70;
-	// a row on two heights: the lines that bend into it need to be steep
-	const TREE_ROW_GAP_WIDE = 160;
 	const TREE_ROW_GAP_MAX = 200;
 	const TREE_COLUMNS = 5;
 	const FRAME_PAD = 8;
 
-	/** The least x of each item of a row from the first one, when all stand on one height. */
-	function rowOffsets(items) {
+	/** The x of the items of one row, in their order: each as near to its wish as the gaps allow (least squares, x nondecreasing: the adjacent blocks in the wrong order are pooled). */
+	function spreadRow(items, wishes) {
 		const offsets = [0];
 		for (let i = 1; i < items.length; i++) {
 			offsets.push(offsets[i - 1] + (items[i - 1].box.w + items[i].box.w) / 2 + BOX_GAP);
 		}
-		return offsets;
-	}
-
-	/** The x of the items of one row, in their order: each as near to its wish as the gaps allow (least squares, x nondecreasing: the adjacent blocks in the wrong order are pooled). */
-	function spreadRow(items, wishes, offsets = rowOffsets(items)) {
 		const blocks = [];
 		items.forEach((item, i) => {
 			blocks.push({sum: wishes[i] - offsets[i], count: 1});
@@ -302,115 +293,13 @@
 		return rows.sort((a, b) => (a.local === null) - (b.local === null) || natural(a.local ?? '', b.local ?? '') || natural(a.id, b.id));
 	}
 
-	/** The nodes that may stand lower go between their siblings (the run of nodes with the same nodes above), so that their lines run nearly straight down between two labels. */
-	function interleave(row, may, above) {
-		const parents = item => above.get(item).map(parent => parent.id).join(' ');
-		for (let start = 0, end = 0; start < row.length; start = end) {
-			while (end < row.length && parents(row[end]) === parents(row[start])) {
-				end++;
-			}
-			const run = row.slice(start, end);
-			const small = run.filter(may);
-			const other = run.filter(item => !may(item));
-			const gaps = Math.max(other.length - 1, 1);
-			const mixed = [];
-			other.forEach((item, i) => {
-				mixed.push(item);
-				mixed.push(...small.filter((leaf, k) => k % gaps === i && (i < other.length - 1 || other.length === 1)));
-			});
-			row.splice(start, run.length, ...(other.length ? mixed : small));
-		}
-	}
-
-	/**
-	 * A row of the tree that is wider than `max_width` (§12.10 item 23): the small nodes that have no node below them (`may`) stand alternately on a second height, `drop` px lower, so that
-	 * their labels need half the width: a lower node stands between two labels of the upper height, and the lines to it pass between them. `above` are the parents of each item, `obstacles`
-	 * the nodes that the lines to the lower nodes must not cross (the row of the parents). Sets x of the items and `low` of the lower ones; returns the drop (0: the row stays on one height).
-	 */
-	function staggerRow(row, may, above, obstacles, y, max_width) {
-		const width = () => row[row.length - 1].x + row[row.length - 1].box.w / 2 - row[0].x + row[0].box.w / 2;
-		row.forEach(item => {
-			item.low = false;
-			item.y = y;
-		});
-		if (width() <= max_width) {
-			return 0;
-		}
-		interleave(row, may, above);
-		const mean = list => list.reduce((sum, item) => sum + item.x, 0) / list.length;
-		const wishes = row.map(item => (above.get(item).length ? mean(above.get(item)) : item.x));
-		const top = Math.min(...row.map(item => item.box.top));
-		// the lower height is under every label of the upper one
-		const drop = Math.max(...row.map(item => item.box.bottom)) + BOX_GAP - top;
-		// the width of the row when every node is as near to the next one as it may
-		let least = () => 0;
-		const place = () => {
-			const offsets = [0];
-			for (let i = 1; i < row.length; i++) {
-				const a = row[i - 1];
-				const b = row[i];
-				// between a lower and an upper node only the upper one and the line to the lower one need room
-				let offset = offsets[i - 1] + (a.low === b.low ? (a.box.w + b.box.w) / 2 + BOX_GAP : (a.low ? b.box.w : a.box.w) / 2 + BOX_GAP);
-				// the node before on the same height
-				for (let k = i - 2; k >= 0; k--) {
-					if (row[k].low === b.low) {
-						offset = Math.max(offset, offsets[k] + (row[k].box.w + b.box.w) / 2 + BOX_GAP);
-						break;
-					}
-				}
-				offsets.push(offset);
-			}
-			least = () => offsets[offsets.length - 1] + (row[0].box.w + row[row.length - 1].box.w) / 2;
-			spreadRow(row, wishes, offsets);
-			// still too wide: the nodes come nearer to each other, only as much as needed (the wishes drawn to their middle)
-			if (width() > max_width) {
-				const middle = mean(wishes.map(x => ({x})));
-				const drawn = part => spreadRow(row, wishes.map(x => middle + (x - middle) * part), offsets);
-				let [fits, not] = [0, 1];
-				for (let i = 0; i < 12; i++) {
-					const part = (fits + not) / 2;
-					drawn(part);
-					[fits, not] = width() > max_width ? [fits, part] : [part, not];
-				}
-				drawn(fits);
-			}
-			row.forEach(item => {
-				item.y = y + (item.low ? drop : 0);
-			});
-		};
-		// the line to a lower node bends above the labels of the row and goes straight down between two of them (knee); its first part must pass the nodes of the row above
-		const knee = item => ({x: item.x, y: y + top - BOX_GAP});
-		const clear = () => row.filter(item => item.low).every(item => above.get(item).every(parent => obstacles.every(other => other === parent
-			|| !segmentHitsBox(parent, knee(item), other.x - other.box.w / 2, other.x + other.box.w / 2, other.y + other.box.top, other.y + other.box.bottom))));
-		place();
-		// one after the other, from the widest
-		[...row].filter(may).sort((a, b) => b.box.w - a.box.w || row.indexOf(a) - row.indexOf(b)).forEach(item => {
-			const i = row.indexOf(item);
-			if (least() <= max_width || row[i - 1]?.low || row[i + 1]?.low) {
-				return;
-			}
-			const before = least();
-			item.low = true;
-			place();
-			if (!(least() < before && clear())) {
-				item.low = false;
-				place();
-			}
-		});
-		row.forEach(item => {
-			item.rise = item.low ? item.y - knee(item).y : 0;
-		});
-		return row.some(item => item.low) ? drop : 0;
-	}
-
 	/**
 	 * The tree with a focus host: row 0 the focus host, row n the nodes at distance n, a node under its parent (with several parents: their mean place), the nodes without a path in the last row;
 	 * the order in a row by the barycentre of the neighbors on the rows next to it. The members of an unfolded group (`groups`: [{parent, members}], the members in the order in which they stand: `groupOrder`) stand in rows of at most 5 and straight columns in one frame, under
 	 * the parent. Sets x, y of the nodes (the focus host at `top`). Returns {frames: [{parent, x, y, width, height}], bends: the bend of each link of `links` (0: a straight line; else the line
-	 * joins two nodes of one row and would pass through a node between them: the offset of its middle for `curve`; a line to a node on the lower height of its row: the knee for `curve`), rows}.
-	 * A row wider than `max_width`: its small nodes with nothing below stand alternately on two heights (`staggerRow`).
+	 * joins two nodes of one row and would pass through a node between them: the offset of its middle for `curve`), rows}.
 	 */
-	function placeTree(nodes, links, focus_id, top, groups = [], max_width = Infinity) {
+	function placeTree(nodes, links, focus_id, top, groups = []) {
 		const by_id = new Map(nodes.map(node => [node.id, node]));
 		const dist = distances(nodes.map(node => node.id), links, focus_id);
 		const lost = Math.max(0, ...dist.values()) + 1;
@@ -484,44 +373,21 @@
 		}
 		filled.slice(1).forEach(row => arrange(row, above));
 
+		const shift_x = top.x - (by_id.get(focus_id)?.x ?? 0);
 		let y = top.y;
 		let previous = null;
-		// a node may stand on the lower height: small, nothing below it, no line in its row
-		const same_row = new Set(links.filter(link => by_id.has(link.source) && by_id.has(link.target) && row_of(item_of(link.source)) === row_of(item_of(link.target)))
-			.flatMap(link => [item_of(link.source), item_of(link.target)]));
-		const may = item => !item.block && item.size === 'small' && above.get(item).length === 1 && !below.get(item).length && !same_row.has(item);
-		let drop = 0;
-		let staggered = 0;
 		filled.forEach(row => {
 			if (previous !== null) {
 				// a flat line to a far node runs along its row: the rows stand farther apart when the lines are long
 				const reach = Math.max(0, ...row.flatMap(item => above.get(item).map(parent => Math.abs(parent.x - item.x))));
-				y += Math.max(...previous.map(item => item.box.bottom + (item.low ? drop : 0))) + Math.min(TREE_ROW_GAP_MAX, Math.max(row.reduce((sum, item) => sum + item.box.w + BOX_GAP, 0) > max_width ? TREE_ROW_GAP_WIDE : TREE_ROW_GAP, reach * 0.15))
+				y += Math.max(...previous.map(item => item.box.bottom)) + Math.min(TREE_ROW_GAP_MAX, Math.max(TREE_ROW_GAP, reach * 0.15))
 					- Math.min(...row.map(item => item.box.top));
 			}
-			drop = staggerRow(row, may, above, previous ?? [], y, max_width);
-			if (drop) {
-				staggered = filled.indexOf(row);
-			}
-			previous = row;
-		});
-
-		// a row on two heights may reach out on one side of the rows above it: they move over it together, only as far as needed (their lines between each other stay)
-		const above_rows = filled.slice(0, staggered).flat();
-		if (above_rows.length) {
-			const left = list => Math.min(...list.map(item => item.x - item.box.w / 2));
-			const right = list => Math.max(...list.map(item => item.x + item.box.w / 2));
-			const rest = filled.slice(staggered).flat();
-			const [least_move, most_move] = [left(rest) - left(above_rows), right(rest) - right(above_rows)].sort((a, b) => a - b);
-			const move = Math.min(most_move, Math.max(least_move, 0));
-			above_rows.forEach(item => {
-				item.x += move;
+			row.forEach(item => {
+				item.x += shift_x;
+				item.y = y;
 			});
-		}
-
-		const focus_shift = top.x - (by_id.get(focus_id)?.x ?? 0);
-		items.forEach(item => {
-			item.x += focus_shift;
+			previous = row;
 		});
 
 		const frames = [];
@@ -538,12 +404,8 @@
 		const bends = links.map(link => {
 			const a = by_id.get(link.source);
 			const b = by_id.get(link.target);
-			if (!a || !b || a === b) {
+			if (!a || !b || a === b || a.y !== b.y) {
 				return 0;
-			}
-			if (a.y !== b.y) {
-				const end = b.rise && b.y > a.y ? 'target' : (a.rise && a.y > b.y ? 'source' : null);
-				return end === null ? 0 : {end, rise: end === 'target' ? b.rise : a.rise};
 			}
 			let need = 0;
 			nodes.forEach(node => {
@@ -787,10 +649,6 @@
 		const right = node.x + node.box.w / 2 + margin;
 		const top = node.y + node.box.top - margin;
 		const bottom = node.y + node.box.bottom + margin;
-		if (line.bend && typeof line.bend === 'object') {
-			const {knee} = kneeLine(line.a, line.b, line.bend);
-			return segmentHitsBox(line.a, knee, left, right, top, bottom) || segmentHitsBox(knee, line.b, left, right, top, bottom);
-		}
 		if (line.count === 1) {
 			// a straight line: the box of the line is away from the box of the node (most pairs), or the one segment decides
 			const a = line.a;
@@ -1209,31 +1067,10 @@
 	}
 
 	/**
-	 * A line with one knee (the tree, a node on the lower height of its row): `bend` = {end: 'source' or 'target', rise}: the knee stands `rise` above that end, the last part is straight down. The same
-	 * result as `curve`.
-	 */
-	function kneeLine(s, t, bend) {
-		const low = bend.end === 'source' ? s : t;
-		const knee = {x: low.x, y: low.y - bend.rise};
-		const first = Math.hypot(knee.x - s.x, knee.y - s.y);
-		const total = first + Math.hypot(t.x - knee.x, t.y - knee.y) || 1;
-		const at = u => {
-			const gone = u * total;
-			const [a, b, part] = gone < first ? [s, knee, gone / first] : [knee, t, (gone - first) / (total - first || 1)];
-			return {x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part};
-		};
-
-		return {d: `M${s.x},${s.y}L${knee.x},${knee.y}L${t.x},${t.y}`, mid: at(0.5), at, knee};
-	}
-
-	/**
 	 * A set of parallel links between the same two nodes (§12.3 "Parallel links"): separate curved lines at a fixed distance from each other. For link i of count: the path from s to t
 	 * (quadratic curve) and the middle point of the line (for a badge). A single link is a straight line.
 	 */
 	function curve(s, t, index, count, spacing = 16, bend = 0) {
-		if (bend && typeof bend === 'object') {
-			return kneeLine(s, t, bend);
-		}
 		const dx = t.x - s.x;
 		const dy = t.y - s.y;
 		const length = Math.hypot(dx, dy) || 1;

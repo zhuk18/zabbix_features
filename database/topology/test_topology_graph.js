@@ -576,23 +576,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	const circle = run(ring, ring_pairs);
 	ok(overlap_free(circle.nodes) && circle.result.rows === 5 && circle.result.bends.every(bend => bend === 0), 'tree: a ring of 8 switches is 5 rows, without overlap', circle.result.rows);
 
-	// a row wider than the area: its end devices stand on two heights
-	const leaves = Array.from({length: 10}, (_, i) => 'e' + i);
-	const wide_links = [['f', 'a'], ...leaves.map(id => ['a', id])].map(link);
-	const wide_nodes = [node('f'), node('a'), ...leaves.map(id => G.layoutNode({id, label: 'ZBX-5CD' + id + 'AAAA'}, 'small'))];
-	const span = list => Math.max(...list.map(n => n.x + n.box.w / 2)) - Math.min(...list.map(n => n.x - n.box.w / 2));
-	const leaf_nodes = wide_nodes.slice(2);
-	G.placeTree(wide_nodes, wide_links, 'f', {x: 0, y: 0});
-	const flat = span(leaf_nodes);
-	ok(new Set(leaf_nodes.map(n => n.y)).size === 1, 'tree: without a width of the area a row has one height');
-	const wide_result = G.placeTree(wide_nodes, wide_links, 'f', {x: 0, y: 0}, [], 600);
-	const parent = wide_nodes[1];
-	const wide_lines = wide_links.map(l => ({a: wide_nodes.find(n => n.id === l.source), b: wide_nodes.find(n => n.id === l.target), index: 0, count: 1}));
-	ok(new Set(leaf_nodes.map(n => n.y)).size === 2 && span(leaf_nodes) < flat * 0.75, 'tree: a row wider than the area has two heights and is narrower', [flat, span(leaf_nodes)]);
-	ok(G.overlappingPairs(wide_nodes).length === 0, 'tree: two heights, no box overlaps another');
-	wide_lines.forEach((line, i) => { line.bend = wide_result.bends[i]; });
-	ok(G.linesThrough(wide_nodes, wide_lines, 0).length === 0 && parent.y < leaf_nodes[0].y, 'tree: no line passes through a node or a label', G.linesThrough(wide_nodes, wide_lines, 0).length);
-
 	const members = Array.from({length: 13}, (_, i) => 'm' + String(i).padStart(2, '0'));
 	const grouped = run(['f', 'a', 'b', ...members], [['f', 'a'], ['f', 'b'], ...members.map(id => ['a', id])], [{parent: 'a', members}]);
 	const frame = grouped.result.frames[0];
