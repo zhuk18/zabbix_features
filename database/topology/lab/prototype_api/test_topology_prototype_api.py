@@ -354,6 +354,23 @@ class TestExportImport(Base):
         self.assertEqual(got, [('topology.discovery', [('1', '0'), ('2', '0'), ('5', '0')])])
         self.api.call('template.delete', [t])
 
+    def test_delete_missing(self):
+        # task 242 part 6 (LLD spec §2.5): "Delete missing" removes the prototype of a rule that the file has without one; without it the prototype stays
+        t = self.template('delmissing')
+        r = self.rule(t, 'd.rule')
+        self.create(r, section(DEVICE))
+        src = self.api.call('configuration.export', {'format': 'yaml', 'options': {'templates': [t]}})
+        lines = src.split('\n')
+        start = next(i for i, line in enumerate(lines) if line.strip() == 'topology_prototypes:')
+        indent = len(lines[start]) - len(lines[start].lstrip())
+        end = next((i for i in range(start + 1, len(lines)) if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= indent), len(lines))
+        without = '\n'.join(lines[:start] + lines[end:])
+        self.assertNotIn('topology_prototypes', without)
+        self.import_(without)
+        self.assertEqual(len(self.protos(hostids=[t])), 1)
+        self.api.call('configuration.import', {'format': 'yaml', 'source': without, 'rules': dict(self.RULES, discoveryRules={'createMissing': True, 'updateExisting': True, 'deleteMissing': True})})
+        self.assertEqual(self.protos(hostids=[t]), [])
+
     def test_no_topology_type_on_rules(self):
         # task 214: the discovery rule has no Topology type; the API refuses the field and does not return it
         h = self.host('notype')

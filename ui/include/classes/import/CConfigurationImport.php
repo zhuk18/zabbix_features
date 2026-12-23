@@ -1246,7 +1246,8 @@ class CConfigurationImport {
 
 	/**
 	 * Topology prototypes of the imported discovery rules and rule prototypes (task 210): a rule with a topology prototype in the file gets it (created or
-	 * updated). The prototype of a rule that is not in the file is kept: a rule has at most one and it has no identity apart from the rule.
+	 * updated). A rule that the file has without one loses its own prototype when rules are updated with "Delete missing" (task 242 part 6, LLD spec
+	 * §2.5); without it, and for a rule that is not in the file, the prototype is kept: a rule has at most one and it has no identity apart from the rule.
 	 */
 	private function processTopologyPrototypes(): void {
 		$to_create = [];
@@ -1269,7 +1270,39 @@ class CConfigurationImport {
 			}
 		}
 
+		$without = [];
+
+		if ($this->options['discoveryRules']['updateExisting'] && $this->options['discoveryRules']['deleteMissing']) {
+			foreach ($this->rules_without_topology_prototype as $host => $keys) {
+				$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
+
+				foreach (array_keys($keys) as $key) {
+					$itemid = $this->referencer->findItemidByKey($hostid, (string) $key);
+
+					if ($itemid !== null) {
+						$without[] = $itemid;
+					}
+				}
+			}
+		}
+
 		$this->topology_prototypes = [];
+		$this->rules_without_topology_prototype = [];
+
+		if ($without) {
+			// an inherited prototype follows its template and goes with it
+			$db_without = API::TopologyPrototype()->get([
+				'output' => ['topology_prototypeid', 'templateid'],
+				'discoveryids' => $without
+			]);
+			$to_delete = array_column(array_filter($db_without,
+				static fn(array $db): bool => bccomp((string) $db['templateid'], '0') == 0
+			), 'topology_prototypeid');
+
+			if ($to_delete) {
+				API::TopologyPrototype()->delete($to_delete);
+			}
+		}
 
 		if (!$rules) {
 			return;
@@ -1834,6 +1867,7 @@ class CConfigurationImport {
 	 * Topology prototypes of the imported rules by host and rule key: the rule is passed to the API without them.
 	 */
 	private array $topology_prototypes = [];
+	private array $rules_without_topology_prototype = [];
 
 	private function prepareDiscoveryRuleForApi(string $host, array &$discovery_rule): void {
 		if (!empty($discovery_rule['topology_prototypes'])) {
@@ -1849,6 +1883,10 @@ class CConfigurationImport {
 					'source_macro' => '', 'name_template' => '', 'key_template' => '', 'fields' => []
 				]]
 			];
+		}
+
+		else {
+			$this->rules_without_topology_prototype[$host][$discovery_rule['key_']] = true;
 		}
 
 		unset($discovery_rule['topology_type']);
