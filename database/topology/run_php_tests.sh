@@ -362,6 +362,13 @@ else
 	skip lab/settings_check.py "ZBX_TOKEN is not set"
 fi
 
+# task 242 part 4 (D164): the C run writes the audit record "Topology run" of the runs that D164 names (about 2 min; runs of R1 with a deleted Device and a database trigger of the check, R1 is put back)
+if [ -n "${ZBX_TOKEN:-}" ]; then
+	exec_test "lab/run_audit_check.py (the audit record of a run: a user's run, a change, a failed reporter; none without a change or with the audit log off)" /tmp/topo_t_run_audit.log "$labpy" "$here/lab/run_audit_check.py"
+else
+	skip lab/run_audit_check.py "ZBX_TOKEN is not set"
+fi
+
 # ---- 5a. the expected results of the C run (task 215, D109): the stored topology of R1 now (the end of `labsim run R1 --reset`, step 4) against lab/expected/R1/step4.json; a difference is printed by natural key.
 # The other scenarios stand up their own stands and leave R1 down: EXPECTED_STANDS=1 adds R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2); restore R1 after it (`labsim run R1 --reset`). The
 # vendor corpus is `lab/expected_check.py corpus --run` (about 50 minutes; replaces the C1 baseline compare of C1-core / full C1 for the topology of every walk).

@@ -635,6 +635,130 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 	return SUCCEED;
 }
 
+/* a setting of Administration -> General -> Topology; NULL when the row is not there */
+static char	*topology_manager_read_setting(zbx_dbconn_t *db, const char *column, const char *name)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	char		*value = NULL;
+
+	if (NULL == (result = zbx_dbconn_select(db, "select %s from settings where name='%s'", column, name)))
+		return NULL;
+
+	if (NULL != (row = zbx_db_fetch(result)) && NULL != row[0])
+		value = zbx_strdup(NULL, row[0]);
+
+	zbx_db_free_result(result);
+
+	return value;
+}
+
+static void	topology_manager_audit_field(zbx_jv_t *details, const char *name, const char *value)
+{
+	char	key[64];
+	zbx_jv_t	*field;
+
+	zbx_snprintf(key, sizeof(key), "topologyrun.%s", name);
+	field = zbx_jv_set(details, key, zbx_jv_arr());
+	(void)zbx_jv_push(field, zbx_jv_str("add"));
+	(void)zbx_jv_push(field, zbx_jv_str(value));
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: audit record "Topology run" of a run that has ended (D164, API     *
+ *          §9, FR-C V-20): a user requested it, or it failed or ended with   *
+ *          warnings, or it created a Device, or a link was created,          *
+ *          replaced or became active again                                   *
+ *                                                                            *
+ * Comments: nothing is written when the audit log is off; a failure to write  *
+ *           does not fail the run                                            *
+ *                                                                            *
+ ******************************************************************************/
+static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const zbx_jv_t *summary)
+{
+	static const char *const	counts[] = {"devices_created", "links_created", "links_superseded",
+			"links_revived"};
+	const char	*result_name;
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_jv_t	*details;
+	char		auditid[CUID_LEN], recordsetid[CUID_LEN], number[MAX_ID_LEN + 1], *value, *text, *text_esc,
+			*name_esc;
+	int		changed = 0;
+
+	if (NULL != (value = topology_manager_read_setting(db, "value_int", "auditlog_enabled")))
+	{
+		int	enabled = atoi(value);
+
+		zbx_free(value);
+
+		if (0 == enabled)
+			return;
+	}
+
+	if (NULL == (result = zbx_dbconn_select(db, "select run_id,started_at,finished_at,started_by,started_reason"
+			" from topo_run where id=1")))
+	{
+		return;
+	}
+
+	if (NULL == (row = zbx_db_fetch(result)))
+		goto out;
+
+	if (0 == strcmp(status, "error"))
+		result_name = "failed";
+	else
+		result_name = 0 < zbx_jv_len(zbx_jv_get(summary, "attention")) ? "done with warnings" : "done";
+
+	for (size_t i = 0; i < ARRSIZE(counts); i++)
+		changed |= 0 != zbx_jv_get_int(summary, counts[i], 0);
+
+	if (0 != strcmp(row[4], "user") && 0 == strcmp(result_name, "done") && 0 == changed)
+		goto out;
+
+	details = zbx_jv_obj();
+	topology_manager_audit_field(details, "id", "1");
+	topology_manager_audit_field(details, "name", row[0]);
+	topology_manager_audit_field(details, "status", result_name);
+	topology_manager_audit_field(details, "requested_by", '\0' != *row[3] ? row[3] : "Zabbix server");
+	topology_manager_audit_field(details, "requested_reason", row[4]);
+	topology_manager_audit_field(details, "started_at", row[1]);
+	topology_manager_audit_field(details, "finished_at", row[2]);
+
+	for (size_t i = 0; i < ARRSIZE(counts); i++)
+	{
+		zbx_snprintf(number, sizeof(number), ZBX_FS_I64, zbx_jv_get_int(summary, counts[i], 0));
+		topology_manager_audit_field(details, counts[i], number);
+	}
+
+	zbx_snprintf(number, sizeof(number), ZBX_FS_I64,
+			zbx_jv_get_int(zbx_jv_get(summary, "duplicate_candidates"), "new", 0));
+	topology_manager_audit_field(details, "duplicate_candidates_new", number);
+
+	zbx_new_cuid(auditid);
+	zbx_new_cuid(recordsetid);
+	text = zbx_jv_dump(details);
+	text_esc = zbx_dbconn_dyn_escape_string(db, text);
+	name_esc = zbx_dbconn_dyn_escape_string(db, row[0]);
+
+	/* resource 62 "Topology run", action 0 "add", no user: the author is the system */
+	if (ZBX_DB_OK > zbx_dbconn_execute(db, "insert into auditlog (auditid,userid,username,clock,action,ip,"
+			"resourceid,resourcename,resourcetype,recordsetid,details)"
+			" values ('%s',null,'Zabbix server',%d,0,'',1,'%s',62,'%s','%s')",
+			auditid, (int)time(NULL), name_esc, recordsetid, text_esc))
+	{
+		zabbix_log(LOG_LEVEL_WARNING, "topology manager could not write the audit record of the run");
+	}
+
+	zbx_free(name_esc);
+	zbx_free(text_esc);
+	zbx_free(text);
+	zbx_jv_free(details);
+out:
+	zbx_db_free_result(result);
+}
+
 static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const char *reason, const char *status,
 		const char *error, const zbx_jv_t *summary_jv)
 {
@@ -664,6 +788,8 @@ static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const ch
 		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock while finishing");
 		return FAIL;
 	}
+
+	topology_manager_audit(db, status, summary_jv);
 
 	return SUCCEED;
 }
@@ -929,24 +1055,6 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 	(void)topology_manager_debug_crash("between_reporter_steps");
 
 	return SUCCEED;
-}
-
-/* a setting of Administration -> General -> Topology; NULL when the row is not there */
-static char	*topology_manager_read_setting(zbx_dbconn_t *db, const char *column, const char *name)
-{
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-	char		*value = NULL;
-
-	if (NULL == (result = zbx_dbconn_select(db, "select %s from settings where name='%s'", column, name)))
-		return NULL;
-
-	if (NULL != (row = zbx_db_fetch(result)) && NULL != row[0])
-		value = zbx_strdup(NULL, row[0]);
-
-	zbx_db_free_result(result);
-
-	return value;
 }
 
 /* the settings are read once, at the start of every run, so a change takes effect with the next run */
