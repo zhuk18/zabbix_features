@@ -96,7 +96,9 @@ if ($data['runs_stopped'] && !$data['can_run_stopped']) {
 }
 
 $html_page->addItem(new CTag('style', true, '
-	#topology-run-line {display: inline-flex; align-items: center; gap: 6px}
+	#topology-run-line {display: inline-flex; align-items: center; gap: 6px; height: 24px; vertical-align: top; white-space: nowrap}
+	/* the theme makes a link-action of a page header a block of 25 px (header a.link-action); the time is a part of the line of text */
+	#topology-run-line a.link-action {display: inline; height: auto}
 	#topology-run-line .topology-run-dot {display: none; width: 8px; height: 8px; border-radius: 50%; flex: none; background: #768d99}
 	#topology-run-line[data-state] .topology-run-dot {display: inline-block}
 	#topology-run-line[data-state=""] .topology-run-dot {display: none}
