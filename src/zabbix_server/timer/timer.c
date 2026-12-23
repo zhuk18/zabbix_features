@@ -746,8 +746,8 @@ static int	timer_topology_rules_enabled(void)
 	zbx_db_result_t	result;
 	int		ret = FAIL;
 
-	result = zbx_db_select("select 1 from topology_prototype tp join items i on i.itemid=tp.itemid"
-			" join hosts h on h.hostid=i.hostid where tp.discover=0 and i.status=%d and h.status=%d"
+	result = zbx_db_select("select 1 from items i join hosts h on h.hostid=i.hostid"
+			" where i.topology=1 and i.status=%d and h.status=%d"
 			" and i.flags=%d", ITEM_STATUS_ACTIVE, HOST_STATUS_MONITORED, ZBX_FLAG_DISCOVERY_RULE);
 
 	if (NULL != zbx_db_fetch(result))

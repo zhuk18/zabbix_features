@@ -235,7 +235,7 @@ int	zbx_db_trigger_supplement_eval_resolv(zbx_token_type_t token_type, char **va
 
 int	zbx_db_item_value_type_changed_category(unsigned char value_type_new, unsigned char value_type_old);
 void	zbx_db_update_item_map_links(const zbx_vector_uint64_t *itemids);
-void	zbx_db_copy_topology_prototype(zbx_uint64_t src_itemid, zbx_uint64_t dst_itemid, int inherit);
+void	zbx_db_copy_topology(zbx_uint64_t src_itemid, zbx_uint64_t dst_itemid);
 int	zbx_db_get_expression_macro_result(const zbx_db_event *event, char *data, zbx_strloc_t *loc,
 		zbx_timespec_t *ts, char **replace_to, char **error);
 

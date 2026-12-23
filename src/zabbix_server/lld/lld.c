@@ -1132,8 +1132,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
 	zbx_vector_lld_macro_t		exported_macros;
-	int				has_proto = 0;
-	zbx_lld_topo_proto_t		topo_proto;
+	int				topology = 0;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
 
@@ -1149,7 +1148,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 
 	result = zbx_db_select(
 			"select hostid,key_,evaltype,formula,lifetime_type,lifetime,enabled_lifetime_type,"
-				"enabled_lifetime"
+				"enabled_lifetime,topology"
 			" from items"
 			" where itemid=" ZBX_FS_UI64,
 			item->itemid);
@@ -1162,6 +1161,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		filter.expression = zbx_strdup(NULL, row[3]);
 		lld_lifetime_init(&lifetime, discovery_key, hostid, atoi(row[4]), row[5], um_handle);
 		lld_lifetime_init(&enabled_lifetime, discovery_key, hostid, atoi(row[6]), row[7], um_handle);
+		topology = atoi(row[8]);
 	}
 	zbx_db_free_result(result);
 
@@ -1170,10 +1170,6 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		zabbix_log(LOG_LEVEL_WARNING, "invalid discovery rule ID [" ZBX_FS_UI64 "]", item->itemid);
 		goto out;
 	}
-
-	/* task 214: the topology of a rule is its topology prototype */
-	if (SUCCEED == lld_topology_proto_load(item->itemid, &topo_proto))
-		has_proto = 1;
 
 	if (SUCCEED != lld_filter_load(&filter, item, error))
 	{
@@ -1199,7 +1195,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	now = time(NULL);
 
 	/* rows are stored only after successful processing; problems are reported, the rule stays supported */
-	if (0 != has_proto && 0 == topo_proto.discover)
+	if (1 == topology)
 	{
 		char			*topology_info = NULL;
 		zbx_lld_topo_result_t	topo_result;
@@ -1211,7 +1207,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
 		lld_topology_snapshot_update(item->itemid, hostid, &lld_rows, &topo_result,
-				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &topo_proto, &lifetime);
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &lifetime);
 
 		if (NULL != topology_info)
 		{
@@ -1253,9 +1249,6 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	if (NULL != info)
 		*error = zbx_strdcat(*error, info);
 out:
-	if (0 != has_proto)
-		lld_topology_proto_clear(&topo_proto);
-
 	zbx_config_clean(&cfg);
 	zbx_free(info);
 	zbx_free(discovery_key);

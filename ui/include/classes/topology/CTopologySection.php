@@ -55,7 +55,7 @@ class CTopologySection {
 				['{#REM_CHASSIS}', '{#REM_MGMT_IP}', '{#REM_MAN_ADDRS}', '{#REM_SYSNAME}']
 			],
 			'optional' => ['{#LOC_PORT_ID}', '{#LOC_PORT_ID_TYPE}', '{#LOC_PORT_DESC}', '{#REM_CHASSIS_TYPE}',
-				'{#REM_PORT}', '{#REM_PORT_TYPE}', '{#REM_PORT_DESC}', '{#REM_SYS_CAP}', '{#LOC_CHASSIS}',
+				'{#REM_PORT}', '{#REM_PORT_TYPE}', '{#REM_PORT_DESC}', '{#REM_SYS_CAP}', '{#REM_SYS_DESC}', '{#LOC_CHASSIS}',
 				'{#LOC_CHASSIS_TYPE}', '{#SOURCE}'
 			],
 			'numeric' => ['{#IFINDEX}', '{#LOC_PORT_NUM}']
@@ -81,6 +81,29 @@ class CTopologySection {
 			'optional' => ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}'],
 			'numeric' => []
 		]
+	];
+
+	/**
+	 * The macro that names the type of a row (model §5.1).
+	 */
+	public const TYPE_MACRO = '{#TOPOLOGY.TYPE}';
+
+	/**
+	 * Without {#TOPOLOGY.TYPE} the type of a row is found by the first of these macros that the row has (model §5.1, rules 2 to 4). The order matters. Kept in sync with the table of
+	 * lld_topology_row_type() of lld_topology.c (test_contract_tables.php).
+	 */
+	private const TYPE_SIGNS = [
+		'{#REM_CHASSIS}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#REM_MGMT_IP}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#REM_MAN_ADDRS}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#REM_SYSNAME}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#REM_PORT}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#LOC_PORT_NUM}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#LOC_PORT_ID}' => ZBX_TOPOLOGY_SECTION_NEIGHBOR,
+		'{#IFINDEX}' => ZBX_TOPOLOGY_SECTION_PORT,
+		'{#LOC_CHASSIS}' => ZBX_TOPOLOGY_SECTION_DEVICE,
+		'{#LOC_CDP_DEVICE_ID}' => ZBX_TOPOLOGY_SECTION_DEVICE,
+		'{#LOC_SYSNAME}' => ZBX_TOPOLOGY_SECTION_DEVICE
 	];
 
 	/**
@@ -213,7 +236,7 @@ class CTopologySection {
 		return in_array($source, ['lldp', 'cdp', 'mndp', 'fdb', 'lag'], true) ? strtoupper($source) : $source;
 	}
 
-	/** The values of {#SECTION} of a row (model §5.1), by section. */
+	/** The values of {#TOPOLOGY.TYPE} of a row (model §5.1), by section. */
 	private const SECTION_NAMES = [ZBX_TOPOLOGY_SECTION_PORT => 'port', ZBX_TOPOLOGY_SECTION_NEIGHBOR => 'neighbor', ZBX_TOPOLOGY_SECTION_DEVICE => 'device'];
 
 	/**
@@ -285,6 +308,38 @@ class CTopologySection {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * The type of a row (model §5.1), as lld_topology_row_type() of the server finds it.
+	 *
+	 * @param array $row          A decoded LLD row.
+	 * @param array $path_macros  Macros defined on the rule's LLD macros tab; not evaluated.
+	 *
+	 * @return int|null  A type; 0: neither a device, a port nor a neighbor; -1: unknown value of {#TOPOLOGY.TYPE};
+	 *                   null: the type depends on a macro of the LLD macros tab.
+	 */
+	public static function rowType(array $row, array $path_macros = []): ?int {
+		$value = static fn(string $macro): string => is_scalar($row[$macro] ?? null) ? (string) $row[$macro] : '';
+		$type = $value(self::TYPE_MACRO);
+
+		if ($type !== '') {
+			$found = array_search($type, self::SECTION_NAMES, true);
+
+			return $found === false ? -1 : $found;
+		}
+
+		foreach ([self::TYPE_MACRO => null] + self::TYPE_SIGNS as $macro => $section) {
+			if (in_array($macro, $path_macros, true)) {
+				return null;
+			}
+
+			if ($section !== null && $value($macro) !== '') {
+				return $section;
+			}
+		}
+
+		return 0;
 	}
 
 	/**

@@ -41,6 +41,31 @@ echo "== (1) the two sources ==\n";
 $differences = contract_tables_differences($c_path, $php_path, $defines);
 check($differences === [], 'lld_topology.c and CTopologySection.php have the same topology types and say the same for every macro, required flag, "one of" group, numeric flag and the {#SNMPINDEX} fallback', $differences);
 
+echo "== (1a) the type of a row (model 5.1) ==\n";
+require_once $defines;
+require_once $php_path;
+
+preg_match('/signs\[\] = \{(.*?)\n\t\};/s', (string) file_get_contents($c_path), $block);
+preg_match_all('/\{"(\{#[A-Z_]+\})", ZBX_TOPOLOGY_SECTION_([A-Z]+)\}/', $block[1] ?? '', $signs, PREG_SET_ORDER);
+$server_signs = [];
+
+foreach ($signs as $sign) {
+	$server_signs[$sign[1]] = constant('ZBX_TOPOLOGY_SECTION_'.$sign[2]);
+}
+
+check($server_signs === (new ReflectionClassConstant('CTopologySection', 'TYPE_SIGNS'))->getValue(), 'the two copies find the type by the same macros, in the same order', $server_signs);
+
+foreach ([
+	'no macro' => [['{#X}' => '1'], 0],
+	'an empty {#TOPOLOGY.TYPE}: the data decides' => [['{#TOPOLOGY.TYPE}' => '', '{#IFINDEX}' => '1'], ZBX_TOPOLOGY_SECTION_PORT],
+	'an unknown value' => [['{#TOPOLOGY.TYPE}' => 'vlan', '{#IFINDEX}' => '1'], -1],
+	'only {#SNMPINDEX}' => [['{#SNMPINDEX}' => '7'], 0],
+	'a CDP row with {#IFINDEX} is a neighbor' => [['{#IFINDEX}' => '3', '{#REM_SYSNAME}' => 'sw'], ZBX_TOPOLOGY_SECTION_NEIGHBOR],
+	'a device row' => [['{#LOC_CHASSIS}' => 'aa', '{#LOC_SYSNAME}' => 'sw'], ZBX_TOPOLOGY_SECTION_DEVICE]
+] as $name => [$row, $type]) {
+	check(CTopologySection::rowType($row) === $type, $name, CTopologySection::rowType($row));
+}
+
 echo "== (2) it fails when it must ==\n";
 $cases = json_decode((string) file_get_contents(__DIR__.'/contract_tables_cases.json'), true, 512, JSON_THROW_ON_ERROR)['cases'];
 $scratch = sys_get_temp_dir().'/contract_tables_'.getmypid();

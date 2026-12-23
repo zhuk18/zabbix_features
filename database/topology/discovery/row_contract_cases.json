@@ -147,6 +147,7 @@
    "rows": [
     {
      "{#IFINDEX}": "3",
+     "{#REM_SYS_DESC}": "RouterOS 7.13.4",
      "{#REM_SYSNAME}": "sw2"
     }
    ],

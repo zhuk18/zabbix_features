@@ -161,33 +161,9 @@ zbx_lld_topo_result_t;
 void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result);
 int	lld_topology_result_equal(const zbx_lld_topo_result_t *r1, const zbx_lld_topo_result_t *r2);
 
-/* one section of a topology prototype (model 2.177 section 5.1): the mapping of contract macros to texts with LLD macros */
-typedef struct
-{
-	int			section;	/* a topology type: ports, neighbors, device */
-	char			*key_template;	/* task 213 part 4: the raw key of an observation, with LLD macros ('' = the default of the section) */
-	char			*name_template;	/* the name of an observation, with LLD macros ('' = the default of the section) */
-	zbx_vector_str_t	macros;		/* contract macros that the section maps (e.g. {#REM_CHASSIS}) */
-	zbx_vector_str_t	values;		/* the text of each, with LLD macros, or a constant */
-}
-zbx_lld_topo_section_t;
-
-#define ZBX_LLD_TOPO_SECTIONS_MAX	5
-
-typedef struct
-{
-	zbx_uint64_t		protoid;	/* topology_prototype.topology_prototypeid */
-	int			discover;	/* 0 discover, 1 do not discover */
-	int			sections_num;
-	zbx_lld_topo_section_t	sections[ZBX_LLD_TOPO_SECTIONS_MAX];
-}
-zbx_lld_topo_proto_t;
-
-int	lld_topology_proto_load(zbx_uint64_t itemid, zbx_lld_topo_proto_t *proto);
-void	lld_topology_proto_clear(zbx_lld_topo_proto_t *proto);
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
-		int server_time, char **info, const zbx_lld_topo_proto_t *proto, const zbx_lld_lifetime_t *lifetime);
+		int server_time, char **info, const zbx_lld_lifetime_t *lifetime);
 
 typedef struct
 {
