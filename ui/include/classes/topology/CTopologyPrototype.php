@@ -229,7 +229,6 @@ class CTopologyPrototype {
 					$node['monitoring_state'] = $row['host_status'];
 					$node['disabled'] = ((int) $row['host_status']) === HOST_STATUS_NOT_MONITORED;
 					$node['maintenance'] = ((int) $row['host_maintenance_status']) === HOST_MAINTENANCE_STATUS_ON;
-					$node += self::describeSeverity($node['disabled'] ? null : self::getMaxActiveSeverityForHost($row['host_ref']));
 					// topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored": monitoring assignment is resolved live below (batched), never from a stored
 					// edge — 'blind_spot'/'monitored_by'/etc. are patched onto this node after the loop.
 					$host_rows[$row['id']] = $row['host_ref'];
@@ -313,6 +312,7 @@ class CTopologyPrototype {
 		// topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored": one batched host.get call for every Host node's live monitoring assignment —
 		// never one call per host (topology-1-model.md "Scaling notes (not required now)"). $host_rows maps topo_nodes.id => hostid.
 		$assignments = self::getMonitoringAssignments(array_values($host_rows));
+		$host_severities = self::getMaxActiveSeverityByHostIds(array_values($host_rows));
 		// D115: the Devices with the decision `no_host`: the panel says who deleted the host and when (the name only of a user that the caller can see)
 		$no_host = self::noHostRecords();
 		$deleters = [];
@@ -360,6 +360,7 @@ class CTopologyPrototype {
 			elseif ($node['type'] === 'host') {
 				$hostid = $host_rows[$node['id']];
 				$assignment = $assignments[$hostid] ?? null;
+				$node += self::describeSeverity($node['disabled'] ? null : ($host_severities[$hostid] ?? null));
 				$node['monitored_by'] = $assignment['monitored_by'] ?? ZBX_MONITORED_BY_SERVER;
 				$node['proxyid'] = $assignment['proxyid'] ?? null;
 				$node['proxy_groupid'] = $assignment['proxy_groupid'] ?? null;
@@ -2170,9 +2171,9 @@ class CTopologyPrototype {
 
 	private static function getProblemsForHost(string $hostid): array {
 		$problems = [];
-		foreach (API::Problem()->get([
-			'output' => ['eventid', 'name', 'severity', 'clock'],
-			'hostids' => [$hostid],
+		$triggers = self::getCountedTriggers(['hostids' => [$hostid]]);
+
+		foreach (self::getCountedProblems(array_column($triggers, 'triggerid'), ['eventid', 'name', 'severity', 'clock'], [
 			'sortfield' => ['eventid'],
 			'sortorder' => ZBX_SORT_DOWN
 		]) as $problem) {
@@ -5698,18 +5699,52 @@ class CTopologyPrototype {
 	// Resolves the highest-severity *active* trigger (value=TRIGGER_VALUE_TRUE, i.e. currently in problem
 	// state) attached to any of the items of the given ports (§3.2, found by portItems()) — oper_status and trigger severity are
 	// deliberately kept apart (topology-1-model.md "Link severity (derived)"): a port can be oper_status=up and still carry an active trigger.
-	// Node-level severity for a Host on the graph itself (topology-1-model.md "Node styles": "Host: solid fill, colored by Zabbix
-	// severity/status") — the worst of its own active problems, same source as getProblems() but only the max.
-	private static function getMaxActiveSeverityForHost(string $hostid): ?int {
-		$max_severity = null;
-		foreach (API::Problem()->get(['output' => ['severity'], 'hostids' => [$hostid]]) as $problem) {
-			$severity = (int) $problem['severity'];
-			if ($max_severity === null || $severity > $max_severity) {
-				$max_severity = $severity;
+	/**
+	 * Which problems count (D186): the ones a map with default settings counts. Here the triggers: in problem state, monitored, and not dependent on a trigger in problem state (CMap/maps.inc.php).
+	 *
+	 * @param array $by  `hostids` or `itemids`, and the selects
+	 */
+	private static function getCountedTriggers(array $by): array {
+		return API::Trigger()->get($by + [
+			'output' => ['triggerid'],
+			'filter' => ['value' => TRIGGER_VALUE_TRUE],
+			'monitored' => true,
+			'skipDependent' => true
+		]);
+	}
+
+	/** And the problems of those triggers: no suppressed problems, no symptoms (D186). Problem.get applies the tag-based permissions of the user group too (access spec §3.5). */
+	private static function getCountedProblems(array $triggerids, array $output, array $options = []): array {
+		return $triggerids ? API::Problem()->get($options + [
+			'output' => $output,
+			'source' => EVENT_SOURCE_TRIGGERS,
+			'object' => EVENT_OBJECT_TRIGGER,
+			'objectids' => $triggerids,
+			'suppressed' => false,
+			'symptom' => false
+		]) : [];
+	}
+
+	// Node-level severity for the Hosts on the graph (topology-1-model.md "Node styles": "Host: solid fill, colored by Zabbix severity/status"): the worst counted problem of each, in one
+	// trigger query and one problem query for all of them. A host with none is absent from the result.
+	private static function getMaxActiveSeverityByHostIds(array $hostids): array {
+		if (!$hostids) {
+			return [];
+		}
+
+		$hosts_of_trigger = [];
+		foreach (self::getCountedTriggers(['hostids' => $hostids, 'selectHosts' => ['hostid']]) as $trigger) {
+			$hosts_of_trigger[$trigger['triggerid']] = array_column($trigger['hosts'], 'hostid');
+		}
+
+		$result = [];
+		foreach (self::getCountedProblems(array_keys($hosts_of_trigger), ['objectid', 'severity']) as $problem) {
+			foreach ($hosts_of_trigger[$problem['objectid']] ?? [] as $hostid) {
+				$result[$hostid] = max($result[$hostid] ?? 0, (int) $problem['severity']);
 			}
 		}
 
-		return $max_severity;
+		return $result;
 	}
 
 	// topology-1-model.md "Node styles": Proxy shares Host's severity-colored fill, but Zabbix has no proxyid linkage on problem/trigger/item
@@ -5717,27 +5752,7 @@ class CTopologyPrototype {
 	// the Proxy node's own graph fill color, unrelated to the Problems side-panel section (topology-1-model.md "Side panels"), which is
 	// Host-only and has no Proxy equivalent at all — see getProblems().)
 	private static function getMaxActiveSeverityForProxy(string $proxy_name): ?int {
-		return self::getMaxActiveSeverityForItemIds(self::getProxyHealthItemIds($proxy_name));
-	}
-
-	private static function getMaxActiveSeverityForItemIds(array $itemids): ?int {
-		if (!$itemids) {
-			return null;
-		}
-
-		$max_severity = null;
-		foreach (API::Trigger()->get([
-			'output' => ['priority'],
-			'itemids' => $itemids,
-			'filter' => ['value' => TRIGGER_VALUE_TRUE]
-		]) as $trigger) {
-			$priority = (int) $trigger['priority'];
-			if ($max_severity === null || $priority > $max_severity) {
-				$max_severity = $priority;
-			}
-		}
-
-		return $max_severity;
+		return self::getMaxActiveSeverityByItemIds([0 => self::getProxyHealthItemIds($proxy_name)])[0] ?? null;
 	}
 
 	/**
@@ -5754,15 +5769,9 @@ class CTopologyPrototype {
 			return [];
 		}
 
-		// The triggers of these items (as the user may read them), then THEIR PROBLEMS: Problem.get applies the tag-based permissions of the user
-		// group too (access spec §3.5), a trigger lookup alone would not. The severity is the problem's own.
+		// The counted triggers of these items (as the user may read them), then THEIR PROBLEMS (D186). The severity is the problem's own.
 		$items_of_trigger = [];
-		foreach (API::Trigger()->get([
-			'output' => ['triggerid'],
-			'itemids' => $all,
-			'selectItems' => ['itemid'],
-			'filter' => ['value' => TRIGGER_VALUE_TRUE]
-		]) as $trigger) {
+		foreach (self::getCountedTriggers(['itemids' => $all, 'selectItems' => ['itemid']]) as $trigger) {
 			$items_of_trigger[$trigger['triggerid']] = array_column($trigger['items'], 'itemid');
 		}
 		if (!$items_of_trigger) {
@@ -5770,12 +5779,7 @@ class CTopologyPrototype {
 		}
 
 		$by_item = [];
-		foreach (API::Problem()->get([
-			'output' => ['objectid', 'severity'],
-			'source' => EVENT_SOURCE_TRIGGERS,
-			'object' => EVENT_OBJECT_TRIGGER,
-			'objectids' => array_keys($items_of_trigger)
-		]) as $problem) {
+		foreach (self::getCountedProblems(array_keys($items_of_trigger), ['objectid', 'severity']) as $problem) {
 			foreach ($items_of_trigger[$problem['objectid']] ?? [] as $itemid) {
 				$by_item[$itemid] = max($by_item[$itemid] ?? 0, (int) $problem['severity']);
 			}

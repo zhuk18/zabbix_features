@@ -129,7 +129,7 @@ class API {
 				API::$trigger_calls++;
 				$out = [];
 				foreach (API::$triggers as $n => $trigger) {
-					$hit = array_values(array_intersect($trigger['itemids'], $options['itemids']));
+					$hit = array_values(array_intersect($trigger['itemids'], $options['itemids'] ?? []));
 					if ($hit) {
 						$out[] = ['triggerid' => (string) ($n + 1), 'priority' => (string) $trigger['priority'],
 							'items' => array_map(static fn ($id): array => ['itemid' => (string) $id], $hit)];

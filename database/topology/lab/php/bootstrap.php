@@ -84,16 +84,19 @@ class API {
 
 	public static function Trigger() {
 		return new class {
+			// by items or by hosts; `monitored` and `skipDependent` (D186) are not applied by this stub
 			public function get($options) {
-				$ids = array_map('intval', $options['itemids'] ?? []);
+				$by_host = array_key_exists('hostids', $options);
+				$ids = array_map('intval', $options[$by_host ? 'hostids' : 'itemids'] ?? []);
 				if (!$ids) {
 					return [];
 				}
 				$out = [];
-				foreach (DBselect('SELECT DISTINCT t.triggerid,f.itemid FROM triggers t JOIN trigger_rtdata tr ON tr.triggerid=t.triggerid JOIN functions f ON f.triggerid=t.triggerid WHERE tr.value=1 AND f.itemid IN ('.
-						implode(',', $ids).')') as $row) {
+				foreach (DBselect('SELECT DISTINCT t.triggerid,f.itemid,i.hostid FROM triggers t JOIN trigger_rtdata tr ON tr.triggerid=t.triggerid JOIN functions f ON f.triggerid=t.triggerid'.
+						' JOIN items i ON i.itemid=f.itemid WHERE tr.value=1 AND '.($by_host ? 'i.hostid' : 'f.itemid').' IN ('.implode(',', $ids).')') as $row) {
 					$out[$row['triggerid']]['triggerid'] = (string) $row['triggerid'];
 					$out[$row['triggerid']]['items'][] = ['itemid' => (string) $row['itemid']];
+					$out[$row['triggerid']]['hosts'][] = ['hostid' => (string) $row['hostid']];
 				}
 				return array_values($out);
 			}
