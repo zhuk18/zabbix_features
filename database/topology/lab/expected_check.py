@@ -50,6 +50,7 @@ def _hash(m):
 
 
 MASKS = ((re.compile(r'\b(host|proxy):\d+'), r'\1:#'),
+         (re.compile(r'\bport:\d+:'), 'port:#:'),      # the host id at the start of a Port key inside `merged_keys` (task 241)
          (re.compile(r'\bmanual:[0-9a-f]{32}'), 'manual:#'),      # the key of a manual Device is a random value made when the Device is created
          (re.compile(r'(\\?"item\\?": )\d+'), _hash),
          (re.compile(r'(\\?"at\\?": )\d+'), _hash),      # the clock time of an operator decision (task 216: duplicate_dismissed, shadow_ack)
