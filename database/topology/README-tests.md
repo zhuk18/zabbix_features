@@ -23,7 +23,7 @@ The C run is off until it is turned on (D170): `StartTopologyManagers` is 0 by d
 
 - **Level 1** (quick): `run_php_tests.sh --only <areas of the task>`, after each commit.
 - **Level 2** (a task): level 1, the page checks, and the scenarios that the task touches against their expected results (`lab/expected_check.py <scenario> --run [--step N]`).
-- **Level 3** (full): `lab/run_level3.sh <user>` (needs `ZBX_TOKEN`): R1 from `--reset`; `run_php_tests.sh` (with the R1 check); D1 (every step, the old D1inc), S8, S9, S10, S12, S13 (one step each), S14, S15 (every step);
+- **Level 3** (full): `lab/run_level3.sh <user>` (needs `ZBX_TOKEN`; `--core` runs the corpus run over the walks of C1-core only): R1 from `--reset`; `run_php_tests.sh` (with the R1 check); D1 (every step, the old D1inc), S8, S9, S10, S12, S13 (one step each), S14, S15 (every step);
   the operator decisions (`expected_check.py decisions`); the rows of the corpus offline (`lab/corpus_rows_check.py`); the run over the corpus (`lab/corpus_run_check.py`); one SNMP walk of C1
   (`moxa-awk_4131a`: walk, simulator, poller, native step, LLD, run). `WITH_B1=1` adds B1-300 (only when the task changes the run).
 - **Full C1 through SNMP** (`lab/run_c1_core.sh full`) stays for a task that changes the native step, the SNMP walk preprocessing, the storing of rows by LLD or the normalization, and before a release of the specs.

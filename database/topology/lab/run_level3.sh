@@ -1,19 +1,21 @@
 #!/bin/bash
 # Level 3, the full check (task 216 part 4; README-tests.md "Levels"): one command, one line with the result and the seconds per item.
 # Needs ZBX_TOKEN, the server of the lab with StartTopologyManagers=1, nothing else running on this Zabbix, and the corpus. Leaves R1 up as `labsim run R1 --reset` and `up R1` make it.
-# Usage: run_level3.sh [--disable-extra] <database user> [log directory]      WITH_B1=1 adds B1-300 (a task that changes the run)
+# Usage: run_level3.sh [--disable-extra] [--core] <database user> [log directory]      WITH_B1=1 adds B1-300 (a task that changes the run)
+# --core: the run over the corpus takes the walks of stands/corpus/core.txt only, not every walk (task 242).
 # Task 229 (D131 item 10): it stops at its start when a monitored host with a topology template is not part of a stand (lab_guard.py names the rule) and names the hosts;
 # --disable-extra disables them through the API for the run and enables them again at the end, also when the run fails or is stopped.
 # Exit status 0: every item passed.
 here=$(cd "$(dirname "$0")" && pwd)
 cd "$here" || exit 2
 disable_extra=0
+core=()
 args=()
 for a in "$@"; do
-	if [ "$a" = --disable-extra ]; then disable_extra=1; else args+=("$a"); fi
+	if [ "$a" = --disable-extra ]; then disable_extra=1; elif [ "$a" = --core ]; then core=(--core); else args+=("$a"); fi
 done
 set -- "${args[@]}"
-user=${1:?usage: $0 [--disable-extra] <database user> [log directory]}
+user=${1:?usage: $0 [--disable-extra] [--core] <database user> [log directory]}
 logs=${2:-/tmp/topology-level3}
 py=${LABPY:-$HOME/work/labenv/bin/python}
 [ -x "$py" ] || { echo "the lab python does not exist: $py (LABPY)" >&2; exit 2; }
@@ -69,7 +71,7 @@ item S15 "$py" expected_check.py S15 --run
 item decisions "$py" expected_check.py decisions --run
 item corpus-rows "$py" corpus_rows_check.py
 down
-item corpus-run "$py" corpus_run_check.py
+item corpus-run "$py" corpus_run_check.py "${core[@]}"
 item C1-one-walk "$py" expected_check.py corpus --run --files moxa-awk_4131a      # the path walk -> simulator -> poller -> native step -> LLD
 [ "${WITH_B1:-}" != 1 ] || item B1 "$py" expected_check.py B1 --run
 item R1-restore r1
