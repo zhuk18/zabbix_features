@@ -746,11 +746,11 @@ class CConfigurationExportBuilder {
 				'lifetime' => $discoveryRule['lifetime'],
 				'enabled_lifetime_type' => $discoveryRule['enabled_lifetime_type'],
 				'enabled_lifetime' => $discoveryRule['enabled_lifetime'],
+				'topology' => $discoveryRule['topology'],
 				'description' => $discoveryRule['description'],
 				'item_prototypes' => $this->formatItems($discoveryRule['itemPrototypes'], $simple_trigger_prototypes),
 				'trigger_prototypes' => $this->formatTriggers($discoveryRule['triggerPrototypes']),
 				'graph_prototypes' => $this->formatGraphs($discoveryRule['graphPrototypes']),
-				'topology_prototypes' => $this->formatTopologyPrototypes($discoveryRule['topologyPrototypes']),
 				'host_prototypes' => $this->formatHostPrototypes($discoveryRule['hostPrototypes']),
 				'jmx_endpoint' => $discoveryRule['jmx_endpoint'],
 				'timeout' => $discoveryRule['timeout'],
@@ -1018,44 +1018,6 @@ class CConfigurationExportBuilder {
 			}
 
 			$result[] = $data;
-		}
-
-		return $result;
-	}
-
-	/**
-	 * Format topology prototypes (task 210; 223: sections): the section, the source and the discover flag as strings, the fields as name/value.
-	 */
-	protected function formatTopologyPrototypes(array $topology_prototypes): array {
-		$result = [];
-
-		foreach ($topology_prototypes as $tp) {
-			$sections = [];
-
-			foreach ($tp['sections'] as $section) {
-				$fields = $section['fields'];
-				CArrayHelper::sort($fields, ['name']);
-
-				// D132: `fields` only where the mapping differs from the default of the section
-				$fields = array_values(array_filter($fields, static fn(array $f): bool =>
-					$f['value'] !== CTopologySection::getDefaultMacro((int) $section['section'], $f['name'])
-				));
-
-				$sections[] = [
-					'section' => $section['section'],
-					'source' => $section['source'],
-					'source_macro' => $section['source_macro'],
-					'name_template' => $section['name_template'],
-					'key_template' => $section['key_template']
-				] + ($fields ? ['fields' => array_map(static fn($f) => ['name' => $f['name'], 'value' => $f['value']], $fields)] : []);
-			}
-
-			// a prototype of a template has a UUID, one of a host has none
-			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
-				'discover' => $tp['discover'],
-				'description' => $tp['description'],
-				'sections' => $sections
-			];
 		}
 
 		return $result;

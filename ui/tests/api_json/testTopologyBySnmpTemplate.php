@@ -38,9 +38,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	}
 
 	private const RULES = [
-		'topology.discovery' => [[ZBX_TOPOLOGY_SECTION_PORT, ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE], 'topology.walk.core',
-			"device,ports,lldp,cdp,mndp\nempty,error,empty,empty,empty\n20"
-		]
+		'topology.discovery' => ['topology.walk.core', "device,ports,lldp,cdp,mndp\n20"]
 	];      // LLD spec 2.31 §5: no Learned MACs and no LAG rule in release 1, and no table of theirs in the walk
 
 	public static function prepareTestData(): void {
@@ -102,7 +100,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			$this->assertSame([], $item['preprocessing'], $item['key_'].' has a preprocessing step');
 		}
 
-		$this->assertSame('30m', $items[0]['delay']);
+		$this->assertSame('{$TOPOLOGY.INTERVAL}', $items[0]['delay']);
 
 		// The walk carries the OID set of the JavaScript template without the LAG and FDB tables, CISCO-CDP-MIB and the local LLDP scalars.
 		$walked = explode(',', substr($items[0]['snmp_oid'], 5, -1));
@@ -127,7 +125,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	 */
 	public function testTopologyBySnmpTemplate_Rules(): void {
 		$rules = $this->call('discoveryrule.get', [
-			'output' => ['itemid', 'key_', 'type', 'master_itemid', 'lifetime_type', 'enabled_lifetime_type'],
+			'output' => ['itemid', 'key_', 'type', 'topology', 'master_itemid', 'lifetime_type', 'lifetime'],
 			'hostids' => self::$ids['templateid'],
 			'selectPreprocessing' => ['type', 'params', 'error_handler'],
 			'selectLLDMacroPaths' => ['lld_macro', 'path'],
@@ -142,17 +140,10 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertEqualsCanonicalizing(array_keys(self::RULES), array_column($rules, 'key_'));
 
 		foreach ($rules as $rule) {
-			[$sections, $master, $params] = self::RULES[$rule['key_']];
-			// the section of a rule's rows is in its topology prototype (task 223)
-			$prototypes = $this->call('topologyprototype.get', [
-				'output' => [], 'selectSections' => ['section'], 'discoveryids' => $rule['itemid']
-			])['result'];
+			[$master, $params] = self::RULES[$rule['key_']];
 
 			$this->assertEquals(ITEM_TYPE_DEPENDENT, $rule['type'], $rule['key_']);
-			$this->assertCount(1, $prototypes, $rule['key_']);
-			$this->assertEqualsCanonicalizing($sections, array_column($prototypes[0]['sections'], 'section'),
-				$rule['key_'].' sections of the topology prototype'
-			);
+			$this->assertEquals(1, $rule['topology'], $rule['key_'].' is used for topology');
 			$this->assertSame($master, $masters[$rule['master_itemid']], $rule['key_'].' master');
 
 			// exactly one step: the native one, with no custom on-fail, no JS and no LLD macro paths
@@ -162,8 +153,8 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			$this->assertEquals(ZBX_PREPROC_FAIL_DEFAULT, $rule['preprocessing'][0]['error_handler']);
 			$this->assertSame([], $rule['lld_macro_paths'], $rule['key_'].' has LLD macro paths');
 
-			// a rule that must not lose links when a device drops out for a while
-			$this->assertEquals(ZBX_LLD_DELETE_NEVER, $rule['lifetime_type']);
+			$this->assertEquals(ZBX_LLD_DELETE_AFTER, $rule['lifetime_type']);
+			$this->assertSame('7d', $rule['lifetime']);
 		}
 	}
 }

@@ -8,14 +8,9 @@
 class CTopologyRunRow {
 
 	/**
-	 * A topology rule: a rule with a topology prototype that is not switched off (task 223, D121: the prototype has the sections; a rule and a header have no type). SQL condition over the alias `i`
-	 * of items; every query that joins a rule to its header uses it.
+	 * A topology rule: a discovery rule with "Use for topology" (D189). SQL condition over the alias `i` of items; every query that joins a rule to its header uses it.
 	 */
-	public const RULE_IS_TOPOLOGY = 'EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.discover=0)';
-
-	/** SQL condition over the alias `i`: the prototype of the rule has a section Neighbor (ZBX_TOPOLOGY_SECTION_NEIGHBOR = 2). */
-	public const RULE_HAS_NEIGHBORS = 'EXISTS (SELECT NULL FROM topology_prototype tp JOIN topology_prototype_section ps ON ps.topology_prototypeid=tp.topology_prototypeid'.
-		' WHERE tp.itemid=i.itemid AND tp.discover=0 AND ps.section=2)';
+	public const RULE_IS_TOPOLOGY = 'i.topology=1';
 
 	/** the lock this request holds, for the shutdown release */
 	private static ?string $held = null;
@@ -57,7 +52,7 @@ class CTopologyRunRow {
 	}
 
 	/**
-	 * Records a request with the reason `data` (a snapshot was deleted by a change of the topology type, model §5.5 rule 6, §6.1; the server records the same for a snapshot that it writes): one
+	 * Records a request with the reason `data` (a snapshot was deleted by a change of the rule, model §5.5 rule 6, §6.1; the server records the same for a snapshot that it writes): one
 	 * conditional UPDATE, the first time stays, a stronger reason (`timer`, `user`) is not replaced.
 	 */
 	public static function requestData(): void {

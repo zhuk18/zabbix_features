@@ -36,7 +36,7 @@ class CTopologyObservationRow extends CApiService {
 	public const STATUS_CURRENT = 0;
 	public const STATUS_LOST = 1;
 
-	public const OUTPUT_FIELDS = ['topo_lld_rowid', 'itemid', 'hostid', 'topology_prototypeid', 'raw_key', 'section', 'name', 'status', 'disabled', 'first_seen',
+	public const OUTPUT_FIELDS = ['topo_lld_rowid', 'itemid', 'hostid', 'raw_key', 'section', 'name', 'status', 'disabled', 'first_seen',
 		'last_seen', 'ts_delete'
 	];
 
@@ -92,7 +92,7 @@ class CTopologyObservationRow extends CApiService {
 		}
 
 		// the rights of the host of the rule: the readable (or editable) hosts
-		$sql = 'SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.topology_prototypeid,r.raw_key,r.section,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.
+		$sql = 'SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.raw_key,r.section,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.
 			' FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid LEFT JOIN topo_lld_snapshot s ON s.itemid=r.itemid'.
 			($where ? ' WHERE '.implode(' AND ', $where) : '');
 		$rows = [];

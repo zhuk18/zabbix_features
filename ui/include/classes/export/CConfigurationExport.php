@@ -149,7 +149,7 @@ class CConfigurationExport {
 			'drule' => ['itemid', 'hostid', 'type', 'snmp_oid', 'name', 'key_', 'delay', 'history', 'trends', 'status',
 				'value_type', 'trapper_hosts', 'units', 'formula', 'valuemapid', 'params', 'ipmi_sensor', 'authtype',
 				'username', 'password', 'publickey', 'privatekey', 'interfaceid', 'description', 'inventory_link',
-				'flags', 'filter', 'lifetime_type', 'lifetime', 'enabled_lifetime_type', 'enabled_lifetime',
+				'flags', 'filter', 'lifetime_type', 'lifetime', 'enabled_lifetime_type', 'enabled_lifetime', 'topology',
 				'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'posts', 'status_codes',
 				'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode', 'request_method',
 				'output_format', 'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', 'verify_peer', 'verify_host',
@@ -960,7 +960,6 @@ class CConfigurationExport {
 			$item['graphPrototypes'] = [];
 			$item['triggerPrototypes'] = [];
 			$item['hostPrototypes'] = [];
-			$item['topologyPrototypes'] = [];
 
 			// Unset unnecessary condition fields.
 			foreach ($item['filter']['conditions'] as &$condition) {
@@ -1213,21 +1212,6 @@ class CConfigurationExport {
 			$parent_lld = $host_prototype['discoveryRule'] ?: $host_prototype['discoveryRulePrototype'];
 
 			$items[$parent_lld['itemid']]['hostPrototypes'][] = $host_prototype;
-		}
-
-		// gather topology prototypes of the rules or rule prototypes
-		$options = [
-			'discoveryids' => array_keys($items),
-			'output' => ['itemid', 'uuid', 'discover', 'description'],
-			'selectSections' => API_OUTPUT_EXTEND
-		];
-
-		if (!$this->unlink_templates_data) {
-			$options += ['inherited' => false];
-		}
-
-		foreach (API::TopologyPrototype()->get($options) as $topology_prototype) {
-			$items[$topology_prototype['itemid']]['topologyPrototypes'][] = $topology_prototype;
 		}
 
 		$this->gatherDiscoveryRulePrototypes($items, $is_lld_rule_prototype);

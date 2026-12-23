@@ -927,14 +927,13 @@ class CTopologyPrototype {
 			}
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP MIB over SNMP (2.167): a host whose Neighbors rule has a snapshot whose walk has no MIB of the rule, and no
 			// Neighbors rule of the host has one with it (a device that gives the CDP MIB and not the LLDP one gives a MIB)
-			$neighbors = ' AND '.CTopologyRunRow::RULE_HAS_NEIGHBORS;
 			$source_state = static fn(string $alias, int $state): string => 'EXISTS (SELECT NULL FROM topo_lld_source '.$alias.' WHERE '.$alias.'.itemid=%s AND '.$alias.'.source IN (\'lldp\',\'cdp\') AND '.
 				$alias.'.mib_state='.$state.')';
-			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.$neighbors.
+			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.
 				' AND '.sprintf($source_state('s', self::MIB_STATE_NOT_FOUND), 'i.itemid').
 				' AND NOT EXISTS (SELECT NULL FROM items i2 WHERE i2.hostid=i.hostid AND i2.status='.ITEM_STATUS_ACTIVE.
 				' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
-				' AND EXISTS (SELECT NULL FROM topology_prototype tp2 WHERE tp2.itemid=i2.itemid AND tp2.discover=0)'.
+				' AND i2.topology=1'.
 				' AND '.sprintf($source_state('s2', self::MIB_STATE_FOUND), 'i2.itemid').')'), false)['c'];
 
 			return $no_mib > 0 ? $why('no_mib', $snapshots->getUrl(), $no_mib) : $why('no_neighbors', $snapshots->getUrl());
@@ -5370,14 +5369,13 @@ class CTopologyPrototype {
 		$total = count($rows);
 		$rows = array_slice($rows, ($page - 1) * $page_size, $page_size);
 
-		// the sections of the rules and the result per source of their headers, read for the rules of this page only
+		// the types of the rows of the rules and the result per source of their headers, read for the rules of this page only
 		$sections = [];
 		$sources = [];
 
 		if ($rows) {
 			$itemids = array_column($rows, 'itemid');
-			$result = DBselect('SELECT tp.itemid,ps.section FROM topology_prototype tp JOIN topology_prototype_section ps ON ps.topology_prototypeid=tp.topology_prototypeid'.
-				' WHERE tp.discover=0 AND '.dbConditionId('tp.itemid', $itemids).' ORDER BY ps.section');
+			$result = DBselect('SELECT DISTINCT itemid,section FROM topo_lld_row WHERE '.dbConditionId('itemid', $itemids).' ORDER BY itemid,section');
 
 			while ($section = DBfetch($result, false)) {
 				$sections[(string) $section['itemid']][] = (int) $section['section'];

@@ -257,7 +257,6 @@ class CControllerAuditLogList extends CController {
 			CAudit::RESOURCE_TOPOLOGY_LINK => _('Topology link'),
 			CAudit::RESOURCE_TOPOLOGY_OBSERVATION => _('Topology observation'),
 			CAudit::RESOURCE_TOPOLOGY_PORT => _('Topology port'),
-			CAudit::RESOURCE_TOPOLOGY_PROTOTYPE => _('Topology prototype'),
 			CAudit::RESOURCE_TOPOLOGY_RUN => _('Topology run'),
 			CAudit::RESOURCE_TRIGGER => _('Trigger'),
 			CAudit::RESOURCE_TRIGGER_PROTOTYPE => _('Trigger prototype'),

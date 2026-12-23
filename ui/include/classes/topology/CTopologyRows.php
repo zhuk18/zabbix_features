@@ -49,7 +49,7 @@ class CTopologyRows {
 	}
 
 	/**
-	 * A rule whose topology prototype (a section, its source or mapping) changed or was deleted (model §5.5 rule 6): its header and its rows go. The rows have no foreign key to the header, so both are deleted here.
+	 * A rule whose "Use for topology" was turned off (model §5.5 rule 6): its header and its rows go. The rows have no foreign key to the header, so both are deleted here.
 	 */
 	public static function drop(array $itemids): void {
 		if ($itemids) {
