@@ -170,7 +170,14 @@ const view = new class {
 		this.run_state = '';
 		this.run_state_kind = '';
 		this.run_finished = false;
-		this.run_info = {text: ''};
+		this.run_info = {note: '', before: '', time: '', after: ''};
+		// the time of the last run opens the window "Last run" (D197); the line is redrawn while a run works, so the click is caught on the line
+		this.run_text_element?.addEventListener('click', event => {
+			const link = event.target.closest('#topology-run-time');
+			if (link !== null) {
+				PopUp('topology.lastrun', {}, {dialogueid: 'topology-lastrun', dialogue_class: 'modal-popup-large', trigger_element: link});
+			}
+		});
 		// in kiosk mode the header (the title and the controls) is not drawn: the button is not there, the state of the run is still read
 		document.getElementById('topology-ingest-run')?.addEventListener('click', () => this.guard(async () => {
 			await this.runIngest();
@@ -252,7 +259,7 @@ const view = new class {
 			run_button.dataset.runsStopped = status.automatic_runs_stopped ? '1' : '0';
 		}
 		const time = status.finished_at_text ?? '';
-		this.setRunInfo({text: TopologyGraph.runInfoText(status.reporters_new_data ?? 0, time, {
+		this.setRunInfo({...TopologyGraph.runInfoParts(status.reporters_new_data ?? 0, time, {
 			one: <?= json_encode(_('%1$s reporter has new data since the last run')) ?>,
 			many: <?= json_encode(_('%1$s reporters have new data since the last run')) ?>,
 			last: <?= json_encode(_('Last run: %1$s')) ?>
@@ -290,11 +297,21 @@ const view = new class {
 		if (!this.run_line_element) {
 			return;
 		}
-		// one line of grey text in the page header (§12.1 "Page header", 2.98): the state of the run, then the note about new data and "Last run: <time>", separated by " · "; the time is text, not a link
-		const info = this.run_info ?? {text: ''};
-		this.run_text_element.textContent = [this.run_state, info.text].filter(text => text !== '').join(' · ');
+		// one line of grey text in the page header (§12.1 "Page header", 2.98): the state of the run, then the note about new data and "Last run: <time>", separated by " · "; the time opens the
+		// window "Last run" for a user who may open it
+		const info = this.run_info;
+		const text = [this.run_state, info.note].filter(part => part !== '').join(' · ');
+		let time = info.time;
+		if (time !== '' && <?= json_encode($data['can_lastrun']) ?>) {
+			time = document.createElement('a');
+			time.id = 'topology-run-time';
+			time.className = 'link-action';
+			time.href = 'javascript:void(0);';
+			time.textContent = info.time;
+		}
+		this.run_text_element.replaceChildren(...[text, text !== '' && info.time !== '' ? ' · ' : '', info.before, time, info.after].filter(part => part !== ''));
 		// the dot (sheet 11): a run that works or waits, new data, a run that ended while the page was open, else a grey dot next to the time of the last run
-		TopologyGraph.applyRunState(this.run_state_kind || (this.run_finished ? 'finished' : (info.new_data ? 'new-data' : (info.text !== '' ? 'idle' : ''))));
+		TopologyGraph.applyRunState(this.run_state_kind || (this.run_finished ? 'finished' : (info.new_data ? 'new-data' : (info.note !== '' || info.time !== '' ? 'idle' : ''))));
 	}
 
 	async refreshRunInfo() {

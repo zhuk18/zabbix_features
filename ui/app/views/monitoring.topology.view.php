@@ -39,8 +39,14 @@ if ($data['reporters_new_data'] > 0) {
 	);
 	$run_parts[count($run_parts) - 1] = str_replace('%1$s', (string) $data['reporters_new_data'], $run_parts[count($run_parts) - 1]);
 }
+$run_line = [implode(' · ', $run_parts)];
 if (($data['status']['finished_at'] ?? null) !== null) {
-	$run_parts[] = _s('Last run: %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $data['status']['finished_at']));
+	$run_time = zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $data['status']['finished_at']);
+	[$before, $after] = explode('%1$s', _('Last run: %1$s')) + [1 => ''];
+	// the time of the last run opens the window "Last run" (D197); for a user who may not open it, it is text
+	$run_line = array_merge($run_line, [$run_parts ? ' · ' : '', $before, $data['can_lastrun']
+		? (new CLinkAction($run_time))->setId('topology-run-time')
+		: $run_time, $after]);
 	$run_kind = $run_kind !== '' ? $run_kind : 'idle';
 }
 $run_busy = $data['running'] || ($data['requested'] ?? false) || $data['requested_by_user'];
@@ -62,7 +68,7 @@ $html_page = (new CHtmlPage())
 				->addItem(
 					(new CSpan([
 						(new CSpan())->addClass('topology-run-dot'),
-						(new CSpan(implode(' · ', $run_parts)))->setId('topology-run-text')
+						(new CSpan($run_line))->setId('topology-run-text')
 					]))
 						->setId('topology-run-line')
 						->setAttribute('data-state', $run_kind)

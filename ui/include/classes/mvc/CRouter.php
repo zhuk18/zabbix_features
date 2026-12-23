@@ -463,6 +463,7 @@ final class CRouter {
 		'topology.proxies.search'					=> [CControllerTopologyProxiesSearch::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.ingest.run'						=> [CControllerTopologyIngestRun::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.ingest.status'					=> [CControllerTopologyIngestStatus::class,						ZBX_LAYOUT_JSON,		null],
+		'topology.lastrun'							=> [CControllerTopologyLastRun::class,							ZBX_LAYOUT_JSON,		'topology.lastrun'],
 		'topology.legend.state'					=> [CControllerTopologyLegendState::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.filter.state'					=> [CControllerTopologyFilterState::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.links.superseded'				=> [CControllerTopologySupersededGet::class,					ZBX_LAYOUT_JSON,		null],
