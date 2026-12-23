@@ -68,7 +68,7 @@ areas_of() {
 		*step_golden*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*|*c_unit_check*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
-		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
+		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*|*test_agent_interface_keys*) a="view" ;;
 		page*|*page_shot*|*_check.py*|*nolink_host*) a="page" ;;
 		*) a="other" ;;
 	esac
@@ -237,7 +237,7 @@ for t in discovery/test_topology_model.php discovery/test_junction.php \
 done
 
 # ---- 2. PHP tests without a database ----
-for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_node_label.php test_hop_scope.php test_leaf_groups.php test_device_class.php test_junction_segment.php; do
+for t in test_find_device.php test_speed_mismatch.php test_freshness.php test_agent_interface_keys.php test_node_label.php test_hop_scope.php test_leaf_groups.php test_device_class.php test_junction_segment.php; do
 	exec_test "$t" "/tmp/topo_t_$(basename "$t" .php).log" php "$here/$t"
 done
 

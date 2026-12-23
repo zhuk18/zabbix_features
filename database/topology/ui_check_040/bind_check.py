@@ -1,6 +1,6 @@
-"""task 119 section 5: with `--by-name` the host is made by the check (BIND-AGENT-HOST, the template "Linux by Zabbix agent", the interfaces eth0 and eth1 with the items net.if.in["eth0"], net.if.out["eth0"],
-net.if.in["eth0",errors] and vfs.file.contents["/sys/class/net/eth0/speed"], disabled so that nothing polls them) and removed at the end; it is not DevLinux. History rows are compared as in 107 (before and after).
-task 118 (model 2.99): with `--by-name` the same flow on a host of "Linux by Zabbix agent" (the interface items have names in their keys: net.if.in["enp0s3"]; DevLinux, the Zabbix server host of the lab):
+"""task 119 section 5: with `--by-name` the host is made by the check (BIND-AGENT-HOST, the template "Linux by Zabbix agent", the interfaces eth0 and eth1 with the items net.if.get.in["eth0"],
+net.if.get.out["eth0"], net.if.get.in.errors["eth0"] and net.if.get.speed["eth0"], as the prototypes of the template name them, disabled so that nothing polls them) and removed at the end; it is not DevLinux. History rows are compared as in 107 (before and after).
+task 118 (model 2.99): with `--by-name` the same flow on a host of "Linux by Zabbix agent" (the interface items have names in their keys: net.if.get.in["enp0s3"]; DevLinux, the Zabbix server host of the lab):
 Bind p1 by name (no index in the dialog: "—"; interface_name only), the load of the values that the check writes (errors items of the interface do not change it), p2 on the same interface refused, Unbind.
 task 107 §3 (model 2.91 §9.7 "Bind to interface", §12.5): "Bind to interface" on the real page, 1500 x 900, office stand, real mouse and keyboard events (DevTools Input domain).
 Create "BIND-TEST" (Switch, ports p1, p2), link p1 to a free port of SW12, Promote to a lab host that has the interface template and is not a reporter of another Device (the check takes the first host of
@@ -118,7 +118,8 @@ AGENT_NAMES = ('eth0', 'eth1')
 # The interface items of the host are made from the prototypes of the template "Linux by Zabbix agent", not from keys written here (task 187: the template of the branch changed net.if.in to net.if.get.in):
 # a role is found by the shape of the prototype key (the optional `get.`), the key of the item is the prototype key with {#IFNAME} replaced
 ROLE_PATTERNS = (('net.if.in', r'^net\.if\.(get\.)?in\["\{#IFNAME\}"\]$'), ('net.if.out', r'^net\.if\.(get\.)?out\["\{#IFNAME\}"\]$'),
-                 ('errors', r'^net\.if\.(get\.)?in\["\{#IFNAME\}",errors\]$'), ('net.if.speed', r'^vfs\.file\.contents\["/sys/class/net/\{#IFNAME\}/speed"\]$'))
+                 ('errors', r'^net\.if\.(get\.in\.errors\["\{#IFNAME\}"|in\["\{#IFNAME\}",errors)\]$'),
+                 ('net.if.speed', r'^(net\.if\.get\.speed\["\{#IFNAME\}"\]|vfs\.file\.contents\["/sys/class/net/\{#IFNAME\}/speed"\])$'))
 ROLE_KEYS = {}      # role -> the key with {#IFNAME}, from the template (make_agent_host)
 
 
@@ -223,7 +224,7 @@ def history_rows(hostid):
 
 def write_history(hostid, index, rate_in, rate_out, speed):
     now = int(time.time())
-    # by name: the speed is the item vfs.file.contents["/sys/class/net/<name>/speed"] of the agent template (bit/s); the counter of errors gets a value too (it must not be taken for the load)
+    # by name: the speed is the item net.if.get.speed["<name>"] of the agent template (bit/s); the counter of errors gets a value too (it must not be taken for the load)
     for name, value in ((('net.if.in', rate_in), ('net.if.out', rate_out), ('errors', 99), ('net.if.speed', speed)) if BY_NAME else (('net.if.in', rate_in), ('net.if.out', rate_out), ('net.if.speed', speed))):
         itemid, vt = interface_items(hostid, index)[name]
         table = 'history_uint' if vt == '3' else 'history'
@@ -320,10 +321,10 @@ try:
     text = js("(%s)('p1').textContent + ' | ' + (%s)('p1').querySelector('.topology-link-ports').dataset.hintboxHtml" % (LINKS_ROW, LINKS_ROW))
     check('p1 → %s' % NAMES[0] in text, 'the Links row shows "p1 → %s"' % NAMES[0], text)
     if BY_NAME:
-        # the load is what ports.get reads from the bytes items and from the speed file of the agent template (the errors item has another value)
+        # the load is what ports.get reads from the bytes items and from the speed item of the agent template (the errors item has another value)
         load = js("""(async () => { const host = view.drawn_nodes.find(n => n.label === %s); const answer = await view.request('topology.ports.get&id=' + encodeURIComponent(host.device.id)); const port = Object.values(answer.groups).flat().find(p => p.port === 'p1'); return port.load; })()""" % json.dumps(hostname))
         check(load is not None and load['in'] == 8000000 and load['out'] == 4000000 and load['speed'] == 1000000000 and load['percent'] == 0.8,
-              'the load of the interface by name: in 8 Mbit/s, out 4 Mbit/s of 1 Gbit/s (the speed file of the agent template; the values that the check wrote; the errors item does not change them)', load)
+              'the load of the interface by name: in 8 Mbit/s, out 4 Mbit/s of 1 Gbit/s (the speed item of the agent template; the values that the check wrote; the errors item does not change them)', load)
         check('in 0.8 %' in text and 'out 0.4 %' in text, 'the Links row shows the load of the interface by name: in 0.8 % / out 0.4 %', text)
         hint = js("""(() => { const e = %s; return e.tooltip().html; })()""" % LINE_P1)
         check('in 8 Mbps / out 4 Mbps' in hint, 'the hint box of the line shows the load of the values that the check wrote (in 8 Mbps / out 4 Mbps)', hint)

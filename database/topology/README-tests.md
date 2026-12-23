@@ -45,7 +45,7 @@ given by the name of the test (function `areas_of` of the script); a test can be
 | `manual` | manual Device | `manual_device_check.py` |
 | `junction` | the Junction projection | `test_junction.php`, `junction_check.py` |
 | `native` | the native step, push | `step_golden/*`, `test_push.py`, `device_rows_check.py`, `test_snapshot_clock.py`, `test_snapshot_result.py`, `test_dialog_value.php`, `lab/c_unit_check.py` |
-| `view` | the graph code without a browser | `test_topology_graph.js`, `test_node_label`, `test_leaf_groups`, `test_freshness` |
+| `view` | the graph code without a browser | `test_topology_graph.js`, `test_node_label`, `test_leaf_groups`, `test_freshness`, `test_agent_interface_keys` |
 | `page` | every check of the real page (headless Chrome) and the HTTP checks of the page | `ui_check_040/*`, `lab/php/*_http_check.php` |
 | `lab` | the lab unit tests, the corpus, the state of R1 | `lab/tests`, `corpus/*`, `view_scope_check.php` |
 | `api` | the API tests of the frontend (phpunit) | `ui/tests/api_json/*` |
@@ -88,7 +88,7 @@ are for level 2 or 3.
 | Test | In the common run | Notes |
 |---|---|---|
 | `test_contradiction_rule.php`, `test_lazy_host_nodes.php` | yes | PHP, fresh `topo_t_*` database |
-| `test_freshness.php`, `test_node_label.php`, `test_hop_scope.php`, `test_leaf_groups.php` (090), `test_device_class.php` (091), `test_junction_segment.php` (`server/051`, D143: one segment, one Junction), `test_topology_graph.js` (090, node) | yes | PHP, no database |
+| `test_freshness.php`, `test_node_label.php`, `test_hop_scope.php`, `test_leaf_groups.php` (090), `test_device_class.php` (091), `test_junction_segment.php` (`server/051`, D143: one segment, one Junction), `test_topology_graph.js` (090, node), `test_agent_interface_keys.php` (242: the interface keys of the agent templates) | yes | PHP, no database |
 | `discovery/test_push.py` | yes (added 046) | Python; no lab needed |
 | `discovery/step_golden/compare.php`, `edge_cases.php` | yes (added 046) | the native step of the walk; `build.sh` links the driver against the built tree (skipped when the build fails) |
 | `corpus/test_corpus_walk.py` | yes (added 046) | unittest; run with the lab python (with the system python one test is skipped: no PyYAML) |

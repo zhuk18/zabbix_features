@@ -4681,7 +4681,10 @@ class CTopologyPrototype {
 
 	/** The prefixes of the item keys of an interface (topology-1-model.md §4.8, §9.7 "Bind to interface"): the load items and the status item. */
 	// (task 118: the Zabbix agent template "Linux by Zabbix agent" keeps the speed and the operational status of an interface in `vfs.file.contents["/sys/class/net/<name>/speed"]` and `.../operstate"]`)
-	private const INTERFACE_KEYS = ['net.if.in[', 'net.if.out[', 'net.if.speed[', 'net.if.status[', 'vfs.file.contents["/sys/class/net/'];
+	// (task 242 part 3: since then "Linux by Zabbix agent" and "... active" make the `net.if.get.*` items)
+	private const INTERFACE_KEYS = ['net.if.in[', 'net.if.out[', 'net.if.speed[', 'net.if.status[', 'vfs.file.contents["/sys/class/net/',
+		'net.if.get.in[', 'net.if.get.out[', 'net.if.get.speed[', 'net.if.get.operstate['
+	];
 
 	/** A pseudo Port: made from a neighbor's advertisement, not reported by a PORTS row and not made by hand. */
 	private static function isBindablePseudo(array $attrs): bool {
@@ -5761,7 +5764,7 @@ class CTopologyPrototype {
 	/**
 	 * Load of ports (topology-1-model.md §4.8), display only: bits in, bits out, speed and max(in, out) / speed in %, from the items of the port with
 	 * the keys net.if.in[...], net.if.out[...], net.if.speed[...] (the keys of the standard SNMP interface template, verified in "Network Generic Device by
-	 * SNMP"). ONE item lookup for all the ports. A port without a speed, or with no value newer than LOAD_RECENT seconds, has no load.
+	 * SNMP") or net.if.get.in[...], net.if.get.out[...], net.if.get.speed[...] (the agent templates); all of them are in bit/s. ONE item lookup for all the ports. A port without a speed, or with no value newer than LOAD_RECENT seconds, has no load.
 	 *
 	 * @param array $itemids_by_port  port id => item ids
 	 *
@@ -5814,8 +5817,9 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * What an item of an interface is for the load (§4.8): 'in' and 'out' (`net.if.in[...]`, `net.if.out[...]`, bytes only), 'speed' (`net.if.speed[...]` of the SNMP template, `vfs.file.contents["/sys/class/net/<name>/speed"]`
-	 * of the Zabbix agent template, in bit/s), else null.
+	 * What an item of an interface is for the load (§4.8): 'in' and 'out' (`net.if.in[...]`, `net.if.out[...]`, bytes only, and `net.if.get.in[...]`, `net.if.get.out[...]`), 'speed' (`net.if.speed[...]` of the
+	 * SNMP template, `net.if.get.speed[...]` of the agent templates, `vfs.file.contents["/sys/class/net/<name>/speed"]` of their earlier form, in bit/s), else null. The errors and dropped counters
+	 * (`net.if.get.in.errors[...]`) are not the load.
 	 */
 	private static function loadKind(string $key): ?string {
 		foreach (['in' => 'net.if.in[', 'out' => 'net.if.out['] as $kind => $prefix) {
@@ -5823,7 +5827,12 @@ class CTopologyPrototype {
 				return self::isBytesKey($key) ? $kind : null;
 			}
 		}
-		if (str_starts_with($key, 'net.if.speed[') || preg_match('#^vfs\.file\.contents\["/sys/class/net/[^"]+/speed"\]$#', $key)) {
+		foreach (['in' => 'net.if.get.in[', 'out' => 'net.if.get.out['] as $kind => $prefix) {
+			if (str_starts_with($key, $prefix)) {
+				return $kind;
+			}
+		}
+		if (str_starts_with($key, 'net.if.speed[') || str_starts_with($key, 'net.if.get.speed[') || preg_match('#^vfs\.file\.contents\["/sys/class/net/[^"]+/speed"\]$#', $key)) {
 			return 'speed';
 		}
 
