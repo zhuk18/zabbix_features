@@ -650,4 +650,51 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(names(renumbered) === names(nodes), 'compareNodes: other ids, the same order', names(renumbered));
 	ok(order([...nodes].reverse()) === order(nodes), 'compareNodes: the order does not depend on the order of the list');
 }
+// ---- the tree (§12.10 item 23) ----
+{
+	const node = id => G.layoutNode({id, label: 'node ' + id, type: 'device'}, 'large');
+	const link = ([source, target]) => ({source, target});
+	const overlap_free = nodes => G.overlappingPairs(nodes).length === 0;
+	const places = nodes => JSON.stringify([...nodes].sort((a, b) => a.id.localeCompare(b.id)).map(n => [n.id, Math.round(n.x), Math.round(n.y)]));
+	const run = (ids, pairs, groups) => {
+		const nodes = ids.map(node);
+		const links = pairs.map(link);
+		const result = G.placeTree(nodes, links, 'f', {x: 0, y: 0}, groups);
+		return {nodes, links, result, by: new Map(nodes.map(n => [n.id, n]))};
+	};
+	const ids = ['f', 'a', 'b', 'c', 'a1', 'a2', 'b1', 'x', 'two'];
+	const pairs = [['f', 'a'], ['f', 'b'], ['f', 'c'], ['a', 'a1'], ['a', 'a2'], ['b', 'b1'], ['b', 'two'], ['c', 'two']];
+	const one = run(ids, pairs);
+	ok(one.by.get('f').x === 0 && one.by.get('f').y === 0, 'tree: the focus host is at the top place');
+	ok(one.by.get('a').y === one.by.get('c').y && one.by.get('a1').y > one.by.get('a').y && one.by.get('a').y > 0, 'tree: row n holds the nodes at distance n');
+	ok(overlap_free(one.nodes), 'tree: no box overlaps another');
+	ok(one.by.get('x').y > one.by.get('a1').y, 'tree: a node without a path is in the last row');
+	const between = [one.by.get('b').x, one.by.get('c').x].sort((p, q) => p - q);
+	ok(one.by.get('two').x > between[0] - 60 && one.by.get('two').x < between[1] + 60, 'tree: a node with two parents is at about their mean place', [between, one.by.get('two').x]);
+	ok(places(run([...ids].reverse(), [...pairs].reverse()).nodes) === places(one.nodes), 'tree: the same data in another order gives the same places');
+
+	const row = run(['f', 'a', 'b', 'c'], [['f', 'a'], ['f', 'b'], ['f', 'c'], ['a', 'c'], ['a', 'b']]);
+	const [left, middle, right] = ['a', 'b', 'c'].map(id => row.by.get(id)).sort((p, q) => p.x - q.x);
+	const bent = row.links.map((l, i) => ({l, bend: row.result.bends[i]})).filter(item => item.bend !== 0);
+	ok(bent.length === 1 && [bent[0].l.source, bent[0].l.target].sort().join() === [left.id, right.id].sort().join(), 'tree: a line inside a row that would pass through a node is a curve, the others are straight', row.result.bends);
+	const curve = G.curve(row.by.get(bent[0].l.source), row.by.get(bent[0].l.target), 0, 1, 16, bent[0].bend);
+	ok(curve.d.includes('Q') && curve.mid.y < middle.y - middle.shape_h / 2, 'tree: the curve goes above the node', [curve.mid, middle.y]);
+
+	const ring = Array.from({length: 8}, (_, i) => 'r' + i);
+	const ring_pairs = ring.map((id, i) => [id, ring[(i + 1) % 8]]);
+	ring[0] = 'f';
+	ring_pairs.forEach(pair => pair.forEach((id, i) => { if (id === 'r0') pair[i] = 'f'; }));
+	const circle = run(ring, ring_pairs);
+	ok(overlap_free(circle.nodes) && circle.result.rows === 5 && circle.result.bends.every(bend => bend === 0), 'tree: a ring of 8 switches is 5 rows, without overlap', circle.result.rows);
+
+	const members = Array.from({length: 13}, (_, i) => 'm' + String(i).padStart(2, '0'));
+	const grouped = run(['f', 'a', 'b', ...members], [['f', 'a'], ['f', 'b'], ...members.map(id => ['a', id])], [{parent: 'a', members}]);
+	const frame = grouped.result.frames[0];
+	const inside = n => n.x - n.box.w / 2 >= frame.x && n.x + n.box.w / 2 <= frame.x + frame.width && n.y + n.box.top >= frame.y && n.y + n.box.bottom <= frame.y + frame.height;
+	const lines = new Set(members.map(id => grouped.by.get(id).y));
+	ok(grouped.result.frames.length === 1 && members.every(id => inside(grouped.by.get(id))), 'tree: an unfolded group is in one frame');
+	ok(lines.size === 3 && [...lines].every(y => members.filter(id => grouped.by.get(id).y === y).length <= 5), 'tree: its rows have at most 5 Devices');
+	ok(Math.min(...lines) > grouped.by.get('a').y && overlap_free(grouped.nodes), 'tree: the group is under its parent, without overlap');
+	ok(['f', 'a', 'b'].every(id => !inside(grouped.by.get(id))), 'tree: no other node is in the frame');
+}
 console.log('\nAll ' + n + ' topology graph checks passed.');

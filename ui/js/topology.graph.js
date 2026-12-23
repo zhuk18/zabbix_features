@@ -460,6 +460,175 @@
 		return radius;
 	}
 
+	// ---- the tree (§12.10 item 23, a trial behind the URL parameter layout=tree) ----
+	const TREE_ROW_GAP = 70;
+	const TREE_ROW_GAP_MAX = 200;
+	const TREE_COLUMNS = 5;
+	const FRAME_PAD = 8;
+
+	/** The x of the items of one row, in their order: each as near to its wish as the gaps allow (least squares, x nondecreasing: the adjacent blocks in the wrong order are pooled). */
+	function spreadRow(items, wishes) {
+		const offsets = [0];
+		for (let i = 1; i < items.length; i++) {
+			offsets.push(offsets[i - 1] + (items[i - 1].box.w + items[i].box.w) / 2 + BOX_GAP);
+		}
+		const blocks = [];
+		items.forEach((item, i) => {
+			blocks.push({sum: wishes[i] - offsets[i], count: 1});
+			while (blocks.length > 1) {
+				const last = blocks[blocks.length - 1];
+				const before = blocks[blocks.length - 2];
+				if (before.sum / before.count <= last.sum / last.count) {
+					break;
+				}
+				before.sum += last.sum;
+				before.count += last.count;
+				blocks.pop();
+			}
+		});
+		let i = 0;
+		blocks.forEach(block => {
+			for (let k = 0; k < block.count; k++, i++) {
+				items[i].x = block.sum / block.count + offsets[i];
+			}
+		});
+	}
+
+	/**
+	 * The tree with a focus host: row 0 the focus host, row n the nodes at distance n, a node under its parent (with several parents: their mean place), the nodes without a path in the last row;
+	 * the order in a row by the barycentre of the neighbors on the rows next to it. The members of an unfolded group (`groups`: [{parent, members}]) stand in rows of at most 5 in one frame, under
+	 * the parent. Sets x, y of the nodes (the focus host at `top`). Returns {frames: [{parent, x, y, width, height}], bends: the bend of each link of `links` (0: a straight line; else the line
+	 * joins two nodes of one row and would pass through a node between them: the offset of its middle for `curve`), rows}.
+	 */
+	function placeTree(nodes, links, focus_id, top, groups = []) {
+		const by_id = new Map(nodes.map(node => [node.id, node]));
+		const dist = distances(nodes.map(node => node.id), links, focus_id);
+		const lost = Math.max(0, ...dist.values()) + 1;
+		const block_of = new Map();
+		const items = [];
+		groups.forEach(group => {
+			const members = group.members.map(id => by_id.get(id)).filter(node => node !== undefined && !block_of.has(node.id));
+			if (!members.length || !by_id.has(group.parent)) {
+				return;
+			}
+			members.sort((a, b) => compareNodes(a, b, by_id));
+			const columns = Math.min(TREE_COLUMNS, members.length);
+			const lines = Math.ceil(members.length / TREE_COLUMNS);
+			const cell_w = Math.max(...members.map(node => node.box.w)) + BOX_GAP;
+			const cell_h = Math.max(...members.map(node => node.box.h)) + 3 * BOX_GAP;
+			// every second row is half a cell to the side, so that a line from the parent to a node of a lower row has a way between the nodes above
+			const shift = lines > 1 ? cell_w / 2 : 0;
+			const box = {
+				w: columns * cell_w + shift + 2 * FRAME_PAD,
+				top: Math.min(...members.map(node => node.box.top)) - FRAME_PAD,
+				bottom: (lines - 1) * cell_h + Math.max(...members.map(node => node.box.bottom)) + FRAME_PAD
+			};
+			const item = {id: 'block:' + group.parent, block: {parent: group.parent, members, columns, cell_w, cell_h, shift}, box, parents: [group.parent]};
+			members.forEach(node => block_of.set(node.id, item));
+			items.push(item);
+		});
+		const item_of = id => block_of.get(id) ?? by_id.get(id);
+		nodes.filter(node => !block_of.has(node.id)).forEach(node => items.push(node));
+
+		const above = new Map(items.map(item => [item, []]));
+		const below = new Map(items.map(item => [item, []]));
+		const row_of = item => item.block ? (dist.has(item.block.parent) ? dist.get(item.block.parent) + 1 : lost) : (dist.get(item.id) ?? lost);
+		const rows = [];
+		items.forEach(item => {
+			const row = row_of(item);
+			(rows[row] ??= []).push(item);
+		});
+		links.forEach(link => {
+			if (!by_id.has(link.source) || !by_id.has(link.target)) {
+				return;
+			}
+			const a = item_of(link.source);
+			const b = item_of(link.target);
+			const step = row_of(b) - row_of(a);
+			if (step === 1) {
+				below.get(a).push(b);
+				above.get(b).push(a);
+			}
+			else if (step === -1) {
+				below.get(b).push(a);
+				above.get(a).push(b);
+			}
+		});
+		const filled = rows.filter(row => row !== undefined);
+		// the start order does not depend on the order of the data (compareNodes); the order of the blocks is that of their parents
+		const key = item => item.block ? by_id.get(item.block.parent) : item;
+		filled.forEach(row => {
+			row.sort((a, b) => compareNodes(key(a), key(b), by_id) || (a.block ? 1 : 0) - (b.block ? 1 : 0));
+			row.forEach(item => {
+				item.x = undefined;
+			});
+			spreadRow(row, row.map(() => 0));
+		});
+		const mean = list => list.reduce((sum, item) => sum + item.x, 0) / list.length;
+		const arrange = (row, neighbors) => {
+			const wishes = new Map(row.map(item => [item, neighbors.get(item).length ? mean(neighbors.get(item)) : item.x]));
+			const before = new Map(row.map((item, i) => [item, i]));
+			row.sort((a, b) => (wishes.get(a) - wishes.get(b)) || (before.get(a) - before.get(b)));
+			spreadRow(row, row.map(item => wishes.get(item)));
+		};
+		for (let pass = 0; pass < 3; pass++) {
+			filled.slice(1).forEach(row => arrange(row, above));
+			filled.slice(0, -1).reverse().forEach(row => arrange(row, below));
+		}
+		filled.slice(1).forEach(row => arrange(row, above));
+
+		const shift_x = top.x - (by_id.get(focus_id)?.x ?? 0);
+		let y = top.y;
+		let previous = null;
+		filled.forEach(row => {
+			if (previous !== null) {
+				// a flat line to a far node runs along its row: the rows stand farther apart when the lines are long
+				const reach = Math.max(0, ...row.flatMap(item => above.get(item).map(parent => Math.abs(parent.x - item.x))));
+				y += Math.max(...previous.map(item => item.box.bottom)) + Math.min(TREE_ROW_GAP_MAX, Math.max(TREE_ROW_GAP, reach * 0.15))
+					- Math.min(...row.map(item => item.box.top));
+			}
+			row.forEach(item => {
+				item.x += shift_x;
+				item.y = y;
+			});
+			previous = row;
+		});
+
+		const frames = [];
+		items.filter(item => item.block).forEach(item => {
+			const {members, columns, cell_w, cell_h, shift, parent} = item.block;
+			members.forEach((node, i) => {
+				const line = Math.floor(i / TREE_COLUMNS);
+				node.x = item.x - (columns * cell_w + shift) / 2 + cell_w / 2 + (i % TREE_COLUMNS) * cell_w + (line % 2) * shift;
+				node.y = item.y + line * cell_h;
+			});
+			frames.push({parent, x: item.x - item.box.w / 2, y: item.y + item.box.top, width: item.box.w, height: item.box.bottom - item.box.top});
+		});
+
+		const bends = links.map(link => {
+			const a = by_id.get(link.source);
+			const b = by_id.get(link.target);
+			if (!a || !b || a === b || a.y !== b.y) {
+				return 0;
+			}
+			let need = 0;
+			nodes.forEach(node => {
+				if (node === a || node === b || node.y !== a.y) {
+					return;
+				}
+				const u = (node.x - a.x) / (b.x - a.x);
+				if (u > 0 && u < 1) {
+					const v = Math.min(0.9, Math.max(0.1, u));
+					need = Math.max(need, (node.shape_h / 2 + 14) / (4 * v * (1 - v)));
+				}
+			});
+			// upwards, away from the labels (they are under the nodes)
+			return need === 0 ? 0 : (b.x > a.x ? -need : need);
+		});
+
+		return {frames, bends, rows: filled.length};
+	}
+
 	/**
 	 * The leaves of an unfolded group on an arc around the parent (§12.8, 2.72): in the largest free angle between the other lines of the parent (`other_angles`: the angles, in radians, of
 	 * its lines to the nodes that are not in the group), in the given order (the caller orders them by the parent's local port); the radius grows until they fit. Returns [{node, x, y}].
@@ -1105,21 +1274,21 @@
 	 * A set of parallel links between the same two nodes (§12.3 "Parallel links"): separate curved lines at a fixed distance from each other. For link i of count: the path from s to t
 	 * (quadratic curve) and the middle point of the line (for a badge). A single link is a straight line.
 	 */
-	function curve(s, t, index, count, spacing = 16) {
+	function curve(s, t, index, count, spacing = 16, bend = 0) {
 		const dx = t.x - s.x;
 		const dy = t.y - s.y;
 		const length = Math.hypot(dx, dy) || 1;
-		const offset = (index - (count - 1) / 2) * spacing;
+		const offset = (index - (count - 1) / 2) * spacing + bend;
 		const nx = -dy / length;
 		const ny = dx / length;
 		const cx = (s.x + t.x) / 2 + nx * offset * 2;
 		const cy = (s.y + t.y) / 2 + ny * offset * 2;
 
 		return {
-			d: count === 1 ? `M${s.x},${s.y}L${t.x},${t.y}` : `M${s.x},${s.y}Q${cx},${cy} ${t.x},${t.y}`,
-			mid: count === 1 ? {x: (s.x + t.x) / 2, y: (s.y + t.y) / 2} : {x: (s.x + 2 * cx + t.x) / 4, y: (s.y + 2 * cy + t.y) / 4},
+			d: count === 1 && !bend ? `M${s.x},${s.y}L${t.x},${t.y}` : `M${s.x},${s.y}Q${cx},${cy} ${t.x},${t.y}`,
+			mid: count === 1 && !bend ? {x: (s.x + t.x) / 2, y: (s.y + t.y) / 2} : {x: (s.x + 2 * cx + t.x) / 4, y: (s.y + 2 * cy + t.y) / 4},
 			// the point at the fraction u (0..1) of the line, by its parameter (u = 0.5 is `mid`)
-			at: u => (count === 1
+			at: u => (count === 1 && !bend
 				? {x: s.x + (t.x - s.x) * u, y: s.y + (t.y - s.y) * u}
 				: {x: (1 - u) * (1 - u) * s.x + 2 * (1 - u) * u * cx + u * u * t.x, y: (1 - u) * (1 - u) * s.y + 2 * (1 - u) * u * cy + u * u * t.y})
 		};
@@ -1236,7 +1405,7 @@
 
 	/** The curves (u -> point) of the drawn lines other than the line (a, b, index, count): `lines` = [{a, b, index, count}]. */
 	function otherCurves(lines, a, b, index, count) {
-		return lines.filter(line => !(line.a === a && line.b === b && line.index === index && line.count === count)).map(line => curve(line.a, line.b, line.index, line.count).at);
+		return lines.filter(line => !(line.a === a && line.b === b && line.index === index && line.count === count)).map(line => curve(line.a, line.b, line.index, line.count, 16, line.bend).at);
 	}
 
 	/**
@@ -1573,5 +1742,5 @@
 		return rows.sort((a, b) => natural(first(a).port, first(b).port));
 	}
 
-	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeRadial, curve, parallelIndex};
+	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeRadial, placeTree, curve, parallelIndex};
 });

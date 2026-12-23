@@ -104,6 +104,9 @@ const view = new class {
 		this.pinned = new Set();           // 2.100: the nodes chosen in the search are drawn also without a link, until the filter is applied
 		this.leaf_groups = [];
 		this.relayout = true;
+		// the trial of the tree (§12.10 item 23): the URL parameter layout=tree; Apply and Reset keep it
+		this.tree = new URLSearchParams(window.location.search).get('layout') === 'tree';
+		this.tree_anchor = null;
 		// the filter of the URL (§12.1 "Page header", 2.98): the server has set the controls; the page starts with what they show
 		this.show_unlinked = document.getElementById('topology-filter-unlinked').checked;
 		// The filter "possible duplicate" (topology-1-model.md §12.1, 2.47, 2.49; FR-C V-16, V-17): the server answers with the Devices that have a candidate (linked
@@ -442,6 +445,9 @@ const view = new class {
 		}
 		if (document.getElementById('topology-filter-unlinked').checked) {
 			url.set('show_unlinked', '1');
+		}
+		if (this.tree) {
+			url.set('layout', 'tree');
 		}
 		history.replaceState(history.state, '', `zabbix.php?${url.toString()}`);
 	}
@@ -4203,6 +4209,58 @@ const view = new class {
 				node.fy = undefined;
 			});
 		}
+		// the tree (§12.10 item 23) replaces the places of the rings: the whole tree again at every drawing, the focus host where it was, so that a fold or an unfold does not move the view (§12.8)
+		const tree = this.tree && focus_id !== null;
+		let tree_frames = [];
+		const tree_bends = new Map();
+		if (tree) {
+			const dragged = new Map(nodes.filter(node => node.fx !== undefined && node.fx !== null).map(node => [node, [node.fx, node.fy]]));
+			const unfolded = (this.leaf_groups ?? []).filter(group => this.unfolded.has(String(group.parent)))
+				.map(group => ({parent: String(group.parent), members: group.devices.map(String)}));
+			const placed = G.placeTree(nodes, simulation_links, focus_id, (!relayout && this.tree_anchor) || {x: 0, y: 0}, unfolded);
+			const focus = node_by_id.get(focus_id);
+			tree_frames = placed.frames;
+			if (relayout || !this.tree_anchor) {
+				// the whole tree inside the area, from its top left
+				const lefts = [...nodes.map(node => node.x - node.box.w / 2), ...tree_frames.map(frame => frame.x)];
+				const tops = [...nodes.map(node => node.y + node.box.top), ...tree_frames.map(frame => frame.y)];
+				const dx = padding - Math.min(...lefts);
+				const dy = padding - Math.min(...tops);
+				nodes.forEach(node => {
+					node.x += dx;
+					node.y += dy;
+				});
+				tree_frames.forEach(frame => {
+					frame.x += dx;
+					frame.y += dy;
+				});
+				this.tree_anchor = {x: focus.x, y: focus.y};
+			}
+			width = Math.max(view_width, ...nodes.map(node => node.x + node.box.w / 2 + padding));
+			height = Math.max(view_height, ...nodes.map(node => node.y + node.box.bottom + padding));
+			if (relayout) {
+				// a tree smaller than the area stands in its middle
+				const dx = (width - Math.max(...nodes.map(node => node.x + node.box.w / 2)) - padding) / 2;
+				nodes.forEach(node => {
+					node.x += dx;
+				});
+				tree_frames.forEach(frame => {
+					frame.x += dx;
+				});
+				this.tree_anchor = {x: focus.x, y: focus.y};
+			}
+			dragged.forEach(([x, y], node) => {
+				if (!relayout) {
+					node.x = x;
+					node.y = y;
+				}
+			});
+			simulation_links.forEach((link, i) => {
+				if (placed.bends[i]) {
+					tree_bends.set(`${link.source}|${link.target}`, placed.bends[i]);
+				}
+			});
+		}
 		this.view_size = {width, height, keep: true};
 		// 091 (§12.1 "Scale"): the view is the size of the window and the graph is drawn at scale 1 or more; the user pans (drag on the empty area) and zooms out (wheel). The double click
 		// does not zoom (it folds a group, §12.8); a double click on the empty area does nothing, as before the zoom was there.
@@ -4237,7 +4295,7 @@ const view = new class {
 				const best = focus_id !== null ? node_by_id.get(focus_id)
 					: nodes.reduce((top, node) => ((drawn_links.get(String(node.id)) ?? 0) > (drawn_links.get(String(top.id)) ?? 0) ? node : top), nodes[0]);
 				if (best) {
-					centre = {x: best.x, y: best.y};
+					centre = {x: best.x, y: tree ? best.y + view_height / 2 - padding - 30 : best.y};
 				}
 			}
 			this.zoom_transform = d3.zoomIdentity.translate(view_width / 2 - centre.x, view_height / 2 - centre.y);
@@ -4267,7 +4325,13 @@ const view = new class {
 		const parallel = G.parallelIndex(simulation_links);
 		simulation_links.forEach((link, i) => {
 			link.parallel = parallel[i];
+			// a line of the tree inside a row that would pass through a node is a curve
+			link.bend = tree_bends.get(`${link.source.id}|${link.target.id}`) ?? -(tree_bends.get(`${link.target.id}|${link.source.id}`) ?? 0);
 		});
+		// the frame of an unfolded group in the tree: a thin outline, under the lines
+		scene.append('g').selectAll('rect').data(tree_frames).join('rect').attr('class', 'topology-group-frame')
+			.attr('x', frame => frame.x).attr('y', frame => frame.y).attr('width', frame => frame.width).attr('height', frame => frame.height).attr('rx', 8)
+			.style('fill', 'none').style('stroke', '#c4ccd6').style('stroke-width', 1).style('pointer-events', 'none');
 
 		// Two independent visual channels on physical_link: dash pattern = provenance (dashed = manual), color + stroke-width = severity of the problems on the port items
 		// (§12.3); opacity = stale or superseded. A bundle of device-level links is one line. Parallel links are separate curved lines (§12.3, 2.70).
@@ -4455,7 +4519,7 @@ const view = new class {
 				menu: ['physical_link', 'device_link', 'lag_bundle', 'junction_link', 'junction_member'].includes(link.type),      // a click opens the menu of the line (task 117 section 3; a Junction line too, 2026-12-18); a group line opens its panel
 				junction_node,
 				member: junction_node && link.type === 'junction_member' ? (link.source === junction_node ? link.target : link.source) : null,
-				d: () => G.curve(link.source, link.target, link.parallel.index, link.parallel.count).d,
+				d: () => G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).d,
 				glow: () => glows.nodes()[i],
 				tooltip: () => group_node ? describeSubject(group_node) : (junction_node ? this.junctionLineTooltip(link, junction_node) : link_tooltip(link)),
 				open: () => {
@@ -4627,7 +4691,7 @@ const view = new class {
 								mark: G.markOf(link) !== null, mark_only: link.type !== 'lag_bundle'}));
 						const all_lines = simulation_links.map(link => ({a: link.source, b: link.target, index: link.parallel.index, count: link.parallel.count}));
 						// 2.84 (§12.1 "No line through a node"): after a drag the nodes that a line crosses are moved off it (the dragged node and the other fixed nodes stay)
-						for (let pass = 0; pass < 8; pass++) {
+						for (let pass = 0; pass < 8 && !tree; pass++) {
 							G.clearThroughLines(nodes, all_lines, {width, height, padding});
 							const room = G.makeLabelRoom(nodes, bundle_lines, {width, height, padding}, 60, all_lines);
 							if (room && G.linesThrough(nodes, all_lines, 2).length === 0) {
@@ -4807,8 +4871,8 @@ const view = new class {
 		}).on('mouseleave.hint', () => this.hideHint());
 
 		const draw_positions = () => {
-			links.attr('d', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count).d);
-			glows.attr('d', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count).d);
+			links.attr('d', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).d);
+			glows.attr('d', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).d);
 			node_selection.attr('transform', node => `translate(${node.x},${node.y})`);
 			ghost_lines.attr('x1', ghost => ghost.from.x).attr('y1', ghost => ghost.from.y)
 				.attr('x2', ghost => ghost.to.x).attr('y2', ghost => ghost.to.y);
@@ -4817,7 +4881,7 @@ const view = new class {
 				.attr('x2', pair => pair.to.x).attr('y2', pair => pair.to.y);
 			pair_labels.attr('x', pair => (pair.from.x + pair.to.x) / 2).attr('y', pair => (pair.from.y + pair.to.y) / 2 - 5);
 			link_badges.attr('transform', link => {
-				const mid = G.curve(link.source, link.target, link.parallel.index, link.parallel.count).mid;
+				const mid = G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).mid;
 				return `translate(${mid.x},${mid.y})`;
 			});
 			// §12.3 (2.73): the label of a bundle is at the point between 30 % and 70 % of its line where its box touches no node box and no label placed before it; the middle when it is free
@@ -4825,7 +4889,7 @@ const view = new class {
 			const placed = [];
 			const view_places = [];
 			lag_labels.each(function (link) {
-				const line = G.curve(link.source, link.target, link.parallel.index, link.parallel.count);
+				const line = G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend);
 				const place = G.placeLabel(line.at, G.labelWidth(link.label, label_measure), [...node_boxes, ...placed]);
 				placed.push(place.box);
 				d3.select(this).attr('x', place.x).attr('y', place.y);
@@ -4833,16 +4897,16 @@ const view = new class {
 			});
 			this.lag_label_places = view_places;
 			anchor_labels.each(function (link) {
-				const line = G.curve(link.source, link.target, link.parallel.index, link.parallel.count);
+				const line = G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend);
 				const place = G.placeLabel(line.at, G.labelWidth(link.anchor_port, label_measure), [...node_boxes, ...placed]);
 				placed.push(place.box);
 				d3.select(this).attr('x', place.x).attr('y', place.y);
 			});
 			// 2.101: the warning marks after the labels: each one at the middle of its line, or at the free point nearest to it (the label of a bundle is an obstacle, a mark is never on it)
 			const mark_places = [];
-			const drawn_line_list = simulation_links.map(line => ({a: line.source, b: line.target, index: line.parallel.index, count: line.parallel.count}));
+			const drawn_line_list = simulation_links.map(line => ({a: line.source, b: line.target, index: line.parallel.index, count: line.parallel.count, bend: line.bend}));
 			speed_marks.each(function (link) {
-				const place = G.placeMark(G.curve(link.source, link.target, link.parallel.index, link.parallel.count).at, placed, 0.01,
+				const place = G.placeMark(G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).at, placed, 0.01,
 					G.otherCurves(drawn_line_list, link.source, link.target, link.parallel.index, link.parallel.count), node_boxes);
 				placed.push(place.box);
 				d3.select(this).attr('transform', `translate(${place.x},${place.y})`);
@@ -4853,8 +4917,8 @@ const view = new class {
 			extra_glows.selectAll('path').attr('d', function () {
 				return this.d_fn();
 			});
-			bundle_labels.attr('x', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count).mid.x)
-				.attr('y', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count).mid.y - 6);
+			bundle_labels.attr('x', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).mid.x)
+				.attr('y', link => G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).mid.y - 6);
 		};
 		draw_positions();
 		this.drawn_nodes = nodes;

@@ -27,6 +27,8 @@ class CControllerTopologyView extends CController {
 			'hops' => 'string',
 			'only_duplicates' => 'in 1',
 			'show_unlinked' => 'in 1',
+			// the trial of the tree (§12.10 item 23); the page reads it from the URL
+			'layout' => 'in tree',
 		]);
 
 		if (!$ret) {
