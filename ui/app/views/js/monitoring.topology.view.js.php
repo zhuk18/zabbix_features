@@ -41,6 +41,14 @@ const view = new class {
 		return payload;
 	}
 
+	// The messages of the page are standard message boxes (§12.10 item 21); a new one replaces the one before it.
+	showMessage(type, title) {
+		this.message_box?.remove();
+		clearMessages();
+		this.message_box = makeMessageBox(type, [], title, true, false);
+		addMessage(this.message_box);
+	}
+
 	// Every mutating action (promote, link, ...) can now be legitimately rejected by the backend (e.g. the
 	// 1:1 represented_by constraint of topology-1-model.md "`represented_by` (Device → Host or Proxy)") — without this, request()'s thrown Error was an unhandled promise
 	// rejection: the click did nothing visible and the failure only showed up in the browser console.
@@ -50,7 +58,7 @@ const view = new class {
 			await action();
 		}
 		catch (error) {
-			alert(error.message);
+			this.showMessage('bad', error.message);
 		}
 		finally {
 			this.busy--;
@@ -246,7 +254,7 @@ const view = new class {
 	// "Accept discovery" records a request too (no run in the web request): the change applies at the next run, and the page says so.
 	async waitSystemIngest(answer) {
 		this.requested_here = true;
-		alert(answer?.message ?? <?= json_encode(_('The change applies at the next run of the reconciliation.')) ?>);
+		this.showMessage('good', answer?.message ?? <?= json_encode(_('The change applies at the next run of the reconciliation.')) ?>);
 		this.pollIngestStatus();
 		await this.loadDevices();
 	}
@@ -343,7 +351,7 @@ const view = new class {
 			catch (error) {
 				this.ingest_polling = false;
 				this.setRunState('');
-				alert(error.message);
+				this.showMessage('bad', error.message);
 				return;
 			}
 
@@ -385,17 +393,9 @@ const view = new class {
 			this.updateRunLine();
 
 			if (status.status === 'done') {
-				const summary = status.summary ?? {};
-				alert(<?= json_encode(_('Discovery ingest finished.')) ?> +
-					`\n${<?= json_encode(_('Devices created')) ?>}: ${summary.devices_created ?? 0}` +
-					`\n${<?= json_encode(_('Devices updated')) ?>}: ${summary.devices_updated ?? 0}` +
-					`\n${<?= json_encode(_('Ports created')) ?>}: ${summary.ports_created ?? 0}` +
-					`\n${<?= json_encode(_('Links created')) ?>}: ${summary.links_created ?? 0}` +
-					`\n${<?= json_encode(_('Links superseded')) ?>}: ${summary.links_superseded ?? 0}` +
-					`\n${<?= json_encode(_('Links revived')) ?>}: ${summary.links_revived ?? 0}` +
-					`\n${<?= json_encode(_('Ports with several neighbors')) ?>}: ${summary.ports_ambiguous ?? 0}` +
-					`\n${<?= json_encode(_('Links where LLDP and CDP report different remote ports')) ?>}: ${summary.links_ports_differ ?? 0}`);
+				// the numbers of the run are in the window Last run (§12.10 item 21)
 				await this.loadDevices();
+				this.showMessage('good', <?= json_encode(_('Reconciliation finished.')) ?>);
 			}
 			// a failed run opens no dialog (D57 item 2): the Last run view says failed (FR-C V-18 item 1.1), the header keeps the state of V-21
 		};
@@ -981,7 +981,7 @@ const view = new class {
 			this.requested_here = true;
 			this.pollIngestStatus();
 		}
-		alert(<?= json_encode(_('A run is requested. The manual link is replaced at the next run.')) ?>);
+		this.showMessage('good', <?= json_encode(_('A run is requested. The manual link is replaced at the next run.')) ?>);
 	}
 
 	// Duplicate candidates of a Device (topology-1-model.md §6.7.5, "Side panels"): every value shown comes from the network or from
@@ -2259,8 +2259,7 @@ const view = new class {
 	// (the reload finds that its selection is gone and clears it)
 	async afterLinkDeleted() {
 		await this.loadDevices();
-		clearMessages();
-		addMessage(makeMessageBox('good', [], <?= json_encode(_('Link deleted')) ?>, true, false));
+		this.showMessage('good', <?= json_encode(_('Link deleted')) ?>);
 	}
 
 	// The menu "⋯": a button and a list of items, each {label, href, cls, attrs}; no item → no menu. The list opens at the button (fixed position: the panel scrolls).

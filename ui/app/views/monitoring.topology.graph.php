@@ -274,11 +274,7 @@ $topology_filter = (new CFilter())
 							'' => _('No limit'), 1 => '1', 2 => '2', 3 => '3', 4 => '4', 5 => '5', 6 => '6'
 						])),
 					// the help text of the view scope is in a hint, not as fixed text above the graph (§12.1)
-					makeHelpIcon(_('The Hosts of the selected host groups and the focus host are the start nodes. The view shows every '.
-						'node at a distance of Depth or less from a start node (no Depth: no limit). Distance counts only links: one '.
-						'physical link or device-level link is 1; a Device and its Host or Proxy, and a Host and its monitoring Proxy, '.
-						'are never a hop. Only links whose two ends are in the view are drawn. Each node is drawn as its Host or Proxy, '.
-						'also at the edge of the view. "Reset" clears the selection and the filter: the graph is empty again, as at the first visit.'))
+					makeHelpIcon(_('How many links from the focus host or the hosts of the groups the graph shows.'))
 				])
 			]),
 		(new CFormGrid())
