@@ -2057,20 +2057,18 @@ const view = new class {
 				document.getElementById('topology-filter-apply').click();
 			});
 		}
-		// D197: the list of the observations of this host, when it has rows
-		if (node.type === 'host' && node.hostid && node.has_rows) {
+		// D203: one item. A host with rows: its own rows; another node (a Device, a proxy, a host without rows): what its neighbors report about it
+		const observations = node.type === 'host' && node.hostid && node.has_rows
+			? `filter_hostids%5B%5D=${encodeURIComponent(node.hostid)}`
+			: (device ? `deviceid=${encodeURIComponent(device.id)}` : null);
+		if (observations !== null) {
 			item(<?= json_encode(_('Topology observations')) ?>, () => {
-				window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&filter_hostids%5B%5D=${encodeURIComponent(node.hostid)}`;
+				window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&${observations}`;
 			});
 		}
 		const group = (this.leaf_groups ?? []).find(candidate => String(candidate.parent) === String(node.id));
 		if (group) {
 			item(this.groupToggleText(group.parent, group.devices.length), () => this.guard(() => this.toggleGroup(group.parent)));
-		}
-		if (device) {
-			item(<?= json_encode(_('Neighbor reports')) ?>, () => {
-				window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&deviceid=${encodeURIComponent(device.id)}`;
-			});
 		}
 		if (device && ((device.duplicates ?? []).length || (device.dismissed ?? []).length)) {
 			item(<?= json_encode(_('Possible duplicates')) ?>, in_panel(() => {
@@ -2117,7 +2115,7 @@ const view = new class {
 		return items;
 	}
 
-	// The menu of a line (§12.3): Link details (the link panel, as a click opened it before), Neighbor reports of the port, Unlink (a manual link, with the confirmation). A LAG bundle: Link details
+	// The menu of a line (§12.3): Link details (the link panel, as a click opened it before), Topology observations of the port, Unlink (a manual link, with the confirmation). A LAG bundle: Link details
 	// (the bundle panel); Unlink is in its members. A ghost line (a manual link that discovery contradicts): Open link, Keep manual, Accept discovery.
 	lineMenuItems(entry) {
 		const items = [];
@@ -2125,7 +2123,7 @@ const view = new class {
 		const link = entry.link ?? null;
 		if (entry.junction_node) {
 			// a line of a Junction projection (2026-12-18): the menu of a line, as a link has. "Junction details" is the panel that a click opened before; "Device details" the panel of the Device at
-			// the end of a member line; "Neighbor reports" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
+			// the end of a member line; "Topology observations" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
 			const junction = entry.junction_node.junction;
 			item(<?= json_encode(_('Junction details')) ?>, () => entry.open());
 			if (entry.member) {
@@ -2138,7 +2136,7 @@ const view = new class {
 			const merged_parts = junction.parts?.length > 1 ? junction.parts : null;
 			(merged_parts ?? (junction.port_id ? [junction] : [])).forEach(part => {
 				const place = merged_parts ? `${this.nodes.get(String(part.device_id))?.label ?? part.device_name ?? ''} ${part.port_name ?? ''}`.trim() : this.junctionPlace(entry.junction_node);
-				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${place})`, () => {
+				item(<?= json_encode(_('Topology observations')) ?> + ` (${place})`, () => {
 					window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&portid=${encodeURIComponent(part.port_id)}`;
 				});
 			});
@@ -2146,10 +2144,10 @@ const view = new class {
 		}
 		if (entry.ghost) {
 			item(<?= json_encode(_('Link details')) ?>, () => entry.open());
-			// the reports of the port that reports the other neighbor (§12.11)
+			// the rows of the port that reports the other neighbor (§12.11)
 			const shadow = entry.ghost.shadow;
 			if (shadow.local_port_id) {
-				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${shadow.reporter.name} ${shadow.local_port ?? '?'})`, () => {
+				item(<?= json_encode(_('Topology observations')) ?> + ` (${shadow.reporter.name} ${shadow.local_port ?? '?'})`, () => {
 					window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&portid=${encodeURIComponent(shadow.local_port_id)}`;
 				});
 			}
@@ -2166,7 +2164,7 @@ const view = new class {
 		if (link && link.type !== 'lag_bundle') {
 			[[link.source, link.source_port, link.source_port_id], [link.target, link.target_port, link.target_port_id]].forEach(([end, port, port_id]) => {
 				if (port_id) {
-					item(<?= json_encode(_('Neighbor reports')) ?> + ` (${end?.name ?? '?'} ${port ?? '?'})`, () => {
+					item(<?= json_encode(_('Topology observations')) ?> + ` (${end?.name ?? '?'} ${port ?? '?'})`, () => {
 						window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&portid=${encodeURIComponent(port_id)}`;
 					});
 				}
