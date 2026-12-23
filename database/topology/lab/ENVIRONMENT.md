@@ -84,6 +84,8 @@ Agent `etc/zabbix_agentd.conf`: `LogFile=/home/zhuk/work/logs/zabbix_agent.log`,
 
 Start (manual, nothing is a systemd unit): `cd /home/zhuk/work/branches/zabbix && sbin/zabbix_server -c etc/zabbix_server.conf` (and `sbin/zabbix_agentd -c etc/zabbix_agentd.conf`). The frontend is started with Apache (`systemctl is-enabled apache2` = enabled).
 
+**The topology is off until the administrator turns it on** (D170): `StartTopologyManagers` is 0 by default and `conf/zabbix_server.conf` has it as a comment; an installation sets `StartTopologyManagers=1`. The lab's own configuration on the dev VM is `database/topology/lab/run/zabbix_server.conf` (not in git; a copy of `conf/zabbix_server.conf` with the line set): start the server with `./sbin/zabbix_server -c database/topology/lab/run/zabbix_server.conf`. `c_fence_run.sh` and `corpus_run_check.py` use that file when it is there.
+
 **The one executor of the runs is the C run of the server** (D109). The server must run with `StartTopologyManagers=1`; `labsim` requests every run from it (`topologyrun.request`, a user request, waited for). The server asks for timer runs itself (`TopologyRunPeriod` in `zabbix_server.conf`).
 
 API token for the lab: environment variable `ZBX_TOKEN` (set in `~/.bashrc` or `~/.profile`; the value is a secret and is never written to a file by the tools).

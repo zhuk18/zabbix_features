@@ -17,6 +17,8 @@ The one executor of the run is the C run of the server. Task 241 removed the PHP
 the C run and the JavaScript reference of the native step; they are at the tag `topology_prototypes_final`. Which check of the C run covers a removed test is in the report of task 241
 (`241-report.md`). The inventory that the C fixtures are made from is in `lab/fixtures_c/README.md`.
 
+The C run is off until it is turned on (D170): `StartTopologyManagers` is 0 by default; the server of the lab runs with 1 (`lab/ENVIRONMENT.md`).
+
 ## Levels after D109 (task 216 part 4)
 
 - **Level 1** (quick): `run_php_tests.sh --only <areas of the task>`, after each commit.

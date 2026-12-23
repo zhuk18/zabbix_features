@@ -4,7 +4,9 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-conf=conf/zabbix_server.conf
+# the lab's own server configuration (StartTopologyManagers=1; the file in conf/ keeps the default 0, lab/ENVIRONMENT.md)
+conf=database/topology/lab/run/zabbix_server.conf
+[ -f "$root/$conf" ] || conf=conf/zabbix_server.conf
 out=${1:-$(mktemp -d)}
 py=${LABPY:-$HOME/work/labenv/bin/python}
 

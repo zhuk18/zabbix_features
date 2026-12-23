@@ -153,8 +153,12 @@ try:
     # a request waits and the executor was not seen for 2 minutes (2.146, 2.147): the warning box
     g, text = waiting(graph)
     l = waiting(lastrun)[0]
-    check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check the process that executes the runs.', 'a request waits and the executor was not seen for 2 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
+    check(g['box_visible'] and l['box_visible'] and text == 'The reconciliation does not run. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server and that the server runs.', 'a request waits and the executor was not seen for 2 minutes: the warning box shows in both views', [g['box_visible'], l['box_visible'], text])
     check(not any('does not run' in i['text'] for i in g['items'] + l['items']), 'the warning is not part of the header text', [g['items'], l['items']])
+    never = graph()
+    never_text = never[2]("(document.getElementById('topology-never-ran') || {}).textContent")
+    never[0].close()
+    check(never_text == 'The reconciliation has never run. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server, or click Run reconciliation.', 'the warning "never run" names the option (the box is in the page also while it is hidden)', never_text)
 finally:
     sql("update topo_run set automatic_runs_stopped = %d, requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1" % int(saved_stop))
 

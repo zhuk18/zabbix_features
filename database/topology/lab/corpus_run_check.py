@@ -32,7 +32,10 @@ NOT_PUSHED = {'smartax': ('ports',)}
 # keeps the protocol read first. On a host linked to "Topology by SNMP" the CDP rule is the older one (37 of 39 such hosts of the lab), so it is created first here.
 # mndp (D137, server/041): the template has the source in its step parameter, so the corpus host gets the rule too; its neighbor rows are read after those of the protocols that the table of the claim prefers
 KINDS = {'device': 5, 'ports': 1, 'cdp': 2, 'lldp': 2, 'mndp': 2}
-SERVER_CONF = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'))
+# the lab's own server configuration (StartTopologyManagers=1; the file in conf/ keeps the default 0, lab/ENVIRONMENT.md)
+SERVER_CONF = os.path.join(HERE, 'run', 'zabbix_server.conf')
+if not os.path.exists(SERVER_CONF):
+    SERVER_CONF = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'))
 SERVER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'src', 'zabbix_server', 'zabbix_server'))
 
 

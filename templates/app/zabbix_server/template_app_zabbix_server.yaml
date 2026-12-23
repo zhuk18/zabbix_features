@@ -5258,7 +5258,7 @@ zabbix_export:
               name: 'Zabbix server: Topology runs do not start'
               event_name: 'Zabbix server: A topology run request has waited for more than 10 minutes'
               priority: AVERAGE
-              description: 'The process that executes the topology runs (the worker or the job of the frontend) does not run or does not start the runs.'
+              description: 'The topology manager of Zabbix server does not start the topology runs. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server and that the server runs.'
               manual_close: 'YES'
               tags:
                 - tag: scope

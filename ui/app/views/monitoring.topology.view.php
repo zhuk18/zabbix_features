@@ -82,7 +82,7 @@ $html_page = (new CHtmlPage())
 	);
 
 // 3. "The reconciliation does not run": a warning under the header, in both views (§12.7); the script shows and hides it with the state of the run
-$executor_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation does not run. Check the process that executes the runs.'), false)
+$executor_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation does not run. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server and that the server runs.'), false)
 	->setId('topology-executor-missing');
 if (!$data['executor_missing']) {
 	$executor_box->setAttribute('hidden', 'hidden');
@@ -91,7 +91,7 @@ if (!$data['executor_missing']) {
 $html_page->addItem(new CTag('style', true, '#topology-executor-missing[hidden]{display:none}'));
 $html_page->addItem($executor_box);
 // FR-C V-21 (2.137): no run has ended yet and a topology rule has a snapshot; the script hides it when the status says a run has ended
-$never_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation has never run. Check the process that executes the runs, or click Run reconciliation.'), false)
+$never_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation has never run. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server, or click Run reconciliation.'), false)
 	->setId('topology-never-ran');
 if (!$data['never_ran']) {
 	$never_box->setAttribute('hidden', 'hidden');
