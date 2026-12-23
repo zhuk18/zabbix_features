@@ -1126,6 +1126,7 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		zbx_topology_run_t *run, int *last_heartbeat)
 {
 	zbx_vector_uint64_t	frozen_edges;
+	zbx_jv_t		*stored;
 	int			ret = SUCCEED;
 
 	ZBX_UNUSED(coord_db);
@@ -1183,6 +1184,9 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		}
 		zbx_free(sql);
 	}
+	/* what the stages before have stored; the counts of this one are dropped with its transaction (model 6.11) */
+	stored = zbx_jv_clone(run->summary);
+
 	if (SUCCEED != zbx_topology_links_resolve(run, 1, &frozen_edges))
 	{
 		zbx_dbconn_rollback(work_db);
@@ -1191,6 +1195,9 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		else
 		{
 			run->phase_2_failed = 1;
+			zbx_jv_free(run->summary);
+			run->summary = stored;
+			stored = NULL;
 			zbx_jv_inc(zbx_jv_obj_at(run->summary, "reporters_skipped"), "error", 1);
 			zabbix_log(LOG_LEVEL_WARNING, "topology manager: failed to resolve the neighbor links");
 		}
@@ -1206,6 +1213,7 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		if (SUCCEED != topology_manager_commit(work_db))
 			ret = FAIL;
 	}
+	zbx_jv_free(stored);
 	zbx_vector_uint64_destroy(&frozen_edges);
 	return ret;
 }
@@ -1382,13 +1390,17 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	}
 	{
 		char	error[160] = "";
+		int	run_ok;
 
 		topology_manager_stats(&run, last_heartbeat);
+		run_ok = 0 != run.close_ok && 0 == run.phase_2_failed;
 
-		if (0 == run.close_ok)
+		if (0 != run.phase_2_failed)
+			zbx_strlcpy(error, "The links and observations of this run could not be stored.", sizeof(error));
+		else if (0 == run.close_ok)
 			zbx_snprintf(error, sizeof(error), "%d reporter(s) failed and none succeeded \xe2\x80\x94 see stderr/run log"
 					" for details.", run.close_skipped);
-		status = topology_manager_finish(coord_db, owner, reason, 0 != run.close_ok ? "done" : "error", error,
+		status = topology_manager_finish(coord_db, owner, reason, 0 != run_ok ? "done" : "error", error,
 				run.summary);
 
 		/* a run that added a target of a topology-mode discovery rule starts that rule now */
