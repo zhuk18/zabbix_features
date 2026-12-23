@@ -15,7 +15,7 @@ class CControllerTopologyCrawlDiscover extends CController {
 		return $this->validateJsonInput([
 			'start_hostid' => 'string', 'start_ip' => 'string', 'snmp_version' => 'in 1,2,3', 'snmp_community' => 'string', 'snmp_securityname' => 'string', 'snmp_securitylevel' => 'in 0,1,2',
 			'snmp_authprotocol' => 'string', 'snmp_authpassphrase' => 'string', 'snmp_privprotocol' => 'string', 'snmp_privpassphrase' => 'string', 'snmp_contextname' => 'string',
-			'subnets' => 'required|string', 'groupid' => 'required|string', 'templateid' => 'string', 'keep' => 'in 0,1'
+			'subnets' => 'required|string', 'groupid' => 'required|string', 'templateid' => 'string'
 		]);
 	}
 

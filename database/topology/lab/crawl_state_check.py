@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """server/055 part 4 (UI spec 0.16 §12.12): the state block, through `topology.crawl.state` with a session.
 Checked: no block data without a topology rule; a rule made by the dialog is listed with its links, the counts by reason (the rows of topo_crawl_target) with the Devices of each count, the hosts it made (tag
-topology.crawl with the rule), running when a host was found in the last delay and idle when not; "Keep discovering" on: a run with no target does not stop the rule; off: a run after the last "Discover" that took
-no target disables the rule and the block says "finished", a run that took a target does not, rows from before the last "Discover" do not; the rule is an ordinary rule (status disabled by the page only).
+topology.crawl with the rule), running when a host was found in the last delay and idle when not; nothing disables a rule: after a run with no target it stays enabled and no "Keep discovering" is kept (D158).
 Needs ZBX_TOKEN. Makes users, a group, a start host, rules, an action and rows of topo_crawl_target with the prefix lab055s and removes them in a `finally`.
 """
 import json, os, subprocess, sys, time
@@ -62,10 +61,10 @@ try:
     devices = [r[0] for r in [l.split('\t') for l in subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "select id from topo_nodes where type='device' order by id limit 4"], capture_output=True, text=True).stdout.splitlines()]]
     check(len(devices) == 4, 'the stand has 4 Devices to count', devices)
 
-    print('=== a rule that keeps discovering ===')
+    print('=== the block of a rule ===')
     st = S.json('topology.crawl.state')
     check('rules' in st and not [r for r in st['rules'] if r['name'].startswith(NAME + '10.216.')], 'no rule of this check yet', st)
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.216.77.0/24', 'groupid': group, 'templateid': template, 'keep': '1'})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.216.77.0/24', 'groupid': group, 'templateid': template})
     druleid = r['result']['druleid']
     name = NAME + '10.216.77.0/24'
     now = int(time.time())
@@ -83,27 +82,14 @@ try:
     rl = rule(S.json('topology.crawl.state'), name)
     check(rl['hosts'] == 1 and rl['state'] == 'running' and abs(rl['last_cycle'] - int(time.time())) < 30, 'a host made with the tag, a cycle in the last delay: running', rl)
     sqlx("delete from dhosts where dhostid = 9055201")
-    sqlx("delete from topo_crawl_target where druleid = %s and reason = 'target'" % druleid)
-    rl = rule(S.json('topology.crawl.state'), name)
-    check(rl['state'] != 'finished' and api.call('drule.get', {'output': ['status'], 'druleids': [druleid]})[0]['status'] == '0', 'keep on: a run with no target does not stop the rule', rl)
 
-    print('=== a rule that does not keep discovering ===')
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.216.78.0/24', 'groupid': group, 'templateid': template, 'keep': '0'})
-    d2 = r['result']['druleid']
-    name2 = NAME + '10.216.78.0/24'
-    sqlx("insert into topo_crawl_target (druleid, deviceid, address, reason, clock) values (%s, %s, '10.216.78.1', 'target', %d)" % (d2, devices[0], int(time.time()) + 5))
-    rl = rule(S.json('topology.crawl.state'), name2)
-    check(rl['state'] != 'finished' and api.call('drule.get', {'output': ['status'], 'druleids': [d2]})[0]['status'] == '0', 'a run that took a target: the rule goes on', rl)
-    sqlx("update topo_crawl_target set reason = 'has_host' where druleid = %s" % d2)
-    rl = rule(S.json('topology.crawl.state'), name2)
-    check(rl['state'] == 'finished' and api.call('drule.get', {'output': ['status'], 'druleids': [d2]})[0]['status'] == '1', 'a run with no target: the rule is disabled, the block says finished', rl)
-    rl = rule(S.json('topology.crawl.state'), name2)
-    check(rl['state'] == 'finished', 'it stays finished on the next read', rl)
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.216.78.0/24', 'groupid': group, 'templateid': template, 'keep': '0'})
-    sqlx("update topo_crawl_target set clock = %d where druleid = %s" % (int(time.time()) - 600, d2))
-    rl = rule(S.json('topology.crawl.state'), name2)
-    check(r['result']['druleid'] == d2 and rl['state'] != 'finished' and api.call('drule.get', {'output': ['status'], 'druleids': [d2]})[0]['status'] == '0',
-          'another Discover starts it again, and the rows of the run before it do not stop it', rl)
+    print('=== nothing stops a rule (D158) ===')
+    sqlx("update topo_crawl_target set reason = 'has_host' where druleid = %s" % druleid)
+    rl = rule(S.json('topology.crawl.state'), name)
+    check(rl['state'] == 'idle' and api.call('drule.get', {'output': ['status'], 'druleids': [druleid]})[0]['status'] == '0', 'a run with no target: the rule stays enabled, the block says idle', rl)
+    check('keep' not in rl, 'no Keep discovering in the state', rl)
+    kept = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "select count(*) from profiles where idx = 'web.topology.crawl.keep' and idx2 = %s" % druleid], capture_output=True, text=True).stdout.strip()
+    check(kept == '0', 'no profile of it is stored', kept)
 finally:
     cleanup()
 

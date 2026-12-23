@@ -18,8 +18,7 @@
 /**
  * The state block of the topology page (UI §12.12, task 055 part 4): for each network discovery rule in topology mode that the user may read, running or idle (a cycle in the last delay), the last cycle,
  * the hosts that it created (tag `topology.crawl` with the rule), and the counts of `topologycrawl.get` by reason, each with the Devices that it counts (at most LIMIT of them), so that the page can draw
- * them. A rule of "Keep discovering" off is disabled here when a run after its last "Discover" found no target ("the page disables the rule on its next read of the state"); the block then says
- * "finished".
+ * them. The read changes nothing: a rule works until the operator disables it (D158).
  */
 class CTopologyCrawlState {
 
@@ -27,10 +26,9 @@ class CTopologyCrawlState {
 
 	public const STATE_RUNNING = 'running';
 	public const STATE_IDLE = 'idle';
-	public const STATE_FINISHED = 'finished';
 	public const STATE_DISABLED = 'disabled';
 
-	/** @return array[]  one object per rule: druleid, name, iprange, state, delay, last_cycle (0: none), hosts, reasons: [{reason, count, deviceids}], rule_url, action_url, keep */
+	/** @return array[]  one object per rule: druleid, name, iprange, state, delay, last_cycle (0: none), hosts, reasons: [{reason, count, deviceids}], rule_url, action_url */
 	public static function read(): array {
 		$rules = API::DRule()->get(['output' => ['druleid', 'name', 'iprange', 'delay', 'status', 'target_type'], 'filter' => ['target_type' => ZBX_DRULE_TARGET_TOPOLOGY], 'sortfield' => 'name']);
 
@@ -56,7 +54,6 @@ class CTopologyCrawlState {
 			}
 		}
 
-		$keep = CTopologyCrawlSetup::keepOf();
 		$now = time();
 		$objects = [];
 
@@ -75,35 +72,13 @@ class CTopologyCrawlState {
 				$reasons[] = ['reason' => $reason, 'count' => (int) $count_by[$reason], 'deviceids' => array_column($rows, 'deviceid')];
 			}
 
-			$since = (int) ($keep[$id]['since'] ?? 0);
-			$wants_keep = (bool) ($keep[$id]['keep'] ?? true);
-			$finished = false;
-			$clock = 0;
-
-			if ($counts) {
-				$row = DBfetch(DBselect('SELECT MIN(clock) AS clock FROM topo_crawl_target WHERE druleid='.zbx_dbstr($id)));
-				$clock = (int) ($row['clock'] ?? 0);
-			}
-
-			// off: a run that ended after the last "Discover" took no target. The rule goes disabled once; the block says "finished" until the user enables it again
-			$no_target = $counts && !isset($count_by['target']) && $clock >= $since && $since > 0;
-
-			if (!$wants_keep && $no_target) {
-				$finished = true;
-
-				if ($rule['status'] == DRULE_STATUS_ACTIVE) {
-					API::DRule()->update([['druleid' => $id, 'status' => DRULE_STATUS_DISABLED]]);
-					$rule['status'] = DRULE_STATUS_DISABLED;
-				}
-			}
-
 			$delay = timeUnitToSeconds((string) $rule['delay']) ?: 3600;
-			$state = $rule['status'] == DRULE_STATUS_DISABLED ? ($finished ? self::STATE_FINISHED : self::STATE_DISABLED)
+			$state = $rule['status'] == DRULE_STATUS_DISABLED ? self::STATE_DISABLED
 				: (($last[$id] ?? 0) >= $now - $delay ? self::STATE_RUNNING : self::STATE_IDLE);
 			$hosts = API::Host()->get(['countOutput' => true, 'tags' => [['tag' => CTopologyCrawlSetup::TAG, 'value' => $id, 'operator' => TAG_OPERATOR_EQUAL]], 'evaltype' => TAG_EVAL_TYPE_AND_OR]);
 			$objects[] = [
 				'druleid' => $id, 'name' => $rule['name'], 'iprange' => $rule['iprange'], 'state' => $state, 'delay' => $rule['delay'], 'last_cycle' => $last[$id] ?? 0, 'hosts' => (int) $hosts,
-				'reasons' => $reasons, 'keep' => $wants_keep, 'actionid' => isset($actions[$id]) ? (string) $actions[$id]['actionid'] : null,
+				'reasons' => $reasons, 'actionid' => isset($actions[$id]) ? (string) $actions[$id]['actionid'] : null,
 				'rule_url' => (new CUrl('zabbix.php'))->setArgument('action', 'discovery.list')->setArgument('filter_name', $rule['name'])->setArgument('filter_set', '1')->getUrl(),
 				'action_url' => isset($actions[$id]) ? (new CUrl('zabbix.php'))->setArgument('action', 'action.list')->setArgument('eventsource', EVENT_SOURCE_DISCOVERY)
 					->setArgument('filter_name', $actions[$id]['name'])->setArgument('filter_set', '1')->getUrl() : null,

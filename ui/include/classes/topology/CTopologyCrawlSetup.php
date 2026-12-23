@@ -91,6 +91,25 @@ class CTopologyCrawlSetup {
 		return ['address' => (string) $interfaces[0]['ip'], 'details' => $interfaces[0]['details']];
 	}
 
+	/** The details of an SNMP interface from the credential fields of the dialog */
+	private static function snmpFromInput(array $input): array {
+		$version = (int) ($input['snmp_version'] ?? SNMP_V2C);
+		$snmp = ['version' => (string) $version, 'bulk' => (string) SNMP_BULK_ENABLED, 'max_repetitions' => '10'];
+
+		if ($version == SNMP_V3) {
+			$snmp += ['securityname' => (string) ($input['snmp_securityname'] ?? ''), 'securitylevel' => (string) ($input['snmp_securitylevel'] ?? ITEM_SNMPV3_SECURITYLEVEL_NOAUTHNOPRIV),
+				'authprotocol' => (string) ($input['snmp_authprotocol'] ?? ITEM_SNMPV3_AUTHPROTOCOL_MD5), 'authpassphrase' => (string) ($input['snmp_authpassphrase'] ?? ''),
+				'privprotocol' => (string) ($input['snmp_privprotocol'] ?? ITEM_SNMPV3_PRIVPROTOCOL_DES), 'privpassphrase' => (string) ($input['snmp_privpassphrase'] ?? ''),
+				'contextname' => (string) ($input['snmp_contextname'] ?? '')
+			];
+		}
+		else {
+			$snmp['community'] = (string) ($input['snmp_community'] ?? 'public');
+		}
+
+		return $snmp;
+	}
+
 	/** The check of the rule: SNMP sysName.0, unique by that value (as the rule of server/026), with the credentials of the details of an interface (host.create takes the same array) */
 	private static function dcheck(array $details): array {
 		$version = (int) $details['version'];
@@ -151,7 +170,8 @@ class CTopologyCrawlSetup {
 	}
 
 	/**
-	 * @param array $input  start_hostid (an existing host) or start_ip with snmp_version, snmp_community and the v3 fields; subnets; groupid; templateid; keep (bool)
+	 * @param array $input  start_hostid (an existing host) or start_ip with snmp_version, snmp_community and the v3 fields; subnets; groupid; templateid; with start_hostid and snmp_version the SNMP
+	 *                      fields replace the credentials of the start host
 	 *
 	 * @throws Exception  the message of the first call that failed; the calls before it are undone
 	 *
@@ -185,7 +205,8 @@ class CTopologyCrawlSetup {
 					throw new Exception(_('No permissions to referred object or it does not exist!'));
 				}
 
-				$snmp = self::snmpOfHost($hostid)['details'];
+				// the credentials of the discovery check: those of the start host, unless the dialog gives others
+				$snmp = array_key_exists('snmp_version', $input) ? self::snmpFromInput($input) : self::snmpOfHost($hostid)['details'];
 			}
 			else {
 				$ip = trim((string) ($input['start_ip'] ?? ''));
@@ -194,19 +215,7 @@ class CTopologyCrawlSetup {
 					throw new Exception(_s('Incorrect value for field "%1$s": cannot be empty.', _('Start from')));
 				}
 
-				$version = (int) ($input['snmp_version'] ?? SNMP_V2C);
-				$snmp = ['version' => (string) $version, 'bulk' => (string) SNMP_BULK_ENABLED, 'max_repetitions' => '10'];
-
-				if ($version == SNMP_V3) {
-					$snmp += ['securityname' => (string) ($input['snmp_securityname'] ?? ''), 'securitylevel' => (string) ($input['snmp_securitylevel'] ?? ITEM_SNMPV3_SECURITYLEVEL_NOAUTHNOPRIV),
-						'authprotocol' => (string) ($input['snmp_authprotocol'] ?? ITEM_SNMPV3_AUTHPROTOCOL_MD5), 'authpassphrase' => (string) ($input['snmp_authpassphrase'] ?? ''),
-						'privprotocol' => (string) ($input['snmp_privprotocol'] ?? ITEM_SNMPV3_PRIVPROTOCOL_DES), 'privpassphrase' => (string) ($input['snmp_privpassphrase'] ?? ''),
-						'contextname' => (string) ($input['snmp_contextname'] ?? '')
-					];
-				}
-				else {
-					$snmp['community'] = (string) ($input['snmp_community'] ?? 'public');
-				}
+				$snmp = self::snmpFromInput($input);
 
 				$created = self::api(API::Host()->create([
 					'host' => $ip,
@@ -307,24 +316,6 @@ class CTopologyCrawlSetup {
 			throw new Exception($message);
 		}
 
-		// "Keep discovering" (off: the page disables the rule after a cycle with no target, §12.12) is a setting of the dialog that the page needs on its next read: the tag of the rule's action is
-		// no place for it, so it is kept in the profile of the user as a list of rules
-		self::setKeep($result['druleid'], !empty($input['keep']));
-
 		return $result;
-	}
-
-	private const PROFILE_KEEP = 'web.topology.crawl.keep';
-
-	/** @return array  druleid => ['keep' => bool, 'since' => the time of the last "Discover"]: "Keep discovering" of the rules that this user made with the dialog (a setting of the user's profile: the rule has no place for it; a rule
-	 *  that this user did not make with the dialog is kept) */
-	public static function keepOf(): array {
-		return (array) (json_decode((string) CProfile::get(self::PROFILE_KEEP, '{}'), true) ?: []);
-	}
-
-	private static function setKeep(string $druleid, bool $keep): void {
-		$list = self::keepOf();
-		$list[$druleid] = ['keep' => $keep, 'since' => time()];
-		CProfile::update(self::PROFILE_KEEP, json_encode($list), PROFILE_TYPE_STR);
 	}
 }

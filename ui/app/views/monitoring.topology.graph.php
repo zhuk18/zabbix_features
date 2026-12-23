@@ -147,7 +147,6 @@ $page_styles = '
 .topology-crawl-rule .topology-crawl-line{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:3px}
 .topology-crawl-badge{display:inline-block;padding:0 6px;border-radius:2px;background:#e6e6e6;color:#1f2933}
 .topology-crawl-badge[data-state=running]{background:#d6f0d6}
-.topology-crawl-badge[data-state=finished]{background:#d6e6f5}
 .topology-crawl-reasons a{margin-right:12px;white-space:nowrap}
 .topology-crawl-state.topology-crawl-collapsed .topology-crawl-rule{display:none}
 .topology-filter-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:nowrap;flex:0 0 auto;margin-bottom:12px;padding:6px 10px;border:1px solid #d9d9d9;background:#fbfbfb}

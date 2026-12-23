@@ -1,8 +1,7 @@
 <?php
 
 /**
- * GET topology.crawl.state — the state block of the page (UI §12.12): the topology rules with their state, the hosts they made and the counts by reason (CTopologyCrawlState). It disables a rule
- * of "Keep discovering" off when a run after its last "Discover" took no target.
+ * GET topology.crawl.state — the state block of the page (UI §12.12): the topology rules with their state, the hosts they made and the counts by reason (CTopologyCrawlState).
  */
 class CControllerTopologyCrawlState extends CController {
 	use CTopologyJsonInput;

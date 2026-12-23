@@ -533,7 +533,7 @@ const view = new class {
 	}
 
 	// The state block (UI §12.12): the topology rules, running or idle, the last cycle, the hosts they made, the counts by reason. Each count is a link that draws those Devices: one Device through Find, several
-	// through the view that includes them (the same ids as Find gives a Device that the filter hides). The server disables a rule of "Keep discovering" off after a cycle with no target.
+	// through the view that includes them (the same ids as Find gives a Device that the filter hides). Reading it changes nothing (D158).
 	async loadCrawlState() {
 		const element = document.getElementById('topology-crawl-state');
 		if (element === null) {
@@ -561,7 +561,7 @@ const view = new class {
 			duplicate: <?= json_encode(_('Possible duplicate')) ?>, no_address: <?= json_encode(_('No address')) ?>, not_routable: <?= json_encode(_('No routable address')) ?>,
 			outside: <?= json_encode(_('Outside the allowed subnets')) ?>, in_use: <?= json_encode(_('Address used by another host')) ?>, other: <?= json_encode(_('Other')) ?>
 		};
-		const states = {running: <?= json_encode(_('Running')) ?>, idle: <?= json_encode(_('Idle')) ?>, finished: <?= json_encode(_('Finished')) ?>, disabled: <?= json_encode(_('Disabled')) ?>};
+		const states = {running: <?= json_encode(_('Running')) ?>, idle: <?= json_encode(_('Idle')) ?>, disabled: <?= json_encode(_('Disabled')) ?>};
 		const link = (text, url) => {
 			const a = document.createElement('a');
 			a.textContent = text;
@@ -613,6 +613,9 @@ const view = new class {
 			}
 			if (rule.reasons.length === 0) {
 				reasons.append(<?= json_encode(_('No run has decided the targets of this rule yet.')) ?>);
+			}
+			else if (rule.state !== 'disabled' && !rule.reasons.some(item => item.reason === 'target')) {
+				reasons.append(<?= json_encode(_('No new devices to discover')) ?>);
 			}
 			box.append(title, facts, reasons);
 			element.append(box);
@@ -3466,7 +3469,7 @@ const view = new class {
 	}
 
 	// "Discover network" (UI §12.12, D150, task 055): a modal form. The start host (a host with "Topology by SNMP", or an address with SNMP credentials), the allowed subnets (the /24 of the start
-	// address as the default), the host group (required), the template (default "Topology by SNMP"), Keep discovering (on). "Discover" saves through topology.crawl.discover in one step: the start
+	// address as the default), the host group (required), the template (default "Topology by SNMP"). The SNMP credentials are those of the start host unless the operator gives others. "Discover" saves through topology.crawl.discover in one step: the start
 	// host if it is new, the rule, its action and the start; an error of any call undoes the calls before it and is shown here.
 	async discoverDialog() {
 		const esc = value => this.escape(value);
@@ -3483,23 +3486,25 @@ const view = new class {
 			`<li><input type="radio" name="topology-discover-from" id="topology-discover-from-ip" value="ip" ${has_hosts ? '' : 'checked'}><label for="topology-discover-from-ip">${esc(<?= json_encode(_('An IP address')) ?>)}</label></li></ul></div>` +
 			`<label for="topology-discover-host" class="topology-discover-host-row form-label-asterisk">${esc(<?= json_encode(_('Host')) ?>)}</label><div class="form-field topology-discover-host-row"><select id="topology-discover-host">${option_list(options.hosts.map(h => ({id: h.id, name: h.name + (h.address ? ' (' + h.address + ')' : '')})))}</select></div>` +
 			`<label for="topology-discover-ip" class="topology-discover-ip-row form-label-asterisk">${esc(<?= json_encode(_('IP address')) ?>)}</label><div class="form-field topology-discover-ip-row"><input type="text" id="topology-discover-ip" maxlength="64"></div>` +
-			`<label for="topology-discover-version" class="topology-discover-ip-row">${esc(<?= json_encode(_('SNMP version')) ?>)}</label><div class="form-field topology-discover-ip-row"><select id="topology-discover-version"><option value="1">SNMPv1</option><option value="2" selected>SNMPv2</option><option value="3">SNMPv3</option></select></div>` +
-			`<label for="topology-discover-community" class="topology-discover-ip-row topology-discover-v12">${esc(<?= json_encode(_('SNMP community')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v12"><input type="text" id="topology-discover-community" maxlength="255" value="public"></div>` +
-			`<label for="topology-discover-secname" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Security name')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><input type="text" id="topology-discover-secname" maxlength="64"></div>` +
-			`<label for="topology-discover-seclevel" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Security level')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><select id="topology-discover-seclevel"><option value="0">noAuthNoPriv</option><option value="1">authNoPriv</option><option value="2">authPriv</option></select></div>` +
-			`<label for="topology-discover-authpass" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Authentication passphrase')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><input type="password" id="topology-discover-authpass" maxlength="64"></div>` +
-			`<label for="topology-discover-privpass" class="topology-discover-ip-row topology-discover-v3">${esc(<?= json_encode(_('Privacy passphrase')) ?>)}</label><div class="form-field topology-discover-ip-row topology-discover-v3"><input type="password" id="topology-discover-privpass" maxlength="64"></div>` +
+			`<label for="topology-discover-asstart" class="topology-discover-host-row">${esc(<?= json_encode(_('SNMP credentials')) ?>)}</label><div class="form-field topology-discover-host-row"><input type="checkbox" id="topology-discover-asstart" ${has_hosts ? 'checked' : ''}><label for="topology-discover-asstart"> ${esc(<?= json_encode(_('As the start host')) ?>)}</label></div>` +
+			`<label for="topology-discover-version" class="topology-discover-snmp-row">${esc(<?= json_encode(_('SNMP version')) ?>)}</label><div class="form-field topology-discover-snmp-row"><select id="topology-discover-version"><option value="1">SNMPv1</option><option value="2" selected>SNMPv2</option><option value="3">SNMPv3</option></select></div>` +
+			`<label for="topology-discover-community" class="topology-discover-snmp-row topology-discover-v12">${esc(<?= json_encode(_('SNMP community')) ?>)}</label><div class="form-field topology-discover-snmp-row topology-discover-v12"><input type="text" id="topology-discover-community" maxlength="255" value="public"></div>` +
+			`<label for="topology-discover-secname" class="topology-discover-snmp-row topology-discover-v3">${esc(<?= json_encode(_('Security name')) ?>)}</label><div class="form-field topology-discover-snmp-row topology-discover-v3"><input type="text" id="topology-discover-secname" maxlength="64"></div>` +
+			`<label for="topology-discover-seclevel" class="topology-discover-snmp-row topology-discover-v3">${esc(<?= json_encode(_('Security level')) ?>)}</label><div class="form-field topology-discover-snmp-row topology-discover-v3"><select id="topology-discover-seclevel"><option value="0">noAuthNoPriv</option><option value="1">authNoPriv</option><option value="2">authPriv</option></select></div>` +
+			`<label for="topology-discover-authpass" class="topology-discover-snmp-row topology-discover-v3">${esc(<?= json_encode(_('Authentication passphrase')) ?>)}</label><div class="form-field topology-discover-snmp-row topology-discover-v3"><input type="password" id="topology-discover-authpass" maxlength="64"></div>` +
+			`<label for="topology-discover-privpass" class="topology-discover-snmp-row topology-discover-v3">${esc(<?= json_encode(_('Privacy passphrase')) ?>)}</label><div class="form-field topology-discover-snmp-row topology-discover-v3"><input type="password" id="topology-discover-privpass" maxlength="64"></div>` +
 			`<label for="topology-discover-subnets" class="form-label-asterisk">${esc(<?= json_encode(_('Allowed subnets')) ?>)}</label><div class="form-field"><input type="text" id="topology-discover-subnets" maxlength="2048" placeholder="10.0.0.0/24,10.0.1.0/24"><div class="topology-field-help grey">${esc(<?= json_encode(_('Only devices with a management address in these subnets are probed. Comma separated, CIDR or ranges.')) ?>)}</div></div>` +
 			`<label for="topology-discover-group" class="form-label-asterisk">${esc(<?= json_encode(_('Host group')) ?>)}</label><div class="form-field"><select id="topology-discover-group">${option_list(options.groups, null)}</select></div>` +
-			`<label for="topology-discover-template">${esc(<?= json_encode(_('Template')) ?>)}</label><div class="form-field"><select id="topology-discover-template"><option value="">${esc(<?= json_encode(_('None')) ?>)}</option>${option_list(options.templates, options.default_template)}</select></div>` +
-			`<label for="topology-discover-keep">${esc(<?= json_encode(_('Keep discovering')) ?>)}</label><div class="form-field"><input type="checkbox" id="topology-discover-keep" checked><span class="topology-field-help grey"> ${esc(<?= json_encode(_('When off, the rule is disabled after a cycle that finds no new device.')) ?>)}</span></div></div>`;
+			`<label for="topology-discover-template">${esc(<?= json_encode(_('Template')) ?>)}</label><div class="form-field"><select id="topology-discover-template"><option value="">${esc(<?= json_encode(_('None')) ?>)}</option>${option_list(options.templates, options.default_template)}</select></div></div>`;
 		const field = id => form.querySelector('#topology-discover-' + id);
 		const mode = () => form.querySelector('input[name="topology-discover-from"]:checked').value;
 		let subnets_edited = false;
 		const refresh = () => {
 			form.querySelectorAll('.topology-discover-host-row').forEach(element => element.style.display = mode() === 'host' ? '' : 'none');
 			form.querySelectorAll('.topology-discover-ip-row').forEach(element => element.style.display = mode() === 'ip' ? '' : 'none');
-			if (mode() === 'ip') {
+			const own = mode() === 'ip' || !field('asstart').checked;
+			form.querySelectorAll('.topology-discover-snmp-row').forEach(element => element.style.display = own ? '' : 'none');
+			if (own) {
 				const v3 = field('version').value === '3';
 				form.querySelectorAll('.topology-discover-v12').forEach(element => element.style.display = v3 ? 'none' : '');
 				form.querySelectorAll('.topology-discover-v3').forEach(element => element.style.display = v3 ? '' : 'none');
@@ -3527,12 +3532,15 @@ const view = new class {
 			buttons: [
 				{title: <?= json_encode(_('Discover')) ?>, class: 'dialogue-widget-save topology-discover-submit', isSubmit: true, focused: true, action: overlay => {
 					const output = form.querySelector('.topology-dialog-error');
-					const body = {subnets: field('subnets').value.trim(), groupid: field('group').value, templateid: field('template').value, keep: field('keep').checked ? '1' : '0'};
+					const body = {subnets: field('subnets').value.trim(), groupid: field('group').value, templateid: field('template').value};
 					if (mode() === 'host') {
 						body.start_hostid = field('host').value;
 					}
 					else {
-						Object.assign(body, {start_ip: field('ip').value.trim(), snmp_version: field('version').value, snmp_community: field('community').value, snmp_securityname: field('secname').value,
+						body.start_ip = field('ip').value.trim();
+					}
+					if (mode() === 'ip' || !field('asstart').checked) {
+						Object.assign(body, {snmp_version: field('version').value, snmp_community: field('community').value, snmp_securityname: field('secname').value,
 							snmp_securitylevel: field('seclevel').value, snmp_authpassphrase: field('authpass').value, snmp_privpassphrase: field('privpass').value});
 					}
 					request('topology.crawl.discover', body).then(async () => {

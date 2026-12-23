@@ -2,7 +2,7 @@
 """server/055 part 3 (UI spec 0.16 §12.12, FR-C O-19): the dialog "Discover network", through the controllers of the page with a session (`topology.crawl.options`, `topology.crawl.discover`).
 Checked: the options (groups, templates, the default "Topology by SNMP", the hosts that have it with their address and /24); "Discover" from a host makes the rule (topology mode, the allowed subnets,
 enabled, one SNMP check with the credentials of the host's interface) and its action (conditions this rule and status up; add host, add to the group, link the template, tag topology.crawl=<rule>), named
-"Topology: discover <subnets>"; the same subnets again (in another order) update the same rule and action, nothing is duplicated; from an address a new host is made (SNMP interface with the community,
+"Topology: discover <subnets>"; the same subnets again (in another order) update the same rule and action, nothing is duplicated; from a host with SNMP fields the rule takes them and the host keeps its own; from an address a new host is made (SNMP interface with the community,
 group, template); the undo: a new start host is deleted when the rule fails, a new rule is deleted when the action fails, the status of an old rule comes back when the action update fails; a User type gets nothing.
 Needs ZBX_TOKEN (the Super admin of the lab), a web frontend at ZBX_URL. Makes a host group, users, hosts, rules and actions with the prefix lab055d and removes them in a `finally`.
 """
@@ -82,7 +82,7 @@ try:
     check('groups' not in u, 'a User type gets no options', u)
 
     print('=== Discover from a host ===')
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': group, 'templateid': template, 'keep': '1'})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': group, 'templateid': template})
     res = r.get('result', {})
     check(res and not res['host_created'] and res['rule_created'] and res['action_created'], 'a rule and an action are made, no host', r)
     name = NAME + '10.215.77.0/24,10.215.78.0/24'
@@ -103,13 +103,20 @@ try:
     druleid, actionid = (rl[0]['druleid'], ac[0]['actionid']) if rl and ac else (None, None)
 
     print('=== the same subnets again: an update, no copy ===')
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.78.0/24, 10.215.77.0/24', 'groupid': group, 'templateid': template, 'keep': '0'})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.78.0/24, 10.215.77.0/24', 'groupid': group, 'templateid': template})
     res = r.get('result', {})
     check(res and not res['rule_created'] and not res['action_created'] and res['druleid'] == druleid and res['actionid'] == actionid, 'the same rule and action are updated', r)
     check(len(rules()) == 1 and len(actions()) == 1, 'one rule and one action of this dialog', (rules(), actions()))
 
+    print('=== Discover from a host with other SNMP credentials ===')
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'snmp_version': '2', 'snmp_community': 'commC', 'subnets': '10.215.83.0/24', 'groupid': group, 'templateid': template})
+    rl = rules('10.215.83.0/24')
+    check(len(rl) == 1 and rl[0]['dchecks'][0]['snmp_community'] == 'commC', 'the rule has the community of the dialog', (r, rl))
+    h = api.call('host.get', {'output': ['hostid'], 'hostids': [start], 'selectInterfaces': ['details']})
+    check(h[0]['interfaces'][0]['details']['community'] == 'commA', 'the start host keeps its own', h)
+
     print('=== Discover from an address: a new host ===')
-    r = S.post('topology.crawl.discover', {'start_ip': '10.215.79.5', 'snmp_version': '2', 'snmp_community': 'commB', 'subnets': '10.215.79.0/24', 'groupid': group, 'templateid': template, 'keep': '1'})
+    r = S.post('topology.crawl.discover', {'start_ip': '10.215.79.5', 'snmp_version': '2', 'snmp_community': 'commB', 'subnets': '10.215.79.0/24', 'groupid': group, 'templateid': template})
     res = r.get('result', {})
     check(res and res['host_created'] and res['rule_created'], 'a host, a rule and an action are made', r)
     h = api.call('host.get', {'output': ['hostid', 'host'], 'filter': {'host': '10.215.79.5'}, 'selectInterfaces': ['ip', 'type', 'details'], 'selectHostGroups': ['groupid'], 'selectParentTemplates': ['templateid']})
@@ -119,22 +126,22 @@ try:
     check(len(rl) == 1 and rl[0]['dchecks'][0]['snmp_community'] == 'commB', 'its rule has the community of the dialog', rl)
 
     print('=== undo ===')
-    r = S.post('topology.crawl.discover', {'start_ip': '10.215.81.6', 'snmp_version': '2', 'snmp_community': 'c', 'subnets': 'not-a-subnet', 'groupid': group, 'templateid': template, 'keep': '1'})
+    r = S.post('topology.crawl.discover', {'start_ip': '10.215.81.6', 'snmp_version': '2', 'snmp_community': 'c', 'subnets': 'not-a-subnet', 'groupid': group, 'templateid': template})
     check('error' in r, 'a wrong subnet is refused', r)
     check(not api.call('host.get', {'output': ['hostid'], 'filter': {'host': '10.215.81.6'}}), 'the new start host is deleted again', None)
     check(not rules('not-a-subnet'), 'no rule', None)
     before = (len(rules()), len(actions()))
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.80.0/24', 'groupid': group, 'templateid': '999999999', 'keep': '1'})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.80.0/24', 'groupid': group, 'templateid': '999999999'})
     check('error' in r, 'a template that does not exist is refused by the action', r)
     check((len(rules()), len(actions())) == before and not rules('10.215.80.0/24'), 'the rule made before the failed action is deleted', (rules(), actions()))
     api.call('drule.update', {'druleid': druleid, 'status': 1})
-    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': group, 'templateid': '999999999', 'keep': '1'})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': group, 'templateid': '999999999'})
     check('error' in r, 'an update with a wrong template is refused', r)
     rl = rules('10.215.77.0/24,10.215.78.0/24')
     check(len(rl) == 1 and rl[0]['status'] == '1' and len(rl[0]['dchecks']) == 1, 'the old rule has the status it had (disabled) and its check', rl)
     ac = actions(name)
     check(len(ac) == 1 and len(ac[0]['operations']) == 4, 'the old action is as it was', ac)
-    u = U.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.82.0/24', 'groupid': group, 'templateid': template, 'keep': '1'})
+    u = U.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.82.0/24', 'groupid': group, 'templateid': template})
     check('result' not in u and not rules('10.215.82.0/24'), 'a User type makes nothing', u)
 finally:
     cleanup()
