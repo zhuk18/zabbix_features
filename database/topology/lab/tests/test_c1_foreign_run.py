@@ -54,7 +54,7 @@ class ForeignRunInTheWalk(unittest.TestCase):
             mock.patch.object(corpus.zbx, 'provision', lambda *a, **k: None), mock.patch.object(corpus.ctl, 'up', lambda *a, **k: None),
             mock.patch.object(corpus.ctl, 'down', lambda log: None),
             mock.patch.object(corpus.zbx, 'masters', return_value={'h1': {'hostid': '1', 'core': {'itemid': '5'}, 'rules': {'core': []}}}),
-            mock.patch.object(corpus.zbx, 'restore_fresh_macro', lambda *a: None), mock.patch.object(corpus.zbx, 'suspend_schedule', lambda *a: None),
+            mock.patch.object(corpus.zbx, 'restore_fresh_setting', lambda *a: None), mock.patch.object(corpus.zbx, 'suspend_schedule', lambda *a: None),
             mock.patch.object(corpus.zbx, 'restore_schedule', lambda *a: None), mock.patch.object(corpus.zbx, 'check_now', lambda *a: None),
             mock.patch.object(corpus.runner, 'run_ingest', return_value=ingest), mock.patch.object(corpus.runner, 'server_running', return_value=True),
             mock.patch.object(corpus, 'delete_hosts', lambda *a: None)]

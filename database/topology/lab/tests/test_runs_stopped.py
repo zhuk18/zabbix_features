@@ -114,7 +114,7 @@ class Case(unittest.TestCase):
         patches = [(runner, 'server_running', lambda: True), (runner, 'run_operator', operator), (runner, 'run_ingest', run_ingest),
                    (runner, 'create_manual_links', lambda *a: None), (runner, 'snapshot_ids', lambda conn: {})]
         patches += [(runner.ctl, 'DATA_DIR', self.tmp.name), (runner.ctl, 'up', lambda *a, **k: None), (runner.ctl, 'down', lambda log: None), (runner.ctl, 'step', lambda i, log: None)]
-        patches += [(runner.zbx, n, lambda *a, **k: None) for n in ('restore_fresh_macro', 'suspend_schedule', 'restore_schedule', 'restore_sources')]
+        patches += [(runner.zbx, n, lambda *a, **k: None) for n in ('restore_fresh_setting', 'suspend_schedule', 'restore_schedule', 'restore_sources')]
         patches += [(runner.zbx, 'masters', lambda *a: {}), (runner.zbx, 'snapshot_rows', lambda api: []), (runner.db, 'snapshot_clocks', lambda conn: {}),
                     (runner.db, 'natural_state', lambda conn: state), (runner.db, 'comparable', lambda state: {}), (runner.db, 'id_names', lambda conn: {})]
         with contextlib.ExitStack() as stack:
