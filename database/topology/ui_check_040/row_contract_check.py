@@ -119,11 +119,10 @@ try:
             break
         time.sleep(2)
     lines = [l for l in errors.get(extra['steps'], '').split('\n') if l.startswith('Topology source')]
-    check(lines == ['Topology source cdp: MIB not found', 'Topology source lldp: MIB found, 2 rows dropped', 'Topology source ports: MIB found, 0 rows dropped'],
-          'a rule with the native step: one line per source, in the order of the step parameter', errors.get(extra['steps']))
+    check(lines == ['Topology source lldp: 2 rows dropped'],
+          'a rule with the native step: only a source with dropped rows is a line (D194)', errors.get(extra['steps']))
     five = [l for l in errors.get(extra['five'], '').split('\n') if l.startswith('Topology source')]
-    check(five == ['Topology source ports: MIB found, 0 rows dropped', 'Topology source lldp: MIB found, 1 rows dropped', 'Topology source cdp: MIB not found', 'Topology source mndp: MIB not found',
-                   'Topology source device: MIB found, 0 rows dropped'], 'a rule with the five sources of D137: one line per source, mndp and device included, in the order of the step parameter', errors.get(extra['five']))
+    check(five == ['Topology source lldp: 1 rows dropped'], 'a rule with the five sources of D137: only the source with dropped rows is a line', errors.get(extra['five']))
     check('Topology source' not in errors.get(extra['plain'], ''), 'a rule without the native step has no such line', errors.get(extra['plain']))
 
     print('=== the frontend: the same table through CTopologySection::checkRows() ===')

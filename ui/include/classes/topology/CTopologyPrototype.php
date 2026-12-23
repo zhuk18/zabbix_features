@@ -56,6 +56,61 @@ class CTopologyPrototype {
 	}
 
 	/**
+	 * The yellow lines of the Info column of topology rules (LLD spec §2.6, D194): the step has neighbor sources and the walk has none of them; the data is old (the header is older than the allowed age
+	 * of the rule, model §6.2). A rule without a header has no line. One query reads the headers and sources of all rules; the allowed age is computed only for a rule whose data is older than the
+	 * smallest possible allowed age. The caller passes enabled topology rules of monitored hosts only.
+	 *
+	 * @return array  itemid => list of translated lines; a rule with no line has no key
+	 */
+	public static function getRuleWarnings(array $itemids): array {
+		if (!$itemids) {
+			return [];
+		}
+
+		$names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
+		$rules = [];
+		$result = DBselect('SELECT s.itemid,s.clock,so.source,so.mib_state FROM topo_lld_snapshot s'.
+			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid WHERE '.dbConditionId('s.itemid', $itemids)
+		);
+
+		while ($row = DBfetch($result, false)) {
+			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'sources' => []];
+
+			if ($row['source'] !== null && array_key_exists($row['source'], $names)) {
+				$rules[$row['itemid']]['sources'][$row['source']] = (int) $row['mib_state'];
+			}
+		}
+
+		$warnings = [];
+		$now = time();
+		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
+
+		foreach ($rules as $itemid => $rule) {
+			// mib_state 2: the walk does not have the MIB of the source (model §5.4)
+			if ($rule['sources'] && !array_diff($rule['sources'], [2])) {
+				$list = array_values(array_intersect_key($names, $rule['sources']));
+				$last = array_pop($list);
+
+				$warnings[$itemid][] = _s('The SNMP walk has no %1$s data.',
+					$list ? _s('%1$s or %2$s', implode(', ', $list), $last) : $last
+				);
+			}
+
+			$age = $now - $rule['clock'];
+
+			if ($age > min(CTopologyFreshness::AGE_MIN, self::freshSeconds())
+					&& $age > CTopologyFreshness::allowedAge(CTopologyFreshness::ruleBase($select, (int) $itemid),
+						self::freshSeconds())) {
+				$warnings[$itemid][] = _s('The topology data is old: last value %1$s.',
+					zbx_date2str(DATE_TIME_FORMAT_SECONDS, $rule['clock'])
+				);
+			}
+		}
+
+		return $warnings;
+	}
+
+	/**
 	 * Forget the threshold read earlier in this process, so the next call reads the setting again. A UI request is one
 	 * process and never needs it; a long-lived caller (the lab's helper, a test that changes the setting) does.
 	 */

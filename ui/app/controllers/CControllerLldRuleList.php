@@ -99,6 +99,16 @@ class CControllerLldRuleList extends CController {
 		array_map([$view_url, 'setArgument'], array_keys($view_url_params), $view_url_params);
 		$paging = CPagerHelper::paginate($page, $discoveries, $filter['sortorder'], $view_url);
 
+		// The yellow lines of topology rules (D194), for the enabled rules of monitored hosts on this page.
+		$topology_itemids = [];
+
+		foreach ($discoveries as $discovery) {
+			if ($this->context === 'host' && $discovery['topology'] == 1 && $discovery['status'] == ITEM_STATUS_ACTIVE
+					&& $discovery['hosts'][0]['status'] == HOST_STATUS_MONITORED) {
+				$topology_itemids[] = $discovery['itemid'];
+			}
+		}
+
 		$data = [
 			'action' => $this->getAction(),
 			'filter' => $filter,
@@ -109,6 +119,7 @@ class CControllerLldRuleList extends CController {
 			'profileIdx' => $this->getProfilePrefix().'filter',
 			'active_tab' => CProfile::get($this->getProfilePrefix().'filter.active', 1),
 			'discoveries' => $discoveries,
+			'topology_warnings' => CTopologyPrototype::getRuleWarnings($topology_itemids),
 			'paging' => $paging,
 			'parent_templates' => getItemParentTemplates($discoveries, ZBX_FLAG_DISCOVERY_RULE),
 			'allowed_ui_conf_templates' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES)
@@ -122,7 +133,7 @@ class CControllerLldRuleList extends CController {
 	protected function getDiscoveries(array $filter): array {
 		$options = [
 			'output' => ['itemid', 'type', 'name', 'key_', 'delay', 'status', 'templateid', 'flags', 'master_itemid',
-				'state', 'error'
+				'state', 'error', 'topology'
 			],
 			'selectHosts' => ['hostid', 'name', 'status'],
 			'selectItems' => API_OUTPUT_COUNT,

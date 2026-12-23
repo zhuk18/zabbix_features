@@ -1834,19 +1834,17 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		zbx_free(line);
 	}
 
-	/* LLD spec 2.35 section 3.5: one line per source of the native step, in the order of the step parameter; a rule without the step has none */
+	/* LLD spec 2.54 section 3.5 (D194): of the step result only a source with dropped rows is a line, in the order of */
+	/* the step parameter; "MIB found" and "MIB not found" are no error */
 	for (int i = 0; i < topo_result->sources_num; i++)
 	{
 		char	*line;
 
-		if (ZBX_LLD_TOPO_MIB_FOUND == topo_result->sources[i].mib_state)
-		{
-			line = zbx_dsprintf(NULL, "Topology source %s: MIB found, %d rows dropped\n", topo_result->sources[i].source,
-					topo_result->sources[i].rows_dropped);
-		}
-		else
-			line = zbx_dsprintf(NULL, "Topology source %s: MIB not found\n", topo_result->sources[i].source);
+		if (ZBX_LLD_TOPO_MIB_FOUND != topo_result->sources[i].mib_state || 0 == topo_result->sources[i].rows_dropped)
+			continue;
 
+		line = zbx_dsprintf(NULL, "Topology source %s: %d rows dropped\n", topo_result->sources[i].source,
+				topo_result->sources[i].rows_dropped);
 		*info = zbx_strdcat(*info, line);
 		zbx_free(line);
 	}

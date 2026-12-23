@@ -335,6 +335,10 @@ foreach ($data['discoveries'] as $discovery) {
 			$info_icons[] = makeErrorIcon($discovery['error']);
 		}
 
+		if (array_key_exists($discovery['itemid'], $data['topology_warnings'])) {
+			$info_icons[] = makeWarningIcon(implode("\n", $data['topology_warnings'][$discovery['itemid']]));
+		}
+
 		if ($discovery['discoveryData'] && $discovery['discoveryData']['status'] == ZBX_LLD_STATUS_LOST) {
 			$info_icons[] = getLldLostEntityIndicator($current_time, $discovery['discoveryData']['ts_delete'],
 				$discovery['discoveryData']['ts_disable'], $disable_source,
