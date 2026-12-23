@@ -27,6 +27,7 @@ typedef struct
 	int	ports_orphan;		/* rule 3 */
 	int	observations;		/* the observations of the deleted Ports (FK cascade) */
 	int	fence_lost;		/* 1: the fence was lost between two batches, the cycle stopped */
+	int	failed;			/* 1: a database query failed, the cycle stopped (the log says so) */
 }
 zbx_topology_hk_result_t;
 

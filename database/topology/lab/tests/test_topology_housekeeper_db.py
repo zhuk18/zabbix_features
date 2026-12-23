@@ -114,6 +114,7 @@ def test_housekeeping(tmp_path):
         host_node = f.node('host', {}, host_ref=hostid)
         f.old(host_node)
         # ---- rule 1
+        rep_dev = f.dev('d056-reporter', out, [mac % 20], represented_by_node_id=host_node)      # old, with a host: stays; the reporter of rule 3
         gone = f.dev('d056-old', out, [mac % 1])
         gone_port = f.port(gone, 'g1')
         f.observe(gone_port, 'd056-1')
@@ -141,6 +142,14 @@ def test_housekeeping(tmp_path):
         f.edge(ack_edge_p, hp, discovered_via='manual', shadow_ack=[{'device_id': acked}])
         nohost = f.dev('d056-no-host', out, [mac % 14])
         f.decision('no_host', mac % 14)
+        # a decision with a `port:` key keeps the Device without a key that it finds (name and reporter port) and no other
+        kp = f.port(rep_dev, 'd242-Gi0/1', if_index=71, updated=NOW)
+        kq = f.port(rep_dev, 'd242-Gi0/2', if_index=72, updated=NOW)
+        kept_by_port = f.dev('d242-phone', out, attrs={'scope_ports': [kp]})
+        other_port = f.dev('d242-phone', out, attrs={'scope_ports': [kq]})
+        other_name = f.dev('d242-camera', out, attrs={'scope_ports': [kp]})
+        f.decision('not_same', 'port:%d:d242-gi0/1:d242-phone' % hostid, mac % 30)
+        f.decision('not_same', 'port:%d:d242-gi0/9:d242-phone' % hostid, mac % 30)      # finds no Device
         # ---- rule 2
         pa, pb, pc, pd, pe = (f.port(inside, 'l%d' % i) for i in range(5))
         peer = f.port(inside, 'peer')
@@ -149,7 +158,7 @@ def test_housekeeping(tmp_path):
         l_manual = f.edge(pc, peer, discovered_via='manual', superseded_at=NOW - P - 10)
         l_live = f.edge(pd, peer, discovered_via='lldp')
         # ---- rule 3: the reporter is the Device of host_node
-        rep = f.dev('d056-reporter', out, [mac % 20], represented_by_node_id=host_node)      # old, with a host: stays
+        rep = rep_dev
         gone_p = f.port(rep, 'orphan', if_index=99, updated=NOW - P - 10)
         in_snap = f.port(rep, 'present', if_index=1, updated=NOW - P - 10)
         recent = f.port(rep, 'recent', if_index=98, updated=NOW - P + 10)
@@ -173,11 +182,19 @@ def test_housekeeping(tmp_path):
         assert (f.sql('SELECT COUNT(*) FROM topo_nodes')[0][0], f.sql('SELECT COUNT(*) FROM topo_edges')[0][0]) == before
         assert f.sql('SELECT owner FROM topo_run WHERE id = 1')[0][0] == '', 'the lock is given back after a lost fence'
 
+        # a select that fails is not "nothing to delete": the cycle stops at it, deletes nothing and gives back the lock
+        before = f.sql('SELECT COUNT(*) FROM topo_nodes')[0][0], f.sql('SELECT COUNT(*) FROM topo_edges')[0][0]
+        got = run(exe, settings, HK_FAIL_SELECT=1)
+        assert got['failed'] == 1 and got['batches'] == 1 and got['devices'] == 0 and got['links'] == 0, got
+        assert (f.sql('SELECT COUNT(*) FROM topo_nodes')[0][0], f.sql('SELECT COUNT(*) FROM topo_edges')[0][0]) == before
+        assert f.sql('SELECT owner FROM topo_run WHERE id = 1')[0][0] == ''
+
         # first cycle: the PORTS snapshot is older than the freshness threshold, so rule 3 deletes nothing
         got = run(exe, settings)
         assert got['skipped'] == 0 and got['fence_lost'] == 0
-        assert got['devices'] == 2 and got['links_superseded'] == 1 and got['ports_orphan'] == 0
-        assert f.exists('topo_nodes', [gone, nohost]) == set()
+        assert got['failed'] == 0 and got['devices'] == 4 and got['links_superseded'] == 1 and got['ports_orphan'] == 0, got
+        assert f.exists('topo_nodes', [gone, nohost, other_port, other_name]) == set()
+        assert f.exists('topo_nodes', [kept_by_port]) == {kept_by_port}
         assert f.exists('topo_nodes', [gone_port]) == set()                  # the Port of a deleted Device goes by the foreign key
         assert f.exists('topo_edges', [link_to_gone, l_old]) == set()
         assert got['ports'] == 1 and got['links'] == 2 and got['observations'] == 1, got
@@ -190,7 +207,7 @@ def test_housekeeping(tmp_path):
         audit = f.sql("SELECT details, username FROM auditlog WHERE resourcetype = 62 AND clock = %s", (NOW,))
         assert len(audit) == 1 and audit[0][1] == 'Zabbix server'
         d = json.loads(audit[0][0])
-        assert d['topologyrun.devices_deleted'] == ['add', '2'] and d['topologyrun.links_superseded_deleted'] == ['add', '1']
+        assert d['topologyrun.devices_deleted'] == ['add', '4'] and d['topologyrun.links_superseded_deleted'] == ['add', '1']
 
         # second cycle: a usable snapshot (fresh) that lists if_index 1: only the Port that is neither in it, linked, nor recent goes
         f.sql('UPDATE topo_lld_snapshot SET clock = %s WHERE itemid = %s', (NOW, itemid))

@@ -14,6 +14,7 @@
 
 #include "topology_housekeeper.h"
 #include "topology_targets.h"
+#include "topology_run.h"
 
 #include "zbxcommon.h"
 #include "zbxdb.h"
@@ -49,9 +50,6 @@
 	" and (x.key_a=k.key_ or x.key_b=k.key_ or (x.keys_b is not null and"							\
 	" case when json_valid(x.keys_b) then json_contains(x.keys_b,json_quote(k.key_)) else 0 end))"			\
 	" where k.device_id=d.id)"												\
-	/* no key at all: a decision by a reporter port (`port:` key) may name it, so it stays while one exists */		\
-	" and not (not exists (select null from topo_identity_keys k where k.device_id=d.id)"					\
-	" and exists (select null from topo_decision x where x.kind<>'no_host' and x.key_a like 'port:%%'))"			\
 	/* a manual link to it or to one of its Ports */										\
 	" and not exists (select null from topo_edges e where json_unquote(json_extract(e.attrs,'$.discovered_via'))='manual'"	\
 	" and (e.src_id=d.id or e.dst_id=d.id or e.src_id in (select p.id from topo_nodes p where p.device_id=d.id)"		\
@@ -83,15 +81,27 @@ typedef struct
 	int		now;
 	int		batch;
 	const zbx_topology_hk_hooks_t	*hooks;
+	const char	*kept;		/* the SQL that keeps the Devices that a `port:` decision finds, "" when none does */
 }
 topology_hk_t;
+
+/* a select that fails is not "nothing": the cycle stops and the log says why */
+static zbx_db_result_t	topology_hk_select(const char *sql)
+{
+	zbx_db_result_t	result;
+
+	if (NULL == (result = zbx_db_select("%s", sql)))
+		zabbix_log(LOG_LEVEL_ERR, "topology housekeeping: a database query failed, the cycle stops");
+
+	return result;
+}
 
 static int	topology_hk_table_exists(void)
 {
 	zbx_db_result_t	result;
 	int		ret = SUCCEED;
 
-	if (NULL == (result = zbx_db_select("select 1 from topo_run_mark where id=1")))
+	if (NULL == (result = topology_hk_select("select 1 from topo_run_mark where id=1")))
 		return FAIL;
 
 	if (NULL == zbx_db_fetch(result))
@@ -187,13 +197,13 @@ static void	topology_hk_ids_free(zbx_vector_uint64_t *ids)
 	zbx_vector_uint64_destroy(ids);
 }
 
-static void	topology_hk_select_ids(const char *sql, zbx_vector_uint64_t *ids)
+static int	topology_hk_select_ids(const char *sql, zbx_vector_uint64_t *ids)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
-	if (NULL == (result = zbx_db_select("%s", sql)))
-		return;
+	if (NULL == (result = topology_hk_select(sql)))
+		return FAIL;
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -204,6 +214,8 @@ static void	topology_hk_select_ids(const char *sql, zbx_vector_uint64_t *ids)
 	}
 
 	zbx_db_free_result(result);
+
+	return SUCCEED;
 }
 
 static char	*topology_hk_list(const zbx_vector_uint64_t *ids)
@@ -217,21 +229,199 @@ static char	*topology_hk_list(const zbx_vector_uint64_t *ids)
 	return list;
 }
 
-static int	topology_hk_count(const char *sql)
+/* adds the count that the select gives to *total */
+static int	topology_hk_count(const char *sql, int *total)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	int		count = 0;
 
-	if (NULL == (result = zbx_db_select("%s", sql)))
-		return 0;
+	if (NULL == (result = topology_hk_select(sql)))
+		return FAIL;
 
 	if (NULL != (row = zbx_db_fetch(result)))
-		count = atoi(row[0]);
+		*total += atoi(row[0]);
 
 	zbx_db_free_result(result);
 
-	return count;
+	return SUCCEED;
+}
+
+/* ---- the Devices that a decision with a `port:` key finds (model 8.10 item 1; the run finds them so, 6.7.8) ---- */
+
+typedef struct
+{
+	zbx_uint64_t	portid, hostid;
+	char		*name_key;
+}
+topology_hk_port_t;
+
+static int	topology_hk_port_compare(const void *a, const void *b)
+{
+	const topology_hk_port_t	*x = *(const topology_hk_port_t * const *)a;
+	const topology_hk_port_t	*y = *(const topology_hk_port_t * const *)b;
+
+	ZBX_RETURN_IF_NOT_EQUAL(x->portid, y->portid);
+
+	return 0;
+}
+
+static void	topology_hk_port_free(void *data)
+{
+	topology_hk_port_t	*port = (topology_hk_port_t *)data;
+
+	zbx_free(port->name_key);
+	zbx_free(port);
+}
+
+static void	topology_hk_add_port_key(const char *key, zbx_vector_str_t *keys)
+{
+	if (NULL != key && 0 == strncmp(key, "port:", 5))
+		zbx_vector_str_append(keys, zbx_strdup(NULL, key));
+}
+
+static int	topology_hk_port_keys(zbx_vector_str_t *keys)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+
+	if (NULL == (result = topology_hk_select("select key_a,key_b,keys_b from topo_decision where kind<>'no_host'")))
+		return FAIL;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_jv_t	*more;
+
+		topology_hk_add_port_key(row[0], keys);
+		topology_hk_add_port_key(SUCCEED == zbx_db_is_null(row[1]) ? NULL : row[1], keys);
+
+		if (SUCCEED == zbx_db_is_null(row[2]) || NULL == (more = zbx_jv_parse(row[2])))
+			continue;
+
+		for (int i = 0; i < zbx_jv_len(more); i++)
+			topology_hk_add_port_key(zbx_jv_as_str(zbx_jv_val_at(more, i), ""), keys);
+
+		zbx_jv_free(more);
+	}
+
+	zbx_db_free_result(result);
+
+	return SUCCEED;
+}
+
+/* A `port:` key "port:<reporter hostid>:<port name key>:<name key>" finds the Devices without an identity key that */
+/* have the name and were seen at that port of the reporter. The SQL condition that keeps them is put in `kept`.    */
+static int	topology_hk_kept_devices(char **kept)
+{
+	zbx_vector_str_t	keys;
+	zbx_vector_ptr_t	ports;
+	zbx_vector_uint64_t	ids;
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	size_t			alloc = 0, offset = 0;
+	int			ret = FAIL;
+
+	zbx_vector_str_create(&keys);
+	zbx_vector_ptr_create(&ports);
+	zbx_vector_uint64_create(&ids);
+
+	if (SUCCEED != topology_hk_port_keys(&keys))
+		goto out;
+
+	if (0 == keys.values_num)
+	{
+		ret = SUCCEED;
+		goto out;
+	}
+
+	zbx_vector_str_sort(&keys, ZBX_DEFAULT_STR_COMPARE_FUNC);
+
+	if (NULL == (result = topology_hk_select("select p.id,p.attrs,h.host_ref from topo_nodes p"
+			" join topo_nodes d on d.id=p.device_id"
+			" join topo_nodes h on h.id=d.represented_by_node_id and h.type='host'"
+			" where p.type='port'")))
+		goto out;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_jv_t		*attrs = zbx_jv_parse_obj(row[1]);
+		topology_hk_port_t	*port = (topology_hk_port_t *)zbx_malloc(NULL, sizeof(topology_hk_port_t));
+
+		port->name_key = zbx_topology_addr_name_key(zbx_jv_get_str(attrs, "name", ""));
+		ZBX_STR2UINT64(port->portid, row[0]);
+		ZBX_STR2UINT64(port->hostid, row[2]);
+		zbx_vector_ptr_append(&ports, port);
+		zbx_jv_free(attrs);
+	}
+	zbx_db_free_result(result);
+	zbx_vector_ptr_sort(&ports, topology_hk_port_compare);
+
+	if (NULL == (result = topology_hk_select("select d.id,d.attrs from topo_nodes d where d.type='device' and not exists"
+			" (select null from topo_identity_keys k where k.device_id=d.id)")))
+		goto out;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_jv_t		*attrs = zbx_jv_parse_obj(row[1]);
+		char			*name_key = zbx_topology_addr_name_key(zbx_jv_get_str(attrs, "sysname", ""));
+		zbx_vector_uint64_t	seen;
+
+		zbx_vector_uint64_create(&seen);
+
+		if (NULL != name_key && '\0' != *name_key)
+			zbx_topology_addr_scope_ports(attrs, &seen);
+
+		for (int i = 0; i < seen.values_num; i++)
+		{
+			topology_hk_port_t	local = {.portid = seen.values[i]};
+			int			index;
+			topology_hk_port_t	*port;
+			char			*key;
+
+			if (FAIL == (index = zbx_vector_ptr_bsearch(&ports, &local, topology_hk_port_compare)))
+				continue;
+
+			port = (topology_hk_port_t *)ports.values[index];
+
+			if (NULL == port->name_key || '\0' == *port->name_key)
+				continue;
+
+			key = zbx_dsprintf(NULL, "port:" ZBX_FS_UI64 ":%s:%s", port->hostid, port->name_key, name_key);
+
+			if (FAIL != zbx_vector_str_bsearch(&keys, key, ZBX_DEFAULT_STR_COMPARE_FUNC))
+			{
+				zbx_uint64_t	id;
+
+				ZBX_STR2UINT64(id, row[0]);
+				zbx_vector_uint64_append(&ids, id);
+			}
+
+			zbx_free(key);
+		}
+
+		zbx_vector_uint64_destroy(&seen);
+		zbx_free(name_key);
+		zbx_jv_free(attrs);
+	}
+	zbx_db_free_result(result);
+
+	for (int i = 0; i < ids.values_num; i++)
+	{
+		zbx_snprintf_alloc(kept, &alloc, &offset, "%s" ZBX_FS_UI64, 0 == i ? " and d.id not in (" : ",",
+				ids.values[i]);
+	}
+
+	if (0 != ids.values_num)
+		zbx_chrcpy_alloc(kept, &alloc, &offset, ')');
+
+	ret = SUCCEED;
+out:
+	zbx_vector_uint64_destroy(&ids);
+	zbx_vector_ptr_clear_ext(&ports, topology_hk_port_free);
+	zbx_vector_ptr_destroy(&ports);
+	zbx_vector_str_clear_ext(&keys, zbx_str_free);
+	zbx_vector_str_destroy(&keys);
+
+	return ret;
 }
 
 #define TOPOLOGY_HK_EDGES_OF_DEVICES													\
@@ -253,7 +443,12 @@ static int	topology_hk_batch(const topology_hk_t *hk, const char *rule, const ch
 
 	zbx_vector_uint64_create(&candidates);
 	zbx_vector_uint64_create(&ids);
-	topology_hk_select_ids(candidate_sql, &candidates);
+	if (SUCCEED != topology_hk_select_ids(candidate_sql, &candidates))
+	{
+		result->failed = 1;
+		ret = -1;
+		goto out;
+	}
 
 	if (0 == candidates.values_num)
 		goto out;
@@ -269,8 +464,18 @@ static int	topology_hk_batch(const topology_hk_t *hk, const char *rule, const ch
 	list = topology_hk_list(&candidates);
 	zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%s and %s.id in (%s)", recheck_sql, id_table, list);
 	zbx_free(list);
-	topology_hk_select_ids(sql, &ids);
+	ret = topology_hk_select_ids(sql, &ids);
 	zbx_free(sql);
+
+	if (SUCCEED != ret)
+	{
+		zbx_db_rollback();
+		result->failed = 1;
+		ret = -1;
+		goto out;
+	}
+
+	ret = 0;
 
 	if (0 == ids.values_num)
 	{
@@ -284,20 +489,37 @@ static int	topology_hk_batch(const topology_hk_t *hk, const char *rule, const ch
 	{
 		char	*count_sql = zbx_dsprintf(NULL, TOPOLOGY_HK_EDGES_OF_DEVICES, list, list, list, list);
 
-		result->links += topology_hk_count(count_sql);
+		int	links = 0, ports = 0, observations = 0;
+
+		if (SUCCEED != topology_hk_count(count_sql, &links))
+			ret = -1;
+
 		zbx_free(count_sql);
 		count_sql = zbx_dsprintf(NULL, "select count(*) from topo_nodes where type='port' and device_id in (%s)", list);
-		result->ports += topology_hk_count(count_sql);
+
+		if (-1 != ret && SUCCEED != topology_hk_count(count_sql, &ports))
+			ret = -1;
+
 		zbx_free(count_sql);
 		count_sql = zbx_dsprintf(NULL, "select count(*) from topo_observations where local_port_id in"
 				" (select id from topo_nodes where type='port' and device_id in (%s))", list);
-		result->observations += topology_hk_count(count_sql);
+
+		if (-1 != ret && SUCCEED != topology_hk_count(count_sql, &observations))
+			ret = -1;
+
 		zbx_free(count_sql);
 
-		if (0 > zbx_db_execute("delete from topo_nodes where type='device' and id in (%s)", list))
+		if (-1 == ret)
+			result->failed = 1;
+		else if (0 > zbx_db_execute("delete from topo_nodes where type='device' and id in (%s)", list))
 			ret = -1;
 		else
+		{
 			result->devices += ids.values_num;
+			result->links += links;
+			result->ports += ports;
+			result->observations += observations;
+		}
 	}
 	else if (0 == strcmp(rule, "links"))
 	{
@@ -313,13 +535,20 @@ static int	topology_hk_batch(const topology_hk_t *hk, const char *rule, const ch
 	{
 		char	*count_sql = zbx_dsprintf(NULL, "select count(*) from topo_observations where local_port_id in (%s)", list);
 
-		result->observations += topology_hk_count(count_sql);
+		int	observations = 0;
+
+		if (SUCCEED != topology_hk_count(count_sql, &observations))
+			ret = -1;
+
 		zbx_free(count_sql);
 
-		if (0 > zbx_db_execute("delete from topo_nodes where type='port' and id in (%s)", list))
+		if (-1 == ret)
+			result->failed = 1;
+		else if (0 > zbx_db_execute("delete from topo_nodes where type='port' and id in (%s)", list))
 			ret = -1;
 		else
 		{
+			result->observations += observations;
 			result->ports += ids.values_num;
 			result->ports_orphan += ids.values_num;
 		}
@@ -383,7 +612,7 @@ void	zbx_topology_housekeeping(int now, int period, int batch, const zbx_topolog
 		zbx_topology_hk_result_t *result)
 {
 	topology_hk_t	hk;
-	char		token[64], *candidate, *recheck, limit[32] = "";
+	char		token[64], *candidate, *recheck, *kept = NULL, limit[32] = "";
 	int		fresh, device_clock, link_clock, port_clock, snapshot_clock;
 
 	memset(result, 0, sizeof(*result));
@@ -419,15 +648,23 @@ void	zbx_topology_housekeeping(int now, int period, int batch, const zbx_topolog
 	if (0 < batch)
 		zbx_snprintf(limit, sizeof(limit), " limit %d", batch);
 
-	/* rule 1 */
-	candidate = zbx_dsprintf(NULL, "select d.id from topo_nodes d where " TOPOLOGY_HK_DEVICE_FILTER " order by d.id%s", device_clock, limit);
-	recheck = zbx_dsprintf(NULL, "select d.id from topo_nodes d where " TOPOLOGY_HK_DEVICE_FILTER, device_clock);
-	(void)topology_hk_rule(&hk, "devices", candidate, "d", recheck, result);
-	zbx_free(candidate);
-	zbx_free(recheck);
+	/* rule 1 (the lease is held, so no decision is made while the cycle runs) */
+	if (SUCCEED != topology_hk_kept_devices(&kept))
+		result->failed = 1;
+	else
+	{
+		candidate = zbx_dsprintf(NULL, "select d.id from topo_nodes d where " TOPOLOGY_HK_DEVICE_FILTER "%s order by d.id%s",
+				device_clock, ZBX_NULL2EMPTY_STR(kept), limit);
+		recheck = zbx_dsprintf(NULL, "select d.id from topo_nodes d where " TOPOLOGY_HK_DEVICE_FILTER "%s", device_clock,
+				ZBX_NULL2EMPTY_STR(kept));
+		(void)topology_hk_rule(&hk, "devices", candidate, "d", recheck, result);
+		zbx_free(candidate);
+		zbx_free(recheck);
+	}
+	zbx_free(kept);
 
 	/* rule 2 */
-	if (0 == result->fence_lost)
+	if (0 == result->fence_lost && 0 == result->failed)
 	{
 		candidate = zbx_dsprintf(NULL, "select e.id from topo_edges e where " TOPOLOGY_HK_LINK_FILTER " order by e.id%s", link_clock, limit);
 		recheck = zbx_dsprintf(NULL, "select e.id from topo_edges e where " TOPOLOGY_HK_LINK_FILTER, link_clock);
@@ -437,7 +674,7 @@ void	zbx_topology_housekeeping(int now, int period, int batch, const zbx_topolog
 	}
 
 	/* rule 3 */
-	if (0 == result->fence_lost)
+	if (0 == result->fence_lost && 0 == result->failed)
 	{
 		candidate = zbx_dsprintf(NULL, "select p.id from topo_nodes p where " TOPOLOGY_HK_PORT_FILTER " order by p.id%s", port_clock,
 				snapshot_clock, snapshot_clock, limit);
