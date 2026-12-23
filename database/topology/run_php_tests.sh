@@ -296,7 +296,7 @@ if [ -x "$labpy" ]; then
 	# task 240_fix part 4: the lab tests written as plain `def test_*` functions (pytest style: fixtures, pytest.skip) are not collected by unittest; they run through pytest, with the reason of every skip
 	# printed (-rs) so that a skip is never a silent pass. Four of them read or write the database `zabbix` (their own rows, removed by their ids) and skip when the tree, the database or R1 is missing.
 	if "$labpy" -c "import pytest" 2>/dev/null; then
-		exec_test "lab/tests (pytest: the plain test functions)" /tmp/topo_t_lab_pytest.log bash -c "cd '$here/lab' && '$labpy' -m pytest -q -rs tests/test_bridge_path.py tests/test_port_follows_name.py tests/test_mgmt_ip_scope.py tests/test_same_address.py tests/test_topology_targets.py tests/test_topology_targets_db.py tests/test_topology_housekeeper_db.py tests/test_lld_settle.py tests/test_discovery_no_host.py tests/test_port_class.py tests/test_linklocal.py tests/test_topology_config.py tests/test_reset_topo.py"
+		exec_test "lab/tests (pytest: the plain test functions)" /tmp/topo_t_lab_pytest.log bash -c "cd '$here/lab' && '$labpy' -m pytest -q -rs tests/test_bridge_path.py tests/test_port_follows_name.py tests/test_mgmt_ip_scope.py tests/test_same_address.py tests/test_topology_targets.py tests/test_topology_targets_db.py tests/test_topology_housekeeper_db.py tests/test_lld_settle.py tests/test_discovery_no_host.py tests/test_port_class.py tests/test_linklocal.py tests/test_topology_config.py"
 	else
 		skip "lab/tests (pytest: the plain test functions)" "no pytest in $labpy (LABPY): pip install pytest"
 	fi

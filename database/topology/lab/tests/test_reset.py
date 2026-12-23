@@ -51,6 +51,7 @@ class ResetBySteps(unittest.TestCase):
                     'CREATE TABLE item_preproc (item_preprocid BIGINT PRIMARY KEY, itemid BIGINT, type INT)',
                     'CREATE TABLE topo_lld_snapshot (itemid BIGINT PRIMARY KEY, clock INT)',
                     'CREATE TABLE topo_lld_row (topo_lld_rowid BIGINT PRIMARY KEY AUTO_INCREMENT, itemid BIGINT NOT NULL)',
+                    'CREATE TABLE topo_lld_source (itemid BIGINT NOT NULL, source VARCHAR(16))', 'CREATE TABLE topo_crawl_target (deviceid BIGINT)',
                     'CREATE TABLE topo_identity_keys (id INT)', 'CREATE TABLE topo_observations (id INT)', 'CREATE TABLE topo_edges (id INT)', 'CREATE TABLE topo_nodes (id INT)',
                     table_from_schema('topo_decision')):      # reset_topo deletes from it (task 129; task 182: the fixture lacked it)
             cur.execute(sql)
@@ -65,6 +66,17 @@ class ResetBySteps(unittest.TestCase):
     def drop(self):
         self.conn.cursor().execute('DROP DATABASE IF EXISTS %s' % SCRATCH)
         self.conn.close()
+
+    def test_no_crawl_target_and_no_orphan_source_stays(self):
+        """Task 242 part 10: the foreign keys are off during a reset, so nothing cascades."""
+        cur = self.conn.cursor()
+        cur.execute("INSERT INTO topo_lld_source VALUES (10, 'lldp'), (11, 'lldp')")
+        cur.execute("INSERT INTO topo_crawl_target VALUES (1)")
+        db.reset_topo(self.conn, ['A'])
+        cur.execute('SELECT itemid FROM topo_lld_source')
+        self.assertEqual([r[0] for r in cur.fetchall()], [10])
+        cur.execute('SELECT COUNT(*) FROM topo_crawl_target')
+        self.assertEqual(cur.fetchall()[0][0], 0)
 
     def kept(self):
         cur = self.conn.cursor()
