@@ -327,6 +327,12 @@ class CTopologySection {
 			}
 
 			foreach ($contract['one_of'] as $group) {
+				// model §5.2 (D200): the remote identity of a neighbor is also given by a port ID of the type macAddress; the run decides whether the MAC can be used
+				if (in_array('{#REM_CHASSIS}', $group, true) && $is_available('{#REM_PORT}') && (array_key_exists('{#REM_PORT_TYPE}', $path_macros)
+						|| ($row['{#REM_PORT_TYPE}'] ?? null) === 'macAddress')) {
+					continue;
+				}
+
 				if (!array_filter($group, $is_available)) {
 					$missing[] = implode(' | ', $group);
 				}

@@ -439,6 +439,16 @@ static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contr
 		}
 	}
 
+	/* model 5.2 (D200): the remote identity of a neighbor is also given by a port ID of the type macAddress; the run */
+	/* decides whether the MAC can be used */
+	if (ZBX_TOPOLOGY_SECTION_NEIGHBOR == section && 0 == group_ok[1] &&
+			NULL != lld_topology_field_value(contract, values, "rem_port") &&
+			0 == strcmp(ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "rem_port_type")),
+			"macAddress"))
+	{
+		group_ok[1] = 1;
+	}
+
 	for (int g = 1; g < 3; g++)
 	{
 		if (0 != group_seen[g] && 0 == group_ok[g])
@@ -1799,8 +1809,8 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 			char	*text = NULL, *line;
 
 			lld_topology_reasons_format(lld_topology_contract(section), reasons[n], &text);
-			line = zbx_dsprintf(NULL, "Topology (%s): %d of %d rows skipped: %s\n", name, total[n] - valid[n],
-					total[n], ZBX_NULL2EMPTY_STR(text));
+			line = zbx_dsprintf(NULL, "Topology (%s): %d of %d rows skipped: %s\n", name,
+					total[n] - valid[n], total[n], ZBX_NULL2EMPTY_STR(text));
 			*info = zbx_strdcat(*info, line);
 			zbx_free(line);
 			zbx_free(text);

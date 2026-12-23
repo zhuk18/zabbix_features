@@ -1044,6 +1044,39 @@ char	*zbx_topology_normalize_row_json(const char *row, char **problem)
 		if (-1 != index && ZBX_JSON_TYPE_STRING != pairs[index].type)
 			topology_json_pair_remove(pairs, pairs_num, "rem_man_addrs");
 	}
+
+	/* normalization 4.12 (D200): a neighbor with no chassis, name and address that can match is known by the MAC
+	   address of its port; rem_port and its type stay */
+	{
+		const char	*chassis = topology_json_pair_value(pairs, pairs_num, "rem_chassis");
+		const char	*sysname = topology_json_pair_value(pairs, pairs_num, "rem_sysname");
+		const char	*mgmt = topology_json_pair_value(pairs, pairs_num, "rem_mgmt_ip");
+		const char	*port = topology_json_pair_value(pairs, pairs_num, "rem_port");
+		const char	*port_type = topology_json_pair_value(pairs, pairs_num, "rem_port_type");
+		int		family, hidden, link_local;
+
+		if ((NULL == chassis || '\0' == *chassis || 0 != zbx_topology_normalize_is_placeholder_mac(chassis)) &&
+				(NULL == sysname || '\0' == *sysname) &&
+				(NULL == mgmt || '\0' == *mgmt ||
+				(SUCCEED == topology_address_flags(mgmt, &family, &hidden, &link_local) &&
+				(0 != hidden || 0 != link_local))) &&
+				NULL != port && NULL != port_type && 0 == strcmp(port_type, "macAddress"))
+		{
+			char		*mac = zbx_topology_normalize_mac(port, 1);
+			unsigned int	first;
+
+			/* the lowest bit of the first octet marks a multicast address */
+			if (NULL != mac && 0 == zbx_topology_normalize_is_placeholder_mac(mac) &&
+					1 == sscanf(mac, "%2x", &first) && 0 == (first & 1))
+			{
+				topology_json_pair_set(pairs, &pairs_num, "rem_chassis", mac, ZBX_JSON_TYPE_STRING);
+				topology_json_pair_set(pairs, &pairs_num, "rem_chassis_type", "macAddress",
+						ZBX_JSON_TYPE_STRING);
+			}
+
+			zbx_free(mac);
+		}
+	}
 	if (0 != chassis_invalid)
 		topology_json_pair_set(pairs, &pairs_num, "chassis_invalid", "true", ZBX_JSON_TYPE_TRUE);
 

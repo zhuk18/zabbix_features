@@ -66,6 +66,19 @@ foreach ([
 	check(CTopologySection::rowType($row) === $type, $name, CTopologySection::rowType($row));
 }
 
+echo "== (1b) a neighbor known only by the MAC of its port (model 5.2, D200) ==\n";
+foreach ([
+	'a port ID of the type macAddress meets the group of the remote identity' => [['{#REM_PORT}' => 'aa:bb:cc:dd:ee:02', '{#REM_PORT_TYPE}' => 'macAddress'], 1],
+	'a port ID of another type does not' => [['{#REM_PORT}' => 'aa:bb:cc:dd:ee:02', '{#REM_PORT_TYPE}' => 'local'], 0],
+	'the type without a port ID does not' => [['{#REM_PORT_TYPE}' => 'macAddress'], 0]
+] as $name => [$row, $passed]) {
+	$got = CTopologySection::checkRows(ZBX_TOPOLOGY_SECTION_NEIGHBOR, [['{#LOC_PORT_NUM}' => '1'] + $row], []);
+	check($got['passed'] === $passed, $name, $got);
+}
+
+check(strpos((string) file_get_contents($c_path), '0 == group_ok[1] &&') !== false && strpos((string) file_get_contents($c_path), '"rem_port_type")),') !== false,
+	'the server has the same exception');
+
 echo "== (2) it fails when it must ==\n";
 $cases = json_decode((string) file_get_contents(__DIR__.'/contract_tables_cases.json'), true, 512, JSON_THROW_ON_ERROR)['cases'];
 $scratch = sys_get_temp_dir().'/contract_tables_'.getmypid();

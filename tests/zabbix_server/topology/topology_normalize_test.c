@@ -391,5 +391,5 @@ void zbx_mock_test_entry(void **state)
 	}
 	zbx_jsonobj_clear(&cases);
 	zbx_free(data);
-	zbx_mock_assert_int_eq("normalization case count", 373, count);
+	zbx_mock_assert_int_eq("normalization case count", 383, count);
 }
