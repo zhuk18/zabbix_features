@@ -106,8 +106,8 @@ foreach ($data['observations'] as $o) {
 
 if ($data['can_update']) {
 	$form->addItem([$table, new CActionButtonList('action', 'rowids', [
-		'topologyobservation.disable' => ['name' => _('Disable'), 'confirm_singular' => _('Disable selected topology observation? The run will ignore it.'),
-		'confirm_plural' => _('Disable selected topology observations? The run will ignore them.'), 'csrf_token' => $data['csrf_token']],
+		'topologyobservation.disable' => ['name' => _('Disable'), 'confirm_singular' => _('The next run will ignore the selected rows. Existing links stay; to remove a link, use Delete link on the topology page.'),
+		'confirm_plural' => _('The next run will ignore the selected rows. Existing links stay; to remove a link, use Delete link on the topology page.'), 'csrf_token' => $data['csrf_token']],
 	'topologyobservation.enable' => ['name' => _('Enable'), 'csrf_token' => $data['csrf_token']]
 	], 'topology_observations')]);
 }
