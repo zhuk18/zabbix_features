@@ -5260,6 +5260,9 @@ zabbix_export:
               priority: AVERAGE
               description: 'The topology manager of Zabbix server does not start the topology runs. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server and that the server runs.'
               manual_close: 'YES'
+              dependencies:
+                - name: 'Zabbix server: Topology automatic runs stopped after a crash'
+                  expression: 'last(/Zabbix server health/zabbix[topology,stopped])=1'
               tags:
                 - tag: scope
                   value: availability
@@ -5282,6 +5285,28 @@ zabbix_export:
               name: 'Zabbix server: Last topology run failed'
               priority: WARNING
               description: 'The last topology run ended with an error or died. A run that ends done resolves the problem.'
+              manual_close: 'YES'
+              dependencies:
+                - name: 'Zabbix server: Topology automatic runs stopped after a crash'
+                  expression: 'last(/Zabbix server health/zabbix[topology,stopped])=1'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 75d60390cfd849299d786fa52dad260b
+          name: 'Topology: automatic runs stopped'
+          type: INTERNAL
+          key: 'zabbix[topology,stopped]'
+          delay: 1m
+          description: '1 while the automatic topology runs are stopped after a crash of the server in a run, else 0.'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: 08c5de70d07542ef8f0e87bc4697031c
+              expression: 'last(/Zabbix server health/zabbix[topology,stopped])=1'
+              name: 'Zabbix server: Topology automatic runs stopped after a crash'
+              priority: HIGH
+              description: 'Zabbix server stopped during a topology run, and it starts no run by itself now. Open Monitoring, Topology, Last run to see where it stopped. A Super admin can request the next run; a run that ends without a crash brings the automatic runs back.'
               manual_close: 'YES'
               tags:
                 - tag: scope

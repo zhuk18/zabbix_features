@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Task 173 (D55; model §6.1 "Internal item"; FR-C O-18): zabbix[topology,<mode>] and the timer, on R1, by API token. Part A (fast): every mode returns the value of the run row; a wrong mode is
-not supported; the two triggers fire and resolve (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
+not supported; the three triggers fire and resolve (the third: the mode stopped, topology-12 §7.1 item 6) (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
 monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, needs the server started with TopologyRunPeriod=300 and the worker stopped): with all topology rules disabled the
 timer makes no `timer` request for two periods; with one rule enabled again the next period makes a request.
 Task 176 (D59, D60; model 2.159, 2.160 §6.1): the item reads the copy of the run row that timer #1 keeps in the configuration cache every 5 seconds, and opens no database connection (part A
@@ -59,6 +59,7 @@ def wait_problem(trigid, want, wait=60):
 saved_rows = {r[0]: r[1] for r in sql("select itemid, status from items where itemid in (select itemid from topology_prototype) and flags = 1")}
 saved_run = sql("select requested_at, requested_by, requested_reason, status, finished_at, executor_seen_at, owner, heartbeat, run_id from topo_run where id = 1")[0]
 # --raw: the summary as stored (the batch output of mysql escapes a backslash), restored as an SQL literal at the end
+saved_stopped = sql("select automatic_runs_stopped from topo_run where id = 1")[0][0]
 saved_summary = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', "select coalesce(summary, 'NULL') from topo_run where id = 1"], capture_output=True, text=True, check=True).stdout.rstrip('\n')
 hostid = proxy = pxhost = None
 try:
@@ -68,12 +69,14 @@ try:
     hostid = api.call('host.create', {'host': 'lab173-srv', 'groups': [{'groupid': group}]})['hostids'][0]
     if '--only-timer' not in sys.argv:
         items = {}
-        for mode in ('request_wait', 'status', 'lastrun', 'executor_lastaccess', 'devices_created', 'links_superseded', ''):
+        for mode in ('request_wait', 'status', 'lastrun', 'executor_lastaccess', 'devices_created', 'links_superseded', 'stopped', ''):
             key = 'zabbix[topology,%s]' % mode if mode else 'zabbix[topology]'
             items[mode or 'default'] = api.call('item.create', {'name': 'lab173 ' + (mode or 'default'), 'key_': key, 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
         items['wrong'] = api.call('item.create', {'name': 'lab173 wrong', 'key_': 'zabbix[topology,nonsense]', 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
         t_wait = api.call('trigger.create', {'description': 'lab173 runs do not start', 'expression': 'last(/lab173-srv/zabbix[topology,request_wait])>10m', 'priority': 3})['triggerids'][0]
         t_fail = api.call('trigger.create', {'description': 'lab173 last run failed', 'expression': 'last(/lab173-srv/zabbix[topology,status])=3', 'recovery_mode': 1, 'recovery_expression': 'last(/lab173-srv/zabbix[topology,status])=2', 'priority': 2})['triggerids'][0]
+
+        t_stop = api.call('trigger.create', {'description': 'lab173 runs stopped', 'expression': 'last(/lab173-srv/zabbix[topology,stopped])=1', 'priority': 4})['triggerids'][0]
 
         if '--only-timer' in sys.argv:
             items = {}
@@ -134,9 +137,9 @@ try:
         c0, t0 = connections(), time.time()
         time.sleep(60)
         c1 = connections()
-        checks = 7 * int((time.time() - t0) / 5)
-        # each check of task 173 opened one connection: about 84 in a minute for these seven items; the frontend, the API and this check also connect (one connection each mysql command)
-        check(c1 - c0 < checks / 2, '%d connections of the database in %.0f s while the seven items were checked about %d times (task 173: one connection for each check)' % (c1 - c0, time.time() - t0, checks), [c0, c1])
+        checks = 8 * int((time.time() - t0) / 5)
+        # each check of task 173 opened one connection: about 96 in a minute for these eight items; the frontend, the API and this check also connect (one connection each mysql command)
+        check(c1 - c0 < checks / 2, '%d connections of the database in %.0f s while the eight items were checked about %d times (task 173: one connection for each check)' % (c1 - c0, time.time() - t0, checks), [c0, c1])
 
         print('=== the triggers ===')
         sqlx("update topo_run set status = 'done', heartbeat = 0, requested_at = unix_timestamp() - 700 where id = 1")
@@ -150,6 +153,13 @@ try:
         check(problems(t_fail) > 0, 'status idle (0) does not resolve it (recovery needs done)')
         sqlx("update topo_run set status = 'done' where id = 1")
         check(wait_problem(t_fail, False), 'status done (2): it resolves')
+
+        sqlx("update topo_run set automatic_runs_stopped = 1 where id = 1")
+        r = last(items['stopped'], want='1')
+        check(r['lastvalue'] == '1' and wait_problem(t_stop, True), 'runs stopped after a crash: stopped is 1 and the trigger fires', r)
+        sqlx("update topo_run set automatic_runs_stopped = 0 where id = 1")
+        r = last(items['stopped'], want='0')
+        check(r['lastvalue'] == '0' and wait_problem(t_stop, False), 'the stop ends: stopped is 0 and it resolves', r)
 
         print('=== a host monitored by a proxy ===')
         proxy = api.call('proxy.create', {'name': 'lab173-proxy', 'operating_mode': 0})['proxyids'][0]
@@ -192,6 +202,7 @@ try:
 finally:
     sqlx("update items set status = 0 where itemid in (%s)" % ','.join(k for k, v in saved_rows.items() if v == '0')) if saved_rows else None
     sqlx("update topo_run set requested_at = %s, requested_by = '%s', requested_reason = '%s', status = '%s', finished_at = %s, executor_seen_at = %s, owner = '%s', heartbeat = %s, run_id = '%s' where id = 1" % tuple(('' if v == 'NULL' else v) for v in saved_run))
+    sqlx("update topo_run set automatic_runs_stopped = %s where id = 1" % saved_stopped)
     sqlx("update topo_run set summary = %s where id = 1" % ('NULL' if saved_summary == 'NULL' else "'" + saved_summary.replace('\\', '\\\\').replace("'", "\\'") + "'"))
     for h in (pxhost, hostid):
         if h:

@@ -26,3 +26,16 @@ def test_trigger_names_the_option():
     description = re.search(r"description: '(.*)'", trigger).group(1)
     assert 'StartTopologyManagers=1' in description
     assert not re.search(r'worker|frontend', description)
+
+
+def test_stopped_runs_give_one_alert():
+    """topology-12 §7.1 item 6: the item, its trigger, and the two triggers of FR-C O-18 depend on it."""
+    template = read('templates', 'app', 'zabbix_server', 'template_app_zabbix_server.yaml')
+    assert "key: 'zabbix[topology,stopped]'" in template
+    stopped = 'Zabbix server: Topology automatic runs stopped after a crash'
+    trigger = template[template.index("              name: '%s'" % stopped):]
+    assert trigger.split('\n')[1].strip() == 'priority: HIGH'
+    for name in ('Zabbix server: Topology runs do not start', 'Zabbix server: Last topology run failed'):
+        other = template[template.index("name: '%s'" % name):]
+        other = other[:other.index('tags:')]
+        assert re.search(r"dependencies:\n\s+- name: '%s'" % stopped, other), name
