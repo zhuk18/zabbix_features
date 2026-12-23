@@ -21,11 +21,9 @@
 	};
 	// the box of a node (shape and label) never gets closer than this to another box
 	const BOX_GAP = 8;
-	// the largest angle (radians) that a node of an outer ring may be from the mean angle of its inner neighbors (§12.1, 2.74): 60 degrees, about the half of the arc that five siblings fill
 	// the arc of an unfolded group (§12.8, 2.74): the largest radius of the first row, and the distance of the second row
 	const RADIUS_MAX = 200;
 	const ROW_STEP = 50;
-	const DEVIATION = 60 * Math.PI / 180;
 
 	/** A rough width of a text in px when the page has no canvas (node tests): 0.6 of the font size per character. */
 	const approxMeasure = (text, font) => String(text).length * font * 0.6;
@@ -245,222 +243,7 @@
 		return 0;
 	}
 
-	/**
-	 * Radial placement (model §12.1 "Node placement", "Order on a ring", 2.72): the focus host in the centre, a node at distance d on ring d, a node with no path to the focus host on the
-	 * outer ring. The order on a ring is the barycentre: a node of ring d+1 is placed at the mean angle of its neighbors on the inner rings, and the order of ring 1 follows its neighbors on the
-	 * outer rings (a few passes of the barycentre in both directions). A ring is as large as its boxes need: its radius grows until they fit. Returns the radius of the outer ring.
-	 * nodes need .id and .box (layoutNode); links need .source and .target (ids).
-	 */
-	function placeRadial(nodes, links, focus_id, center, measure = approxMeasure) {
-		const ids = nodes.map(node => node.id);
-		const order_ids = new Map(nodes.map(node => [String(node.id), node]));
-		const dist = distances(ids, links, focus_id);
-		const max_known = Math.max(0, ...dist.values());
-		const rings = new Map();
-		nodes.forEach(node => {
-			const d = dist.has(node.id) ? dist.get(node.id) : max_known + 1;
-			node.ring = d;
-			if (!rings.has(d)) {
-				rings.set(d, []);
-			}
-			rings.get(d).push(node);
-		});
-		const by_id = new Map(nodes.map(node => [node.id, node]));
-		const adjacent = new Map(ids.map(id => [id, []]));
-		links.forEach(link => {
-			if (adjacent.has(link.source) && adjacent.has(link.target) && link.source !== link.target) {
-				adjacent.get(link.source).push(link.target);
-				adjacent.get(link.target).push(link.source);
-			}
-		});
-		const depths = [...rings.keys()].sort((a, b) => a - b);
-		// the LAG links of the node to the nodes of the inner rings: the width of the longest label that a bundle on it can have ("lag16 ↔ Trk1 ×2": 6 px a character at 10 px, with the box gap)
-		const lag_widths = new Map(ids.map(id => [id, []]));
-		links.forEach(link => {
-			if (link.type === 'physical_link' && (link.source_lag_id || link.target_lag_id || link.speed_mismatch) && by_id.has(link.source) && by_id.has(link.target)) {
-				const names = [link.source_lag, link.target_lag].filter(name => name !== null && name !== undefined && name !== '');
-				// 2.101: a line with the warning mark needs the room of the mark too (next to the label of a bundle: a gap of 4 px)
-				const width = ((link.source_lag_id || link.target_lag_id) ? labelWidth((names.length ? names.join(' ↔ ') + ' ' : '') + '×2', measure) + (link.speed_mismatch ? 4 : 0) : 0)
-					+ (link.speed_mismatch ? markRoom() : 0);
-				[[link.source, link.target], [link.target, link.source]].forEach(([from, to]) => {
-					if (by_id.get(to).ring < by_id.get(from).ring) {
-						lag_widths.get(from).push({other: by_id.get(to), width});
-					}
-				});
-			}
-		});
-		const box_of = node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom});
-		// false when the label of a LAG link of the node to an inner node has no free place on the line between the two boxes (the inner node is placed already)
-		const lag_room = node => lag_widths.get(node.id).every(({other, width}) => placeLabel(u => ({x: node.x + (other.x - node.x) * u, y: node.y + (other.y - node.y) * u}), width, [box_of(node), box_of(other)]).free);
-		const width_of = node => Math.max(node.box.w, node.box.h) + BOX_GAP;
-		/**
-		 * The angles of the ring `ring` (in its order along the circle) at radius `R`: as near as the boxes allow to the mean angle of the inner neighbors (the final angles of ring d - 1), so that
-		 * the sum of the squares of the differences is the least (the nodes keep their order, and two neighbors on the circle are the width of their boxes apart). The circle is cut at each place in
-		 * turn; the cut with the least sum is used. Returns the largest difference (radians) of a node from its wish, or null (nothing changed) when the nodes do not fit in the circle at that radius.
-		 */
-		const pullToInner = (ring, R, d, apply = true) => {
-			const TWO = 2 * Math.PI;
-			const n = ring.length;
-			const wishes = ring.map(node => desired(node, [d - 1]));
-			if (n < 2 || wishes.every(wish => wish === undefined)) {
-				return null;
-			}
-			const widths = ring.map(width_of);
-			const gap = (i, j) => ((widths[i] + widths[j]) / 2) / R;
-			const base = ring.map(node => node.angle);
-			let best = null;
-			for (let cut = 0; cut < n; cut++) {
-				const idx = Array.from({length: n}, (_, j) => (cut + j) % n);
-				const B = idx.map(i => base[i] + (i < cut ? TWO : 0));
-				const W = idx.map((i, j) => (wishes[i] === undefined ? B[j] : B[j] + Math.atan2(Math.sin(wishes[i] - B[j]), Math.cos(wishes[i] - B[j]))));
-				const weight = idx.map(i => (wishes[i] === undefined ? 0.001 : 1));
-				const c = [0];
-				for (let j = 1; j < n; j++) {
-					c.push(c[j - 1] + gap(idx[j - 1], idx[j]));
-				}
-				// the least squares with y nondecreasing: pool the adjacent blocks that are in the wrong order
-				const blocks = [];
-				W.forEach((w, j) => {
-					blocks.push({sum: (w - c[j]) * weight[j], weight: weight[j], count: 1});
-					while (blocks.length > 1) {
-						const last = blocks[blocks.length - 1];
-						const before = blocks[blocks.length - 2];
-						if (before.sum / before.weight <= last.sum / last.weight) {
-							break;
-						}
-						blocks.splice(blocks.length - 2, 2, {sum: before.sum + last.sum, weight: before.weight + last.weight, count: before.count + last.count});
-					}
-				});
-				const x = [];
-				blocks.forEach(block => {
-					for (let k = 0; k < block.count; k++) {
-						x.push(block.sum / block.weight + c[x.length]);
-					}
-				});
-				if (x[n - 1] - x[0] + gap(idx[n - 1], idx[0]) > TWO + 1e-9) {
-					continue;
-				}
-				const cost = x.reduce((sum, value, j) => sum + weight[j] * (value - W[j]) ** 2, 0);
-				if (best === null || cost < best.cost) {
-					best = {cost, idx, x, deviation: Math.max(...x.map((value, j) => (wishes[idx[j]] === undefined ? 0 : Math.abs(value - W[j]))))};
-				}
-			}
-			if (best === null) {
-				return null;
-			}
-			if (apply) {
-				best.idx.forEach((i, j) => {
-					ring[i].angle = best.x[j];
-				});
-			}
-
-			return best.deviation;
-		};
-		// the angle that a node wants: the circular mean of the angles of its neighbors on the given rings (undefined when none is placed yet)
-		const desired = (node, wanted_rings) => {
-			const near = adjacent.get(node.id).map(id => by_id.get(id)).filter(other => other.angle !== undefined && wanted_rings.includes(other.ring));
-			return near.length ? Math.atan2(near.reduce((sum, other) => sum + Math.sin(other.angle), 0), near.reduce((sum, other) => sum + Math.cos(other.angle), 0)) : undefined;
-		};
-		// the angles of a ring in a given order: spread by the widths of the boxes, then the whole ring turned to the mean of the wishes
-		const assign = (ring, order) => {
-			const need = order.reduce((sum, node) => sum + width_of(node), 0);
-			let travelled = 0;
-			const base = order.map(node => {
-				const share = width_of(node) / need;
-				const angle = (travelled + share / 2) * 2 * Math.PI;
-				travelled += share;
-				return angle;
-			});
-			const wishes = order.map((node, i) => [node.wish, base[i]]).filter(([wish]) => wish !== undefined);
-			const turn = wishes.length ? Math.atan2(wishes.reduce((sum, [wish, a]) => sum + Math.sin(wish - a), 0), wishes.reduce((sum, [wish, a]) => sum + Math.cos(wish - a), 0)) : 0;
-			order.forEach((node, i) => {
-				node.angle = base[i] + turn;
-			});
-			rings.set(ring, order);
-		};
-		const sort_ring = (ring, wanted_rings) => {
-			const order = rings.get(ring);
-			order.forEach(node => {
-				node.wish = desired(node, wanted_rings);
-			});
-			// by the wish; nodes without a wish keep their place at the end, by id
-			const key = node => (node.wish === undefined ? Infinity : ((node.wish % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
-			order.sort((a, b) => (key(a) - key(b)) || compareNodes(a, b, order_ids));
-			assign(ring, order);
-		};
-		nodes.forEach(node => {
-			node.angle = undefined;
-		});
-		const focus_ring = rings.get(0) ?? [];
-		focus_ring.forEach(node => {
-			node.angle = 0;
-		});
-		const outer = depths.filter(d => d > 0);
-		// the first pass outwards: ring 1 by id, the others by their inner neighbors
-		outer.forEach(d => {
-			if (d === 1) {
-				const order = rings.get(1).sort((a, b) => compareNodes(a, b, order_ids));
-				order.forEach(node => {
-					node.wish = undefined;
-				});
-				assign(1, order);
-			}
-			else {
-				sort_ring(d, [d - 1]);
-			}
-		});
-		// passes in both directions: a ring follows the mean angle of its neighbors on the rings next to it
-		for (let pass = 0; pass < 4; pass++) {
-			[...outer].reverse().forEach(d => sort_ring(d, [d - 1, d + 1]));
-			outer.forEach(d => sort_ring(d, d === 1 ? [2] : [d - 1, d + 1]));
-		}
-		// the radius of each ring: the boxes along the circle need their widths; the ring is outside the inner ring by the tallest box
-		let radius = 0;
-		focus_ring.forEach(node => {
-			node.x = center.x;
-			node.y = center.y;
-		});
-		outer.forEach(d => {
-			const ring = rings.get(d);
-			const need = ring.reduce((sum, node) => sum + width_of(node), 0);
-			const tallest = Math.max(...ring.map(node => node.box.h));
-			radius = Math.max(radius + tallest + 2 * BOX_GAP + 24, need / (2 * Math.PI));
-			// 2.74 §12.1: a node of this ring is placed in the angle of its inner neighbors (one neighbor: its angle; a cluster of siblings is centred on it), the others of the ring move
-			// away as little as they must. The ring grows (up to 2 times the smallest) until no node is more than DEVIATION from the angle of its inner neighbors; with no radius that
-			// does it, the one with the least deviation is used; and when the nodes do not fit in the circle at any radius, the even spread of the barycentre order stays.
-			if (d >= 2) {
-				const base_radius = radius;
-				let best = null;
-				for (let factor = 1; factor <= 2.0001; factor += 0.05) {
-					const deviation = pullToInner(ring, base_radius * factor, d, false);
-					if (deviation !== null && (best === null || deviation < best.deviation - 1e-9)) {
-						best = {factor, deviation};
-					}
-					if (deviation !== null && deviation <= DEVIATION) {
-						break;
-					}
-				}
-				if (best !== null) {
-					radius = base_radius * best.factor;
-					pullToInner(ring, radius, d, true);
-				}
-			}
-			const put = () => ring.forEach(node => {
-				node.x = center.x + radius * Math.cos(node.angle);
-				node.y = center.y + radius * Math.sin(node.angle);
-			});
-			put();
-			// §12.3 (2.73): the line of a LAG link to a node of an inner ring shows the label of its bundle: the ring is as far out as the label needs a free place on the line
-			for (let guard = 0; guard < 200 && ring.some(node => lag_room(node) === false); guard++) {
-				radius += 6;
-				put();
-			}
-		});
-
-		return radius;
-	}
-
-	// ---- the tree (§12.10 item 23, a trial behind the URL parameter layout=tree) ----
+	// ---- the tree: the layout with a focus host (§12.10 item 23) ----
 	const TREE_ROW_GAP = 70;
 	const TREE_ROW_GAP_MAX = 200;
 	const TREE_COLUMNS = 5;
@@ -1295,8 +1078,7 @@
 	}
 
 	/**
-	 * The width of the label of a LAG bundle (10 px font): ONE function for the place of the label (`placeLabel`), the room that a layout makes for it (`makeLabelRoom`) and the room of a ring
-	 * (`placeRadial`) (§12.3, 2.79). `measure(text, font)` is the real measure of the page (the same canvas font as the node labels); without it the estimate of `approxMeasure`.
+	 * The width of the label of a LAG bundle (10 px font): ONE function for the place of the label (`placeLabel`), the room that a layout makes for it (`makeLabelRoom`) and (§12.3, 2.79). `measure(text, font)` is the real measure of the page (the same canvas font as the node labels); without it the estimate of `approxMeasure`.
 	 */
 	function labelWidth(text, measure = approxMeasure) {
 		return measure(String(text), 10);
@@ -1338,7 +1120,7 @@
 
 	/**
 	 * The warning mark of a speed mismatch (§12.3, 2.101): a sign of a fixed size (a triangle, drawn in MARK_SIZE × MARK_SIZE), so its width is exact, never estimated: ONE function for the
-	 * place of the mark (`placeMark`), the room that a layout makes for it (`makeLabelRoom`) and the room of a ring (`placeRadial`), as `labelWidth` is for the label.
+	 * place of the mark (`placeMark`), the room that a layout makes for it (`makeLabelRoom`), as `labelWidth` is for the label.
 	 */
 	const MARK_SIZE = 16;
 	// 2.103: a mark keeps 12 px from a node box (the box holds the label), 4 px from another mark and from a line that is not its own
@@ -1742,5 +1524,5 @@
 		return rows.sort((a, b) => natural(first(a).port, first(b).port));
 	}
 
-	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeRadial, placeTree, curve, parallelIndex};
+	return {applyRunState, compareNodes, applyNearLoads, joinParts, linesThrough, clearThroughLines, lineCrossesNode, labelWidth, linkTooltip, panelSections, summaryLine, linkHintParts, bundleHintParts, loadText, problemSummary, linkRows, makeLabelRoom, bundleTooltip, placeLabel, placeMark, otherCurves, placeLabelsAndMarks, markWidth, markRoom, markOf, MARK_SIZE, MARK_NODE_GAP, clearSector, arcPlace, bundleLinks, runInfoParts, isDrawn, ICON_DEFS, CLASS_ORDER, iconOf, iconMarkup, classCounts, classText, MAX_LABEL_PX, SIZES, BOX_GAP, approxMeasure, runInfoText, cutMiddle, sizeOf, layoutNode, overlappingPairs, resolveOverlaps, distances, placeTree, curve, parallelIndex};
 });

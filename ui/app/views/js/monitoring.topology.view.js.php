@@ -104,8 +104,6 @@ const view = new class {
 		this.pinned = new Set();           // 2.100: the nodes chosen in the search are drawn also without a link, until the filter is applied
 		this.leaf_groups = [];
 		this.relayout = true;
-		// the trial of the tree (§12.10 item 23): the URL parameter layout=tree; Apply and Reset keep it
-		this.tree = new URLSearchParams(window.location.search).get('layout') === 'tree';
 		this.tree_anchor = null;
 		// the filter of the URL (§12.1 "Page header", 2.98): the server has set the controls; the page starts with what they show
 		this.show_unlinked = document.getElementById('topology-filter-unlinked').checked;
@@ -446,9 +444,6 @@ const view = new class {
 		if (document.getElementById('topology-filter-unlinked').checked) {
 			url.set('show_unlinked', '1');
 		}
-		if (this.tree) {
-			url.set('layout', 'tree');
-		}
 		history.replaceState(history.state, '', `zabbix.php?${url.toString()}`);
 	}
 
@@ -697,7 +692,7 @@ const view = new class {
 		if (reselect_edge === null && reselect_device === null) {
 			this.panel_from = null;
 		}
-		// the focus host of the radial placement (§12.1): the Host chosen in the filter when this view was loaded
+		// the focus host of the tree (§12.1): the Host chosen in the filter when this view was loaded
 		this.applied_hostid = jQuery('#hostid').multiSelect('getData')[0]?.id ?? null;
 		// positions: a dragged node stays until the page is loaded again or the filter is applied (§12.1); other reloads (after an action) keep every position
 		const old_nodes = reset_layout ? new Map() : this.nodes;
@@ -3825,7 +3820,7 @@ const view = new class {
 		nodes.forEach(node => G.layoutNode(node, G.sizeOf(node, link_count.get(String(node.id)) ?? 0), (text, font) => this.measureText(text, font)));
 
 		// ---- placement (§12.1 "Node placement") ----
-		// ONE width of a bundle label for the place, the room of a layout and the room of a ring (§12.3, 2.79): the real font of the page
+		// ONE width of a bundle label for the place, and the room of a layout (§12.3, 2.79): the real font of the page
 		const label_measure = (text, font) => this.measureText(text, font);
 		const relayout = this.relayout || !this.view_size;
 		this.relayout = false;
@@ -3910,22 +3905,16 @@ const view = new class {
 				}
 			});
 		};
-		if (relayout) {
-			nodes.forEach(node => {
-				if (node.fx === undefined || node.fx === null) {
-					node.x = undefined;
-					node.y = undefined;
-				}
-			});
-			if (focus_id !== null) {
-				// radial: the focus host in the centre, a node at distance d on ring d, a node with no path on the outer ring
-				let radius = G.placeRadial(nodes, simulation_links, focus_id, {x: width / 2, y: height / 2}, label_measure);
-				const extent = Math.max(...nodes.map(node => Math.max(node.box.w, node.box.h))) + padding;
-				width = Math.max(width, 2 * (radius + extent));
-				height = Math.max(height, 2 * (radius + extent));
-				radius = G.placeRadial(nodes, simulation_links, focus_id, {x: width / 2, y: height / 2}, label_measure);
-			}
-			else {
+		// with a focus host the layout is the tree (§12.10 item 23); without one the force placement, the arcs of the unfolded groups and the passes that keep the lines off the nodes
+		const tree = focus_id !== null;
+		if (!tree) {
+			if (relayout) {
+				nodes.forEach(node => {
+					if (node.fx === undefined || node.fx === null) {
+						node.x = undefined;
+						node.y = undefined;
+					}
+				});
 				// §12.1 "Deterministic layout" (2.85): the same data and the same window give the same first layout: the start positions come from the nodes in the order of their id (a group node:
 				// after the numbers, by its text), and the simulation has a fixed seed and a fixed number of steps (a node of the list that came in another order does not change it)
 				// 2.90: by the label, the hardware ID and the kind (G.compareNodes), not by the id
@@ -3975,242 +3964,241 @@ const view = new class {
 				for (let i = 0; i < 300; i++) {
 					simulation.tick();
 				}
+				place_junctions(true);
 			}
-			place_junctions(true);
-		}
-		else {
-			// 2.72 (§12.8): the nodes that have no place yet (the leaves of a group that was just unfolded, the group node of a fold, a node that appeared) go on an arc around the node
-			// they are linked to, in its largest free angle, in the order of the parent's local port; the radius grows to fit. The nodes that were placed stay unless they are in the
-			// way: the collision step moves them away (a dragged node does not move).
-			const fresh = nodes.filter(node => (!Number.isFinite(node.x) || !Number.isFinite(node.y)) && !junction_owned.has(String(node.id)));
-			const by_parent = new Map();
-			fresh.forEach(node => {
-				const link = simulation_links.find(candidate => (candidate.source === String(node.id) || candidate.target === String(node.id)));
-				const other_id = link ? (link.source === String(node.id) ? link.target : link.source) : null;
-				const other = other_id === null ? null : node_by_id.get(other_id);
-				const parent = other && Number.isFinite(other.x) ? other : null;
-				const key = parent ? String(parent.id) : '';
-				if (!by_parent.has(key)) {
-					by_parent.set(key, {parent, leaves: []});
-				}
-				by_parent.get(key).leaves.push({node, link});
-			});
-			by_parent.forEach(({parent, leaves}) => {
-				if (parent === null) {
-					// no link: a free place in the visible part of the graph (§9.7, 2.84), never on a line; else the middle
-					const transform = this.zoom_transform ?? d3.zoomIdentity;
-					const placed = nodes.filter(other => Number.isFinite(other.x) && Number.isFinite(other.y));
-					const chords = simulation_links.map(link => ({a: node_by_id.get(link.source), b: node_by_id.get(link.target), index: 0, count: 1}))
-						.filter(line => line.a && line.b && Number.isFinite(line.a.x) && Number.isFinite(line.b.x));
-					leaves.forEach(({node}, i) => {
-						const k = transform.k || 1;
-						const left = Math.max(padding, (0 - transform.x) / k), right = Math.min(width - padding, (view_width - transform.x) / k);
-						const top = Math.max(padding, (0 - transform.y) / k), bottom = Math.min(height - padding, (view_height - transform.y) / k);
-						const spots = [];
-						for (let x = left + node.box.w / 2; x <= right - node.box.w / 2; x += 20) {
-							for (let y = top - node.box.top; y <= bottom - node.box.bottom; y += 20) {
-								spots.push([x, y, Math.hypot(x - (left + right) / 2, y - (top + bottom) / 2)]);
+			else {
+				// 2.72 (§12.8): the nodes that have no place yet (the leaves of a group that was just unfolded, the group node of a fold, a node that appeared) go on an arc around the node
+				// they are linked to, in its largest free angle, in the order of the parent's local port; the radius grows to fit. The nodes that were placed stay unless they are in the
+				// way: the collision step moves them away (a dragged node does not move).
+				const fresh = nodes.filter(node => (!Number.isFinite(node.x) || !Number.isFinite(node.y)) && !junction_owned.has(String(node.id)));
+				const by_parent = new Map();
+				fresh.forEach(node => {
+					const link = simulation_links.find(candidate => (candidate.source === String(node.id) || candidate.target === String(node.id)));
+					const other_id = link ? (link.source === String(node.id) ? link.target : link.source) : null;
+					const other = other_id === null ? null : node_by_id.get(other_id);
+					const parent = other && Number.isFinite(other.x) ? other : null;
+					const key = parent ? String(parent.id) : '';
+					if (!by_parent.has(key)) {
+						by_parent.set(key, {parent, leaves: []});
+					}
+					by_parent.get(key).leaves.push({node, link});
+				});
+				by_parent.forEach(({parent, leaves}) => {
+					if (parent === null) {
+						// no link: a free place in the visible part of the graph (§9.7, 2.84), never on a line; else the middle
+						const transform = this.zoom_transform ?? d3.zoomIdentity;
+						const placed = nodes.filter(other => Number.isFinite(other.x) && Number.isFinite(other.y));
+						const chords = simulation_links.map(link => ({a: node_by_id.get(link.source), b: node_by_id.get(link.target), index: 0, count: 1}))
+							.filter(line => line.a && line.b && Number.isFinite(line.a.x) && Number.isFinite(line.b.x));
+						leaves.forEach(({node}, i) => {
+							const k = transform.k || 1;
+							const left = Math.max(padding, (0 - transform.x) / k), right = Math.min(width - padding, (view_width - transform.x) / k);
+							const top = Math.max(padding, (0 - transform.y) / k), bottom = Math.min(height - padding, (view_height - transform.y) / k);
+							const spots = [];
+							for (let x = left + node.box.w / 2; x <= right - node.box.w / 2; x += 20) {
+								for (let y = top - node.box.top; y <= bottom - node.box.bottom; y += 20) {
+									spots.push([x, y, Math.hypot(x - (left + right) / 2, y - (top + bottom) / 2)]);
+								}
 							}
-						}
-						spots.sort((p, q) => p[2] - q[2]);
-						const spot = spots.find(([x, y]) => {
-							const probe = {x, y, box: node.box};
-							return !placed.some(other => G.overlappingPairs([probe, other], G.BOX_GAP).length) && !chords.some(line => G.lineCrossesNode(line, probe, 10));
+							spots.sort((p, q) => p[2] - q[2]);
+							const spot = spots.find(([x, y]) => {
+								const probe = {x, y, box: node.box};
+								return !placed.some(other => G.overlappingPairs([probe, other], G.BOX_GAP).length) && !chords.some(line => G.lineCrossesNode(line, probe, 10));
+							});
+							node.x = spot ? spot[0] : width / 2 + 40 * i;
+							node.y = spot ? spot[1] : height / 2;
+							placed.push(node);
 						});
-						node.x = spot ? spot[0] : width / 2 + 40 * i;
-						node.y = spot ? spot[1] : height / 2;
-						placed.push(node);
-					});
-					return;
-				}
-				const local_port = ({node, link}) => String((link.source === String(node.id) ? link.target_port : link.source_port) ?? '');
-				leaves.sort((a, b) => local_port(a).localeCompare(local_port(b), undefined, {numeric: true}));
-				const other_angles = simulation_links.filter(link => (link.source === String(parent.id) || link.target === String(parent.id))).map(link => {
-					const other = node_by_id.get(link.source === String(parent.id) ? link.target : link.source);
-					return other && Number.isFinite(other.x) && !leaves.some(leaf => leaf.node === other) ? Math.atan2(other.y - parent.y, other.x - parent.x) : null;
-				}).filter(angle => angle !== null);
-				// the nodes near the parent that the group does not touch are in the way too: the arc is where nothing is near
-				nodes.forEach(other => {
-					if (other !== parent && Number.isFinite(other.x) && !leaves.some(leaf => leaf.node === other) && Math.hypot(other.x - parent.x, other.y - parent.y) < 420) {
-						const distance = Math.hypot(other.x - parent.x, other.y - parent.y);
-						other_angles.push({angle: Math.atan2(other.y - parent.y, other.x - parent.x), half: Math.asin(Math.min(0.99, (Math.hypot(other.box.w, other.box.h) / 2 + 8) / Math.max(distance, 1)))});
+						return;
 					}
+					const local_port = ({node, link}) => String((link.source === String(node.id) ? link.target_port : link.source_port) ?? '');
+					leaves.sort((a, b) => local_port(a).localeCompare(local_port(b), undefined, {numeric: true}));
+					const other_angles = simulation_links.filter(link => (link.source === String(parent.id) || link.target === String(parent.id))).map(link => {
+						const other = node_by_id.get(link.source === String(parent.id) ? link.target : link.source);
+						return other && Number.isFinite(other.x) && !leaves.some(leaf => leaf.node === other) ? Math.atan2(other.y - parent.y, other.x - parent.x) : null;
+					}).filter(angle => angle !== null);
+					// the nodes near the parent that the group does not touch are in the way too: the arc is where nothing is near
+					nodes.forEach(other => {
+						if (other !== parent && Number.isFinite(other.x) && !leaves.some(leaf => leaf.node === other) && Math.hypot(other.x - parent.x, other.y - parent.y) < 420) {
+							const distance = Math.hypot(other.x - parent.x, other.y - parent.y);
+							other_angles.push({angle: Math.atan2(other.y - parent.y, other.x - parent.x), half: Math.asin(Math.min(0.99, (Math.hypot(other.box.w, other.box.h) / 2 + 8) / Math.max(distance, 1)))});
+						}
+					});
+					const arc = G.arcPlace(parent, leaves.map(leaf => leaf.node), other_angles);
+					(this.arc_info ??= new Map()).set(String(parent.id), arc.info);
+					arc.forEach(({node, x, y}) => {
+						node.x = x;
+						node.y = y;
+						node.fx = x;      // fixed while the collision step makes room: the others move away
+						node.fy = y;
+						node.temp_fixed = true;
+					});
+					// the parent stays where it is while the collision step makes room: the arc is at its radius from it (a node that is not fixed could be moved by that step, and the leaves
+					// would then be at another distance from it)
+					if (parent.fx === undefined || parent.fx === null) {
+						parent.fx = parent.x;
+						parent.fy = parent.y;
+						parent.temp_fixed = true;
+					}
+					// the nodes that are in the way of the arc turn out of its sector (the lines of the leaves must not cross another node)
+					G.clearSector(parent, leaves.map(leaf => leaf.node), nodes.filter(other => Number.isFinite(other.x)));
+					new_arcs.push({parent, leaves: leaves.map(leaf => leaf.node)});
 				});
-				const arc = G.arcPlace(parent, leaves.map(leaf => leaf.node), other_angles);
-				(this.arc_info ??= new Map()).set(String(parent.id), arc.info);
-				arc.forEach(({node, x, y}) => {
-					node.x = x;
-					node.y = y;
-					node.fx = x;      // fixed while the collision step makes room: the others move away
-					node.fy = y;
-					node.temp_fixed = true;
-				});
-				// the parent stays where it is while the collision step makes room: the arc is at its radius from it (a node that is not fixed could be moved by that step, and the leaves
-				// would then be at another distance from it)
-				if (parent.fx === undefined || parent.fx === null) {
-					parent.fx = parent.x;
-					parent.fy = parent.y;
-					parent.temp_fixed = true;
-				}
-				// the nodes that are in the way of the arc turn out of its sector (the lines of the leaves must not cross another node)
-				G.clearSector(parent, leaves.map(leaf => leaf.node), nodes.filter(other => Number.isFinite(other.x)));
-				new_arcs.push({parent, leaves: leaves.map(leaf => leaf.node)});
+				place_junctions(false);
+			}
+			// the collision step: no box (shape and label) overlaps another; too small an area → a larger one
+			// the nodes that are fixed (the leaves of an arc, a dragged node) keep their place: the area grows to hold them
+			nodes.filter(node => node.fx !== undefined && node.fx !== null).forEach(node => {
+				width = Math.max(width, node.x + node.box.w / 2 + padding);
+				height = Math.max(height, node.y + node.box.bottom + padding);
 			});
-			place_junctions(false);
-		}
-		// the collision step: no box (shape and label) overlaps another; too small an area → a larger one
-		// the nodes that are fixed (the leaves of an arc, a dragged node) keep their place: the area grows to hold them
-		nodes.filter(node => node.fx !== undefined && node.fx !== null).forEach(node => {
-			width = Math.max(width, node.x + node.box.w / 2 + padding);
-			height = Math.max(height, node.y + node.box.bottom + padding);
-		});
-		for (let attempt = 0; attempt < 6; attempt++) {
+			for (let attempt = 0; attempt < 6; attempt++) {
+				nodes.forEach(node => {
+					if (node.fx !== undefined && node.fx !== null) {
+						return;
+					}
+					node.x = Math.max(padding + node.box.w / 2, Math.min(width - padding - node.box.w / 2, node.x));
+					node.y = Math.max(padding - node.box.top, Math.min(height - padding - node.box.bottom, node.y));
+				});
+				if (G.resolveOverlaps(nodes, {width, height, padding})) {
+					break;
+				}
+				width *= 1.3;
+				height *= 1.3;
+			}
 			nodes.forEach(node => {
-				if (node.fx !== undefined && node.fx !== null) {
-					return;
+				if (node.temp_fixed) {
+					node.fx = undefined;
+					node.fy = undefined;
+					node.temp_fixed = false;
 				}
-				node.x = Math.max(padding + node.box.w / 2, Math.min(width - padding - node.box.w / 2, node.x));
-				node.y = Math.max(padding - node.box.top, Math.min(height - padding - node.box.bottom, node.y));
 			});
-			if (G.resolveOverlaps(nodes, {width, height, padding})) {
-				break;
-			}
-			width *= 1.3;
-			height *= 1.3;
-		}
-		nodes.forEach(node => {
-			if (node.temp_fixed) {
-				node.fx = undefined;
-				node.fy = undefined;
-				node.temp_fixed = false;
-			}
-		});
-		// a node turned out of the way of a leaf line can stand on the line of a bundle, and a node moved off a bundle line can stand on a leaf line: the steps are repeated. 2.84 (§12.1 "No line
-		// through a node"): a node that a drawn line crosses is moved off the line, then the collision step and the label room run again, until all hold (at most 8 passes)
-		{
-			const keep = link => !this.contradictionOf(link.edge_id)?.contradicted;
-			const lines = G.bundleLinks(simulation_links.map(link => ({...link})), keep);
-			const placement = G.parallelIndex(lines);
-			const drawn_lines = lines.map((line, i) => ({a: node_by_id.get(line.source), b: node_by_id.get(line.target), ...placement[i]})).filter(line => line.a && line.b);
-			// the labels of the LAG bundles and (2.101) the warning marks of the lines with a speed mismatch: both need a free point on their line
-			const bundles = lines.map((line, i) => ({line, ...placement[i]})).filter(({line}) => line.type === 'lag_bundle' || G.markOf(line))
-				.map(({line, index, count}) => ({a: node_by_id.get(line.source), b: node_by_id.get(line.target), width: line.type === 'lag_bundle' ? G.labelWidth(line.label, label_measure) : 0, index, count,
-					mark: G.markOf(line) !== null, mark_only: line.type !== 'lag_bundle'}));
-			// the leaves of an arc and their parent keep their places (the arc is as it was made); the others make room
-			const held = new_arcs.flatMap(({parent, leaves}) => [parent, ...leaves]).filter(node => node.fx === undefined || node.fx === null);
-			const before_solver = nodes.map(node => [node.x, node.y]);
-			let best = {crossings: Infinity, positions: before_solver};      // the layout with the fewest crossings among those that have room for every label
-			// the passes end when all hold, or when two passes in a row took away no crossing (the area does not grow for this: a crossing that stays is shown by --check overlap)
+			// a node turned out of the way of a leaf line can stand on the line of a bundle, and a node moved off a bundle line can stand on a leaf line: the steps are repeated. 2.84 (§12.1 "No line
+			// through a node"): a node that a drawn line crosses is moved off the line, then the collision step and the label room run again, until all hold (at most 8 passes)
 			{
-				let clean = false;
-				let crossings = Infinity;
-				let stuck = 0;
-				for (let pass = 0; pass < 8 && !clean; pass++) {
+				const keep = link => !this.contradictionOf(link.edge_id)?.contradicted;
+				const lines = G.bundleLinks(simulation_links.map(link => ({...link})), keep);
+				const placement = G.parallelIndex(lines);
+				const drawn_lines = lines.map((line, i) => ({a: node_by_id.get(line.source), b: node_by_id.get(line.target), ...placement[i]})).filter(line => line.a && line.b);
+				// the labels of the LAG bundles and (2.101) the warning marks of the lines with a speed mismatch: both need a free point on their line
+				const bundles = lines.map((line, i) => ({line, ...placement[i]})).filter(({line}) => line.type === 'lag_bundle' || G.markOf(line))
+					.map(({line, index, count}) => ({a: node_by_id.get(line.source), b: node_by_id.get(line.target), width: line.type === 'lag_bundle' ? G.labelWidth(line.label, label_measure) : 0, index, count,
+						mark: G.markOf(line) !== null, mark_only: line.type !== 'lag_bundle'}));
+				// the leaves of an arc and their parent keep their places (the arc is as it was made); the others make room
+				const held = new_arcs.flatMap(({parent, leaves}) => [parent, ...leaves]).filter(node => node.fx === undefined || node.fx === null);
+				const before_solver = nodes.map(node => [node.x, node.y]);
+				let best = {crossings: Infinity, positions: before_solver};      // the layout with the fewest crossings among those that have room for every label
+				// the passes end when all hold, or when two passes in a row took away no crossing (the area does not grow for this: a crossing that stays is shown by --check overlap)
+				{
+					let clean = false;
+					let crossings = Infinity;
+					let stuck = 0;
+					for (let pass = 0; pass < 8 && !clean; pass++) {
+						held.forEach(node => {
+							node.fx = node.x;
+							node.fy = node.y;
+						});
+						// the places of the bundle labels now: the nodes that are moved off a line do not go onto a label (else the room for the label takes the node back across the line)
+						const node_boxes = nodes.map(node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom}));
+						const label_boxes = G.placeLabelsAndMarks(bundles, node_boxes, drawn_lines);
+						G.clearThroughLines(nodes, drawn_lines, {width, height, padding}, 40, label_boxes);
+						// §12.3 (2.73, 2.76): the label of a LAG bundle needs a free point on its line; a layout that leaves none is stretched, after every change of the layout
+						const room = G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
+						held.forEach(node => {
+							node.fx = undefined;
+							node.fy = undefined;
+						});
+						const now = G.linesThrough(nodes, drawn_lines, 2).length;
+						clean = room && now === 0;
+						if (room && now < best.crossings) {
+							best = {crossings: now, positions: nodes.map(node => [node.x, node.y])};
+						}
+						if (now < crossings) {
+							stuck = 0;
+						}
+						else if (++stuck >= 2 && !clean) {
+							break;
+						}
+						crossings = now;
+					}
+					// a crossing that the passes could not take away: one more search, with four times the effort and another seed (the passes before are cheap, this one is made only when they failed)
+					if (G.linesThrough(nodes, drawn_lines, 2).length > 0) {
+						held.forEach(node => {
+							node.fx = node.x;
+							node.fy = node.y;
+						});
+						const node_boxes = nodes.map(node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom}));
+						const label_boxes = G.placeLabelsAndMarks(bundles, node_boxes, drawn_lines);
+						G.clearThroughLines(nodes, drawn_lines, {width, height, padding}, 80, label_boxes, 8, 5);
+						held.forEach(node => {
+							node.fx = undefined;
+							node.fy = undefined;
+						});
+					}
+					// the room for the labels comes last: a label with no free point is a failure of the layout, a line through a node that no pass could move is only shown by the check
 					held.forEach(node => {
 						node.fx = node.x;
 						node.fy = node.y;
 					});
-					// the places of the bundle labels now: the nodes that are moved off a line do not go onto a label (else the room for the label takes the node back across the line)
-					const node_boxes = nodes.map(node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom}));
-					const label_boxes = G.placeLabelsAndMarks(bundles, node_boxes, drawn_lines);
-					G.clearThroughLines(nodes, drawn_lines, {width, height, padding}, 40, label_boxes);
-					// §12.3 (2.73, 2.76): the label of a LAG bundle needs a free point on its line; a layout that leaves none is stretched, after every change of the layout
-					const room = G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
-					held.forEach(node => {
-						node.fx = undefined;
-						node.fy = undefined;
-					});
-					const now = G.linesThrough(nodes, drawn_lines, 2).length;
-					clean = room && now === 0;
-					if (room && now < best.crossings) {
-						best = {crossings: now, positions: nodes.map(node => [node.x, node.y])};
+					const final_room = G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
+					if (!final_room) {
+						// the moves for the lines left a label without a free point: the best layout that had room for every label stays (before the moves, if none had)
+						nodes.forEach((node, i) => {
+							node.x = best.positions[i][0];
+							node.y = best.positions[i][1];
+						});
+						G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
 					}
-					if (now < crossings) {
-						stuck = 0;
+					// the room for the labels can bring a crossing back: one search more, that keeps off the labels; it stays only when every label still has its free point
+					if (G.linesThrough(nodes, drawn_lines, 2).length > 0) {
+						const label_places = () => {
+							const node_boxes = nodes.map(node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom}));
+							return G.placeLabelsAndMarks(bundles, node_boxes, drawn_lines);
+						};
+						const saved = nodes.map(node => [node.x, node.y]);
+						const crossings_before = G.linesThrough(nodes, drawn_lines, 2).length;
+						G.clearThroughLines(nodes, drawn_lines, {width, height, padding}, 80, label_places(), 8, 5);
+						// the room for a label that the move took is made again; the result stays when every label has its point and there are fewer crossings than before
+						const room_again = G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
+						if (!(room_again && label_places().every(item => item.free) && G.linesThrough(nodes, drawn_lines, 2).length < crossings_before)) {
+							nodes.forEach((node, i) => {
+								node.x = saved[i][0];
+								node.y = saved[i][1];
+							});
+						}
 					}
-					else if (++stuck >= 2 && !clean) {
-						break;
-					}
-					crossings = now;
-				}
-				// a crossing that the passes could not take away: one more search, with four times the effort and another seed (the passes before are cheap, this one is made only when they failed)
-				if (G.linesThrough(nodes, drawn_lines, 2).length > 0) {
-					held.forEach(node => {
-						node.fx = node.x;
-						node.fy = node.y;
-					});
-					const node_boxes = nodes.map(node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom}));
-					const label_boxes = G.placeLabelsAndMarks(bundles, node_boxes, drawn_lines);
-					G.clearThroughLines(nodes, drawn_lines, {width, height, padding}, 80, label_boxes, 8, 5);
 					held.forEach(node => {
 						node.fx = undefined;
 						node.fy = undefined;
 					});
 				}
-				// the room for the labels comes last: a label with no free point is a failure of the layout, a line through a node that no pass could move is only shown by the check
-				held.forEach(node => {
+			}
+			// 2.90 (task 106): the nodes that were held for the repair passes are free again, whatever branch the passes took (a Junction that stayed fixed made the leaf of the next unfold overlap it)
+			new_arcs.flatMap(({parent, leaves}) => [parent, ...leaves]).filter(node => node.temp_fixed !== true).forEach(node => {
+				if (node.drag_moved !== true && node.fixed_by_user !== true && node.fx !== undefined && node.fx !== null) {
+					node.fx = undefined;
+					node.fy = undefined;
+				}
+			});
+			// the moves for the lines can leave two boxes on each other (a node moved off a line onto a leaf of the arc): a last collision step, the leaves of the arcs and their parents stay
+			{
+				const keep_placed = new_arcs.flatMap(({parent, leaves}) => [parent, ...leaves]).filter(node => node.fx === undefined || node.fx === null);
+				keep_placed.forEach(node => {
 					node.fx = node.x;
 					node.fy = node.y;
 				});
-				const final_room = G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
-				if (!final_room) {
-					// the moves for the lines left a label without a free point: the best layout that had room for every label stays (before the moves, if none had)
-					nodes.forEach((node, i) => {
-						node.x = best.positions[i][0];
-						node.y = best.positions[i][1];
-					});
-					G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
+				// 2.90 (task 106): when the area has no free place left for a box, the area grows (as in the first collision step), else the overlap stays
+				for (let attempt = 0; attempt < 4 && !G.resolveOverlaps(nodes, {width, height, padding}); attempt++) {
+					width *= 1.15;
+					height *= 1.15;
 				}
-				// the room for the labels can bring a crossing back: one search more, that keeps off the labels; it stays only when every label still has its free point
-				if (G.linesThrough(nodes, drawn_lines, 2).length > 0) {
-					const label_places = () => {
-						const node_boxes = nodes.map(node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom}));
-						return G.placeLabelsAndMarks(bundles, node_boxes, drawn_lines);
-					};
-					const saved = nodes.map(node => [node.x, node.y]);
-					const crossings_before = G.linesThrough(nodes, drawn_lines, 2).length;
-					G.clearThroughLines(nodes, drawn_lines, {width, height, padding}, 80, label_places(), 8, 5);
-					// the room for a label that the move took is made again; the result stays when every label has its point and there are fewer crossings than before
-					const room_again = G.makeLabelRoom(nodes, bundles, {width, height, padding}, 60, drawn_lines);
-					if (!(room_again && label_places().every(item => item.free) && G.linesThrough(nodes, drawn_lines, 2).length < crossings_before)) {
-						nodes.forEach((node, i) => {
-							node.x = saved[i][0];
-							node.y = saved[i][1];
-						});
-					}
-				}
-				held.forEach(node => {
+				keep_placed.forEach(node => {
 					node.fx = undefined;
 					node.fy = undefined;
 				});
 			}
 		}
-		// 2.90 (task 106): the nodes that were held for the repair passes are free again, whatever branch the passes took (a Junction that stayed fixed made the leaf of the next unfold overlap it)
-		new_arcs.flatMap(({parent, leaves}) => [parent, ...leaves]).filter(node => node.temp_fixed !== true).forEach(node => {
-			if (node.drag_moved !== true && node.fixed_by_user !== true && node.fx !== undefined && node.fx !== null) {
-				node.fx = undefined;
-				node.fy = undefined;
-			}
-		});
-		// the moves for the lines can leave two boxes on each other (a node moved off a line onto a leaf of the arc): a last collision step, the leaves of the arcs and their parents stay
-		{
-			const keep_placed = new_arcs.flatMap(({parent, leaves}) => [parent, ...leaves]).filter(node => node.fx === undefined || node.fx === null);
-			keep_placed.forEach(node => {
-				node.fx = node.x;
-				node.fy = node.y;
-			});
-			// 2.90 (task 106): when the area has no free place left for a box, the area grows (as in the first collision step), else the overlap stays
-			for (let attempt = 0; attempt < 4 && !G.resolveOverlaps(nodes, {width, height, padding}); attempt++) {
-				width *= 1.15;
-				height *= 1.15;
-			}
-			keep_placed.forEach(node => {
-				node.fx = undefined;
-				node.fy = undefined;
-			});
-		}
-		// the tree (§12.10 item 23) replaces the places of the rings: the whole tree again at every drawing, the focus host where it was, so that a fold or an unfold does not move the view (§12.8)
-		const tree = this.tree && focus_id !== null;
+		// the tree: the whole tree again at every drawing, the focus host where it was, so that a fold or an unfold does not move the view (§12.8)
 		let tree_frames = [];
 		const tree_bends = new Map();
 		if (tree) {

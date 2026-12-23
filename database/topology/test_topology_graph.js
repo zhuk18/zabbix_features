@@ -73,30 +73,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(G.resolveOverlaps(nodes, {width: 400, height: 300, padding: 10}) === false, 'too small an area for the boxes: false (the page makes the area larger)');
 }
 
-// ---- radial placement with a focus host ----
-{
-	const ids = ['f', 'a', 'b', 'c', 'a1', 'a2', 'b1', 'x'];
-	const nodes = ids.map(id => G.layoutNode({id, label: 'node ' + id}, id.length === 1 ? 'large' : 'small'));
-	const links = [['f', 'a'], ['f', 'b'], ['f', 'c'], ['a', 'a1'], ['a', 'a2'], ['b', 'b1']].map(([source, target]) => ({source, target}));
-	const radius = G.placeRadial(nodes, links, 'f', {x: 600, y: 400});
-	const by = new Map(nodes.map(node => [node.id, node]));
-	const r = id => Math.hypot(by.get(id).x - 600, by.get(id).y - 400);
-	ok(r('f') === 0, 'the focus host is in the centre');
-	ok(Math.abs(r('a') - r('b')) < 1e-6 && Math.abs(r('a') - r('c')) < 1e-6, 'nodes at distance 1 are on one ring');
-	ok(r('a1') > r('a') && Math.abs(r('a1') - r('b1')) < 1e-6, 'nodes at distance 2 are on ring 2, outside ring 1');
-	ok(r('x') > r('a1'), 'a node with no path to the focus host is on the outer ring', [r('x'), r('a1')]);
-	ok(G.overlappingPairs(nodes).length === 0, 'no box overlaps another on the rings');
-	ok(radius >= r('x') - 1e-6, 'the radius returned is that of the outer ring');
-	const dist = G.distances(ids, links, 'f');
-	ok(dist.get('a1') === 2 && !dist.has('x'), 'distance counts links only');
-}
-{
-	const nodes = Array.from({length: 61}, (_, i) => G.layoutNode({id: 'n' + i, label: 'a-long-device-name-' + i}, 'small'));
-	const links = nodes.slice(1).map(node => ({source: 'n0', target: node.id}));
-	G.placeRadial(nodes, links, 'n0', {x: 0, y: 0});
-	ok(G.overlappingPairs(nodes).length === 0, '60 nodes at distance 1: the ring grows until the boxes fit');
-}
-
 // ---- parallel links ----
 {
 	const s = {x: 0, y: 0};
@@ -190,28 +166,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 		}
 		return count;
 	};
-	// a tree: the focus f, 8 nodes of ring 1 with 2 children each; the ids are chosen so that the order by id puts the children of one parent far apart
-	const nodes = [{id: 'f'}];
-	const links = [];
-	for (let i = 0; i < 8; i++) {
-		nodes.push({id: 'p' + i});
-		links.push({source: 'f', target: 'p' + i});
-		for (let k = 0; k < 2; k++) {
-			nodes.push({id: 'c' + (k * 8 + (i * 5) % 8)});
-			links.push({source: 'p' + i, target: 'c' + (k * 8 + (i * 5) % 8)});
-		}
-	}
-	nodes.forEach(n => G.layoutNode(n, 'small'));
-	G.placeRadial(nodes, links, 'f', {x: 0, y: 0});
-	ok(crossings(nodes, links) === 0, 'ring order by barycentre: a tree of 8 branches has no crossing of its lines', crossings(nodes, links));
-	ok(G.overlappingPairs(nodes).length === 0, 'and no box overlaps another');
-	const by = new Map(nodes.map(n => [n.id, n]));
-	const angle = n => Math.atan2(n.y, n.x);
-	const spread = id => Math.abs(Math.atan2(Math.sin(angle(by.get('c' + id)) - angle(by.get('p' + 0))), Math.cos(angle(by.get('c' + id)) - angle(by.get('p' + 0)))));
-	ok(links.filter(l => l.source.startsWith('p')).every(l => {
-		const d = Math.abs(Math.atan2(Math.sin(angle(by.get(l.target)) - angle(by.get(l.source))), Math.cos(angle(by.get(l.target)) - angle(by.get(l.source)))));
-		return d < 0.6;
-	}), 'a node of ring 2 is near the angle of its parent (barycentre)');
 	// the arc
 	const parent = G.layoutNode({id: 'P', x: 0, y: 0, label: 'SW18-09-ACC-2530-48G'}, 'large');
 	const leaves = Array.from({length: 6}, (_, i) => G.layoutNode({id: 'L' + i, label: 'ZBX-5CD' + i + 'AAAA'}, 'small'));
@@ -289,19 +243,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	const mid = G.curve({x: 0, y: 0}, {x: 100, y: 0}, 0, 2).mid;
 	ok(Math.abs(curved(0.5).x - mid.x) < 1e-9 && Math.abs(curved(0.5).y - mid.y) < 1e-9 && curved(0).x === 0 && curved(1).x === 100, 'the point at 50 % of a curve is its middle; 0 and 1 are the ends');
 }
-// ---- rings leave a free place for the label of a LAG link (2.73) ----
-{
-	const focus = G.layoutNode({id: 'F', label: 'SW12-10-CORE-6000-48G'}, 'large');
-	const near = G.layoutNode({id: 'N', label: 'SW18-09-ACC-2530-48G'}, 'large');
-	const links = [{type: 'physical_link', source: 'F', target: 'N', source_lag_id: null, source_lag: null, target_lag_id: '9', target_lag: 'Trk1'}];
-	G.placeRadial([focus, near], links, 'F', {x: 0, y: 0});
-	const box = node => ({left: node.x - node.box.w / 2, right: node.x + node.box.w / 2, top: node.y + node.box.top, bottom: node.y + node.box.bottom});
-	const label = G.placeLabel(u => ({x: focus.x + (near.x - focus.x) * u, y: focus.y + (near.y - focus.y) * u}), ('Trk1 ×2'.length * 6), [box(focus), box(near)]);
-	ok(label.free, 'a LAG link between the focus node and ring 1: the label has a free place on the line', label);
-	const plain = [G.layoutNode({id: 'F', label: 'SW12-10-CORE-6000-48G'}, 'large'), G.layoutNode({id: 'N', label: 'SW18-09-ACC-2530-48G'}, 'large')];
-	const r_plain = G.placeRadial(plain, [{type: 'physical_link', source: 'F', target: 'N'}], 'F', {x: 0, y: 0});
-	ok(Math.hypot(near.x, near.y) >= r_plain, 'the ring with a LAG link is not smaller than without', [Math.hypot(near.x, near.y), r_plain]);
-}
 // ---- the tooltip of a LAG bundle (§12.3, 2.73) ----
 {
 	const words = {in: 'in', out: 'out', of: 'of', status: {up: 'Up', down: 'DOWN', disabled: 'Disabled'}, speed: bps => (bps >= 1e9 ? bps / 1e9 + ' Gbps' : bps / 1e6 + ' Mbps')};
@@ -323,47 +264,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	const named = G.bundleLinks([{type: 'physical_link', edge_id: 1, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false, superseded_at: null},
 		{type: 'physical_link', edge_id: 2, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false, superseded_at: null}]);
 	ok(named[0].lag_name === 'lag16 ↔ Trk1', 'the bundle carries the LAG name for the tooltip', named[0].lag_name);
-}
-// ---- a node with one inner neighbor is in the angle of that neighbor (2.74, task 093) ----
-{
-	// the case of the stand: SW12 in the centre, 7 nodes on ring 1, one of them with 5 neighbors on ring 2, others with 1 to 4 (before 2.74 a node was up to 80° from its neighbor here)
-	const counts = {A: 1, B: 1, C: 2, D: 4, E: 5, F: 1, G: 1};
-	const nodes = [G.layoutNode({id: 'FOCUS', label: 'SW12-10-CORE-6000-48G'}, 'large')];
-	const links = [];
-	Object.keys(counts).forEach(id => {
-		nodes.push(G.layoutNode({id, label: 'SW1' + id + '-09-ACC-2530-48G'}, 'large'));
-		links.push({type: 'physical_link', source: 'FOCUS', target: id});
-	});
-	Object.entries(counts).forEach(([id, count]) => {
-		for (let i = 0; i < count; i++) {
-			nodes.push(G.layoutNode({id: id + i, label: 'ZBX-5CD4' + id + i + '3FG'}, 'large'));
-			links.push({type: 'physical_link', source: id, target: id + i});
-		}
-	});
-	G.placeRadial(nodes, links, 'FOCUS', {x: 0, y: 0});
-	const by = new Map(nodes.map(node => [node.id, node]));
-	const angle = node => Math.atan2(node.y, node.x);
-	const diff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-	const worst = Math.max(...links.filter(l => l.source !== 'FOCUS').map(l => diff(angle(by.get(l.source)), angle(by.get(l.target)))));
-	ok(worst <= 60 * Math.PI / 180 + 0.02, 'a node of ring 2 with one inner neighbor is at most 60° from it (the siblings of five fill about 120°)', Math.round(worst * 180 / Math.PI));
-	const rings = new Map();
-	nodes.forEach(node => rings.set(node.ring, [...(rings.get(node.ring) ?? []), node]));
-	const ring2 = rings.get(2).map(node => node.angle).sort((a, b) => a - b);
-	ok(ring2.every((a, i) => i === 0 || a - ring2[i - 1] > 0), 'the nodes of the ring have different angles');
-	const crossing_count = (() => {
-		const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
-		let count = 0;
-		for (let i = 0; i < links.length; i++) {
-			for (let j = i + 1; j < links.length; j++) {
-				const [a, b, c, d] = [by.get(links[i].source), by.get(links[i].target), by.get(links[j].source), by.get(links[j].target)];
-				if (![a, b].some(x => x === c || x === d) && o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b)) {
-					count++;
-				}
-			}
-		}
-		return count;
-	})();
-	ok(crossing_count === 0, 'no two lines cross', crossing_count);
 }
 // ---- the size of the arc (2.74, task 093) ----
 {
@@ -499,17 +399,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	const width = G.labelWidth('Trk1 ×2', wide);
 	ok(G.makeLabelRoom([a, b], [{a, b, width, index: 0, count: 1}], {width: 1200, height: 900, padding: 10}), 'makeLabelRoom with the measured width makes room');
 	ok(G.placeLabel(G.curve(a, b, 0, 1).at, width, boxes([a, b])).free, 'and placeLabel with the same width finds a free point: the same answer');
-	// the ring room uses the same width
-	const mk = measure => {
-		const focus = G.layoutNode({id: 'F', label: 'SW12-10-CORE-6000-48G'}, 'large');
-		const near = G.layoutNode({id: 'N', label: 'SW18-09-ACC-2530-48G'}, 'large');
-		G.placeRadial([focus, near], [{type: 'physical_link', source: 'F', target: 'N', source_lag_id: null, source_lag: null, target_lag_id: '9', target_lag: 'a-long-lag-name-0123456789'}], 'F', {x: 0, y: 0}, measure);
-		const label = G.labelWidth('a-long-lag-name-0123456789 ×2', measure);
-		return [G.placeLabel(u => ({x: focus.x + (near.x - focus.x) * u, y: focus.y + (near.y - focus.y) * u}), label, boxes([focus, near])).free, Math.hypot(near.x, near.y)];
-	};
-	const [free_wide, radius_wide] = mk(wide);
-	const [free_est, radius_est] = mk(undefined);
-	ok(free_wide && free_est && radius_wide >= radius_est, 'placeRadial: the ring leaves room for the measured width of the label, larger than for the estimate', [radius_wide, radius_est]);
 }
 // ---- task 100: no line through a node (§12.1, 2.84) ----
 {
