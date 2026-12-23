@@ -124,6 +124,14 @@ foreach ($data['rows'] as $row) {
 		$local_port = (string) ($values['name'] ?? '');
 	}
 
+	// a Neighbor row with the protocol that reported it (D204)
+	$type = $type_names[$row['section']] ?? $row['section'];
+	$protocol = (string) ($values['source'] ?? '');
+
+	if ($is_neighbor && in_array($protocol, ['lldp', 'cdp', 'mndp'], true)) {
+		$type .= ' ('.strtoupper($protocol).')';
+	}
+
 	// the result: of a Neighbor row only (a Port and a Device row have none)
 	$result = '—';
 
@@ -159,7 +167,7 @@ foreach ($data['rows'] as $row) {
 		new CCheckBox('rowids['.$row['topo_lld_rowid'].']', $row['topo_lld_rowid']),
 		(new CLinkAction($row['host']))->setMenuPopup(CMenuPopupHelper::getHost($row['hostid'])),
 		$row['rule'],
-		$type_names[$row['section']] ?? $row['section'],
+		$type,
 		$local_port,
 		$neighbor,
 		$result,
