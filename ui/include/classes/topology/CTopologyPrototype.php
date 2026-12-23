@@ -918,7 +918,7 @@ class CTopologyPrototype {
 		if (isset($view['too_many'])) {
 			if ($include || $include_hostids) {
 				// Find a device draws the chosen node in this state too (2.136): the scope is only the chosen nodes
-				return self::getView($groupids, $hostid, $hops, $duplicates, $include, $include_hostids, true) + ['view_state' => ['state' => 'ok']];
+				return self::markHostRows(self::getView($groupids, $hostid, $hops, $duplicates, $include, $include_hostids, true)) + ['view_state' => ['state' => 'ok']];
 			}
 
 			return self::emptyGraph(['state' => 'too_many', 'count' => (int) $view['too_many'], 'limit' => self::VIEW_NODE_LIMIT]);
@@ -928,7 +928,36 @@ class CTopologyPrototype {
 			return self::emptyGraph(['state' => 'too_many', 'count' => $count, 'limit' => self::VIEW_NODE_LIMIT]);
 		}
 
-		return $view + ['view_state' => ['state' => 'ok']];
+		return self::markHostRows($view) + ['view_state' => ['state' => 'ok']];
+	}
+
+	/** A host node with rows of a topology rule gets `has_rows`: its menu has the item "Topology observations" (D197). One query for all the hosts of the view. */
+	private static function markHostRows(array $view): array {
+		$hostids = [];
+
+		foreach ($view['devices'] as $node) {
+			if ($node['type'] === 'host' && ($node['hostid'] ?? '') !== '') {
+				$hostids[] = (string) $node['hostid'];
+			}
+		}
+
+		if (!$hostids) {
+			return $view;
+		}
+
+		$with_rows = array_fill_keys(array_column(DBfetchArray(DBselect(
+			'SELECT DISTINCT i.hostid FROM items i WHERE '.dbConditionId('i.hostid', $hostids).
+				' AND EXISTS (SELECT NULL FROM topo_lld_row r WHERE r.itemid=i.itemid)'
+		)), 'hostid'), true);
+
+		foreach ($view['devices'] as &$node) {
+			if ($node['type'] === 'host' && isset($with_rows[(string) ($node['hostid'] ?? '')])) {
+				$node['has_rows'] = true;
+			}
+		}
+		unset($node);
+
+		return $view;
 	}
 
 	/**
@@ -943,9 +972,8 @@ class CTopologyPrototype {
 			return ['state' => self::hasVisibleDevice() ? 'hint' : 'no_data'];
 		}
 		$why = static fn (string $code, string $url, ?int $count = null): array => ['state' => 'why', 'code' => $code, 'count' => $count, 'url' => $url];
-		// 2.140 (FR-C 0.69 V-26): the lines about the snapshots lead to the Snapshots view; the line about the last run (no link) leads to the last run view (Needs attention)
-		$snapshots = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_SNAPSHOTS);
-		$lastrun = (new CUrl('zabbix.php'))->setArgument('action', 'topology.view')->setArgument('view', CControllerTopologyView::VIEW_LASTRUN);
+		// D197: the lines about the rules lead to the list of the discovery rules of hosts; "no links" opens the window "Last run" (the page does that: no URL)
+		$rule_list = (new CUrl('zabbix.php'))->setArgument('action', 'lldrule.list')->setArgument('filter_set', 1)->setArgument('context', 'host');
 		$rules = ' FROM items i JOIN hosts h ON h.hostid=i.hostid WHERE '.CTopologyRunRow::RULE_IS_TOPOLOGY.' AND '.dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
 			' AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED;
 		// 1. an enabled host with an enabled discovery rule of a topology type (FR-B D-15)
@@ -958,7 +986,7 @@ class CTopologyPrototype {
 			$unsupported = (int) DBfetch(DBselect('SELECT COUNT(*) AS c'.$rules.' AND EXISTS (SELECT NULL FROM item_rtdata rt WHERE rt.itemid=i.itemid AND rt.state='.ITEM_STATE_NOTSUPPORTED.')'), false)['c'];
 
 			if ($unsupported > 0) {
-				return $why('rules_not_supported', (clone $snapshots)->setArgument('filter_state', CTopologyPrototype::RULE_STATE_NOT_SUPPORTED)->getUrl(), $unsupported);
+				return $why('rules_not_supported', (clone $rule_list)->setArgument('filter_state', ITEM_STATE_NOTSUPPORTED)->getUrl(), $unsupported);
 			}
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices that give no LLDP or CDP MIB over SNMP (2.167): a host whose Neighbors rule has a snapshot whose walk has no MIB of the rule, and no
 			// Neighbors rule of the host has one with it (a device that gives the CDP MIB and not the LLDP one gives a MIB)
@@ -971,7 +999,7 @@ class CTopologyPrototype {
 				' AND i2.topology=1'.
 				' AND '.sprintf($source_state('s2', self::MIB_STATE_FOUND), 'i2.itemid').')'), false)['c'];
 
-			return $no_mib > 0 ? $why('no_mib', $snapshots->getUrl(), $no_mib) : $why('no_neighbors', $snapshots->getUrl());
+			return $no_mib > 0 ? $why('no_mib', $rule_list->getUrl(), $no_mib) : $why('no_neighbors', $rule_list->getUrl());
 		}
 		// 3. a finished full run (§6.1)
 		$run = DBfetch(DBselect('SELECT finished_at FROM topo_run WHERE id=1'), false);
@@ -980,7 +1008,7 @@ class CTopologyPrototype {
 		}
 		// 4. the last full run left a Device with a link that is not superseded
 		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']).' AND '.CTopologyJson::missing('attrs', '$.superseded_at'), 1), false)) {
-			return $why('no_links', $lastrun->getUrl());
+			return $why('no_links', '');
 		}
 
 		return ['state' => 'hint'];

@@ -484,10 +484,10 @@ const view = new class {
 		// 2.137 (FR-C V-1 "Why the graph is empty"): the line of the first check that fails, with the link to where it is fixed (the URL is a page of this product, made by the server)
 		const why = {
 			no_rule: [<?= json_encode(_('No host has a topology discovery rule. Link a template with LLDP or CDP discovery to your network devices.')) ?>, <?= json_encode(_('Templates')) ?>],
-			rules_not_supported: [<?= json_encode(_s('%1$s topology rules are not supported.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
+			rules_not_supported: [<?= json_encode(_s('%1$s topology rules are not supported.', '{count}')) ?>, <?= json_encode(_('Discovery rules')) ?>],
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices whose Neighbors rules found no MIB in the walk (2.167)
-			no_mib: [<?= json_encode(_s('%1$s devices give no LLDP or CDP MIB over SNMP.', '{count}')) ?>, <?= json_encode(_('Snapshots')) ?>],
-			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Snapshots')) ?>],
+			no_mib: [<?= json_encode(_s('%1$s devices give no LLDP or CDP MIB over SNMP.', '{count}')) ?>, <?= json_encode(_('Discovery rules')) ?>],
+			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Discovery rules')) ?>],
 			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the process that executes the runs, or click Run reconciliation.')) ?>, null],
 			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]
 		};
@@ -524,6 +524,11 @@ const view = new class {
 				link = document.createElement('a');
 				link.href = view_state.url;
 				link.textContent = link_text;
+			}
+			else if (view_state.code === 'no_links' && <?= json_encode($data['can_lastrun']) ?>) {
+				// D197: "Needs attention" is in the window "Last run"
+				link = Object.assign(document.createElement('a'), {href: 'javascript:void(0);', textContent: link_text});
+				link.addEventListener('click', () => PopUp('topology.lastrun', {}, {dialogueid: 'topology-lastrun', dialogue_class: 'modal-popup-large', trigger_element: link}));
 			}
 			fill(true, null, text.replace('{count}', String(Number(view_state.count ?? 0))), link);
 			// UI §12.12 "Empty page": no host has a topology rule: Discover network is the first step
@@ -2045,13 +2050,19 @@ const view = new class {
 				document.getElementById('topology-filter-apply').click();
 			});
 		}
+		// D197: the list of the observations of this host, when it has rows
+		if (node.type === 'host' && node.hostid && node.has_rows) {
+			item(<?= json_encode(_('Topology observations')) ?>, () => {
+				window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&filter_hostids%5B%5D=${encodeURIComponent(node.hostid)}`;
+			});
+		}
 		const group = (this.leaf_groups ?? []).find(candidate => String(candidate.parent) === String(node.id));
 		if (group) {
 			item(this.groupToggleText(group.parent, group.devices.length), () => this.guard(() => this.toggleGroup(group.parent)));
 		}
 		if (device) {
 			item(<?= json_encode(_('Neighbor reports')) ?>, () => {
-				window.location.href = `zabbix.php?action=topology.view&view=lastrun&device_id=${encodeURIComponent(device.id)}`;
+				window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&deviceid=${encodeURIComponent(device.id)}`;
 			});
 		}
 		if (device && ((device.duplicates ?? []).length || (device.dismissed ?? []).length)) {
@@ -2121,7 +2132,7 @@ const view = new class {
 			(merged_parts ?? (junction.port_id ? [junction] : [])).forEach(part => {
 				const place = merged_parts ? `${this.nodes.get(String(part.device_id))?.label ?? part.device_name ?? ''} ${part.port_name ?? ''}`.trim() : this.junctionPlace(entry.junction_node);
 				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${place})`, () => {
-					window.location.href = `zabbix.php?action=topology.view&view=lastrun&port_id=${encodeURIComponent(part.port_id)}`;
+					window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&portid=${encodeURIComponent(part.port_id)}`;
 				});
 			});
 			return items;
@@ -2142,7 +2153,7 @@ const view = new class {
 			[[link.source, link.source_port, link.source_port_id], [link.target, link.target_port, link.target_port_id]].forEach(([end, port, port_id]) => {
 				if (port_id) {
 					item(<?= json_encode(_('Neighbor reports')) ?> + ` (${end?.name ?? '?'} ${port ?? '?'})`, () => {
-						window.location.href = `zabbix.php?action=topology.view&view=lastrun&port_id=${encodeURIComponent(port_id)}`;
+						window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&portid=${encodeURIComponent(port_id)}`;
 					});
 				}
 			});
