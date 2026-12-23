@@ -65,7 +65,7 @@ areas_of() {
 		*test_topology_type_form*|*test_zabbix_links*|*test_contract_tables*|*test_host_name*|*test_json_compare*|*test_json_conditions*|*test_run_*|*test_port_*|*test_far_*) a="ingest" ;;
 		*test_device_link*|*test_contradiction_rule*|*test_topology_model*) a="links" ;;
 		*test_identity*|*test_addresses*|*test_decision*|*test_device_class*) a="identity" ;;
-		*step_golden*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*) a="native" ;;
+		*step_golden*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*|*c_unit_check*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
 		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*) a="view" ;;
@@ -256,12 +256,18 @@ else
 	skip "test_topology_graph.js" "node is not installed"
 fi
 exec_test discovery/test_push.py /tmp/topo_t_test_push.log python3 "$here/discovery/test_push.py"
+# the C unit tests of the topology (task 241): the only run of normalization_cases.json; a build tree of its own (~/work/unittestbuild, a few minutes the first time)
+if [ -e /usr/include/cmocka.h ] && [ -e /usr/include/yaml.h ]; then
+	exec_test lab/c_unit_check.py /tmp/topo_t_c_unit.log "$labpy" "$here/lab/c_unit_check.py"
+else
+	skip lab/c_unit_check.py "needs the headers of cmocka and libyaml (libcmocka-dev, libyaml-dev)"
+fi
 
 # the native step of the walk: the standalone driver, linked against the built tree
 if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2>&1); then
 	exec_test discovery/step_golden/compare.php /tmp/topo_t_step_compare.log php "$here/discovery/step_golden/compare.php"
 	exec_test discovery/step_golden/edge_cases.php /tmp/topo_t_step_edge.log php "$here/discovery/step_golden/edge_cases.php"
-	# the YAML cases of the step (tests/libs/zbxpreproc/zbx_item_preproc.yaml) through the driver: the C framework needs cmocka and libyaml (handoff 071)
+	# the YAML cases of the step (tests/libs/zbxpreproc/zbx_item_preproc.yaml) through the driver: no cmocka needed (handoff 071)
 	if [ -x "$labpy" ]; then
 		exec_test discovery/step_golden/check_yaml_cases.py /tmp/topo_t_step_yaml.log "$labpy" "$here/discovery/step_golden/check_yaml_cases.py"
 		exec_test discovery/step_golden/multi_source.py /tmp/topo_t_step_multi.log "$labpy" "$here/discovery/step_golden/multi_source.py"      # task 223 part 2: the step with a list of sources on three corpus walks
