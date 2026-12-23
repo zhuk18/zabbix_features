@@ -420,6 +420,17 @@ else
 	skip lab/id_collision_check.py "needs ZBX_TOKEN in the environment and bin/zabbix_sender"
 fi
 
+# ---- 6e. nothing outside database/topology needs a file of it (task 241 parts 3 and 6): a search, a build of the tree without the directory, a page served by a copy of ui/ alone ----
+exec_test "lab/standalone_check.py references" /tmp/topo_t_standalone_references.log python3 "$here/lab/standalone_check.py" references
+exec_test "lab/standalone_check.py build" /tmp/topo_t_standalone_build.log python3 "$here/lab/standalone_check.py" build
+if [ -n "${ZBX_UI_USER:-}" ] && [ -n "${ZBX_UI_PASSWORD:-}" ]; then
+	exec_test "lab/standalone_check.py page" /tmp/topo_t_standalone_page.log python3 "$here/lab/standalone_check.py" page
+else
+	skip "lab/standalone_check.py page" "needs ZBX_UI_USER and ZBX_UI_PASSWORD in the environment"
+fi
+# the C copies of the normalization tables of the spec (make check of tests/ ran this until task 241)
+exec_test "discovery/gen_port_name_forms.py --check" /tmp/topo_t_port_name_forms.log python3 "$here/discovery/gen_port_name_forms.py" --check
+
 # ---- 6d. the topology prototype on the running Zabbix: API, inheritance, export and import, the server's mapping, rights (task 210 part 6; in the harness by D117 item 6). Its template and hosts are its own
 # (prefix tp210-, its own uuids: the lab template "Topology by SNMP" is not touched) and are deleted at the end ----
 t=lab/prototype_api/test_topology_prototype_api.py

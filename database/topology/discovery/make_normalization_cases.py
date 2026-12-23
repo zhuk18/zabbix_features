@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""Writes normalization_cases.json: input -> output for every function of topology-6-normalization.md §3-§4 (handoff 025), run by the native step
-(step_golden/normalization_cases.php through `topo_step --fn`), by push.py (test_push.py) and by PHP ingest (test_normalization.php). One case file, three
+"""Writes normalization_cases.json: input -> output for every function of topology-6-normalization.md §3-§4 (handoff 025), run by the C unit test (tests/zabbix_server/topology, beside which the file lies). One case file, three
 implementations; the cases are written here, the forms-table rows are read from the spec file (so a new row of the table is a regenerate).
 
     python3 make_normalization_cases.py [--spec PATH]
@@ -392,7 +391,7 @@ def main():
     a = ap.parse_args()
     table = forms.read_table(a.spec)
     cases["name_key"] += form_cases(table)
-    with open(os.path.join(HERE, "normalization_cases.json"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(HERE, "..", "..", "..", "tests", "zabbix_server", "topology", "normalization_cases.json"), "w", encoding="utf-8") as fh:
         json.dump(cases, fh, indent=1, ensure_ascii=False)
         fh.write("\n")
     print({k: len(v) for k, v in cases.items()})

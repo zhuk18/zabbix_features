@@ -31,13 +31,6 @@ topology_normalize_test_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFL
 topology_normalize_test_CFLAGS = \
 	-I@top_srcdir@/tests \
 	-I@top_srcdir@/src/zabbix_server/topology \
-	-DTOPOLOGY_NORMALIZATION_CASES=\"@abs_top_srcdir@/database/topology/discovery/normalization_cases.json\" \
+	-DTOPOLOGY_NORMALIZATION_CASES=\"@abs_top_srcdir@/tests/zabbix_server/topology/normalization_cases.json\" \
 	$(CMOCKA_CFLAGS) $(YAML_CFLAGS) $(TLS_CFLAGS)
-
-TOPOLOGY_NORMALIZATION_DIR = $(top_srcdir)/../topology-specs/normalization
-
-check-local:
-	TOPOLOGY_NORMALIZATION_FORMS=$(TOPOLOGY_NORMALIZATION_DIR)/port-name-forms.tsv \
-	TOPOLOGY_NORMALIZATION_NAMES=$(TOPOLOGY_NORMALIZATION_DIR)/default-names.tsv \
-	python3 $(top_srcdir)/database/topology/discovery/gen_port_name_forms.py --check
 endif

@@ -137,7 +137,7 @@ static char *normalization_raw_string(const char *category, int case_index, size
 }
 
 #ifndef TOPOLOGY_NORMALIZATION_CASES
-# define TOPOLOGY_NORMALIZATION_CASES "database/topology/discovery/normalization_cases.json"
+# define TOPOLOGY_NORMALIZATION_CASES "tests/zabbix_server/topology/normalization_cases.json"
 #endif
 
 static int json_equal(const zbx_jsonobj_t *a, const zbx_jsonobj_t *b)
