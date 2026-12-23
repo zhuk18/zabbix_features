@@ -2145,6 +2145,13 @@ const view = new class {
 		}
 		if (entry.ghost) {
 			item(<?= json_encode(_('Link details')) ?>, () => entry.open());
+			// the reports of the port that reports the other neighbor (§12.11)
+			const shadow = entry.ghost.shadow;
+			if (shadow.local_port_id) {
+				item(<?= json_encode(_('Neighbor reports')) ?> + ` (${shadow.reporter.name} ${shadow.local_port ?? '?'})`, () => {
+					window.location.href = `zabbix.php?action=topologyobservation.list&filter_set=1&portid=${encodeURIComponent(shadow.local_port_id)}`;
+				});
+			}
 			if (entry.ghost.entry.accepted_at !== null && entry.ghost.entry.accepted_at !== undefined) {
 				return items;      // 2.145: an accepted manual link has no Accept discovery and no Keep manual
 			}

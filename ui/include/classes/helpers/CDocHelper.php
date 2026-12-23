@@ -39,7 +39,6 @@ class CDocHelper {
 	const ADMINISTRATION_REGEX_EDIT =							'regular_expressions#global-regular-expressions';
 	const ADMINISTRATION_REGEX_LIST =							'web_interface/frontend_sections/administration/general#regular-expressions';
 	const ADMINISTRATION_TIMEOUTS =								'web_interface/frontend_sections/administration/general#timeouts';
-	const ADMINISTRATION_TOPOLOGY =								'web_interface/frontend_sections/administration/general#topology';
 	const ADMINISTRATION_TRIGDISPLAY_EDIT =						'web_interface/frontend_sections/administration/general#trigger-displaying-options';
 	const ALERTS_ACTION_EDIT =									'config/notifications/action#configuring-an-action';
 	const ALERTS_ACTION_LIST =									'web_interface/frontend_sections/alerts/actions';
