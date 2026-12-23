@@ -355,6 +355,13 @@ else
 	skip lab/junction_convert_check.py "ZBX_TOKEN is not set"
 fi
 
+# task 242 part 2 (D157 item 9): the C run takes the two settings of Administration -> General -> Topology and reads no macro (about 1 min; three runs of R1, the settings are put back)
+if [ -n "${ZBX_TOKEN:-}" ]; then
+	exec_test "lab/settings_check.py (the settings of Administration, General, Topology: the next run takes them, the macros change nothing)" /tmp/topo_t_settings.log "$labpy" "$here/lab/settings_check.py"
+else
+	skip lab/settings_check.py "ZBX_TOKEN is not set"
+fi
+
 # ---- 5a. the expected results of the C run (task 215, D109): the stored topology of R1 now (the end of `labsim run R1 --reset`, step 4) against lab/expected/R1/step4.json; a difference is printed by natural key.
 # The other scenarios stand up their own stands and leave R1 down: EXPECTED_STANDS=1 adds R1 (steps 0 to 4), D1 (0 to 10) and B1 (300 reporters, steps 0 to 2); restore R1 after it (`labsim run R1 --reset`). The
 # vendor corpus is `lab/expected_check.py corpus --run` (about 50 minutes; replaces the C1 baseline compare of C1-core / full C1 for the topology of every walk).
@@ -389,11 +396,11 @@ fi
 
 # ---- 6. API tests of the frontend against the lab Zabbix (they create and remove their own hosts) ----
 if [ -f "$phpunit" ] && [ -f "$repo/ui/tests/bootstrap.php" ]; then
-	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate; do
+	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testSettings; do
 		exec_test "ui/tests/api_json/$t.php" "/tmp/topo_t_$t.log" bash -c "cd '$repo/ui/tests' && php -d include_path='.:$repo/ui' '$phpunit' --configuration phpunit.xml api_json/$t.php"
 	done
 else
-	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate; do
+	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testSettings; do
 		skip "ui/tests/api_json/$t.php" "no phpunit 8.5 phar at $phpunit (PHPUNIT) or no ui/tests/bootstrap.php"
 	done
 fi

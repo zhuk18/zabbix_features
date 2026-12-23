@@ -931,74 +931,42 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 	return SUCCEED;
 }
 
-/* the PHP run: the freshness threshold and the limit of neighbors per port are read once per run from global macros */
-static int	topology_manager_read_macro(zbx_dbconn_t *db, const char *macro, char **value)
+/* a setting of Administration -> General -> Topology; NULL when the row is not there */
+static char	*topology_manager_read_setting(zbx_dbconn_t *db, const char *column, const char *name)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	char		*macro_esc = zbx_dbconn_dyn_escape_string(db, macro);
+	char		*value = NULL;
 
-	*value = NULL;
-	result = zbx_dbconn_select(db, "select value from globalmacro where macro='%s'", macro_esc);
-	zbx_free(macro_esc);
-	if (NULL == result)
-		return SUCCEED;		/* a database without the table: no macro, the default (PHP catch) */
+	if (NULL == (result = zbx_dbconn_select(db, "select %s from settings where name='%s'", column, name)))
+		return NULL;
+
 	if (NULL != (row = zbx_db_fetch(result)) && NULL != row[0])
-		*value = zbx_strdup(NULL, row[0]);
+		value = zbx_strdup(NULL, row[0]);
+
 	zbx_db_free_result(result);
-	return SUCCEED;
+
+	return value;
 }
 
-static int	topology_manager_digits(const char *text, int max_len, zbx_int64_t *number)
-{
-	size_t	len = strlen(text);
-
-	if (0 == len || (size_t)max_len < len)
-		return FAIL;
-	for (size_t i = 0; i < len; i++)
-	{
-		if (0 == isdigit((unsigned char)text[i]))
-			return FAIL;
-	}
-	*number = (zbx_int64_t)strtoll(text, NULL, 10);
-	return SUCCEED;
-}
-
+/* the settings are read once, at the start of every run, so a change takes effect with the next run */
 static void	topology_manager_read_settings(zbx_dbconn_t *db, zbx_topology_run_t *run)
 {
-	char		*raw = NULL;
-	zbx_int64_t	number;
+	char	*value;
+	int	neighbors;
 
-	run->fresh_seconds = 604800;
-	zbx_jv_set(run->summary, "freshness_warning", zbx_jv_null());
-	(void)topology_manager_read_macro(db, "{$TOPOLOGY.LINK.FRESH.SECONDS}", &raw);
-	if (NULL != raw)
-	{
-		if (SUCCEED == topology_manager_digits(raw, 18, &number) && 60 <= number)
-			run->fresh_seconds = (int)number;
-		else
-		{
-			char	warning[512];
-
-			zbx_snprintf(warning, sizeof(warning), "Macro {$TOPOLOGY.LINK.FRESH.SECONDS} has the value \"%s\", which"
-					" is not a number of seconds of at least 60; the default 604800 is used.", raw);
-			zbx_jv_set(run->summary, "freshness_warning", zbx_jv_str(warning));
-			zabbix_log(LOG_LEVEL_WARNING, "topology manager: %s", warning);
-		}
-		zbx_free(raw);
-	}
+	value = topology_manager_read_setting(db, "value_str", ZBX_TOPO_SETTING_LINK_STALE_PERIOD);
+	run->fresh_seconds = zbx_topology_fresh_parse(value);
+	zbx_free(value);
 	zbx_jv_set(run->summary, "fresh_seconds", zbx_jv_int(run->fresh_seconds));
-	run->port_neighbors_max = 32;
-	(void)topology_manager_read_macro(db, "{$TOPOLOGY.PORT.NEIGHBORS.MAX}", &raw);
-	if (NULL != raw)
-	{
-		if (SUCCEED == topology_manager_digits(raw, 9, &number) && 1 <= number)
-			run->port_neighbors_max = (int)number;
-		else
-			zabbix_log(LOG_LEVEL_WARNING, "topology manager: macro {$TOPOLOGY.PORT.NEIGHBORS.MAX} has the value"
-					" \"%s\", which is not a number of at least 1; the default 32 is used.", raw);
-		zbx_free(raw);
-	}
+
+	value = topology_manager_read_setting(db, "value_int", ZBX_TOPO_SETTING_MAX_PORT_NEIGHBORS);
+
+	if (NULL == value || SUCCEED != zbx_is_uint31(value, &neighbors) || 1 > neighbors)
+		neighbors = ZBX_TOPO_PORT_NEIGHBORS_DEFAULT;
+
+	run->port_neighbors_max = neighbors;
+	zbx_free(value);
 }
 
 static int	topology_manager_commit(zbx_dbconn_t *db)

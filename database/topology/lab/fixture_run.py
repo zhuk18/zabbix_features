@@ -303,15 +303,12 @@ def main(argv):
     conn = db.connect(settings)
     net = {'reporters': [{'host': h, 'ip': spec['ip'], 'cdp': 'cdp' in spec.get('rules', ['ports', 'lldp'])} for h, spec in fx['hosts'].items()]}
     problems = []
-    saved_macros = {}
+    saved_settings = {}
     try:
-        for macro, value in (fx.get('macros') or {}).items():      # global macros for the fixture, put back at the end
-            have = api.call('usermacro.get', {'globalmacro': True, 'filter': {'macro': [macro]}, 'output': ['globalmacroid', 'value']})
-            if have:
-                saved_macros[macro] = (have[0]['globalmacroid'], have[0]['value'])
-                api.call('usermacro.updateglobal', {'globalmacroid': have[0]['globalmacroid'], 'value': value})
-            else:
-                saved_macros[macro] = (api.call('usermacro.createglobal', {'macro': macro, 'value': value})['globalmacroids'][0], None)
+        settings_of = fx.get('settings') or {}          # settings of Administration -> General -> Topology for the fixture, put back at the end
+        if settings_of:
+            saved_settings = api.call('settings.get', {'output': list(settings_of)})
+            api.call('settings.update', settings_of)
         bench.remove(api, log=lambda *a: None)
         ids = bench.provision(api, None, net, log=lambda *a: None)
         for host, spec in fx['hosts'].items():      # the rules of the fixture itself: several sections in one rule
@@ -338,11 +335,8 @@ def main(argv):
     finally:
         bench.remove(api, log=lambda *a: None)
         db.reset_topo(conn)
-        for macro, (macroid, old) in saved_macros.items():
-            if old is None:
-                api.call('usermacro.deleteglobal', [macroid])
-            else:
-                api.call('usermacro.updateglobal', {'globalmacroid': macroid, 'value': old})
+        if saved_settings:
+            api.call('settings.update', saved_settings)
     for p in problems:
         print('  ' + p)
     print('%s: %s' % (fx['name'], 'written' if write else ('all steps equal' if not problems else '%d problems' % len(problems))))

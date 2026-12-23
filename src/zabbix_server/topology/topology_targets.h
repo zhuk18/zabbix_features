@@ -76,7 +76,17 @@ void	zbx_topology_crawl_rows_free(zbx_vector_ptr_t *rows);
 /* replaces the rows of `topo_crawl_target` of the rule by the decision, in one transaction (model §6.12) */
 void	zbx_topology_targets_record(zbx_uint64_t druleid, const zbx_iprange_t *allowed, int allowed_num);
 
-/* the freshness threshold of model 8.8 in seconds ({$TOPOLOGY.LINK.FRESH.SECONDS}, default 604800, minimum 60); uses the zbx_db_* connection */
+/* the settings of Administration -> General -> Topology (UI spec 12.14) and their defaults */
+#define ZBX_TOPO_SETTING_LINK_STALE_PERIOD	"topology_link_stale_period"
+#define ZBX_TOPO_SETTING_MAX_PORT_NEIGHBORS	"topology_max_port_neighbors"
+#define ZBX_TOPO_FRESH_DEFAULT			604800
+#define ZBX_TOPO_PORT_NEIGHBORS_DEFAULT		32
+
+/* the value of the setting "Link is stale after" (a time period of at least 1 minute) in seconds; the default for */
+/* NULL or any other text                                                                                        */
+int	zbx_topology_fresh_parse(const char *text);
+
+/* the freshness threshold of model 8.8 in seconds, read from the settings; uses the zbx_db_* connection */
 int	zbx_topology_fresh_seconds(void);
 
 /* the targets (addresses, allocated) of the current database state for the allowed subnets; uses the zbx_db_* connection */

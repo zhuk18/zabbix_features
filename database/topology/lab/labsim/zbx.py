@@ -439,57 +439,45 @@ def restore_schedule(api, state_file, log=print):
     return True
 
 
-FRESH_MACRO = '{$TOPOLOGY.LINK.FRESH.SECONDS}'       # topology-1-model.md "Freshness threshold"; one definition: ui/include/classes/topology/CTopologyFreshness.php
+FRESH_SETTING = 'topology_link_stale_period'      # Administration -> General -> Topology, "Link is stale after" (UI spec 12.14)
+FRESH_DEFAULT = '7d'
 
 
-def get_fresh_macro(api):
-    """The global macro as it is now: {'globalmacroid', 'value'}, or None when it does not exist."""
-    r = api.call('usermacro.get', {'globalmacro': True, 'filter': {'macro': FRESH_MACRO}, 'output': ['globalmacroid', 'value']})
-    return r[0] if r else None
+def get_fresh_setting(api):
+    """The setting as it is now (a time period, "7d")."""
+    return api.call('settings.get', {'output': [FRESH_SETTING]})[FRESH_SETTING]
 
 
-def set_fresh_macro(api, seconds, state_file, log=print):
-    """Set the freshness macro for a run (topology-4-lab-simulator.md "Freshness threshold override").
+def set_fresh_setting(api, seconds, state_file, log=print):
+    """Set "Link is stale after" for a run (topology-4-lab-simulator.md "Freshness threshold override").
 
-    The original state ({'was': value or None}) is written to state_file first, so restore_fresh_macro() can put it back
-    after a failure or a killed run. Returns (before, during): the macro text before the change ('absent' if it did not
-    exist) and as read back after it.
+    The original value ({'was': text}) is written to state_file first, so restore_fresh_setting() can put it back
+    after a failure or a killed run. Returns (before, during): the value before the change and as read back after it.
     """
     if os.path.exists(state_file):
-        restore_fresh_macro(api, state_file, log)
-    current = get_fresh_macro(api)
-    before = current['value'] if current else None
+        restore_fresh_setting(api, state_file, log)
+    before = get_fresh_setting(api)
     os.makedirs(os.path.dirname(state_file), exist_ok=True)
     with open(state_file, 'w') as f:
-        json.dump({'macro': FRESH_MACRO, 'was': before}, f)
-    if current:
-        api.call('usermacro.updateglobal', {'globalmacroid': current['globalmacroid'], 'value': str(seconds)})
-    else:
-        api.call('usermacro.createglobal', {'macro': FRESH_MACRO, 'value': str(seconds)})
-    during = get_fresh_macro(api)
-    log('  freshness macro set to %s (was %s)' % (seconds, before if before is not None else 'absent'))
-    return before if before is not None else 'absent', during['value'] if during else 'absent'
+        json.dump({'setting': FRESH_SETTING, 'was': before}, f)
+    api.call('settings.update', {FRESH_SETTING: '%ds' % seconds})
+    during = get_fresh_setting(api)
+    log('  "Link is stale after" set to %s (was %s)' % (during, before))
+    return before, during
 
 
-def restore_fresh_macro(api, state_file, log=print):
-    """Put the freshness macro back: the old value, or deletion if it did not exist. Returns the state read back
-    ('absent' or the text), or None when there was nothing to restore."""
+def restore_fresh_setting(api, state_file, log=print):
+    """Put the setting back. Returns the value read back, or None when there was nothing to restore."""
     if not os.path.exists(state_file):
         return None
     with open(state_file) as f:
         saved = json.load(f)
-    current = get_fresh_macro(api)
-    if saved['was'] is None:
-        if current:
-            api.call('usermacro.deleteglobal', [current['globalmacroid']])
-    elif current:
-        api.call('usermacro.updateglobal', {'globalmacroid': current['globalmacroid'], 'value': saved['was']})
-    else:
-        api.call('usermacro.createglobal', {'macro': FRESH_MACRO, 'value': saved['was']})
+    # a state file of the macro form (before task 242) has no value to put back when the macro did not exist
+    api.call('settings.update', {FRESH_SETTING: saved['was'] or FRESH_DEFAULT})
     os.remove(state_file)
-    after = get_fresh_macro(api)
-    log('  freshness macro restored (%s)' % (saved['was'] if saved['was'] is not None else 'absent'))
-    return after['value'] if after else 'absent'
+    after = get_fresh_setting(api)
+    log('  "Link is stale after" restored (%s)' % after)
+    return after
 
 
 def reseed_interface_rule(api, template_name, log=print):

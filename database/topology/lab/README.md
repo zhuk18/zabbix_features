@@ -39,7 +39,7 @@ ZBX_TOKEN=... python -m labsim run S1 --reset [--timeout 120] [--report path]
 ZBX_TOKEN=... python -m labsim remove UX3 [--yes]   # the hosts of a stand (by the device names of the scenario; lab.managed=1 of its stand; never an adopted host): the list, deleted only with --yes
 ZBX_TOKEN=... python -m labsim show D1 --step 3 --reset   # a stand that stays up for a person (lab spec 6.4a): steps 0..3, no assertions
 python -m labsim show --ingest-only     # ingest and the summary again for the show that is up
-python -m labsim status / down          # which stand is up (name, scenario, step); down also puts the freshness macro back after a show
+python -m labsim status / down          # which stand is up (name, scenario, step); down also puts "Link is stale after" back after a show
 python -m labsim lock take --note TEXT / release / break --reason TEXT   # the owner lock (task 236; "The owner lock" below)
 python -m labsim status --json          # the state as one JSON object (task 236; fields below); files and processes only, no database, no API, no token
 python -m labsim compare-reports a.json b.json    # equal except clocks and ids
@@ -65,7 +65,7 @@ processes and `reports/`; no database, no Zabbix API, no `ZBX_TOKEN`. The text o
 | `mode` | `run` (a test run owns it) or `show` (a person looks at it), null when nothing is up | stable |
 | `lab` | the lab file of the stand that is up (a path) | stable |
 | `devices` | one row per snmpsim process: `name`, `ip`, `pid`, `alive` (the process exists and is not a zombie), `fault` (null, `unreachable`, `slow`, `wrong_community`) | stable |
-| `freshness_macro` | `pending`: `run/freshness.json` exists (a value is waiting to be put back); `value`: the saved value (null: the macro did not exist) | stable |
+| `freshness_macro` | `pending`: `run/freshness.json` exists (a value is waiting to be put back); `value`: the saved value of "Link is stale after" (the key keeps the name of the old macro form) | stable |
 | `restore_pending` | the files of `restore` that exist: `schedule`, `sources`, `freshness` | stable |
 | `proxies` | `lab-proxy-a`, `lab-proxy-b`: `running`, `pid` (null when not running); read from `run/proxies/<name>.pid` the way `setup/lab-proxies.sh status` reads it | stable |
 | `lock` | the owner lock (below), with `age` in seconds, or null | stable |
@@ -74,7 +74,7 @@ processes and `reports/`; no database, no Zabbix API, no `ZBX_TOKEN`. The text o
 
 ## The owner lock (task 236)
 
-The lab has at most one owner, so that two people, or a person and the agent, do not work on it at once (a `run --reset` empties `topo_*` under another's `show`; the freshness macro is global).
+The lab has at most one owner, so that two people, or a person and the agent, do not work on it at once (a `run --reset` empties `topo_*` under another's `show`; the setting "Link is stale after" is global).
 It lives in `labsim`, so it holds for the command line, the scripts and the panel alike.
 
 - The owner is `LABSIM_OWNER` from the environment, else `<user>@<host>`. The agent sets `LABSIM_OWNER=agent`.
@@ -132,10 +132,10 @@ python -m panel --listen 127.0.0.1 --port 8080             # in the foreground; 
   (`CTopologyPrototype::linkPorts()`, the UI code path; it refuses unless the database is `zabbix`).
 - `php/derived.php` is read only (a read-only session): it prints the state the UI derives at read time (`stale`, contradiction,
   badges) for the assertions of the same names. The runner calls it only in steps that have such an assertion.
-- A scenario with `settings.freshness_seconds` (>= 60) sets the global macro `{$TOPOLOGY.LINK.FRESH.SECONDS}` for the run; the old value
-  (or "absent") is written to `run/freshness.json` first and put back in `finally`. A killed run is restored by the next `run`
+- A scenario with `settings.freshness_seconds` (>= 60) sets "Link is stale after" (Administration -> General -> Topology) for the run; the old value
+  is written to `run/freshness.json` first and put back in `finally`. A killed run is restored by the next `run`
   or by `restore`. The report has `freshness_macro: {before, during, after}`.
-  A step can have the key `freshness_seconds` (>= 60, lab spec 8.5, 2.28): the macro is set when that step runs and stays for the later steps (same file, same restore;
+  A step can have the key `freshness_seconds` (>= 60, lab spec 8.5, 2.28): the setting is set when that step runs and stays for the later steps (same file, same restore;
   `show --step n` applies it when the step is <= n). The report has `freshness_macro: {before, during, after, from_step}`.
 - No topology code is changed by the tool.
 

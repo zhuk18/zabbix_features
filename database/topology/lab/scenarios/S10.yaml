@@ -1,7 +1,7 @@
 id: S10
 title: Old snapshot
 base: lab.yaml
-# topology-1-model.md §6.2, §7.2, §8.8 (2.59, 2.60), task 078 §1. The freshness threshold is 60 s (the macro {$TOPOLOGY.LINK.FRESH.SECONDS}, set for the run and put back at its
+# topology-1-model.md §6.2, §7.2, §8.8 (2.59, 2.60), task 078 §1. The freshness threshold is 60 s (the setting "Link is stale after", set for the run and put back at its
 # end). `poll_all` polls every monitored device in a step, so that only the faulted device (Switch2, not polled again: its snapshot keeps the clock of step 0) is older than the
 # threshold; `delay` waits before the polls of the step, so that the snapshot of Switch2 is surely older than 60 s when the others are polled.
 #   step 1: Switch2 is unreachable, no other neighbor on its ports: the link Switch2:Gi0/4 - AP1, which only Switch2 reports, stays active (not superseded, not deleted);

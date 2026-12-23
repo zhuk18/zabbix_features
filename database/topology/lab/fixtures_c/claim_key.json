@@ -1,10 +1,10 @@
 {
  "name": "claim_key",
  "from": "database/topology/discovery/test_claim_key.php (task 079; model 2.62 §7.1), ported in task 215 part 5",
- "macros": {
-  "{$TOPOLOGY.LINK.FRESH.SECONDS}": "60"
+ "settings": {
+  "topology_link_stale_period": "60s"
  },
- "macros_note": "the test sets the freshness threshold to 60 s so that a snapshot of `now-3600` is old (the server default is a week); the runner sets the global macro for the fixture and puts it back",
+ "settings_note": "the test sets \"Link is stale after\" to 60 s so that a snapshot of `now-3600` is old (the default is a week); the runner sets the setting for the fixture and puts it back",
  "hosts": {
   "R101": {
    "ip": "10.215.9.1",

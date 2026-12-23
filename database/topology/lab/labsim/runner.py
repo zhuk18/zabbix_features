@@ -853,7 +853,7 @@ def sys_exc_info_failed():
 @_with_runs_stopped
 def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log=print, argv=None, show_step=None):
     """`show_step` (lab spec 6.4a, 2.26): steps 0 to n run as in a test, but no assertion is evaluated for the report, the stand is not stopped at the end, the item intervals of the hosts stay as the
-    templates have them and the freshness macro of the scenario stays set (`labsim down` restores it)."""
+    templates have them and the freshness setting of the scenario stays set (`labsim down` restores it)."""
     show = show_step is not None
     if not server_running():
         raise LabError('zabbix_server is not running; the runner polls through it')
@@ -877,7 +877,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                     raise LabError('host %s has no trapper rule %s (run "provision" first, with the push template)' % (dev, ', '.join(missing)))
             elif not ms.get(dev) or not ms[dev]['core']:
                 raise LabError('host %s has no topology.walk.core item (run "provision" first)' % dev)
-        zbx.restore_fresh_macro(api, FRESH_FILE, log)          # what a killed earlier run left
+        zbx.restore_fresh_setting(api, FRESH_FILE, log)          # what a killed earlier run left
         if scenario.sources is not None:
             zbx.set_sources(api, ms, scenario.sources, SOURCES_FILE, log)
             report['sources'] = scenario.sources
@@ -886,7 +886,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
             zbx.suspend_schedule(api, ms, SCHEDULE_FILE, log)
             report['schedule_suspended'] = True
         if scenario.freshness_seconds is not None:
-            before, during = zbx.set_fresh_macro(api, scenario.freshness_seconds, FRESH_FILE, log)
+            before, during = zbx.set_fresh_setting(api, scenario.freshness_seconds, FRESH_FILE, log)
             report['freshness_macro'] = {'before': before, 'during': during, 'after': None}
         if reset:
             # after the schedule is suspended and the rules are set: a poll Zabbix made on its own before that, with the old
@@ -906,7 +906,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
                 sr['errors'].append(str(e))
             if step.get('freshness_seconds') is not None:
                 # lab spec 8.5 (2.28): the threshold from this step on, with the same original-state file and restore as the scenario setting (`down` or the end of the run puts it back)
-                before, during = zbx.set_fresh_macro(api, step['freshness_seconds'], FRESH_FILE, log)
+                before, during = zbx.set_fresh_setting(api, step['freshness_seconds'], FRESH_FILE, log)
                 previous = report.get('freshness_macro')
                 report['freshness_macro'] = {'before': previous['before'] if previous else before, 'during': during, 'after': None, 'from_step': i}
             faults = step.get('faults') or {}
@@ -1205,7 +1205,7 @@ def run(scenario, settings, api, conn, reset=False, timeout=DEFAULT_TIMEOUT, log
         zbx.restore_schedule(api, SCHEDULE_FILE, log)
         zbx.restore_sources(api, SOURCES_FILE, log)
         if not show or sys_exc_info_failed():
-            after = zbx.restore_fresh_macro(api, FRESH_FILE, log)
+            after = zbx.restore_fresh_setting(api, FRESH_FILE, log)
             if after is not None and 'freshness_macro' in report:
                 report['freshness_macro']['after'] = after
     return report

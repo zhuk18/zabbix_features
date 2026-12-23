@@ -43,6 +43,9 @@ class CSettings extends CApiService {
 		'severity_color_2', 'severity_name_3', 'severity_color_3', 'severity_name_4', 'severity_color_4',
 		'severity_name_5', 'severity_color_5',
 
+		// Topology.
+		'topology_link_stale_period', 'topology_max_port_neighbors',
+
 		// Geographical maps.
 		'geomaps_tile_provider', 'geomaps_tile_url', 'geomaps_attribution', 'geomaps_max_zoom',
 
@@ -287,6 +290,10 @@ class CSettings extends CApiService {
 			'severity_color_4' =>				['type' => API_COLOR, 'flags' => API_NOT_EMPTY],
 			'severity_name_5' =>				['type' => API_STRING_UTF8, 'flags' => API_NOT_EMPTY, 'length' => CSettingsSchema::getFieldLength('severity_name_5')],
 			'severity_color_5' =>				['type' => API_COLOR, 'flags' => API_NOT_EMPTY],
+
+			// Topology.
+			'topology_link_stale_period' =>		['type' => API_TIME_UNIT, 'in' => implode(':', [SEC_PER_MIN, 25 * SEC_PER_YEAR])],
+			'topology_max_port_neighbors' =>	['type' => API_INT32, 'in' => '1:999999'],
 
 			// Geographical maps.
 			'geomaps_tile_provider' =>			['type' => API_STRING_UTF8, 'in' => ','.implode(',', array_keys(getTileProviders()))],

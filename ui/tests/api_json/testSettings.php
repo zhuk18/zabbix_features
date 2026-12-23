@@ -31,9 +31,44 @@ class testSettings extends CAPITest {
 			['timeout_telemetry_query' => '2m'],
 			null
 		];
+
+		yield '"topology_link_stale_period" at the minimum' => [
+			['topology_link_stale_period' => '1m'],
+			null
+		];
+
+		yield '"topology_link_stale_period" default' => [
+			['topology_link_stale_period' => '7d'],
+			null
+		];
+
+		yield '"topology_max_port_neighbors" at the minimum' => [
+			['topology_max_port_neighbors' => 1],
+			null
+		];
 	}
 
 	public static function dataProviderUpdateInvalid() {
+		yield '"topology_link_stale_period" below a minute fail' => [
+			['topology_link_stale_period' => '59s'],
+			'Invalid parameter "/topology_link_stale_period": value must be one of 60-788400000.'
+		];
+
+		yield '"topology_link_stale_period" macro fail' => [
+			['topology_link_stale_period' => '{$TOPOLOGY.LINK.FRESH.SECONDS}'],
+			'Invalid parameter "/topology_link_stale_period": a time unit is expected.'
+		];
+
+		yield '"topology_max_port_neighbors" zero fail' => [
+			['topology_max_port_neighbors' => 0],
+			'Invalid parameter "/topology_max_port_neighbors": value must be one of 1-999999.'
+		];
+
+		yield '"topology_max_port_neighbors" above the maximum fail' => [
+			['topology_max_port_neighbors' => 1000000],
+			'Invalid parameter "/topology_max_port_neighbors": value must be one of 1-999999.'
+		];
+
 		yield '"timeout_telemetry_query" value empty string fail' => [
 			['timeout_telemetry_query' => ''],
 			'Invalid parameter "/timeout_telemetry_query": cannot be empty.'

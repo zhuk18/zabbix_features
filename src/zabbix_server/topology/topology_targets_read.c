@@ -28,8 +28,6 @@
 #include "zbxstr.h"
 #include "zbxtime.h"
 
-#define ZBX_TOPO_TARGETS_FRESH_DEFAULT	604800
-
 static void	topology_targets_cand_free(zbx_topo_target_cand_t *c)
 {
 	zbx_vector_str_clear_ext(&c->addresses, zbx_str_free);
@@ -37,18 +35,28 @@ static void	topology_targets_cand_free(zbx_topo_target_cand_t *c)
 	zbx_free(c);
 }
 
+int	zbx_topology_fresh_parse(const char *text)
+{
+	int	value;
+
+	if (NULL == text || SUCCEED != zbx_is_time_suffix(text, &value, ZBX_LENGTH_UNLIMITED) || SEC_PER_MIN > value)
+		return ZBX_TOPO_FRESH_DEFAULT;
+
+	return value;
+}
+
 int	zbx_topology_fresh_seconds(void)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	int		ret = ZBX_TOPO_TARGETS_FRESH_DEFAULT, value;
+	int		ret = ZBX_TOPO_FRESH_DEFAULT;
 
-	if (NULL == (result = zbx_db_select("select value from globalmacro"
-			" where macro='{$TOPOLOGY.LINK.FRESH.SECONDS}'")))
+	if (NULL == (result = zbx_db_select("select value_str from settings"
+			" where name='" ZBX_TOPO_SETTING_LINK_STALE_PERIOD "'")))
 		return ret;
 
-	if (NULL != (row = zbx_db_fetch(result)) && SUCCEED == zbx_is_uint31(row[0], &value) && 60 <= value)
-		ret = value;
+	if (NULL != (row = zbx_db_fetch(result)))
+		ret = zbx_topology_fresh_parse(row[0]);
 
 	zbx_db_free_result(result);
 

@@ -85,7 +85,6 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(o, "snapshot_bytes", zbx_jv_int(0));
 
 	zbx_jv_set(s, "fresh_seconds", zbx_jv_int(604800));	/* run_init sets the value of the run */
-	zbx_jv_set(s, "freshness_warning", zbx_jv_null());	/* PHP: the text of the warning or null */
 	zbx_jv_set(s, "observations", topology_zero_obj(observations));
 
 	zbx_jv_set(s, "links_superseded", zbx_jv_int(0));

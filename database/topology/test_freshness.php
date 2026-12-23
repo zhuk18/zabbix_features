@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 /**
  * test_freshness.php — the one definition of the freshness threshold (topology-1-model.md "Freshness threshold"):
- * the raw macro text turned into seconds. No database.
+ * the text of the setting "Link is stale after" turned into seconds. No database.
  */
 
 require_once __DIR__.'/../../ui/include/classes/topology/CTopologyFreshness.php';
@@ -18,18 +18,14 @@ function check(bool $condition, string $description): void {
 	echo "  ok: {$description}\n";
 }
 
-check(CTopologyFreshness::FRESH_MACRO === '{$TOPOLOGY.LINK.FRESH.SECONDS}' && CTopologyFreshness::FRESH_DEFAULT === 604800 && CTopologyFreshness::FRESH_MIN === 60,
-	'name, default (7 days) and minimum (60)');
-check(CTopologyFreshness::freshSeconds(null) === [604800, null], 'missing macro: default, no warning');
-check(CTopologyFreshness::freshSeconds('60') === [60, null], 'the minimum is accepted');
-check(CTopologyFreshness::freshSeconds('86400') === [86400, null], 'a normal value is accepted');
-check(CTopologyFreshness::freshSeconds('007200') === [7200, null], 'leading zeros are digits');
-foreach (['59', '0', '', ' 60', '60 ', '1h', '-100', '60.5', '6e2', "60\n", '1d'] as $bad) {
-	[$seconds, $warning] = CTopologyFreshness::freshSeconds($bad);
-	check($seconds === 604800 && $warning !== null && str_contains($warning, '{$TOPOLOGY.LINK.FRESH.SECONDS}'),
-		'rejected '.json_encode($bad).': default and a warning that names the macro');
+check(CTopologyFreshness::FRESH_DEFAULT === 604800 && CTopologyFreshness::FRESH_MIN === 60, 'default (7 days) and minimum (60 s)');
+check(CTopologyFreshness::freshSeconds(null) === 604800, 'no row: default');
+foreach (['1m' => 60, '60' => 60, '1h' => 3600, '1d' => 86400, '7d' => 604800, '2w' => 1209600] as $text => $seconds) {
+	check(CTopologyFreshness::freshSeconds((string) $text) === $seconds, 'setting '.json_encode((string) $text).' = '.$seconds.' s');
 }
-check(!str_contains(CTopologyFreshness::freshSeconds('<script>')[1], '<script>'), 'the rejected text is escaped in the warning');
+foreach (['59', '59s', '0', '', '-100', '60.5', '6e2', '1y', 'abc'] as $bad) {
+	check(CTopologyFreshness::freshSeconds($bad) === 604800, 'rejected '.json_encode($bad).': default');
+}
 
 echo "\n=== the allowed age of a snapshot (model 2.96 section 6.2, FR-B D-55) ===\n";
 check(CTopologyFreshness::AGE_INTERVALS === 3 && CTopologyFreshness::AGE_MIN === 600, 'constants: 3 intervals, minimum 600 s');

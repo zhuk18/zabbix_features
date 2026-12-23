@@ -703,7 +703,7 @@ $u = neighbor(CTopologyPrototype::getNeighbors((string) $Rd), $Ud);
 check($u['contradiction'] === 'contradicted', 'after Revoke it is contradicted again');
 
 // ============================================================================================================
-echo "\n=== step 8: the freshness threshold is the global macro (topology-1-model.md \"Freshness threshold\") ===\n";
+echo "\n=== step 8: the freshness threshold is the setting \"Link is stale after\" (topology-1-model.md \"Freshness threshold\") ===\n";
 reset_topology($pdo);
 $A = device($pdo, 'Switch A');
 $B = device($pdo, 'Switch B');
@@ -714,37 +714,27 @@ $stale = static function () use ($A, $B): bool {
 	CTopologyPrototype::reloadFreshness();
 	return neighbor(CTopologyPrototype::getNeighbors((string) $A), $B)['stale'];
 };
-$set_macro = static function (?string $value) use ($pdo): void {
-	$pdo->exec('DELETE FROM globalmacro');
+$set = static function (?string $value) use ($pdo): void {
+	$pdo->exec("DELETE FROM settings WHERE name='topology_link_stale_period'");
 	if ($value !== null) {
-		$pdo->prepare('INSERT INTO globalmacro (macro, value) VALUES (?, ?)')->execute(['{$TOPOLOGY.LINK.FRESH.SECONDS}', $value]);
+		$pdo->prepare("INSERT INTO settings (name, value_str) VALUES ('topology_link_stale_period', ?)")->execute([$value]);
 	}
 };
-$warnings = static fn (): int => count(array_filter(CMessageHelper::getMessages(), static fn (array $m): bool => $m['type'] === 'warning'));
-$last_warning = static function (): string {
-	$all = array_values(array_filter(CMessageHelper::getMessages(), static fn (array $m): bool => $m['type'] === 'warning'));
-	return $all[count($all) - 1]['message'];
-};
-$set_macro(null);
-check($stale() === false && $warnings() === 0, 'no macro: the default (7 days), no warning; a link seen 100 s ago is fresh');
-$set_macro('60');
-check($stale() === true, 'macro 60: the same link is stale');
-$set_macro('3600');
-check($stale() === false, 'macro 3600: fresh again');
-$set_macro('59');
-check($stale() === false && $warnings() === 1, 'macro 59 (below the minimum): the default, one warning');
-$set_macro('1h');
-check($stale() === false && $warnings() === 2, 'macro "1h" (not digits): the default, one more warning');
-$message = $last_warning();
-check(str_contains($message, '{$TOPOLOGY.LINK.FRESH.SECONDS}') && str_contains($message, '"1h"'), 'the warning names the macro and the rejected text');
-$set_macro('<b>x</b>');
-$stale();
-$message = $last_warning();
-check(!str_contains($message, '<b>') && str_contains($message, '&lt;b&gt;'), 'the rejected text is escaped');
-$set_macro('60');
-$stale();
-check($warnings() === 3, 'a valid value adds no warning');
-$set_macro(null);
+$set(null);
+check($stale() === false, 'no row: the default (7 days); a link seen 100 s ago is fresh');
+$set('1m');
+check($stale() === true, 'setting 1m: the same link is stale');
+$set('1h');
+check($stale() === false, 'setting 1h: fresh again');
+$set('59');
+check($stale() === false, 'a value below the minimum (not one that the API accepts): the default');
+$set('{$TOPOLOGY.LINK.FRESH.SECONDS}');
+check($stale() === false, 'a macro is not read any more: the default');
+$pdo->exec('DELETE FROM globalmacro');
+$pdo->prepare('INSERT INTO globalmacro (macro, value) VALUES (?, ?)')->execute(['{$TOPOLOGY.LINK.FRESH.SECONDS}', '60']);
+$set(null);
+check($stale() === false, 'the global macro {$TOPOLOGY.LINK.FRESH.SECONDS} changes nothing');
+$pdo->exec('DELETE FROM globalmacro');
 CTopologyPrototype::reloadFreshness();
 
 // ============================================================================================================

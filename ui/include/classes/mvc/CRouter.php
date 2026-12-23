@@ -421,6 +421,8 @@ final class CRouter {
 		'token.enable'								=> [CControllerTokenEnable::class,								null,					null],
 		'token.list'								=> [CControllerTokenList::class,								ZBX_LAYOUT_HTMLPAGE,	'administration.token.list'],
 		'token.update'								=> [CControllerTokenUpdate::class,								ZBX_LAYOUT_JSON,		null],
+		'topologyconfig.edit'						=> [CControllerTopologyConfigEdit::class,						ZBX_LAYOUT_HTMLPAGE,	'administration.topologyconfig.edit'],
+		'topologyconfig.update'						=> [CControllerTopologyConfigUpdate::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.view'								=> [CControllerTopologyView::class,								ZBX_LAYOUT_HTMLPAGE,	'monitoring.topology.view'],
 		'topology.devices.get'						=> [CControllerTopologyDevicesGet::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.neighbors.get'					=> [CControllerTopologyNeighborsGet::class,						ZBX_LAYOUT_JSON,		null],

@@ -77,7 +77,7 @@ A fixture is one JSON file: `fixtures_c/<name>.json`, the expected fingerprints 
 {
  "name": "claim_key",                              the folder of the expected files
  "from": "discovery/test_claim_key.php ...",       where the cases come from (test, task, model section)
- "macros": {"{$TOPOLOGY.LINK.FRESH.SECONDS}": "60"},   global macros for the fixture (the test setup does it); the runner puts them back
+ "settings": {"topology_link_stale_period": "60s"},   settings of Administration -> General -> Topology for the fixture; the runner puts them back
  "hosts": {"R101": {"ip": "10.215.9.1", "rules": ["ports", "lldp"]}},   hosts and their rules (the rules of the bench: device, ports, lldp, cdp; or a name of "sections")
  "sections": {"all": [1, 2]},                       optional: rules of the fixture with several sections (1 Port, 2 Neighbor, 5 Device); a ROW of such a rule has "section"
  "cases": [

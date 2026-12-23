@@ -15,64 +15,28 @@
 
 
 /**
- * The freshness threshold of a discovered link (topology-1-model.md "Freshness threshold"), the limit of neighbors on a port and the allowed age of a snapshot: the macro names, the defaults
- * and the rules that turn the raw macro text into numbers. No database access: each caller reads the raw text its own way.
+ * The freshness threshold of a discovered link (topology-1-model.md "Freshness threshold") and the allowed age of a snapshot: the rules that turn the text of the setting "Link is stale after"
+ * (Administration -> General -> Topology, UI spec 12.14) into numbers. No database access: each caller reads the raw text its own way. The API refuses a value outside the range on save.
  */
 final class CTopologyFreshness {
 
-	public const FRESH_MACRO = '{$TOPOLOGY.LINK.FRESH.SECONDS}';
 	public const FRESH_DEFAULT = 604800;     // 7 days
 	public const FRESH_MIN = 60;
 
 	/**
-	 * @param string|null $raw  the macro value as stored, or null when the macro does not exist
+	 * @param string|null $raw  the setting as stored (a time period, "7d"), or null when the row is not there
 	 *
-	 * @return array  [seconds, warning]; the warning is null unless the macro exists with a rejected value
+	 * @return int  seconds; the default for no row and for a text that is not a time period of at least a minute
 	 */
-	public static function freshSeconds(?string $raw): array {
-		if ($raw === null) {
-			return [self::FRESH_DEFAULT, null];
-		}
+	public static function freshSeconds(?string $raw): int {
+		$seconds = self::intervalSeconds($raw);
 
-		if (preg_match('/^[0-9]+$/D', $raw) === 1 && (int) $raw >= self::FRESH_MIN) {
-			return [(int) $raw, null];
-		}
-
-		return [self::FRESH_DEFAULT, 'Macro '.self::FRESH_MACRO.' has the value "'.
-			htmlspecialchars($raw, ENT_QUOTES, 'UTF-8').'", which is not a number of seconds of at least '.self::FRESH_MIN.
-			'; the default '.self::FRESH_DEFAULT.' is used.'];
-	}
-
-	/**
-	 * The limit of neighbors on one reporter port (topology-1-model.md §6.7.7, 2.65): global macro, read as the freshness threshold (§8.8): digits only, at least 1; any other text gives the
-	 * default and a warning that names the macro and the rejected text (escaped); a missing macro gives the default, no warning.
-	 */
-	public const PORT_NEIGHBORS_MACRO = '{$TOPOLOGY.PORT.NEIGHBORS.MAX}';
-	public const PORT_NEIGHBORS_DEFAULT = 32;
-	public const PORT_NEIGHBORS_MIN = 1;
-
-	/**
-	 * @param string|null $raw  the macro value as stored, or null when the macro does not exist
-	 *
-	 * @return array  [limit, warning]
-	 */
-	public static function portNeighborsMax(?string $raw): array {
-		if ($raw === null) {
-			return [self::PORT_NEIGHBORS_DEFAULT, null];
-		}
-
-		if (preg_match('/^[0-9]{1,9}$/D', $raw) === 1 && (int) $raw >= self::PORT_NEIGHBORS_MIN) {
-			return [(int) $raw, null];
-		}
-
-		return [self::PORT_NEIGHBORS_DEFAULT, 'Macro '.self::PORT_NEIGHBORS_MACRO.' has the value "'.
-			htmlspecialchars($raw, ENT_QUOTES, 'UTF-8').'", which is not a number of at least '.self::PORT_NEIGHBORS_MIN.
-			'; the default '.self::PORT_NEIGHBORS_DEFAULT.' is used.'];
+		return $seconds !== null && $seconds >= self::FRESH_MIN ? $seconds : self::FRESH_DEFAULT;
 	}
 
 	/**
 	 * The allowed age of a snapshot (topology-1-model.md §6.2, §8.8, 2.96; FR-B D-55): a snapshot whose clock is older than this is old. The number of intervals and the minimum are
-	 * constants of this file: no macro in the prototype (FR-B D-55 "define in the Spec"; architecture review B9: settings, not macros, in the product).
+	 * constants of this file (FR-B D-55 "define in the Spec").
 	 */
 	public const AGE_INTERVALS = 3;
 	public const AGE_MIN = 600;      // seconds

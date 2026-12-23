@@ -38,27 +38,26 @@ class CTopologyPrototype {
 		return json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR);
 	}
 
-	// the physical_link staleness indicator (topology-1-model.md "Disappearance and staleness"): the threshold is the global macro
-	// {$TOPOLOGY.LINK.FRESH.SECONDS} (topology-1-model.md "Freshness threshold"), read once per request. Computed server-side
+	// the physical_link staleness indicator (topology-1-model.md "Disappearance and staleness"): the threshold is the setting
+	// "Link is stale after" (topology-1-model.md "Freshness threshold"), read once per request. Computed server-side
 	// (both here and by every caller) so the raw threshold never needs to ship to the client — the client only ever sees the
 	// already-derived boolean.
 	private static ?int $fresh_seconds = null;
 
 	private static function freshSeconds(): int {
 		if (self::$fresh_seconds === null) {
-			$macro = DBfetch(DBselect('SELECT value FROM globalmacro WHERE macro='.zbx_dbstr(CTopologyFreshness::FRESH_MACRO), 1), false);
-			[self::$fresh_seconds, $warning] = CTopologyFreshness::freshSeconds($macro ? (string) $macro['value'] : null);
-			if ($warning !== null) {
-				CMessageHelper::addWarning($warning);
-			}
+			$setting = DBfetch(DBselect('SELECT value_str FROM settings WHERE name='.
+				zbx_dbstr(CSettingsHelper::TOPOLOGY_LINK_STALE_PERIOD)
+			), false);
+			self::$fresh_seconds = CTopologyFreshness::freshSeconds($setting ? (string) $setting['value_str'] : null);
 		}
 
 		return self::$fresh_seconds;
 	}
 
 	/**
-	 * Forget the threshold read earlier in this process, so the next call reads the macro again. A UI request is one
-	 * process and never needs it; a long-lived caller (the lab's helper, a test that changes the macro) does.
+	 * Forget the threshold read earlier in this process, so the next call reads the setting again. A UI request is one
+	 * process and never needs it; a long-lived caller (the lab's helper, a test that changes the setting) does.
 	 */
 	public static function reloadFreshness(): void {
 		self::$fresh_seconds = null;

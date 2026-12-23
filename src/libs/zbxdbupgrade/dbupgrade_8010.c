@@ -792,6 +792,26 @@ static int	DBpatch_8010079(void)
 	return ret;
 }
 
+static int	DBpatch_8010080(void)
+{
+	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
+		return SUCCEED;
+
+	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str)"
+			" values ('topology_link_stale_period',%d,'7d')", ZBX_SETTING_TYPE_STR))
+	{
+		return FAIL;
+	}
+
+	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str,value_int)"
+			" values ('topology_max_port_neighbors',%d,'',32)", ZBX_SETTING_TYPE_INT))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -878,6 +898,7 @@ DBPATCH_ADD(8010076, 0, 1)
 DBPATCH_ADD(8010077, 0, 1)
 DBPATCH_ADD(8010078, 0, 1)
 DBPATCH_ADD(8010079, 0, 1)
+DBPATCH_ADD(8010080, 0, 1)
 
 DBPATCH_END()
 

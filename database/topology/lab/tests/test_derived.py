@@ -1,4 +1,4 @@
-"""The freshness macro override and its restore (topology-4-lab-simulator.md "Freshness threshold override"), the `wait` forms
+"""The "Link is stale after" override and its restore (topology-4-lab-simulator.md "Freshness threshold override"), the `wait` forms
 (topology-4-lab-simulator.md "Scenario format") and the assertions that read derived state (stale, contradiction, badge).
 No Zabbix, no database: a fake API and a fake helper.
 
@@ -18,28 +18,19 @@ from test_gen import BASE  # noqa: E402
 
 
 class FakeApi:
-    """usermacro.* over one dict: {macro: (id, value)}."""
+    """settings.get and settings.update over one dict."""
 
-    def __init__(self, value=None):
-        self.macros = {} if value is None else {zbx.FRESH_MACRO: ('7', value)}
+    def __init__(self, value='7d'):
+        self.settings = {zbx.FRESH_SETTING: value}
         self.calls = []
 
     def call(self, method, params):
         self.calls.append(method)
-        if method == 'usermacro.get':
-            m = self.macros.get(params['filter']['macro'])
-            return [{'globalmacroid': m[0], 'value': m[1]}] if m else []
-        if method == 'usermacro.createglobal':
-            self.macros[params['macro']] = ('8', params['value'])
-            return {'globalmacroids': ['8']}
-        if method == 'usermacro.updateglobal':
-            for k, (i, _) in list(self.macros.items()):
-                if i == params['globalmacroid']:
-                    self.macros[k] = (i, params['value'])
-            return {'globalmacroids': [params['globalmacroid']]}
-        if method == 'usermacro.deleteglobal':
-            self.macros = {k: v for k, v in self.macros.items() if v[0] not in params}
-            return {'globalmacroids': params}
+        if method == 'settings.get':
+            return {k: self.settings[k] for k in params['output']}
+        if method == 'settings.update':
+            self.settings.update(params)
+            return list(params)
         raise AssertionError(method)
 
 
@@ -47,7 +38,7 @@ def quiet(*_):
     pass
 
 
-class FreshnessMacro(unittest.TestCase):
+class FreshnessSetting(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.file = os.path.join(self.dir.name, 'freshness.json')
@@ -55,32 +46,24 @@ class FreshnessMacro(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def test_absent_macro_is_created_and_deleted_again(self):
-        api = FakeApi()
-        before, during = zbx.set_fresh_macro(api, 60, self.file, quiet)
-        self.assertEqual((before, during), ('absent', '60'))
-        self.assertTrue(os.path.exists(self.file))
-        self.assertEqual(zbx.restore_fresh_macro(api, self.file, quiet), 'absent')
-        self.assertEqual(api.macros, {})
+    def test_the_value_is_set_and_restored(self):
+        api = FakeApi('1h')
+        before, during = zbx.set_fresh_setting(api, 60, self.file, quiet)
+        self.assertEqual((before, during), ('1h', '60s'))
+        self.assertEqual(zbx.restore_fresh_setting(api, self.file, quiet), '1h')
+        self.assertEqual(api.settings[zbx.FRESH_SETTING], '1h')
         self.assertFalse(os.path.exists(self.file))
 
-    def test_existing_value_is_set_and_restored(self):
-        api = FakeApi('3600')
-        before, during = zbx.set_fresh_macro(api, 60, self.file, quiet)
-        self.assertEqual((before, during), ('3600', '60'))
-        self.assertEqual(zbx.restore_fresh_macro(api, self.file, quiet), '3600')
-        self.assertEqual(api.macros[zbx.FRESH_MACRO][1], '3600')
-
     def test_a_killed_run_is_restored_by_the_next_one(self):
-        api = FakeApi('3600')
-        zbx.set_fresh_macro(api, 60, self.file, quiet)           # ... the run is killed here, nothing restores
-        before, _ = zbx.set_fresh_macro(api, 90, self.file, quiet)
-        self.assertEqual(before, '3600', 'the second run records the ORIGINAL value, not the leftover 60')
-        zbx.restore_fresh_macro(api, self.file, quiet)
-        self.assertEqual(api.macros[zbx.FRESH_MACRO][1], '3600')
+        api = FakeApi('1h')
+        zbx.set_fresh_setting(api, 60, self.file, quiet)           # ... the run is killed here, nothing restores
+        before, _ = zbx.set_fresh_setting(api, 90, self.file, quiet)
+        self.assertEqual(before, '1h', 'the second run records the ORIGINAL value, not the leftover 60s')
+        zbx.restore_fresh_setting(api, self.file, quiet)
+        self.assertEqual(api.settings[zbx.FRESH_SETTING], '1h')
 
     def test_nothing_to_restore(self):
-        self.assertIsNone(zbx.restore_fresh_macro(FakeApi(), self.file, quiet))
+        self.assertIsNone(zbx.restore_fresh_setting(FakeApi(), self.file, quiet))
 
 
 def scenario(**extra):

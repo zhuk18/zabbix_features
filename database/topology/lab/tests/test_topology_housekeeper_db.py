@@ -104,8 +104,8 @@ def test_housekeeping(tmp_path):
     if not host:
         pytest.skip('no free host with an item')
     hostid, itemid = host[0]
-    fresh = f.sql("SELECT value FROM globalmacro WHERE macro = '{$TOPOLOGY.LINK.FRESH.SECONDS}'")
-    assert not fresh or int(fresh[0][0]) <= 7 * DAY, 'the test assumes a freshness threshold of at most 7 days'
+    fresh = f.sql("SELECT value_str FROM settings WHERE name = 'topology_link_stale_period'")
+    assert not fresh or fresh[0][0] == '7d', 'the test assumes the default "Link is stale after"'
     saved_run = f.sql('SELECT owner, heartbeat FROM topo_run WHERE id = 1')[0]
     saved_mark = f.sql('SELECT owner FROM topo_run_mark WHERE id = 1')[0][0]
     out, keep = NOW - P - 100, NOW - P + 100       # last seen: outside / inside the period

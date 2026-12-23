@@ -72,7 +72,7 @@ def ingest_only(settings, conn, log=print):
 
 
 def stop(settings, api_factory, log=print):
-    """`labsim down`: stop the processes of the stand; after a show also put back the freshness macro that the scenario set (6.4a). The stop of the automatic runs that a killed run left is put back (8.2). A missing token does not keep the processes up."""
+    """`labsim down`: stop the processes of the stand; after a show also put back the freshness setting that the scenario set (6.4a). The stop of the automatic runs that a killed run left is put back (8.2). A missing token does not keep the processes up."""
     st = ctl.load_state()
     was_show = bool(st) and st.get('mode') == 'show'
     ctl.down(log)
@@ -88,8 +88,8 @@ def stop(settings, api_factory, log=print):
         try:
             api = api_factory()
         except LabError as e:
-            log('note: the freshness macro was not restored (%s); run labsim restore with ZBX_TOKEN set' % e)
+            log('note: the freshness setting was not restored (%s); run labsim restore with ZBX_TOKEN set' % e)
             return
-        after = zbx.restore_fresh_macro(api, runner.FRESH_FILE, log)
+        after = zbx.restore_fresh_setting(api, runner.FRESH_FILE, log)
         if after is not None:
-            log('freshness macro restored: %s' % after)
+            log('freshness setting restored: %s' % after)
