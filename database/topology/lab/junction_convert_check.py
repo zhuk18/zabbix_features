@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Junction "Convert to device" (FR-C O-20, FR-0 1.48, D161), the API method `topologydevice.convertjunction` and the page's controller `topology.junction.convert`.
 Checked: all or nothing (a Junction that is not the one shown, a Device more or less, an unknown anchor Port, an empty name: nothing is made); the rights (a User type, an Admin without write evidence
-on the Devices of the anchor Ports: refused, nothing made); the result (a manual Device of class switch, one Port and one manual link for each anchor Port, `Keep manual` on each link for every Device of
+on the Devices of the anchor Ports: refused, nothing made); the result (a manual Device of class switch, one Port and one manual link for each anchor Port and for each Device without one (D179), `Keep manual` on each anchor link for every Device of
 the segment at once, before the next run hides any of them); the Junction is gone; one audit record for each object made; the same through the controller of the page; after the next run no new link is
 contradicted by a Device of the Junction and the acknowledgments are still there; a second call with the same Junction is refused. Then the undo (D162): one `topologydevice.delete` takes the Device and its manual links, and after a run the Junction is back. Needs ZBX_TOKEN (Super admin) and a Junction on the stand (a reporter
 Port with two or more Devices behind it, no manual link on it). Users, a role, a group and tokens with the prefix lab056j and the new Device (its links first) are removed in a `finally`.
@@ -123,6 +123,15 @@ try:
     segment = sorted({i for p in parts for i in p['deviceids']})
     anchors = [p['portid'] for p in parts]
 
+    def silent_of(parts):
+        # the Devices of the segment that have no anchor Port: each gets a link of its own (D179)
+        reporters = {sql("select device_id from topo_nodes where id = %s" % p['portid'])[0][0] for p in parts}
+        return sorted({i for p in parts for i in p['deviceids']} - reporters, key=int)
+
+    silent = silent_of(parts)
+    n = len(parts) + len(silent)
+    check(len(silent) >= 2, 'the Junction of the stand has two or more Devices without an anchor Port', silent)
+
     print('=== refused: nothing is made ===')
     ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': [dict(parts[0], deviceids=parts[0]['deviceids'][:-1])] + parts[1:]})
     check(not ok and 'changed' in m and made() == 0, 'a Device less than shown: refused, nothing made', m)
@@ -154,31 +163,35 @@ try:
 
     print('=== convert (the API) ===')
     r = api.call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
-    check(len(r['deviceids']) == 1 and len(r['portids']) == len(parts) and len(r['linkids']) == len(parts), 'one Device, a Port and a link for each anchor Port', r)
+    check(len(r['deviceids']) == 1 and len(r['portids']) == n and len(r['linkids']) == n, 'one Device, a Port and a link for each anchor Port and each Device without one', r)
     new = mine()
     check(len(new) == 1 and str(new[0]['source']) in ('manual', '1'), 'a manual Device', new)
     dev = api.call('topologydevice.get', {'output': 'extend', 'deviceids': r['deviceids']})
     check(dev and str(dev[0].get('device_class')) in ('2', 'switch'), 'class switch', dev)
     ports = api.call('topologyport.get', {'output': 'extend', 'deviceids': r['deviceids']})
-    check(len(ports) == len(parts), 'one Port for each anchor Port', ports)
+    check(len(ports) == n, 'one Port for each link', ports)
     ids = ','.join(r['linkids'])
     rows = sql("select id, json_unquote(json_extract(attrs,'$.discovered_via')) from topo_edges where id in (%s) order by id" % ids)
-    check(len(rows) == len(parts) and all(x[1] == 'manual' for x in rows), 'the links are manual', rows)
+    check(len(rows) == n and all(x[1] == 'manual' for x in rows), 'the links are manual', rows)
+    anchor_links, silent_links = r['linkids'][:len(parts)], r['linkids'][len(parts):]
+    ends = [sql("select type, src_id, dst_id from topo_edges where id = %s" % link)[0] for link in silent_links]
+    check(ends == [['device_link', str(port), device] for port, device in zip(r['portids'][len(parts):], silent)], 'from a Port of the new Device to each Device without an anchor Port', ends)
     want = {}
-    for p, link in zip(parts, r['linkids']):
+    for p, link in zip(parts, anchor_links):
         reporter = sql("select device_id from topo_nodes where id = %s" % p['portid'])[0][0]
         want[link] = sorted(set(segment) - {reporter})
-    got = {link: sorted(x[0] for x in sql("select jt.d from topo_edges e, json_table(e.attrs, '$.shadow_ack[*]' columns (d bigint path '$.device_id')) jt where e.id = %s" % link)) for link in r['linkids']}
+    got = {link: sorted(x[0] for x in sql("select jt.d from topo_edges e, json_table(e.attrs, '$.shadow_ack[*]' columns (d bigint path '$.device_id')) jt where e.id = %s" % link)) for link in anchor_links}
     check(got == want, 'Keep manual on each link for every Device of the segment, at once', {'got': got, 'want': want})
     view = S.json('topology.devices.get', **{'include[]': j['device_id']})
     check(not any(str(x['port_id']) in set(anchors) for x in view.get('junctions', [])), 'the Junction is gone', view.get('junctions'))
     check(not unacknowledged(view, r['linkids']), 'no new link is contradicted by a Device of the Junction right after the action', unacknowledged(view, r['linkids']))
     after = int(sql("select count(*) from auditlog where resourcetype in (59,60,61)")[0][0])
     check(after - audit_before >= 3, 'audit records were written for the objects made (%d new records of the resources 59, 60, 61)' % (after - audit_before), after - audit_before)
-    last = sql("select resourcetype, resourceid, action from auditlog where resourcetype in (59,60,61) order by clock desc, auditid desc limit %d" % (2 + len(parts) * 2))
+    last = sql("select resourcetype, resourceid, action from auditlog where resourcetype in (59,60,61) order by clock desc, auditid desc limit %d" % (2 + n * 2))
     check({x[0] for x in last} >= {'59', '60', '61'}, 'one record of each kind: Device, Port, link', last)
     link_audit = sql("select action, details from auditlog where resourcetype = 61 and resourceid in (%s) order by clock, auditid" % ids)
     adds = [x for x in link_audit if x[0] == '0']
+    check({x[0] for x in sql("select resourceid from auditlog where resourcetype = 61 and action = 0 and resourceid in (%s)" % ids)} == set(map(str, r['linkids'])), 'an add record names each link')
     check(adds and all(('topologylink.type' in x[1] or 'dst_deviceid' in x[1]) and 'superseded_linkids' in x[1] or 'dst_deviceid' in x[1] for x in adds), 'the audit object of the links is the one of topologylink.create (type, dst_deviceid)', link_audit[:1])
     check(any(x[0] == '1' and 'acks' in x[1] for x in link_audit), 'and the acknowledgments are one record of update', link_audit[-1:])
     ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
@@ -190,19 +203,21 @@ try:
     check(not unacknowledged(view, r['linkids']), 'after the next run no new link is contradicted by a Device of the Junction', unacknowledged(view, r['linkids']))
     still = sql("select count(*) from topo_edges where id in (%s) and json_length(attrs,'$.shadow_ack') > 0" % ids)[0][0]
     check(int(still) == len(parts), 'the acknowledgments are still there', still)
+    drawn = api.call('topologylink.get', {'output': 'extend', 'deviceids': r['deviceids']})
+    check(set(silent) <= {str(l.get('dst_deviceid')) for l in drawn}, 'after the run the Devices without an anchor Port are still linked', drawn)
     view = S.json('topology.devices.get', **{'include[]': j['device_id']})
     check(not any(str(x['port_id']) in set(anchors) for x in view.get('junctions', [])), 'the Junction is still gone after the run', view.get('junctions'))
 
     print('=== undo: one topologydevice.delete (D162), then a run ===')
     ok, m = api.try_call('topologydevice.delete', r['deviceids'], token=users['admin'].token)
-    check(not ok and made() == 1 and len(sql("select id from topo_edges where id in (%s)" % ids)) == len(parts), 'without write evidence on the ends of the links: refused, nothing deleted', m)
+    check(not ok and made() == 1 and len(sql("select id from topo_edges where id in (%s)" % ids)) == n, 'without write evidence on the ends of the links: refused, nothing deleted', m)
     answer = S.post('topology.devices.delete', {'id': r['deviceids'][0], 'preview': 1})
-    check(answer.get('manual_links') == len(parts) and made() == 1, 'the confirmation of the page: the number of manual links, nothing deleted', answer)
+    check(answer.get('manual_links') == n and made() == 1, 'the confirmation of the page: the number of manual links, nothing deleted', answer)
     last_audit = int(sql("select count(*) from auditlog where resourcetype = 61 and action = 2")[0][0])
     device_audit = int(sql("select count(*) from auditlog where resourcetype = 59 and action = 2")[0][0])
     api.call('topologydevice.delete', r['deviceids'])
     check(made() == 0 and not sql("select id from topo_edges where id in (%s)" % ids), 'the Device and its manual links (with their acknowledgments) are gone', sql("select id from topo_edges where id in (%s)" % ids))
-    check(int(sql("select count(*) from auditlog where resourcetype = 61 and action = 2")[0][0]) - last_audit == len(parts)
+    check(int(sql("select count(*) from auditlog where resourcetype = 61 and action = 2")[0][0]) - last_audit == n
           and int(sql("select count(*) from auditlog where resourcetype = 59 and action = 2")[0][0]) - device_audit == 1, 'one delete record for each link and one for the Device')
     run_and_wait()
 
@@ -225,7 +240,7 @@ try:
     check(j is not None, 'the Junction is back after the Device is deleted and a run')
     parts = parts_of(j)
     answer = S.post('topology.junction.convert', {'name': NAME, 'parts': [{'port_id': p['portid'], 'device_ids': p['deviceids']} for p in parts]})
-    check(answer.get('success') is True and answer.get('device_id') and len(answer.get('links', [])) == len(parts), 'the controller converts', answer)
+    check(answer.get('success') is True and answer.get('device_id') and len(answer.get('links', [])) == len(parts) + len(silent_of(parts)), 'the controller converts', answer)
     answer = S.post('topology.junction.convert', {'name': NAME, 'parts': [{'port_id': parts[0]['portid'], 'device_ids': parts[0]['deviceids'][:-1]}] + [{'port_id': p['portid'], 'device_ids': p['deviceids']} for p in parts[1:]]})
     check('error' in answer and made() == 1, 'the controller shows the refusal', answer)
 finally:

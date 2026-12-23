@@ -7,9 +7,10 @@
  * `topologydevice.convertjunction`: in one call, in one transaction (the run lock and the transaction of CTopologyApiService::withRunLock), it makes
  *  1. a manual Device (class switch by default) with one Port for each anchor Port of the Junction,
  *  2. a manual link from each anchor Port to its Port of the new Device,
- *  3. "Keep manual" on each link for every Device of the segment, at once: the acknowledgments are written here, not by keepManual(), which refuses a neighbor that the link does not hide
+ *  2a. for each Device of the segment that has no anchor Port, one more Port of the new Device and a manual link from it to that Device (D179),
+ *  3. "Keep manual" on each link of an anchor Port for every Device of the segment, at once: the acknowledgments are written here, not by keepManual(), which refuses a neighbor that the link does not hide
  *     yet (it is hidden only after the next run); the run reads `shadow_ack` by Device id, so the neighbor is acknowledged before it is hidden.
- * All or nothing: any refusal throws and the transaction is rolled back. The rights are the role rule (the service) and write evidence on the Device of every anchor Port; one missing right refuses
+ * All or nothing: any refusal throws and the transaction is rolled back. The rights are the role rule (the service) and write evidence on the Device of every anchor Port and on every Device without one; one missing right refuses
  * the whole action (A-8, A-9). The caller sends the Junction as it was shown (the anchor Ports and the Devices behind each); when the data is not the same any more nothing is made. One audit record
  * for each object that is made (the Device, each Port, each link).
  */
@@ -33,7 +34,7 @@ class CTopologyJunctionWrites {
 	/**
 	 * @param array $params  {sysname, device_class?, parts: [{portid, deviceids: [...]}, ...]}  the Junction as the page showed it
 	 *
-	 * @return array  {deviceids: [new Device], portids: [its Ports, in the order of the parts], linkids: [in the order of the parts]}
+	 * @return array  {deviceids: [new Device], portids: [its Ports], linkids}: first in the order of the parts, then those of the Devices without an anchor Port in the order of their ids
 	 */
 	public static function convert(array $params, array $user): array {
 		if (!is_array($params) || array_is_list($params) && $params !== []) {
@@ -88,7 +89,7 @@ class CTopologyJunctionWrites {
 			$parts[(string) $part['portid']] = $device_ids;
 		}
 
-		// the Device of each anchor Port: write evidence on every one of them, or nothing (A-9); an object that is not seen or not there is the permission error, no name (A-4)
+		// the Device of each anchor Port and each Device without one: write evidence on every one of them, or nothing (A-9); an object that is not seen or not there is the permission error, no name (A-4)
 		$reporters = [];
 		$cursor = DBselect('SELECT id,device_id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND '.dbConditionInt('id', array_keys($parts)));
 
@@ -96,24 +97,30 @@ class CTopologyJunctionWrites {
 			$reporters[(string) $row['id']] = (string) $row['device_id'];
 		}
 
-		$visible = (new CTopologyVisibility($user))->devices(array_values(array_unique($reporters)));
+		$segment = array_values(array_unique(array_merge(...array_values($parts))));
+		$silent = array_values(array_diff($segment, $reporters));
+		sort($silent, SORT_NUMERIC);
+		$visible = (new CTopologyVisibility($user))->devices(array_values(array_unique(array_merge(array_values($reporters), $silent))));
 
 		foreach (array_keys($parts) as $port_id) {
-			$device = $reporters[$port_id] ?? '';
+			if (!isset($reporters[$port_id])) {
+				self::fail(_('No permissions to referred object or it does not exist!'), ZBX_API_ERROR_PERMISSIONS);
+			}
+		}
 
-			if ($device === '' || !isset($visible[$device]) || !$visible[$device]['editable']) {
+		foreach (array_merge(array_values($reporters), $silent) as $device) {
+			if (!isset($visible[$device]) || !$visible[$device]['editable']) {
 				self::fail(_('No permissions to referred object or it does not exist!'), ZBX_API_ERROR_PERMISSIONS);
 			}
 		}
 
 		self::assertSameJunction($parts);
 
-		$segment = array_values(array_unique(array_merge(...array_values($parts))));
 		$userid = (string) $user['userid'];
 
 		try {
 			$created = CTopologyPrototype::createDevice(['name' => trim($params['sysname']), 'device_class' => CTopologyDeviceWrites::CLASS_NAMES[(int) $class],
-				'ports' => array_map(static fn (int $n): array => ['name' => 'port '.$n], range(1, count($parts)))], $userid);
+				'ports' => array_map(static fn (int $n): array => ['name' => 'port '.$n], range(1, count($parts) + count($silent)))], $userid);
 			$device_id = (string) $created['id'];
 			$new_ports = array_column($created['ports'], 'id');
 			// the links through the same method as topologylink.create: its rights, its refusals and its audit object (type, dst_deviceid, superseded_linkids) (D161 item 1)
@@ -122,6 +129,10 @@ class CTopologyJunctionWrites {
 
 			foreach (array_keys($parts) as $anchor) {
 				$rows[] = ['src_portid' => $anchor, 'dst_portid' => (string) $new_ports[$n++]];
+			}
+
+			foreach ($silent as $id) {
+				$rows[] = ['src_portid' => (string) $new_ports[$n++], 'dst_deviceid' => $id];
 			}
 
 			$link_ids = CTopologyLinkWrites::create($rows, $user)['linkids'];
