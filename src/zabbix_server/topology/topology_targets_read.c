@@ -35,34 +35,6 @@ static void	topology_targets_cand_free(zbx_topo_target_cand_t *c)
 	zbx_free(c);
 }
 
-int	zbx_topology_fresh_parse(const char *text)
-{
-	int	value;
-
-	if (NULL == text || SUCCEED != zbx_is_time_suffix(text, &value, ZBX_LENGTH_UNLIMITED) || SEC_PER_MIN > value)
-		return ZBX_TOPO_FRESH_DEFAULT;
-
-	return value;
-}
-
-int	zbx_topology_fresh_seconds(void)
-{
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-	int		ret = ZBX_TOPO_FRESH_DEFAULT;
-
-	if (NULL == (result = zbx_db_select("select value_str from settings"
-			" where name='" ZBX_TOPO_SETTING_LINK_STALE_PERIOD "'")))
-		return ret;
-
-	if (NULL != (row = zbx_db_fetch(result)))
-		ret = zbx_topology_fresh_parse(row[0]);
-
-	zbx_db_free_result(result);
-
-	return ret;
-}
-
 static int	topology_targets_capable(const char *caps)
 {
 	const char	*p = caps;
@@ -289,7 +261,7 @@ static int	topology_targets_cand_compare(const void *d1, const void *d2)
  * The Devices with their addresses, in the order of their ids; without `with_hosts` only those without a host. FAIL
  * when the database cannot be read.
  */
-static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fresh, int now)
+static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int now)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -313,7 +285,7 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int fr
 		{
 			zbx_int64_t	last_seen = zbx_jv_get_int(attrs, "last_seen", 0);
 
-			c->stale = last_seen < (zbx_int64_t)now - fresh;
+			c->stale = last_seen < (zbx_int64_t)now - ZBX_TOPO_LINK_STALE_PERIOD;
 			dups = zbx_jv_get(attrs, "duplicate_candidates");
 			c->duplicate = NULL != dups && 0 < zbx_jv_len(dups);
 			/* the management address of the Device goes first */
@@ -383,15 +355,13 @@ void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zb
 	zbx_db_row_t		row;
 	zbx_vector_ptr_t	cands;
 	zbx_vector_str_t	used, found;
-	int			now = (int)time(NULL), fresh, *reasons;
-
-	fresh = zbx_topology_fresh_seconds();
+	int			now = (int)time(NULL), *reasons;
 
 	zbx_vector_ptr_create(&cands);
 	zbx_vector_str_create(&used);
 	zbx_vector_str_create(&found);
 
-	if (SUCCEED != topology_targets_load(&cands, 0, fresh, now))
+	if (SUCCEED != topology_targets_load(&cands, 0, now))
 		goto out;
 
 	topology_targets_no_host(&cands);
@@ -452,7 +422,7 @@ int	zbx_topology_targets_address_no_host(const char *ip)
 	zbx_vector_ptr_create(&cands);
 
 	/* a Device that still has a host counts too: a deleted host can stay on its Device until the next run */
-	if (SUCCEED == topology_targets_load(&cands, 1, 0, 0))
+	if (SUCCEED == topology_targets_load(&cands, 1, 0))
 	{
 		topology_targets_no_host(&cands);
 
@@ -489,7 +459,7 @@ int	zbx_topology_targets_decide(const zbx_iprange_t *allowed, int allowed_num, z
 	zbx_vector_ptr_create(&cands);
 	zbx_vector_str_create(&used);
 
-	if (SUCCEED != topology_targets_load(&cands, 1, zbx_topology_fresh_seconds(), (int)time(NULL)))
+	if (SUCCEED != topology_targets_load(&cands, 1, (int)time(NULL)))
 		goto out;
 
 	topology_targets_no_host(&cands);

@@ -680,23 +680,10 @@ static int	DBpatch_8010067(void)
 	return ret;
 }
 
+/* TODO: to be removed when the patches are put in order before the merge. It added the two topology settings */
+/* (removed by D195); it stays empty so that the database version does not change.                            */
 static int	DBpatch_8010068(void)
 {
-	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
-		return SUCCEED;
-
-	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str)"
-			" values ('topology_link_stale_period',%d,'7d')", ZBX_SETTING_TYPE_STR))
-	{
-		return FAIL;
-	}
-
-	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str,value_int)"
-			" values ('topology_max_port_neighbors',%d,'',32)", ZBX_SETTING_TYPE_INT))
-	{
-		return FAIL;
-	}
-
 	return SUCCEED;
 }
 

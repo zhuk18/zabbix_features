@@ -27,7 +27,6 @@ require_once __DIR__.'/bootstrap.php';
 try {
 	DBexecute('SET SESSION TRANSACTION READ ONLY');
 
-	CTopologyPrototype::reloadFreshness();
 	$links = [];
 	$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')');
 	while ($row = DBfetch($result, false)) {

@@ -43,8 +43,8 @@ typedef struct
 {
 	zbx_dbconn_t	*db;			/* the work connection; the caller owns begin/commit/rollback */
 	int		now;			/* the clock of the run (run->now in PHP), fixed at the start */
-	int		fresh_seconds;		/* PHP fresh_seconds (default 604800) */
-	int		port_neighbors_max;	/* PHP port_neighbors_max (default 32) */
+	int		fresh_seconds;		/* ZBX_TOPO_LINK_STALE_PERIOD */
+	int		port_neighbors_max;	/* ZBX_TOPO_PORT_NEIGHBORS_MAX */
 
 	zbx_topology_run_tick_f	tick;
 	void			*tick_data;

@@ -6,6 +6,7 @@
 **/
 
 #include "topology_run.h"
+#include "topology_targets.h"
 
 #include <string.h>
 
@@ -84,7 +85,7 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(o, "snapshot_rows", zbx_jv_int(0));
 	zbx_jv_set(o, "snapshot_bytes", zbx_jv_int(0));
 
-	zbx_jv_set(s, "fresh_seconds", zbx_jv_int(604800));	/* run_init sets the value of the run */
+	zbx_jv_set(s, "fresh_seconds", zbx_jv_int(ZBX_TOPO_LINK_STALE_PERIOD));
 	zbx_jv_set(s, "observations", topology_zero_obj(observations));
 
 	zbx_jv_set(s, "links_superseded", zbx_jv_int(0));
@@ -123,8 +124,8 @@ void	zbx_topology_run_init(zbx_topology_run_t *run, zbx_dbconn_t *db, int now, z
 
 	run->db = db;
 	run->now = now;
-	run->fresh_seconds = 604800;
-	run->port_neighbors_max = 32;
+	run->fresh_seconds = ZBX_TOPO_LINK_STALE_PERIOD;
+	run->port_neighbors_max = ZBX_TOPO_PORT_NEIGHBORS_MAX;
 	run->tick = tick;
 	run->tick_data = tick_data;
 	run->full_run = 1;

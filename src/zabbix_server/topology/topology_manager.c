@@ -1064,26 +1064,6 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 	return SUCCEED;
 }
 
-/* the settings are read once, at the start of every run, so a change takes effect with the next run */
-static void	topology_manager_read_settings(zbx_dbconn_t *db, zbx_topology_run_t *run)
-{
-	char	*value;
-	int	neighbors;
-
-	value = topology_manager_read_setting(db, "value_str", ZBX_TOPO_SETTING_LINK_STALE_PERIOD);
-	run->fresh_seconds = zbx_topology_fresh_parse(value);
-	zbx_free(value);
-	zbx_jv_set(run->summary, "fresh_seconds", zbx_jv_int(run->fresh_seconds));
-
-	value = topology_manager_read_setting(db, "value_int", ZBX_TOPO_SETTING_MAX_PORT_NEIGHBORS);
-
-	if (NULL == value || SUCCEED != zbx_is_uint31(value, &neighbors) || 1 > neighbors)
-		neighbors = ZBX_TOPO_PORT_NEIGHBORS_DEFAULT;
-
-	run->port_neighbors_max = neighbors;
-	zbx_free(value);
-}
-
 static int	topology_manager_commit(zbx_dbconn_t *db)
 {
 	int	ret;
@@ -1099,14 +1079,13 @@ static int	topology_manager_commit(zbx_dbconn_t *db)
 }
 
 /* Everything of the PHP normalize stage that is not the load of the reporters, and the start of a full run:
- * the settings, the pseudo port reindex, the decision records, the accepted manual links (the PHP run) */
+ * the pseudo port reindex, the decision records, the accepted manual links (the PHP run) */
 static int	topology_manager_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		zbx_topology_run_t *run, zbx_topology_model_t *model, int *last_heartbeat)
 {
 	ZBX_UNUSED(model);
 	if (1 != topology_manager_tick(coord_db, owner, last_heartbeat))
 		return FAIL;
-	topology_manager_read_settings(work_db, run);
 	if (SUCCEED != zbx_topology_begin(run))
 		return FAIL;
 	if (SUCCEED != zbx_topology_farport_reindex_pseudo_ports(run) || SUCCEED != topology_manager_commit(work_db))

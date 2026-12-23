@@ -132,11 +132,8 @@ python -m panel --listen 127.0.0.1 --port 8080             # in the foreground; 
   (`CTopologyPrototype::linkPorts()`, the UI code path; it refuses unless the database is `zabbix`).
 - `php/derived.php` is read only (a read-only session): it prints the state the UI derives at read time (`stale`, contradiction,
   badges) for the assertions of the same names. The runner calls it only in steps that have such an assertion.
-- A scenario with `settings.freshness_seconds` (>= 60) sets "Link is stale after" (Administration -> General -> Topology) for the run; the old value
-  is written to `run/freshness.json` first and put back in `finally`. A killed run is restored by the next `run`
-  or by `restore`. The report has `freshness_macro: {before, during, after}`.
-  A step can have the key `freshness_seconds` (>= 60, lab spec 8.5, 2.28): the setting is set when that step runs and stays for the later steps (same file, same restore;
-  `show --step n` applies it when the step is <= n). The report has `freshness_macro: {before, during, after, from_step}`.
+- **Does not work since task 244 (D195):** the threshold is a constant of 7 days and the setting "Link is stale after" is gone, so a
+  scenario or a step with `freshness_seconds` fails when it sets the setting (S4, S10, UX1, D1).
 - No topology code is changed by the tool.
 
 **The automatic runs (lab spec §8.2, D108; task 205).** `run`, `show` and `show --ingest-only` read `automatic_runs_stopped` of the run row, set it to 1 and put the read value back at their end, also after a failure, SIGINT or SIGTERM. A run that a user requested ends the stop, so the runner writes it again every 0.1 s while it waits for its own run. The read value is kept in `run/runs_stopped.json`; a killed command leaves the file, and `down`, `restore` or the next `run` / `show` puts the value back. When the server recorded a crashed run meanwhile (`crash_mark`), the stop stays. A step in whose window a run ran that the runner did not request fails.

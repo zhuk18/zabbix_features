@@ -403,8 +403,6 @@ class CMenuHelper {
 							->setAliases(['connector.edit']),
 						(new CMenuItem(_('APM')))
 							->setAction('apm.db.edit'),
-						(new CMenuItem(_('Topology')))
-							->setAction('topologyconfig.edit'),
 						(new CMenuItem(_('Other')))
 							->setAction('miscconfig.edit')
 					])))

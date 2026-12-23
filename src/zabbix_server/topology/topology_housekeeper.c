@@ -661,7 +661,7 @@ void	zbx_topology_housekeeping(int now, int period, int batch, const zbx_topolog
 		return;
 	}
 
-	fresh = zbx_topology_fresh_seconds();
+	fresh = ZBX_TOPO_LINK_STALE_PERIOD;
 	device_clock = now - (period > fresh ? period : fresh);
 	link_clock = port_clock = now - period;
 	snapshot_clock = now - fresh;

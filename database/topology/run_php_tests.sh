@@ -361,13 +361,6 @@ else
 	skip lab/junction_convert_check.py "ZBX_TOKEN is not set"
 fi
 
-# task 242 part 2 (D157 item 9): the C run takes the two settings of Administration -> General -> Topology and reads no macro (about 1 min; three runs of R1, the settings are put back)
-if [ -n "${ZBX_TOKEN:-}" ]; then
-	exec_test "lab/settings_check.py (the settings of Administration, General, Topology: the next run takes them, the macros change nothing)" /tmp/topo_t_settings.log "$labpy" "$here/lab/settings_check.py"
-else
-	skip lab/settings_check.py "ZBX_TOKEN is not set"
-fi
-
 # task 242 part 4 (D164): the C run writes the audit record "Topology run" of the runs that D164 names (about 2 min; runs of R1 with a deleted Device and a database trigger of the check, R1 is put back)
 if [ -n "${ZBX_TOKEN:-}" ]; then
 	exec_test "lab/run_audit_check.py (the audit record of a run: a user's run, a change, a failed reporter; none without a change or with the audit log off)" /tmp/topo_t_run_audit.log "$labpy" "$here/lab/run_audit_check.py"

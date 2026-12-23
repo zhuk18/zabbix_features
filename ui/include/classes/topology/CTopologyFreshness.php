@@ -15,24 +15,12 @@
 
 
 /**
- * The freshness threshold of a discovered link (topology-1-model.md "Freshness threshold") and the allowed age of a snapshot: the rules that turn the text of the setting "Link is stale after"
- * (Administration -> General -> Topology, UI spec 12.14) into numbers. No database access: each caller reads the raw text its own way. The API refuses a value outside the range on save.
+ * The freshness threshold of a discovered link (topology-1-model.md "Freshness threshold", D195: a constant) and the allowed age of a snapshot. No database access.
  */
 final class CTopologyFreshness {
 
-	public const FRESH_DEFAULT = 604800;     // 7 days
-	public const FRESH_MIN = 60;
-
-	/**
-	 * @param string|null $raw  the setting as stored (a time period, "7d"), or null when the row is not there
-	 *
-	 * @return int  seconds; the default for no row and for a text that is not a time period of at least a minute
-	 */
-	public static function freshSeconds(?string $raw): int {
-		$seconds = self::intervalSeconds($raw);
-
-		return $seconds !== null && $seconds >= self::FRESH_MIN ? $seconds : self::FRESH_DEFAULT;
-	}
+	/** A link is stale after 7 days. The server has its copy: ZBX_TOPO_LINK_STALE_PERIOD (src/zabbix_server/topology/topology_targets.h). */
+	public const FRESH_DEFAULT = 604800;
 
 	/**
 	 * The allowed age of a snapshot (topology-1-model.md §6.2, §8.8, 2.96; FR-B D-55): a snapshot whose clock is older than this is old. The number of intervals and the minimum are

@@ -57,15 +57,6 @@ final class CSettingsSchema {
 			'column' => 'value_int',
 			'default' => 1
 		],
-		'topology_link_stale_period' => [
-			'column' => 'value_str',
-			'default' => '7d',
-			'length' => 32
-		],
-		'topology_max_port_neighbors' => [
-			'column' => 'value_int',
-			'default' => 32
-		],
 		'blink_period' => [
 			'column' => 'value_str',
 			'default' => '2m',

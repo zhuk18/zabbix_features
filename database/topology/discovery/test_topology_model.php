@@ -703,7 +703,7 @@ $u = neighbor(CTopologyPrototype::getNeighbors((string) $Rd), $Ud);
 check($u['contradiction'] === 'contradicted', 'after Revoke it is contradicted again');
 
 // ============================================================================================================
-echo "\n=== step 8: the freshness threshold is the setting \"Link is stale after\" (topology-1-model.md \"Freshness threshold\") ===\n";
+echo "\n=== step 8: a link is stale after 7 days (topology-1-model.md \"Freshness threshold\") ===\n";
 reset_topology($pdo);
 $A = device($pdo, 'Switch A');
 $B = device($pdo, 'Switch B');
@@ -711,31 +711,11 @@ $Ap = port($pdo, $A, 1, 'Gi0/1');
 $Bp = port($pdo, $B, 1, 'Gi0/1');
 edge($pdo, 'physical_link', min($Ap, $Bp), max($Ap, $Bp), ['discovered_via' => 'lldp', 'last_seen' => time() - 100]);
 $stale = static function () use ($A, $B): bool {
-	CTopologyPrototype::reloadFreshness();
 	return neighbor(CTopologyPrototype::getNeighbors((string) $A), $B)['stale'];
 };
-$set = static function (?string $value) use ($pdo): void {
-	$pdo->exec("DELETE FROM settings WHERE name='topology_link_stale_period'");
-	if ($value !== null) {
-		$pdo->prepare("INSERT INTO settings (name, value_str) VALUES ('topology_link_stale_period', ?)")->execute([$value]);
-	}
-};
-$set(null);
-check($stale() === false, 'no row: the default (7 days); a link seen 100 s ago is fresh');
-$set('1m');
-check($stale() === true, 'setting 1m: the same link is stale');
-$set('1h');
-check($stale() === false, 'setting 1h: fresh again');
-$set('59');
-check($stale() === false, 'a value below the minimum (not one that the API accepts): the default');
-$set('{$TOPOLOGY.LINK.FRESH.SECONDS}');
-check($stale() === false, 'a macro is not read any more: the default');
-$pdo->exec('DELETE FROM globalmacro');
-$pdo->prepare('INSERT INTO globalmacro (macro, value) VALUES (?, ?)')->execute(['{$TOPOLOGY.LINK.FRESH.SECONDS}', '60']);
-$set(null);
-check($stale() === false, 'the global macro {$TOPOLOGY.LINK.FRESH.SECONDS} changes nothing');
-$pdo->exec('DELETE FROM globalmacro');
-CTopologyPrototype::reloadFreshness();
+check($stale() === false, 'a link seen 100 s ago is fresh');
+$pdo->exec('UPDATE topo_edges SET attrs=JSON_SET(attrs, \'$.last_seen\', '.(time() - 8 * 86400).')');
+check($stale() === true, 'a link seen 8 days ago is stale');
 
 // ============================================================================================================
 echo "\n=== step 9: /neighbors carries the link severity (topology-1-model.md \"Link severity (derived)\"), batched ===\n";

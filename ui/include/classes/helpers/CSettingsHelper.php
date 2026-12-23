@@ -63,8 +63,6 @@ class CSettingsHelper {
 	public const OK_UNACK_STYLE = 'ok_unack_style';
 	public const OK_ACK_COLOR = 'ok_ack_color';
 	public const OK_ACK_STYLE = 'ok_ack_style';
-	public const TOPOLOGY_LINK_STALE_PERIOD = 'topology_link_stale_period';
-	public const TOPOLOGY_MAX_PORT_NEIGHBORS = 'topology_max_port_neighbors';
 	public const OK_PERIOD = 'ok_period';
 	public const BLINK_PERIOD = 'blink_period';
 	public const SEVERITY_NAME_0 = 'severity_name_0';
@@ -154,9 +152,6 @@ class CSettingsHelper {
 					'ok_period', 'blink_period', 'severity_name_0', 'severity_color_0', 'severity_name_1',
 					'severity_color_1', 'severity_name_2', 'severity_color_2', 'severity_name_3', 'severity_color_3',
 					'severity_name_4', 'severity_color_4', 'severity_name_5', 'severity_color_5',
-
-					// Topology.
-					'topology_link_stale_period', 'topology_max_port_neighbors',
 
 					// Geographical maps.
 					'geomaps_tile_provider', 'geomaps_tile_url', 'geomaps_attribution', 'geomaps_max_zoom',

@@ -76,18 +76,10 @@ void	zbx_topology_crawl_rows_free(zbx_vector_ptr_t *rows);
 /* replaces the rows of `topo_crawl_target` of the rule by the decision, in one transaction (model §6.12) */
 void	zbx_topology_targets_record(zbx_uint64_t druleid, const zbx_iprange_t *allowed, int allowed_num);
 
-/* the settings of Administration -> General -> Topology (UI spec 12.14) and their defaults */
-#define ZBX_TOPO_SETTING_LINK_STALE_PERIOD	"topology_link_stale_period"
-#define ZBX_TOPO_SETTING_MAX_PORT_NEIGHBORS	"topology_max_port_neighbors"
-#define ZBX_TOPO_FRESH_DEFAULT			604800
-#define ZBX_TOPO_PORT_NEIGHBORS_DEFAULT		32
-
-/* the value of the setting "Link is stale after" (a time period of at least 1 minute) in seconds; the default for */
-/* NULL or any other text                                                                                        */
-int	zbx_topology_fresh_parse(const char *text);
-
-/* the freshness threshold of model 8.8 in seconds, read from the settings; uses the zbx_db_* connection */
-int	zbx_topology_fresh_seconds(void);
+/* The two constants of the topology (model 8.8 and 6.7.7, D195). The frontend has its copy of the first one: */
+/* CTopologyFreshness::FRESH_DEFAULT (ui/include/classes/topology/CTopologyFreshness.php).                  */
+#define ZBX_TOPO_LINK_STALE_PERIOD	604800	/* seconds: a link is stale after 7 days */
+#define ZBX_TOPO_PORT_NEIGHBORS_MAX	128	/* neighbors on a reporter port; above it the port is limited */
 
 /* the targets (addresses, allocated) of the current database state for the allowed subnets; uses the zbx_db_* connection */
 void	zbx_topology_targets_read(const zbx_iprange_t *allowed, int allowed_num, zbx_vector_str_t *out);
