@@ -71,15 +71,15 @@ def stale_hosts(existing, stand, scenario, adopt=()):
 
 
 def _check_interface_rule(api, templateid, name):
-    """The interface discovery rule of the template (`net.if.discovery`) has no topology prototype (FR-B D-49, model §3.2, lab 2.31 §7; task 214: the kind of a rule is its topology prototype): the view
-    finds the items of a port from the items of the host, so the interface rule is not a PORTS rule and a host that links it is no reporter because of it. The tool never makes a prototype on it. A template
-    with no such rule, or one with a topology prototype on it, is an error."""
-    rules = api.call('discoveryrule.get', {'hostids': [templateid], 'output': ['itemid', 'key_'],
+    """The interface discovery rule of the template (`net.if.discovery`) is not used for topology (FR-B D-49, model §3.2, lab 2.31 §7): the view
+    finds the items of a port from the items of the host, so the interface rule is not a PORTS rule and a host that links it is no reporter because of it. The tool never turns the checkbox on. A template
+    with no such rule, or one with the checkbox on it, is an error."""
+    rules = api.call('discoveryrule.get', {'hostids': [templateid], 'output': ['itemid', 'key_', 'topology'],
                                            'filter': {'key_': 'net.if.discovery'}})
     if not rules:
         raise LabError('template %r has no interface discovery rule (net.if.discovery)' % name)
-    if api.call('topologyprototype.get', {'output': ['itemid'], 'discoveryids': [rules[0]['itemid']]}):
-        raise LabError('the interface discovery rule of template %r has a topology prototype; the official interface templates have none (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
+    if str(rules[0].get('topology', '0')) == '1':
+        raise LabError('the interface discovery rule of template %r is used for topology; the official interface templates are not (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
 
 
 def monitor_params(w, proxies, groups):

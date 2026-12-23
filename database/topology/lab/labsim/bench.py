@@ -220,8 +220,8 @@ def provision(api, cfg, net, log=print):
     for i in range(0, len(rules), 500):
         batch = rules[i:i + 500]
         made = api.call('discoveryrule.create', [{k: v for k, v in x.items() if k != '_kind'} for x in batch])['itemids']
-        # a topology rule is a rule with a topology prototype: here one section each
-        api.call('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': x['_kind']}]} for itemid, x in zip(made, batch)])
+        for itemid in made:      # a topology rule
+            api.call('discoveryrule.update', {'itemid': itemid, 'topology': 1})
         log('rules: %d of %d' % (min(i + 500, len(rules)), len(rules)))
     return ids
 
@@ -363,8 +363,9 @@ def shares(api):
     reporters = {}
     chassis_of = {}
     snapshots = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'state'], 'selectRows': 'extend'})
-    sections = {p['itemid']: [int(x['section']) for x in p['sections']] for p in api.call('topologyprototype.get',
-                {'output': ['itemid'], 'selectSections': ['section'], 'discoveryids': [r['itemid'] for r in snapshots]})}
+    sections = {}      # the row types of each rule; the bench rules have one each
+    for x in api.call('topologyobservationrow.get', {'output': ['itemid', 'section'], 'itemids': [r['itemid'] for r in snapshots]}):
+        sections[x['itemid']] = sorted(set(sections.get(x['itemid'], []) + [int(x['section'])]))
     for row in snapshots:
         if row['state'] == '3':      # no snapshot
             continue

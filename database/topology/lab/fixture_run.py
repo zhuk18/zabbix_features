@@ -68,8 +68,6 @@ def load_rule(conn, itemid, hostid, section, load, now):
     # a row of a rule with several sections names its section; else it has that of the rule
     cur.execute('SELECT raw_key, topo_lld_rowid FROM topo_lld_row WHERE itemid = %s', (itemid,))
     have = dict(cur.fetchall())
-    cur.execute('SELECT topology_prototypeid FROM topology_prototype WHERE itemid = %s', (itemid,))
-    proto = cur.fetchone()
     new = [r for r in rows if r['raw_key'] not in have]
     ids = iter(reserve_ids(conn, len(new)) if new else [])
     for r in rows:
@@ -78,9 +76,9 @@ def load_rule(conn, itemid, hostid, section, load, now):
             cur.execute('UPDATE topo_lld_row SET section = %s, name = %s, row_json = %s, if_index = %s, status = 0, last_seen = %s WHERE topo_lld_rowid = %s',
                         (r.get('section', section), r.get('name', ''), row_json, r.get('if_index', 0), clock, have[r['raw_key']]))
         else:
-            cur.execute('INSERT INTO topo_lld_row (topo_lld_rowid, itemid, topology_prototypeid, raw_key, section, name, row_json, if_index, status, first_seen, last_seen) '
-                        'VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 0, %s, %s)',
-                        (next(ids), itemid, proto[0] if proto else None, r['raw_key'], r.get('section', section), r.get('name', ''), row_json, r.get('if_index', 0), clock, clock))
+            cur.execute('INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, section, name, row_json, if_index, status, first_seen, last_seen) '
+                        'VALUES (%s, %s, %s, %s, %s, %s, %s, 0, %s, %s)',
+                        (next(ids), itemid, r['raw_key'], r.get('section', section), r.get('name', ''), row_json, r.get('if_index', 0), clock, clock))
     listed = [r['raw_key'] for r in rows]
     if listed:
         cur.execute('DELETE FROM topo_lld_row WHERE itemid = %%s AND raw_key NOT IN (%s)' % ','.join(['%s'] * len(listed)), [itemid] + listed)
@@ -315,7 +313,7 @@ def main(argv):
             for name in spec.get('rules', []):
                 if name not in bench.RULES:
                     itemid = api.call('discoveryrule.create', {'hostid': ids[host], 'name': 'Fixture ' + name, 'key_': 'topology.fixture.' + name, 'type': 2})['itemids'][0]
-                    api.call('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': s} for s in rule_sections(fx, name)]}])
+                    api.call('discoveryrule.update', {'itemid': itemid, 'topology': 1})
         time.sleep(3)
         rules = api.call('discoveryrule.get', {'hostids': list(ids.values()), 'output': ['itemid', 'hostid', 'key_']})
         itemids, hostids = {}, {h: int(i) for h, i in ids.items()}

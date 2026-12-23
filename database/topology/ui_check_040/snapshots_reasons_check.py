@@ -116,7 +116,7 @@ try:
         params = {'hostid': host_id, 'name': 'Reason ' + name, 'key_': 'reason.' + name, 'type': 2}
         if lld_filter:
             params['filter'] = lld_filter
-        api('topologyprototype.create', [{'itemid': api('discoveryrule.create', params)['itemids'][0], 'sections': [{'section': topology_type}]}])
+        api('discoveryrule.update', {'itemid': api('discoveryrule.create', params)['itemids'][0], 'topology': 1})
     # task 176: the configuration cache must have the new rules before the values are sent; a run right after another one made the host of the same name again, and before the next sync
     # zabbix_sender answered "processed: 1" for the items of the deleted host, so the new rules got no value
     root = os.path.join(HERE, '..', '..', '..')
@@ -126,9 +126,9 @@ try:
         check(send('reason.' + name, value), 'the value of the rule %s is sent' % name)
     # the step of the rule that names the MIB (a trapper rule runs no step on the value that was sent: it is put in after it; the snapshot stays, the topology type does not change)
     nolldp = [r for r in api('discoveryrule.get', {'hostids': [host_id], 'filter': {'key_': 'reason.nolldp'}, 'output': ['itemid']})][0]['itemid']
-    api('discoveryrule.update', {'itemid': nolldp, 'preprocessing': [{'type': 31, 'params': 'lldp\nempty', 'error_handler': 0, 'error_handler_params': ''}]})
+    api('discoveryrule.update', {'itemid': nolldp, 'preprocessing': [{'type': 31, 'params': 'lldp', 'error_handler': 0, 'error_handler_params': ''}]})
     nocdp = [r for r in api('discoveryrule.get', {'hostids': [host_id], 'filter': {'key_': 'reason.nocdp'}, 'output': ['itemid']})][0]['itemid']
-    api('discoveryrule.update', {'itemid': nocdp, 'preprocessing': [{'type': 31, 'params': 'cdp\nempty', 'error_handler': 0, 'error_handler_params': ''}]})
+    api('discoveryrule.update', {'itemid': nocdp, 'preprocessing': [{'type': 31, 'params': 'cdp', 'error_handler': 0, 'error_handler_params': ''}]})
 
     r1 = {h['host']: h['hostid'] for h in api('host.get', {'filter': {'host': ['SW12-10-CORE-6000-48G', 'SW14-10-ACC-6000-48G']}, 'output': ['hostid', 'host']})}
     check(len(r1) == 2, 'R1 has SW12 and SW14', r1)

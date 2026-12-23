@@ -90,7 +90,7 @@ selected() {   # selected <test name>: 0 when the test is in the run
 	return 1
 }
 if [ $list_only = 1 ]; then
-	{ grep -oE '(discovery/(lld_js/|step_golden/)?|lab/php/|lab/prototype_api/|ui_check_040/|corpus/)[A-Za-z_0-9]*\.(php|py|js)' "$0"; grep -oE '"?(test_[a-z_]+\.(php|js))' "$0" | tr -d '"'; echo "lab/tests (unittest discover)"; echo "ui/tests/api_json/testDiscoveryRule*.php"; } | sed 's#^here/##' | sort -u | while read -r t; do printf '%-60s %s\n' "$t" "$(areas_of "$t")"; done
+	{ grep -oE '(discovery/(lld_js/|step_golden/)?|lab/php/|ui_check_040/|corpus/)[A-Za-z_0-9]*\.(php|py|js)' "$0"; grep -oE '"?(test_[a-z_]+\.(php|js))' "$0" | tr -d '"'; echo "lab/tests (unittest discover)"; echo "ui/tests/api_json/testDiscoveryRule*.php"; } | sed 's#^here/##' | sort -u | while read -r t; do printf '%-60s %s\n' "$t" "$(areas_of "$t")"; done
 	exit 0
 fi
 
@@ -457,15 +457,6 @@ fi
 # the C copies of the normalization tables of the spec (make check of tests/ ran this until task 241)
 exec_test "discovery/gen_port_name_forms.py --check" /tmp/topo_t_port_name_forms.log python3 "$here/discovery/gen_port_name_forms.py" --check
 
-# ---- 6d. the topology prototype on the running Zabbix: API, inheritance, export and import, the server's mapping, rights (task 210 part 6; in the harness by D117 item 6). Its template and hosts are its own
-# (prefix tp210-, its own uuids: the lab template "Topology by SNMP" is not touched) and are deleted at the end ----
-t=lab/prototype_api/test_topology_prototype_api.py
-if [ -n "${ZBX_TOKEN:-}" ] && [ -x "$repo/bin/zabbix_sender" ] && [ -x "$labpy" ]; then
-	exec_test "$t" /tmp/topo_t_prototype_api.log bash -c "cd '$here/lab' && '$labpy' -m unittest prototype_api.test_topology_prototype_api"
-else
-	skip "$t" "needs ZBX_TOKEN in the environment, bin/zabbix_sender and the lab python"
-fi
-
 # ---- 7. the real page: layout and escaping (headless Chrome, logged in; the login comes from the environment) ----
 if [ -n "$r1_dirty" ]; then
 	skip "page checks and lab/php checks of the real page" "R1 has manual data that no check made (INFRA above)"
@@ -515,8 +506,6 @@ else
 		# task 172, repaired and added in task 222 (needs ZBX_TOKEN too; own data, removed at the end; screenshots in /tmp)
 		page_test "page: Create host and Associate on the topology page (C-288 to C-293)" /tmp/topo_t_create_host.log python3 "$here/ui_check_040/create_host_check.py" /tmp
 		# task 197 level 2: the frontend export and import of a template with a stored rule of type 3 (needs ZBX_TOKEN too; own data, removed at the end)
-		page_test "page: topology prototypes (tab, one button, the modal form, add, edit, delete; template and host; task 221)" /tmp/topo_t_topology_prototype.log python3 "$here/ui_check_040/topology_prototype_check.py"
-		page_test "page: export and import of a template with a stored prototype of section 3 (Delete missing; task 197)" /tmp/topo_t_export_import.log python3 "$here/ui_check_040/export_import_check.py"
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"

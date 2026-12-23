@@ -29,7 +29,7 @@ def db(statement):
     return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True, check=True).stdout.strip()
 
 
-itemid = db("SELECT o.itemid FROM topo_observations o JOIN items i ON i.itemid = o.itemid JOIN topology_prototype tp ON tp.itemid = i.itemid JOIN topology_prototype_section ps ON ps.topology_prototypeid = tp.topology_prototypeid JOIN topo_lld_snapshot s ON s.itemid = i.itemid WHERE ps.section = 2 AND i.status = 0 LIMIT 1")
+itemid = db("SELECT o.itemid FROM topo_observations o JOIN items i ON i.itemid = o.itemid JOIN topo_lld_snapshot s ON s.itemid = i.itemid WHERE i.topology = 1 AND exists (select 1 from topo_lld_row r where r.itemid = i.itemid and r.section = 2) AND i.status = 0 LIMIT 1")
 chrome = None
 try:
     check(itemid != '', 'a NEIGHBORS rule with observations exists (R1)', itemid)

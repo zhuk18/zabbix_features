@@ -326,17 +326,16 @@ class HeaderLock(unittest.TestCase):
         self.assertNotEqual(self.state()['rows_hash'], '')
         self.assertEqual(self.state()['disabled'], 1)
 
-    def test_z_no_deadlock_with_a_change_of_the_prototype(self):
-        """task 221 part 5 (D118 item 8): a change of the mapping drops the header and the rows of the rule; it locks the header first too."""
+    def test_z_no_deadlock_with_the_checkbox_turned_off(self):
+        """task 221 part 5 (D118 item 8): turning "Use for topology" off drops the header and the rows of the rule; it locks the header first too."""
         self.disable(0)
-        prototype = api.call('topologyprototype.get', {'discoveryids': self.itemid, 'output': ['topology_prototypeid']})[0]['topology_prototypeid']
         a = db.connect(settings)
         a.autocommit = False
         errors = []
 
         def b_change():
             try:
-                api.call('topologyprototype.update', [{'topology_prototypeid': prototype, 'sections': [{'section': 2, 'fields': [{'name': '{#REM_PORT}', 'value': '{#REM_PORT}'}]}]}])
+                api.call('discoveryrule.update', {'itemid': self.itemid, 'topology': 0})
             except Exception as exc:
                 errors.append('B: %s' % exc)
 

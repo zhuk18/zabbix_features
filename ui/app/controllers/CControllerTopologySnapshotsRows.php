@@ -39,7 +39,7 @@ class CControllerTopologySnapshotsRows extends CController {
 	 */
 	public static function read(string $itemid): ?array {
 		// the row of the rule as the list gives it: the list of its host, one row picked (a host has a few topology rules)
-		$host = DBfetch(DBselect('SELECT hostid FROM items WHERE itemid='.zbx_dbstr($itemid).' AND EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=items.itemid AND tp.discover=0)'));
+		$host = DBfetch(DBselect('SELECT hostid FROM items WHERE itemid='.zbx_dbstr($itemid).' AND topology=1'));
 
 		if (!$host) {
 			return null;

@@ -98,8 +98,8 @@ try:
     subprocess.run([os.path.join(HERE, '..', '..', '..', 'sbin', 'zabbix_server'), '-c', os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'],
                    capture_output=True)
     time.sleep(5)
-    rules = api.call('discoveryrule.get', {'output': ['itemid', 'key_'], 'hostids': [hostid]})
-    typed = {p['itemid'] for p in api.call('topologyprototype.get', {'output': ['itemid'], 'discoveryids': [r['itemid'] for r in rules]})} if rules else set()
+    rules = api.call('discoveryrule.get', {'output': ['itemid', 'key_', 'topology'], 'hostids': [hostid]})
+    typed = {r['itemid'] for r in rules if r['topology'] == '1'}
     snmp_items = [i['itemid'] for i in api.call('item.get', {'output': ['itemid'], 'hostids': [hostid], 'filter': {'type': 20}})]
     end = time.time() + 240
     snaps = []

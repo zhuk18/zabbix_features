@@ -214,24 +214,22 @@ class ProvisionClean(unittest.TestCase):
 
 
 class InterfaceRule(unittest.TestCase):
-    """Lab 2.31 §7 (task 110): the interface discovery rule has no topology prototype; the lab never makes one and refuses a template that has one."""
+    """Lab 2.31 §7 (task 110): the interface discovery rule is not used for topology; the lab never turns it on and refuses a template that has it on."""
 
-    def test_provision_sets_no_topology_prototype(self):
+    def test_provision_changes_no_discovery_rule(self):
         lab = model.load_lab(os.path.join(model.HERE, 'lab.yaml'))
         api = FakeApi({})
         zbx.provision(api, model.load_scenario('S0', lab), log=lambda *a: None)
         for method, params in api.calls:
-            if not method.endswith('.get'):
-                self.assertFalse(method.startswith('topologyprototype.'), '%s makes a topology prototype' % method)
             self.assertFalse(method.startswith('discoveryrule.') and method.endswith(('create', 'update')), '%s: the lab changes no discovery rule' % method)
 
     def test_a_template_with_a_type_on_the_interface_rule_is_refused(self):
         class Api:
             def call(self, method, params):
-                return [{'itemid': '1', 'key_': 'net.if.discovery', 'topology_prototypeid': '1'}]
+                return [{'itemid': '1', 'key_': 'net.if.discovery', 'topology': '1'}]
         with self.assertRaises(LabError) as caught:
             zbx._check_interface_rule(Api(), '12', 'Network Generic Device by SNMP')
-        self.assertIn('has a topology prototype', str(caught.exception))
+        self.assertIn('is used for topology', str(caught.exception))
 
     def test_a_template_without_the_interface_rule_is_refused(self):
         class Api:

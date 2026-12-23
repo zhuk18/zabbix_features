@@ -3,7 +3,7 @@
 /**
  * CTopologyHopScope
  *
- * Depth-limited BFS over the topology_prototype node graph (topo_nodes/topo_edges) — the
+ * Depth-limited BFS over the node graph of the topology page (topo_nodes/topo_edges) — the
  * server-side core of both "host group" and "single host + N hops" view scoping.
  *
  * Modeled on Modules\NetworkTopology\Topology\HopScope from the community network_topology

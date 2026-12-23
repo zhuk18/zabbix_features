@@ -292,7 +292,7 @@ try:
 
     print('=== a contradicted manual link: acceptdiscovery, keep, revoke (task 235 part 3) ===')
     # a contradicted link needs an observation of outcome shadowed on a Port of the link, from a monitored topology rule with a snapshot
-    rule = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid join hosts h on h.hostid = i.hostid where i.status = 0 and h.status = 0 and exists (select 1 from topology_prototype tp where tp.itemid = i.itemid and tp.discover = 0) limit 1")
+    rule = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid join hosts h on h.hostid = i.hostid where i.status = 0 and h.status = 0 and i.topology = 1 limit 1")
     if not rule:
         check(False, 'a monitored topology rule with a snapshot exists (R1 must be up)')
     else:

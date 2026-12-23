@@ -86,12 +86,12 @@ try:
     rules = {}
     for name, key in keys.items():
         rules[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Snapshot check ' + name, 'key_': key, 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': rules[name], 'sections': [{'section': 2}]}])
+        api('discoveryrule.update', {'itemid': rules[name], 'topology': 1})
     # 2.107 (§12.7 part 3): `old` is shown for every topology type: a Ports rule and a Device rule (the other keys above are Neighbors rules)
     other_types = {'portsold': ('snap.check.portsold', 1, '[{"{#IFINDEX}":"1","{#IFNAME}":"eth0"}]'), 'deviceold': ('snap.check.deviceold', 5, '[{"{#LOC_CHASSIS}":"aa:bb:cc:00:00:09","{#LOC_CHASSIS_TYPE}":"macAddress"}]')}
     for name, (key, topology_type, value) in other_types.items():
         rules[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Snapshot check ' + name, 'key_': key, 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': rules[name], 'sections': [{'section': topology_type}]}])
+        api('discoveryrule.update', {'itemid': rules[name], 'topology': 1})
     now = int(time.time())
     chrome, ws, js = P.open_page(cookie, 'snap', 9840, action='topology.view&view=snapshots', ready="document.readyState === 'complete' && !!document.getElementById('topology-snapshot-list')")
 

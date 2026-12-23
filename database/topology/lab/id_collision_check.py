@@ -96,7 +96,7 @@ try:
     host_id = api('host.create', {'host': NAME, 'groups': [{'groupid': group_id}]})['hostids'][0]
     for key, name, section in (('idcoll.ports', 'Ports', 1), ('idcoll.neighbors', 'Neighbors', 2)):
         itemid = api('discoveryrule.create', {'hostid': host_id, 'name': name, 'key_': key, 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': section}]}])
+        api('discoveryrule.update', {'itemid': itemid, 'topology': 1})
     subprocess.run([os.path.join(ROOT, 'sbin', 'zabbix_server'), '-c', os.path.join(ROOT, 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'], capture_output=True)
     time.sleep(5)
 

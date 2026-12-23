@@ -21,7 +21,7 @@ grp = call('hostgroup.get', {'output': ['groupid'], 'limit': 1})[0]['groupid']
 hid = call('host.create', {'host': name, 'groups': [{'groupid': grp}]})['hostids'][0]
 rid = call('discoveryrule.create', {'hostid': hid, 'name': 'dev', 'key_': 'dev.rows', 'type': 2,
     'lifetime_type': 2, 'enabled_lifetime_type': 2})['itemids'][0]
-call('topologyprototype.create', [{'itemid': rid, 'sections': [{'section': 5}]}])      # a topology rule is a rule with a topology prototype
+call('discoveryrule.update', {'itemid': rid, 'topology': 1})      # a topology rule
 # task 213: the rows of a snapshot are observation rows (topo_lld_row), the header has the counters
 ROWS = "(select concat('[', coalesce(group_concat(r.row_json order by r.row_json separator ','), ''), ']') from topo_lld_row r where r.itemid=s.itemid and r.status=0)"
 def send(rows):

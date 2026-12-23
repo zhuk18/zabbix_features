@@ -74,7 +74,7 @@ try:
     rules = {}
     for case in server_table:
         rules[case['name']] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Row contract ' + case['name'], 'key_': 'rowcon.' + case['name'], 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': rules[case['name']], 'sections': [{'section': case['type']}]}])
+        api('discoveryrule.update', {'itemid': rules[case['name']], 'topology': 1})
     now = int(time.time())
     print('=== the server: %d cases, one trapper rule each ===' % len(server_table))
     check(send(['%s\trowcon.%s\t%d\t%s\n' % (HOST, c['name'], now, json.dumps(c['rows'], separators=(',', ':'))) for c in server_table]), 'the values are sent')
@@ -99,16 +99,16 @@ try:
 
     print('=== LLD spec 2.35 section 3.5: one Info line per source of the native step (task 224) ===')
     row = {'{#IFINDEX}': '1'}
-    values = {'steps': {'data': [dict(row, **{'{#SECTION}': 'port'})], 'topology': {'sources': [{'source': 'cdp', 'mib': 'not_found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 2},
+    values = {'steps': {'data': [dict(row, **{'{#TOPOLOGY.TYPE}': 'port'})], 'topology': {'sources': [{'source': 'cdp', 'mib': 'not_found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 2},
                                                                                               {'source': 'ports', 'mib': 'found', 'dropped': 0}]}},
               'plain': [row],
               # task 239 part 1: the five sources of the step since D137 (mndp), in the order of the step parameter; a source with no rows of its own (device) has its line too
-              'five': {'data': [dict(row, **{'{#SECTION}': 'port'})], 'topology': {'sources': [{'source': 'ports', 'mib': 'found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 1}, {'source': 'cdp', 'mib': 'not_found', 'dropped': 0},
+              'five': {'data': [dict(row, **{'{#TOPOLOGY.TYPE}': 'port'})], 'topology': {'sources': [{'source': 'ports', 'mib': 'found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 1}, {'source': 'cdp', 'mib': 'not_found', 'dropped': 0},
                                                                                               {'source': 'mndp', 'mib': 'not_found', 'dropped': 0}, {'source': 'device', 'mib': 'found', 'dropped': 0}]}}}
     extra = {}
     for name in values:
         extra[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Source lines ' + name, 'key_': 'rowcon.sources.' + name, 'type': 2})['itemids'][0]
-        api('topologyprototype.create', [{'itemid': extra[name], 'sections': [{'section': 1}]}])
+        api('discoveryrule.update', {'itemid': extra[name], 'topology': 1})
     now = int(time.time())
     check(send(['%s\trowcon.sources.%s\t%d\t%s\n' % (HOST, n, now, json.dumps(v, separators=(',', ':'))) for n, v in values.items()]), 'the two values are sent')
     end = time.time() + 240

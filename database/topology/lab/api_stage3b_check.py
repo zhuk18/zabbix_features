@@ -582,7 +582,7 @@ def section_others():
     obs_s = api.call('topologyobservation.get', {'output': ['observationid', 'hostid']})
     a_hosts, b_hosts = {hosts[n] for n in A}, {hosts[n] for n in B}
     check(obs_a and {o['hostid'] for o in obs_a} <= a_hosts and obs_b and {o['hostid'] for o in obs_b} <= b_hosts, 'A gets the observations of its reporters only, B of its own (%d and %d of %d)' % (len(obs_a), len(obs_b), len(obs_s)))
-    check(len(obs_s) == int(sql("select count(*) from topo_observations o join items i on i.itemid = o.itemid and i.status = 0 join topo_lld_snapshot s on s.itemid = o.itemid and exists (select 1 from topology_prototype tp where tp.itemid = i.itemid and tp.discover = 0) join hosts h on h.hostid = i.hostid and h.status = 0")[0][0]), 'Super admin: every observation of a usable snapshot (%d)' % len(obs_s))
+    check(len(obs_s) == int(sql("select count(*) from topo_observations o join items i on i.itemid = o.itemid and i.status = 0 join topo_lld_snapshot s on s.itemid = o.itemid and i.topology = 1 join hosts h on h.hostid = i.hostid and h.status = 0")[0][0]), 'Super admin: every observation of a usable snapshot (%d)' % len(obs_s))
     check(api.call('topologyobservation.get', {'countOutput': True}, token=ta) == str(len(obs_a)), 'countOutput counts only the visible observations')
     # a link of B's devices (both ends B's): an observation of A's reporter that names it is not given to A, and is given to a Super admin
     b_link = api.call('topologylink.get', {'deviceids': [s_b], 'active': True, 'limit': 1, 'output': ['linkid']}, token=tb)[0]['linkid']
@@ -616,7 +616,7 @@ def section_others():
         sqlx("delete from topo_decision where key_a in ('%s', '%s', 'chassis:mac:00:00:00:00:16:66')" % (ka, kb))
     # snapshots: Super admin only (the matrix of task 164 checks the refusal); the rows equal the rules of the tables
     snaps = api.call('topologysnapshot.get', {})
-    expected = int(sql("select count(*) from items i join hosts h on h.hostid = i.hostid where exists (select 1 from topology_prototype tp where tp.itemid = i.itemid) and i.flags in (1, 4) and h.status in (0, 1)")[0][0])
+    expected = int(sql("select count(*) from items i join hosts h on h.hostid = i.hostid where i.topology = 1 and i.flags in (1, 4) and h.status in (0, 1)")[0][0])
     check(len(snaps) == expected and all(set(x) == {'itemid', 'hostid', 'unit', 'sources', 'clock', 'rows_valid', 'state', 'allowed_age', 'ignored_clock', 'ignored_reason',
                                                     'rows_total', 'rows_received'} for x in snaps),
           'topologysnapshot.get gives every topology rule with the fields of API §4.5 (0.35: rows_total, rows_received, sources) (%d)' % len(snaps))

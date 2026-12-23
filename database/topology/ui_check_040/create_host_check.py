@@ -97,7 +97,7 @@ try:
     rep_p = api.call('host.create', {'host': PREFIX + '-rep-p', 'groups': [{'groupid': group_w}], 'monitored_by': 1, 'proxyid': proxy})['hostids'][0]
     item = {r: api.call('discoveryrule.create', {'name': PREFIX, 'key_': 'lab172.t', 'hostid': r, 'type': 2})['itemids'][0] for r in (rep_s, rep_p)}
     for r, i in item.items():      # a neighbor rule with a current snapshot, as the reporters of R1 have (the observations of a rule without one are not shown)
-        api.call('topologyprototype.create', [{'itemid': i, 'sections': [{'section': 2}]}])
+        api.call('discoveryrule.update', {'itemid': i, 'topology': 1})
         db("INSERT INTO topo_lld_snapshot (itemid, hostid, clock) VALUES (%s, %s, UNIX_TIMESTAMP())" % (i, r))
     has_host = api.call('host.create', {'host': PREFIX + '-has', 'groups': [{'groupid': group_w}], 'interfaces': [{'type': 2, 'main': 1, 'useip': 1, 'ip': '192.0.2.213', 'dns': '', 'port': '161', 'details': {'version': 2, 'bulk': 1, 'community': 'x'}}]})['hostids'][0]
     hid_host = api.call('host.create', {'host': PREFIX + '-hid', 'groups': [{'groupid': group_x}]})['hostids'][0]

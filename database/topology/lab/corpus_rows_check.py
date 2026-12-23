@@ -34,7 +34,7 @@ SECTIONS = {'device': 'device', 'ports': 'port', 'lldp': 'neighbor', 'cdp': 'nei
 
 
 def step_parameters(path=TEMPLATE):
-    """[(source, missing_mib, mac_limit)] of each source of the steps of the template, in the order of the template (the lists of a step, LLD spec 2.34 §4.2, taken apart)."""
+    """[(source, mac_limit)] of each source of the steps of the template, in the order of the template (the lists of a step, LLD spec 2.34 §4.2, taken apart)."""
     with open(path, encoding='utf-8') as f:
         rules = yaml.safe_load(f)['zabbix_export']['templates'][0]['discovery_rules']
     out = []
@@ -42,8 +42,7 @@ def step_parameters(path=TEMPLATE):
         for s in r.get('preprocessing', []):
             if s['type'] != 'SNMP_WALK_TO_TOPOLOGY':
                 continue
-            sources, actions = s['parameters'][0].split(','), s['parameters'][1].split(',')
-            out += [(source, actions[i if len(actions) > 1 else 0], s['parameters'][2]) for i, source in enumerate(sources)]
+            out += [(source, s['parameters'][1]) for source in s['parameters'][0].split(',')]
     return out
 
 
@@ -76,8 +75,8 @@ def walk_rows(path, parameters, roots, scratch):
         elif p.returncode == 0:
             rows = json.loads(p.stdout)['data']
             for row in rows:      # D121: every row names its section; the expected rows are the ones without it
-                if row.pop('{#SECTION}', None) != SECTIONS[params[0]]:
-                    raise RuntimeError('topo_step gave a row of %s without its section %s: %s' % (path, params[0], canonical(row)))
+                if row.pop('{#TOPOLOGY.TYPE}', None) != SECTIONS[params[0]]:
+                    raise RuntimeError('topo_step gave a row of %s without its type %s: %s' % (path, params[0], canonical(row)))
             out[params[0]] = {'rows': sorted(rows, key=canonical)}
         else:
             raise RuntimeError('topo_step failed on %s %s (status %d): %s' % (path, params[0], p.returncode, p.stderr.strip()[-300:]))

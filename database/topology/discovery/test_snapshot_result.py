@@ -115,7 +115,7 @@ groupid = groups[0]['groupid'] if groups else api('hostgroup.create', {'name': G
 hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['hostids'][0]
 itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot result', 'key_': KEY, 'type': 2,
                                       'filter': {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^keep', 'operator': 8}]}})['itemids'][0]
-api('topologyprototype.create', [{'itemid': itemid, 'sections': [{'section': 1}]}])      # a topology rule is a rule with a topology prototype
+api('discoveryrule.update', {'itemid': itemid, 'topology': 1})      # a topology rule
 saved_request = run_request()
 try:
     t = int(time.time()) - 1000
@@ -181,22 +181,6 @@ try:
     check(send([(t, obj([], 'found', 3)), (t + 1, obj([], 'found', 3))], lambda s: s['clock'] >= t), 'two equal values of one batch are processed')
     time.sleep(3)
     check(snapshot()['clock'] in (t, t + 1), 'equal values stay one duplicate or two writes; nothing else changes', snapshot())
-
-    print('=== a mapped LLD macro that the row does not have: the field is missing, the macro is not kept as text (task 242 part 6, LLD spec §2.2, D155) ===')
-    mapped = api('discoveryrule.create', {'hostid': hostid, 'name': 'Mapped macros', 'key_': KEY + '.mapped', 'type': 2})['itemids'][0]
-    api('topologyprototype.create', [{'itemid': mapped, 'sections': [{'section': 1, 'fields': [{'name': '{#IFNAME}', 'value': 'p-{#PORTNAME}'},
-                                                                                            {'name': '{#IFTYPE}', 'value': '{#KIND}'},
-                                                                                            {'name': '{#IFINDEX}', 'value': '{#IDX}'}]}]}])
-    rows = [dict(port(1, 'x'), **{'{#PORTNAME}': 'a', '{#KIND}': '6', '{#IDX}': '1'}), dict(port(2, 'x'), **{'{#PORTNAME}': 'b', '{#IDX}': '2'}),
-            dict(port(3, 'x'), **{'{#PORTNAME}': '', '{#KIND}': '6', '{#IDX}': '3'}), dict(port(4, 'x'), **{'{#PORTNAME}': 'd'}),      # no {#IDX}: the required field is missing
-            dict(port(5, 'x'), **{'{#PORTNAME}': 'e', '{#IDX}': ''})]
-    t += 10
-    check(send([(t, json.dumps(rows))], lambda s: s['clock'] == t, KEY + '.mapped', mapped), 'the rows are processed', snapshot(mapped))
-    stored = [json.loads(line) for line in sql('select row_json from topo_lld_row where itemid=%s order by if_index' % mapped).split('\n') if line]
-    got = [(row.get('if_index'), row.get('name'), row.get('if_type')) for row in stored]
-    check(got == [(1, 'p-a', '6'), (2, 'p-b', None), (3, None, '6')],
-          'a row without an optional macro has no such field (the default macro is not used); a row without the required one is skipped', got)
-    check(all('{#' not in json.dumps(row) for row in stored), 'no row keeps a macro as text', stored)
 
     rule = api('discoveryrule.get', {'itemids': [itemid], 'output': ['state', 'error']})[0]
     check(rule['state'] == '0', 'the rule stays supported', rule)

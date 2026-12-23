@@ -85,7 +85,7 @@ try:
     hostid = api.call('host.create', {'host': HOST, 'groups': [{'groupid': group}]})['hostids'][0]
     made['hosts'].append(hostid)
     ruleid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'Rows text', 'key_': 'rows.text', 'type': 2})['itemids'][0]
-    api.call('topologyprototype.create', [{'itemid': ruleid, 'sections': [{'section': 2}]}])      # a topology rule: a rule with a topology prototype
+    api.call('discoveryrule.update', {'itemid': ruleid, 'topology': 1})      # a topology rule
     subprocess.run([os.path.join(ROOT, 'sbin', 'zabbix_server'), '-c', os.path.join(ROOT, 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'], capture_output=True)
     time.sleep(5)
     weird = 'He said "hi" <b>&amp;</b> \\ path; Ünïcødé — 拓扑 \'x\''
