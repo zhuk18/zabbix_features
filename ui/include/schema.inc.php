@@ -1418,6 +1418,12 @@ return [
 				'type' => DB::FIELD_TYPE_INT,
 				'length' => 10,
 				'default' => '0'
+			],
+			'topology' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
 			]
 		]
 	],
@@ -11461,124 +11467,6 @@ return [
 			]
 		]
 	],
-	'topology_prototype' => [
-		'key' => 'topology_prototypeid',
-		'fields' => [
-			'topology_prototypeid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20
-			],
-			'itemid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'items',
-				'ref_field' => 'itemid'
-			],
-			'templateid' => [
-				'null' => true,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topology_prototype',
-				'ref_field' => 'topology_prototypeid'
-			],
-			'discover' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
-			],
-			'uuid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 32,
-				'default' => ''
-			],
-			'description' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_TEXT,
-				'length' => 65535,
-				'default' => ''
-			]
-		]
-	],
-	'topology_prototype_section' => [
-		'key' => 'topology_prototype_sectionid',
-		'fields' => [
-			'topology_prototype_sectionid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20
-			],
-			'topology_prototypeid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topology_prototype',
-				'ref_field' => 'topology_prototypeid'
-			],
-			'section' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
-			],
-			'source' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
-			],
-			'source_macro' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 255,
-				'default' => ''
-			],
-			'name_template' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 255,
-				'default' => ''
-			],
-			'key_template' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 255,
-				'default' => ''
-			]
-		]
-	],
-	'topology_prototype_field' => [
-		'key' => 'topology_prototype_fieldid',
-		'fields' => [
-			'topology_prototype_fieldid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20
-			],
-			'topology_prototype_sectionid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topology_prototype_section',
-				'ref_field' => 'topology_prototype_sectionid'
-			],
-			'name' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 64,
-				'default' => ''
-			],
-			'value' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 2048,
-				'default' => ''
-			]
-		]
-	],
 	'topo_lld_row' => [
 		'key' => 'topo_lld_rowid',
 		'fields' => [
@@ -11593,13 +11481,6 @@ return [
 				'length' => 20,
 				'ref_table' => 'items',
 				'ref_field' => 'itemid'
-			],
-			'topology_prototypeid' => [
-				'null' => true,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topology_prototype',
-				'ref_field' => 'topology_prototypeid'
 			],
 			'raw_key' => [
 				'null' => false,

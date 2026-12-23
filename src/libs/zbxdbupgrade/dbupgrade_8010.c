@@ -344,118 +344,18 @@ static int	DBpatch_8010036(void)
 
 static int	DBpatch_8010037(void)
 {
-	const zbx_db_table_t	table =
-			{"topology_prototype", "topology_prototypeid", 0,
-				{
-					{"topology_prototypeid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"itemid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"templateid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
-					{"discover", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-					{"uuid", "", NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"description", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0},
-					{0}
-				},
-				NULL
-			};
+	const zbx_db_field_t	field = {"topology", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
 
-	return DBcreate_table(&table);
+	return DBadd_field("items", &field);
 }
 
 static int	DBpatch_8010038(void)
-{
-	return DBcreate_index("topology_prototype", "topology_prototype_1", "itemid", 1);
-}
-
-static int	DBpatch_8010039(void)
-{
-	return DBcreate_index("topology_prototype", "topology_prototype_2", "templateid", 0);
-}
-
-static int	DBpatch_8010040(void)
-{
-	const zbx_db_field_t	field = {"itemid", NULL, "items", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topology_prototype", 1, &field);
-}
-
-static int	DBpatch_8010041(void)
-{
-	const zbx_db_field_t	field = {"templateid", NULL, "topology_prototype", "topology_prototypeid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topology_prototype", 2, &field);
-}
-
-static int	DBpatch_8010042(void)
-{
-	const zbx_db_table_t	table =
-			{"topology_prototype_section", "topology_prototype_sectionid", 0,
-				{
-					{"topology_prototype_sectionid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"topology_prototypeid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"section", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-					{"source", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-					{"source_macro", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"name_template", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"key_template", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{0}
-				},
-				NULL
-			};
-
-	return DBcreate_table(&table);
-}
-
-static int	DBpatch_8010043(void)
-{
-	return DBcreate_index("topology_prototype_section",
-			"topology_prototype_section_1", "topology_prototypeid,section", 1);
-}
-
-static int	DBpatch_8010044(void)
-{
-	const zbx_db_field_t	field = {"topology_prototypeid", NULL, "topology_prototype", "topology_prototypeid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topology_prototype_section", 1, &field);
-}
-
-static int	DBpatch_8010045(void)
-{
-	const zbx_db_table_t	table =
-			{"topology_prototype_field", "topology_prototype_fieldid", 0,
-				{
-					{"topology_prototype_fieldid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"topology_prototype_sectionid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"name", "", NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"value", "", NULL, NULL, 2048, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{0}
-				},
-				NULL
-			};
-
-	return DBcreate_table(&table);
-}
-
-static int	DBpatch_8010046(void)
-{
-	return DBcreate_index("topology_prototype_field",
-			"topology_prototype_field_1", "topology_prototype_sectionid,name", 1);
-}
-
-static int	DBpatch_8010047(void)
-{
-	const zbx_db_field_t	field = {"topology_prototype_sectionid", NULL, "topology_prototype_section", "topology_prototype_sectionid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topology_prototype_field", 1, &field);
-}
-
-static int	DBpatch_8010048(void)
 {
 	const zbx_db_table_t	table =
 			{"topo_lld_row", "topo_lld_rowid", 0,
 				{
 					{"topo_lld_rowid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
 					{"itemid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"topology_prototypeid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"raw_key", "", NULL, NULL, 400, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 					{"section", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{"name", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
@@ -474,31 +374,19 @@ static int	DBpatch_8010048(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010049(void)
+static int	DBpatch_8010039(void)
 {
 	return DBcreate_index("topo_lld_row", "topo_lld_row_1", "itemid,section,raw_key", 1);
 }
 
-static int	DBpatch_8010050(void)
-{
-	return DBcreate_index("topo_lld_row", "topo_lld_row_2", "topology_prototypeid", 0);
-}
-
-static int	DBpatch_8010051(void)
+static int	DBpatch_8010040(void)
 {
 	const zbx_db_field_t	field = {"itemid", NULL, "items", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_lld_row", 1, &field);
 }
 
-static int	DBpatch_8010052(void)
-{
-	const zbx_db_field_t	field = {"topology_prototypeid", NULL, "topology_prototype", "topology_prototypeid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topo_lld_row", 2, &field);
-}
-
-static int	DBpatch_8010053(void)
+static int	DBpatch_8010041(void)
 {
 	const zbx_db_table_t	table =
 			{"topo_observations", "id", 0,
@@ -527,84 +415,84 @@ static int	DBpatch_8010053(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010054(void)
+static int	DBpatch_8010042(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_1", "row_id", 1);
 }
 
-static int	DBpatch_8010055(void)
+static int	DBpatch_8010043(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_2", "outcome", 0);
 }
 
-static int	DBpatch_8010056(void)
+static int	DBpatch_8010044(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_3", "local_port_id", 0);
 }
 
-static int	DBpatch_8010057(void)
+static int	DBpatch_8010045(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_4", "edge_id", 0);
 }
 
-static int	DBpatch_8010058(void)
+static int	DBpatch_8010046(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_5", "device_id", 0);
 }
 
-static int	DBpatch_8010059(void)
+static int	DBpatch_8010047(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_6", "claim_row_id", 0);
 }
 
-static int	DBpatch_8010060(void)
+static int	DBpatch_8010048(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_7", "itemid,local_port_ref,remote_key", 0);
 }
 
-static int	DBpatch_8010061(void)
+static int	DBpatch_8010049(void)
 {
 	const zbx_db_field_t	field = {"itemid", NULL, "items", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_observations", 1, &field);
 }
 
-static int	DBpatch_8010062(void)
+static int	DBpatch_8010050(void)
 {
 	const zbx_db_field_t	field = {"local_port_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_observations", 2, &field);
 }
 
-static int	DBpatch_8010063(void)
+static int	DBpatch_8010051(void)
 {
 	const zbx_db_field_t	field = {"edge_id", NULL, "topo_edges", "id", 0, 0, 0, ZBX_FK_SET_NULL};
 
 	return DBadd_foreign_key("topo_observations", 3, &field);
 }
 
-static int	DBpatch_8010064(void)
+static int	DBpatch_8010052(void)
 {
 	const zbx_db_field_t	field = {"device_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_SET_NULL};
 
 	return DBadd_foreign_key("topo_observations", 4, &field);
 }
 
-static int	DBpatch_8010065(void)
+static int	DBpatch_8010053(void)
 {
 	const zbx_db_field_t	field = {"row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_observations", 5, &field);
 }
 
-static int	DBpatch_8010066(void)
+static int	DBpatch_8010054(void)
 {
 	const zbx_db_field_t	field = {"claim_row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_SET_NULL};
 
 	return DBadd_foreign_key("topo_observations", 6, &field);
 }
 
-static int	DBpatch_8010067(void)
+static int	DBpatch_8010055(void)
 {
 	const zbx_db_table_t	table =
 			{"topo_run", "id", 0,
@@ -635,7 +523,7 @@ static int	DBpatch_8010067(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010068(void)
+static int	DBpatch_8010056(void)
 {
 	const zbx_db_table_t	table =
 			{"topo_run_input", "itemid", 0,
@@ -650,14 +538,14 @@ static int	DBpatch_8010068(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010069(void)
+static int	DBpatch_8010057(void)
 {
 	const zbx_db_field_t	field = {"itemid", NULL, "items", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_run_input", 1, &field);
 }
 
-static int	DBpatch_8010070(void)
+static int	DBpatch_8010058(void)
 {
 	const zbx_db_table_t	table =
 			{"topo_run_mark", "id", 0,
@@ -673,7 +561,7 @@ static int	DBpatch_8010070(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010071(void)
+static int	DBpatch_8010059(void)
 {
 	const zbx_db_table_t	table =
 			{"topo_crawl_target", "druleid,deviceid", 0,
@@ -691,38 +579,38 @@ static int	DBpatch_8010071(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010072(void)
+static int	DBpatch_8010060(void)
 {
 	return DBcreate_index("topo_crawl_target", "topo_crawl_target_1", "deviceid", 0);
 }
 
-static int	DBpatch_8010073(void)
+static int	DBpatch_8010061(void)
 {
 	return DBcreate_index("topo_crawl_target", "topo_crawl_target_2", "druleid,reason", 0);
 }
 
-static int	DBpatch_8010074(void)
+static int	DBpatch_8010062(void)
 {
 	const zbx_db_field_t	field = {"druleid", NULL, "drules", "druleid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_crawl_target", 1, &field);
 }
 
-static int	DBpatch_8010075(void)
+static int	DBpatch_8010063(void)
 {
 	const zbx_db_field_t	field = {"deviceid", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_crawl_target", 2, &field);
 }
 
-static int	DBpatch_8010076(void)
+static int	DBpatch_8010064(void)
 {
 	const zbx_db_field_t	field = {"target_type", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
 
 	return DBadd_field("drules", &field);
 }
 
-static int	DBpatch_8010077(void)
+static int	DBpatch_8010065(void)
 {
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
@@ -736,7 +624,7 @@ static int	DBpatch_8010077(void)
 	return SUCCEED;
 }
 
-static int	DBpatch_8010078(void)
+static int	DBpatch_8010066(void)
 {
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
@@ -756,7 +644,7 @@ static int	DBpatch_8010078(void)
 	return SUCCEED;
 }
 
-static int	DBpatch_8010079(void)
+static int	DBpatch_8010067(void)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -792,7 +680,7 @@ static int	DBpatch_8010079(void)
 	return ret;
 }
 
-static int	DBpatch_8010080(void)
+static int	DBpatch_8010068(void)
 {
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
@@ -887,18 +775,6 @@ DBPATCH_ADD(8010065, 0, 1)
 DBPATCH_ADD(8010066, 0, 1)
 DBPATCH_ADD(8010067, 0, 1)
 DBPATCH_ADD(8010068, 0, 1)
-DBPATCH_ADD(8010069, 0, 1)
-DBPATCH_ADD(8010070, 0, 1)
-DBPATCH_ADD(8010071, 0, 1)
-DBPATCH_ADD(8010072, 0, 1)
-DBPATCH_ADD(8010073, 0, 1)
-DBPATCH_ADD(8010074, 0, 1)
-DBPATCH_ADD(8010075, 0, 1)
-DBPATCH_ADD(8010076, 0, 1)
-DBPATCH_ADD(8010077, 0, 1)
-DBPATCH_ADD(8010078, 0, 1)
-DBPATCH_ADD(8010079, 0, 1)
-DBPATCH_ADD(8010080, 0, 1)
 
 DBPATCH_END()
 
