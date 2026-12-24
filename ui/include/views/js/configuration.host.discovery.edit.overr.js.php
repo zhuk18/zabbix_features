@@ -154,6 +154,7 @@
 				graph_prototype:            <?= json_encode(_('Graph prototype')) ?>,
 				host_prototype:             <?= json_encode(_('Host prototype')) ?>,
 				discovery_prototype:        <?= json_encode(_('Discovery prototype')) ?>,
+				topology_prototype:         <?= json_encode(_('Topology prototype')) ?>,
 				equals:                     <?= json_encode(_('equals')) ?>,
 				does_not_equal:             <?= json_encode(_('does not equal')) ?>,
 				contains:                   <?= json_encode(_('contains')) ?>,
@@ -869,7 +870,10 @@
 
 		this.$container.on('dynamic_rows.beforerender', function(e, dynamic_rows) {
 			e.view_data.condition_object = that.operationobjectName(e.view_data.operationobject);
-			e.view_data.condition_operator = that.operatorName(e.view_data.operator);
+			// a topology prototype has no name condition
+			e.view_data.condition_operator = e.view_data.operationobject === '<?= OPERATION_OBJECT_TOPOLOGY_PROTOTYPE ?>'
+				? ''
+				: that.operatorName(e.view_data.operator);
 		});
 
 		this.operations_dynamic_rows = new DynamicRows(this.$container, {
@@ -914,6 +918,9 @@
 		}
 		else if (operationobject === '<?= OPERATION_OBJECT_LLD_RULE_PROTOTYPE ?>') {
 			operationobject_name = window.lldoverrides.msg.discovery_prototype;
+		}
+		else if (operationobject === '<?= OPERATION_OBJECT_TOPOLOGY_PROTOTYPE ?>') {
+			operationobject_name = window.lldoverrides.msg.topology_prototype;
 		}
 
 		return operationobject_name;
@@ -1080,11 +1087,17 @@
 			'<?= OPERATION_OBJECT_TRIGGER_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'opseverity', 'optag'],
 			'<?= OPERATION_OBJECT_GRAPH_PROTOTYPE ?>': ['opdiscover'],
 			'<?= OPERATION_OBJECT_HOST_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'optemplate', 'optag', 'opinventory'],
-			'<?= OPERATION_OBJECT_LLD_RULE_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'opperiod']
+			'<?= OPERATION_OBJECT_LLD_RULE_PROTOTYPE ?>': ['opstatus', 'opdiscover', 'opperiod'],
+			'<?= OPERATION_OBJECT_TOPOLOGY_PROTOTYPE ?>': ['opdiscover']
 		};
 
 		jQuery('#operationobject', this.$form)
 			.change(function() {
+				const topology = this.value === '<?= OPERATION_OBJECT_TOPOLOGY_PROTOTYPE ?>';
+
+				jQuery('#condition_row', that.$form).toggle(!topology);
+				jQuery('#topology_discover_hint', that.$form).toggle(topology);
+
 				window.lldoverrides.actions.forEach(function(action) {
 					if (available_actions[this.value].indexOf(action) !== -1) {
 						that.showActionRow(action + '_row');

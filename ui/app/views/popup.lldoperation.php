@@ -46,7 +46,8 @@ $operations_popup_form_list = (new CFormList())
 				OPERATION_OBJECT_TRIGGER_PROTOTYPE => _('Trigger prototype'),
 				OPERATION_OBJECT_GRAPH_PROTOTYPE => _('Graph prototype'),
 				OPERATION_OBJECT_HOST_PROTOTYPE => _('Host prototype'),
-				OPERATION_OBJECT_LLD_RULE_PROTOTYPE => _('Discovery prototype')
+				OPERATION_OBJECT_LLD_RULE_PROTOTYPE => _('Discovery prototype'),
+				OPERATION_OBJECT_TOPOLOGY_PROTOTYPE => _('Topology prototype')
 			]))
 			->setId('operationobject')
 			->setReadonly($options['readonly'])
@@ -70,7 +71,7 @@ $operations_popup_form_list = (new CFormList())
 			->setMaxlength(DB::getFieldLength('lld_override_operation', 'value'))
 			->setReadonly($options['readonly'])
 			->setAttribute('placeholder', _('pattern'))
-	])
+	], 'condition_row')
 	->addRow(
 		(new CVisibilityBox('visible[opstatus]', 'opstatus_status', _('Original')))
 			->setLabel(_('Create enabled'))
@@ -88,11 +89,15 @@ $operations_popup_form_list = (new CFormList())
 			->setLabel(_('Discover'))
 			->setChecked(array_key_exists('opdiscover', $options))
 			->setReadonly($options['readonly']),
-		(new CRadioButtonList('opdiscover[discover]', (int) $field_values['opdiscover']['discover']))
+		[(new CRadioButtonList('opdiscover[discover]', (int) $field_values['opdiscover']['discover']))
 			->addValue(_('Yes'), ZBX_PROTOTYPE_DISCOVER)
 			->addValue(_('No'), ZBX_PROTOTYPE_NO_DISCOVER)
 			->setModern(true)
 			->setReadonly($options['readonly']),
+			(new CSpan(makeHelpIcon(
+				_('Applies to neighbors only. The device and its ports are always discovered.')
+			)))->setId('topology_discover_hint')
+		],
 		'opdiscover_row'
 	);
 

@@ -456,7 +456,7 @@ abstract class CControllerLldRuleUpdateGeneral extends CController {
 					'operationobject' => ['integer', 'required',
 						'in' => [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE,
 							OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE,
-							OPERATION_OBJECT_LLD_RULE_PROTOTYPE
+							OPERATION_OBJECT_LLD_RULE_PROTOTYPE, OPERATION_OBJECT_TOPOLOGY_PROTOTYPE
 						]
 					],
 					'operator' => ['integer',
