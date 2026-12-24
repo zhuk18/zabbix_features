@@ -998,6 +998,9 @@ class CTopologyPrototype {
 				$alias.'.mib_state='.$state.')';
 			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.
 				' AND '.sprintf($source_state('s', self::MIB_STATE_NOT_FOUND), 'i.itemid').
+				// D211: only a rule that takes the neighbor rows, as in Info of the rule
+				' AND EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.links='.CTopologyRulePrototype::LINKS_ON.
+				' AND tp.discover='.CTopologyRulePrototype::DISCOVER.')'.
 				' AND NOT EXISTS (SELECT NULL FROM items i2 WHERE i2.hostid=i.hostid AND i2.status='.ITEM_STATUS_ACTIVE.
 				' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
 				' AND EXISTS (SELECT NULL FROM topology_prototype tp2 WHERE tp2.itemid=i2.itemid)'.
