@@ -475,7 +475,7 @@ static unsigned char	*topo_hex_bytes(const char *value, size_t *len)
 /* a text column from a Hex-STRING: trailing NUL bytes removed; the rest is text when it is valid UTF-8 without a control character other than tab, else
  * the hex form of ALL the bytes, the trailing NUL bytes included (normalization 0.9 section 3: SW12 sends its chassis MAC a8 52 d4 53 11 00 as
  * cdpCacheDeviceId, and the last 00 is a byte of the value, not a terminator) */
-static char	*topo_text_or_hex(const unsigned char *bytes, size_t len)
+char	*item_preproc_topology_text_or_hex(const unsigned char *bytes, size_t len)
 {
 	char	*out;
 	size_t	text_len = len;
@@ -505,7 +505,7 @@ static char	*topo_decode_text(const zbx_snmp_value_pair_t *pair)
 		size_t		len;
 		unsigned char	*bytes = topo_hex_bytes(pair->value, &len);
 
-		out = topo_text_or_hex(bytes, len);
+		out = item_preproc_topology_text_or_hex(bytes, len);
 		zbx_free(bytes);
 
 		return out;

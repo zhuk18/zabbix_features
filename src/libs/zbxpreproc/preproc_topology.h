@@ -19,5 +19,8 @@
 
 int	item_preproc_snmp_walk_to_topology(zbx_variant_t *value, const char *params, char **errmsg);
 
+/* a text column from a Hex-STRING (normalization section 3); not static for the normalization test */
+char	*item_preproc_topology_text_or_hex(const unsigned char *bytes, size_t len);
+
 
 #endif

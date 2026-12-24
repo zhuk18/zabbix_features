@@ -1040,23 +1040,6 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 			zbx_jv_inc(run->summary, "reporters_processed", 1);
 	}
 
-	for (int i = 0; i < model->reporters.values_num; i++)
-	{
-		const zbx_topology_model_reporter_t	*reporter =
-				(const zbx_topology_model_reporter_t *)model->reporters.values[i];
-
-		if (reporter->hostid != hostid)
-			continue;
-		for (int j = 0; j < reporter->snapshots.values_num; j++)
-		{
-			if (0 == ZBX_IS_RUNNING())
-				return 0;
-			tick = topology_manager_tick(coord_db, owner, last_heartbeat);
-			if (0 == tick || FAIL == tick)
-				return tick;
-			/* Pass A consumes snapshots from this model. Pass B remains a read-only stub. */
-		}
-	}
 	if (0 == ZBX_IS_RUNNING())
 		return 0;
 	(void)topology_manager_debug_crash("between_reporter_steps");

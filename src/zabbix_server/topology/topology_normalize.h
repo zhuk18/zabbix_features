@@ -26,7 +26,6 @@ char	*zbx_topology_normalize_management_address(const char *entries);
 void	zbx_topology_normalize_address_entries(const char *entries, zbx_vector_str_t *out);
 int	zbx_topology_normalize_address_flags(const char *address, int *family, int *hidden, int *link_local);
 char	*zbx_topology_normalize_row_json(const char *row, char **problem);
-char	*zbx_topology_normalize_text_or_hex(const unsigned char *value, size_t value_len);
 int	zbx_topology_normalize_port_mac(const char *mac, const char *const *port_macs, int port_macs_num, int *port_index);
 
 #endif

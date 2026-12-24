@@ -11,6 +11,7 @@
 #include "zbxalgo.h"
 #include "../../zbxmockassert.h"
 #include "../../../src/zabbix_server/topology/topology_normalize.h"
+#include "../../../src/libs/zbxpreproc/preproc_topology.h"
 #include "../../../src/zabbix_server/topology/topology_jv.h"
 #include "../../../src/zabbix_server/topology/topology_run.h"
 
@@ -250,7 +251,7 @@ static void check_hex_case(const zbx_jsonobj_t *input, const zbx_jsonobj_t *expe
 		bytes[count++] = (unsigned char)byte;
 		p = end;
 	}
-	actual = zbx_topology_normalize_text_or_hex(bytes, count);
+	actual = item_preproc_topology_text_or_hex(bytes, count);
 	zbx_mock_assert_str_eq("text_or_hex", expected->data.string, actual);
 	zbx_free(actual);
 	zbx_free(copy);
