@@ -26,7 +26,7 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 	public const OUTPUT_FIELDS = ['itemid', 'type', 'snmp_oid', 'hostid', 'name', 'key_', 'delay', 'status',
 		'trapper_hosts', 'templateid', 'params', 'ipmi_sensor', 'authtype', 'username', 'password', 'publickey',
 		'privatekey', 'flags', 'interfaceid', 'description', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-		'enabled_lifetime', 'topology', 'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'posts', 'status_codes',
+		'enabled_lifetime', 'jmx_endpoint', 'master_itemid', 'timeout', 'url', 'query_fields', 'posts', 'status_codes',
 		'follow_redirects', 'post_type', 'http_proxy', 'headers', 'retrieve_mode', 'request_method', 'output_format',
 		'ssl_cert_file', 'ssl_key_file', 'ssl_key_password', 'verify_peer', 'verify_host', 'allow_traps', 'parameters',
 		'discover', 'uuid', 'time_shift', 'lookback_limit', 'granularity', 'query'
@@ -402,7 +402,6 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 											]],
 											['else' => true, 'type' => API_STRING_UTF8, 'in' => DB::getDefault('items', 'enabled_lifetime')]
 			]],
-			'topology' =>				['type' => API_INT32, 'in' => '0,1'],
 			'description' =>			['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('items', 'description')],
 			'status' =>					['type' => API_INT32, 'in' => implode(',', [ITEM_STATUS_ACTIVE, ITEM_STATUS_DISABLED])],
 			'discover' =>				['type' => API_INT32, 'in' => implode(',', [ITEM_DISCOVER, ITEM_NO_DISCOVER])],
@@ -550,7 +549,7 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 
 		$db_items = DB::select('items', [
 			'output' => array_merge(['uuid', 'itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime',
-				'enabled_lifetime_type', 'enabled_lifetime', 'topology', 'description', 'status', 'discover'],
+				'enabled_lifetime_type', 'enabled_lifetime', 'description', 'status', 'discover'],
 				array_diff(CItemType::FIELD_NAMES, ['parameters'])
 			),
 			'itemids' => array_column($items, 'itemid'),
@@ -631,7 +630,6 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 											]],
 											['else' => true, 'type' => API_STRING_UTF8, 'in' => DB::getDefault('items', 'enabled_lifetime')]
 			]],
-			'topology' =>				['type' => API_INT32, 'in' => '0,1'],
 			'description' =>			['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('items', 'description')],
 			'status' =>					['type' => API_INT32, 'in' => implode(',', [ITEM_STATUS_ACTIVE, ITEM_STATUS_DISABLED])],
 			'discover' =>				['type' => API_INT32, 'in' => implode(',', [ITEM_DISCOVER, ITEM_NO_DISCOVER])],
@@ -669,7 +667,6 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 											]],
 											['else' => true, 'type' => API_STRING_UTF8, 'in' => DB::getDefault('items', 'enabled_lifetime')]
 			]],
-			'topology' =>				['type' => API_UNEXPECTED, 'error_type' => API_ERR_INHERITED],
 			'description' =>			['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('items', 'description')],
 			'status' =>					['type' => API_INT32, 'in' => implode(',', [ITEM_STATUS_ACTIVE, ITEM_STATUS_DISABLED])],
 			'discover' =>				['type' => API_INT32, 'in' => implode(',', [ITEM_DISCOVER, ITEM_NO_DISCOVER])],
@@ -769,7 +766,7 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 	public static function linkTemplateObjects(array $ruleids, array $hostids): void {
 		$fields = array_merge(
 			['itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-				'enabled_lifetime', 'topology', 'description', 'status', 'discover'
+				'enabled_lifetime', 'description', 'status', 'discover'
 			],
 			array_diff(CItemType::FIELD_NAMES, ['interfaceid', 'parameters']),
 			['hostid', 'templateid', 'flags']
@@ -1002,7 +999,7 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 		$options = [
 			'output' => array_merge(
 				['uuid', 'itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-					'enabled_lifetime', 'topology', 'description', 'status', 'discover'
+					'enabled_lifetime', 'description', 'status', 'discover'
 				],
 				array_diff(CItemType::FIELD_NAMES, ['parameters'])
 			),
@@ -1136,7 +1133,7 @@ class CDiscoveryRulePrototype extends CDiscoveryRuleGeneral {
 		$upd_db_items = DB::select('items', [
 			'output' => array_merge(
 				['itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-					'enabled_lifetime', 'topology', 'description', 'status', 'discover'
+					'enabled_lifetime', 'description', 'status', 'discover'
 				],
 				array_diff(CItemType::FIELD_NAMES, ['parameters'])
 			),

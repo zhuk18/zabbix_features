@@ -101,9 +101,10 @@ class CControllerLldRuleList extends CController {
 
 		// The yellow lines of topology rules (D194), for the enabled rules of monitored hosts on this page.
 		$topology_itemids = [];
+		$topology_rules = array_flip(CTopologyRunRow::getTopologyRuleIds(array_column($discoveries, 'itemid')));
 
 		foreach ($discoveries as $discovery) {
-			if ($this->context === 'host' && $discovery['topology'] == 1 && $discovery['status'] == ITEM_STATUS_ACTIVE
+			if ($this->context === 'host' && array_key_exists($discovery['itemid'], $topology_rules) && $discovery['status'] == ITEM_STATUS_ACTIVE
 					&& $discovery['hosts'][0]['status'] == HOST_STATUS_MONITORED) {
 				$topology_itemids[] = $discovery['itemid'];
 			}
@@ -133,7 +134,7 @@ class CControllerLldRuleList extends CController {
 	protected function getDiscoveries(array $filter): array {
 		$options = [
 			'output' => ['itemid', 'type', 'name', 'key_', 'delay', 'status', 'templateid', 'flags', 'master_itemid',
-				'state', 'error', 'topology'
+				'state', 'error'
 			],
 			'selectHosts' => ['hostid', 'name', 'status'],
 			'selectItems' => API_OUTPUT_COUNT,

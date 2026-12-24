@@ -8,7 +8,7 @@ What is compared (everything that a run writes, without the ids and the times):
   - links (physical and device level): the type, the two ends by the signature of their Ports (or Device; a physical link without its direction, D114), the attributes without the times, superseded or not;
   - observations: by claim (the rule `itemid`, the reporter port `local_port_ref`, `remote_key`): the outcome, the precision, the far port reason, the remote attributes, the Device and the link by signature;
   - the counts of each table and the observations by outcome.
-Usage:  topo_equal.py fingerprint OUT.json     (the `zabbix` database of the lab through the socket of settings)
+Usage:  topo_equal.py fingerprint OUT.json [--database NAME]     (default: the `zabbix` database of the lab through the socket of settings; NAME: a copy of it, task 249)
         topo_equal.py compare A.json B.json [--apart-from-cause]    (exit 1 when they differ; prints the differences)
   --apart-from-cause: the links are compared without the cause of their last replacement (CAUSE: model §4.2 2.159, task 176 part 1), which code before task 176 does not write
 """
@@ -141,14 +141,22 @@ def compare(a, b, apart_from_cause=False):
     return out
 
 
-def _conn():
+def _conn(database=None):
     from labsim import db, model
-    return db.connect(model.load_lab(None).settings)
+    settings = model.load_lab(None).settings
+    if database is None:
+        return db.connect(settings)
+    # a copy of the lab database (task 249): read only, so the guard of `zabbix` does not apply
+    import mysql.connector
+    conn = mysql.connector.connect(user=settings.get('db_user', 'zabbix'), password=settings.get('db_password', ''), database=database,
+                                   unix_socket=settings.get('db_socket', '/var/run/mysqld/mysqld.sock'))
+    conn.cursor().execute('SET SESSION TRANSACTION READ ONLY')
+    return conn
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 3 and sys.argv[1] == 'fingerprint':
-        json.dump(fingerprint(_conn()), open(sys.argv[2], 'w'))
+    if len(sys.argv) in (3, 5) and sys.argv[1] == 'fingerprint' and sys.argv[3:4] in ([], ['--database']):
+        json.dump(fingerprint(_conn(sys.argv[4] if len(sys.argv) == 5 else None)), open(sys.argv[2], 'w'))
         print('fingerprint written:', sys.argv[2])
     elif len(sys.argv) in (4, 5) and sys.argv[1] == 'compare' and sys.argv[4:] in ([], ['--apart-from-cause']):
         d = compare(json.load(open(sys.argv[2])), json.load(open(sys.argv[3])), sys.argv[4:] == ['--apart-from-cause'])

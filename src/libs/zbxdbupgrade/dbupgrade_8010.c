@@ -14,6 +14,10 @@
 
 #include "dbupgrade.h"
 
+#include "zbx_host_constants.h"
+#include "zbxcrypto.h"
+#include "zbxstr.h"
+
 #include "zbxdb.h"
 #include "zbxdbschema.h"
 #include "zbxnum.h"
@@ -687,6 +691,125 @@ static int	DBpatch_8010068(void)
 	return SUCCEED;
 }
 
+static int	DBpatch_8010069(void)
+{
+	const zbx_db_table_t	table =
+			{"topology_prototype", "topology_prototypeid", 0,
+				{
+					{"topology_prototypeid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"itemid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"templateid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"type", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"discover", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"uuid", "", NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"description", "", NULL, NULL, 0, ZBX_TYPE_TEXT, ZBX_NOTNULL, 0},
+					{0}
+				},
+				NULL
+			};
+
+	return DBcreate_table(&table);
+}
+
+static int	DBpatch_8010070(void)
+{
+	return DBcreate_index("topology_prototype", "topology_prototype_1", "itemid,type", 1);
+}
+
+static int	DBpatch_8010071(void)
+{
+	return DBcreate_index("topology_prototype", "topology_prototype_2", "templateid", 0);
+}
+
+static int	DBpatch_8010072(void)
+{
+	const zbx_db_field_t	field = {"itemid", NULL, "items", "itemid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topology_prototype", 1, &field);
+}
+
+static int	DBpatch_8010073(void)
+{
+	const zbx_db_field_t	field = {"templateid", NULL, "topology_prototype", "topology_prototypeid", 0, 0, 0,
+			ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topology_prototype", 2, &field);
+}
+
+/* task 249 (trial): a rule with "Use for topology" gets a device prototype and a link prototype */
+static int	DBpatch_8010074(void)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_db_insert_t	db_insert;
+	int		ret;
+
+	zbx_db_insert_prepare(&db_insert, "topology_prototype", "topology_prototypeid", "itemid", "type", "uuid",
+			"description", (char *)NULL);
+
+	/* on a template only a rule of its own has a uuid; so has its prototype */
+	result = zbx_db_select("select i.itemid,h.status,h.host,i.key_,i.templateid from items i"
+			" join hosts h on h.hostid=i.hostid where i.topology=1 order by i.itemid");
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	itemid;
+
+		ZBX_STR2UINT64(itemid, row[0]);
+
+		for (int type = 0; type < 2; type++)
+		{
+			char	*uuid = NULL;
+
+			if (HOST_STATUS_TEMPLATE == atoi(row[1]) && SUCCEED == zbx_db_is_null(row[4]))
+			{
+				char	*seed = zbx_dsprintf(NULL, "%s/%s/topology_prototype/%d", row[2], row[3],
+						type);
+
+				uuid = zbx_gen_uuid4(seed);
+				zbx_free(seed);
+			}
+
+			zbx_db_insert_add_values(&db_insert, __UINT64_C(0), itemid, type,
+					ZBX_NULL2EMPTY_STR(uuid), "");
+			zbx_free(uuid);
+		}
+	}
+
+	zbx_db_free_result(result);
+
+	zbx_db_insert_autoincrement(&db_insert, "topology_prototypeid");
+	ret = zbx_db_insert_execute(&db_insert);
+	zbx_db_insert_clean(&db_insert);
+
+	if (SUCCEED != ret)
+		return FAIL;
+
+	/* the prototype of a linked rule points at the prototype of the template rule */
+	result = zbx_db_select("select c.topology_prototypeid,p.topology_prototypeid from topology_prototype c"
+			" join items i on i.itemid=c.itemid"
+			" join topology_prototype p on p.itemid=i.templateid and p.type=c.type");
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		if (ZBX_DB_OK > zbx_db_execute("update topology_prototype set templateid=%s where"
+				" topology_prototypeid=%s", row[1], row[0]))
+		{
+			ret = FAIL;
+			break;
+		}
+	}
+
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+static int	DBpatch_8010075(void)
+{
+	return DBdrop_field("items", "topology");
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -762,6 +885,13 @@ DBPATCH_ADD(8010065, 0, 1)
 DBPATCH_ADD(8010066, 0, 1)
 DBPATCH_ADD(8010067, 0, 1)
 DBPATCH_ADD(8010068, 0, 1)
+DBPATCH_ADD(8010069, 0, 1)
+DBPATCH_ADD(8010070, 0, 1)
+DBPATCH_ADD(8010071, 0, 1)
+DBPATCH_ADD(8010072, 0, 1)
+DBPATCH_ADD(8010073, 0, 1)
+DBPATCH_ADD(8010074, 0, 1)
+DBPATCH_ADD(8010075, 0, 1)
 
 DBPATCH_END()
 

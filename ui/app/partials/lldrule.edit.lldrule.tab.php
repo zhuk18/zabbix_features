@@ -997,16 +997,6 @@ $disabled_by_lld_icon = $lldrule['status'] == ITEM_STATUS_DISABLED && $lldrule['
 
 $formgrid
 	->addItem([
-		new CLabel([_('Use for topology'), makeHelpIcon(_('Zabbix uses the rows of this rule to build the network topology.'))],
-			'topology'
-		),
-		new CFormField((new CCheckBox('topology'))
-			->setChecked($lldrule['topology'] == 1)
-			->setEnabled(!$readonly)
-			->setUncheckedValue(0)
-		)
-	])
-	->addItem([
 		(new CLabel([_('Delete lost resources'), $lld_lifetime_help_icons], 'lifetime'))->setAsteriskMark(),
 		new CFormField([
 			(new CRadioButtonList('lifetime_type', (int) $lldrule['lifetime_type']))

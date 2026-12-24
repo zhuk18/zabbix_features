@@ -2976,8 +2976,8 @@ static void	lld_rule_process_nested_rules(const zbx_vector_lld_item_full_ptr_t *
 
 /******************************************************************************
  *                                                                            *
- * Purpose: gives the rules made from rule prototypes "Use for topology" of   *
- *          their rule prototype (LLD spec section 2.4 item 5)                *
+ * Purpose: gives the rules made from rule prototypes the topology prototypes *
+ *          of their rule prototype (LLD spec section 2.4 item 5)             *
  *                                                                            *
  * Parameters: items - [IN] the items of the prototypes of the LLD rule,      *
  *                          already saved                                     *
@@ -3009,7 +3009,7 @@ static void	lld_rule_copy_topology(const zbx_vector_lld_item_full_ptr_t *items)
 				item->itemid);
 
 		if (NULL != zbx_db_fetch(result))
-			zbx_db_copy_topology(item->prototype->itemid, item->itemid);
+			zbx_db_copy_topology_prototypes(item->prototype->itemid, item->itemid, 0);
 
 		zbx_db_free_result(result);
 	}

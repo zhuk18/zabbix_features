@@ -223,11 +223,13 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 	if (1 != topology_model_tick(tick, tick_data))
 		goto out;
 	result = zbx_dbconn_select(db, "select s.itemid,s.hostid,s.unit,"
-			"((case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=1)"
-			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('ports'))"
+			"((case when exists (select null from topology_prototype tp where tp.itemid=s.itemid and tp.type=0"
+			" and tp.discover=0) and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=1)"
+			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('ports')))"
 			" then 2 else 0 end)"
-			"+(case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2)"
-			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('lldp','cdp','mndp'))"
+			"+(case when exists (select null from topology_prototype tp where tp.itemid=s.itemid and tp.type=1"
+			" and tp.discover=0) and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2)"
+			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('lldp','cdp','mndp')))"
 			" then 4 else 0 end)"
 			"+(case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=3)"
 			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('fdb'))"
@@ -235,13 +237,15 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			"+(case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=4)"
 			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('lag'))"
 			" then 16 else 0 end)"
-			"+(case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=5)"
-			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('device'))"
+			"+(case when exists (select null from topology_prototype tp where tp.itemid=s.itemid and tp.type=0"
+			" and tp.discover=0) and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=5)"
+			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('device')))"
 			" then 32 else 0 end)),"
 			"s.clock,s.rows_hash,r.row_json,i.name,i.type,h.host,h.name,r.topo_lld_rowid,r.if_index,r.section"
 			" from topo_lld_snapshot s join items i on i.itemid=s.itemid join hosts h on h.hostid=s.hostid"
 			" left join topo_lld_row r on r.itemid=s.itemid and r.status=0 and r.disabled=0"
-			" where i.status=0 and h.status=0 and i.topology=1 order by s.hostid,s.unit,s.itemid,r.topo_lld_rowid");
+			" where i.status=0 and h.status=0 and exists (select null from topology_prototype tp"
+			" where tp.itemid=i.itemid) order by s.hostid,s.unit,s.itemid,r.topo_lld_rowid");
 	if (NULL == result)
 		goto out;
 	{

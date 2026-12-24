@@ -996,7 +996,7 @@ class CTopologyPrototype {
 				' AND '.sprintf($source_state('s', self::MIB_STATE_NOT_FOUND), 'i.itemid').
 				' AND NOT EXISTS (SELECT NULL FROM items i2 WHERE i2.hostid=i.hostid AND i2.status='.ITEM_STATUS_ACTIVE.
 				' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).
-				' AND i2.topology=1'.
+				' AND EXISTS (SELECT NULL FROM topology_prototype tp2 WHERE tp2.itemid=i2.itemid)'.
 				' AND '.sprintf($source_state('s2', self::MIB_STATE_FOUND), 'i2.itemid').')'), false)['c'];
 
 			return $no_mib > 0 ? $why('no_mib', $rule_list->getUrl(), $no_mib) : $why('no_neighbors', $rule_list->getUrl());

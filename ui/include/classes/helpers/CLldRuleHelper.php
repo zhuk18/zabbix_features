@@ -34,7 +34,6 @@ class CLldRuleHelper extends CItemGeneralHelper {
 		$item['filters_formula'] = $item['filter']['formula'];
 		$item['filters_conditions'] = $item['filter']['conditions'];
 		$item['discovered_lld'] = false;
-		$item['topology'] = DB::getDefault('items', 'topology');
 		$item['lifetime_type'] = DB::getDefault('items', 'lifetime_type');
 		$item['lifetime'] = DB::getDefault('items', 'lifetime');
 		$item['enabled_lifetime_type'] = DB::getDefault('items', 'enabled_lifetime_type');
@@ -188,7 +187,7 @@ class CLldRuleHelper extends CItemGeneralHelper {
 	 */
 	public static function getSourceLldRules(bool $is_lld_prototype, array $src_options): array {
 		$output_fields = ['itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-			'enabled_lifetime', 'topology', 'description',
+			'enabled_lifetime', 'description',
 			'status',
 
 			// Type fields.

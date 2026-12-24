@@ -1132,7 +1132,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
 	zbx_vector_lld_macro_t		exported_macros;
-	int				topology = 0;
+	int				row_types;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
 
@@ -1148,7 +1148,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 
 	result = zbx_db_select(
 			"select hostid,key_,evaltype,formula,lifetime_type,lifetime,enabled_lifetime_type,"
-				"enabled_lifetime,topology"
+				"enabled_lifetime"
 			" from items"
 			" where itemid=" ZBX_FS_UI64,
 			item->itemid);
@@ -1161,7 +1161,6 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		filter.expression = zbx_strdup(NULL, row[3]);
 		lld_lifetime_init(&lifetime, discovery_key, hostid, atoi(row[4]), row[5], um_handle);
 		lld_lifetime_init(&enabled_lifetime, discovery_key, hostid, atoi(row[6]), row[7], um_handle);
-		topology = atoi(row[8]);
 	}
 	zbx_db_free_result(result);
 
@@ -1195,7 +1194,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	now = time(NULL);
 
 	/* rows are stored only after successful processing; problems are reported, the rule stays supported */
-	if (1 == topology)
+	if (SUCCEED == lld_topology_types_get(item->itemid, &row_types))
 	{
 		char			*topology_info = NULL;
 		zbx_lld_topo_result_t	topo_result;
@@ -1207,7 +1206,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
 		lld_topology_snapshot_update(item->itemid, hostid, &lld_rows, &topo_result,
-				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &lifetime);
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &lifetime, row_types);
 
 		if (NULL != topology_info)
 		{

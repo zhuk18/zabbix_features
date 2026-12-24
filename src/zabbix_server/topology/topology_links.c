@@ -2818,7 +2818,8 @@ static int	tl_resolve_via(tl_resolve_t *ctx)
 	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.edge_id,r.row_json from topo_observations o"
 			" join items i on i.itemid=o.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and i.topology=1"
+			" join topo_lld_snapshot s on s.itemid=o.itemid"
+			" and exists (select null from topology_prototype tp where tp.itemid=i.itemid)"
 			" join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0 and r.disabled=0"
 			" where o.outcome='applied' and o.edge_id is not null order by o.edge_id")))
 		return 0;
@@ -3152,7 +3153,8 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 			"p.device_id from topo_observations o"
 			" join items i on i.itemid=o.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and i.topology=1"
+			" join topo_lld_snapshot s on s.itemid=o.itemid"
+			" and exists (select null from topology_prototype tp where tp.itemid=i.itemid)"
 			" left join topo_nodes p on p.id=o.local_port_id"
 			" where o.outcome='shadowed' and o.edge_id is not null")))
 		goto out;

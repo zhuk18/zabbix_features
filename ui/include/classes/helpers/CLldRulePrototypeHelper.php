@@ -34,7 +34,6 @@ class CLldRulePrototypeHelper extends CItemGeneralHelper {
 		$item['filters_formula'] = $item['filter']['formula'];
 		$item['filters_conditions'] = $item['filter']['conditions'];
 		$item['discovered_lld'] = false;
-		$item['topology'] = DB::getDefault('items', 'topology');
 		$item['lifetime_type'] = DB::getDefault('items', 'lifetime_type');
 		$item['lifetime'] = DB::getDefault('items', 'lifetime');
 		$item['enabled_lifetime_type'] = DB::getDefault('items', 'enabled_lifetime_type');

@@ -34,8 +34,10 @@
 /*
  * Topology type snapshots.
  *
- * A discovery rule with "Use for topology" (items.topology) writes the rows that survived the LLD filter into topo_lld_row (the header of
- * the rule in topo_lld_snapshot), as objects with normalized field names. Each row has a type, device, port or neighbor (model 5.1, D189).
+ * A discovery rule with a topology prototype (table topology_prototype) writes the rows that survived the LLD filter into topo_lld_row
+ * (the header of the rule in topo_lld_snapshot), as objects with normalized field names. Each row has a type, device, port or neighbor
+ * (model 5.1, D189). The device prototype makes the device and port rows, the link prototype the neighbor rows; a row whose prototype is
+ * missing or has "Discover" off is not used.
  *
  * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologySection.php (macros,
  * required fields and "one of" groups) and with the field names that the run reads (src/zabbix_server/topology/).
@@ -49,6 +51,9 @@
 #define ZBX_TOPOLOGY_SECTION_LEARNED_MACS	3
 #define ZBX_TOPOLOGY_SECTION_LAG		4
 #define ZBX_TOPOLOGY_SECTION_DEVICE	5
+
+/* topology_prototype.type */
+#define ZBX_TOPOLOGY_PROTOTYPE_DEVICE	0
 
 #define ZBX_LLD_TOPO_STR	0	/* emitted as JSON string */
 #define ZBX_LLD_TOPO_UINT	1	/* emitted as JSON number; a non-numeric value invalidates the row */
@@ -1061,6 +1066,73 @@ int	lld_topology_changed_take(void)
 
 /******************************************************************************
  *                                                                            *
+ * Purpose: finds the row types that the topology prototypes of a rule give   *
+ *                                                                            *
+ * Parameters: itemid - [IN] discovery rule                                   *
+ *             types  - [OUT] bit (1 << section) for each row type that a     *
+ *                            prototype with "Discover" on gives              *
+ *                                                                            *
+ * Return value: the number of topology prototypes of the rule                *
+ *                                                                            *
+ ******************************************************************************/
+static int	lld_topology_prototype_types(zbx_uint64_t itemid, int *types)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	int		num = 0;
+
+	*types = 0;
+
+	result = zbx_db_select("select type,discover from topology_prototype where itemid=" ZBX_FS_UI64, itemid);
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		num++;
+
+		if (ZBX_PROTOTYPE_DISCOVER != atoi(row[1]))
+			continue;
+
+		if (ZBX_TOPOLOGY_PROTOTYPE_DEVICE == atoi(row[0]))
+			*types |= (1 << ZBX_TOPOLOGY_SECTION_DEVICE) | (1 << ZBX_TOPOLOGY_SECTION_PORT);
+		else
+			*types |= 1 << ZBX_TOPOLOGY_SECTION_NEIGHBOR;
+	}
+
+	zbx_db_free_result(result);
+
+	return num;
+}
+
+/******************************************************************************
+ *                                                                            *
+ * Purpose: tells whether a value of the rule has topology rows to store      *
+ *                                                                            *
+ * Parameters: itemid - [IN] discovery rule                                   *
+ *             types  - [OUT] see lld_topology_prototype_types()              *
+ *                                                                            *
+ * Return value: SUCCEED - the rule has a topology prototype, or it has       *
+ *                         stored rows: those are lost now and end as other   *
+ *                         lost rows do                                       *
+ *               FAIL    - the rule has nothing to do with the topology       *
+ *                                                                            *
+ ******************************************************************************/
+int	lld_topology_types_get(zbx_uint64_t itemid, int *types)
+{
+	zbx_db_result_t	result;
+	int		ret;
+
+	if (0 != lld_topology_prototype_types(itemid, types))
+		return SUCCEED;
+
+	result = zbx_db_select("select null from topo_lld_row where itemid=" ZBX_FS_UI64 " limit 1", itemid);
+	ret = (NULL != zbx_db_fetch(result) ? SUCCEED : FAIL);
+	zbx_db_free_result(result);
+
+	return ret;
+}
+
+/******************************************************************************
+ *                                                                            *
  * Purpose: keeps the result of each source of the step (model section 5.4    *
  *          topo_lld_source); called under the lock of the header, which      *
  *          exists. Nothing is written when the stored results are the same.  *
@@ -1131,7 +1203,7 @@ lld_topo_ids_t;
 
 static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid, int now, int server_time,
 		const zbx_vector_lld_topo_row_ptr_t *rows, const char *hash, int rows_total, const zbx_lld_topo_result_t *topo_result,
-		const zbx_lld_lifetime_t *lifetime, lld_topo_ids_t ids_range)
+		const zbx_lld_lifetime_t *lifetime, lld_topo_ids_t ids_range, int types)
 {
 	zbx_db_result_t		result;
 	zbx_db_row_t		db_row;
@@ -1152,20 +1224,26 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 
 	zbx_db_begin();
 
-	/* model 5.5 rule 6: the checkbox is read again under the lock of the rule; a value that was in work when it was turned off */
-	/* writes nothing. The API takes the same order: the rule, then the header.                                                */
-	if (NULL == (result = zbx_db_select("select topology from items where itemid=" ZBX_FS_UI64 ZBX_FOR_UPDATE, itemid)))
+	/* the prototypes are read again under the lock of the rule; when they changed while the value was in work, the value writes */
+	/* nothing and the next one does. The API takes the same order: the rule, then the header.                                   */
+	if (NULL == (result = zbx_db_select("select itemid from items where itemid=" ZBX_FS_UI64 ZBX_FOR_UPDATE, itemid)))
 		goto out;
 
-	if (NULL == (db_row = zbx_db_fetch(result)) || 1 != atoi(db_row[0]))
 	{
-		zbx_db_free_result(result);
-		same = 1;	/* nothing is written, no run is asked for */
-		ret = SUCCEED;
-		goto out;
-	}
+		int	found = (NULL != zbx_db_fetch(result)), types_now = 0;
 
-	zbx_db_free_result(result);
+		zbx_db_free_result(result);
+
+		if (0 != found)
+			(void)lld_topology_prototype_types(itemid, &types_now);
+
+		if (0 == found || types_now != types)
+		{
+			same = 1;	/* nothing is written, no run is asked for */
+			ret = SUCCEED;
+			goto out;
+		}
+	}
 
 	/* The lock of the rule's header row: a second value of the rule (a push and a poll) and the other writers wait here. A rule without a header yet has no row to lock: "for update" */
 	/* on a missing row takes a gap lock, two workers of different rules hold the same gap and both wait for it at the insert (a deadlock, task 214 part 2). The header that was      */
@@ -1536,7 +1614,7 @@ static int	lld_topology_ids_reserve(zbx_uint64_t itemid, const char *hash, const
 
 static int	lld_topology_rows_store(zbx_uint64_t itemid, zbx_uint64_t hostid, int now, int server_time,
 		const zbx_vector_lld_topo_row_ptr_t *rows, const char *hash, int rows_total, const zbx_lld_topo_result_t *topo_result,
-		const zbx_lld_lifetime_t *lifetime)
+		const zbx_lld_lifetime_t *lifetime, int types)
 {
 	int		i, ret = FAIL;
 	lld_topo_ids_t	range;
@@ -1556,7 +1634,7 @@ static int	lld_topology_rows_store(zbx_uint64_t itemid, zbx_uint64_t hostid, int
 
 		/* the range is used again by each try: a rolled back try left no row with those ids */
 		ret = lld_topology_rows_store_once(itemid, hostid, now, server_time, rows, hash, rows_total,
-				topo_result, lifetime, range);
+				topo_result, lifetime, range, types);
 	}
 
 	return ret;
@@ -1636,6 +1714,7 @@ static int	lld_topology_row_type(const zbx_lld_entry_t *entry, char *unknown, si
  *             server_time - [IN] the server time                             *
  *             info     - [OUT] problems to append to the rule's info text    *
  *             lifetime - [IN] the lifetime of lost rows                      *
+ *             row_types - [IN] the row types that the prototypes give        *
  *                                                                            *
  * Comments: Called only after successful processing, so an empty row set is  *
  *           a valid snapshot and a failed rule never overwrites the last     *
@@ -1644,7 +1723,7 @@ static int	lld_topology_row_type(const zbx_lld_entry_t *entry, char *unknown, si
  ******************************************************************************/
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
-		int server_time, char **info, const zbx_lld_lifetime_t *lifetime)
+		int server_time, char **info, const zbx_lld_lifetime_t *lifetime, int row_types)
 {
 	static const int		types[ZBX_LLD_TOPO_TYPES_NUM] = {ZBX_TOPOLOGY_SECTION_PORT,
 					ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE};
@@ -1691,6 +1770,10 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 			continue;
 		}
+
+		/* no prototype with "Discover" on gives this type */
+		if (0 == (row_types & (1 << section)))
+			continue;
 
 		while (types[n] != section)
 			n++;
@@ -1775,7 +1858,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	zbx_bin2hex(digest, sizeof(digest), hash, sizeof(hash));
 
 	if (SUCCEED != lld_topology_rows_store(itemid, hostid, value_clock, server_time, &rows, hash, rows_total,
-			topo_result, lifetime))
+			topo_result, lifetime, row_types))
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "cannot store topology snapshot of discovery rule " ZBX_FS_UI64,
 				itemid);
@@ -1816,7 +1899,8 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		}
 	}
 
-	if (0 != unknown_num)
+	/* a rule without prototypes is no topology rule any more: nothing is said of its rows */
+	if (0 != unknown_num && 0 != row_types)
 	{
 		char	*line = zbx_dsprintf(NULL, "Topology: %d rows skipped: unknown {#TOPOLOGY.TYPE} \"%s\"\n",
 				unknown_num, unknown_first);
@@ -1825,7 +1909,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		zbx_free(line);
 	}
 
-	if (0 != without)
+	if (0 != without && 0 != row_types)
 	{
 		char	*line = zbx_dsprintf(NULL, "Topology: %d rows skipped: neither a device, a port nor a neighbor\n",
 				without);
