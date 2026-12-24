@@ -119,7 +119,7 @@ if ($summary !== null) {
 			->setArgument('context', 'host')));
 		// the time of an old snapshot in the time zone of the user (the text of the run has the time zone of the process)
 		$problem = $line['kind'] === CTopologyRunSummary::ATTENTION_SNAPSHOT_OLD && ($line['clock'] ?? null) !== null
-			? _s('Old data: snapshot of %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $line['clock']))
+			? _s('Old data from %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $line['clock']))
 			: ($problem_labels[$line['kind']] ?? $line['kind']).': '.$line['reason'];
 		// the count of a line about a rule opens the observations of that rule (of its host: rules of several hosts have one name)
 		$count = $line['itemid'] === null || $line['rule'] === null

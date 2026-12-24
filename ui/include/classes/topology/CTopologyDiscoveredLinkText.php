@@ -166,12 +166,12 @@ final class CTopologyDiscoveredLinkText {
 
 		switch ($observation['outcome']) {
 			case 'old_snapshot':
-				return _('The snapshot is older than the freshness threshold: the row is used for no link and no Device');
+				return _('The data is older than the freshness threshold: the row is used for no link and no Device');
 
 			case 'local_port_unresolved':
 				$reasons = ['name_on_several_ports' => _('The name of the local port is on several ports of the reporter'),
 					'if_index_missing' => _('The local port number is no ifIndex of the reporter and no name matches'),
-					'no_ports' => _('The reporter has no Ports snapshot'), 'name_not_found' => _('No port of the reporter has this name')
+					'no_ports' => _('The reporter has no port data'), 'name_not_found' => _('No port of the reporter has this name')
 				];
 
 				return ($reasons[$observation['reason']['reason'] ?? ''] ?? (string) ($observation['reason']['reason'] ?? '')).'. '.

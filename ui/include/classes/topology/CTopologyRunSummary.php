@@ -136,7 +136,7 @@ class CTopologyRunSummary {
 			[$hostid, $host, $itemid, $rule] = $of_rule((int) $old['itemid']);
 			// 2.96: the allowed age that the rule gave (its interval, never more than the freshness threshold)
 			$allowed = isset($old['allowed_age']) ? ', allowed age '.(int) $old['allowed_age'].' s' : '';
-			$list[] = $entry(self::ATTENTION_SNAPSHOT_OLD, 'old snapshot of '.date('Y-m-d H:i:s T', (int) $old['clock']).$allowed, 1, $hostid ?? (int) $old['hostid'], $host, $itemid, $rule, (int) $old['clock']);
+			$list[] = $entry(self::ATTENTION_SNAPSHOT_OLD, 'old data from '.date('Y-m-d H:i:s T', (int) $old['clock']).$allowed, 1, $hostid ?? (int) $old['hostid'], $host, $itemid, $rule, (int) $old['clock']);
 		}
 		// 2.65 (model §6.7.7): a reporter port with more neighbors than the limit
 		foreach ($summary['ports_neighbor_limit'] ?? [] as $limited) {
