@@ -19,6 +19,16 @@ class CTopologyRunSummary {
 
 	public const OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
 
+	/** The two groups of the outcomes (D218): the filter "Show" of "Discovered links", Last run and the icon in the column "Info" follow them. */
+	public const OUTCOMES_USED = ['applied', 'device_only', 'shadowed', 'duplicate_claim'];
+	public const OUTCOMES_NOT_USED = ['conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
+
+	/** The values of the filter "Show" of "Discovered links". */
+	public const SHOW_ALL = 0;
+	public const SHOW_USED = 1;
+	public const SHOW_NOT_USED = 2;
+	public const SHOW_LOST = 3;
+
 	public const ATTENTION_REPORTER_SKIPPED = 'reporter_skipped';
 	public const ATTENTION_REPORTER_FAILED = 'reporter_failed';
 	public const ATTENTION_LOCAL_PORT_UNRESOLVED = 'local_port_unresolved';

@@ -40,8 +40,9 @@ class CControllerTopologyObservationList extends CController {
 			'filter_protocols' =>	'array',
 			'filter_neighbor' =>	'string',
 			'filter_port' =>		'string',
-			'filter_outcomes' =>	'array',
-			'filter_status' =>		'in -1,0,1',
+			'filter_show' =>		'in '.implode(',', [CTopologyRunSummary::SHOW_ALL, CTopologyRunSummary::SHOW_USED, CTopologyRunSummary::SHOW_NOT_USED,
+				CTopologyRunSummary::SHOW_LOST
+			]),
 			'filter_disabled' =>	'in -1,0,1',
 			'sort' =>				'in host,rule,last_seen',
 			'sortorder' =>			'in '.ZBX_SORT_DOWN.','.ZBX_SORT_UP,
@@ -124,9 +125,10 @@ class CControllerTopologyObservationList extends CController {
 	 * The kept filter, after the change that the URL asks for. An empty list means no restriction, so without a kept filter all rows are shown (D211).
 	 */
 	private function readFilter(): array {
-		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'protocols' => PROFILE_TYPE_STR, 'outcomes' => PROFILE_TYPE_STR];
+		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'protocols' => PROFILE_TYPE_STR];
 		$texts = ['rule', 'neighbor', 'port'];
-		$states = ['status', 'disabled'];
+		// the filters with one value and the value that means no restriction
+		$states = ['show' => CTopologyRunSummary::SHOW_ALL, 'disabled' => -1];
 
 		// an old URL of the page of one host is a filter by this host
 		if ($this->hasInput('filter_set') || $this->hasInput('hostid')) {
@@ -144,14 +146,14 @@ class CControllerTopologyObservationList extends CController {
 				CProfile::update(self::PROFILE.'filter.'.$name, trim($this->getInput('filter_'.$name, '')), PROFILE_TYPE_STR);
 			}
 
-			foreach ($states as $name) {
-				CProfile::update(self::PROFILE.'filter.'.$name, $this->getInput('filter_'.$name, -1), PROFILE_TYPE_INT);
+			foreach ($states as $name => $default) {
+				CProfile::update(self::PROFILE.'filter.'.$name, $this->getInput('filter_'.$name, $default), PROFILE_TYPE_INT);
 			}
 
 			CPagerHelper::resetPage();
 		}
 		elseif ($this->hasInput('filter_rst')) {
-			foreach (array_merge(array_keys($ids), $texts, $states) as $name) {
+			foreach (array_merge(array_keys($ids), $texts, array_keys($states)) as $name) {
 				CProfile::deleteIdx(self::PROFILE.'filter.'.$name);
 			}
 
@@ -168,8 +170,8 @@ class CControllerTopologyObservationList extends CController {
 			$filter[$name] = (string) CProfile::get(self::PROFILE.'filter.'.$name, '');
 		}
 
-		foreach ($states as $name) {
-			$filter[$name] = (int) CProfile::get(self::PROFILE.'filter.'.$name, -1);
+		foreach ($states as $name => $default) {
+			$filter[$name] = (int) CProfile::get(self::PROFILE.'filter.'.$name, $default);
 		}
 
 		return $filter;
@@ -184,7 +186,7 @@ class CControllerTopologyObservationList extends CController {
 			'limit' => $limit
 		];
 
-		foreach (['groupids', 'hostids', 'protocols', 'outcomes'] as $name) {
+		foreach (['groupids', 'hostids', 'protocols'] as $name) {
 			if ($filter[$name]) {
 				$options[$name] = $filter[$name];
 			}
@@ -202,8 +204,15 @@ class CControllerTopologyObservationList extends CController {
 			$options['itemids'] = $itemids;
 		}
 
-		if ($filter['status'] >= 0) {
-			$options['status'] = $filter['status'];
+		if ($filter['show'] == CTopologyRunSummary::SHOW_LOST) {
+			$options['status'] = CTopologyObservationRow::STATUS_LOST;
+		}
+		elseif ($filter['show'] != CTopologyRunSummary::SHOW_ALL) {
+			$group = $filter['show'] == CTopologyRunSummary::SHOW_USED
+				? CTopologyRunSummary::OUTCOMES_USED
+				: CTopologyRunSummary::OUTCOMES_NOT_USED;
+			$options['status'] = CTopologyObservationRow::STATUS_CURRENT;
+			$options['outcomes'] = array_values(array_intersect_key(CTopologyGets::OBSERVATION_OUTCOMES, array_flip($group)));
 		}
 
 		if ($filter['disabled'] >= 0) {

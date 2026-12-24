@@ -32,14 +32,6 @@ $check_options = static fn (array $labels, array $checked): array => array_map(s
 	'label' => $label, 'value' => (string) $value, 'checked' => in_array((string) $value, array_map('strval', $checked), true)
 ], array_keys($labels), $labels);
 
-$result_labels = [];
-
-foreach (CTopologyGets::OBSERVATION_OUTCOMES as $name => $number) {
-	$result_labels[$number] = $outcome_names[$name];
-}
-
-$result_labels['none'] = _('No result');
-
 $multiselect = static fn (string $field, string $object, array $selected, array $parameters): CMultiSelect => (new CMultiSelect([
 	'name' => 'filter_'.$field.'[]',
 	'object_name' => $object,
@@ -60,9 +52,9 @@ $left = (new CFormGrid())
 
 $right = (new CFormGrid())
 	->addClass(CFormGrid::ZBX_STYLE_FORM_GRID_LABEL_WIDTH_TRUE)
-	->addItem([new CLabel(_('Result')), new CFormField((new CCheckBoxList('filter_outcomes'))->setOptions($check_options($result_labels, $filter['outcomes']))->setColumns(2))])
-	->addItem([new CLabel(_('Status'), 'filter_status'), new CFormField((new CSelect('filter_status'))->setId('filter_status')->setValue($filter['status'])->addOptions(CSelect::createOptionsFromArray([
-		-1 => _('all'), CTopologyObservationRow::STATUS_CURRENT => _('Current'), CTopologyObservationRow::STATUS_LOST => _('Lost')
+	->addItem([new CLabel(_('Show'), 'filter_show'), new CFormField((new CSelect('filter_show'))->setId('filter_show')->setValue($filter['show'])->addOptions(CSelect::createOptionsFromArray([
+		CTopologyRunSummary::SHOW_ALL => _('All'), CTopologyRunSummary::SHOW_USED => _('Used'), CTopologyRunSummary::SHOW_NOT_USED => _('Not used'),
+		CTopologyRunSummary::SHOW_LOST => _('Not discovered anymore')
 	])))])
 	->addItem([new CLabel(_('State'), 'filter_disabled'), new CFormField((new CSelect('filter_disabled'))->setId('filter_disabled')->setValue($filter['disabled'])->addOptions(CSelect::createOptionsFromArray([
 		-1 => _('all'), 0 => _('Enabled'), 1 => _('Disabled')
@@ -144,7 +136,7 @@ foreach ($data['rows'] as $row) {
 				: ($outcome_names[$outcome] ?? $outcome);
 			$text = $reason !== '' ? $label."\n".$reason : $label;
 
-			$info_icons[] = in_array($outcome, ['shadowed', 'duplicate_claim', 'device_only'])
+			$info_icons[] = in_array($outcome, CTopologyRunSummary::OUTCOMES_USED)
 				? makeInformationIcon($text)
 				: makeWarningIcon($text);
 		}
