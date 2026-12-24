@@ -41,7 +41,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
 		'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -239,7 +239,7 @@ function edge(PDO $pdo, string $type, int $src, int $dst, array $attrs): int {
 
 function reset_topology(PDO $pdo): void {
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-	foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes'] as $table) {
+	foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes'] as $table) {
 		$pdo->exec("TRUNCATE TABLE {$table}");
 	}
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -329,8 +329,8 @@ function reporter(PDO $pdo, int $hostid, string $name, string $port_name): array
 }
 
 function observe(PDO $pdo, int $itemid, int $port, int $device, array $remote_attrs, string $key = null): void {
-	$pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, ?, 'ifindex:1', ?, ?, ?, 'applied', ?, 1, 1)")
-		->execute([standin_row_id($pdo, $itemid, (string) ($key ?? $port)), $itemid, $port, $key ?? 'chassis:mac:'.md5(json_encode($remote_attrs)), json_encode($remote_attrs), $device]);
+	$pdo->prepare("INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, 'ifindex:1', ?, ?, ?, 'applied', ?, 1, 1)")
+		->execute([standin_row_id($pdo, $itemid, (string) ($key ?? $port)), $port, $key ?? 'chassis:mac:'.md5(json_encode($remote_attrs)), json_encode($remote_attrs), $device]);
 }
 
 function addresses_of(int $device): array {
