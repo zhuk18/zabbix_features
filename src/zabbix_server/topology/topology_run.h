@@ -189,9 +189,6 @@ int		zbx_topology_keys_register(zbx_topology_run_t *run, zbx_uint64_t device_id,
 /* ===================== topology_address.c : CTopologyAddress (ui/include/classes/topology/CTopologyAddress.php) ===================== */
 /* Every function is the C form of the static method of the same name. Arrays of strings are zbx_vector_str_t
  * (created by the caller); a PHP array of addresses sorted as PHP does (sortKey) is kept sorted. */
-char		*zbx_topology_addr_ip_text(const char *text);			/* ipText: allocated or NULL */
-int		zbx_topology_addr_is_hidden(const char *address);
-int		zbx_topology_addr_is_link_local(const char *address);
 int		zbx_topology_addr_counts_as_identity(const char *address);
 /* claimAddresses($attrs): `attrs` is an object with rem_mgmt_ip / rem_man_addrs (or the claim attrs); out gets the
  * sorted unique addresses */

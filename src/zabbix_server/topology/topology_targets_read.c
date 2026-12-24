@@ -21,6 +21,7 @@
 #include "topology_targets.h"
 #include "topology_jv.h"
 #include "topology_run.h"
+#include "topology_normalize.h"
 
 #include "zbxcommon.h"
 #include "zbxdb.h"
@@ -64,7 +65,7 @@ static void	topology_targets_add_address(zbx_vector_str_t *addresses, const char
 {
 	char	*text;
 
-	if (NULL == address || '\0' == *address || NULL == (text = zbx_topology_addr_ip_text(address)))
+	if (NULL == address || '\0' == *address || NULL == (text = zbx_topology_normalize_ip(address)))
 		return;
 
 	if (0 != zbx_topology_addr_counts_as_identity(text))
@@ -416,7 +417,7 @@ int	zbx_topology_targets_address_no_host(const char *ip)
 
 	zbx_db_free_result(result);
 
-	if (NULL == (address = zbx_topology_addr_ip_text(ip)))
+	if (NULL == (address = zbx_topology_normalize_ip(ip)))
 		return FAIL;
 
 	zbx_vector_ptr_create(&cands);

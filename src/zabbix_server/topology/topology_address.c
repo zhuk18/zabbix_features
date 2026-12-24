@@ -6,8 +6,8 @@
 **/
 
 #include "topology_run.h"
+#include "topology_normalize.h"
 
-#include "zbxcomms.h"
 #include "zbxstr.h"
 
 #include <ctype.h>
@@ -17,13 +17,6 @@
 /*
  * server/011: C form of ui/include/classes/topology/CTopologyAddress.php. Pure functions, no database.
  */
-
-#ifndef AF_INET
-#	include <sys/socket.h>
-#endif
-
-#define TOPOLOGY_ADDR_IPV4	4
-#define TOPOLOGY_ADDR_IPV6	16
 
 static int	topology_hex_digit(int c)
 {
@@ -73,296 +66,13 @@ static char	*topology_php_trim(char *text)
 	return text;
 }
 
-/* IPv4 as filter_var(FILTER_FLAG_IPV4) accepts it: the C library of the server does not take leading zeros either */
-static int	topology_is_ipv4(const char *text)
-{
-	unsigned char	addr[16];
-
-	return SUCCEED == zbx_inet_pton(AF_INET, text, addr);
-}
-
-/* ipText: CTopologyAddress::ipText */
-char	*zbx_topology_addr_ip_text(const char *text)
-{
-	unsigned char	packed[16];
-	unsigned int	groups[8];
-	int		best = -1, best_len = 0, run = -1, run_len = 0;
-	char		*out = NULL;
-	size_t		out_alloc = 0, out_offset = 0;
-
-	if (NULL == text)
-		return NULL;
-
-	if (0 != topology_is_ipv4(text))
-		return zbx_strdup(NULL, text);
-
-	if (NULL == strchr(text, ':') || SUCCEED != zbx_inet_pton(AF_INET6, text, packed))
-		return NULL;
-
-	for (int i = 0; i < 8; i++)
-		groups[i] = (unsigned int)packed[2 * i] * 256 + packed[2 * i + 1];
-
-	for (int i = 0; i < 8; i++)
-	{
-		if (0 == groups[i])
-		{
-			if (-1 == run)
-			{
-				run = i;
-				run_len = 0;
-			}
-			if (++run_len > best_len)
-			{
-				best = run;
-				best_len = run_len;
-			}
-		}
-		else
-			run = -1;
-	}
-
-	if (2 > best_len)
-	{
-		for (int i = 0; i < 8; i++)
-			zbx_snprintf_alloc(&out, &out_alloc, &out_offset, 0 == i ? "%x" : ":%x", groups[i]);
-		return out;
-	}
-
-	for (int i = 0; i < best; i++)
-		zbx_snprintf_alloc(&out, &out_alloc, &out_offset, 0 == i ? "%x" : ":%x", groups[i]);
-	zbx_strcpy_alloc(&out, &out_alloc, &out_offset, "::");
-	for (int i = best + best_len; i < 8; i++)
-		zbx_snprintf_alloc(&out, &out_alloc, &out_offset, i == best + best_len ? "%x" : ":%x", groups[i]);
-
-	return out;
-}
-
-/* one decoded entry of rem_man_addrs: the address text */
-static void	topology_addr_decode_entries(const char *entries, zbx_vector_str_t *out)
-{
-	char	*copy, *p, *entry;
-
-	copy = zbx_strdup(NULL, entries);
-	p = copy;
-
-	while (1)
-	{
-		unsigned int	numbers[64];
-		int		count, family;
-		unsigned char	octets[16];
-
-		while ('\0' != *p && 0 != isspace((unsigned char)*p))
-			p++;
-		if ('\0' == *p)
-			break;
-		entry = p;
-		while ('\0' != *p && 0 == isspace((unsigned char)*p))
-			p++;
-		if ('\0' != *p)
-			*p++ = '\0';
-
-		if (0 == strncmp(entry, "lldp:", 5))
-		{
-			const char	*s = entry + 5;
-			int		ok = 1, length;
-
-			count = 0;
-			while (1)
-			{
-				int		digits = 0;
-				unsigned int	n = 0;
-
-				while ('0' <= *s && '9' >= *s)
-				{
-					if (3 < ++digits)
-						break;
-					n = n * 10 + (unsigned int)(*s - '0');
-					s++;
-				}
-				if (0 == digits || 3 < digits || 255 < n)
-				{
-					ok = 0;
-					break;
-				}
-				if (64 <= count)
-				{
-					ok = 0;
-					break;
-				}
-				numbers[count++] = n;
-				if ('.' == *s)
-				{
-					s++;
-					continue;
-				}
-				if ('\0' != *s)
-					ok = 0;
-				break;
-			}
-			if (0 == ok)
-				continue;
-
-			family = (int)numbers[0];
-			length = 1 == family ? 4 : (2 == family ? 16 : 0);
-			if (0 == length)
-				continue;
-
-			/* numbers[0] is the family; the rest is `count - 1` values */
-			if (count - 1 == length)
-			{
-				for (int i = 0; i < length; i++)
-					octets[i] = (unsigned char)numbers[1 + i];
-			}
-			else if (count - 1 > length && numbers[1] == (unsigned int)(count - 2))
-			{
-				for (int i = 0; i < length; i++)
-					octets[i] = (unsigned char)numbers[2 + i];
-				if (!(1 == family && 5 == numbers[1]) && numbers[1] != (unsigned int)length)
-					continue;
-			}
-			else
-				continue;
-		}
-		else if (0 == strncmp(entry, "cdp:", 4))
-		{
-			const char	*s = entry + 4;
-
-			if ('1' != s[0] || ':' != s[1])
-				continue;
-			s += 2;
-			/* exactly four groups of two hex digits */
-			count = 0;
-			while (1)
-			{
-				if (!topology_hex_digit((unsigned char)s[0]) || !topology_hex_digit((unsigned char)s[1]))
-				{
-					if (0 < count && ':' == s[-1])
-						count = 98;	/* an empty or short last group */
-					break;
-				}
-				if (4 <= count)
-				{
-					count = 99;
-					break;
-				}
-				octets[count++] = (unsigned char)(topology_hex_value((unsigned char)s[0]) * 16 +
-						topology_hex_value((unsigned char)s[1]));
-				s += 2;
-				if (':' == *s)
-				{
-					s++;
-					continue;
-				}
-				break;
-			}
-			if (4 != count || '\0' != *s)
-				continue;
-			family = 1;
-		}
-		else
-			continue;
-
-		if (1 == family)
-		{
-			zbx_vector_str_append(out, zbx_dsprintf(NULL, "%u.%u.%u.%u", octets[0], octets[1], octets[2],
-					octets[3]));
-		}
-		else
-		{
-			char	*text = NULL, *ip;
-			size_t	alloc = 0, offset = 0;
-
-			for (int i = 0; i < 8; i++)
-				zbx_snprintf_alloc(&text, &alloc, &offset, 0 == i ? "%x" : ":%x",
-						(unsigned int)octets[2 * i] * 256 + octets[2 * i + 1]);
-			ip = zbx_topology_addr_ip_text(text);
-			zbx_free(text);
-			if (NULL != ip)
-				zbx_vector_str_append(out, ip);
-		}
-	}
-
-	zbx_free(copy);
-}
-
-/* packed(): 4 bytes for IPv4 and IPv4-mapped IPv6, 16 bytes for IPv6; returns the length, 0 when not an address */
-static int	topology_addr_packed(const char *address, unsigned char *out)
-{
-	unsigned char	raw[16];
-
-	if (NULL == address)
-		return 0;
-
-	if (SUCCEED == zbx_inet_pton(AF_INET, address, raw))
-	{
-		memcpy(out, raw, 4);
-		return 4;
-	}
-	if (NULL == strchr(address, ':') || SUCCEED != zbx_inet_pton(AF_INET6, address, raw))
-		return 0;
-
-	for (int i = 0; i < 10; i++)
-	{
-		if (0 != raw[i])
-		{
-			memcpy(out, raw, 16);
-			return 16;
-		}
-	}
-	if (0xff == raw[10] && 0xff == raw[11])
-	{
-		memcpy(out, raw + 12, 4);
-		return 4;
-	}
-	memcpy(out, raw, 16);
-	return 16;
-}
-
-int	zbx_topology_addr_is_hidden(const char *address)
-{
-	unsigned char	p[16];
-	int		len = topology_addr_packed(address, p), zero = 1;
-
-	if (0 == len)
-		return 1;
-
-	if (4 == len)
-		return (0 == p[0] && 0 == p[1] && 0 == p[2] && 0 == p[3]) || 0x7f == p[0] || 0xe0 == (p[0] & 0xf0);
-
-	for (int i = 0; i < 16; i++)
-	{
-		if (0 != p[i])
-			zero = 0;
-	}
-	if (0 != zero)
-		return 1;
-
-	zero = 1;
-	for (int i = 0; i < 15; i++)
-	{
-		if (0 != p[i])
-			zero = 0;
-	}
-	return (0 != zero && 1 == p[15]) || 0xff == p[0];
-}
-
-int	zbx_topology_addr_is_link_local(const char *address)
-{
-	unsigned char	p[16];
-	int		len = topology_addr_packed(address, p);
-
-	if (0 == len)
-		return 0;
-
-	if (4 == len)
-		return 0xa9 == p[0] && 0xfe == p[1];
-
-	return 0xfe == p[0] && 0x80 == (p[1] & 0xc0);
-}
-
 int	zbx_topology_addr_counts_as_identity(const char *address)
 {
-	return 0 == zbx_topology_addr_is_hidden(address) && 0 == zbx_topology_addr_is_link_local(address);
+	int	family, hidden, link_local;
+
+	return NULL != address &&
+			SUCCEED == zbx_topology_normalize_address_flags(address, &family, &hidden, &link_local) &&
+			0 == hidden && 0 == link_local;
 }
 
 void	zbx_topology_addr_claim_addresses(const zbx_jv_t *attrs, zbx_vector_str_t *out)
@@ -377,7 +87,7 @@ void	zbx_topology_addr_claim_addresses(const zbx_jv_t *attrs, zbx_vector_str_t *
 		zbx_vector_str_t	entries;
 
 		zbx_vector_str_create(&entries);
-		topology_addr_decode_entries(s, &entries);
+		zbx_topology_normalize_address_entries(s, &entries);
 		for (int i = 0; i < entries.values_num; i++)
 		{
 			if (FAIL == zbx_vector_str_search(&found, entries.values[i], ZBX_DEFAULT_STR_COMPARE_FUNC))
@@ -389,7 +99,7 @@ void	zbx_topology_addr_claim_addresses(const zbx_jv_t *attrs, zbx_vector_str_t *
 
 	if (NULL != (s = zbx_jv_get_str(attrs, "rem_mgmt_ip", NULL)))
 	{
-		char	*text = zbx_topology_addr_ip_text(s);
+		char	*text = zbx_topology_normalize_ip(s);
 
 		if (NULL != text)
 		{

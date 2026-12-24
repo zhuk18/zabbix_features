@@ -951,7 +951,7 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 		}
 
 		if (ZBX_JV_STR != zbx_jv_type(mgmt) || ZBX_JV_STR != zbx_jv_type(scope) || '\0' == *zbx_jv_as_str(scope, "") ||
-				NULL == (text = zbx_topology_addr_ip_text(zbx_jv_as_str(mgmt, ""))))
+				NULL == (text = zbx_topology_normalize_ip(zbx_jv_as_str(mgmt, ""))))
 		{
 			continue;
 		}
@@ -2140,7 +2140,7 @@ static int	close_build_identified(zbx_topology_run_t *run, const zbx_topology_mo
 			mgmt = zbx_strdup(NULL, row[0]);
 		zbx_db_free_result(result);
 
-		if (NULL != mgmt && NULL != (text = zbx_topology_addr_ip_text(mgmt)))
+		if (NULL != mgmt && NULL != (text = zbx_topology_normalize_ip(mgmt)))
 		{
 			if (0 != zbx_topology_addr_counts_as_identity(text))
 				id->mgmt_ip = text;

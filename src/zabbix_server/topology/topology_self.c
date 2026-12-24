@@ -1112,7 +1112,7 @@ int	zbx_topology_self_after_identity(zbx_topology_run_t *run, zbx_dbconn_t *db, 
 		zbx_snprintf(key, sizeof(key), ZBX_FS_UI64, own->hostid);
 		zbx_jv_set(run->reporter_device_of, key, zbx_jv_int((zbx_int64_t)own->device_id));
 
-		if (NULL == own->mgmt_ip || NULL == (text = zbx_topology_addr_ip_text(own->mgmt_ip)))
+		if (NULL == own->mgmt_ip || NULL == (text = zbx_topology_normalize_ip(own->mgmt_ip)))
 			continue;
 
 		if (0 != zbx_topology_addr_counts_as_identity(text))

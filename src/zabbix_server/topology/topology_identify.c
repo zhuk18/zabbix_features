@@ -19,6 +19,7 @@
 #include "zbxalgo.h"
 
 #include "topology_run.h"
+#include "topology_normalize.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -691,7 +692,7 @@ int	zbx_topology_identify_load_port_scope(zbx_topology_run_t *run)
 		{
 			char	*text;
 
-			if (NULL != (text = zbx_topology_addr_ip_text(mgmt)))
+			if (NULL != (text = zbx_topology_normalize_ip(mgmt)))
 			{
 				if (0 != zbx_topology_addr_counts_as_identity(text))
 					zbx_jv_set(addrs, text, zbx_jv_bool(1));

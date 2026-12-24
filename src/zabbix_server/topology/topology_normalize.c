@@ -572,7 +572,8 @@ char	*zbx_topology_normalize_cdp_device_id(const char *value, char **kind)
 	return name_key;
 }
 
-static int	topology_address_flags(const char *address, int *family, int *hidden, int *link_local)
+/* SUCCEED when the text is an IPv4 or IPv6 address; an IPv4-mapped one counts as IPv4 */
+int	zbx_topology_normalize_address_flags(const char *address, int *family, int *hidden, int *link_local)
 {
 	unsigned char	addr4[16], addr6[16];
 
@@ -677,19 +678,16 @@ static char	*topology_decode_address_entry(const char *entry, int *family)
 	return zbx_topology_normalize_ip(address);
 }
 
-char	*zbx_topology_normalize_management_address(const char *entries)
+/* the addresses of the entries of rem_man_addrs that can be decoded, in their order, repeats kept */
+void	zbx_topology_normalize_address_entries(const char *entries, zbx_vector_str_t *out)
 {
-	char	*copy, *p, *entry, *first_v4 = NULL, *first_v6 = NULL, *first_link_local = NULL, *chosen = NULL;
+	char	*copy, *p, *entry, *address;
+	int	family;
 
-	if (NULL == entries || '\0' == *entries)
-		return NULL;
 	copy = zbx_strdup(NULL, entries);
 	p = copy;
 	while ('\0' != *p)
 	{
-		int	family, hidden, link_local;
-		char	*address;
-
 		while (topology_is_space(*p))
 			p++;
 		if ('\0' == *p)
@@ -699,10 +697,27 @@ char	*zbx_topology_normalize_management_address(const char *entries)
 			p++;
 		if ('\0' != *p)
 			*p++ = '\0';
-		address = topology_decode_address_entry(entry, &family);
-		if (NULL == address)
-			continue;
-		if (SUCCEED == topology_address_flags(address, &family, &hidden, &link_local) && 0 == hidden)
+		if (NULL != (address = topology_decode_address_entry(entry, &family)))
+			zbx_vector_str_append(out, address);
+	}
+	zbx_free(copy);
+}
+
+char	*zbx_topology_normalize_management_address(const char *entries)
+{
+	char			*first_v4 = NULL, *first_v6 = NULL, *first_link_local = NULL, *chosen = NULL;
+	zbx_vector_str_t	addresses;
+
+	if (NULL == entries || '\0' == *entries)
+		return NULL;
+	zbx_vector_str_create(&addresses);
+	zbx_topology_normalize_address_entries(entries, &addresses);
+	for (int i = 0; i < addresses.values_num; i++)
+	{
+		int	family, hidden, link_local;
+		char	*address = addresses.values[i];
+
+		if (SUCCEED == zbx_topology_normalize_address_flags(address, &family, &hidden, &link_local) && 0 == hidden)
 		{
 			if (0 != link_local)
 			{
@@ -729,6 +744,7 @@ char	*zbx_topology_normalize_management_address(const char *entries)
 		else
 			zbx_free(address);
 	}
+	zbx_vector_str_destroy(&addresses);
 	chosen = NULL != first_v4 ? first_v4 : NULL != first_v6 ? first_v6 : first_link_local;
 	if (first_v4 != chosen)
 		zbx_free(first_v4);
@@ -736,7 +752,6 @@ char	*zbx_topology_normalize_management_address(const char *entries)
 		zbx_free(first_v6);
 	if (first_link_local != chosen)
 		zbx_free(first_link_local);
-	zbx_free(copy);
 	return chosen;
 }
 
@@ -1058,7 +1073,7 @@ char	*zbx_topology_normalize_row_json(const char *row, char **problem)
 		if ((NULL == chassis || '\0' == *chassis || 0 != zbx_topology_normalize_is_placeholder_mac(chassis)) &&
 				(NULL == sysname || '\0' == *sysname) &&
 				(NULL == mgmt || '\0' == *mgmt ||
-				(SUCCEED == topology_address_flags(mgmt, &family, &hidden, &link_local) &&
+				(SUCCEED == zbx_topology_normalize_address_flags(mgmt, &family, &hidden, &link_local) &&
 				(0 != hidden || 0 != link_local))) &&
 				NULL != port && NULL != port_type && 0 == strcmp(port_type, "macAddress"))
 		{
