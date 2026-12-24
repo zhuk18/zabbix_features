@@ -58,6 +58,7 @@ class CTopologyObservationRow extends CApiService {
 			'hostids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'itemids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'sections' =>			['type' => API_INTS32, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
+			'protocols' =>			['type' => API_STRINGS_UTF8, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => 'lldp,cdp,mndp', 'default' => null],
 			'status' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => self::STATUS_CURRENT.','.self::STATUS_LOST, 'default' => null],
 			'disabled' =>			['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '0,1', 'default' => null],
 			'search' =>				['type' => API_STRING_UTF8, 'flags' => API_ALLOW_NULL, 'default' => null],
@@ -111,6 +112,14 @@ class CTopologyObservationRow extends CApiService {
 
 		if ($options['sections'] !== null) {
 			$where[] = dbConditionInt('r.section', $options['sections']);
+		}
+
+		if ($options['protocols'] !== null) {
+			// the protocol that reported a neighbor is the field "source" of the row, which the server writes without spaces
+			$any = array_map(static fn (string $protocol): string => 'r.row_json LIKE '.zbx_dbstr('%"source":"'.$protocol.'"%'),
+				$options['protocols']
+			);
+			$where[] = $any ? '('.implode(' OR ', $any).')' : '1=0';
 		}
 
 		if ($options['status'] !== null) {

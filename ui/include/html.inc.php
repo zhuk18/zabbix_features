@@ -535,14 +535,16 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 		}
 		$content_menu->addItem($http_tests);
 
-		// topology observations (task 213): the objects that the topology rules of the host create. The count comes from the API, with its rights of the host (task 214 part 7);
+		// discovered links (task 249): the neighbor rows of the topology rules of the host. The count comes from the API, with its rights of the host (task 214 part 7);
 		// a user for whom the API gives nothing (no right to read the host) gets no tab
 		if (!$is_template) {
-			$observations_num = API::TopologyObservationRow()->get(['hostids' => [$db_host['hostid']], 'countOutput' => true]);
+			$observations_num = API::TopologyObservationRow()->get(['hostids' => [$db_host['hostid']],
+				'sections' => [ZBX_TOPOLOGY_SECTION_NEIGHBOR], 'countOutput' => true
+			]);
 
 			if ($observations_num !== false && ($observations_num > 0 || $current_element === 'topology_observations')) {
 				$observations = new CSpan([
-					new CLink(_('Topology observations'),
+					new CLink(_('Discovered links'),
 						(new CUrl('zabbix.php'))
 							->setArgument('action', 'topologyobservation.list')
 							->setArgument('filter_set', '1')

@@ -25,7 +25,7 @@ $filter = $data['filter'];
 
 $url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyobservation.list');
 
-$type_names = [ZBX_TOPOLOGY_SECTION_DEVICE => _('Device'), ZBX_TOPOLOGY_SECTION_PORT => _('Port'), ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbor')];
+$protocol_names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
 $outcome_names = CTopologyObservationText::outcomes();
 
 $check_options = static fn (array $labels, array $checked): array => array_map(static fn ($value, string $label): array => [
@@ -54,7 +54,7 @@ $left = (new CFormGrid())
 	->addItem([new CLabel(_('Hosts'), 'filter_hostids__ms'), new CFormField($multiselect('hostids', 'hosts', $data['filter_hosts'],
 		['srctbl' => 'hosts', 'srcfld1' => 'hostid']))])
 	->addItem([new CLabel(_('Discovery rule'), 'filter_rule'), new CFormField((new CTextBox('filter_rule', $filter['rule']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))])
-	->addItem([new CLabel(_('Type')), new CFormField((new CCheckBoxList('filter_sections'))->setOptions($check_options($type_names, $filter['sections'])))])
+	->addItem([new CLabel(_('Protocol')), new CFormField((new CCheckBoxList('filter_protocols'))->setOptions($check_options($protocol_names, $filter['protocols'])))])
 	->addItem([new CLabel(_('Neighbor'), 'filter_neighbor'), new CFormField((new CTextBox('filter_neighbor', $filter['neighbor']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))])
 	->addItem([new CLabel(_('Local port'), 'filter_port'), new CFormField((new CTextBox('filter_port', $filter['port']))->setWidth(ZBX_TEXTAREA_FILTER_STANDARD_WIDTH))]);
 
@@ -85,7 +85,7 @@ $sorting = static fn (string $label, string $field) => make_sorting_header($labe
 $table = (new CTableInfo())
 	->setHeader([
 		(new CColHeader((new CCheckBox('all_rows'))->onClick("checkAll('topology_observations', 'all_rows', 'rowids');")))->addClass(ZBX_STYLE_CELL_WIDTH),
-		$sorting(_('Host'), 'host'), $sorting(_('Discovery rule'), 'rule'), $sorting(_('Type'), 'section'), _('Local port'), _('Neighbor'), _('Result'), _('Status'),
+		$sorting(_('Host'), 'host'), $sorting(_('Discovery rule'), 'rule'), _('Local port'), _('Protocol'), _('Neighbor'), _('Result'), _('Status'),
 		$sorting(_('Last seen'), 'last_seen'), _('State')
 	])
 	->setPageNavigation($data['paging']);
@@ -94,65 +94,44 @@ foreach ($data['rows'] as $row) {
 	$lost = $row['status'] == CTopologyObservationRow::STATUS_LOST;
 	$values = $row['values'];
 	$observation = $row['observation'];
-	$is_neighbor = $row['section'] == ZBX_TOPOLOGY_SECTION_NEIGHBOR;
 
 	// all of these values came from the network: the tags escape them
-	$local_port = '';
-	$neighbor = '';
+	$local_port = (string) ($observation['local_port']['name'] ?? $values['loc_port_desc'] ?? $values['loc_port_id'] ?? '');
+	$protocol = $protocol_names[$values['source'] ?? ''] ?? '';
+	$attrs = $observation['remote_attrs'] ?? $values;
+	$neighbor_name = (string) ($observation['remote_device']['name'] ?? '');
 
-	if ($is_neighbor) {
-		$local_port = (string) ($observation['local_port']['name'] ?? $values['loc_port_desc'] ?? $values['loc_port_id'] ?? '');
-		$attrs = $observation['remote_attrs'] ?? $values;
-		$neighbor_name = (string) ($observation['remote_device']['name'] ?? '');
-
-		if ($neighbor_name === '') {
-			$neighbor_name = implode(' ', array_filter([
-				$attrs['rem_sysname'] ?? null, $attrs['rem_chassis'] ?? null, $attrs['rem_mgmt_ip'] ?? null
-			], static fn ($part): bool => $part !== null && $part !== ''));
-		}
-
-		// the Device as a link when the user may see it (the API leaves its id out otherwise): the list filtered by it
-		$deviceid = $row['result']['device_id'] ?? '';
-		$neighbor = $deviceid !== '' && $row['neighbor_filter'] !== ''
-			? new CLink($neighbor_name !== '' ? $neighbor_name : '#'.$deviceid, (new CUrl('zabbix.php'))
-				->setArgument('action', 'topologyobservation.list')
-				->setArgument('filter_set', 1)
-				->setArgument('filter_neighbor', $row['neighbor_filter']))
-			: $neighbor_name;
-	}
-	elseif ($row['section'] == ZBX_TOPOLOGY_SECTION_PORT) {
-		$local_port = (string) ($values['name'] ?? '');
+	if ($neighbor_name === '') {
+		$neighbor_name = implode(' ', array_filter([
+			$attrs['rem_sysname'] ?? null, $attrs['rem_chassis'] ?? null, $attrs['rem_mgmt_ip'] ?? null
+		], static fn ($part): bool => $part !== null && $part !== ''));
 	}
 
-	// a Neighbor row with the protocol that reported it (D204)
-	$type = $type_names[$row['section']] ?? $row['section'];
-	$protocol = (string) ($values['source'] ?? '');
+	// the Device as a link when the user may see it (the API leaves its id out otherwise): the list filtered by it
+	$deviceid = $row['result']['device_id'] ?? '';
+	$neighbor = $deviceid !== '' && $row['neighbor_filter'] !== ''
+		? new CLink($neighbor_name !== '' ? $neighbor_name : '#'.$deviceid, (new CUrl('zabbix.php'))
+			->setArgument('action', 'topologyobservation.list')
+			->setArgument('filter_set', 1)
+			->setArgument('filter_neighbor', $row['neighbor_filter']))
+		: $neighbor_name;
 
-	if ($is_neighbor && in_array($protocol, ['lldp', 'cdp', 'mndp'], true)) {
-		$type .= ' ('.strtoupper($protocol).')';
+	if ($lost) {
+		$result = (new CSpan(_('Lost')))->addClass(ZBX_STYLE_GREY);
 	}
-
-	// the result: of a Neighbor row only (a Port and a Device row have none)
-	$result = '—';
-
-	if ($is_neighbor) {
-		if ($lost) {
-			$result = (new CSpan(_('Lost')))->addClass(ZBX_STYLE_GREY);
-		}
-		elseif (!empty($row['result'])) {
-			$outcome = $row['result']['outcome'];
-			$label = $outcome === 'duplicate_claim' && $row['claim_name'] !== ''
-				? _s('Duplicate of %1$s', $row['claim_name'])
-				: ($outcome_names[$outcome] ?? $outcome);
-			$reason = $observation !== null ? CTopologyObservationText::reason($observation, is_string($neighbor) ? $neighbor : $neighbor_name) : '';
-			$result = [$label, $reason !== '' ? (new CDiv($reason))->addClass(ZBX_STYLE_GREY) : null];
-		}
-		else {
-			$state = $row['disabled'] == 1 ? _('Disabled')
-				: ($row['host_status'] != HOST_STATUS_MONITORED ? _('Host disabled')
-				: ($row['rule_status'] != ITEM_STATUS_ACTIVE ? _('Rule disabled') : _('Not processed yet')));
-			$result = (new CSpan($state))->addClass(ZBX_STYLE_GREY);
-		}
+	elseif (!empty($row['result'])) {
+		$outcome = $row['result']['outcome'];
+		$label = $outcome === 'duplicate_claim' && $row['claim_name'] !== ''
+			? _s('Duplicate of %1$s', $row['claim_name'])
+			: ($outcome_names[$outcome] ?? $outcome);
+		$reason = $observation !== null ? CTopologyObservationText::reason($observation, is_string($neighbor) ? $neighbor : $neighbor_name) : '';
+		$result = [$label, $reason !== '' ? (new CDiv($reason))->addClass(ZBX_STYLE_GREY) : null];
+	}
+	else {
+		$state = $row['disabled'] == 1 ? _('Disabled')
+			: ($row['host_status'] != HOST_STATUS_MONITORED ? _('Host disabled')
+			: ($row['rule_status'] != ITEM_STATUS_ACTIVE ? _('Rule disabled') : _('Not processed yet')));
+		$result = (new CSpan($state))->addClass(ZBX_STYLE_GREY);
 	}
 
 	$status = $lost
@@ -167,8 +146,8 @@ foreach ($data['rows'] as $row) {
 		new CCheckBox('rowids['.$row['topo_lld_rowid'].']', $row['topo_lld_rowid']),
 		(new CLinkAction($row['host']))->setMenuPopup(CMenuPopupHelper::getHost($row['hostid'])),
 		$row['rule'],
-		$type,
 		$local_port,
+		$protocol,
 		$neighbor,
 		$result,
 		$status,
@@ -188,7 +167,7 @@ else {
 	$form->addItem($table);
 }
 
-$page = (new CHtmlPage())->setTitle(_('Topology observations'));
+$page = (new CHtmlPage())->setTitle(_('Discovered links'));
 
 // with exactly one host in the filter, the host navigation, as the list of items
 if (count($filter['hostids']) == 1) {

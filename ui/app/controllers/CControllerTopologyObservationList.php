@@ -15,7 +15,8 @@
 
 
 /**
- * The topology observations of the hosts that the user can read (UI spec §12.11, D197): the rows that the topology rules create, with their results.
+ * The discovered links of the hosts that the user can read (UI spec §12.11, D197): the neighbor rows that the topology rules create, with their
+ * results (task 249: no other rows are shown).
  *
  * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. "Neighbor" also finds the rows whose result is a Device with the text in its name or hardware
  * ID, "Local port" the rows whose result has a local port of exactly this name (D204).
@@ -36,13 +37,13 @@ class CControllerTopologyObservationList extends CController {
 			'filter_groupids' =>	'array_db hosts_groups.groupid',
 			'filter_hostids' =>		'array_db hosts.hostid',
 			'filter_rule' =>		'string',
-			'filter_sections' =>	'array',
+			'filter_protocols' =>	'array',
 			'filter_neighbor' =>	'string',
 			'filter_port' =>		'string',
 			'filter_outcomes' =>	'array',
 			'filter_status' =>		'in -1,0,1',
 			'filter_disabled' =>	'in -1,0,1',
-			'sort' =>				'in host,rule,section,last_seen',
+			'sort' =>				'in host,rule,last_seen',
 			'sortorder' =>			'in '.ZBX_SORT_DOWN.','.ZBX_SORT_UP,
 			'page' =>				'ge 1'
 		]);
@@ -62,6 +63,7 @@ class CControllerTopologyObservationList extends CController {
 	protected function doAction(): void {
 		$sort = $this->getInput('sort', CProfile::get(self::PROFILE.'sort', 'host'));
 		$sortorder = $this->getInput('sortorder', CProfile::get(self::PROFILE.'sortorder', ZBX_SORT_UP));
+		$sort = in_array($sort, ['host', 'rule', 'last_seen']) ? $sort : 'host';
 		CProfile::update(self::PROFILE.'sort', $sort, PROFILE_TYPE_STR);
 		CProfile::update(self::PROFILE.'sortorder', $sortorder, PROFILE_TYPE_STR);
 
@@ -114,15 +116,15 @@ class CControllerTopologyObservationList extends CController {
 			'csrf_token' => CCsrfTokenHelper::get('topologyobservation'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);
-		$response->setTitle(_('Topology observations'));
+		$response->setTitle(_('Discovered links'));
 		$this->setResponse($response);
 	}
 
 	/**
-	 * The kept filter, after the change that the URL asks for. Without a kept filter: the type Neighbor and every result but "applied". An empty list means no restriction.
+	 * The kept filter, after the change that the URL asks for. Without a kept filter: every result but "applied". An empty list means no restriction.
 	 */
 	private function readFilter(): array {
-		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'sections' => PROFILE_TYPE_INT, 'outcomes' => PROFILE_TYPE_STR];
+		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'protocols' => PROFILE_TYPE_STR, 'outcomes' => PROFILE_TYPE_STR];
 		$texts = ['rule', 'neighbor', 'port'];
 		$states = ['status', 'disabled'];
 
@@ -173,7 +175,6 @@ class CControllerTopologyObservationList extends CController {
 		}
 
 		if (!CProfile::get(self::PROFILE.'filter.set', 0)) {
-			$filter['sections'] = [ZBX_TOPOLOGY_SECTION_NEIGHBOR];
 			$filter['outcomes'] = array_merge(
 				array_values(array_diff(CTopologyGets::OBSERVATION_OUTCOMES, [CTopologyGets::OBSERVATION_OUTCOMES['applied']])), ['none']
 			);
@@ -185,12 +186,13 @@ class CControllerTopologyObservationList extends CController {
 	private function getRows(array $filter, string $sort, string $sortorder, int $limit): array {
 		$options = [
 			'selectResult' => API_OUTPUT_EXTEND,
-			'sortfield' => $sort === 'last_seen' || $sort === 'section' ? $sort : 'name',
-			'sortorder' => $sort === 'last_seen' || $sort === 'section' ? $sortorder : ZBX_SORT_UP,
+			'sections' => [ZBX_TOPOLOGY_SECTION_NEIGHBOR],
+			'sortfield' => $sort === 'last_seen' ? $sort : 'name',
+			'sortorder' => $sort === 'last_seen' ? $sortorder : ZBX_SORT_UP,
 			'limit' => $limit
 		];
 
-		foreach (['groupids', 'hostids', 'sections', 'outcomes'] as $name) {
+		foreach (['groupids', 'hostids', 'protocols', 'outcomes'] as $name) {
 			if ($filter[$name]) {
 				$options[$name] = $filter[$name];
 			}

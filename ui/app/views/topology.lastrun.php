@@ -84,8 +84,8 @@ if ($summary !== null) {
 		// UI spec 0.8 §12.10 item 16 (s8-06): a count for each result, a chip; a click filters the list
 		$outcomes[] = (new CSpan([$outcome_labels[$outcome].': ', $link]))->addClass('topology-result-chip')->addClass($summary['observations'][$outcome] ?? 0 ? null : ZBX_STYLE_GREY);
 	}
-	$outcomes[] = new CLink(_('All observations'), $list_url());
-	$summary_table->addRow([_('Observations by result'), $outcomes]);
+	$outcomes[] = new CLink(_('All discovered links'), $list_url());
+	$summary_table->addRow([_('Discovered links by result'), $outcomes]);
 }
 
 $body = [

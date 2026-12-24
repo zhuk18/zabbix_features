@@ -2081,7 +2081,7 @@ const view = new class {
 			? `filter_hostids%5B%5D=${encodeURIComponent(node.hostid)}`
 			: (neighbor ? `filter_neighbor=${encodeURIComponent(neighbor)}` : null);
 		if (observations !== null) {
-			item(<?= json_encode(_('Topology observations')) ?>, () => this.openObservations(observations));
+			item(<?= json_encode(_('Discovered links')) ?>, () => this.openObservations(observations));
 		}
 		const group = (this.leaf_groups ?? []).find(candidate => String(candidate.parent) === String(node.id));
 		if (group) {
@@ -2139,12 +2139,12 @@ const view = new class {
 	// D204: the rows of a port are those of the host that reports it, by the name of the port; a port of a Device without a host reports nothing and has no item
 	portObservationsItem(item, place, hostid, port_name) {
 		if (hostid && port_name) {
-			item(<?= json_encode(_('Topology observations')) ?> + ` (${place})`, () => this.openObservations(
+			item(<?= json_encode(_('Discovered links')) ?> + ` (${place})`, () => this.openObservations(
 				`filter_hostids%5B%5D=${encodeURIComponent(hostid)}&filter_port=${encodeURIComponent(port_name)}`));
 		}
 	}
 
-	// The menu of a line (§12.3): Link details (the link panel, as a click opened it before), Topology observations of the port, Unlink (a manual link, with the confirmation). A LAG bundle: Link details
+	// The menu of a line (§12.3): Link details (the link panel, as a click opened it before), Discovered links of the port, Unlink (a manual link, with the confirmation). A LAG bundle: Link details
 	// (the bundle panel); Unlink is in its members. A ghost line (a manual link that discovery contradicts): Open link, Keep manual, Accept discovery.
 	lineMenuItems(entry) {
 		const items = [];

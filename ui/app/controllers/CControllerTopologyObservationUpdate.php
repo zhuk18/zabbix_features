@@ -48,10 +48,10 @@ class CControllerTopologyObservationUpdate extends CController {
 		$response = new CControllerResponseRedirect($url);
 
 		if ($result) {
-			CMessageHelper::setSuccessTitle($disabled ? _('Topology observations disabled') : _('Topology observations enabled'));
+			CMessageHelper::setSuccessTitle($disabled ? _('Discovered links disabled') : _('Discovered links enabled'));
 		}
 		else {
-			CMessageHelper::setErrorTitle($disabled ? _('Cannot disable topology observations') : _('Cannot enable topology observations'));
+			CMessageHelper::setErrorTitle($disabled ? _('Cannot disable discovered links') : _('Cannot enable discovered links'));
 		}
 
 		$this->setResponse($response);

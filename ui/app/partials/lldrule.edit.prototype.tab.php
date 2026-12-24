@@ -1027,7 +1027,7 @@ $formgrid
 	])
 	->addItem(
 		new CFormField([
-			(new CDiv(_('Lost topology observations are kept for this time. Links are kept by the topology run, not by this setting.')))
+			(new CDiv(_('Lost discovered links are kept for this time. Links are kept by the topology run, not by this setting.')))
 				->addClass('js-topology-lifetime-note')
 				->addClass(ZBX_STYLE_DISPLAY_NONE),
 			(new CDiv(_('The time when topology data was last seen is accurate only to the heartbeat.')))

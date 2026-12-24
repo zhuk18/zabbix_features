@@ -931,7 +931,7 @@ class CTopologyPrototype {
 		return self::markHostRows($view) + ['view_state' => ['state' => 'ok']];
 	}
 
-	/** A host node with rows of a topology rule gets `has_rows`: its menu has the item "Topology observations" (D197). One query for all the hosts of the view. */
+	/** A host node with rows of a topology rule gets `has_rows`: its menu has the item "Discovered links" (D197). One query for all the hosts of the view. */
 	private static function markHostRows(array $view): array {
 		$hostids = [];
 
@@ -947,7 +947,7 @@ class CTopologyPrototype {
 
 		$with_rows = array_fill_keys(array_column(DBfetchArray(DBselect(
 			'SELECT DISTINCT i.hostid FROM items i WHERE '.dbConditionId('i.hostid', $hostids).
-				' AND EXISTS (SELECT NULL FROM topo_lld_row r WHERE r.itemid=i.itemid)'
+				' AND EXISTS (SELECT NULL FROM topo_lld_row r WHERE r.itemid=i.itemid AND r.section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR.')'
 		)), 'hostid'), true);
 
 		foreach ($view['devices'] as &$node) {

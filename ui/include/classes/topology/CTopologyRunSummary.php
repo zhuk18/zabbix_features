@@ -162,7 +162,7 @@ class CTopologyRunSummary {
 			foreach (self::OUTCOMES as $outcome) {
 				$outcomes[] = $outcome.' '.($summary['observations'][$outcome] ?? 0);
 			}
-			$lines[] = '  observations: '.implode(', ', $outcomes);
+			$lines[] = '  discovered links: '.implode(', ', $outcomes);
 			if (isset($summary['stats']['heartbeat_gap_max_seconds'])) {
 				$lines[] = '  heartbeat gap: '.$summary['stats']['heartbeat_gap_max_seconds'].' s'.(($summary['stats']['heartbeat_gap_step'] ?? '') !== '' ? ' (closed in: '.$summary['stats']['heartbeat_gap_step'].')' : '');
 			}
