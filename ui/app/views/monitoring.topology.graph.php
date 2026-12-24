@@ -24,7 +24,7 @@ $this->includeJsFile('monitoring.topology.view.js.php', ['legend_collapsed' => (
 $page_styles = '
 .topology-prototype{display:flex;flex-direction:column;height:calc(100vh - 150px);min-height:520px}
 .topology-prototype.topology-kiosk{height:calc(100vh - 70px)}
-.topology-sys-desc{display:inline-block;max-width:calc(100% - 30px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.topology-sys-desc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}.topology-address-value:has(.topology-sys-desc){display:flex;align-items:center;gap:4px}.topology-sys-desc+.topology-copy-button{flex:none;margin-left:0}
 .topology-workspace{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:minmax(0,1fr);flex:1 1 0;min-height:0;overflow:hidden;border:1px solid #d9d9d9;background:#fff}
 #topology-canvas{grid-column:1;grid-row:1;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden}
 .topology-panel{grid-column:2;grid-row:1;min-width:0;min-height:0;overflow:auto;border-left:1px solid #d9d9d9;padding:16px;position:relative;transition:width .15s ease}
