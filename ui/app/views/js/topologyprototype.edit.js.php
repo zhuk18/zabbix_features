@@ -24,14 +24,6 @@ window.topology_prototype_edit_popup = new class {
 		this.overlay = overlays_stack.getById('topologyprototype.edit');
 		this.dialogue = this.overlay.$dialogue[0];
 		this.form_element = this.overlay.$dialogue.$body[0].querySelector('form');
-
-		for (const radio of this.form_element.querySelectorAll('input[name="type"]')) {
-			radio.addEventListener('change', () => {
-				for (const line of this.form_element.querySelectorAll('.js-type-help')) {
-					line.classList.toggle(<?= json_encode(ZBX_STYLE_DISPLAY_NONE) ?>, line.dataset.type !== radio.value);
-				}
-			});
-		}
 	}
 
 	submit() {

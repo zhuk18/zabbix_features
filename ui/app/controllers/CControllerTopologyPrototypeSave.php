@@ -28,7 +28,7 @@ class CControllerTopologyPrototypeSave extends CController {
 			'context' =>				'required|in host,template',
 			'parent_discoveryid' =>		'required|db items.itemid',
 			'topology_prototypeid' =>	'db topology_prototype.topology_prototypeid',
-			'type' =>					'in '.CTopologyRulePrototype::TYPE_DEVICE.','.CTopologyRulePrototype::TYPE_LINK,
+			'links' =>					'in '.CTopologyRulePrototype::LINKS_OFF.','.CTopologyRulePrototype::LINKS_ON,
 			'discover' =>				'in '.CTopologyRulePrototype::DISCOVER.','.CTopologyRulePrototype::NO_DISCOVER,
 			'description' =>			'db topology_prototype.description'
 		]);
@@ -51,8 +51,11 @@ class CControllerTopologyPrototypeSave extends CController {
 	}
 
 	protected function doAction(): void {
-		// the window sends the box "Discover" only when it is ticked
-		$tp = ['discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)];
+		// the window sends the boxes "Links to neighbors" and "Discover" only when they are ticked
+		$tp = [
+			'links' => (int) $this->getInput('links', CTopologyRulePrototype::LINKS_OFF),
+			'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)
+		];
 
 		// a read-only description of an inherited prototype is the stored one, which the API accepts
 		if ($this->hasInput('description')) {
@@ -68,7 +71,6 @@ class CControllerTopologyPrototypeSave extends CController {
 		}
 		else {
 			$tp['itemid'] = $this->getInput('parent_discoveryid');
-			$tp['type'] = (int) $this->getInput('type', CTopologyRulePrototype::TYPE_DEVICE);
 			$result = API::TopologyPrototype()->create([$tp]);
 			$ok = _('Topology prototype created');
 			$fail = _('Cannot create topology prototype');

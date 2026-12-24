@@ -29,13 +29,13 @@ $table = (new CTableInfo())
 		(new CColHeader(
 			(new CCheckBox('all_prototypes'))->onClick("checkAll('".$form->getName()."', 'all_prototypes', 'topology_prototypeids');")
 		))->addClass(ZBX_STYLE_CELL_WIDTH),
-		_('Type'),
+		_('Discover topology'),
 		_('Discover')
 	]);
 
 foreach ($data['topology_prototypes'] as $p) {
 	$inherited = bccomp((string) $p['templateid'], '0') != 0;
-	$link = new CLink(CTopologyRulePrototype::getTypeLabel((int) $p['type']),
+	$link = new CLink(CTopologyRulePrototype::getLinksLabel((int) $p['links']),
 		(new CUrl('zabbix.php'))
 			->setArgument('action', 'popup')
 			->setArgument('popup', 'topologyprototype.edit')
@@ -95,8 +95,8 @@ $form->addItem([
 			(new CList())->addItem(
 				(new CSimpleButton(_('Create topology prototype')))
 					->setId('js-create')
-					// one prototype of each type: with both there is none to create
-					->setEnabled(!$data['read_only'] && count($data['topology_prototypes']) < 2)
+					// a rule has at most one
+					->setEnabled(!$data['read_only'] && !$data['topology_prototypes'])
 			)
 		))->setAttribute('aria-label', _('Content controls'))
 	)

@@ -23,12 +23,6 @@
 
 $p = $data['prototype'];
 $new = $p['topology_prototypeid'] == 0;
-// what comes from the rows of the rule
-$help = [
-	CTopologyRulePrototype::TYPE_DEVICE => _('From the rows of the rule: the device of the host and its ports.'),
-	CTopologyRulePrototype::TYPE_LINK => _('From the rows of the rule: discovered links, each one my port and my neighbor.')
-];
-
 $form = (new CForm())
 	->addItem((new CVar(CSRF_TOKEN_NAME, $data['csrf_token']))->removeId())
 	->setId('topology-prototype-form')
@@ -41,31 +35,23 @@ if (!$new) {
 	$form->addItem((new CVar('topology_prototypeid', $p['topology_prototypeid']))->removeId());
 }
 
-if ($new) {
-	$type_field = (new CRadioButtonList('type', (int) $p['type']))->setModern(true);
-
-	foreach ($data['types'] as $type) {
-		$type_field->addValue(CTopologyRulePrototype::getTypeLabel($type), $type);
-	}
-}
-else {
-	$type_field = CTopologyRulePrototype::getTypeLabel((int) $p['type']);
-}
-
-$help_lines = [];
-
-foreach ($help as $type => $text) {
-	$line = (new CDiv($text))->addClass(ZBX_STYLE_GREY)->addClass('js-type-help')->setAttribute('data-type', $type);
-
-	if ($type != $p['type']) {
-		$line->addClass(ZBX_STYLE_DISPLAY_NONE);
-	}
-
-	$help_lines[] = $line;
-}
-
 $form->addItem((new CFormGrid())
-	->addItem([new CLabel(_('Type'), $new ? 'type' : null), new CFormField([$type_field, $help_lines])])
+	->addItem([
+		new CLabel(_('Discover topology')),
+		new CFormField(
+			(new CList([
+				// always taken: a link starts at a port of the device
+				(new CCheckBox('device'))
+					->setLabel(_('Device and its ports'))
+					->setChecked(true)
+					->setEnabled(false),
+				(new CCheckBox('links', CTopologyRulePrototype::LINKS_ON))
+					->setLabel(_('Links to neighbors'))
+					->setChecked($p['links'] == CTopologyRulePrototype::LINKS_ON)
+					->setEnabled(!$data['discovered'])
+			]))->addClass(ZBX_STYLE_LIST_CHECK_RADIO)
+		)
+	])
 	->addItem([
 		new CLabel(_('Description'), 'description'),
 		new CFormField((new CTextArea('description', $p['description']))

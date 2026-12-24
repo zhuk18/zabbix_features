@@ -15,7 +15,7 @@
 
 
 /**
- * Form of a topology prototype, a modal window: the type (fixed after creation), the description, Discover.
+ * Form of a topology prototype, a modal window: what it takes from the rule, the description, Discover.
  */
 class CControllerTopologyPrototypeEdit extends CController {
 
@@ -61,7 +61,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 
 		if ($this->hasInput('topology_prototypeid')) {
 			$prototype = API::TopologyPrototype()->get([
-				'output' => ['topology_prototypeid', 'templateid', 'type', 'discover', 'description'],
+				'output' => ['topology_prototypeid', 'templateid', 'discover', 'links', 'description'],
 				'topology_prototypeids' => $this->getInput('topology_prototypeid'),
 				'discoveryids' => $parent['itemid'],
 				'editable' => true
@@ -78,26 +78,14 @@ class CControllerTopologyPrototypeEdit extends CController {
 	}
 
 	protected function doAction(): void {
-		$types = [CTopologyRulePrototype::TYPE_DEVICE, CTopologyRulePrototype::TYPE_LINK];
-
-		if (!$this->prototype) {
-			// a rule has at most one prototype of each type: the missing ones are offered
-			$existing = array_column(API::TopologyPrototype()->get([
-				'output' => ['type'],
-				'discoveryids' => $this->parent_discovery['itemid']
-			]), 'type');
-			$types = array_values(array_diff($types, $existing));
-		}
-
 		$p = $this->prototype + ['topology_prototypeid' => '0', 'templateid' => '0', 'discover' => CTopologyRulePrototype::DISCOVER,
-			'description' => '', 'type' => $types ? $types[0] : CTopologyRulePrototype::TYPE_DEVICE
+			'links' => CTopologyRulePrototype::LINKS_ON, 'description' => ''
 		];
 
 		$this->setResponse(new CControllerResponseData([
 			'parent_discoveryid' => $this->parent_discovery['itemid'],
 			'context' => $this->getInput('context'),
 			'prototype' => $p,
-			'types' => $types,
 			'inherited' => bccomp((string) $p['templateid'], '0') != 0,
 			'discovered' => CTopologyPrototypeHelper::isDiscovered($this->parent_discovery),
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),

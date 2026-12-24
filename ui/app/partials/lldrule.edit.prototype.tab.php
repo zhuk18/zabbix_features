@@ -1029,7 +1029,10 @@ $formgrid
 		new CFormField([
 			(new CDiv(_('Lost discovered links are kept for this time. Links are kept by the topology run, not by this setting.')))
 				->addClass('js-topology-lifetime-note')
-				->addClass(ZBX_STYLE_DISPLAY_NONE),
+				->addClass(ZBX_STYLE_DISPLAY_NONE)
+				// a topology rule is a stored rule with a topology prototype
+				->setAttribute('data-topology', (int) (!empty($lldrule['itemid'])
+					&& CTopologyRunRow::getTopologyRuleIds([$lldrule['itemid']]))),
 			(new CDiv(_('The time when topology data was last seen is accurate only to the heartbeat.')))
 				->addClass('js-topology-heartbeat-note')
 				->addClass(ZBX_STYLE_DISPLAY_NONE)

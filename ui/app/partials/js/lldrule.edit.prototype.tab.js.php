@@ -266,12 +266,12 @@ var LldRuleEditPrototypeTab = class {
 	}
 
 	#updateTopologyNotes() {
-		const topology = this.#container.querySelector('[name="topology"][type="checkbox"]').checked;
+		const lifetime_note = this.#container.querySelector('.js-topology-lifetime-note');
+		const topology = lifetime_note.dataset.topology === '1';
 		const heartbeat = [...this.#form_element.querySelectorAll('[name^="preprocessing["][name$="[type]"]')]
 			.some(type => type.value == <?= ZBX_PREPROC_THROTTLE_TIMED_VALUE ?>);
 
-		this.#container.querySelector('.js-topology-lifetime-note')
-			.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !topology);
+		lifetime_note.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !topology);
 		this.#container.querySelector('.js-topology-heartbeat-note')
 			.classList.toggle('<?= ZBX_STYLE_DISPLAY_NONE ?>', !topology || !heartbeat);
 	}
