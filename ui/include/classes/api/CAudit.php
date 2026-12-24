@@ -93,6 +93,7 @@ class CAudit {
 	public const RESOURCE_TOPOLOGY_PORT = 60;
 	public const RESOURCE_TOPOLOGY_LINK = 61;
 	public const RESOURCE_TOPOLOGY_RUN = 62;
+	public const RESOURCE_TOPOLOGY_PROTOTYPE = 63;
 	public const RESOURCE_TOPOLOGY_OBSERVATION = 64;
 
 	/**
@@ -129,6 +130,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_PORT => 'topo_nodes',
 		self::RESOURCE_TOPOLOGY_LINK => 'topo_edges',
 		self::RESOURCE_TOPOLOGY_RUN => 'topo_run',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototype',
 		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topo_lld_row',
 		self::RESOURCE_LLD_RULE => 'items',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'items',
@@ -171,6 +173,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_DEVICE => 'deviceid',
 		self::RESOURCE_TOPOLOGY_PORT => 'portid',
 		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototypeid',
 		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topo_lld_rowid'
 	];
 
@@ -192,6 +195,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_PORT => 'name',
 		self::RESOURCE_TOPOLOGY_LINK => 'linkid',
 		self::RESOURCE_TOPOLOGY_RUN => 'name',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'name',
 		self::RESOURCE_TOPOLOGY_OBSERVATION => 'name',
 		self::RESOURCE_LLD_RULE => 'name',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'name',
@@ -243,6 +247,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_PORT => 'topologyport',
 		self::RESOURCE_TOPOLOGY_LINK => 'topologylink',
 		self::RESOURCE_TOPOLOGY_RUN => 'topologyrun',
+		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topologyprototype',
 		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topologyobservationrow',
 		self::RESOURCE_LLD_RULE => 'discoveryrule',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'discoveryruleprototype',

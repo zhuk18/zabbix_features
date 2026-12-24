@@ -750,6 +750,7 @@ class CConfigurationExportBuilder {
 				'item_prototypes' => $this->formatItems($discoveryRule['itemPrototypes'], $simple_trigger_prototypes),
 				'trigger_prototypes' => $this->formatTriggers($discoveryRule['triggerPrototypes']),
 				'graph_prototypes' => $this->formatGraphs($discoveryRule['graphPrototypes']),
+				'topology_prototypes' => $this->formatTopologyPrototypes($discoveryRule['topologyPrototypes']),
 				'host_prototypes' => $this->formatHostPrototypes($discoveryRule['hostPrototypes']),
 				'jmx_endpoint' => $discoveryRule['jmx_endpoint'],
 				'timeout' => $discoveryRule['timeout'],
@@ -1017,6 +1018,23 @@ class CConfigurationExportBuilder {
 			}
 
 			$result[] = $data;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Format topology prototypes: the type and the discover flag as strings; one of a template has a UUID.
+	 */
+	protected function formatTopologyPrototypes(array $topology_prototypes): array {
+		$result = [];
+
+		foreach ($topology_prototypes as $tp) {
+			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
+				'type' => $tp['type'],
+				'discover' => $tp['discover'],
+				'description' => $tp['description']
+			];
 		}
 
 		return $result;

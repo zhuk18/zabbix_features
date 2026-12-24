@@ -1244,6 +1244,90 @@ class CConfigurationImport {
 		unset($discovery_rules);
 	}
 
+	/**
+	 * Topology prototypes of the imported discovery rules and rule prototypes: matched by rule and type, created or updated. With "Update
+	 * existing" and "Delete missing" a rule of the file loses its own prototypes that the file does not have.
+	 */
+	private function processTopologyPrototypes(): void {
+		$types = array_flip(CTopologyRulePrototype::getTypeExportStrings());
+		$rules = [];
+
+		foreach ($this->topology_prototypes as $host => $by_key) {
+			$hostid = $this->referencer->findTemplateidOrHostidByHost($host);
+
+			foreach ($by_key as $key => $topology_prototypes) {
+				$itemid = $this->referencer->findItemidByKey($hostid, (string) $key);
+
+				if ($itemid !== null) {
+					$rules[$itemid] = [];
+
+					foreach ($topology_prototypes as $tp) {
+						$type = is_numeric($tp['type']) ? (int) $tp['type'] : $types[$tp['type']];
+						$rules[$itemid][$type] = $tp;
+					}
+				}
+			}
+		}
+
+		$this->topology_prototypes = [];
+
+		if (!$rules) {
+			return;
+		}
+
+		$db = [];
+
+		foreach (API::TopologyPrototype()->get([
+			'output' => ['topology_prototypeid', 'itemid', 'templateid', 'type'],
+			'discoveryids' => array_keys($rules)
+		]) as $row) {
+			$db[$row['itemid']][$row['type']] = $row;
+		}
+
+		$to_create = [];
+		$to_update = [];
+		$to_delete = [];
+
+		foreach ($rules as $itemid => $topology_prototypes) {
+			foreach ($topology_prototypes as $type => $tp) {
+				$values = ['discover' => (int) $tp['discover'], 'description' => $tp['description'] ?? ''];
+
+				if (isset($db[$itemid][$type])) {
+					// an inherited prototype follows its template: only the flag can differ
+					if (bccomp((string) $db[$itemid][$type]['templateid'], '0') != 0) {
+						unset($values['description']);
+					}
+
+					$to_update[] = ['topology_prototypeid' => $db[$itemid][$type]['topology_prototypeid']] + $values;
+				}
+				else {
+					$to_create[] = ['itemid' => $itemid, 'type' => $type]
+						+ (array_key_exists('uuid', $tp) ? ['uuid' => $tp['uuid']] : []) + $values;
+				}
+			}
+
+			if ($this->options['discoveryRules']['updateExisting'] && $this->options['discoveryRules']['deleteMissing']) {
+				foreach ($db[$itemid] ?? [] as $type => $row) {
+					if (!array_key_exists($type, $topology_prototypes) && bccomp((string) $row['templateid'], '0') == 0) {
+						$to_delete[] = $row['topology_prototypeid'];
+					}
+				}
+			}
+		}
+
+		if ($to_delete) {
+			API::TopologyPrototype()->delete($to_delete);
+		}
+
+		if ($to_update) {
+			API::TopologyPrototype()->update($to_update);
+		}
+
+		if ($to_create) {
+			API::TopologyPrototype()->create($to_create);
+		}
+	}
+
 	private function processChildPrototypes(array $discovery_rules_by_hosts): void {
 		$order_tree = $this->getOrderedItemPrototypes($discovery_rules_by_hosts);
 
@@ -1509,6 +1593,8 @@ class CConfigurationImport {
 			API::HostPrototype()->create($host_prototypes_to_create);
 		}
 
+		$this->processTopologyPrototypes();
+
 		// Refresh prototypes because templated ones can be inherited to host and used in triggers prototypes or graph
 		//   prototypes.
 		$this->referencer->refreshItems();
@@ -1745,7 +1831,15 @@ class CConfigurationImport {
 		}
 	}
 
+	/**
+	 * Topology prototypes of the imported rules by host and rule key: the rule is passed to the API without them.
+	 */
+	private array $topology_prototypes = [];
+
 	private function prepareDiscoveryRuleForApi(string $host, array &$discovery_rule): void {
+		$this->topology_prototypes[$host][$discovery_rule['key_']] = $discovery_rule['topology_prototypes'] ?? [];
+		unset($discovery_rule['topology_prototypes']);
+
 		unset($discovery_rule['item_prototypes'], $discovery_rule['trigger_prototypes'],
 			$discovery_rule['graph_prototypes'], $discovery_rule['host_prototypes'],
 			$discovery_rule['discovery_prototypes']
