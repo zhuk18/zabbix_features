@@ -106,7 +106,7 @@ try:
     while time.time() < end:
         api.try_call('task.create', [{'type': 6, 'request': {'itemid': i}} for i in snmp_items + [r['itemid'] for r in rules if r['itemid'] in typed]])
         time.sleep(15)
-        snaps = [s for s in api.call('topologysnapshot.get', {'hostids': [hostid]}) if s['clock'] != '0']
+        snaps = sql("select itemid from topo_lld_snapshot where hostid = %s and clock > 0" % int(hostid))
         if len(snaps) >= 3:
             break
     check(len(snaps) >= 3, 'the topology rules of the host have snapshots (%d)' % len(snaps), snaps)

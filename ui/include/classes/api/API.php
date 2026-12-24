@@ -524,13 +524,6 @@ class API {
 	}
 
 	/**
-	 * @return CTopologyObservation
-	 */
-	public static function TopologyObservation() {
-		return self::getApi('topologyobservation');
-	}
-
-	/**
 	 * @return CTopologyObservationRow
 	 */
 	public static function TopologyObservationRow() {
@@ -556,13 +549,6 @@ class API {
 	 */
 	public static function TopologyRun() {
 		return self::getApi('topologyrun');
-	}
-
-	/**
-	 * @return CTopologySnapshot
-	 */
-	public static function TopologySnapshot() {
-		return self::getApi('topologysnapshot');
 	}
 
 	/**

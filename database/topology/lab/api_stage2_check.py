@@ -33,8 +33,6 @@ MANAGE = 'manage_topology'
 METHODS = {}
 for service in ('topologydevice', 'topologyport', 'topologylink', 'topologyrun', 'topologydecision'):
     METHODS[service + '.get'] = (1, None)
-METHODS['topologyobservation.get'] = (2, None)
-METHODS['topologysnapshot.get'] = (3, None)
 for method in ('create', 'update', 'delete', 'merge', 'dismissduplicate', 'revokedismissal', 'acceptchassis'):
     METHODS['topologydevice.' + method] = (2, MANAGE)
 for method in ('create', 'update', 'delete'):
@@ -42,7 +40,7 @@ for method in ('create', 'update', 'delete'):
 for method in ('create', 'update', 'delete', 'acceptdiscovery', 'keep', 'revoke'):
     METHODS['topologylink.' + method] = (2, MANAGE)
 METHODS['topologyrun.request'] = (2, MANAGE)
-assert len(METHODS) == 24, len(METHODS)
+assert len(METHODS) == 22, len(METHODS)
 
 
 def expected(user, method):

@@ -4,6 +4,7 @@ import os
 import time
 import urllib.request
 
+from . import db
 from .model import LabError
 
 TAG = 'lab.managed'
@@ -499,27 +500,17 @@ def reseed_interface_rule(api, template_name, log=print):
     return True
 
 
-def snapshot_rows(api):
-    """'<host>/<rule>' -> the rows of the topology snapshot (normalized fields, as the server stored them): what ingest reads. Through the API (task 177; API spec 0.25 §5.5, §10, the row
-    `snapshot_rows`): topologysnapshot.get with selectRows; was an SQL read of topo_lld_snapshot. Only the rules that have a snapshot (state not "none"), as the table had them.
-    <rule> is the discovery rule's key without its prefix (topology.push.lldp is 'lldp'). The one rule of "Topology by SNMP" (task 223) is split by what a row is, into 'device', 'ports', 'lldp' and
-    'cdp', so that a report of an LLD run and of a push run compare."""
-    snaps = [s for s in api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'state'], 'selectRows': 'extend'}) if s['state'] != SNAPSHOT_NONE]
-    if not snaps:
-        return {}
-    keys = {i['itemid']: i['key_'] for i in api.call('discoveryrule.get', {'output': ['itemid', 'key_'], 'itemids': [s['itemid'] for s in snaps]})}
-    hosts = {h['hostid']: h['host'] for h in api.call('host.get', {'output': ['hostid', 'host'], 'hostids': sorted({s['hostid'] for s in snaps})})}
+def snapshot_rows(conn):
+    """'<host>/<rule>' -> the rows of the topology snapshot (normalized fields, as the server stored them): what ingest reads. Read by SQL, read only (task 255, D218: the API has no
+    method for it). Only the rules that have a snapshot. <rule> is the discovery rule's key without its prefix (topology.push.lldp is 'lldp'). The one rule of "Topology by SNMP"
+    (task 223) is split by what a row is, into 'device', 'ports', 'lldp' and 'cdp', so that a report of an LLD run and of a push run compare."""
     out = {}
-    for s in sorted(snaps, key=lambda s: (hosts.get(s['hostid'], ''), keys.get(s['itemid'], ''))):
-        rule = keys.get(s['itemid'], 'item%s' % s['itemid']).replace('topology.push.', '').replace('topology.', '')
-        host = hosts.get(s['hostid'], 'host%s' % s['hostid'])
+    for s in sorted(db.snapshots(conn), key=lambda s: (s['host'], s['key_'])):
+        rule = s['key_'].replace('topology.push.', '').replace('topology.', '')
         if rule != 'discovery':
-            out['%s/%s' % (host, rule)] = s['rows']
+            out['%s/%s' % (s['host'], rule)] = s['rows']
             continue
         for row in s['rows']:
             part = row.get('source') if row.get('source') in ('lldp', 'cdp') else 'ports' if 'if_index' in row else 'device'
-            out.setdefault('%s/%s' % (host, part), []).append(row)
+            out.setdefault('%s/%s' % (s['host'], part), []).append(row)
     return out
-
-
-SNAPSHOT_NONE = '3'      # topologysnapshot.get `state`: 0 fresh, 1 old, 2 not used, 3 none (API §4.5): a rule without a snapshot

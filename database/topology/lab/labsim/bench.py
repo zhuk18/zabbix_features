@@ -357,27 +357,20 @@ def run(settings, api, conn, cfg, steps=(0, 1, 2), log=print, remove_after=False
     return report
 
 
-def shares(api):
-    """The shares of the shape on the stand that is in the topo_* tables: read from the snapshots that are there (the NEIGHBORS and PORTS snapshots of the reporters), through the API
-    (task 177: topologysnapshot.get with selectRows, API §10; was an SQL read of topo_lld_snapshot)."""
+def shares(conn):
+    """The shares of the shape on the stand that is in the topo_* tables: read from the snapshots that are there (the NEIGHBORS and PORTS snapshots of the reporters), by SQL, read only."""
     reporters = {}
     chassis_of = {}
-    snapshots = api.call('topologysnapshot.get', {'output': ['itemid', 'hostid', 'state'], 'selectRows': 'extend'})
-    sections = {}      # the row types of each rule; the bench rules have one each
-    for x in api.call('topologyobservationrow.get', {'output': ['itemid', 'section'], 'itemids': [r['itemid'] for r in snapshots]}):
-        sections[x['itemid']] = sorted(set(sections.get(x['itemid'], []) + [int(x['section'])]))
-    for row in snapshots:
-        if row['state'] == '3':      # no snapshot
-            continue
-        rows = row['rows']
-        r = reporters.setdefault(row['hostid'], {'ports': 0, 'lldp': [], 'cdp': [], 'chassis': None})
+    for rule in db.snapshots(conn):
+        rows = rule['rows']
+        r = reporters.setdefault(rule['hostid'], {'ports': 0, 'lldp': [], 'cdp': [], 'chassis': None})
         # the bench rules have one section each
-        if sections.get(row['itemid']) == [1]:
+        if rule['sections'] == [1]:
             r['ports'] += len(rows)
             for x in rows:
                 if x.get('loc_chassis'):
                     r['chassis'] = x['loc_chassis']
-        elif sections.get(row['itemid']) == [2]:
+        elif rule['sections'] == [2]:
             for x in rows:
                 r['cdp' if x.get('source') == 'cdp' else 'lldp'].append(x)
     for h, r in reporters.items():

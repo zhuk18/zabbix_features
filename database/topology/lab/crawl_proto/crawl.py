@@ -54,14 +54,35 @@ def snmp_probe(address, port, community, timeout=2, retries=1):
     return True, p.stdout.strip().strip('"')
 
 
+class Tables:
+    """What the crawl reads from the tables by SQL, read only (task 255, D218: the API has no method for it). The database: ZBX_DB, default `zabbix`."""
+
+    def rows(self, sql):
+        p = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', os.environ.get('ZBX_DB', 'zabbix'), '-e', sql], capture_output=True, text=True, check=True)
+        return [line.split('\t') for line in p.stdout.splitlines()]
+
+    def capabilities(self):
+        """(deviceid, rem_sys_cap) of every neighbor that a run resolved to a Device."""
+        return [(device, json.loads(attrs).get('rem_sys_cap') or '') for device, attrs in
+                self.rows('select device_id, remote_attrs from topo_link_state where device_id is not null and remote_attrs is not null')]
+
+    def neighbor_clocks(self, hostids):
+        """(hostid, clock) of the snapshots with neighbor rows of these hosts."""
+        return [(host, int(clock)) for host, clock in self.rows('select s.hostid, s.clock from topo_lld_snapshot s where s.hostid in (%s)'
+                ' and exists (select 1 from topo_lld_row r where r.itemid = s.itemid and r.section = 2)' % ','.join(str(int(h)) for h in hostids))]
+
+    def neighbor_results(self):
+        return int(self.rows('select count(*) from topo_link_state')[0][0])
+
+
 class Crawl:
     """cfg keys: crawl (name), groupid, templateids, subnets, capabilities, port, community, max_hosts, poller (None: the poller of the reporter),
-    wait_snapshots, wait_run, config_wait, probe (callable), sleep, now."""
+    wait_snapshots, wait_run, config_wait, probe (callable), sleep, now, tables."""
 
     def __init__(self, api, cfg, log=print):
         self.api, self.log = api, log
         c = dict(crawl='crawl', templateids=[], subnets=[], capabilities=('bridge', 'router'), port='161', community='{$SNMP_COMMUNITY}', max_hosts=None, poller=None,
-                 wait_snapshots=120, wait_run=300, config_wait=12, probe=snmp_probe, sleep=time.sleep, now=time.time, probe_check=True)
+                 wait_snapshots=120, wait_run=300, config_wait=12, probe=snmp_probe, sleep=time.sleep, now=time.time, probe_check=True, tables=Tables())
         c.update(cfg)
         self.cfg = c
         self.subnets = [ipaddress.ip_network(s) for s in c['subnets']]
@@ -70,12 +91,10 @@ class Crawl:
 
     # ---- read: the candidates of one hop -------------------------------------------------------------------------------------------------------
     def capabilities(self):
-        """deviceid -> set of capability names that any readable observation reported for it."""
+        """deviceid -> set of capability names that any neighbor row reported for it."""
         caps = {}
-        for o in self.api.call('topologyobservation.get', {'output': ['deviceid', 'remote']}):
-            remote = o.get('remote') or {}
-            for name in remote.get('capabilities') or []:
-                caps.setdefault(o['deviceid'], set()).add(name)
+        for deviceid, names in self.cfg['tables'].capabilities():
+            caps.setdefault(deviceid, set()).update(names.split())
         return caps
 
     def candidates(self, extra_used=()):
@@ -220,9 +239,9 @@ class Crawl:
         c = self.cfg
         left, deadline = set(hostids), c['now']() + c['wait_snapshots']
         while left and c['now']() < deadline:
-            for s in self.api.call('topologysnapshot.get', {'output': ['hostid', 'clock', 'topology_type'], 'hostids': sorted(left), 'topology_types': [2]}):
-                if int(s['clock']) >= since:
-                    left.discard(s['hostid'])
+            for hostid, clock in c['tables'].neighbor_clocks(sorted(left)):
+                if clock >= since:
+                    left.discard(hostid)
             if left:
                 c['sleep'](1)
         return sorted(left)

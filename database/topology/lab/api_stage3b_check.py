@@ -570,33 +570,19 @@ def section_links():
 
 
 def section_others():
-    print('=== 5. the other gets: observations, snapshots, run, decisions (API §5.4 to §5.7) ===')
+    print('=== 5. who sees which neighbor, run, decisions (API §5.6, §5.7) ===')
     cleanup()
     hosts, users = tenants()
     ta, tb = users['a']['token'], users['b']['token']
     now = int(time.time())
     s_a, s_b = device_of_host(hosts[A[0]]), device_of_host(hosts[B[0]])
-    # observations: the rows of a reporter that the user can read; an observation that names a link that the user can not see is not given (access spec §3.8)
-    obs_a = api.call('topologyobservation.get', {'output': ['observationid', 'hostid']}, token=ta)
-    obs_b = api.call('topologyobservation.get', {'output': ['observationid', 'hostid']}, token=tb)
-    obs_s = api.call('topologyobservation.get', {'output': ['observationid', 'hostid']})
+    # the discovered links: the rows of a reporter that the user can read (the hidden Device and link of a result: prototype_obs/test_observation_access.py part 4)
+    rows_a = api.call('topologyobservationrow.get', {'output': ['hostid']}, token=ta)
+    rows_b = api.call('topologyobservationrow.get', {'output': ['hostid']}, token=tb)
+    rows_s = api.call('topologyobservationrow.get', {'output': ['hostid']})
     a_hosts, b_hosts = {hosts[n] for n in A}, {hosts[n] for n in B}
-    check(obs_a and {o['hostid'] for o in obs_a} <= a_hosts and obs_b and {o['hostid'] for o in obs_b} <= b_hosts, 'A gets the observations of its reporters only, B of its own (%d and %d of %d)' % (len(obs_a), len(obs_b), len(obs_s)))
-    check(len(obs_s) == int(sql("select count(*) from topo_observations o join items i on i.itemid = o.itemid and i.status = 0 join topo_lld_snapshot s on s.itemid = o.itemid and i.topology = 1 join hosts h on h.hostid = i.hostid and h.status = 0")[0][0]), 'Super admin: every observation of a usable snapshot (%d)' % len(obs_s))
-    check(api.call('topologyobservation.get', {'countOutput': True}, token=ta) == str(len(obs_a)), 'countOutput counts only the visible observations')
-    # a link of B's devices (both ends B's): an observation of A's reporter that names it is not given to A, and is given to a Super admin
-    b_link = api.call('topologylink.get', {'deviceids': [s_b], 'active': True, 'limit': 1, 'output': ['linkid']}, token=tb)[0]['linkid']
-    item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hosts[A[0]])[0][0]
-    port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % s_a)[0][0]
-    sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, %s, 'lab166:o1', %s, 'lab166:o1', '{}', 'conflict', %s, %s, 1, %d)" % (lld_row(item), item, port, b_link, s_a, now))
-    oid = sql("select id from topo_observations where remote_key = 'lab166:o1'")[0][0]
-    check(api.call('topologyobservation.get', {'observationids': [oid], 'output': ['observationid']}, token=ta) == [] and [o['observationid'] for o in api.call('topologyobservation.get', {'observationids': [oid], 'output': ['observationid']})] == [oid], 'an observation of A\'s reporter that names a link of B\'s switches: not given to A (the link is not visible), given to a Super admin')
-    one = api.call('topologyobservation.get', {'outcomes': [3], 'selectDevice': ['deviceid'], 'selectLocalPort': ['portid'], 'selectLink': ['linkid']}, token=ta)
-    check(all(o['outcome'] == '3' for o in one), 'outcomes filter (3 = conflict)')
-    first = api.call('topologyobservation.get', {'limit': 1, 'selectDevice': ['deviceid'], 'selectLocalPort': ['portid', 'name'], 'selectLink': ['linkid']}, token=ta)
-    check(first and set(first[0]['remote']) == {'chassis_id', 'chassis_subtype', 'port_id', 'port_subtype', 'port_desc', 'sysname', 'sysdesc', 'mgmt_addresses', 'capabilities'}, 'the remote object has the fixed fields of API §4.4', first and first[0]['remote'])
-    check(first and first[0]['localport'] and first[0]['device'] is not None, 'selectLocalPort and selectDevice', first and {k: first[0].get(k) for k in ('device', 'localport', 'link')})
-    # the contradicted flag: the shadowing observations of the manual links that the user sees contradicted (the fixture of section 4 is made again, small)
+    check(rows_a and {o['hostid'] for o in rows_a} <= a_hosts and rows_b and {o['hostid'] for o in rows_b} <= b_hosts, 'A gets the discovered links of its reporters only, B of its own (%d and %d of %d)' % (len(rows_a), len(rows_b), len(rows_s)))
+    check(api.call('topologyobservationrow.get', {'countOutput': True}, token=ta) == str(len(rows_a)), 'countOutput counts only the visible rows')
     # decisions: records that find Devices of one tenant, and one that finds none
     def chassis_key(dev):
         rows = sql("select key_ from topo_identity_keys where device_id = %s and key_ like 'chassis:mac:%%' limit 1" % dev)
@@ -614,15 +600,6 @@ def section_others():
         check(api.call('topologydecision.get', {'deviceids': [s_a], 'decisionids': ids}, token=ta) != [] and api.call('topologydecision.get', {'deviceids': [s_b], 'decisionids': ids}, token=ta) == [], 'the deviceids filter: the records whose keys find these Devices now')
     finally:
         sqlx("delete from topo_decision where key_a in ('%s', '%s', 'chassis:mac:00:00:00:00:16:66')" % (ka, kb))
-    # snapshots: Super admin only (the matrix of task 164 checks the refusal); the rows equal the rules of the tables
-    snaps = api.call('topologysnapshot.get', {})
-    expected = int(sql("select count(*) from items i join hosts h on h.hostid = i.hostid where i.topology = 1 and i.flags in (1, 4) and h.status in (0, 1)")[0][0])
-    check(len(snaps) == expected and all(set(x) == {'itemid', 'hostid', 'unit', 'sources', 'clock', 'rows_valid', 'state', 'allowed_age', 'ignored_clock', 'ignored_reason',
-                                                    'rows_total', 'rows_received'} for x in snaps),
-          'topologysnapshot.get gives every topology rule with the fields of API §4.5 (0.35: rows_total, rows_received, sources) (%d)' % len(snaps))
-    check({x['state'] for x in api.call('topologysnapshot.get', {'states': [0]})} <= {'0'} and api.call('topologysnapshot.get', {'countOutput': True}) == str(len(snaps)), 'states filter and countOutput')
-    ok, text = api.try_call('topologysnapshot.get', {}, token=ta)
-    check(not ok and 'No permissions' in text, 'topologysnapshot.get: an Admin is refused', text)
     # the run: an object, not a list; requested_by by the visibility of the user; selectSummary for a Super admin only
     saved = sql("select requested_at, requested_by, requested_reason from topo_run where id = 1")[0]
     sqlx("update topo_run set requested_at = %d, requested_by = 'lab166-t-a', requested_reason = 'user' where id = 1" % now)

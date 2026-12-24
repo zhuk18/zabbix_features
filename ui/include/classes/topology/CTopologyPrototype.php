@@ -5334,104 +5334,10 @@ class CTopologyPrototype {
 
 	const OBSERVATION_OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
 
-	public const SNAPSHOT_STATES = ['fresh', 'old', 'not_used', 'none'];
-	/** the State filter of the Snapshots view (2.142; as the State filter of the item list): the rule is supported now, or it is not (a rule can be fresh or old and fail now) */
-	public const RULE_STATE_NORMAL = 'normal';
-	public const RULE_STATE_NOT_SUPPORTED = 'not_supported';
-	public const RULE_STATES = [self::RULE_STATE_NORMAL, self::RULE_STATE_NOT_SUPPORTED];
 	/** topo_lld_snapshot.mib_state (model 2.167 §5.4, D81): 0 not checked (no native step), 1 the MIB of the step is in the walk, 2 it is not */
 	public const MIB_STATE_NOT_CHECKED = 0;
 	public const MIB_STATE_FOUND = 1;
 	public const MIB_STATE_NOT_FOUND = 2;
-
-	/**
-	 * `GET /topo/snapshots` (model 2.104 §11, §12.7 part 3; FR-C V-18 item 3): one row for each topology rule of a host (a host, not a template; disabled ones too): host, rule, sections, the
-	 * `clock` of its snapshot, `rows_valid`, the state, the allowed age and the time and the reason of the latest value that the server did not use because of its time (§5.4), and (2.156, FR-B D-58)
-	 * `rows_total`, `rows_received`, `sources` (topo_lld_source: source, mib_state 0 not checked, 1 found, 2 not found, rows_dropped) and `sections` (of the rule's prototype). The state is
-	 * computed when the list is read, with the allowed age of the rule (§6.2, FR-B D-55; the same function as the run's): `not_used` when the rule or its host is disabled (FR-B D-51), `none`
-	 * when the rule has no snapshot, `old` when a snapshot of any topology type is older than its allowed age (2.107: display only), else `fresh`. The names are untrusted text: the caller escapes them. The caller checks that the user is a Super admin.
-	 *
-	 * @param string|null $state   one of SNAPSHOT_STATES
-	 * @param string|array|null $hostid  only the rules of that host, or of these hosts (2.142: the Hosts multiselect)
-	 * @param string|null $rule_state  RULE_STATES: only the rules that are supported now, or only those that are not (2.142)
-	 *
-	 * @return array  ['snapshots' => [...], 'total' => int, 'page' => int, 'page_size' => int]
-	 */
-	public static function getSnapshots(?string $state = null, string|array|null $hostid = null, int $page = 1, int $page_size = 50, ?string $rule_state = null): array {
-		$page = max(1, $page);
-		$page_size = max(1, min(1000, $page_size));
-		$now = time();
-		$fresh = CTopologyFreshness::FRESH_DEFAULT;
-		$conditions = [CTopologyRunRow::RULE_IS_TOPOLOGY, dbConditionInt('i.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]), dbConditionInt('h.status', [HOST_STATUS_MONITORED, HOST_STATUS_NOT_MONITORED])];
-		if ($hostid !== null && $hostid !== []) {
-			$conditions[] = dbConditionId('h.hostid', (array) $hostid);
-		}
-		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
-		$rows = [];
-		$result = DBselect('SELECT i.itemid,i.name AS rule,i.status AS rule_status,rt.state AS rule_state,rt.error AS rule_error,h.hostid,h.name AS host,h.status AS host_status,s.clock,s.rows_valid,s.ignored_clock,s.ignored_reason,'.
-			's.rows_total,s.rows_received,'.
-			's.itemid AS snapshot'.
-			' FROM items i JOIN hosts h ON h.hostid=i.hostid LEFT JOIN topo_lld_snapshot s ON s.itemid=i.itemid LEFT JOIN item_rtdata rt ON rt.itemid=i.itemid'.
-			' WHERE '.implode(' AND ', $conditions).' ORDER BY h.name,i.name,i.itemid');
-		while ($row = DBfetch($result, false)) {
-			// 2.107 (§12.7 part 3): the state `old` is computed for every topology type, with the allowed age of the rule (display only: ingest uses the age for the NEIGHBORS rows only, §6.2)
-			$allowed_age = CTopologyFreshness::allowedAge(CTopologyFreshness::ruleBase($select, (int) $row['itemid']), $fresh);
-			if ((int) $row['rule_status'] !== ITEM_STATUS_ACTIVE || (int) $row['host_status'] !== HOST_STATUS_MONITORED) {
-				$row_state = 'not_used';
-			}
-			elseif ($row['snapshot'] === null) {
-				$row_state = 'none';
-			}
-			elseif ((int) $row['clock'] < $now - $allowed_age) {
-				$row_state = 'old';
-			}
-			else {
-				$row_state = 'fresh';
-			}
-			// 2.137 (FR-C V-18 item 3): a rule that is not supported shows it and the error that Zabbix keeps for it, in every state (a rule that became unsupported keeps its last snapshot)
-			$not_supported = (int) $row['rule_state'] === ITEM_STATE_NOTSUPPORTED;
-			if ($state !== null && $state !== $row_state || $rule_state !== null && $not_supported !== ($rule_state === self::RULE_STATE_NOT_SUPPORTED)) {
-				continue;
-			}
-			$rows[] = ['not_supported' => $not_supported, 'error' => $not_supported ? (string) $row['rule_error'] : '', 'hostid' => (string) $row['hostid'], 'host' => (string) $row['host'], 'itemid' => (string) $row['itemid'], 'rule' => (string) $row['rule'],
-				'clock' => $row['snapshot'] !== null ? (int) $row['clock'] : null,
-				'rows_valid' => $row['snapshot'] !== null ? (int) $row['rows_valid'] : null, 'state' => $row_state, 'allowed_age' => $allowed_age,
-				'ignored_clock' => $row['ignored_clock'] !== null ? (int) $row['ignored_clock'] : null, 'ignored_reason' => $row['ignored_reason'] !== null ? (string) $row['ignored_reason'] : null]
-				// 2.156 (FR-B D-58, FR-C V-26): the result of the collection, the reasons of an empty or partial snapshot (null without a snapshot)
-				+ array_combine(['rows_total', 'rows_received'], array_map(static fn (string $field): ?int => $row['snapshot'] !== null ? (int) $row[$field] : null,
-					['rows_total', 'rows_received']));
-		}
-
-		$total = count($rows);
-		$rows = array_slice($rows, ($page - 1) * $page_size, $page_size);
-
-		// the types of the rows of the rules and the result per source of their headers, read for the rules of this page only
-		$sections = [];
-		$sources = [];
-
-		if ($rows) {
-			$itemids = array_column($rows, 'itemid');
-			$result = DBselect('SELECT DISTINCT itemid,section FROM topo_lld_row WHERE '.dbConditionId('itemid', $itemids).' ORDER BY itemid,section');
-
-			while ($section = DBfetch($result, false)) {
-				$sections[(string) $section['itemid']][] = (int) $section['section'];
-			}
-
-			$result = DBselect('SELECT itemid,source,mib_state,rows_dropped FROM topo_lld_source WHERE '.dbConditionId('itemid', $itemids).' ORDER BY itemid,source');
-
-			while ($source = DBfetch($result, false)) {
-				$sources[(string) $source['itemid']][] = ['source' => (string) $source['source'], 'mib_state' => (int) $source['mib_state'], 'rows_dropped' => (int) $source['rows_dropped']];
-			}
-		}
-
-		foreach ($rows as &$row) {
-			$row['sections'] = $sections[$row['itemid']] ?? [];
-			$row['sources'] = $sources[$row['itemid']] ?? [];
-		}
-		unset($row);
-
-		return ['snapshots' => $rows, 'total' => $total, 'page' => $page, 'page_size' => $page_size];
-	}
 
 	/**
 	 * NEIGHBORS evidence recorded by ingest (topology-1-model.md "Observations", "API"): one row per neighbor a

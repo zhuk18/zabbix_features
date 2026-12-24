@@ -45,6 +45,25 @@ def rows(conn, sql, args=()):
     return cur.fetchall()
 
 
+def snapshots(conn):
+    """The topology rules that have a snapshot, with their current rows in the order LLD stores them in (if_index, then the text of the row): [{'itemid', 'hostid', 'host', 'key_',
+    'sections' (the types of all rows of the rule), 'rows'}]. Read only."""
+    out = {}
+    for r in rows(conn, 'SELECT s.itemid, i.hostid, h.host, i.key_ FROM topo_lld_snapshot s JOIN items i ON i.itemid = s.itemid JOIN hosts h ON h.hostid = i.hostid'):
+        out[r['itemid']] = dict(r, sections=set(), stored=[])
+    for r in rows(conn, 'SELECT itemid, section, status, if_index, row_json FROM topo_lld_row'):
+        rule = out.get(r['itemid'])
+        if rule is None:
+            continue
+        rule['sections'].add(int(r['section']))
+        if int(r['status']) == 0:
+            rule['stored'].append((int(r['if_index']), r['row_json'].encode(), r['row_json']))
+    for rule in out.values():
+        rule['rows'] = [_j(text) for _, _, text in sorted(rule.pop('stored'))]
+        rule['sections'] = sorted(rule['sections'])
+    return list(out.values())
+
+
 def _j(text):
     return json.loads(text) if text else {}
 

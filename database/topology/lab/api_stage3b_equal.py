@@ -13,8 +13,7 @@ api = Api(os.environ['ZBX_TOKEN'])
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 group = args[0] if args else 'Test'
 failed = 0
-OUT = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved']
-NUM = {'applied': '0', 'device_only': '1', 'shadowed': '2', 'conflict': '3', 'ambiguous': '4', 'local_port_unresolved': '5', 'old_snapshot': '6', 'port_limit': '7'}
+
 
 
 def sql(q):
@@ -34,31 +33,12 @@ try:
     page = Session('lab166-eq', password)
     if '--no-page' in sys.argv:
         # B1: the prototype's endpoints give at most 5 000 rows an outcome and one scope: compare with the tables, and time
-        n_obs = int(sql("select count(*) from topo_observations o join items i on i.itemid = o.itemid and i.status = 0 join topo_lld_snapshot s on s.itemid = o.itemid and i.topology = 1 join hosts h on h.hostid = i.hostid and h.status = 0")[0][0])
-        got = api.call('topologyobservation.get', {'countOutput': True})
-        check(got == str(n_obs), 'observations: %s in the API, %d in the tables' % (got, n_obs))
-        for o, n in sql("select outcome, count(*) from topo_observations group by outcome"):
-            check(api.call('topologyobservation.get', {'outcomes': [NUM[o]], 'countOutput': True}) == n, 'observations %s: %s' % (o, n))
-        check(len(api.call('topologysnapshot.get', {})) == int(sql("select count(*) from items i join hosts h on h.hostid = i.hostid where i.topology = 1 and i.flags in (1, 4) and h.status in (0, 1)")[0][0]), 'snapshots: every rule')
         check(api.call('topologyrun.get', {})['status'] in ('3', '0', '4'), 'topologyrun.get answers')
         pairs = sum(len(d['duplicatecandidates']) for d in api.call('topologydevice.get', {'selectDuplicateCandidates': 'extend', 'output': ['deviceid']}))
         print('  duplicate candidates in the API: %d pairs' % pairs)
         sys.argv.append('--time')
         args_time = True
     if '--no-page' not in sys.argv:
-        t = time.time()
-        api_obs = api.call('topologyobservation.get', {'output': ['observationid', 'outcome', 'deviceid', 'linkid', 'hostid']})
-        t_obs = time.time() - t
-        proto = {}
-        for o in OUT:
-            proto[o] = page.json('topology.observations.get', **{'outcome[]': o, 'limit': 5000})
-        p_ids = {str(r['id']) for o in OUT for r in (proto[o] if isinstance(proto[o], list) else proto[o].get('observations', []))}
-        print('observations: API %d; prototype %d' % (len(api_obs), len(p_ids)))
-        for o in OUT:
-            rows = proto[o] if isinstance(proto[o], list) else proto[o].get('observations', [])
-            n_api = len([r for r in api_obs if r['outcome'] == NUM[o]])
-            check(len(rows) == n_api, 'observations %s: prototype %d, API %d' % (o, len(rows), n_api))
-        check(p_ids == {r['observationid'] for r in api_obs}, 'the observations of the API are the observations of the prototype (the same ids)', [len(p_ids), len(api_obs)])
         status = page.json('topology.ingest.status')
         run = api.call('topologyrun.get', {'selectSummary': True})
         check((status.get('started_at') or 0) == int(run['started_at']) and (status.get('finished_at') or 0) == int(run['finished_at']) and (status.get('summary') or None) == (run['summary'] or None), 'the run and its summary equal topology.ingest.status', [status.get('status'), run['status']])
@@ -93,7 +73,7 @@ try:
             check(len(summary.get('decisions_not_applied', [])) == len(none) and len(summary.get('decisions_ambiguous', [])) == len(many), 'decision keys: the run lists %d records as not applied and %d as ambiguous; the API finds no Device for %d and several for %d' % (len(summary.get('decisions_not_applied', [])), len(summary.get('decisions_ambiguous', [])), len(none), len(many)), [none, many])
     if '--time' in sys.argv:
         print('times (s), 3 calls:')
-        for label, method, params in (('topologyobservation.get all rows', 'topologyobservation.get', {'output': ['observationid']}), ('topologylink.get all links with selectSeverity', 'topologylink.get', {'output': ['linkid'], 'selectSeverity': True})):
+        for label, method, params in (('topologylink.get all links with selectSeverity', 'topologylink.get', {'output': ['linkid'], 'selectSeverity': True})):
             ts = []
             for _ in range(3):
                 t = time.time()
@@ -111,7 +91,7 @@ try:
             tid = api.call('token.create', {'name': 'lab166-half-token', 'userid': u2})['tokenids'][0]
             token = api.call('token.generate', [tid])[0]['token']
             try:
-                for label, method, params in (('topologyobservation.get all rows', 'topologyobservation.get', {'output': ['observationid']}), ('topologylink.get all links with selectSeverity', 'topologylink.get', {'output': ['linkid'], 'selectSeverity': True})):
+                for label, method, params in (('topologylink.get all links with selectSeverity', 'topologylink.get', {'output': ['linkid'], 'selectSeverity': True})):
                     ts = []
                     for _ in range(3):
                         t = time.time()
