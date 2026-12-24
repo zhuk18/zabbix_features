@@ -220,11 +220,36 @@ class CTopologyAddress {
 	}
 
 	/**
-	 * The name key of a neighbor (§6.7.1 "Names", 2.49): trimmed, ASCII lower case, a final group in parentheses removed (`N9K-1(FDO2101X0AB)` = `n9k-1`, the Cisco NX-OS
+	 * Name cleaning (normalization 4.5), as zbx_topology_normalize_clean_len() of the run: no trailing NUL, no white space at the start or the end, one pair of surrounding quotes
+	 * ("…", '…' or “…”), again until the text does not change.
+	 */
+	private static function clean(string $text): string {
+		$space = " \t\n\x0B\x0C\r";
+
+		do {
+			$before = $text;
+			$text = ltrim(rtrim($text, "\0".$space), $space);
+
+			if (strlen($text) >= 2 && ($text[0] === '"' || $text[0] === "'") && $text[-1] === $text[0]) {
+				$text = substr($text, 1, -1);
+			}
+			elseif (strlen($text) >= 6 && str_starts_with($text, "\u{201C}") && str_ends_with($text, "\u{201D}")) {
+				$text = substr($text, 3, -3);
+			}
+
+			$text = ltrim(rtrim($text, $space), $space);
+		}
+		while ($text !== $before);
+
+		return $text;
+	}
+
+	/**
+	 * The name key of a neighbor (§6.7.1 "Names", 2.49): cleaned (normalization 4.5), ASCII lower case, a final group in parentheses removed (`N9K-1(FDO2101X0AB)` = `n9k-1`, the Cisco NX-OS
 	 * CDP device id `name(serial)`), then the domain cut at the first dot (`SW-X.lab` = `sw-x`); a name that looks like an address keeps its dots, so does the Cisco dotted MAC in a name (2.56: `APa0b1.c2d3.e4f5`, a domain after the MAC is cut). Empty for no name.
 	 */
 	public static function nameKey(string $name): string {
-		$key = strtolower(trim($name));
+		$key = strtolower(self::clean($name));
 		$without_group = rtrim((string) preg_replace('/\([^()]*\)$/D', '', $key));
 		if ($without_group !== '') {
 			$key = $without_group;

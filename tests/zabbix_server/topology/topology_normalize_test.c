@@ -312,6 +312,13 @@ static void check_case(const char *category, int case_index, const zbx_jsonobj_t
 	else if (0 == strcmp(category, "clean") || 0 == strcmp(category, "name_key") ||
 			0 == strcmp(category, "ip_text") || 0 == strcmp(category, "man_addrs"))
 		check_string_case(category, case_index, input, expected);
+	else if (0 == strcmp(category, "neighbor_name_key"))
+	{
+		char	*actual = zbx_topology_addr_name_key(input->data.string);
+
+		zbx_mock_assert_str_eq(category, expected->data.string, actual);
+		zbx_free(actual);
+	}
 	else if (0 == strcmp(category, "numeric_id"))
 	{
 		int	actual = 0;
@@ -423,5 +430,5 @@ void zbx_mock_test_entry(void **state)
 	}
 	zbx_jsonobj_clear(&cases);
 	zbx_free(data);
-	zbx_mock_assert_int_eq("normalization case count", 385, count);
+	zbx_mock_assert_int_eq("normalization case count", 402, count);
 }

@@ -368,6 +368,10 @@ check(!CTopologyAddress::countsAsIdentity('224.0.0.251') && !CTopologyAddress::c
 	&& CTopologyAddress::claimAddresses(['rem_mgmt_ip' => '10.0.0.1', 'rem_man_addrs' => 'lldp:1.4.224.0.0.251 lldp:1.4.10.0.0.2 lldp:1.4.127.0.0.1']) === ['10.0.0.2', '10.0.0.1'],
 	'multicast, loopback and link-local never match (claimAddresses keeps the others)');
 // the name key (§6.7.1 "Names", 2.49) and the MAC form of a CDP device id (2.48)
+// one table of cases for the page and the run (the C test of the normalization reads the same file)
+$cases = json_decode(file_get_contents(__DIR__.'/../../../tests/zabbix_server/topology/normalization_cases.json'), true)['neighbor_name_key'];
+$wrong = array_values(array_filter($cases, static fn (array $case): bool => CTopologyAddress::nameKey($case['in']) !== $case['out']));
+check($cases && !$wrong, 'name key: the '.count($cases).' cases of the shared table, quotes cleaned first'.($wrong ? ' '.json_encode($wrong) : ''));
 check(CTopologyAddress::nameKey('APa0b1.c2d3.e4f5') === 'apa0b1.c2d3.e4f5' && CTopologyAddress::nameKey('APA0B1.C2D3.E4F5.lab') === 'apa0b1.c2d3.e4f5' && CTopologyAddress::nameKey('AP-7.lab') === 'ap-7',
 	'the device name key keeps the dots of a Cisco dotted MAC (2.56), a domain after it and other domains are cut');
 check(CTopologyAddress::nameKey('N9K-1(FDO2101X0AB)') === 'n9k-1' && CTopologyAddress::nameKey('SW-X.lab') === 'sw-x' && CTopologyAddress::nameKey('  SW-X.Lab.Example (FDO1) ') === 'sw-x'

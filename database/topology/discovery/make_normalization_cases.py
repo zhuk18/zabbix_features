@@ -8,6 +8,7 @@ A function is a key; each case is {"in": ..., "out": ...}. `null` is "no value".
   text_or_hex  §3  input: hex bytes of a Hex-STRING value, output: text or the hex form aa:bb:..
   clean        §4.5 input text (decoded), output the cleaned value
   name_key     §4.6 input a name, output the key
+  neighbor_name_key  model §6.7.1 input a neighbor's name, output its name key (C and PHP read this table)
   numeric_id   §4.7 input text, output an integer
   port_mac     §4.8 input {"mac", "ports": [macs of the Device's ports]}, output the 0-based index of the one port that has it
   ip_text      §4.3 input an address in any spelling, output the canonical text
@@ -400,6 +401,28 @@ cases["row"] += [
     {"in": {'rem_port': '00:00:00:00:00:00', 'rem_port_type': 'macAddress'}, "out": {'rem_port': '00:00:00:00:00:00', 'rem_port_type': 'macAddress'}},
     {"in": {'rem_port': '01:00:5e:00:00:01', 'rem_port_type': 'macAddress'}, "out": {'rem_port': '01:00:5e:00:00:01', 'rem_port_type': 'macAddress'}},
     {"in": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'local'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'local'}},
+]
+
+
+# the name key of a neighbor's name (model §6.7.1 "Names"; the name is cleaned first, §4.5), the one of the run (C) and of the page (PHP)
+cases["neighbor_name_key"] = [
+    {"in": '"x"', "out": 'x'},
+    {"in": '“SW-07”', "out": 'sw-07'},
+    {"in": "'SW-X.lab'", "out": 'sw-x'},
+    {"in": '""a""', "out": 'a'},
+    {"in": '"SW-1.lab (x)"', "out": 'sw-1'},
+    {"in": '  SW-X.Lab.Example (FDO1) ', "out": 'sw-x'},
+    {"in": 'N9K-1(FDO2101X0AB)', "out": 'n9k-1'},
+    {"in": 'APa0b1.c2d3.e4f5', "out": 'apa0b1.c2d3.e4f5'},
+    {"in": 'APA0B1.C2D3.E4F5.lab', "out": 'apa0b1.c2d3.e4f5'},
+    {"in": 'AP-7.lab', "out": 'ap-7'},
+    {"in": '10.0.0.1', "out": '10.0.0.1'},
+    {"in": '(serial)', "out": '(serial)'},
+    {"in": 'a(b)c', "out": 'a(b)c'},
+    {"in": 'a"b', "out": 'a"b'},
+    {"in": '"', "out": '"'},
+    {"in": '"  "', "out": ''},
+    {"in": '', "out": ''},
 ]
 
 
