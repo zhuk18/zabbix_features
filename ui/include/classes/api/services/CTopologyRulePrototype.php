@@ -288,6 +288,7 @@ class CTopologyRulePrototype extends CApiService {
 		self::validateUpdate($topology_prototypes, $db_topology_prototypes);
 
 		$upd = [];
+		$changed = [];	// the changed fields => the ids of the prototypes that changed exactly these
 
 		foreach ($topology_prototypes as $tp) {
 			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
@@ -301,12 +302,16 @@ class CTopologyRulePrototype extends CApiService {
 
 			if ($values) {
 				$upd[] = ['values' => $values, 'where' => ['topology_prototypeid' => $tp['topology_prototypeid']]];
+				$changed[implode(',', array_keys($values))][] = $tp['topology_prototypeid'];
 			}
 		}
 
 		if ($upd) {
 			DB::update('topology_prototype', $upd);
-			self::inherit(array_column($topology_prototypes, 'topology_prototypeid'));
+			foreach ($changed as $fields => $ids) {
+				self::inherit($ids, null, explode(',', $fields));
+			}
+
 			CTopologyRunRow::requestData();
 		}
 
@@ -438,8 +443,10 @@ class CTopologyRulePrototype extends CApiService {
 	 *
 	 * @param array      $topology_prototypeids  the prototypes on template rules (others have no child rules)
 	 * @param array|null $hostids                only the child rules of these hosts (linking a template to hosts)
+	 * @param array|null $fields                 after an update: the fields that it changed, the only ones written to the inherited
+	 *                                           prototypes of every level; null: all the values (a new prototype, linking)
 	 */
-	private static function inherit(array $topology_prototypeids, ?array $hostids = null): void {
+	private static function inherit(array $topology_prototypeids, ?array $hostids = null, ?array $fields = null): void {
 		$parents = DB::select('topology_prototype', [
 			'output' => self::OUTPUT_FIELDS,
 			'filter' => ['topology_prototypeid' => $topology_prototypeids],
@@ -478,7 +485,8 @@ class CTopologyRulePrototype extends CApiService {
 		}
 
 		$ins = [];
-		$next = [];
+		$next = [];		// taken over: all the values go further down
+		$updated = [];	// already inherited from the parent
 
 		foreach ($children as $row) {
 			foreach ($by_rule[$row['parent_itemid']] as $parentid => $parent) {
@@ -496,8 +504,15 @@ class CTopologyRulePrototype extends CApiService {
 					continue;
 				}
 
+				if ($fields !== null && $child['templateid'] == $parentid) {
+					$values = array_intersect_key($values, array_flip($fields));
+					$updated[] = $child['topology_prototypeid'];
+				}
+				else {
+					$next[] = $child['topology_prototypeid'];
+				}
+
 				DB::update('topology_prototype', ['values' => $values, 'where' => ['topology_prototypeid' => $child['topology_prototypeid']]]);
-				$next[] = $child['topology_prototypeid'];
 			}
 		}
 
@@ -507,6 +522,10 @@ class CTopologyRulePrototype extends CApiService {
 
 		// a template linked to a template: further down
 		self::inherit($next, $hostids);
+
+		if ($updated) {
+			self::inherit($updated, $hostids, $fields);
+		}
 	}
 
 	/**
