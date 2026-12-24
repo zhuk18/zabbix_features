@@ -73,11 +73,11 @@ class ScenarioFormat(unittest.TestCase):
             with self.assertRaisesRegex(LabError, 'step 1: freshness_seconds'):
                 scenario(steps=[{'id': 0}, {'id': 1, 'freshness_seconds': bad}])
 
-    def test_d1_sets_the_threshold_at_step_5_only(self):
+    def test_d1_sets_the_threshold_at_steps_5_and_9_only(self):
         s = model.load_scenario('D1', model.load_lab(model.lab_file_of_scenario('D1')))
         self.assertIsNone(s.freshness_seconds, 'no scenario setting: steps 0-4 do not fade')
-        self.assertEqual([i for i, step in enumerate(s.steps) if 'freshness_seconds' in step], [5])
-        self.assertEqual(s.steps[5]['freshness_seconds'], 180)
+        # server/060: the stored data is made older once per step with the key; step 9 waits for SW17 to become old again
+        self.assertEqual({i: step['freshness_seconds'] for i, step in enumerate(s.steps) if 'freshness_seconds' in step}, {5: 180, 9: 180})
 
     def test_the_runner_ages_the_data_when_the_step_runs(self):
         import inspect
