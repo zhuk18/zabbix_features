@@ -39,7 +39,7 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * The yellow lines of the Info column of topology rules (LLD spec §2.6, D194): the step has neighbor sources and the walk has none of them; the data is old (the header is older than the allowed age
+	 * The yellow lines of the Info column of topology rules (LLD spec §2.6, D194): the step has neighbor sources, the walk has none of them and the prototype of the rule takes the neighbor rows (Discover and Links on, D211); the data is old (the header is older than the allowed age
 	 * of the rule, model §6.2). A rule without a header has no line. One query reads the headers and sources of all rules; the allowed age is computed only for a rule whose data is older than the
 	 * smallest possible allowed age. The caller passes enabled topology rules of monitored hosts only.
 	 *
@@ -52,12 +52,16 @@ class CTopologyPrototype {
 
 		$names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
 		$rules = [];
-		$result = DBselect('SELECT s.itemid,s.clock,so.source,so.mib_state FROM topo_lld_snapshot s'.
-			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid WHERE '.dbConditionId('s.itemid', $itemids)
+		$result = DBselect('SELECT s.itemid,s.clock,so.source,so.mib_state,tp.discover,tp.links FROM topo_lld_snapshot s'.
+			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid'.
+			' LEFT JOIN topology_prototype tp ON tp.itemid=s.itemid WHERE '.dbConditionId('s.itemid', $itemids)
 		);
 
 		while ($row = DBfetch($result, false)) {
-			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'sources' => []];
+			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'sources' => [],
+				'neighbors' => $row['links'] !== null && $row['links'] == CTopologyRulePrototype::LINKS_ON
+					&& $row['discover'] == CTopologyRulePrototype::DISCOVER
+			];
 
 			if ($row['source'] !== null && array_key_exists($row['source'], $names)) {
 				$rules[$row['itemid']]['sources'][$row['source']] = (int) $row['mib_state'];
@@ -70,7 +74,7 @@ class CTopologyPrototype {
 
 		foreach ($rules as $itemid => $rule) {
 			// mib_state 2: the walk does not have the MIB of the source (model §5.4)
-			if ($rule['sources'] && !array_diff($rule['sources'], [2])) {
+			if ($rule['neighbors'] && $rule['sources'] && !array_diff($rule['sources'], [2])) {
 				$list = array_values(array_intersect_key($names, $rule['sources']));
 				$last = array_pop($list);
 
