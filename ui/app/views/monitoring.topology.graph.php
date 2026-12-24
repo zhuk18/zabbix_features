@@ -191,6 +191,7 @@ $page_styles = '
 .topology-menu-list[hidden]{display:none}
 .topology-menu-item{display:block;width:100%;box-sizing:border-box;text-align:left;padding:5px 12px;background:none;border:0;cursor:pointer;text-decoration:none;white-space:nowrap}
 .topology-menu-item:hover{background:#eef6fc}
+.form-grid.topology-address-identity{row-gap:1px}
 .topology-section{margin:10px 0;border-top:1px solid #e1e6ea;padding-top:6px}
 .topology-section>summary{cursor:pointer;padding:2px 0}
 .topology-port-group>summary{cursor:pointer;margin:6px 0 2px}
