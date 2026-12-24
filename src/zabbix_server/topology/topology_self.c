@@ -257,17 +257,14 @@ static int	self_own_build(zbx_topology_run_t *run, const zbx_topology_model_repo
 
 		for (int j = 0; j < snapshot->rows.values_num; j++)
 		{
-			zbx_jv_t	*jrow;
+			const zbx_jv_t	*jrow;
 
 			if (TOPOLOGY_SECTION_DEVICE != snapshot->row_sections.values[j])
 				continue;
 
-			jrow = zbx_jv_parse(snapshot->rows.values[j]);
+			jrow = (const zbx_jv_t *)snapshot->rows.values[j];
 			const char	*loc, *loc_type, *cdp_id;
 			char		*row_chassis = NULL, *row_type = NULL, *key;
-
-			if (NULL == jrow)
-				continue;
 
 			loc = self_row_str(jrow, "loc_chassis");
 			loc_type = zbx_jv_get_str(jrow, "loc_chassis_type", NULL);
@@ -330,7 +327,6 @@ static int	self_own_build(zbx_topology_run_t *run, const zbx_topology_model_repo
 
 			zbx_free(row_chassis);
 			zbx_free(row_type);
-			zbx_jv_free(jrow);
 		}
 	}
 
@@ -353,12 +349,9 @@ static int	self_own_build(zbx_topology_run_t *run, const zbx_topology_model_repo
 
 			for (int j = 0; j < snapshot->rows.values_num; j++)
 			{
-				zbx_jv_t	*jrow = zbx_jv_parse(snapshot->rows.values[j]);
+				const zbx_jv_t	*jrow = (const zbx_jv_t *)snapshot->rows.values[j];
 				const char	*loc;
 				char		*key;
-
-				if (NULL == jrow)
-					continue;
 
 				loc = self_row_str(jrow, "loc_chassis");
 				/* 2.60, 2.62: a chassis id that is no hardware ID is no loc_chassis */
@@ -368,7 +361,6 @@ static int	self_own_build(zbx_topology_run_t *run, const zbx_topology_model_repo
 					zbx_free(key);
 					self_chassis_set(&chassis_values, loc, zbx_jv_get_str(jrow, "loc_chassis_type", NULL));
 				}
-				zbx_jv_free(jrow);
 			}
 		}
 	}
@@ -528,16 +520,14 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 				{
 					for (int r = 0; r < snapshot->rows.values_num; r++)
 					{
-						zbx_jv_t	*jrow;
-						const zbx_jv_t	*src;
+						const zbx_jv_t	*jrow, *src;
 						const char	*text = "lldp";
 						int		known = 0;
 
-						if ((zbx_uint64_t)section != snapshot->row_sections.values[r] ||
-								NULL == (jrow = zbx_jv_parse(snapshot->rows.values[r])))
-						{
+						if ((zbx_uint64_t)section != snapshot->row_sections.values[r])
 							continue;
-						}
+
+						jrow = (const zbx_jv_t *)snapshot->rows.values[r];
 
 						src = zbx_jv_get(jrow, "source");
 						if (NULL != src && ZBX_JV_NULL != zbx_jv_type(src))
@@ -551,8 +541,6 @@ static void	self_load_counters(zbx_topology_run_t *run, zbx_topology_model_t *mo
 
 						if (0 == known)
 							zbx_vector_str_append(&sources, zbx_strdup(NULL, text));
-
-						zbx_jv_free(jrow);
 					}
 				}
 				else

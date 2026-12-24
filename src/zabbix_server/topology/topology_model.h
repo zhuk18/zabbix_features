@@ -18,15 +18,12 @@ typedef struct
 	unsigned int	sections;	/* model 2.177 §5.1: bit (1 << section) of each section of the rule's topology prototype */
 	int		clock;
 	char		*rows_hash;
-	char		*rows_json;
-	zbx_vector_str_t	rows;
+	zbx_vector_ptr_t	rows;	/* zbx_jv_t objects, the normalized rows: parsed once by the load, read only after it */
 	zbx_vector_uint64_t	row_sections;	/* the section of each element of rows */
-	zbx_vector_uint64_t	element_sections;	/* the section of each element of rows_json */
-	zbx_vector_uint64_t	row_ids;	/* task 213: the observation row (topo_lld_row) of each element of rows_json, in the same order */
 	char		*item_name;
 	int		rule_type;
 	/* the load of the rows (PHP IngestSelf::loadReporters), counted for the run summary by zbx_topology_self_prepare */
-	zbx_uint64_t	rows_total;		/* the elements of the JSON array before normalization */
+	zbx_uint64_t	rows_total;		/* the rows of the rule before normalization */
 	zbx_uint64_t	rows_identity_invalid;	/* rows skipped: not an object, or an identity that cannot be normalized */
 	zbx_uint64_t	rows_chassis_invalid;	/* rows that kept the flag chassis_invalid (the flag is removed from the row) */
 }	zbx_topology_model_snapshot_t;

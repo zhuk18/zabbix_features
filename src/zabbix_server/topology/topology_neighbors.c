@@ -464,14 +464,12 @@ typedef struct
 	zbx_uint64_t		itemid;
 	int			clock;
 	int			old;
-	zbx_vector_ptr_t	rows;	/* zbx_jv_t objects */
+	zbx_vector_ptr_t	rows;	/* zbx_jv_t objects of the model, read only */
 }
 nb_snapshot_t;
 
 static void	nb_snapshot_free(nb_snapshot_t *snapshot)
 {
-	for (int i = 0; i < snapshot->rows.values_num; i++)
-		zbx_jv_free((zbx_jv_t *)snapshot->rows.values[i]);
 	zbx_vector_ptr_destroy(&snapshot->rows);
 	zbx_free(snapshot);
 }
@@ -501,19 +499,8 @@ static void	nb_snapshots_of(zbx_topology_run_t *run, const zbx_topology_model_re
 		}
 		for (int r = 0; r < source->rows.values_num; r++)
 		{
-			zbx_jv_t	*row;
-
-			if ((zbx_uint64_t)type != source->row_sections.values[r])
-				continue;
-
-			row = zbx_jv_parse(source->rows.values[r]);
-
-			if (NULL == row || ZBX_JV_OBJ != zbx_jv_type(row))
-			{
-				zbx_jv_free(row);
-				continue;
-			}
-			zbx_vector_ptr_append(&snapshot->rows, row);
+			if ((zbx_uint64_t)type == source->row_sections.values[r])
+				zbx_vector_ptr_append(&snapshot->rows, source->rows.values[r]);
 		}
 		zbx_vector_ptr_append(out, snapshot);
 	}
@@ -1215,7 +1202,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		}
 		for (int r = 0; r < snapshot->rows.values_num; r++)
 		{
-			zbx_jv_t	*row = (zbx_jv_t *)snapshot->rows.values[r];
+			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
 			char		*port_ref = nb_local_port_ref(row);
 			const char	*reason;
 			zbx_int64_t	resolved = 0;
@@ -1237,13 +1224,13 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				 * `old_snapshot`, with no Port (not counted as unresolved) */
 				if (0 >= group)
 				{
-					zbx_jv_set(row, "if_index", zbx_jv_null());
 					item = (nb_sorted_t *)zbx_calloc(NULL, 1, sizeof(*item));
 					item->if_index = 0;
 					item->remote_key = nb_remote_key(row, segment);
 					item->itemid = snapshot->itemid;
 					item->clock = snapshot->clock;
-					item->row = zbx_jv_clone(row);
+					item->row = zbx_jv_clone(row);	/* the group writes into its own copy */
+					zbx_jv_set(item->row, "if_index", zbx_jv_null());
 					item->is_old = 1;
 					item->port_ref = port_ref;
 					item->rank = 0 == strncmp(item->remote_key, "chassis:", 8) ? 0 : 1;
@@ -1309,7 +1296,6 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				continue;
 			}
 
-			zbx_jv_set(row, "if_index", zbx_jv_int(resolved));
 			/* 2.56: part 0 = the claims with a chassis; parts 1 and 2 = the others. 2.60: the rows of an old
 			 * snapshot are all in part 0 */
 			is_old = snapshot->old;
@@ -1343,7 +1329,8 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			item->if_index = resolved;
 			item->itemid = snapshot->itemid;
 			item->clock = snapshot->clock;
-			item->row = zbx_jv_clone(row);
+			item->row = zbx_jv_clone(row);	/* the group writes into its own copy */
+			zbx_jv_set(item->row, "if_index", zbx_jv_int(resolved));
 			item->is_old = is_old;
 			item->port_ref = port_ref;
 			item->is_limited = is_limited;

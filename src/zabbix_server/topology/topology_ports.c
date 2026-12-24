@@ -229,28 +229,17 @@ static void	port_snapshot_free(void *data)
 {
 	port_snapshot_t	*snapshot = (port_snapshot_t *)data;
 
-	zbx_vector_ptr_clear_ext(&snapshot->rows, (zbx_clean_func_t)zbx_jv_free);
 	zbx_vector_ptr_destroy(&snapshot->rows);
 	zbx_free(snapshot);
 }
 
-static void	rows_parse(const zbx_topology_model_snapshot_t *source, int section, zbx_vector_ptr_t *rows)
+/* the rows of a section; they belong to the model */
+static void	rows_of(const zbx_topology_model_snapshot_t *source, int section, zbx_vector_ptr_t *rows)
 {
 	for (int i = 0; i < source->rows.values_num; i++)
 	{
-		zbx_jv_t	*row;
-
-		if ((zbx_uint64_t)section != source->row_sections.values[i])
-			continue;
-
-		row = zbx_jv_parse(source->rows.values[i]);
-
-		if (NULL == row || ZBX_JV_OBJ != zbx_jv_type(row))
-		{
-			zbx_jv_free(row);
-			continue;
-		}
-		zbx_vector_ptr_append(rows, row);
+		if ((zbx_uint64_t)section == source->row_sections.values[i])
+			zbx_vector_ptr_append(rows, source->rows.values[i]);
 	}
 }
 
@@ -806,7 +795,7 @@ static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_t
 			continue;
 
 		zbx_vector_ptr_create(&rows);
-		rows_parse(source, TOPOLOGY_SECTION_LAG, &rows);
+		rows_of(source, TOPOLOGY_SECTION_LAG, &rows);
 
 		for (int r = 0; r < rows.values_num; r++)
 		{
@@ -819,7 +808,6 @@ static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_t
 			if (SUCCEED != (state = port_tick(run, tick, tick_data)))
 			{
 				ret = state;
-				zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
 				zbx_vector_ptr_destroy(&rows);
 				goto out;
 			}
@@ -845,13 +833,11 @@ static int	lag_rows(zbx_topology_run_t *run, zbx_uint64_t device_id, const zbx_t
 					" and (lag_id is null or lag_id<>" ZBX_FS_UI64 ")", lag_port_id, member_id,
 					lag_port_id))
 			{
-				zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
 				zbx_vector_ptr_destroy(&rows);
 				goto out;
 			}
 			zbx_vector_uint64_append(&member_ids, member_id);
 		}
-		zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
 		zbx_vector_ptr_destroy(&rows);
 	}
 
@@ -921,7 +907,7 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 			continue;
 
 		zbx_vector_ptr_create(&rows);
-		rows_parse(source, TOPOLOGY_SECTION_LEARNED_MACS, &rows);
+		rows_of(source, TOPOLOGY_SECTION_LEARNED_MACS, &rows);
 
 		for (int r = 0; r < rows.values_num; r++)
 		{
@@ -935,7 +921,6 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 			if (SUCCEED != (state = port_tick(run, tick, tick_data)))
 			{
 				ret = state;
-				zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
 				zbx_vector_ptr_destroy(&rows);
 				goto out;
 			}
@@ -980,7 +965,6 @@ static int	learned_rows(zbx_topology_run_t *run, zbx_uint64_t device_id,
 					learned->count = count;
 			}
 		}
-		zbx_vector_ptr_clear_ext(&rows, (zbx_clean_func_t)zbx_jv_free);
 		zbx_vector_ptr_destroy(&rows);
 	}
 
@@ -1096,7 +1080,7 @@ int	zbx_topology_self_ports(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topol
 			port_snapshot_t	*snapshot = (port_snapshot_t *)zbx_malloc(NULL, sizeof(*snapshot));
 
 			zbx_vector_ptr_create(&snapshot->rows);
-			rows_parse(source, TOPOLOGY_SECTION_PORT, &snapshot->rows);
+			rows_of(source, TOPOLOGY_SECTION_PORT, &snapshot->rows);
 			zbx_vector_ptr_append(&port_snapshots, snapshot);
 		}
 

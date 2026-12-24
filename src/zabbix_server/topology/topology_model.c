@@ -88,50 +88,65 @@ static void topology_model_snapshot_free(void *data)
 	zbx_topology_model_snapshot_t	*snapshot = (zbx_topology_model_snapshot_t *)data;
 
 	zbx_free(snapshot->rows_hash);
-	zbx_free(snapshot->rows_json);
-	zbx_vector_str_clear_ext(&snapshot->rows, zbx_str_free);
-	zbx_vector_str_destroy(&snapshot->rows);
-	zbx_vector_uint64_destroy(&snapshot->row_ids);
+	zbx_vector_ptr_clear_ext(&snapshot->rows, (zbx_clean_func_t)zbx_jv_free);
+	zbx_vector_ptr_destroy(&snapshot->rows);
 	zbx_vector_uint64_destroy(&snapshot->row_sections);
-	zbx_vector_uint64_destroy(&snapshot->element_sections);
 	zbx_free(snapshot->item_name);
 	zbx_free(snapshot);
 }
 
-/* The rows of a snapshot as PHP loadReporters reads them: *valid = 0 when the JSON text is no array (PHP skips such a
- * snapshot: it still counts in snapshots_total, but it is no snapshot of a reporter). A row that is no object or has an
- * identity that cannot be normalized is skipped and counted (rows_identity_invalid); the flag chassis_invalid of a row is
- * counted (rows_chassis_invalid) and removed from the row. */
-static int topology_model_snapshot_parse_rows(zbx_topology_model_snapshot_t *snapshot,
-		zbx_topology_model_tick_f tick, void *tick_data, int *valid)
+/* 1 when the text is one JSON value. A row that is not makes the whole snapshot invalid, as it did when the rows were
+ * read as one array. *object is 1 when the value is an object, then *jp spans it. */
+static int	topology_model_row_is_json(const char *text, struct zbx_json_parse *jp, int *object)
 {
-	struct zbx_json_parse	rows_jp;
-	const char		*p = NULL;
+	char	*array;
+	int	ret;
 
-	*valid = 1;
-	zbx_vector_str_create(&snapshot->rows);
-	zbx_vector_uint64_create(&snapshot->row_sections);
-	if (SUCCEED != zbx_json_open(snapshot->rows_json, &rows_jp) ||
-			(ZBX_JSON_TYPE_ARRAY != zbx_json_valuetype(rows_jp.start) &&
-			ZBX_JSON_TYPE_OBJECT != zbx_json_valuetype(rows_jp.start)))
+	*object = 0;
+	while (' ' == *text || '\t' == *text || '\r' == *text || '\n' == *text)
+		text++;
+	if ('{' == *text)
 	{
-		*valid = 0;
-		return SUCCEED;
+		*object = SUCCEED == zbx_json_open(text, jp);
+		return *object;
 	}
-	if (ZBX_JSON_TYPE_ARRAY != zbx_json_valuetype(rows_jp.start))
-		return SUCCEED;
-
-	while (NULL != (p = zbx_json_next(&rows_jp, p)))
+	array = zbx_dsprintf(NULL, "[%s]", text);
 	{
+		struct zbx_json_parse	array_jp;
+
+		ret = SUCCEED == zbx_json_open(array, &array_jp);
+	}
+	zbx_free(array);
+	return ret;
+}
+
+/* The rows of a snapshot as PHP loadReporters reads them, each row by itself and into one tree that all stages read:
+ * *valid = 0 when a row is no JSON (PHP skips such a snapshot: it still counts in snapshots_total, but it is no snapshot
+ * of a reporter). A row that is no object or has an identity that cannot be normalized is skipped and counted
+ * (rows_identity_invalid); the flag chassis_invalid of a row is counted (rows_chassis_invalid) and removed from the row. */
+static int	topology_model_snapshot_parse_rows(zbx_topology_model_snapshot_t *snapshot,
+		const zbx_vector_ptr_t *prows, zbx_topology_model_tick_f tick, void *tick_data, int *valid)
+{
+	*valid = 1;
+	for (int k = 0; k < prows->values_num; k++)
+	{
+		const topology_prow_t	*prow = (const topology_prow_t *)prows->values[k];
 		struct zbx_json_parse	row_jp;
 		char			*raw, *normalized, *problem = NULL;
-		size_t			len, row_index;
+		zbx_jv_t		*row;
+		size_t			len;
+		int			object;
 
 		if (1 != topology_model_tick(tick, tick_data))
 			return FAIL;
+		if (0 == topology_model_row_is_json(prow->json, &row_jp, &object))
+		{
+			*valid = 0;
+			snapshot->rows_total = 0;
+			return SUCCEED;
+		}
 		snapshot->rows_total++;
-		row_index = snapshot->rows_total - 1;
-		if (ZBX_JSON_TYPE_OBJECT != zbx_json_valuetype(p) || SUCCEED != zbx_json_brackets_open(p, &row_jp))
+		if (0 == object)
 		{
 			snapshot->rows_identity_invalid++;
 			continue;
@@ -148,36 +163,23 @@ static int topology_model_snapshot_parse_rows(zbx_topology_model_snapshot_t *sna
 			snapshot->rows_identity_invalid++;
 			continue;
 		}
-		if (NULL != strstr(normalized, "\"chassis_invalid\""))
+		row = zbx_jv_parse(normalized);
+		zbx_free(normalized);
+		if (NULL == row || ZBX_JV_OBJ != zbx_jv_type(row))
 		{
-			zbx_jv_t	*row = zbx_jv_parse(normalized);
-
-			if (NULL != row && zbx_jv_has(row, "chassis_invalid"))
-			{
-				zbx_jv_del(row, "chassis_invalid");
-				zbx_free(normalized);
-				normalized = zbx_jv_dump(row);
-				snapshot->rows_chassis_invalid++;
-			}
 			zbx_jv_free(row);
+			continue;
 		}
-		/* task 213: the observation row of the row travels in the row as "_row" (PHP IngestSelf::loadReporters does the same); the result of the run is stored next to it */
-		if (row_index < (size_t)snapshot->row_ids.values_num)
+		if (zbx_jv_has(row, "chassis_invalid"))
 		{
-			size_t	nlen = strlen(normalized);
-			char	*with_row;
-
-			if (0 < nlen && '}' == normalized[nlen - 1])
-			{
-				with_row = zbx_dsprintf(NULL, "%.*s%s\"_row\":" ZBX_FS_UI64 "}", (int)(nlen - 1), normalized,
-						(1 < nlen && '{' == normalized[nlen - 2]) ? "" : ",", snapshot->row_ids.values[row_index]);
-				zbx_free(normalized);
-				normalized = with_row;
-			}
+			zbx_jv_del(row, "chassis_invalid");
+			snapshot->rows_chassis_invalid++;
 		}
-		zbx_vector_str_append(&snapshot->rows, normalized);
-		zbx_vector_uint64_append(&snapshot->row_sections, row_index < (size_t)snapshot->element_sections.values_num ?
-				snapshot->element_sections.values[row_index] : 0);
+		/* task 213: the observation row of the row travels in the row as "_row" (PHP IngestSelf::loadReporters does
+		 * the same); the result of the run is stored next to it */
+		zbx_jv_set(row, "_row", zbx_jv_int((zbx_int64_t)prow->id));
+		zbx_vector_ptr_append(&snapshot->rows, row);
+		zbx_vector_uint64_append(&snapshot->row_sections, (zbx_uint64_t)prow->section);
 	}
 	return SUCCEED;
 }
@@ -296,8 +298,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			const char			*unit = cols[2];
 			zbx_topology_model_snapshot_t	*snapshot;
 			int				state;
-			char				*rows_text = NULL;
-			size_t				rows_alloc = 0, rows_offset = 0;
+			size_t				rows_bytes;
 
 			if (1 != (state = topology_model_tick(tick, tick_data)))
 			{
@@ -308,18 +309,11 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			}
 			int					valid;
 
-			/* the rows of the rule as one JSON array, in LLD's order */
+			/* the rows of the rule in LLD's order; the bytes of the load are those of the rows as one JSON array */
 			zbx_vector_ptr_sort(&pe->rows, topology_prow_compare);
-			zbx_chrcpy_alloc(&rows_text, &rows_alloc, &rows_offset, '[');
+			rows_bytes = 0 == pe->rows.values_num ? 2 : (size_t)pe->rows.values_num + 1;
 			for (int k = 0; k < pe->rows.values_num; k++)
-			{
-				if (0 != k)
-					zbx_chrcpy_alloc(&rows_text, &rows_alloc, &rows_offset, ',');
-				zbx_strcpy_alloc(&rows_text, &rows_alloc, &rows_offset, ((topology_prow_t *)pe->rows.values[k])->json);
-			}
-			zbx_chrcpy_alloc(&rows_text, &rows_alloc, &rows_offset, ']');
-			zbx_free(cols[6]);
-			cols[6] = rows_text;
+				rows_bytes += strlen(((const topology_prow_t *)pe->rows.values[k])->json);
 			row = cols;
 
 			ZBX_STR2UINT64(hostid, row[1]);
@@ -329,26 +323,22 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			snapshot->sections = (unsigned int)atoi(row[3]);
 			snapshot->clock = atoi(row[4]);
 			snapshot->rows_hash = zbx_strdup(NULL, row[5]);
-			snapshot->rows_json = zbx_strdup(NULL, row[6]);
 			snapshot->item_name = zbx_strdup(NULL, row[7]);
 			snapshot->rule_type = atoi(row[8]);
-			zbx_vector_uint64_create(&snapshot->row_ids);
-			zbx_vector_uint64_create(&snapshot->element_sections);
-			for (int k = 0; k < pe->rows.values_num; k++)
-			{
-				zbx_vector_uint64_append(&snapshot->row_ids, ((topology_prow_t *)pe->rows.values[k])->id);
-				zbx_vector_uint64_append(&snapshot->element_sections,
-						(zbx_uint64_t)((topology_prow_t *)pe->rows.values[k])->section);
-			}
-			if (SUCCEED != topology_model_snapshot_parse_rows(snapshot, tick, tick_data, &valid))
+			zbx_vector_ptr_create(&snapshot->rows);
+			zbx_vector_uint64_create(&snapshot->row_sections);
+			if (SUCCEED != topology_model_snapshot_parse_rows(snapshot, &pe->rows, tick, tick_data, &valid))
 			{
 				topology_model_snapshot_free(snapshot);
 				zbx_vector_ptr_clear_ext(&pending, topology_pending_free);
 				zbx_vector_ptr_destroy(&pending);
 				goto out;
 			}
+			/* the texts of the rows are not needed any more: the snapshot holds the trees */
+			for (int k = 0; k < pe->rows.values_num; k++)
+				zbx_free(((topology_prow_t *)pe->rows.values[k])->json);
 			model->load_snapshots++;
-			model->load_snapshot_bytes += strlen(snapshot->rows_json);
+			model->load_snapshot_bytes += rows_bytes;
 			model->load_snapshot_rows += snapshot->rows_total;
 			if (0 == valid)
 			{
