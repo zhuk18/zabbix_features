@@ -2,7 +2,7 @@
 """Task 164 (API stage 2, plan D18; API spec 0.16 §3, §7.2, §9; access spec §4; model §12.9; requirements 1.1 A-1, A-8, A-10, V-20), tests first, on the real frontend:
   1. the access matrix by API token: every method of API §5 and §6 (24) as a User, an Admin with both role rules, an Admin without them, and a Super admin. A call either fails with the permission error
      ("No permissions to call ...") or passes the access check and fails with "Not implemented." (no method reads or writes `topo_*` in this task). Every result is compared with API §7.2;
-  2. the role form and the role API: the two rules (Manage topology, Run topology reconciliation) only for Admin and Super admin; the UI element Monitoring > Topology for every type; after the database patch
+  2. the role form and the role API: the rule Manage topology only for Admin and Super admin; the UI element Monitoring > Topology for every type; after the database patch
      every role of the types Admin and Super admin has both rules on (D26 item 1);
   3. the page: a Super admin with the element opens it; a Super admin without it, an Admin (with the element) and a User: no menu item, the URL gives "Access denied" (the page stays Super admin only, D49);
   4. the audit log: the four resources are in the filter of Reports > Audit log.
@@ -196,7 +196,7 @@ try:
     # the form lists every rule and the script of the form shows only the rules of the type that is chosen (user type map of administration.userrole.edit.js.php), as for Manage SLA
     for roleid, kind in (('2', 'Admin'), ('3', 'Super admin'), ('1', 'User')):
         form_html = sessions['super'].get('zabbix.php?action=userrole.edit&roleid=%s' % roleid)
-        check('Manage topology' in form_html and 'Run topology reconciliation' in form_html, 'the role form of a %s role lists the rules "Manage topology" and "Run topology reconciliation"' % kind)
+        check('Manage topology' in form_html and 'Run topology reconciliation' not in form_html, 'the role form of a %s role lists the rule "Manage topology" and no second one' % kind)
         check('"actions.manage_topology":2' in form_html.replace(' ', ''), 'the script of the form of a %s role shows them for the user type Admin and above only' % kind)
         check('Topology' in form_html, 'the role form of a %s role lists the UI element "Topology" (Monitoring)' % kind)
     print('=== 4. the audit log: the resources of the filter ===')
