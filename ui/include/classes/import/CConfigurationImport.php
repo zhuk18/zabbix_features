@@ -1246,7 +1246,7 @@ class CConfigurationImport {
 
 	/**
 	 * Topology prototypes of the imported discovery rules and rule prototypes, at most one a rule: matched by rule, created or updated.
-	 * With "Update existing" and "Delete missing" a rule of the file loses its own prototype that the file does not have.
+	 * With "Update existing" a rule of the file loses its own prototype that the file does not have, as with the other prototypes of a rule (D180).
 	 */
 	private function processTopologyPrototypes(): void {
 		$rules = [];
@@ -1290,8 +1290,7 @@ class CConfigurationImport {
 
 		foreach ($rules as $itemid => $tp) {
 			if ($tp === null) {
-				if ($this->options['discoveryRules']['updateExisting'] && $this->options['discoveryRules']['deleteMissing']
-						&& isset($db[$itemid]) && bccomp((string) $db[$itemid]['templateid'], '0') == 0) {
+				if ($this->options['discoveryRules']['updateExisting'] && isset($db[$itemid]) && bccomp((string) $db[$itemid]['templateid'], '0') == 0) {
 					$to_delete[] = $db[$itemid]['topology_prototypeid'];
 				}
 
