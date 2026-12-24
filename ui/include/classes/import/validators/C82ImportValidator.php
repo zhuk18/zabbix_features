@@ -487,7 +487,8 @@ class C82ImportValidator extends CImportValidatorGeneral {
 		CXmlConstantValue::LLD_OVERRIDE_OPERATION_OBJECT_TRIGGER_PROTOTYPE => CXmlConstantName::LLD_OVERRIDE_OPERATION_OBJECT_TRIGGER_PROTOTYPE,
 		CXmlConstantValue::LLD_OVERRIDE_OPERATION_OBJECT_GRAPH_PROTOTYPE => CXmlConstantName::LLD_OVERRIDE_OPERATION_OBJECT_GRAPH_PROTOTYPE,
 		CXmlConstantValue::LLD_OVERRIDE_OPERATION_OBJECT_HOST_PROTOTYPE => CXmlConstantName::LLD_OVERRIDE_OPERATION_OBJECT_HOST_PROTOTYPE,
-		CXmlConstantValue::LLD_OVERRIDE_OPERATION_OBJECT_LLD_RULE_PROTOTYPE => CXmlConstantName::LLD_OVERRIDE_OPERATION_OBJECT_LLD_RULE_PROTOTYPE
+		CXmlConstantValue::LLD_OVERRIDE_OPERATION_OBJECT_LLD_RULE_PROTOTYPE => CXmlConstantName::LLD_OVERRIDE_OPERATION_OBJECT_LLD_RULE_PROTOTYPE,
+		CXmlConstantValue::LLD_OVERRIDE_OPERATION_OBJECT_TOPOLOGY_PROTOTYPE => CXmlConstantName::LLD_OVERRIDE_OPERATION_OBJECT_TOPOLOGY_PROTOTYPE
 	];
 
 	private $OPERATION_OBJECT_TARGETS = [
@@ -1075,7 +1076,6 @@ class C82ImportValidator extends CImportValidatorGeneral {
 															]],
 															['else' => true, 'type' => XML_IGNORE_TAG]
 							]],
-							'topology' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::NO, 'in' => [CXmlConstantValue::NO => CXmlConstantName::NO, CXmlConstantValue::YES => CXmlConstantName::YES]],
 							'description' =>			['type' => XML_STRING, 'default' => ''],
 							'interface_ref' =>			['type' => XML_MULTIPLE, 'rules' => [
 															['if' => ['tag' => 'type', 'in' => $this->ITEM_TYPE_INTERFACE], 'type' => XML_STRING],
@@ -1425,6 +1425,13 @@ class C82ImportValidator extends CImportValidatorGeneral {
 										]]
 									]],
 									'discover' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::GRAPH_DISCOVER, 'in' => [CXmlConstantValue::GRAPH_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::GRAPH_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]]
+								]]
+							]],
+							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
+								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
+									'links' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::LINKS_ON, 'in' => [CTopologyRulePrototype::LINKS_OFF => CXmlConstantName::NO, CTopologyRulePrototype::LINKS_ON => CXmlConstantName::YES]],
+									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'description' =>			['type' => XML_STRING, 'default' => '']
 								]]
 							]],
 							'host_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'host_prototype', 'rules' => [
@@ -2361,7 +2368,6 @@ class C82ImportValidator extends CImportValidatorGeneral {
 															]],
 															['else' => true, 'type' => XML_IGNORE_TAG]
 							]],
-							'topology' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::NO, 'in' => [CXmlConstantValue::NO => CXmlConstantName::NO, CXmlConstantValue::YES => CXmlConstantName::YES]],
 							'description' =>			['type' => XML_STRING, 'default' => ''],
 							'item_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'item_prototype', 'rules' => [
 								'item_prototype' =>			['type' => XML_ARRAY, 'rules' => [
@@ -2707,6 +2713,14 @@ class C82ImportValidator extends CImportValidatorGeneral {
 										]]
 									]],
 									'discover' =>				['type' => XML_STRING, 'default' => CXmlConstantValue::GRAPH_DISCOVER, 'in' => [CXmlConstantValue::GRAPH_DISCOVER => CXmlConstantName::DISCOVER, CXmlConstantValue::GRAPH_NO_DISCOVER => CXmlConstantName::NO_DISCOVER]]
+								]]
+							]],
+							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
+								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
+									'uuid' =>					['type' => XML_STRING, 'flags' => CImportDataNormalizer::LOWERCASE],
+									'links' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::LINKS_ON, 'in' => [CTopologyRulePrototype::LINKS_OFF => CXmlConstantName::NO, CTopologyRulePrototype::LINKS_ON => CXmlConstantName::YES]],
+									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
+									'description' =>			['type' => XML_STRING, 'default' => '']
 								]]
 							]],
 							'host_prototypes' =>		['type' => XML_INDEXED_ARRAY, 'prefix' => 'host_prototype', 'rules' => [

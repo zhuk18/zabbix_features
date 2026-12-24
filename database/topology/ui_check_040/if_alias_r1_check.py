@@ -7,6 +7,7 @@
   3. topologyport.get gives the same `alias` for the Ports of the Device of SW12;
   4. the port panel of SW12 on the real page shows the alias of its ports (the Ports section; FR-C V-14 "Port alias").
 Needs ZBX_TOKEN, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome, R1 up. Exit code 1 when a check fails."""
+import subprocess
 import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,8 +47,9 @@ with open(os.path.join(HERE, '..', 'lab', 'stands', 'office', 'data', HOST, 'zbx
 with_alias = {i: a for i, a in captured.items() if a.strip() != ''}
 check(len(with_alias) > 0 and len(with_alias) < len(captured), 'SW12 has an alias on %d of its %d ports in the capture (and none on the others)' % (len(with_alias), len(captured)))
 hostid = api.call('host.get', {'output': ['hostid'], 'filter': {'host': HOST}})[0]['hostid']
-ports_rule = [s for s in api.call('topologysnapshot.get', {'hostids': [hostid], 'output': ['itemid', 'topology_type', 'state'], 'selectRows': 'extend'}) if s['topology_type'] == '1' and s['state'] != '3']
-rows = ports_rule[0]['rows'] if ports_rule else []
+stored = subprocess.run(['mysql', '-N', '--raw', '-uzabbix', 'zabbix', '-e', 'select r.row_json from topo_lld_row r join topo_lld_snapshot s on s.itemid = r.itemid '
+                         'where s.hostid = %d and r.section = 1 and r.status = 0' % int(hostid)], capture_output=True, text=True, check=True).stdout
+rows = [json.loads(line) for line in stored.splitlines()]          # the Port rows of SW12, read by SQL
 by_index = {int(r['if_index']): r for r in rows if str(r.get('if_index', '')).isdigit()}
 wrong = {i: [a, by_index.get(i, {}).get('alias')] for i, a in with_alias.items() if i in by_index and by_index[i].get('alias') != a}
 missing = [i for i in with_alias if i not in by_index]

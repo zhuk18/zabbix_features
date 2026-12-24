@@ -1,7 +1,7 @@
 <?php
 
 /**
- * GET topology.observations.get (topology-1-model.md "API") — NEIGHBORS evidence recorded by ingest.
+ * GET topology.discoveredlinks.get (topology-1-model.md "API") — NEIGHBORS evidence recorded by ingest.
  *
  * Optional: outcome (one or more of applied|device_only|shadowed|conflict|ambiguous; default: everything except
  * applied), device_id (only observations resolved to that remote Device), reporter_hostid (one reporter host), port_id (reported on that
@@ -12,7 +12,7 @@
  * must escape. The JSON hex flags below only guarantee the payload is inert if it is ever embedded in HTML; they
  * are not a substitute for escaping at render time.
  */
-class CControllerTopologyObservationsGet extends CController {
+class CControllerTopologyDiscoveredLinksGet extends CController {
 	use CTopologyJsonInput;
 
 	protected function init(): void {

@@ -19,6 +19,16 @@ class CTopologyRunSummary {
 
 	public const OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
 
+	/** The two groups of the outcomes (D218): the filter "Show" of "Discovered links", Last run and the icon in the column "Info" follow them. */
+	public const OUTCOMES_USED = ['applied', 'device_only', 'shadowed', 'duplicate_claim'];
+	public const OUTCOMES_NOT_USED = ['conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
+
+	/** The values of the filter "Show" of "Discovered links". */
+	public const SHOW_ALL = 0;
+	public const SHOW_USED = 1;
+	public const SHOW_NOT_USED = 2;
+	public const SHOW_LOST = 3;
+
 	public const ATTENTION_REPORTER_SKIPPED = 'reporter_skipped';
 	public const ATTENTION_REPORTER_FAILED = 'reporter_failed';
 	public const ATTENTION_LOCAL_PORT_UNRESOLVED = 'local_port_unresolved';
@@ -126,7 +136,7 @@ class CTopologyRunSummary {
 			[$hostid, $host, $itemid, $rule] = $of_rule((int) $old['itemid']);
 			// 2.96: the allowed age that the rule gave (its interval, never more than the freshness threshold)
 			$allowed = isset($old['allowed_age']) ? ', allowed age '.(int) $old['allowed_age'].' s' : '';
-			$list[] = $entry(self::ATTENTION_SNAPSHOT_OLD, 'old snapshot of '.date('Y-m-d H:i:s T', (int) $old['clock']).$allowed, 1, $hostid ?? (int) $old['hostid'], $host, $itemid, $rule, (int) $old['clock']);
+			$list[] = $entry(self::ATTENTION_SNAPSHOT_OLD, 'old data from '.date('Y-m-d H:i:s T', (int) $old['clock']).$allowed, 1, $hostid ?? (int) $old['hostid'], $host, $itemid, $rule, (int) $old['clock']);
 		}
 		// 2.65 (model §6.7.7): a reporter port with more neighbors than the limit
 		foreach ($summary['ports_neighbor_limit'] ?? [] as $limited) {
@@ -162,7 +172,7 @@ class CTopologyRunSummary {
 			foreach (self::OUTCOMES as $outcome) {
 				$outcomes[] = $outcome.' '.($summary['observations'][$outcome] ?? 0);
 			}
-			$lines[] = '  observations: '.implode(', ', $outcomes);
+			$lines[] = '  discovered links: '.implode(', ', $outcomes);
 			if (isset($summary['stats']['heartbeat_gap_max_seconds'])) {
 				$lines[] = '  heartbeat gap: '.$summary['stats']['heartbeat_gap_max_seconds'].' s'.(($summary['stats']['heartbeat_gap_step'] ?? '') !== '' ? ' (closed in: '.$summary['stats']['heartbeat_gap_step'].')' : '');
 			}

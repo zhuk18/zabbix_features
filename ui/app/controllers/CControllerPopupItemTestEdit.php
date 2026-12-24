@@ -664,7 +664,7 @@ class CControllerPopupItemTestEdit extends CControllerPopupItemTest {
 			'step_obj' => $this->getInput('step_obj'),
 			'show_final_result' => $this->getInput('show_final_result'),
 			'valuemapid' => $this->getInput('valuemapid', 0),
-			// "Use for topology" of the stored rule (LLD spec §2.7)
+			// whether the stored rule has a topology prototype (LLD spec §2.7)
 			'topology' => (int) (in_array($this->test_type, [self::ZBX_TEST_TYPE_LLD, self::ZBX_TEST_TYPE_LLD_PROTOTYPE])
 				&& $this->hasInput('itemid') && self::isTopologyRule($this->getInput('itemid'))),
 			'topology_macros' => array_values(array_filter($this->getInput('topology_macros', []), 'is_string')),
@@ -698,6 +698,6 @@ class CControllerPopupItemTestEdit extends CControllerPopupItemTest {
 	}
 
 	private static function isTopologyRule(string $itemid): bool {
-		return (bool) DBfetch(DBselect('SELECT NULL FROM items WHERE itemid='.zbx_dbstr($itemid).' AND topology=1'));
+		return (bool) CTopologyRunRow::getTopologyRuleIds([$itemid]);
 	}
 }

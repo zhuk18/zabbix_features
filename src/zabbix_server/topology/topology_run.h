@@ -85,8 +85,7 @@ typedef struct
 	int		lag_cached;
 	int		obs_cached;
 	void		*keys_cache;	/* topo_identity_keys of the run (topology_store.c), NULL = not read */
-	zbx_uint64_t	obs_next_id;	/* the id of the next topo_observations row, 0 = not read yet */
-	zbx_hashset_t	obs, obs_items;	/* topo_observations of the items the run read: by (itemid, local_port_ref, remote_key); the items read */
+	zbx_hashset_t	obs, obs_items;	/* topo_link_state of the items the run read: by the row; the items read */
 	zbx_hashset_t	lag_counts, lag_read;	/* topology_ports.c: LAG aggregate Port id => its members, Devices read */
 	zbx_hashset_t	node_attrs, port_by_index, ports_read;	/* ports_read: device_id => the ids of its Ports, by id */
 

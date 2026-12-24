@@ -550,7 +550,7 @@ int	zbx_topology_close_clean_stale_observations(zbx_topology_run_t *run, const z
 		zbx_vector_uint64_append_array(&usable, usable_itemids->values, usable_itemids->values_num);
 	zbx_vector_uint64_sort(&usable, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,itemid from topo_observations")))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,r.itemid from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id")))
 		goto out;
 
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -580,7 +580,7 @@ int	zbx_topology_close_clean_stale_observations(zbx_topology_run_t *run, const z
 
 		CLOSE_TICK(run);
 
-		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from topo_observations where id in (");
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from topo_link_state where row_id in (");
 		for (int i = offset; i < end; i++)
 			zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "%s" ZBX_FS_UI64, i > offset ? "," : "",
 					stale.values[i]);
@@ -858,8 +858,8 @@ static int	close_duplicates(zbx_topology_run_t *run, const zbx_vector_ptr_t *ide
 	zbx_vector_uint64_create(&ids_tmp);
 
 	/* by_address from the current observations (no ORDER BY, as PHP) */
-	if (NULL == (result = zbx_dbconn_select(run->db, "select o.device_id,o.remote_attrs,i.hostid from topo_observations o"
-			" join items i on i.itemid=o.itemid where o.device_id is not null and o.outcome<>'old_snapshot'")))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.device_id,o.remote_attrs,i.hostid from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+			" join items i on i.itemid=r.itemid where o.device_id is not null and o.outcome<>'old_snapshot'")))
 		goto out;
 
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -1448,7 +1448,7 @@ static int	close_devices_last_seen(zbx_topology_run_t *run, const zbx_hashset_t 
 	zbx_vector_uint64_create(&wanted_ids);
 	zbx_vector_uint64_create(&wanted_clocks);
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select device_id,MAX(last_seen) from topo_observations"
+	if (NULL == (result = zbx_dbconn_select(run->db, "select device_id,MAX(last_seen) from topo_link_state"
 			" where device_id is not null group by device_id")))
 		goto out;
 	while (NULL != (row = zbx_db_fetch(result)))

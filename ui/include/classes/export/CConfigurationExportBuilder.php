@@ -746,11 +746,11 @@ class CConfigurationExportBuilder {
 				'lifetime' => $discoveryRule['lifetime'],
 				'enabled_lifetime_type' => $discoveryRule['enabled_lifetime_type'],
 				'enabled_lifetime' => $discoveryRule['enabled_lifetime'],
-				'topology' => $discoveryRule['topology'],
 				'description' => $discoveryRule['description'],
 				'item_prototypes' => $this->formatItems($discoveryRule['itemPrototypes'], $simple_trigger_prototypes),
 				'trigger_prototypes' => $this->formatTriggers($discoveryRule['triggerPrototypes']),
 				'graph_prototypes' => $this->formatGraphs($discoveryRule['graphPrototypes']),
+				'topology_prototypes' => $this->formatTopologyPrototypes($discoveryRule['topologyPrototypes']),
 				'host_prototypes' => $this->formatHostPrototypes($discoveryRule['hostPrototypes']),
 				'jmx_endpoint' => $discoveryRule['jmx_endpoint'],
 				'timeout' => $discoveryRule['timeout'],
@@ -1018,6 +1018,23 @@ class CConfigurationExportBuilder {
 			}
 
 			$result[] = $data;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Format topology prototypes (at most one a rule): "links" only when it is off; one of a template has a UUID.
+	 */
+	protected function formatTopologyPrototypes(array $topology_prototypes): array {
+		$result = [];
+
+		foreach ($topology_prototypes as $tp) {
+			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
+				'links' => $tp['links'],
+				'discover' => $tp['discover'],
+				'description' => $tp['description']
+			];
 		}
 
 		return $result;

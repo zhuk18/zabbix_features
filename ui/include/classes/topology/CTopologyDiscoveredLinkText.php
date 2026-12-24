@@ -20,7 +20,7 @@
  *
  * The list is open to every user type, so what names a Device or a link goes through restrict() first: CTopologyPrototype::getObservations() checks only the host of the rule.
  */
-final class CTopologyObservationText {
+final class CTopologyDiscoveredLinkText {
 
 	/**
 	 * @return array  outcome name => label, in the order of CTopologyRunSummary::OUTCOMES
@@ -72,7 +72,7 @@ final class CTopologyObservationText {
 		$others = [];
 
 		if ($port_ids) {
-			$cursor = DBselect('SELECT o.id,o.local_port_id,o.remote_key,o.remote_attrs,o.device_id FROM topo_observations o WHERE '.
+			$cursor = DBselect('SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,o.device_id FROM topo_link_state o WHERE '.
 				dbConditionId('o.local_port_id', array_values(array_unique($port_ids))).' AND o.outcome='.zbx_dbstr('ambiguous'));
 
 			while ($other = DBfetch($cursor, false)) {
@@ -166,12 +166,12 @@ final class CTopologyObservationText {
 
 		switch ($observation['outcome']) {
 			case 'old_snapshot':
-				return _('The snapshot is older than the freshness threshold: the row is used for no link and no Device');
+				return _('The data is older than the freshness threshold: the row is used for no link and no Device');
 
 			case 'local_port_unresolved':
 				$reasons = ['name_on_several_ports' => _('The name of the local port is on several ports of the reporter'),
 					'if_index_missing' => _('The local port number is no ifIndex of the reporter and no name matches'),
-					'no_ports' => _('The reporter has no Ports snapshot'), 'name_not_found' => _('No port of the reporter has this name')
+					'no_ports' => _('The reporter has no port data'), 'name_not_found' => _('No port of the reporter has this name')
 				];
 
 				return ($reasons[$observation['reason']['reason'] ?? ''] ?? (string) ($observation['reason']['reason'] ?? '')).'. '.

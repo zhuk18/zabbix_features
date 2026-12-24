@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Task 246 part 0: what the list Topology observations names for a user of type User (CTopologyObservationText). Run by test_observation_rows_api.py, which makes the user.
+ * Task 246 part 0: what the list Topology observations names for a user of type User (CTopologyDiscoveredLinkText). Run by test_observation_rows_api.py, which makes the user.
  *
  * Usage: php observation_visibility_check.php <userid> <ugsetid> <hostid that the user reads>
  */
@@ -33,12 +33,12 @@ $link = DBfetch(DBselect('SELECT e.id FROM topo_edges e JOIN topo_nodes s ON s.i
 $row = static fn (array $reason, ?string $device_id): array => ['id' => '0', 'outcome' => 'conflict', 'local_port' => ['id' => '0'],
 	'remote_device' => $device_id === null ? null : ['id' => $device_id, 'name' => 'the name from the table'], 'reason' => $reason
 ];
-[$a, $b] = CTopologyObservationText::restrict([
+[$a, $b] = CTopologyDiscoveredLinkText::restrict([
 	$row(['type' => 'blocking_link', 'edge_id' => $link['id'], 'ends' => ['secret one', 'secret two']], $hidden_id),
 	$row([], $seen_id)
 ], $user);
 $check($a['remote_device'] === null, 'a hidden Device of a result is not named');
-$check($a['reason']['ends'] === [] && CTopologyObservationText::reason($a, 'x') === 'Blocked by a link', 'a blocking link that the user does not see keeps no ends', $a['reason']);
+$check($a['reason']['ends'] === [] && CTopologyDiscoveredLinkText::reason($a, 'x') === 'Blocked by a link', 'a blocking link that the user does not see keeps no ends', $a['reason']);
 $check(($b['remote_device']['id'] ?? null) === $seen_id, 'a visible Device stays');
 
 exit($failed ? 1 : 0);

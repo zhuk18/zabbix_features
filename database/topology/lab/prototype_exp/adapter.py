@@ -1,7 +1,7 @@
 """Input adapter (task 207 part 1): the rows of `topo_lld_snapshot` of a lab step -> the host dicts that the engines read.
 
 The engines (engines.py, engines2.py) and the reference (resolve.py) read the rows of the offline experiment: one dict per host with the LLD macros as keys
-(`{#IFINDEX}`, `{#LOC_PORT_ID}` ...), values as strings. The rows that the server stores (`topologysnapshot.get`, `rows_json`, what ingest reads; lab report
+(`{#IFINDEX}`, `{#LOC_PORT_ID}` ...), values as strings. The rows that the server stores (`topo_lld_row`, what ingest reads; lab report
 `steps[n]['snapshot_rows']`) are the same rows after the macro paths: lower case field names (`if_index`, `rem_chassis`), values already normalized by the server
 (MAC in lower case with colons, the LLDP port id subtypes as names, `source` of the row), integers as numbers. This module maps one to the other, nothing else:
 no value is changed except int -> str. It reads no database; the snapshot rows come from a dict.

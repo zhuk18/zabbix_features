@@ -110,6 +110,7 @@ class CXmlExportWriter extends CExportWriter {
 			'message_templates' => 'message_template',
 			'operations' => 'operation',
 			'overrides' => 'override',
+			'topology_prototypes' => 'topology_prototype',
 			'pages' => 'page',
 			'parameters' => 'parameter',
 			'posts' => 'post_field',

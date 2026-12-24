@@ -39,7 +39,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
 		'proxy_rtdata', 'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -190,8 +190,8 @@ function edge(PDO $pdo, int $a, int $b, array $attrs = ['discovered_via' => 'lld
 
 /** One observation row: the rule (itemid), the reporter Port and the Device the row resolves to. */
 function observation(PDO $pdo, int $itemid, int $port_id, ?int $device_id, string $outcome = 'ambiguous'): void {
-	$pdo->prepare('INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)')
-		->execute([standin_row_id($pdo, $itemid, $port_id.'-'.mt_rand()), $itemid, 'p'.$port_id, $port_id, 'k'.$itemid.'-'.$device_id.'-'.mt_rand(), '{}', $outcome, $device_id]);
+	$pdo->prepare('INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1)')
+		->execute([standin_row_id($pdo, $itemid, $port_id.'-'.mt_rand()), 'p'.$port_id, $port_id, 'k'.$itemid.'-'.$device_id.'-'.mt_rand(), '{}', $outcome, $device_id]);
 }
 
 function junctions(?array $reporters = null): array {
@@ -208,7 +208,7 @@ function members(array $junctions): array {
 }
 
 // ---- the stand: reporter R with ports 16 (three neighbors), 2 (one neighbor), 3 (two rules), 4 (a manual link), 5 (rows of one Device) ----
-$pdo->exec('DELETE FROM topo_observations');
+$pdo->exec('DELETE FROM topo_link_state');
 $R = device($pdo, 'R');
 $pc1 = device($pdo, 'PC1');
 $pc2 = device($pdo, 'PC2');
@@ -266,7 +266,7 @@ $pdo->exec("UPDATE topo_edges SET attrs='".json_encode(['discovered_via' => 'man
 check(isset(members(junctions())[(string) $p4]), 'a superseded manual link does not');
 
 echo "a snapshot without the rows\n";
-$pdo->exec("DELETE FROM topo_observations WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
+$pdo->exec("DELETE FROM topo_link_state WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
 check(!isset(members(junctions())[(string) $p16]), 'one row left: the projection is gone, nothing to clean up');
 observation($pdo, $rule_a, $p16, $pc2);
 observation($pdo, $rule_a, $p16, $prn);
@@ -274,23 +274,23 @@ check(isset(members(junctions())[(string) $p16]), 'the rows are back: the projec
 
 echo "rows of an old snapshot (2.128: they count with the Device their observation keeps; the projection is stale)\n";
 check(members(junctions())[(string) $p16] !== null && junctions()[0]['stale'] === false, 'current rows: the projection is not stale');
-$pdo->exec("UPDATE topo_observations SET outcome='old_snapshot' WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
+$pdo->exec("UPDATE topo_link_state SET outcome='old_snapshot' WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
 $j16 = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0] ?? null;
 check($j16 !== null && array_column($j16['devices'], 'id') === array_map('strval', [$pc1, $pc2, $prn]) && $j16['stale'] === false,
 	'two of three rows are old (cannot happen for one snapshot; a rule is old as a whole): the projection is there and not stale', $j16);
-$pdo->exec("UPDATE topo_observations SET outcome='old_snapshot' WHERE local_port_id={$p16}");
+$pdo->exec("UPDATE topo_link_state SET outcome='old_snapshot' WHERE local_port_id={$p16}");
 $j16 = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0] ?? null;
 check($j16 !== null && array_column($j16['devices'], 'id') === array_map('strval', [$pc1, $pc2, $prn]) && $j16['stale'] === true,
 	'all rows of the rule are old_snapshot: the projection stays, with the same three Devices, and it is stale', $j16);
 check(count(array_filter(junctions(), static fn (array $j): bool => $j['stale'])) === 1, 'only that projection is stale');
 // the reporter answers again and one Device is gone: the rows of the rule are replaced, no projection (a link to the remaining Device is the ingest job, §8.5)
-$pdo->exec("DELETE FROM topo_observations WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
-$pdo->exec("UPDATE topo_observations SET outcome='ambiguous' WHERE local_port_id={$p16}");
+$pdo->exec("DELETE FROM topo_link_state WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
+$pdo->exec("UPDATE topo_link_state SET outcome='ambiguous' WHERE local_port_id={$p16}");
 check(!isset(members(junctions())[(string) $p16]), 'newer data of the rule shows one Device: no projection');
 observation($pdo, $rule_a, $p16, $pc2);
 observation($pdo, $rule_a, $p16, $prn);
 // the rows of a rule of one snapshot are old together; with one old and one current rule the projection is current
-$pdo->exec("UPDATE topo_observations SET outcome='old_snapshot' WHERE local_port_id={$p16}");
+$pdo->exec("UPDATE topo_link_state SET outcome='old_snapshot' WHERE local_port_id={$p16}");
 
 echo "the reporters\n";
 check(members(junctions([$R])) === members(junctions()), 'the reporter given: the same');
@@ -315,7 +315,7 @@ $pdo->exec("UPDATE topo_nodes SET represented_by_node_id=NULL WHERE id IN ({$pc2
 // 2.128 access: a user who reads only the reporter (no host of the Devices behind the port) sees all three Devices while the snapshot is old
 API::$visible = [1];
 check(count(members(junctions())[(string) $p16] ?? []) === 3, 'old rows, only the host of the reporter readable (the Devices have no association): the projection has all three Devices', members(junctions()));
-$pdo->exec("UPDATE topo_observations SET outcome='ambiguous' WHERE local_port_id={$p16}");
+$pdo->exec("UPDATE topo_link_state SET outcome='ambiguous' WHERE local_port_id={$p16}");
 API::$visible = [];
 
 echo "the view and the neighbors\n";

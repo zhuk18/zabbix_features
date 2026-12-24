@@ -2749,8 +2749,8 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 
 			TL_TICK();
 			ZBX_STR2UINT64(itemid, zbx_jv_key_at(run->neighbor_snapshots, k));
-			if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select id from topo_observations where itemid="
-					ZBX_FS_UI64 " order by id", itemid)))
+			if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+					" where r.itemid=" ZBX_FS_UI64 " order by o.row_id", itemid)))
 				return 0;
 			zbx_vector_uint64_create(&stale);
 			tv = pmap_vec_get(&ctx->touched, itemid);
@@ -2775,8 +2775,8 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 					ctx->ret = SUCCEED;
 					return 0;
 				}
-				zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from topo_observations where");
-				zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "id", stale.values + s, cnt);
+				zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "delete from topo_link_state where");
+				zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "row_id", stale.values + s, cnt);
 				r = zbx_dbconn_execute(ctx->t.db, "%s", sql);
 				zbx_topology_store_forget_observations(run, 0);
 				zbx_free(sql);
@@ -2815,11 +2815,11 @@ static int	tl_resolve_via(tl_resolve_t *ctx)
 	int			ret = 0;
 
 	/* "current" as for the read side of the observations (7.3): a usable snapshot of an enabled rule of an enabled host, the row neither lost nor disabled */
-	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.edge_id,r.row_json from topo_observations o"
-			" join items i on i.itemid=o.itemid and i.status=0"
+	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.edge_id,r.row_json from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0 and r.disabled=0"
+			" join items i on i.itemid=r.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and i.topology=1"
-			" join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0 and r.disabled=0"
+			" join topo_lld_snapshot s on s.itemid=r.itemid"
+			" and exists (select null from topology_prototype tp where tp.itemid=i.itemid)"
 			" where o.outcome='applied' and o.edge_id is not null order by o.edge_id")))
 		return 0;
 
@@ -3149,10 +3149,11 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 	}
 
 	if (NULL == (result = zbx_dbconn_select(run->db, "select o.edge_id,o.device_id,o.local_port_id,"
-			"p.device_id from topo_observations o"
-			" join items i on i.itemid=o.itemid and i.status=0"
+			"p.device_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+			" join items i on i.itemid=r.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
-			" join topo_lld_snapshot s on s.itemid=o.itemid and i.topology=1"
+			" join topo_lld_snapshot s on s.itemid=r.itemid"
+			" and exists (select null from topology_prototype tp where tp.itemid=i.itemid)"
 			" left join topo_nodes p on p.id=o.local_port_id"
 			" where o.outcome='shadowed' and o.edge_id is not null")))
 		goto out;

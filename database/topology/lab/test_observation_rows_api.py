@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 245 part 1: `topologyobservationrow.get` with groupids, outcomes, deviceids and portids (API 0.57 §5.8), the rights in the query, and countOutput.
+"""Task 245 part 1: `topologydiscoveredlink.get` with groupids, outcomes, deviceids and portids (API 0.57 §5.8), the rights in the query, and countOutput.
 
 Uses two lab switches that have rows (SW12 and SW13). Makes a host group with SW13, a user group that reads only that group, a user and a token; removes them at the end.
 The last part (task 248) logs into the frontend as a Super admin and as that user and reads the list page with the filter.
@@ -36,7 +36,7 @@ def check(condition, text, detail=''):
 
 
 def rows(api, **params):
-    return api.call('topologyobservationrow.get', dict({'output': ['topo_lld_rowid', 'hostid']}, **params))
+    return api.call('topologydiscoveredlink.get', dict({'output': ['topo_lld_rowid', 'hostid']}, **params))
 
 
 def ids(answer):
@@ -45,7 +45,7 @@ def ids(answer):
 
 def truth(where):
     return sorted(int(r[0]) for r in sql('SELECT r.topo_lld_rowid FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid '
-                                          'LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid WHERE ' + where))
+                                          'LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid WHERE r.section=2 AND (' + where + ')'))
 
 
 def login(username, password):
@@ -56,7 +56,7 @@ def login(username, password):
 
 def listed(browser, **filters):
     """The ids of the rows of the list Topology observations with this filter, as the page of the user shows them."""
-    query = [('action', 'topologyobservation.list'), ('filter_set', 1)] + [('filter_' + name, value) for name, value in filters.items()]
+    query = [('action', 'topologydiscoveredlink.list'), ('filter_set', 1)] + [('filter_' + name, value) for name, value in filters.items()]
     html = browser.open(PAGE + 'zabbix.php?' + urllib.parse.urlencode(query)).read().decode()
     assert 'name="filter_neighbor"' in html, 'not the list page'
     return sorted(int(rowid) for rowid in re.findall(r'name="rowids\[(\d+)\]"', html))
@@ -151,13 +151,13 @@ def main():
         check(int(rowid) in got and got == truth('o.local_port_id=%s' % port), 'portids: the rows of the local port (%d)' % len(got))
 
         print('=== countOutput, sort and limit ===')
-        for params in [{'hostids': [a, b]}, {'hostids': [a, b], 'outcomes': [0]}, {'deviceids': [device]}, {'groupids': [made['group']], 'sections': [2]}]:
+        for params in [{'hostids': [a, b]}, {'hostids': [a, b], 'outcomes': [0]}, {'deviceids': [device]}, {'groupids': [made['group']]}]:
             count = int(rows(api, countOutput=True, **params))
             check(count == len(rows(api, **params)), 'countOutput = the number of rows (%d) for %s' % (count, ', '.join(sorted(params))))
-        full = api.call('topologyobservationrow.get', {'hostids': [a, b], 'output': ['topo_lld_rowid', 'name', 'last_seen'], 'sortfield': ['name']})
-        cut = api.call('topologyobservationrow.get', {'hostids': [a, b], 'output': ['topo_lld_rowid'], 'sortfield': ['name'], 'limit': 5})
+        full = api.call('topologydiscoveredlink.get', {'hostids': [a, b], 'output': ['topo_lld_rowid', 'name', 'last_seen'], 'sortfield': ['name']})
+        cut = api.call('topologydiscoveredlink.get', {'hostids': [a, b], 'output': ['topo_lld_rowid'], 'sortfield': ['name'], 'limit': 5})
         check(ids(cut) == ids(full[:5]), 'limit: the first rows of the sorted list')
-        seen = api.call('topologyobservationrow.get', {'hostids': [a], 'output': ['last_seen'], 'sortfield': ['last_seen'], 'sortorder': 'DESC'})
+        seen = api.call('topologydiscoveredlink.get', {'hostids': [a], 'output': ['last_seen'], 'sortfield': ['last_seen'], 'sortorder': 'DESC'})
         values = [int(r['last_seen']) for r in seen]
         check(values == sorted(values, reverse=True), 'sortfield last_seen DESC')
 
@@ -180,11 +180,11 @@ def main():
         userid = made['user']
         ugsetid = sql('SELECT ugsetid FROM user_ugset WHERE userid=%s' % userid)[0][0]
         here = os.path.dirname(os.path.abspath(__file__))
-        check(subprocess.call(['php', os.path.join(here, 'php', 'observation_visibility_check.php'), userid, ugsetid, b]) == 0, 'CTopologyObservationText for this user')
+        check(subprocess.call(['php', os.path.join(here, 'php', 'observation_visibility_check.php'), userid, ugsetid, b]) == 0, 'CTopologyDiscoveredLinkText for this user')
 
         print('=== task 246 part 0: the search looks in the name, the key and the address ===')
         def found(text):
-            return api.call('topologyobservationrow.get', {'hostids': [a, b], 'sections': [2], 'search': text, 'output': ['topo_lld_rowid', 'name', 'raw_key']})
+            return api.call('topologydiscoveredlink.get', {'hostids': [a, b], 'search': text, 'output': ['topo_lld_rowid', 'name', 'raw_key']})
         for text in ['mac', 'chassis', 'lldp', 'rem_port']:
             got = found(text)
             check(all(text in (r['name'] + ' ' + r['raw_key']).lower() for r in got), '"%s": no row without it in the name or the key (%d)' % (text, len(got)))

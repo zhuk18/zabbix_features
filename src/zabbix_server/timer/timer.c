@@ -735,8 +735,8 @@ static int	update_host_maintenances(void)
  *                                                                            *
  * Return value: SUCCEED - there is one; FAIL - there is none                 *
  *                                                                            *
- * Comments: a discovery rule of a monitored host, not disabled, with "Use for *
- *           topology": an ordinary rule or a discovered one, not a rule      *
+ * Comments: a discovery rule of a monitored host, not disabled, with a       *
+ *           topology prototype: an ordinary rule or a discovered one, not a rule      *
  *           prototype. One query once a run period (model 6.1, D55).         *
  *                                                                            *
  ******************************************************************************/
@@ -746,7 +746,8 @@ static int	timer_topology_rules_enabled(void)
 	int		ret = FAIL;
 
 	result = zbx_db_select("select 1 from items i join hosts h on h.hostid=i.hostid"
-			" where i.topology=1 and i.status=%d and h.status=%d"
+			" where exists (select null from topology_prototype tp where tp.itemid=i.itemid)"
+			" and i.status=%d and h.status=%d"
 			" and i.flags in (%d,%d)", ITEM_STATUS_ACTIVE, HOST_STATUS_MONITORED, ZBX_FLAG_DISCOVERY_RULE,
 			ZBX_FLAG_DISCOVERY_RULE | ZBX_FLAG_DISCOVERY_CREATED);
 

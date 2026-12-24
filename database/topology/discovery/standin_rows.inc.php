@@ -5,17 +5,17 @@ declare(strict_types=1);
 /**
  * The stand-in tables of the PHP tests for the rows of the topology rules (task 214 part 6).
  *
- * Since task 213 the run reads the rows of a rule from topo_lld_row (one row per observation, written by LLD) and a topology rule is a rule with items.topology; the header
+ * Since task 213 the run reads the rows of a rule from topo_lld_row (one row per observation, written by LLD) and a topology rule is a rule with a topology prototype; the header
  * topo_lld_snapshot keeps the clock, the hash and the counters. The tests of this folder build their data as a snapshot with a list of rows (`rows_json` of the stand-in header, the form
  * that a test reads best) in a stand-in database. standin_create_row_tables() puts the table of the real schema next to the stand-in tables and keeps them in step with what a test
  * writes, with triggers of the stand-in database (MySQL / MariaDB only, as these tests are):
  *   - a row of the header written with rows_json: the rows of the rule are upserted into topo_lld_row, one row for each element of the list, raw key `r<position>` (the same position keeps
  *     the same row and its result between two writes, as a row of a real rule keeps its id while its key stays); rows beyond the new length are deleted; if_index is the position, so the
  *     run reads the rows in the order of the test;
- *   - the stand-in items.topology_type is the kind of the rule: a rule with a kind has items.topology = 1 (a generated column).
+ *   - the stand-in items.topology_type is the kind of the rule: a rule with a kind has both topology prototypes (task 249).
  * No assertion of a test depends on this; it is the one place that knows both forms.
  *
- * Call it once after the stand-in tables `items` and `topo_lld_snapshot` are created and before topology_tables_apply() is called (topo_observations refers to topo_lld_row).
+ * Call it once after the stand-in tables `items` and `topo_lld_snapshot` are created and before topology_tables_apply() is called (topo_link_state refers to topo_lld_row).
  */
 function standin_create_row_tables(PDO $pdo): void {
 	// server/055: topo_crawl_target has a foreign key to drules; a test with the foreign keys on (not SET FOREIGN_KEY_CHECKS = 0 around the schema) needs the table
@@ -29,10 +29,13 @@ function standin_create_row_tables(PDO $pdo): void {
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
 	$pdo->exec('CREATE TABLE topo_lld_row (topo_lld_rowid BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, itemid BIGINT UNSIGNED NOT NULL,'.
-		' raw_key VARCHAR(400) NOT NULL DEFAULT \'\', kind INT NOT NULL DEFAULT 0, name VARCHAR(255) NOT NULL DEFAULT \'\','.
+		' raw_key VARCHAR(400) NOT NULL DEFAULT \'\', kind INT NOT NULL DEFAULT 0, section INT NOT NULL DEFAULT 2, name VARCHAR(255) NOT NULL DEFAULT \'\','.
 		' row_json TEXT NOT NULL, if_index BIGINT UNSIGNED NOT NULL DEFAULT 0, status INT NOT NULL DEFAULT 0, first_seen INT NOT NULL DEFAULT 0, last_seen INT NOT NULL DEFAULT 0,'.
 		' ts_delete INT NOT NULL DEFAULT 0, disabled INT NOT NULL DEFAULT 0, UNIQUE KEY topo_lld_row_1 (itemid, raw_key))'.
 		' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin');
+
+	$pdo->exec('DROP TABLE IF EXISTS topology_prototype');
+	$pdo->exec('CREATE TABLE topology_prototype (itemid BIGINT UNSIGNED NOT NULL, discover INT NOT NULL DEFAULT 0, links INT NOT NULL DEFAULT 1, PRIMARY KEY (itemid))');
 
 	standin_create_row_triggers($pdo);
 }
@@ -72,13 +75,19 @@ SQL;
 	}
 
 	// a rule with a kind is a topology rule
-	if ($has('items', 'topology_type') && !$has('items', 'topology')) {
-		$pdo->exec('ALTER TABLE items ADD COLUMN topology INT AS (IF(topology_type > 0, 1, 0)) VIRTUAL');
+	if ($has('items', 'topology_type')) {
+		foreach (['items_standin_ai' => 'INSERT', 'items_standin_au' => 'UPDATE'] as $name => $event) {
+			$pdo->exec("DROP TRIGGER IF EXISTS {$name}");
+			$pdo->exec("CREATE TRIGGER {$name} AFTER {$event} ON items FOR EACH ROW BEGIN".
+				' DELETE FROM topology_prototype WHERE itemid = NEW.itemid;'.
+				' IF NEW.topology_type > 0 THEN INSERT INTO topology_prototype (itemid) VALUES (NEW.itemid); END IF;'.
+				' END');
+		}
 	}
 }
 
 /**
- * The row of a rule that a hand-made result (an INSERT into topo_observations, which the run would have written) belongs to: a result always has its row (row_id). The row is made next
+ * The row of a rule that a hand-made result (an INSERT into topo_link_state, which the run would have written) belongs to: a result always has its row (row_id). The row is made next
  * to the rule if it is not there; the same $key gives the same row.
  */
 function standin_row_id(PDO $pdo, int $itemid, string $key = ''): int {

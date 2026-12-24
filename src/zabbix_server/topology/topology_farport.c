@@ -952,9 +952,9 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 				continue;
 			}
 
-			if (NULL == (result = zbx_dbconn_select(run->db, "select remote_attrs from topo_observations"
+			if (NULL == (result = zbx_dbconn_select(run->db, "select remote_attrs from topo_link_state"
 					" where local_port_id=" ZBX_FS_UI64 " and device_id=" ZBX_FS_UI64
-					" and outcome<>'old_snapshot' order by last_seen desc,id desc limit 1", other,
+					" and outcome<>'old_snapshot' order by last_seen desc,row_id desc limit 1", other,
 					device_id)))
 			{
 				zbx_jv_free(attrs);

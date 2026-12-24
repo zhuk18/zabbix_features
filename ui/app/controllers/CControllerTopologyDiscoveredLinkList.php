@@ -15,14 +15,15 @@
 
 
 /**
- * The topology observations of the hosts that the user can read (UI spec §12.11, D197): the rows that the topology rules create, with their results.
+ * The discovered links of the hosts that the user can read (UI spec §12.11, D197): the neighbor rows that the topology rules create, with their
+ * results (task 249: no other rows are shown).
  *
  * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. "Neighbor" also finds the rows whose result is a Device with the text in its name or hardware
  * ID, "Local port" the rows whose result has a local port of exactly this name (D204).
  */
-class CControllerTopologyObservationList extends CController {
+class CControllerTopologyDiscoveredLinkList extends CController {
 
-	private const PROFILE = 'web.topology.observations.';
+	private const PROFILE = 'web.topology.discoveredlinks.';
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -36,13 +37,14 @@ class CControllerTopologyObservationList extends CController {
 			'filter_groupids' =>	'array_db hosts_groups.groupid',
 			'filter_hostids' =>		'array_db hosts.hostid',
 			'filter_rule' =>		'string',
-			'filter_sections' =>	'array',
+			'filter_protocols' =>	'array',
 			'filter_neighbor' =>	'string',
 			'filter_port' =>		'string',
-			'filter_outcomes' =>	'array',
-			'filter_status' =>		'in -1,0,1',
+			'filter_show' =>		'in '.implode(',', [CTopologyRunSummary::SHOW_ALL, CTopologyRunSummary::SHOW_USED, CTopologyRunSummary::SHOW_NOT_USED,
+				CTopologyRunSummary::SHOW_LOST
+			]),
 			'filter_disabled' =>	'in -1,0,1',
-			'sort' =>				'in host,rule,section,last_seen',
+			'sort' =>				'in host,rule,last_seen',
 			'sortorder' =>			'in '.ZBX_SORT_DOWN.','.ZBX_SORT_UP,
 			'page' =>				'ge 1'
 		]);
@@ -62,6 +64,7 @@ class CControllerTopologyObservationList extends CController {
 	protected function doAction(): void {
 		$sort = $this->getInput('sort', CProfile::get(self::PROFILE.'sort', 'host'));
 		$sortorder = $this->getInput('sortorder', CProfile::get(self::PROFILE.'sortorder', ZBX_SORT_UP));
+		$sort = in_array($sort, ['host', 'rule', 'last_seen']) ? $sort : 'host';
 		CProfile::update(self::PROFILE.'sort', $sort, PROFILE_TYPE_STR);
 		CProfile::update(self::PROFILE.'sortorder', $sortorder, PROFILE_TYPE_STR);
 
@@ -111,25 +114,24 @@ class CControllerTopologyObservationList extends CController {
 			'sortorder' => $sortorder,
 			'paging' => $paging,
 			'can_update' => $this->getUserType() >= USER_TYPE_ZABBIX_ADMIN && $this->checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS),
-			'csrf_token' => CCsrfTokenHelper::get('topologyobservation'),
+			'csrf_token' => CCsrfTokenHelper::get('topologydiscoveredlink'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);
-		$response->setTitle(_('Topology observations'));
+		$response->setTitle(_('Discovered links'));
 		$this->setResponse($response);
 	}
 
 	/**
-	 * The kept filter, after the change that the URL asks for. Without a kept filter: the type Neighbor and every result but "applied". An empty list means no restriction.
+	 * The kept filter, after the change that the URL asks for. An empty list means no restriction, so without a kept filter all rows are shown (D211).
 	 */
 	private function readFilter(): array {
-		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'sections' => PROFILE_TYPE_INT, 'outcomes' => PROFILE_TYPE_STR];
+		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'protocols' => PROFILE_TYPE_STR];
 		$texts = ['rule', 'neighbor', 'port'];
-		$states = ['status', 'disabled'];
+		// the filters with one value and the value that means no restriction
+		$states = ['show' => CTopologyRunSummary::SHOW_ALL, 'disabled' => -1];
 
 		// an old URL of the page of one host is a filter by this host
 		if ($this->hasInput('filter_set') || $this->hasInput('hostid')) {
-			CProfile::update(self::PROFILE.'filter.set', 1, PROFILE_TYPE_INT);
-
 			foreach ($ids as $name => $type) {
 				$values = array_values((array) $this->getInput('filter_'.$name, []));
 
@@ -144,14 +146,14 @@ class CControllerTopologyObservationList extends CController {
 				CProfile::update(self::PROFILE.'filter.'.$name, trim($this->getInput('filter_'.$name, '')), PROFILE_TYPE_STR);
 			}
 
-			foreach ($states as $name) {
-				CProfile::update(self::PROFILE.'filter.'.$name, $this->getInput('filter_'.$name, -1), PROFILE_TYPE_INT);
+			foreach ($states as $name => $default) {
+				CProfile::update(self::PROFILE.'filter.'.$name, $this->getInput('filter_'.$name, $default), PROFILE_TYPE_INT);
 			}
 
 			CPagerHelper::resetPage();
 		}
 		elseif ($this->hasInput('filter_rst')) {
-			foreach (array_merge(array_keys($ids), $texts, $states, ['set']) as $name) {
+			foreach (array_merge(array_keys($ids), $texts, array_keys($states)) as $name) {
 				CProfile::deleteIdx(self::PROFILE.'filter.'.$name);
 			}
 
@@ -168,15 +170,8 @@ class CControllerTopologyObservationList extends CController {
 			$filter[$name] = (string) CProfile::get(self::PROFILE.'filter.'.$name, '');
 		}
 
-		foreach ($states as $name) {
-			$filter[$name] = (int) CProfile::get(self::PROFILE.'filter.'.$name, -1);
-		}
-
-		if (!CProfile::get(self::PROFILE.'filter.set', 0)) {
-			$filter['sections'] = [ZBX_TOPOLOGY_SECTION_NEIGHBOR];
-			$filter['outcomes'] = array_merge(
-				array_values(array_diff(CTopologyGets::OBSERVATION_OUTCOMES, [CTopologyGets::OBSERVATION_OUTCOMES['applied']])), ['none']
-			);
+		foreach ($states as $name => $default) {
+			$filter[$name] = (int) CProfile::get(self::PROFILE.'filter.'.$name, $default);
 		}
 
 		return $filter;
@@ -185,12 +180,12 @@ class CControllerTopologyObservationList extends CController {
 	private function getRows(array $filter, string $sort, string $sortorder, int $limit): array {
 		$options = [
 			'selectResult' => API_OUTPUT_EXTEND,
-			'sortfield' => $sort === 'last_seen' || $sort === 'section' ? $sort : 'name',
-			'sortorder' => $sort === 'last_seen' || $sort === 'section' ? $sortorder : ZBX_SORT_UP,
+			'sortfield' => $sort === 'last_seen' ? $sort : 'name',
+			'sortorder' => $sort === 'last_seen' ? $sortorder : ZBX_SORT_UP,
 			'limit' => $limit
 		];
 
-		foreach (['groupids', 'hostids', 'sections', 'outcomes'] as $name) {
+		foreach (['groupids', 'hostids', 'protocols'] as $name) {
 			if ($filter[$name]) {
 				$options[$name] = $filter[$name];
 			}
@@ -208,8 +203,15 @@ class CControllerTopologyObservationList extends CController {
 			$options['itemids'] = $itemids;
 		}
 
-		if ($filter['status'] >= 0) {
-			$options['status'] = $filter['status'];
+		if ($filter['show'] == CTopologyRunSummary::SHOW_LOST) {
+			$options['status'] = CTopologyDiscoveredLink::STATUS_LOST;
+		}
+		elseif ($filter['show'] != CTopologyRunSummary::SHOW_ALL) {
+			$group = $filter['show'] == CTopologyRunSummary::SHOW_USED
+				? CTopologyRunSummary::OUTCOMES_USED
+				: CTopologyRunSummary::OUTCOMES_NOT_USED;
+			$options['status'] = CTopologyDiscoveredLink::STATUS_CURRENT;
+			$options['outcomes'] = array_values(array_intersect_key(CTopologyGets::OBSERVATION_OUTCOMES, array_flip($group)));
 		}
 
 		if ($filter['disabled'] >= 0) {
@@ -230,7 +232,7 @@ class CControllerTopologyObservationList extends CController {
 			return $this->getRowsOfNeighbor($filter['neighbor'], $options);
 		}
 
-		return API::TopologyObservationRow()->get($options);
+		return API::TopologyDiscoveredLink()->get($options);
 	}
 
 	/**
@@ -259,17 +261,17 @@ class CControllerTopologyObservationList extends CController {
 		]);
 
 		if (!$devices) {
-			return API::TopologyObservationRow()->get($options + ['search' => $text]);
+			return API::TopologyDiscoveredLink()->get($options + ['search' => $text]);
 		}
 
 		$ids_only = ['output' => ['topo_lld_rowid'], 'selectResult' => null] + $options;
 		$rowids = array_merge(
-			array_column(API::TopologyObservationRow()->get($ids_only + ['search' => $text]), 'topo_lld_rowid'),
-			array_column(API::TopologyObservationRow()->get($ids_only + ['deviceids' => array_keys($devices)]), 'topo_lld_rowid')
+			array_column(API::TopologyDiscoveredLink()->get($ids_only + ['search' => $text]), 'topo_lld_rowid'),
+			array_column(API::TopologyDiscoveredLink()->get($ids_only + ['deviceids' => array_keys($devices)]), 'topo_lld_rowid')
 		);
 
 		return $rowids
-			? API::TopologyObservationRow()->get(['topo_lld_rowids' => array_values(array_unique($rowids))] + $options)
+			? API::TopologyDiscoveredLink()->get(['topo_lld_rowids' => array_values(array_unique($rowids))] + $options)
 			: [];
 	}
 
@@ -293,7 +295,7 @@ class CControllerTopologyObservationList extends CController {
 
 		$found = CTopologyPrototype::getObservations(CTopologyPrototype::OBSERVATION_OUTCOMES, null, count($rowids), false, null, null, null, $rowids);
 
-		foreach (CTopologyObservationText::restrict($found, CWebUser::$data) as $observation) {
+		foreach (CTopologyDiscoveredLinkText::restrict($found, CWebUser::$data) as $observation) {
 			$observations[$observation['row_id']] = $observation;
 		}
 
@@ -310,7 +312,7 @@ class CControllerTopologyObservationList extends CController {
 			}
 		}
 
-		$holder_names = $holders ? array_column(API::TopologyObservationRow()->get([
+		$holder_names = $holders ? array_column(API::TopologyDiscoveredLink()->get([
 			'output' => ['topo_lld_rowid', 'name'], 'topo_lld_rowids' => $holders
 		]), 'name', 'topo_lld_rowid') : [];
 

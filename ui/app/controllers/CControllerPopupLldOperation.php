@@ -26,7 +26,7 @@ class CControllerPopupLldOperation extends CController {
 		$fields = [
 			'no' =>					'int32',
 			'readonly' =>			'in 0,1',
-			'operationobject' =>	'in '.implode(',', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE, OPERATION_OBJECT_LLD_RULE_PROTOTYPE]),
+			'operationobject' =>	'in '.implode(',', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE, OPERATION_OBJECT_LLD_RULE_PROTOTYPE, OPERATION_OBJECT_TOPOLOGY_PROTOTYPE]),
 			'operator' =>			'in '.implode(',', [CONDITION_OPERATOR_EQUAL, CONDITION_OPERATOR_NOT_EQUAL, CONDITION_OPERATOR_LIKE, CONDITION_OPERATOR_NOT_LIKE, CONDITION_OPERATOR_REGEXP, CONDITION_OPERATOR_NOT_REGEXP]),
 			'value' =>				'string',
 			'opstatus' =>			'array',
@@ -98,6 +98,12 @@ class CControllerPopupLldOperation extends CController {
 			'operator' => $this->getInput('operator', CONDITION_OPERATOR_EQUAL),
 			'value' => $this->getInput('value', '')
 		];
+
+		// A topology prototype has no name to compare: what is left in the hidden condition fields is not kept.
+		if ($page_options['operationobject'] == OPERATION_OBJECT_TOPOLOGY_PROTOTYPE) {
+			$page_options['operator'] = CONDITION_OPERATOR_EQUAL;
+			$page_options['value'] = '';
+		}
 
 		$visible = $this->getInput('visible', []);
 

@@ -45,7 +45,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'item_tag', 'item_discovery', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'item_tag', 'item_discovery', 'items', 'globalmacro',
 		'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -278,7 +278,7 @@ function reset_topology(PDO $pdo): void {
 	$pdo->exec('DELETE FROM item_discovery');
 	$pdo->exec('DELETE FROM items WHERE flags = 4');
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-	foreach (['topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes'] as $table) {
+	foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes'] as $table) {
 		$pdo->exec("TRUNCATE TABLE {$table}");
 	}
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -572,10 +572,10 @@ API::$visible = [101, 103];
 $M = edge($pdo, 'physical_link', min($Rp, $Up), max($Rp, $Up), ['discovered_via' => 'manual', 'last_seen' => time()]);
 $e_rp = edge($pdo, 'physical_link', min($Rp, $Pp), max($Rp, $Pp), ['discovered_via' => 'lldp', 'last_seen' => time() - 100, 'superseded_at' => time() - 50]);
 $e_su = edge($pdo, 'physical_link', min($Sp, $Up), max($Sp, $Up), ['discovered_via' => 'lldp', 'last_seen' => time() - 100, 'superseded_at' => time() - 50]);
-$observe = $pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen)".
-	" VALUES (?, ?, 'ifindex:1', ?, ?, ?, 'shadowed', ?, ?, 1, 1)");
-$observe->execute([standin_row_id($pdo, 1002, 'p1'), 1002, $Rp, 'chassis:-:Printer1', '{"rem_port":"Gi0/1"}', $M, $Pd]);
-$observe->execute([standin_row_id($pdo, 3002, 'u1'), 3002, $Sp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);
+$observe = $pdo->prepare("INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen)".
+	" VALUES (?, 'ifindex:1', ?, ?, ?, 'shadowed', ?, ?, 1, 1)");
+$observe->execute([standin_row_id($pdo, 1002, 'p1'), $Rp, 'chassis:-:Printer1', '{"rem_port":"Gi0/1"}', $M, $Pd]);
+$observe->execute([standin_row_id($pdo, 3002, 'u1'), $Sp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);
 
 $c = CTopologyPrototype::getContradictions();
 check(count($c) === 1 && $c[0]['contradicted'], 'M is contradicted');
@@ -643,8 +643,8 @@ $ids = $drawn(true);
 check(isset($ids[$e_su]) && isset($ids[$e_rp]), 'both superseded edges are read in the context of a selected node (no ghost line hides them any more)');
 
 echo "\n  -- a far end of M seen at another precision is not a hidden neighbor\n";
-$pdo->exec('DELETE FROM topo_observations');
-$observe->execute([standin_row_id($pdo, 1002, 'p1'), 1002, $Rp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);       // Router1 sees UPS1 on Gi0/1: M's own far end
+$pdo->exec('DELETE FROM topo_link_state');
+$observe->execute([standin_row_id($pdo, 1002, 'p1'), $Rp, 'chassis:-:UPS1', '{"rem_port":"eth0"}', $M, $Ud]);       // Router1 sees UPS1 on Gi0/1: M's own far end
 $shadows = CTopologyPrototype::getContradictions()[0]['shadows'] ?? [];
 check($shadows === [], 'no shadow for it');
 
@@ -676,8 +676,8 @@ $L = edge($pdo, 'physical_link', min($Rp2, $Pp), max($Rp2, $Pp), ['discovered_vi
 	'last_seen_port' => $now - 500]);
 $D = edge($pdo, 'device_link', $Rp3, $Ad, ['discovered_via' => 'lldp', 'far_port_reason' => 'port_unmatched',
 	'far_port_hint' => ['kind' => 'port_id', 'value' => 'eth0'], 'last_seen' => $now - 20]);
-$observe = $pdo->prepare("INSERT INTO topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen, precision_lower)".
-	" VALUES (?, 1002, 'ifindex:1', ?, ?, '{}', ?, ?, ?, 1, 1, ?)");
+$observe = $pdo->prepare("INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen, precision_lower)".
+	" VALUES (?, 'ifindex:1', ?, ?, '{}', ?, ?, ?, 1, 1, ?)");
 $observe->execute([standin_row_id($pdo, 1002, 'q1'), $Rp1, 'chassis:-:Printer1', 'shadowed', $M, $Pd, 0]);
 $observe->execute([standin_row_id($pdo, 1002, 'q2'), $Rp2, 'chassis:-:Printer1b', 'applied', $L, $Pd, 1]);
 

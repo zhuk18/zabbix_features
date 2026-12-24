@@ -994,16 +994,6 @@ $lld_lifetime_help_icons = makeHelpIcon(_('The value should be greater than LLD 
 
 $formgrid
 	->addItem([
-		new CLabel([_('Use for topology'), makeHelpIcon(_('Zabbix uses the rows of this rule to build the network topology.'))],
-			'topology'
-		),
-		new CFormField((new CCheckBox('topology'))
-			->setChecked($lldrule['topology'] == 1)
-			->setEnabled(!$readonly)
-			->setUncheckedValue(0)
-		)
-	])
-	->addItem([
 		(new CLabel([_('Delete lost resources'), $lld_lifetime_help_icons], 'lifetime'))->setAsteriskMark(),
 		new CFormField([
 			(new CRadioButtonList('lifetime_type', (int) $lldrule['lifetime_type']))
@@ -1037,9 +1027,12 @@ $formgrid
 	])
 	->addItem(
 		new CFormField([
-			(new CDiv(_('Lost topology observations are kept for this time. Links are kept by the topology run, not by this setting.')))
+			(new CDiv(_('Lost discovered links are kept for this time. Links are kept by the topology run, not by this setting.')))
 				->addClass('js-topology-lifetime-note')
-				->addClass(ZBX_STYLE_DISPLAY_NONE),
+				->addClass(ZBX_STYLE_DISPLAY_NONE)
+				// a topology rule is a stored rule with a topology prototype
+				->setAttribute('data-topology', (int) (!empty($lldrule['itemid'])
+					&& CTopologyRunRow::getTopologyRuleIds([$lldrule['itemid']]))),
 			(new CDiv(_('The time when topology data was last seen is accurate only to the heartbeat.')))
 				->addClass('js-topology-heartbeat-note')
 				->addClass(ZBX_STYLE_DISPLAY_NONE)

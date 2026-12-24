@@ -67,6 +67,7 @@ class CControllerPopup extends CController {
 			'sla.edit' => _('SLA edit'),
 			'template.edit' => _('Template edit'),
 			'token.edit' => _('Token edit'),
+			'topologyprototype.edit' => _('Topology prototype edit'),
 			'trigger.edit' => _('Trigger edit'),
 			'trigger.prototype.edit' => _('Trigger prototype edit')
 		];

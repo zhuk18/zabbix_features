@@ -8,9 +8,9 @@
 class CTopologyRunRow {
 
 	/**
-	 * A topology rule: a discovery rule with "Use for topology" (D189). SQL condition over the alias `i` of items; every query that joins a rule to its header uses it.
+	 * A topology rule: a discovery rule with a topology prototype (D209). SQL condition over the alias `i` of items; every query that joins a rule to its header uses it.
 	 */
-	public const RULE_IS_TOPOLOGY = 'i.topology=1';
+	public const RULE_IS_TOPOLOGY = 'EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid)';
 
 	/** the lock this request holds, for the shutdown release */
 	private static ?string $held = null;
@@ -247,4 +247,18 @@ class CTopologyRunRow {
 			self::release();
 		}
 	}
+
+	/**
+	 * Which of the rules have a topology prototype.
+	 */
+	public static function getTopologyRuleIds(array $itemids): array {
+		if (!$itemids) {
+			return [];
+		}
+
+		return array_column(DBfetchArray(DBselect(
+			'SELECT DISTINCT tp.itemid FROM topology_prototype tp WHERE '.dbConditionId('tp.itemid', $itemids)
+		)), 'itemid');
+	}
+
 }

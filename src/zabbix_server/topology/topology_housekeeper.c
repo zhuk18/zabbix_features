@@ -501,7 +501,7 @@ static int	topology_hk_batch(const topology_hk_t *hk, const char *rule, const ch
 			ret = -1;
 
 		zbx_free(count_sql);
-		count_sql = zbx_dsprintf(NULL, "select count(*) from topo_observations where local_port_id in"
+		count_sql = zbx_dsprintf(NULL, "select count(*) from topo_link_state where local_port_id in"
 				" (select id from topo_nodes where type='port' and device_id in (%s))", list);
 
 		if (-1 != ret && SUCCEED != topology_hk_count(count_sql, &observations))
@@ -533,7 +533,7 @@ static int	topology_hk_batch(const topology_hk_t *hk, const char *rule, const ch
 	}
 	else
 	{
-		char	*count_sql = zbx_dsprintf(NULL, "select count(*) from topo_observations where local_port_id in (%s)", list);
+		char	*count_sql = zbx_dsprintf(NULL, "select count(*) from topo_link_state where local_port_id in (%s)", list);
 
 		int	observations = 0;
 

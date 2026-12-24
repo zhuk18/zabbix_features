@@ -2,7 +2,7 @@
 
 /**
  * The topology page: the graph (§12.1 "Page header", D197). Release 1: Super admin only (the page itself refuses everyone else). The graph reads its data by the JSON actions of the page.
- * The last run is a window (CControllerTopologyLastRun); the observations are a list page of their own (CControllerTopologyObservationList).
+ * The last run is a window (CControllerTopologyLastRun); the observations are a list page of their own (CControllerTopologyDiscoveredLinkList).
  */
 class CControllerTopologyView extends CController {
 
@@ -59,6 +59,7 @@ class CControllerTopologyView extends CController {
 			'executor_missing' => (bool) ($state['requested'] && $state['executor_missing']),
 			'never_ran' => CTopologyRunRow::neverRan(),
 			'runs_stopped' => (bool) $state['automatic_runs_stopped'],      // D111 item 4: after a crash only a Super admin requests the next run
+			'can_run' => $this->checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY),
 			'can_run_stopped' => CWebUser::getType() == USER_TYPE_SUPER_ADMIN,
 			'legend_collapsed' => (int) CProfile::get(self::PROFILE_LEGEND_COLLAPSED, 1)
 		];

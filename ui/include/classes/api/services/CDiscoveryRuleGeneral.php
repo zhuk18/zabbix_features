@@ -709,11 +709,23 @@ abstract class CDiscoveryRuleGeneral extends CItemGeneral {
 	 */
 	protected static function getOperationsValidationRules(): array {
 		return ['type' => API_OBJECTS, 'flags' => API_NORMALIZE, 'fields' => [
-			'operationobject' =>	['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE, OPERATION_OBJECT_LLD_RULE_PROTOTYPE])],
-			'operator' =>			['type' => API_INT32, 'in' => implode(',', [CONDITION_OPERATOR_EQUAL, CONDITION_OPERATOR_NOT_EQUAL, CONDITION_OPERATOR_LIKE, CONDITION_OPERATOR_NOT_LIKE, CONDITION_OPERATOR_REGEXP, CONDITION_OPERATOR_NOT_REGEXP])],
-			'value' =>				['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('lld_override_operation', 'value')],
-			'opdiscover' =>			['type' => API_OBJECT, 'fields' => [
-				'discover' =>			['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ZBX_PROTOTYPE_DISCOVER, ZBX_PROTOTYPE_NO_DISCOVER])]
+			'operationobject' =>	['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE, OPERATION_OBJECT_LLD_RULE_PROTOTYPE, OPERATION_OBJECT_TOPOLOGY_PROTOTYPE])],
+			// a topology prototype has no name to compare: only the defaults of "operator" and "value" are accepted
+			'operator' =>			['type' => API_MULTIPLE, 'rules' => [
+										['if' => ['field' => 'operationobject', 'in' => implode(',', [OPERATION_OBJECT_TOPOLOGY_PROTOTYPE])], 'type' => API_INT32, 'in' => DB::getDefault('lld_override_operation', 'operator')],
+										['else' => true, 'type' => API_INT32, 'in' => implode(',', [CONDITION_OPERATOR_EQUAL, CONDITION_OPERATOR_NOT_EQUAL, CONDITION_OPERATOR_LIKE, CONDITION_OPERATOR_NOT_LIKE, CONDITION_OPERATOR_REGEXP, CONDITION_OPERATOR_NOT_REGEXP])]
+			]],
+			'value' =>				['type' => API_MULTIPLE, 'rules' => [
+										['if' => ['field' => 'operationobject', 'in' => implode(',', [OPERATION_OBJECT_TOPOLOGY_PROTOTYPE])], 'type' => API_STRING_UTF8, 'in' => ''],
+										['else' => true, 'type' => API_STRING_UTF8, 'length' => DB::getFieldLength('lld_override_operation', 'value')]
+			]],
+			'opdiscover' =>			['type' => API_MULTIPLE, 'rules' => [
+										['if' => ['field' => 'operationobject', 'in' => implode(',', [OPERATION_OBJECT_TOPOLOGY_PROTOTYPE])], 'type' => API_OBJECT, 'flags' => API_REQUIRED, 'fields' => [
+											'discover' =>		['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ZBX_PROTOTYPE_DISCOVER, ZBX_PROTOTYPE_NO_DISCOVER])]
+										]],
+										['else' => true, 'type' => API_OBJECT, 'fields' => [
+											'discover' =>		['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ZBX_PROTOTYPE_DISCOVER, ZBX_PROTOTYPE_NO_DISCOVER])]
+										]]
 			]],
 			'opstatus' =>			['type' => API_MULTIPLE, 'rules' => [
 										['if' => ['field' => 'operationobject', 'in' => implode(',', [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE, OPERATION_OBJECT_LLD_RULE_PROTOTYPE])], 'type' => API_OBJECT, 'fields' => [

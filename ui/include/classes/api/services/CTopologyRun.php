@@ -21,7 +21,7 @@ class CTopologyRun extends CTopologyApiService {
 
 	public const ACCESS_RULES = [
 		'get' =>	['min_user_type' => USER_TYPE_ZABBIX_USER],
-		'request' =>	['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_RUN_TOPOLOGY_RECONCILIATION]
+		'request' =>	['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY]
 	];
 
 	// no table here: the table of this service is not in include/schema.inc.php yet (stage 3 adds it with the reads); no method reads or writes `topo_*` in stage 2

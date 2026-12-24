@@ -194,7 +194,7 @@ class CTopologyJunctionWrites {
 		$row = DBfetch(DBselect('SELECT attrs FROM topo_edges WHERE id='.zbx_dbstr($link_id)), false);
 		$attrs = json_decode((string) $row['attrs'], true, 512, JSON_THROW_ON_ERROR);
 		$keys = [];
-		$cursor = DBselect('SELECT device_id,remote_key FROM topo_observations WHERE local_port_id='.zbx_dbstr($anchor).' AND '.dbConditionInt('device_id', $device_ids).' AND remote_key IS NOT NULL ORDER BY id');
+		$cursor = DBselect('SELECT device_id,remote_key FROM topo_link_state WHERE local_port_id='.zbx_dbstr($anchor).' AND '.dbConditionInt('device_id', $device_ids).' AND remote_key IS NOT NULL ORDER BY row_id');
 
 		while ($observation = DBfetch($cursor, false)) {
 			$keys[(string) $observation['device_id']] ??= (string) $observation['remote_key'];

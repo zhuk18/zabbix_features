@@ -34,7 +34,6 @@ class CLldRuleHelper extends CItemGeneralHelper {
 		$item['filters_formula'] = $item['filter']['formula'];
 		$item['filters_conditions'] = $item['filter']['conditions'];
 		$item['discovered_lld'] = false;
-		$item['topology'] = DB::getDefault('items', 'topology');
 		$item['lifetime_type'] = DB::getDefault('items', 'lifetime_type');
 		$item['lifetime'] = DB::getDefault('items', 'lifetime');
 		$item['enabled_lifetime_type'] = DB::getDefault('items', 'enabled_lifetime_type');
@@ -169,6 +168,10 @@ class CLldRuleHelper extends CItemGeneralHelper {
 			}
 		}
 
+		if (!self::copyTopologyPrototypes(array_keys($src_items), $dst_itemids, $dst_hosts)) {
+			return false;
+		}
+
 		$src_options = ['discoveryids' => array_keys($src_items)];
 		$dst_options = reset($dst_hosts)['status'] == HOST_STATUS_TEMPLATE
 			? ['templateids' => array_keys($dst_hosts)]
@@ -182,13 +185,37 @@ class CLldRuleHelper extends CItemGeneralHelper {
 	}
 
 	/**
+	 * A copy of a rule or of a rule prototype gets copies of its topology prototypes.
+	 *
+	 * @param array $src_itemids  the source rules or rule prototypes
+	 * @param array $dst_itemids  [source itemid][destination hostid] => destination itemid
+	 * @param array $dst_hosts
+	 */
+	public static function copyTopologyPrototypes(array $src_itemids, array $dst_itemids, array $dst_hosts): bool {
+		$src_topology_prototypes = API::TopologyPrototype()->get([
+			'output' => ['itemid', 'discover', 'links', 'description'],
+			'discoveryids' => $src_itemids
+		]);
+		$dst_topology_prototypes = [];
+
+		foreach ($src_topology_prototypes as $tp) {
+			foreach ($dst_hosts as $dst_hostid => $foo) {
+				$dst_topology_prototypes[] = ['itemid' => $dst_itemids[$tp['itemid']][$dst_hostid]]
+					+ array_diff_key($tp, array_flip(['topology_prototypeid', 'itemid']));
+			}
+		}
+
+		return !$dst_topology_prototypes || API::TopologyPrototype()->create($dst_topology_prototypes) !== false;
+	}
+
+	/**
 	 * @param array  $src_options
 	 *
 	 * @return array
 	 */
 	public static function getSourceLldRules(bool $is_lld_prototype, array $src_options): array {
 		$output_fields = ['itemid', 'name', 'type', 'key_', 'lifetime_type', 'lifetime', 'enabled_lifetime_type',
-			'enabled_lifetime', 'topology', 'description',
+			'enabled_lifetime', 'description',
 			'status',
 
 			// Type fields.

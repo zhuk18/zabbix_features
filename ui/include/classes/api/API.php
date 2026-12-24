@@ -524,17 +524,10 @@ class API {
 	}
 
 	/**
-	 * @return CTopologyObservation
+	 * @return CTopologyDiscoveredLink
 	 */
-	public static function TopologyObservation() {
-		return self::getApi('topologyobservation');
-	}
-
-	/**
-	 * @return CTopologyObservationRow
-	 */
-	public static function TopologyObservationRow() {
-		return self::getApi('topologyobservationrow');
+	public static function TopologyDiscoveredLink() {
+		return self::getApi('topologydiscoveredlink');
 	}
 
 	/**
@@ -545,17 +538,17 @@ class API {
 	}
 
 	/**
+	 * @return CTopologyRulePrototype
+	 */
+	public static function TopologyPrototype() {
+		return self::getApi('topologyprototype');
+	}
+
+	/**
 	 * @return CTopologyRun
 	 */
 	public static function TopologyRun() {
 		return self::getApi('topologyrun');
-	}
-
-	/**
-	 * @return CTopologySnapshot
-	 */
-	public static function TopologySnapshot() {
-		return self::getApi('topologysnapshot');
 	}
 
 	/**

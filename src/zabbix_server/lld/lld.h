@@ -161,9 +161,11 @@ zbx_lld_topo_result_t;
 void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result);
 int	lld_topology_result_equal(const zbx_lld_topo_result_t *r1, const zbx_lld_topo_result_t *r2);
 
+int	lld_topology_types_get(zbx_uint64_t itemid, int *types);
+
 void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		const zbx_vector_lld_row_ptr_t *lld_rows, const zbx_lld_topo_result_t *topo_result, int value_clock,
-		int server_time, char **info, const zbx_lld_lifetime_t *lifetime);
+		int server_time, char **info, const zbx_lld_lifetime_t *lifetime, int row_types);
 
 typedef struct
 {
@@ -480,6 +482,7 @@ void	lld_override_trigger(const zbx_vector_lld_override_ptr_t *overrides, const 
 void	lld_override_host(const zbx_vector_lld_override_ptr_t *overrides, const char *name,
 		zbx_vector_uint64_t *lnk_templateids, signed char *inventory_mode,
 		zbx_vector_db_tag_ptr_t *override_tags, unsigned char *status, unsigned char *discover);
+int	lld_override_topology(const zbx_vector_lld_override_ptr_t *overrides, unsigned char discover);
 void	lld_override_graph(const zbx_vector_lld_override_ptr_t *overrides, const char *name, unsigned char *discover);
 
 int	lld_validate_item_override_no_discover(const zbx_vector_lld_override_ptr_t *overrides, const char *name,

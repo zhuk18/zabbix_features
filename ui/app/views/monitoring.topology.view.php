@@ -59,7 +59,7 @@ $html_page = (new CHtmlPage())
 						->addClass(ZBX_STYLE_GREY)
 				)
 				->addItem($data['can_discover'] ? (new CSimpleButton(_('Discover network')))->setId('topology-discover') : null)
-				->addItem($data['runs_stopped'] && !$data['can_run_stopped']
+				->addItem(!$data['can_run'] || ($data['runs_stopped'] && !$data['can_run_stopped'])
 					? null
 					: (new CSimpleButton(_('Run reconciliation')))
 						->setId('topology-ingest-run')

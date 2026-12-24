@@ -64,6 +64,7 @@ $discoveryTable = (new CTableInfo())
 		_('Graphs'),
 		_('Hosts'),
 		_('Discovery rules'),
+		_('Topology prototypes'),
 		make_sorting_header(_('Key'), 'key_', $data['sort'], $data['sortorder'], $url),
 		make_sorting_header(_('Interval'), 'delay', $data['sort'], $data['sortorder'], $url),
 		make_sorting_header(_('Type'), 'type', $data['sort'], $data['sortorder'], $url),
@@ -224,6 +225,15 @@ foreach ($data['discoveries'] as $discovery) {
 					->setArgument('context', $data['context'])
 			),
 			CViewHelper::showNum($discovery['discoveryRulePrototypes'])
+		],
+		[
+			new CLink(_('Topology prototypes'),
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'topologyprototype.list')
+					->setArgument('parent_discoveryid', $discovery['itemid'])
+					->setArgument('context', $data['context'])
+			),
+			CViewHelper::showNum($data['topology_prototype_counts'][$discovery['itemid']] ?? 0)
 		],
 		(new CDiv($discovery['key_']))->addClass(ZBX_STYLE_WORDWRAP),
 		$discovery['delay'],

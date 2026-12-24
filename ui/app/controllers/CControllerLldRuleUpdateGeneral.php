@@ -350,7 +350,6 @@ abstract class CControllerLldRuleUpdateGeneral extends CController {
 				]],
 				'when' => ['enabled_lifetime_type', 'in' => [ZBX_LLD_DISABLE_AFTER]]
 			],
-			'topology' => ['db items.topology', 'in' => [0, 1]],
 			'allow_traps' => ['db items.allow_traps', 'in' => [HTTPCHECK_ALLOW_TRAPS_OFF, HTTPCHECK_ALLOW_TRAPS_ON],
 				'when' => ['type', 'in' => [ITEM_TYPE_HTTPAGENT]]
 			],
@@ -457,7 +456,7 @@ abstract class CControllerLldRuleUpdateGeneral extends CController {
 					'operationobject' => ['integer', 'required',
 						'in' => [OPERATION_OBJECT_ITEM_PROTOTYPE, OPERATION_OBJECT_TRIGGER_PROTOTYPE,
 							OPERATION_OBJECT_GRAPH_PROTOTYPE, OPERATION_OBJECT_HOST_PROTOTYPE,
-							OPERATION_OBJECT_LLD_RULE_PROTOTYPE
+							OPERATION_OBJECT_LLD_RULE_PROTOTYPE, OPERATION_OBJECT_TOPOLOGY_PROTOTYPE
 						]
 					],
 					'operator' => ['integer',

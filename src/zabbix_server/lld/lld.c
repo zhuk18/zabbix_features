@@ -943,6 +943,48 @@ void	lld_override_graph(const zbx_vector_lld_override_ptr_t *overrides, const ch
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
+/******************************************************************************
+ *                                                                            *
+ * Purpose: tells whether a neighbor row of a topology rule is taken          *
+ *                                                                            *
+ * Parameters: overrides - [IN] the overrides that match the row, up to the   *
+ *                              first one with "Stop processing"              *
+ *             discover  - [IN] without an override: "Links to neighbors" of  *
+ *                              the topology prototype                        *
+ *                                                                            *
+ * Return value: SUCCEED - the row is taken                                   *
+ *               FAIL    - otherwise                                          *
+ *                                                                            *
+ * Comments: As for the other prototypes the last operation in the order of   *
+ *           the overrides wins. A topology operation has no name condition.  *
+ *                                                                            *
+ ******************************************************************************/
+int	lld_override_topology(const zbx_vector_lld_override_ptr_t *overrides, unsigned char discover)
+{
+	int	ret = (0 != discover ? SUCCEED : FAIL);
+
+	for (int i = 0; i < overrides->values_num; i++)
+	{
+		const zbx_lld_override_t	*override = overrides->values[i];
+
+		for (int j = 0; j < override->override_operations.values_num; j++)
+		{
+			const zbx_lld_override_operation_t	*override_operation =
+					override->override_operations.values[j];
+
+			if (ZBX_LLD_OVERRIDE_OP_OBJECT_TOPOLOGY != override_operation->operationtype ||
+					ZBX_PROTOTYPE_DISCOVER_COUNT == override_operation->discover)
+			{
+				continue;
+			}
+
+			ret = (ZBX_PROTOTYPE_DISCOVER == override_operation->discover ? SUCCEED : FAIL);
+		}
+	}
+
+	return ret;
+}
+
 int	lld_validate_item_override_no_discover(const zbx_vector_lld_override_ptr_t *overrides, const char *name,
 		unsigned char override_default)
 {
@@ -991,6 +1033,17 @@ int	lld_validate_lldrule_override_no_discover(const zbx_vector_lld_override_ptr_
 	return ZBX_PROTOTYPE_NO_DISCOVER == override_default ? FAIL : SUCCEED;
 }
 
+static int	lld_override_is_topology_only(const zbx_lld_override_t *override)
+{
+	for (int i = 0; i < override->override_operations.values_num; i++)
+	{
+		if (ZBX_LLD_OVERRIDE_OP_OBJECT_TOPOLOGY != override->override_operations.values[i]->operationtype)
+			return FAIL;
+	}
+
+	return 0 != override->override_operations.values_num ? SUCCEED : FAIL;
+}
+
 static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_t *filter,
 		zbx_vector_lld_row_ptr_t *lld_rows, const zbx_vector_lld_override_ptr_t *overrides, char **info)
 {
@@ -1019,7 +1072,16 @@ static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_
 		{
 			zbx_lld_override_t	*override = overrides->values[j];
 
-			if (SUCCEED != filter_evaluate(&override->filter, lld_entry, info))
+			char	*unused = NULL;
+			int	matched;
+
+			/* The rows of a topology rule are of different types: a condition on a macro of the neighbor rows */
+			/* has no value on the others. An override for the topology prototype alone does not report it. */
+			matched = filter_evaluate(&override->filter, lld_entry,
+					SUCCEED == lld_override_is_topology_only(override) ? &unused : info);
+			zbx_free(unused);
+
+			if (SUCCEED != matched)
 				continue;
 
 			zbx_vector_lld_override_ptr_append(&lld_row->overrides, override);
@@ -1132,7 +1194,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	zbx_vector_lld_override_ptr_t	overrides;
 	zbx_vector_lld_row_ptr_t	lld_rows;
 	zbx_vector_lld_macro_t		exported_macros;
-	int				topology = 0;
+	int				row_types;
 
 	zabbix_log(LOG_LEVEL_DEBUG, "In %s() itemid:" ZBX_FS_UI64, __func__, item->itemid);
 
@@ -1148,7 +1210,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 
 	result = zbx_db_select(
 			"select hostid,key_,evaltype,formula,lifetime_type,lifetime,enabled_lifetime_type,"
-				"enabled_lifetime,topology"
+				"enabled_lifetime"
 			" from items"
 			" where itemid=" ZBX_FS_UI64,
 			item->itemid);
@@ -1161,7 +1223,6 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		filter.expression = zbx_strdup(NULL, row[3]);
 		lld_lifetime_init(&lifetime, discovery_key, hostid, atoi(row[4]), row[5], um_handle);
 		lld_lifetime_init(&enabled_lifetime, discovery_key, hostid, atoi(row[6]), row[7], um_handle);
-		topology = atoi(row[8]);
 	}
 	zbx_db_free_result(result);
 
@@ -1195,7 +1256,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 	now = time(NULL);
 
 	/* rows are stored only after successful processing; problems are reported, the rule stays supported */
-	if (1 == topology)
+	if (SUCCEED == lld_topology_types_get(item->itemid, &row_types))
 	{
 		char			*topology_info = NULL;
 		zbx_lld_topo_result_t	topo_result;
@@ -1207,7 +1268,7 @@ int	lld_process_discovery_rule(zbx_dc_item_t *item, zbx_vector_lld_entry_ptr_t *
 		/* the snapshot is dated by when the value was observed, not when it was processed (topology-1-model.md "Snapshot rules", */
 		/* rule 3): a value sent with an old timestamp must not look fresh; no timestamp falls back to now */
 		lld_topology_snapshot_update(item->itemid, hostid, &lld_rows, &topo_result,
-				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &lifetime);
+				0 < ts->sec ? (int)ts->sec : (int)now, (int)now, &topology_info, &lifetime, row_types);
 
 		if (NULL != topology_info)
 		{

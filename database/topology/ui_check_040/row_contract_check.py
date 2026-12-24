@@ -40,9 +40,12 @@ def api(method, params):
 
 
 def snapshots(cookie, hostid):
+    """Rule name -> clock and rows_valid of its snapshot, read by SQL (task 255, D218: the API has no method for a snapshot)."""
     rules = {r['itemid']: r['name'] for r in api('discoveryrule.get', {'hostids': [hostid], 'output': ['itemid', 'name']})}
-    answer = api('topologysnapshot.get', {'hostids': [hostid], 'output': ['itemid', 'clock', 'rows_valid']})
-    return {rules[r['itemid']]: {'clock': int(r['clock']) or None, 'rows_valid': int(r['rows_valid'])} for r in answer if r['itemid'] in rules}
+    out = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', 'select itemid, clock, rows_valid from topo_lld_snapshot where hostid = %d' % int(hostid)],
+                         capture_output=True, text=True, check=True).stdout
+    stored = {r[0]: r for r in (line.split('\t') for line in out.splitlines())}
+    return {name: {'clock': int(stored[i][1]) or None if i in stored else None, 'rows_valid': int(stored[i][2]) if i in stored else 0} for i, name in rules.items()}
 
 
 def send(lines, wait=120):
