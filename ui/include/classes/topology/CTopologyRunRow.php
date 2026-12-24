@@ -8,7 +8,7 @@
 class CTopologyRunRow {
 
 	/**
-	 * A topology rule: a discovery rule with "Use for topology" (D189). SQL condition over the alias `i` of items; every query that joins a rule to its header uses it.
+	 * A topology rule: a discovery rule with a topology prototype (D209). SQL condition over the alias `i` of items; every query that joins a rule to its header uses it.
 	 */
 	public const RULE_IS_TOPOLOGY = 'EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid)';
 

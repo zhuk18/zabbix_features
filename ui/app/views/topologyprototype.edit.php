@@ -37,7 +37,7 @@ if (!$new) {
 
 $form->addItem((new CFormGrid())
 	->addItem([
-		new CLabel(_('Discover topology')),
+		new CLabel(_('Topology')),
 		new CFormField(
 			(new CList([
 				// always taken: a link starts at a port of the device

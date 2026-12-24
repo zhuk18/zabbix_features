@@ -56,4 +56,57 @@ class CTopologyPrototypeHelper {
 
 		return $counts;
 	}
+
+	/**
+	 * The name of the template before an inherited prototype, as in the lists of the other prototypes: the template where the
+	 * prototype was made, with a link to the list of its rule there when the user may open it.
+	 *
+	 * @param string $templateid     the parent prototype, "0" for a prototype of its own
+	 * @param bool   $provide_links  may the user open the pages of templates
+	 */
+	public static function makeTemplatePrefix(string $templateid, bool $provide_links): ?array {
+		if (bccomp($templateid, '0') == 0) {
+			return null;
+		}
+
+		$rule = null;
+
+		while (bccomp($templateid, '0') != 0) {
+			$parents = API::TopologyPrototype()->get([
+				'output' => ['templateid'],
+				'topology_prototypeids' => $templateid,
+				'selectDiscoveryRule' => ['itemid', 'hostid'],
+				'selectDiscoveryRulePrototype' => ['itemid', 'hostid']
+			]);
+
+			if (!$parents) {
+				$rule = null;
+				break;
+			}
+
+			$rule = $parents[0]['discoveryRule'] ?: $parents[0]['discoveryRulePrototype'];
+			$templateid = (string) $parents[0]['templateid'];
+		}
+
+		$templates = $rule ? API::Template()->get([
+			'output' => ['name'],
+			'templateids' => $rule['hostid']
+		]) : [];
+		$name = new CSpan($templates ? $templates[0]['name'] : _('Inaccessible template'));
+
+		if ($templates && $provide_links && API::Template()->get([
+			'output' => [],
+			'templateids' => $rule['hostid'],
+			'editable' => true
+		])) {
+			$name = (new CLink($templates[0]['name'],
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'topologyprototype.list')
+					->setArgument('parent_discoveryid', $rule['itemid'])
+					->setArgument('context', 'template')
+			))->addClass(ZBX_STYLE_LINK_ALT);
+		}
+
+		return [$name->addClass(ZBX_STYLE_GREY), NAME_DELIMITER];
+	}
 }

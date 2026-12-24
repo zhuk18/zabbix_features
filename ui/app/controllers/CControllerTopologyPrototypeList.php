@@ -69,6 +69,7 @@ class CControllerTopologyPrototypeList extends CController {
 			'discovery_rule' => $this->parent_discovery,
 			'context' => $this->getInput('context'),
 			'topology_prototypes' => $prototypes,
+			'allowed_ui_conf_templates' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES),
 			'read_only' => CTopologyPrototypeHelper::isDiscovered($this->parent_discovery),
 			'csrf_token' => CCsrfTokenHelper::get('topologyprototype'),
 			'user' => ['debug_mode' => $this->getDebugMode()]

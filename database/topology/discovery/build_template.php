@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
  * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with exactly one preprocessing step "SNMP walk to topology rows" of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no
- * LAG), no JavaScript, no LLD macro paths, and the topology prototypes "Device and its ports" and "Links" (task 249).
+ * LAG), no JavaScript, no LLD macro paths, and a topology prototype with links to neighbors (D209).
  *
  * It replaced a temporary JavaScript template; it uses
  * the same master item key on purpose: Zabbix refuses to link both to one host.
@@ -64,7 +64,7 @@ zabbix_export:
       name: 'Topology by SNMP'
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). One SNMP
-        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a device and a link topology prototype: its preprocessing step "SNMP walk to topology rows" reads the sources device, ports,
+        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a topology prototype: its preprocessing step "SNMP walk to topology rows" reads the sources device, ports,
         LLDP, CDP and MNDP. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
 
         The rule gives no Device, LLDP or CDP rows when the device does not have that MIB, so the template can be applied to a mixed fleet. It fails when there is no IF-MIB.

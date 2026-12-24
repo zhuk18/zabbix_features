@@ -36,8 +36,8 @@
  *
  * A discovery rule with a topology prototype (table topology_prototype) writes the rows that survived the LLD filter into topo_lld_row
  * (the header of the rule in topo_lld_snapshot), as objects with normalized field names. Each row has a type, device, port or neighbor
- * (model 5.1, D189). The device prototype makes the device and port rows, the link prototype the neighbor rows; a row whose prototype is
- * missing or has "Discover" off is not used.
+ * (model 5.1, D189). The topology prototype makes the device and port rows, and with "links" on the neighbor rows (D209); a row that no
+ * prototype takes, or whose prototype has "Discover" off, is not used.
  *
  * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologySection.php (macros,
  * required fields and "one of" groups) and with the field names that the run reads (src/zabbix_server/topology/).

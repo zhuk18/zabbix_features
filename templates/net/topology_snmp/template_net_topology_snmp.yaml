@@ -9,7 +9,7 @@ zabbix_export:
       name: 'Topology by SNMP'
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). One SNMP
-        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a device and a link topology prototype: its preprocessing step "SNMP walk to topology rows" reads the sources device, ports,
+        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a topology prototype: its preprocessing step "SNMP walk to topology rows" reads the sources device, ports,
         LLDP, CDP and MNDP. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
 
         The rule gives no Device, LLDP or CDP rows when the device does not have that MIB, so the template can be applied to a mixed fleet. It fails when there is no IF-MIB.

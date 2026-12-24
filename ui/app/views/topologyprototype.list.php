@@ -29,12 +29,11 @@ $table = (new CTableInfo())
 		(new CColHeader(
 			(new CCheckBox('all_prototypes'))->onClick("checkAll('".$form->getName()."', 'all_prototypes', 'topology_prototypeids');")
 		))->addClass(ZBX_STYLE_CELL_WIDTH),
-		_('Discover topology'),
+		_('Topology'),
 		_('Discover')
 	]);
 
 foreach ($data['topology_prototypes'] as $p) {
-	$inherited = bccomp((string) $p['templateid'], '0') != 0;
 	$link = new CLink(CTopologyRulePrototype::getLinksLabel((int) $p['links']),
 		(new CUrl('zabbix.php'))
 			->setArgument('action', 'popup')
@@ -55,7 +54,7 @@ foreach ($data['topology_prototypes'] as $p) {
 
 	$table->addRow([
 		new CCheckBox('topology_prototypeids['.$p['topology_prototypeid'].']', $p['topology_prototypeid']),
-		[$inherited ? [(new CSpan(_('Inherited')))->addClass(ZBX_STYLE_GREY), NAME_DELIMITER] : null, $link],
+		[CTopologyPrototypeHelper::makeTemplatePrefix((string) $p['templateid'], $data['allowed_ui_conf_templates']), $link],
 		$discover->addClass($no_discover ? ZBX_STYLE_RED : ZBX_STYLE_GREEN)
 	]);
 }
