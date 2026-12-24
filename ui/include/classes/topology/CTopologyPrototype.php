@@ -52,12 +52,15 @@ class CTopologyPrototype {
 
 		$names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
 		$rules = [];
-		$result = DBselect('SELECT s.itemid,s.clock,s.rows_total,s.rows_valid,so.source,so.mib_state FROM topo_lld_snapshot s'.
-			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid WHERE '.dbConditionId('s.itemid', $itemids)
+		$result = DBselect('SELECT s.itemid,s.clock,s.rows_total,s.rows_valid,so.source,so.mib_state,r.error FROM topo_lld_snapshot s'.
+			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid LEFT JOIN item_rtdata r ON r.itemid=s.itemid'.
+			' WHERE '.dbConditionId('s.itemid', $itemids)
 		);
 
 		while ($row = DBfetch($result, false)) {
-			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'skipped' => (int) $row['rows_valid'] < (int) $row['rows_total'], 'sources' => []];
+			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'skipped' => (int) $row['rows_valid'] < (int) $row['rows_total'], 'error' => (string) $row['error'],
+				'sources' => []
+			];
 
 			if ($row['source'] !== null && array_key_exists($row['source'], $names)) {
 				$rules[$row['itemid']]['sources'][$row['source']] = (int) $row['mib_state'];
@@ -89,8 +92,10 @@ class CTopologyPrototype {
 				);
 			}
 
-			// D200: the step found a neighbor source (mib_state other than 2), but no neighbor of the rule has an identity
-			if (array_diff($rule['sources'], [2]) && !array_key_exists($itemid, $with_neighbors) && $rule['skipped']) {
+			// D200: the step found a neighbor source (mib_state other than 2), but no neighbor of the rule has an identity. A row that is skipped for
+			// any other reason is an error of the rule (D215)
+			if ($rule['error'] === '' && array_diff($rule['sources'], [2]) && !array_key_exists($itemid, $with_neighbors)
+					&& $rule['skipped']) {
 				$warnings[$itemid][] = _('No neighbor in the SNMP walk has an ID, an address or a name.');
 			}
 
