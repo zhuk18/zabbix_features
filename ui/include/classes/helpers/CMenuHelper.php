@@ -71,7 +71,7 @@ class CMenuHelper {
 			array_splice($submenu_monitoring, 4, 0, [
 				(new CMenuItem(_('Topology')))
 					->setAction('topology.view')
-					->setAliases(['topologyobservation.list'])
+					->setAliases(['topologydiscoveredlink.list'])
 			]);
 		}
 		$submenu_monitoring = array_filter($submenu_monitoring);
@@ -223,7 +223,7 @@ class CMenuHelper {
 						'trigger.prototype.list?context=host', 'graph.prototype.list?context=host',
 						'host.prototype.list?context=host', 'httpconf.php?context=host',
 						'topologyprototype.list?context=host', 'topologyprototype.edit?context=host',
-						'topologyobservation.list',
+						'topologydiscoveredlink.list',
 						'lldrule.prototype.list?context=host'
 					])
 				: null,

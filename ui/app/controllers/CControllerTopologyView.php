@@ -2,7 +2,7 @@
 
 /**
  * The topology page: the graph (§12.1 "Page header", D197). Release 1: Super admin only (the page itself refuses everyone else). The graph reads its data by the JSON actions of the page.
- * The last run is a window (CControllerTopologyLastRun); the observations are a list page of their own (CControllerTopologyObservationList).
+ * The last run is a window (CControllerTopologyLastRun); the observations are a list page of their own (CControllerTopologyDiscoveredLinkList).
  */
 class CControllerTopologyView extends CController {
 

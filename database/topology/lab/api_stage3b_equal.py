@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 166: for a Super admin the answer of every new read equals what the prototype gives today, on the data that is loaded now (R1, D1, B1): observations by outcome (topology.observations.get),
+"""Task 166: for a Super admin the answer of every new read equals what the prototype gives today, on the data that is loaded now (R1, D1, B1): observations by outcome (topology.discoveredlinks.get),
 the run and its summary (topology.ingest.status), the duplicate candidates and the contradictions with their hidden neighbors (topology.devices.get), the decisions
 (the table: the prototype has no list of them). Prints the counts; exit code 1 on a difference (a finding: the prototype is not changed). `--time` prints the times on B1.
     ZBX_TOKEN=... python3 api_stage3b_equal.py [GROUPNAME_OF_THE_PAGE] [--time]"""

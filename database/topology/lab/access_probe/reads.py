@@ -76,7 +76,7 @@ def run(state):
             r.setdefault('per_device', {})[label] = {'visible': visible, 'neighbors_keys': list(n.keys())[:4], 'neighbors': len(n.get('neighbors', n.get('links', []))) if isinstance(n, dict) else None,
                                                      'ports_groups': len(p.get('groups', p.get('ports', []))) if isinstance(p, dict) else None, 'addresses': len(ad.get('addresses', [])) if isinstance(ad, dict) else None,
                                                      'problems': 'ok'}
-        o = s.json('topology.observations.get')
+        o = s.json('topology.discoveredlinks.get')
         r['observations'] = len(o.get('observations', o.get('rows', []))) if isinstance(o, dict) else str(o)[:80]
         r['observations_keys'] = list(o.keys())[:5] if isinstance(o, dict) else None
         st = s.json('topology.ingest.status')

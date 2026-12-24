@@ -20,7 +20,7 @@
  *
  * The list is open to every user type, so what names a Device or a link goes through restrict() first: CTopologyPrototype::getObservations() checks only the host of the rule.
  */
-final class CTopologyObservationText {
+final class CTopologyDiscoveredLinkText {
 
 	/**
 	 * @return array  outcome name => label, in the order of CTopologyRunSummary::OUTCOMES

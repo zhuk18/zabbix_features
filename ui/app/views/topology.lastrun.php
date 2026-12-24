@@ -29,7 +29,7 @@ $time = static fn (?int $clock): string => $clock ? zbx_date2str(DATE_TIME_FORMA
 
 // the list Topology observations with the filter that a number of the window stands for; `filter_set=1` sets the filter of the list, so what is not named is not restricted
 $list_url = static function (array $filter = []): CUrl {
-	$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyobservation.list')->setArgument('filter_set', 1);
+	$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologydiscoveredlink.list')->setArgument('filter_set', 1);
 
 	foreach ($filter as $name => $value) {
 		$url->setArgument($name, $value);

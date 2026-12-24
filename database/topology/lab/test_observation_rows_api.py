@@ -56,7 +56,7 @@ def login(username, password):
 
 def listed(browser, **filters):
     """The ids of the rows of the list Topology observations with this filter, as the page of the user shows them."""
-    query = [('action', 'topologyobservation.list'), ('filter_set', 1)] + [('filter_' + name, value) for name, value in filters.items()]
+    query = [('action', 'topologydiscoveredlink.list'), ('filter_set', 1)] + [('filter_' + name, value) for name, value in filters.items()]
     html = browser.open(PAGE + 'zabbix.php?' + urllib.parse.urlencode(query)).read().decode()
     assert 'name="filter_neighbor"' in html, 'not the list page'
     return sorted(int(rowid) for rowid in re.findall(r'name="rowids\[(\d+)\]"', html))
@@ -180,7 +180,7 @@ def main():
         userid = made['user']
         ugsetid = sql('SELECT ugsetid FROM user_ugset WHERE userid=%s' % userid)[0][0]
         here = os.path.dirname(os.path.abspath(__file__))
-        check(subprocess.call(['php', os.path.join(here, 'php', 'observation_visibility_check.php'), userid, ugsetid, b]) == 0, 'CTopologyObservationText for this user')
+        check(subprocess.call(['php', os.path.join(here, 'php', 'observation_visibility_check.php'), userid, ugsetid, b]) == 0, 'CTopologyDiscoveredLinkText for this user')
 
         print('=== task 246 part 0: the search looks in the name, the key and the address ===')
         def found(text):

@@ -21,9 +21,9 @@
  * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. "Neighbor" also finds the rows whose result is a Device with the text in its name or hardware
  * ID, "Local port" the rows whose result has a local port of exactly this name (D204).
  */
-class CControllerTopologyObservationList extends CController {
+class CControllerTopologyDiscoveredLinkList extends CController {
 
-	private const PROFILE = 'web.topology.observations.';
+	private const PROFILE = 'web.topology.discoveredlinks.';
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -114,7 +114,7 @@ class CControllerTopologyObservationList extends CController {
 			'sortorder' => $sortorder,
 			'paging' => $paging,
 			'can_update' => $this->getUserType() >= USER_TYPE_ZABBIX_ADMIN && $this->checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS),
-			'csrf_token' => CCsrfTokenHelper::get('topologyobservation'),
+			'csrf_token' => CCsrfTokenHelper::get('topologydiscoveredlink'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);
 		$response->setTitle(_('Discovered links'));
@@ -295,7 +295,7 @@ class CControllerTopologyObservationList extends CController {
 
 		$found = CTopologyPrototype::getObservations(CTopologyPrototype::OBSERVATION_OUTCOMES, null, count($rowids), false, null, null, null, $rowids);
 
-		foreach (CTopologyObservationText::restrict($found, CWebUser::$data) as $observation) {
+		foreach (CTopologyDiscoveredLinkText::restrict($found, CWebUser::$data) as $observation) {
 			$observations[$observation['row_id']] = $observation;
 		}
 

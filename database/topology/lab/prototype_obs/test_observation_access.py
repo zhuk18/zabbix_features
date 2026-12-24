@@ -11,7 +11,7 @@ Checks:
   4  topologydiscoveredlink.get: the rows of SW18 for the readers of SW18 (any type), none of SW12; Device and link ids of a result only where the topology shows the object (empty otherwise);
      update (disable / enable): Admin with write access only (read only Admin and User are refused, SW12 is refused)
   5  the two changes are two audit records of the resource Topology observation with the old and the new `disabled`; the Audit log page with the filter shows them
-  7  zabbix.php?action=topologyobservation.list for SW18 and SW12 as each user: the HTTP status and the number of rows in the page; the number in the host navigation (hosts page of the host)
+  7  zabbix.php?action=topologydiscoveredlink.list for SW18 and SW12 as each user: the HTTP status and the number of rows in the page; the number in the host navigation (hosts page of the host)
 Usage: ZBX_TOKEN=... test_observation_access.py       Exit code 1 when a check fails.
 """
 import http.cookiejar, json, os, re, secrets, subprocess, sys, urllib.parse, urllib.request
@@ -190,7 +190,7 @@ try:
     pages = {name: Page(name, pw[name]) for name in users}
     for who, page in pages.items():
         for label, h in (('SW18', sw18), ('SW12', sw12)):
-            status, html = page.get('zabbix.php?action=topologyobservation.list&hostid=%s' % h['hostid'])
+            status, html = page.get('zabbix.php?action=topologydiscoveredlink.list&hostid=%s' % h['hostid'])
             n = len(set(re.findall(r'name="rowids\[(\d+)\]"', html)))
             msg = re.search(r'(?i)(no permissions[^<\"]{0,80}|you do not have[^<\"]{0,80}|access denied[^<\"]{0,80})', html)
             print('  %s opens the page of %s: HTTP %s, %d rows in the page%s' % (who, label, status, n, ', message: "%s"' % msg.group(1) if msg else ''))

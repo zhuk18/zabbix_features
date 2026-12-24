@@ -17,7 +17,7 @@
 /**
  * Disable or enable topology observations (task 213): a disabled observation is ignored by the run.
  */
-class CControllerTopologyObservationUpdate extends CController {
+class CControllerTopologyDiscoveredLinkUpdate extends CController {
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
@@ -36,14 +36,14 @@ class CControllerTopologyObservationUpdate extends CController {
 	}
 
 	protected function doAction(): void {
-		// two actions, one controller: topologyobservation.disable and topologyobservation.enable
-		$disabled = $this->getAction() === 'topologyobservation.disable' ? 1 : 0;
+		// two actions, one controller: topologydiscoveredlink.disable and topologydiscoveredlink.enable
+		$disabled = $this->getAction() === 'topologydiscoveredlink.disable' ? 1 : 0;
 		$result = API::TopologyDiscoveredLink()->update(array_map(
 			static fn(string $id): array => ['topo_lld_rowid' => $id, 'disabled' => $disabled], array_values($this->getInput('rowids'))
 		));
 
 		// the filter of the list is in the profile
-		$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyobservation.list');
+		$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologydiscoveredlink.list');
 
 		$response = new CControllerResponseRedirect($url);
 

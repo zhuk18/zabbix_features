@@ -348,7 +348,7 @@ class CTopologyDiscoveredLink extends CApiService {
 		}
 
 		if ($audit_new) {
-			self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_OBSERVATION, $audit_new, $audit_old);
+			self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_DISCOVERED_LINK, $audit_new, $audit_old);
 		}
 
 		// the header of the rules: a value of the same data must not hide the change from the manager (the mark of a run compares rows_hash); the next value of the rule writes it again
