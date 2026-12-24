@@ -85,8 +85,8 @@ $sorting = static fn (string $label, string $field) => make_sorting_header($labe
 $table = (new CTableInfo())
 	->setHeader([
 		(new CColHeader((new CCheckBox('all_rows'))->onClick("checkAll('topology_observations', 'all_rows', 'rowids');")))->addClass(ZBX_STYLE_CELL_WIDTH),
-		$sorting(_('Host'), 'host'), $sorting(_('Discovery rule'), 'rule'), _('Local port'), _('Protocol'), _('Neighbor'), _('Result'), _('Status'),
-		$sorting(_('Last seen'), 'last_seen'), _('State')
+		$sorting(_('Host'), 'host'), $sorting(_('Discovery rule'), 'rule'), _('Local port'), _('Protocol'), _('Neighbor'),
+		$sorting(_('Last seen'), 'last_seen'), _('State'), _('Info')
 	])
 	->setPageNavigation($data['paging']);
 
@@ -116,30 +116,43 @@ foreach ($data['rows'] as $row) {
 			->setArgument('filter_neighbor', $row['neighbor_filter']))
 		: $neighbor_name;
 
+	// Info (D210): empty for a row that is current and used; else why it is not used, or that it is not discovered any more
+	$info_icons = [];
+
 	if ($lost) {
-		$result = (new CSpan(_('Lost')))->addClass(ZBX_STYLE_GREY);
+		// the texts of the lost discovered objects; the lifetime of these rows disables nothing
+		$delete_msg = $row['ts_delete'] == 0
+			? _('will not be deleted')
+			: (time() < $row['ts_delete']
+				? _s('will be deleted in %1$s', zbx_date2age(time(), (int) $row['ts_delete']))
+				: _('will be deleted the next time discovery rule is processed'));
+		$info_icons[] = makeWarningIcon(_s('The %1$s is not discovered anymore and %2$s.', _('link'), $delete_msg));
 	}
 	elseif (!empty($row['result'])) {
 		$outcome = $row['result']['outcome'];
-		$label = $outcome === 'duplicate_claim' && $row['claim_name'] !== ''
-			? _s('Duplicate of %1$s', $row['claim_name'])
-			: ($outcome_names[$outcome] ?? $outcome);
-		$reason = $observation !== null ? CTopologyObservationText::reason($observation, is_string($neighbor) ? $neighbor : $neighbor_name) : '';
-		$result = [$label, $reason !== '' ? (new CDiv($reason))->addClass(ZBX_STYLE_GREY) : null];
-	}
-	else {
-		$state = $row['disabled'] == 1 ? _('Disabled')
-			: ($row['host_status'] != HOST_STATUS_MONITORED ? _('Host disabled')
-			: ($row['rule_status'] != ITEM_STATUS_ACTIVE ? _('Rule disabled') : _('Not processed yet')));
-		$result = (new CSpan($state))->addClass(ZBX_STYLE_GREY);
-	}
+		// the reason is what restrict() left of it: what the user may not see is not in the hint
+		$reason = $observation !== null ? CTopologyObservationText::reason($observation, $neighbor_name) : '';
 
-	$status = $lost
-		? (new CSpan(_('Lost')))->addClass(ZBX_STYLE_ORANGE)
-		: (new CSpan(_('Current')))->addClass(ZBX_STYLE_GREEN);
+		if ($outcome === 'applied') {
+			if ($reason !== '') {
+				$info_icons[] = makeInformationIcon($reason);
+			}
+		}
+		else {
+			$label = $outcome === 'duplicate_claim' && $row['claim_name'] !== ''
+				? _s('Duplicate of %1$s', $row['claim_name'])
+				: ($outcome_names[$outcome] ?? $outcome);
+			$text = $reason !== '' ? $label."\n".$reason : $label;
 
-	if ($lost && $row['ts_delete'] > 0) {
-		$status = [$status, ' ', (new CSpan(_s('deleted in %1$s', zbx_date2age(time(), (int) $row['ts_delete']))))->addClass(ZBX_STYLE_GREY)];
+			$info_icons[] = in_array($outcome, ['shadowed', 'duplicate_claim', 'device_only'])
+				? makeInformationIcon($text)
+				: makeWarningIcon($text);
+		}
+	}
+	elseif ($row['disabled'] != 1) {
+		$info_icons[] = makeInformationIcon($row['host_status'] != HOST_STATUS_MONITORED ? _('Host disabled')
+			: ($row['rule_status'] != ITEM_STATUS_ACTIVE ? _('Rule disabled') : _('Not processed yet'))
+		);
 	}
 
 	$table->addRow([
@@ -149,10 +162,9 @@ foreach ($data['rows'] as $row) {
 		$local_port,
 		$protocol,
 		$neighbor,
-		$result,
-		$status,
 		$row['last_seen'] > 0 ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $row['last_seen']) : '',
-		$row['disabled'] == 1 ? (new CSpan(_('Disabled')))->addClass(ZBX_STYLE_RED) : (new CSpan(_('Enabled')))->addClass(ZBX_STYLE_GREEN)
+		$row['disabled'] == 1 ? (new CSpan(_('Disabled')))->addClass(ZBX_STYLE_RED) : (new CSpan(_('Enabled')))->addClass(ZBX_STYLE_GREEN),
+		makeInformationList($info_icons)
 	]);
 }
 
