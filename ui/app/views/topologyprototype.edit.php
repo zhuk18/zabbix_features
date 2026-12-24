@@ -38,19 +38,13 @@ if (!$new) {
 $form->addItem((new CFormGrid())
 	->addItem([
 		new CLabel(_('Topology')),
-		new CFormField(
-			(new CList([
-				// always taken: a link starts at a port of the device
-				(new CCheckBox('device'))
-					->setLabel(_('Device and its ports'))
-					->setChecked(true)
-					->setEnabled(false),
-				(new CCheckBox('links', CTopologyRulePrototype::LINKS_ON))
-					->setLabel(_('Links to neighbors'))
-					->setChecked($p['links'] == CTopologyRulePrototype::LINKS_ON)
-					->setEnabled(!$data['discovered'])
-			]))->addClass(ZBX_STYLE_LIST_CHECK_RADIO)
-		)
+		new CFormField([
+			(new CCheckBox('links', CTopologyRulePrototype::LINKS_ON))
+				->setLabel(_('Links to neighbors'))
+				->setChecked($p['links'] == CTopologyRulePrototype::LINKS_ON)
+				->setEnabled(!$data['discovered']),
+			makeHelpIcon(_('The device and its ports are always discovered.'))
+		])
 	])
 	->addItem([
 		new CLabel(_('Description'), 'description'),
