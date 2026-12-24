@@ -721,7 +721,7 @@ int	zbx_topology_identify_load_port_scope(zbx_topology_run_t *run)
 	if (0 != known.num_data)
 	{
 		if (NULL == (result = zbx_dbconn_select(run->db, "select o.device_id,o.remote_attrs from"
-				" topo_observations o join topo_nodes d on d.id=o.device_id and d.type='device'"
+				" topo_link_state o join topo_nodes d on d.id=o.device_id and d.type='device'"
 				" and d.represented_by_node_id is null where o.outcome<>'old_snapshot' and not exists"
 				" (select 1 from topo_identity_keys k where k.device_id=d.id and k.kind='chassis')")))
 			goto out;

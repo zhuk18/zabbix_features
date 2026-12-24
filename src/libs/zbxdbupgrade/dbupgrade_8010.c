@@ -810,6 +810,110 @@ static int	DBpatch_8010075(void)
 	return DBdrop_field("items", "topology");
 }
 
+static int	DBpatch_8010076(void)
+{
+	const zbx_db_table_t	table =
+			{"topo_link_state", "row_id", 0,
+				{
+					{"row_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"claim_row_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"local_port_ref", NULL, NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"local_port_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"remote_key", NULL, NULL, NULL, 300, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"remote_attrs", NULL, NULL, NULL, 0, ZBX_TYPE_JSON, ZBX_NOTNULL, 0},
+					{"outcome", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"edge_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"device_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"link_precision", NULL, NULL, NULL, 8, ZBX_TYPE_CHAR, 0, 0},
+					{"far_port_reason", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, 0, 0},
+					{"precision_lower", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"first_seen", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"last_seen", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{0}
+				},
+				NULL
+			};
+
+	return DBcreate_table(&table);
+}
+
+static int	DBpatch_8010077(void)
+{
+	if (ZBX_DB_OK > zbx_db_execute("insert into topo_link_state (%s)"
+			" select %s from topo_observations", "row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen",
+			"row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen"))
+	{
+		return FAIL;
+	}
+
+	return SUCCEED;
+}
+
+static int	DBpatch_8010078(void)
+{
+	return DBcreate_index("topo_link_state", "topo_link_state_1", "outcome", 0);
+}
+
+static int	DBpatch_8010079(void)
+{
+	return DBcreate_index("topo_link_state", "topo_link_state_2", "local_port_id", 0);
+}
+
+static int	DBpatch_8010080(void)
+{
+	return DBcreate_index("topo_link_state", "topo_link_state_3", "edge_id", 0);
+}
+
+static int	DBpatch_8010081(void)
+{
+	return DBcreate_index("topo_link_state", "topo_link_state_4", "device_id", 0);
+}
+
+static int	DBpatch_8010082(void)
+{
+	return DBcreate_index("topo_link_state", "topo_link_state_5", "claim_row_id", 0);
+}
+
+static int	DBpatch_8010083(void)
+{
+	const zbx_db_field_t	field = {"row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topo_link_state", 1, &field);
+}
+
+static int	DBpatch_8010084(void)
+{
+	const zbx_db_field_t	field = {"claim_row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_SET_NULL};
+
+	return DBadd_foreign_key("topo_link_state", 2, &field);
+}
+
+static int	DBpatch_8010085(void)
+{
+	const zbx_db_field_t	field = {"local_port_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topo_link_state", 3, &field);
+}
+
+static int	DBpatch_8010086(void)
+{
+	const zbx_db_field_t	field = {"edge_id", NULL, "topo_edges", "id", 0, 0, 0, ZBX_FK_SET_NULL};
+
+	return DBadd_foreign_key("topo_link_state", 4, &field);
+}
+
+static int	DBpatch_8010087(void)
+{
+	const zbx_db_field_t	field = {"device_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_SET_NULL};
+
+	return DBadd_foreign_key("topo_link_state", 5, &field);
+}
+
+static int	DBpatch_8010088(void)
+{
+	return DBdrop_table("topo_observations");
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -892,6 +996,19 @@ DBPATCH_ADD(8010072, 0, 1)
 DBPATCH_ADD(8010073, 0, 1)
 DBPATCH_ADD(8010074, 0, 1)
 DBPATCH_ADD(8010075, 0, 1)
+DBPATCH_ADD(8010076, 0, 1)
+DBPATCH_ADD(8010077, 0, 1)
+DBPATCH_ADD(8010078, 0, 1)
+DBPATCH_ADD(8010079, 0, 1)
+DBPATCH_ADD(8010080, 0, 1)
+DBPATCH_ADD(8010081, 0, 1)
+DBPATCH_ADD(8010082, 0, 1)
+DBPATCH_ADD(8010083, 0, 1)
+DBPATCH_ADD(8010084, 0, 1)
+DBPATCH_ADD(8010085, 0, 1)
+DBPATCH_ADD(8010086, 0, 1)
+DBPATCH_ADD(8010087, 0, 1)
+DBPATCH_ADD(8010088, 0, 1)
 
 DBPATCH_END()
 

@@ -586,7 +586,7 @@ class CTopologyPrototype {
 		// link's other end.
 		$lower_from = [];
 		if ($rows) {
-			$cursor = DBselect('SELECT edge_id,local_port_id FROM topo_observations WHERE precision_lower=1 AND '.
+			$cursor = DBselect('SELECT edge_id,local_port_id FROM topo_link_state WHERE precision_lower=1 AND '.
 				dbConditionId('edge_id', array_column($rows, 'link_id')));
 			while ($observation = DBfetch($cursor, false)) {
 				$lower_from[$observation['edge_id']][$observation['local_port_id']] = true;
@@ -1022,7 +1022,7 @@ class CTopologyPrototype {
 		}
 		foreach (array_chunk($visible, 1000) as $chunk) {
 			if (DBfetch(DBselect('SELECT d.id FROM topo_nodes h JOIN topo_nodes d ON d.represented_by_node_id=h.id WHERE h.type='.zbx_dbstr('host').' AND '.dbConditionId('h.host_ref', $chunk), 1), false)
-					|| DBfetch(DBselect('SELECT o.id FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE o.device_id IS NOT NULL AND '.dbConditionId('i.hostid', $chunk), 1), false)) {
+					|| DBfetch(DBselect('SELECT o.row_id FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid WHERE o.device_id IS NOT NULL AND '.dbConditionId('i.hostid', $chunk), 1), false)) {
 				return true;
 			}
 		}
@@ -1457,7 +1457,7 @@ class CTopologyPrototype {
 		}
 
 		return CTopologyDeviceClass::ofObservations(DBfetchArray(DBselect(
-			'SELECT device_id,remote_attrs FROM topo_observations WHERE device_id IS NOT NULL AND '.dbConditionId('device_id', $device_ids).
+			'SELECT device_id,remote_attrs FROM topo_link_state WHERE device_id IS NOT NULL AND '.dbConditionId('device_id', $device_ids).
 			' AND '.CTopologyJson::exists('remote_attrs', '$.rem_sys_cap')
 		)), $own_caps);
 	}
@@ -1557,7 +1557,7 @@ class CTopologyPrototype {
 				// json-ok: a search for an address in the text of the advertisement; every hit is decoded and compared in PHP
 			$where = ['remote_attrs LIKE '.$like($ip), 'remote_attrs LIKE '.$like('cdp:1:'.implode(':', array_map(static fn (string $o): string => sprintf('%02x', (int) $o), explode('.', $ip))))];
 			}
-			$result = DBselect('SELECT device_id,remote_attrs FROM topo_observations WHERE device_id IS NOT NULL AND ('.implode(' OR ', $where).')');
+			$result = DBselect('SELECT device_id,remote_attrs FROM topo_link_state WHERE device_id IS NOT NULL AND ('.implode(' OR ', $where).')');
 			while ($row = DBfetch($result, false)) {
 				$remote = json_decode((string) $row['remote_attrs'], true);
 				$found = [];
@@ -1811,9 +1811,10 @@ class CTopologyPrototype {
 		}
 		// the Ports with rows of one rule that resolve to two or more Devices: one grouped query, then the rows of those Ports only
 		$candidates = DBselect(
-			'SELECT o.itemid,o.local_port_id FROM topo_observations o'.
+			'SELECT lr.itemid,o.local_port_id FROM topo_link_state o'.
+			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
 			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['port_limit'], true).
-			' GROUP BY o.itemid,o.local_port_id HAVING COUNT(DISTINCT o.device_id)>1'
+			' GROUP BY lr.itemid,o.local_port_id HAVING COUNT(DISTINCT o.device_id)>1'
 		);
 		$port_ids = [];
 		while ($row = DBfetch($candidates, false)) {
@@ -1832,7 +1833,8 @@ class CTopologyPrototype {
 		$wanted = $reporter_ids === null ? null : array_flip(array_map('strval', $reporter_ids));
 
 		$rows = DBfetchArray(DBselect(
-			'SELECT o.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_observations o'.
+			'SELECT lr.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_link_state o'.
+			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
 			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit'], true)
 		));
 		// an active manual link on the Port suppresses the projection (§12.6); a superseded one does not
@@ -2094,7 +2096,7 @@ class CTopologyPrototype {
 		// Lost precision (topology-1-model.md "Lost precision"): some latest snapshot confirms the shown link only at device level.
 		$precision_lower = [];
 		if ($shown) {
-			$cursor = DBselect('SELECT DISTINCT edge_id FROM topo_observations WHERE precision_lower=1 AND '.
+			$cursor = DBselect('SELECT DISTINCT edge_id FROM topo_link_state WHERE precision_lower=1 AND '.
 				dbConditionId('edge_id', array_column($shown, 'edge_id')));
 			while ($observation = DBfetch($cursor, false)) {
 				$precision_lower[$observation['edge_id']] = true;
@@ -3192,16 +3194,17 @@ class CTopologyPrototype {
 		$visible_hostids = self::getVisibleHostIds();
 		if ($visible_hostids) {
 			$cursor = DBselect(
-				'SELECT o.id,o.local_port_id,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.first_seen,'.
+				'SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.first_seen,'.
 					'h.hostid,h.name AS host_name'.
-				' FROM topo_observations o'.
-				' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
+				' FROM topo_link_state o'.
+				' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
+				' JOIN items i ON i.itemid=lr.itemid AND i.status='.ITEM_STATUS_ACTIVE.
+				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=lr.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
 				' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 				' WHERE '.dbConditionId('o.edge_id', array_keys($manual)).
 					' AND '.dbConditionString('o.outcome', ['shadowed', 'applied']).
 					' AND '.dbConditionId('h.hostid', $visible_hostids).
-				' ORDER BY o.first_seen,o.id'
+				' ORDER BY o.first_seen,o.row_id'
 			);
 			while ($row = DBfetch($cursor, false)) {
 				$observations[$row['edge_id']][] = $row;
@@ -3871,7 +3874,7 @@ class CTopologyPrototype {
 			// device-level links that ended at R end at K; observations and shadow_ack that named R name K
 			DBexecute('UPDATE IGNORE topo_edges SET dst_id='.zbx_dbstr($keep_id).' WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
 			DBexecute('DELETE FROM topo_edges WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
-			DBexecute('UPDATE topo_observations SET device_id='.zbx_dbstr($keep_id).' WHERE device_id='.zbx_dbstr($remove_id));
+			DBexecute('UPDATE topo_link_state SET device_id='.zbx_dbstr($keep_id).' WHERE device_id='.zbx_dbstr($remove_id));
 			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.CTopologyJson::exists('attrs', '$.shadow_ack'));
 			while ($edge = DBfetch($result, false)) {
 				$attrs = self::attrs($edge);
@@ -4110,8 +4113,8 @@ class CTopologyPrototype {
 				DBexecute('UPDATE topo_edges SET src_id='.zbx_dbstr($src).',dst_id='.zbx_dbstr($dst).' WHERE id='.zbx_dbstr($edge['id']));
 			}
 		}
-		DBexecute('UPDATE IGNORE topo_observations SET local_port_id='.zbx_dbstr($to).' WHERE local_port_id='.zbx_dbstr($from));
-		DBexecute('DELETE FROM topo_observations WHERE local_port_id='.zbx_dbstr($from));
+		DBexecute('UPDATE IGNORE topo_link_state SET local_port_id='.zbx_dbstr($to).' WHERE local_port_id='.zbx_dbstr($from));
+		DBexecute('DELETE FROM topo_link_state WHERE local_port_id='.zbx_dbstr($from));
 		DBexecute('UPDATE topo_nodes SET lag_id='.zbx_dbstr($to).' WHERE lag_id='.zbx_dbstr($from));
 		self::movePortSysnameKeys($from, $to);
 	}
@@ -5449,15 +5452,16 @@ class CTopologyPrototype {
 			return [];
 		}
 
-		$sql = 'SELECT o.id,o.row_id,o.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,'.
+		$sql = 'SELECT o.row_id AS id,o.row_id,lr.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,'.
 				'o.link_precision,o.far_port_reason,o.precision_lower,o.first_seen,o.last_seen,i.name AS rule_name,h.hostid,h.name AS host_name,port.attrs AS port_attrs,'.
 				'port.device_id AS local_device_id,'.
 				'remote.attrs AS device_attrs'.
-			' FROM topo_observations o'.
+			' FROM topo_link_state o'.
+			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
 			// Only observations of a rule that still has a usable snapshot: enabled rule on an enabled host, header of a rule that still is a topology rule
 			// (the ingest removes the others at the next full run; this keeps them out of sight until then).
-			' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
+			' JOIN items i ON i.itemid=lr.itemid AND i.status='.ITEM_STATUS_ACTIVE.
+			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=lr.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
 			' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 			// an observation `old_snapshot` has no Port when its local port is not resolved (model §7.2, 2.60)
 			' LEFT JOIN topo_nodes port ON port.id=o.local_port_id'.
@@ -5482,7 +5486,7 @@ class CTopologyPrototype {
 			$sql .= ' AND (o.local_port_id='.zbx_dbstr($port_id).' OR o.edge_id IN (SELECT e.id FROM topo_edges e WHERE e.src_id='.
 				zbx_dbstr($port_id).' OR e.dst_id='.zbx_dbstr($port_id).'))';
 		}
-		$sql .= ' ORDER BY o.last_seen DESC,o.id DESC';
+		$sql .= ' ORDER BY o.last_seen DESC,o.row_id DESC';
 
 		$result = [];
 		$cursor = DBselect($sql, $contradicted_only ? null : $limit);
@@ -5665,7 +5669,7 @@ class CTopologyPrototype {
 		}
 		$others = [];
 		if ($ports) {
-			$cursor = DBselect('SELECT o.id,o.local_port_id,o.remote_key,o.remote_attrs,remote.attrs AS device_attrs FROM topo_observations o'.
+			$cursor = DBselect('SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,remote.attrs AS device_attrs FROM topo_link_state o'.
 				' LEFT JOIN topo_nodes remote ON remote.id=o.device_id WHERE '.dbConditionId('o.local_port_id', array_values(array_unique($ports))).
 					' AND o.outcome='.zbx_dbstr('ambiguous'));
 			while ($other = DBfetch($cursor, false)) {

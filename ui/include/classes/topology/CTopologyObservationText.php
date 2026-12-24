@@ -72,7 +72,7 @@ final class CTopologyObservationText {
 		$others = [];
 
 		if ($port_ids) {
-			$cursor = DBselect('SELECT o.id,o.local_port_id,o.remote_key,o.remote_attrs,o.device_id FROM topo_observations o WHERE '.
+			$cursor = DBselect('SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,o.device_id FROM topo_link_state o WHERE '.
 				dbConditionId('o.local_port_id', array_values(array_unique($port_ids))).' AND o.outcome='.zbx_dbstr('ambiguous'));
 
 			while ($other = DBfetch($cursor, false)) {

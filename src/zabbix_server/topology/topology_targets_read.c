@@ -13,7 +13,7 @@
 **/
 
 /*
- * The targets of a topology-mode network discovery rule, read from what the runs wrote (topo_nodes, topo_observations), from the operator decisions (topo_decision) and from the host
+ * The targets of a topology-mode network discovery rule, read from what the runs wrote (topo_nodes, topo_link_state), from the operator decisions (topo_decision) and from the host
  * interfaces. They are read from the database when the rule is due: the discoverer has no run of its own, and a run keeps nothing in memory after it ends. A file of its own, so that the
  * database test links it without the server (server/029, D114 item 7).
  */
@@ -298,8 +298,8 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int no
 
 	zbx_db_free_result(result);
 
-	if (NULL != (result = zbx_db_select("select o.device_id,o.remote_attrs from topo_observations o join topo_nodes d"
-			" on d.id=o.device_id%s order by o.id",
+	if (NULL != (result = zbx_db_select("select o.device_id,o.remote_attrs from topo_link_state o join topo_nodes d"
+			" on d.id=o.device_id%s order by o.row_id",
 			with_hosts ? "" : " where d.represented_by_node_id is null")))
 	{
 		while (NULL != (row = zbx_db_fetch(result)))

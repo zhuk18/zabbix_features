@@ -17,7 +17,7 @@
 /**
  * The observations of a host (task 213; reviews/observations-as-objects-2026-12-14.md, variant H): the objects that the topology rules (a rule with a
  * topology prototype) create, one per row, with a status (current, or lost until its lifetime ends) as the discovered items of a host. LLD writes them (topo_lld_row);
- * this API reads them with the result that the run wrote next to each (topo_observations) and sets the flag "disabled" (a disabled observation is ignored by the run).
+ * this API reads them with the result that the run wrote next to each (topo_link_state) and sets the flag "disabled" (a disabled observation is ignored by the run).
  *
  * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"); `topologyobservation.get`, the list of the evidence of the run,
  * stays Admin and Super admin. The result shows the outcome, the precision and the reason; the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
@@ -153,7 +153,7 @@ class CTopologyObservationRow extends CApiService {
 
 		if ($options['outcomes'] !== null || $options['deviceids'] !== null || $options['portids'] !== null) {
 			// one result for each row (unique on row_id)
-			$join .= ' LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid';
+			$join .= ' LEFT JOIN topo_link_state o ON o.row_id=r.topo_lld_rowid';
 
 			if ($options['outcomes'] !== null) {
 				// numbers as in topologyobservation.get (API §4.4); the column has the names
@@ -161,7 +161,7 @@ class CTopologyObservationRow extends CApiService {
 				$any = $outcomes ? [dbConditionString('o.outcome', $outcomes)] : [];
 
 				if (in_array('none', $options['outcomes'], true)) {
-					$any[] = '(o.id IS NULL AND r.section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR.')';
+					$any[] = '(o.row_id IS NULL AND r.section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR.')';
 				}
 
 				$where[] = $any ? '('.implode(' OR ', $any).')' : '1=0';
@@ -222,7 +222,7 @@ class CTopologyObservationRow extends CApiService {
 			$results = [];
 
 			foreach (array_chunk(array_keys($rows), 1000) as $chunk) {
-				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.edge_id,o.last_seen,o.claim_row_id FROM topo_observations o WHERE '.dbConditionId('o.row_id', $chunk));
+				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.edge_id,o.last_seen,o.claim_row_id FROM topo_link_state o WHERE '.dbConditionId('o.row_id', $chunk));
 
 				// without the conversion of NULL to "0": a value that is not set is empty in the answer (model: a result without a link, a reason, a claim row)
 				while ($result = DBfetch($res, false)) {

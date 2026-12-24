@@ -486,7 +486,7 @@ zbx_uint64_t	zbx_topology_next_id(zbx_topology_run_t *run, int which)
 }
 
 /* the topo_nodes, topo_identity_keys and topo_edges rows not yet written: one multi-row INSERT each, written before any
- * other statement (topology_dbq.h), in the order of the foreign keys. topo_observations is written row by row: its
+ * other statement (topology_dbq.h), in the order of the foreign keys. topo_link_state is written row by row: its
  * far_port_reason can be too long for the column, and that must fail the step at the row. */
 #define STORE_ROWS_MAX	200
 
@@ -713,11 +713,10 @@ static int	topology_attrs_equal(const zbx_jv_t *a, const zbx_jv_t *b)
 	return 0 != zbx_jv_equal(a, b);
 }
 
-/* the results of an item, read once: a row of topo_observations by its unique key, the row of the observation (task 214: every row has its result; the claim is no key) */
+/* the results of an item, read once: a row of topo_link_state by its primary key, the row of the observation (task 214: every row has its result; the claim is no key) */
 typedef struct
 {
 	char		*key;		/* "<row_id>" */
-	zbx_uint64_t	id;
 	zbx_uint64_t	local_port_id, edge_id, device_id, row_id, claim_row_id;	/* 0 = NULL */
 	zbx_jv_t	*remote_attrs;
 	char		*outcome, *precision, *reason;		/* precision and reason: NULL = NULL */
@@ -812,9 +811,10 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 	if (NULL != zbx_hashset_search(&run->obs_items, &itemid))
 		return SUCCEED;
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,local_port_ref,remote_key,local_port_id,remote_attrs,outcome,"
-			"edge_id,device_id,link_precision,far_port_reason,precision_lower,last_seen,row_id,claim_row_id from topo_observations"
-			" where itemid=" ZBX_FS_UI64, itemid)))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,o.local_port_ref,o.remote_key,o.local_port_id,"
+			"o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,o.precision_lower,"
+			"o.last_seen,o.row_id,o.claim_row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+			" where r.itemid=" ZBX_FS_UI64, itemid)))
 	{
 		return FAIL;
 	}
@@ -824,7 +824,6 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		store_obs_t	local;
 
 		local.key = store_obs_key(store_obs_id(row[12]));
-		local.id = store_obs_id(row[0]);
 		local.local_port_id = store_obs_id(row[3]);
 		local.remote_attrs = zbx_jv_parse_obj(row[4]);
 		local.outcome = zbx_strdup(NULL, row[5]);
@@ -853,8 +852,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
 		const char *far_port_reason, int precision_lower, zbx_uint64_t row_id, zbx_uint64_t claim_row_id)
 {
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
 	zbx_uint64_t	id = 0;
 	char		*attrs_json, *esc_ref, *esc_key, *esc_attrs, *esc_outcome, *sql_prec, *sql_reason;
 	char		b_port[32], b_edge[32], b_dev[32], b_row[32], b_claim[32];
@@ -889,7 +886,7 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 	{
 		int	same;
 
-		id = stored->id;
+		id = row_id;
 
 		if (0 == strcmp(outcome, "old_snapshot"))
 			device_id = stored->device_id;	/* 2.128 (7.2): keeps the Device of its last verdict (NULL when it never had one) */
@@ -903,16 +900,15 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 
 		if (0 == same)
 		{
-			ret = zbx_dbconn_execute(run->db, "update topo_observations set row_id=%s,claim_row_id=%s,local_port_ref='%s',remote_key='%s',"
+			ret = zbx_dbconn_execute(run->db, "update topo_link_state set claim_row_id=%s,local_port_ref='%s',remote_key='%s',"
 					"local_port_id=%s,remote_attrs='%s',"
 					"outcome='%s',edge_id=%s,device_id=%s,link_precision=%s,far_port_reason=%s,"
-					"precision_lower=%d,last_seen=%d where id=" ZBX_FS_UI64,
-					topology_sql_id(b_row, sizeof(b_row), row_id),
+					"precision_lower=%d,last_seen=%d where row_id=" ZBX_FS_UI64,
 					topology_sql_id(b_claim, sizeof(b_claim), claim_row_id), esc_ref, esc_key,
 					topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_attrs, esc_outcome,
 					topology_sql_id(b_edge, sizeof(b_edge), edge_id),
 					topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower,
-					seen_at, id);
+					seen_at, row_id);
 			if (ZBX_DB_OK > ret)
 			{
 				id = 0;
@@ -943,30 +939,18 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		goto out;
 	}
 
-	/* the table has an AUTO_INCREMENT key and is not in the server's schema (no ids row): the run takes the ids
-	 * above the largest one itself (the run lock keeps every other writer away), so rows go out in blocks */
-	if (0 == run->obs_next_id)
-	{
-		if (NULL == (result = zbx_dbconn_select(run->db, "select coalesce(max(id),0) from topo_observations")))
-			goto out;
-		if (NULL != (row = zbx_db_fetch(result)))
-			ZBX_STR2UINT64(run->obs_next_id, row[0]);
-		zbx_db_free_result(result);
-		run->obs_next_id++;
-	}
-
 	/* one statement per row: a value that does not fit the table (far_port_reason) fails the step at this row, as in PHP */
-	ret = zbx_dbconn_execute(run->db, "insert into topo_observations (id,itemid,row_id,claim_row_id,local_port_ref,local_port_id,remote_key,"
-			"remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,"
-			"last_seen) values (" ZBX_FS_UI64 "," ZBX_FS_UI64 ",%s,%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d,%d)",
-			run->obs_next_id, itemid, topology_sql_id(b_row, sizeof(b_row), row_id),
+	ret = zbx_dbconn_execute(run->db, "insert into topo_link_state (row_id,claim_row_id,local_port_ref,local_port_id,"
+			"remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,"
+			"first_seen,last_seen) values (%s,%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d,%d)",
+			topology_sql_id(b_row, sizeof(b_row), row_id),
 			topology_sql_id(b_claim, sizeof(b_claim), claim_row_id), esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key,
 			esc_attrs, esc_outcome, topology_sql_id(b_edge, sizeof(b_edge), edge_id),
 			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower, seen_at, seen_at);
 	if (ZBX_DB_OK > ret)
 		goto out;
 
-	id = run->obs_next_id++;
+	id = row_id;
 
 	if (0 != id)
 	{
@@ -974,7 +958,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 
 		added.key = probe.key;
 		probe.key = NULL;	/* the cache owns it now */
-		added.id = id;
 		added.local_port_id = local_port_id;
 		added.edge_id = edge_id;
 		added.device_id = device_id;

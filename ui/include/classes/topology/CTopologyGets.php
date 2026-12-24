@@ -594,7 +594,7 @@ class CTopologyGets {
 		$visibility = $reader->visibility();
 		$where = [];
 
-		foreach (['observationids' => 'o.id', 'hostids' => 'i.hostid', 'itemids' => 'o.itemid', 'deviceids' => 'o.device_id', 'portids' => 'o.local_port_id'] as $name => $column) {
+		foreach (['observationids' => 'o.row_id', 'hostids' => 'i.hostid', 'itemids' => 'lr.itemid', 'deviceids' => 'o.device_id', 'portids' => 'o.local_port_id'] as $name => $column) {
 			if (($list = self::ids($options, $name)) !== null) {
 				if (!$list) {
 					return CTopologyGetOptions::flag($options['countOutput']) ? '0' : [];
@@ -624,14 +624,15 @@ class CTopologyGets {
 		// only the observations of a rule that still has a usable snapshot (model §7.3 read side), of a reporter that the user can read
 		$rows = [];
 		$result_set = DBselect(
-			'SELECT o.id,o.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,o.precision_lower,o.first_seen,o.last_seen,'.
+			'SELECT o.row_id AS id,lr.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,o.precision_lower,o.first_seen,o.last_seen,'.
 				'i.hostid,port.device_id AS local_device'.
-			' FROM topo_observations o'.
-			' JOIN items i ON i.itemid=o.itemid AND i.status='.ITEM_STATUS_ACTIVE.
-			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=o.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
+			' FROM topo_link_state o'.
+			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
+			' JOIN items i ON i.itemid=lr.itemid AND i.status='.ITEM_STATUS_ACTIVE.
+			' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=lr.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
 			' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
 			' LEFT JOIN topo_nodes port ON port.id=o.local_port_id'.
-			' WHERE '.$visibility->readableHostSql('i.hostid').($where ? ' AND '.implode(' AND ', $where) : '').' ORDER BY o.id'
+			' WHERE '.$visibility->readableHostSql('i.hostid').($where ? ' AND '.implode(' AND ', $where) : '').' ORDER BY o.row_id'
 		);
 
 		while ($row = DBfetch($result_set, false)) {

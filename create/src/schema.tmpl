@@ -2596,30 +2596,26 @@ FIELD		|ts_delete	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|disabled	|t_integer	|'0'	|NOT NULL	|0
 UNIQUE		|1		|itemid,section,raw_key
 
-TABLE|topo_observations|id|0
-FIELD		|id	|t_id	|	|NOT NULL	|0
-FIELD		|itemid	|t_id	|	|NOT NULL	|0	|1	|items	|
-FIELD		|row_id	|t_id	|	|NOT NULL	|0	|5	|topo_lld_row	|topo_lld_rowid
-FIELD		|claim_row_id	|t_id	|	|NULL	|0	|6	|topo_lld_row	|topo_lld_rowid	|SET NULL
+TABLE|topo_link_state|row_id|0
+FIELD		|row_id	|t_id	|	|NOT NULL	|0	|1	|topo_lld_row	|topo_lld_rowid
+FIELD		|claim_row_id	|t_id	|	|NULL	|0	|2	|topo_lld_row	|topo_lld_rowid	|SET NULL
 FIELD		|local_port_ref	|t_varchar(64)	|	|NOT NULL	|0
-FIELD		|local_port_id	|t_id	|	|NULL	|0	|2	|topo_nodes	|id
+FIELD		|local_port_id	|t_id	|	|NULL	|0	|3	|topo_nodes	|id
 FIELD		|remote_key	|t_varchar(300)	|	|NOT NULL	|0
 FIELD		|remote_attrs	|t_json	|	|NOT NULL	|0
 FIELD		|outcome	|t_varchar(32)	|	|NOT NULL	|0
-FIELD		|edge_id	|t_id	|	|NULL	|0	|3	|topo_edges	|id	|SET NULL
-FIELD		|device_id	|t_id	|	|NULL	|0	|4	|topo_nodes	|id	|SET NULL
+FIELD		|edge_id	|t_id	|	|NULL	|0	|4	|topo_edges	|id	|SET NULL
+FIELD		|device_id	|t_id	|	|NULL	|0	|5	|topo_nodes	|id	|SET NULL
 FIELD		|link_precision	|t_varchar(8)	|	|NULL	|0
 FIELD		|far_port_reason	|t_varchar(32)	|	|NULL	|0
 FIELD		|precision_lower	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|first_seen	|t_time	|	|NOT NULL	|0
 FIELD		|last_seen	|t_time	|	|NOT NULL	|0
-UNIQUE		|1		|row_id
-INDEX		|2		|outcome
-INDEX		|3		|local_port_id
-INDEX		|4		|edge_id
-INDEX		|5		|device_id
-INDEX		|6		|claim_row_id
-INDEX		|7		|itemid,local_port_ref,remote_key
+INDEX		|1		|outcome
+INDEX		|2		|local_port_id
+INDEX		|3		|edge_id
+INDEX		|4		|device_id
+INDEX		|5		|claim_row_id
 
 TABLE|topo_run|id|0
 FIELD		|id	|t_integer	|	|NOT NULL	|0
@@ -2663,4 +2659,4 @@ TABLE|dbversion|dbversionid|
 FIELD		|dbversionid	|t_id		|	|NOT NULL	|0
 FIELD		|mandatory	|t_integer	|'0'	|NOT NULL	|
 FIELD		|optional	|t_integer	|'0'	|NOT NULL	|
-ROW		|1		|8010075	|8010075
+ROW		|1		|8010088	|8010088

@@ -1148,8 +1148,8 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		zbx_db_result_t		result;
 		zbx_db_row_t		row;
 
-		zbx_strcpy_alloc(&sql, &alloc, &offset, "select distinct edge_id from topo_observations where edge_id is not"
-				" null and itemid in (");
+		zbx_strcpy_alloc(&sql, &alloc, &offset, "select distinct o.edge_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+				" where o.edge_id is not null and r.itemid in (");
 		for (int i = 0; i < zbx_jv_len(run->frozen_itemids); i++)
 		{
 			if (0 != i)

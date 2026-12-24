@@ -101,7 +101,7 @@ def fingerprint(conn):
             at = {{'last_seen_src': 'last_seen_dst', 'last_seen_dst': 'last_seen_src'}.get(k, k): v for k, v in at.items()}
         edges.append(json.dumps({'sig': edge_sig[i], 'superseded': 'superseded_at' in at, 'attrs': _clean(at, sig)}, sort_keys=True, default=str))
     edges.sort()
-    cur.execute('SELECT itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, link_precision, far_port_reason, precision_lower FROM topo_observations')
+    cur.execute('SELECT r.itemid, o.local_port_ref, o.local_port_id, o.remote_key, o.remote_attrs, o.outcome, o.edge_id, o.device_id, o.link_precision, o.far_port_reason, o.precision_lower FROM topo_link_state o JOIN topo_lld_row r ON r.topo_lld_rowid=o.row_id')
     obs = []
     by_outcome = {}
     for itemid, ref, lp, rk, ra, outcome, eid, did, prec, reason, lower in cur.fetchall():

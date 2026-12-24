@@ -43,7 +43,7 @@ class CTopologyExtras {
 
 		foreach (array_chunk(array_keys($rows), 2000) as $chunk) {
 			$observations = [];
-			$result_set = DBselect('SELECT o.device_id,o.local_port_id,o.remote_attrs,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE '.dbConditionInt('o.device_id', $chunk));
+			$result_set = DBselect('SELECT o.device_id,o.local_port_id,o.remote_attrs,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid WHERE '.dbConditionInt('o.device_id', $chunk));
 
 			while ($row = DBfetch($result_set)) {
 				$observations[] = $row;

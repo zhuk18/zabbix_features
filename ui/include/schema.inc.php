@@ -11586,21 +11586,9 @@ return [
 			]
 		]
 	],
-	'topo_observations' => [
-		'key' => 'id',
+	'topo_link_state' => [
+		'key' => 'row_id',
 		'fields' => [
-			'id' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20
-			],
-			'itemid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'items',
-				'ref_field' => 'itemid'
-			],
 			'row_id' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_ID,

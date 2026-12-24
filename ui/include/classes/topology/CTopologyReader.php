@@ -97,7 +97,7 @@ class CTopologyReader {
 
 		$observations = $restricted_rows = [];
 		$result_set = DBselect(
-			'SELECT o.device_id,o.remote_attrs,o.last_seen,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE '.dbConditionInt('o.device_id', $ids)
+			'SELECT o.device_id,o.remote_attrs,o.last_seen,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid WHERE '.dbConditionInt('o.device_id', $ids)
 		);
 
 		while ($row = DBfetch($result_set)) {

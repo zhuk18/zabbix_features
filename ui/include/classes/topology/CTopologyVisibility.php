@@ -305,7 +305,7 @@ class CTopologyVisibility {
 		}
 
 		$result_set = DBselect(
-			'SELECT DISTINCT p.device_id,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid JOIN topo_nodes p ON p.id=o.local_port_id'.
+			'SELECT DISTINCT p.device_id,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid JOIN topo_nodes p ON p.id=o.local_port_id'.
 			' WHERE '.self::in('p.device_id', $device_ids)
 		);
 
@@ -433,7 +433,7 @@ class CTopologyVisibility {
 			$ev[(string) $row['id']][(string) $row['host_ref']] = true;
 		}
 
-		$result_set = DBselect('SELECT DISTINCT o.device_id,i.hostid FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE '.self::in('o.device_id', $ids));
+		$result_set = DBselect('SELECT DISTINCT o.device_id,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid WHERE '.self::in('o.device_id', $ids));
 
 		while ($row = DBfetch($result_set)) {
 			$ev[(string) $row['device_id']][(string) $row['hostid']] = true;
