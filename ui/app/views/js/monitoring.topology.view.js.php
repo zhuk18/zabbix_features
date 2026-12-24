@@ -1938,21 +1938,25 @@ const view = new class {
 		}
 		const esc = value => this.escape(value);
 		const lines = [];
-		if (device.no_host || device.can_deny_host) {
-			lines.push(`<div class="topology-nohost-check"><input type="checkbox" id="topology-nohost" class="checkbox-radio"${device.no_host ? ' checked' : ''}${device.nohost_editable ? '' : ' disabled'}>` +
-				`<label for="topology-nohost"><span></span>${esc(<?= json_encode(_('Exclude from network discovery')) ?>)}</label>` +
-				<?= json_encode(makeHelpIcon(_('Network discovery does not create a host for this device. You can still create one manually.'))->toString()) ?> + '</div>');
-		}
+		// the time is the hint of who set it; it stands there itself when the viewer may not see the user
+		let set_by = '';
 		if (device.no_host) {
-			const text = device.no_host.by === ''
-				? <?= json_encode(_('Set at %1$s')) ?>.replace('%1$s', () => device.no_host.at)
-				: <?= json_encode(_('Set by %1$s, %2$s')) ?>.replace('%1$s', () => device.no_host.by).replace('%2$s', () => device.no_host.at);
-			lines.push(`<div class="topology-nohost grey">${esc(text)}</div>`);
+			const at = <?= json_encode(_('Set at %1$s')) ?>.replace('%1$s', () => device.no_host.at);
+			set_by = device.no_host.by === ''
+				? ` <span class="grey">${esc(at)}</span>`
+				: ` <span class="grey" title="${esc(at)}">${esc(<?= json_encode(_('by %1$s')) ?>.replace('%1$s', () => device.no_host.by))}</span>`;
 		}
-		else if (device.crawl_skipped_duplicate) {
+		const has_checkbox = Boolean(device.no_host || device.can_deny_host);
+		if (has_checkbox) {
+			lines.push(`<div class="topology-nohost-check"><input type="checkbox" id="topology-nohost" class="checkbox-radio"${device.no_host ? ' checked' : ''}${device.nohost_editable ? '' : ' disabled'}>` +
+				`<label for="topology-nohost"><span></span>${esc(<?= json_encode(_('Exclude')) ?>)}</label>` +
+				<?= json_encode(makeHelpIcon(_('Network discovery does not create a host for this device. You can still create one manually.'))->toString()) ?> + set_by + '</div>');
+		}
+		if (!device.no_host && device.crawl_skipped_duplicate) {
 			lines.push(`<div class="topology-nohost">${esc(<?= json_encode(_('Network discovery does not create a host for this device while it has a possible duplicate: merge the Devices, mark them as not the same device, or delete one.')) ?>)}</div>`);
 		}
-		return lines.length ? `<label></label><div class="form-field">${lines.join('')}</div>` : '';
+		const label = has_checkbox ? esc(<?= json_encode(_('Discovery')) ?>) : '';
+		return lines.length ? `<label>${label}</label><div class="form-field">${lines.join('')}</div>` : '';
 	}
 
 	wireNoHost(device) {
