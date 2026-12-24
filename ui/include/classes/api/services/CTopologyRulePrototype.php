@@ -113,8 +113,7 @@ class CTopologyRulePrototype extends CApiService {
 
 		$result = DBfetchArray(DBselect(
 			'SELECT tp.topology_prototypeid,tp.itemid,tp.templateid,tp.discover,tp.links,tp.uuid,tp.description FROM '.$from.
-				($where ? ' WHERE '.implode(' AND ', $where) : ''),
-			$options['limit']
+				($where ? ' WHERE '.implode(' AND ', $where) : '')
 		));
 		$result = array_column($result, null, 'topology_prototypeid');
 
@@ -137,6 +136,11 @@ class CTopologyRulePrototype extends CApiService {
 			}
 
 			CArrayHelper::sort($result, $sort);
+		}
+
+		// after the rights: a limit in the query would give a user fewer objects than they may read
+		if ($options['limit'] !== null) {
+			$result = array_slice($result, 0, $options['limit'], true);
 		}
 
 		if ($result) {
