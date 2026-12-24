@@ -121,7 +121,7 @@ class CControllerTopologyObservationList extends CController {
 	}
 
 	/**
-	 * The kept filter, after the change that the URL asks for. Without a kept filter: every result but "applied". An empty list means no restriction.
+	 * The kept filter, after the change that the URL asks for. An empty list means no restriction, so without a kept filter all rows are shown (D211).
 	 */
 	private function readFilter(): array {
 		$ids = ['groupids' => PROFILE_TYPE_ID, 'hostids' => PROFILE_TYPE_ID, 'protocols' => PROFILE_TYPE_STR, 'outcomes' => PROFILE_TYPE_STR];
@@ -130,8 +130,6 @@ class CControllerTopologyObservationList extends CController {
 
 		// an old URL of the page of one host is a filter by this host
 		if ($this->hasInput('filter_set') || $this->hasInput('hostid')) {
-			CProfile::update(self::PROFILE.'filter.set', 1, PROFILE_TYPE_INT);
-
 			foreach ($ids as $name => $type) {
 				$values = array_values((array) $this->getInput('filter_'.$name, []));
 
@@ -153,7 +151,7 @@ class CControllerTopologyObservationList extends CController {
 			CPagerHelper::resetPage();
 		}
 		elseif ($this->hasInput('filter_rst')) {
-			foreach (array_merge(array_keys($ids), $texts, $states, ['set']) as $name) {
+			foreach (array_merge(array_keys($ids), $texts, $states) as $name) {
 				CProfile::deleteIdx(self::PROFILE.'filter.'.$name);
 			}
 
@@ -172,12 +170,6 @@ class CControllerTopologyObservationList extends CController {
 
 		foreach ($states as $name) {
 			$filter[$name] = (int) CProfile::get(self::PROFILE.'filter.'.$name, -1);
-		}
-
-		if (!CProfile::get(self::PROFILE.'filter.set', 0)) {
-			$filter['outcomes'] = array_merge(
-				array_values(array_diff(CTopologyGets::OBSERVATION_OUTCOMES, [CTopologyGets::OBSERVATION_OUTCOMES['applied']])), ['none']
-			);
 		}
 
 		return $filter;
