@@ -388,6 +388,21 @@ def form_cases(table):
     return out
 
 
+# §4.12 (D200): a neighbor with no chassis, name and address that can match is known by the MAC of its port
+cases["row"] += [
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_chassis': 'aa:bb:cc:dd:ee:02', 'rem_chassis_type': 'macAddress'}},
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress', 'rem_chassis': '00:00:00:00:00:00', 'rem_chassis_type': 'local'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_chassis': 'aa:bb:cc:dd:ee:02', 'rem_chassis_type': 'macAddress'}},
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress', 'rem_chassis': 'ff:ff:ff:ff:ff:ff', 'rem_chassis_type': 'macAddress'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_chassis': 'aa:bb:cc:dd:ee:02', 'rem_chassis_type': 'macAddress'}},
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress', 'rem_sysname': '', 'rem_mgmt_ip': '169.254.1.1'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_chassis': 'aa:bb:cc:dd:ee:02', 'rem_chassis_type': 'macAddress', 'rem_mgmt_ip': '169.254.1.1'}},
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress', 'rem_chassis': 'aa:bb:cc:00:00:01', 'rem_chassis_type': 'macAddress'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_chassis': 'aa:bb:cc:00:00:01', 'rem_chassis_type': 'macAddress'}},
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress', 'rem_sysname': 'sw1'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_sysname': 'sw1'}},
+    {"in": {'rem_port': 'AA-BB-CC-DD-EE-02', 'rem_port_type': 'macAddress', 'rem_mgmt_ip': '192.0.2.7'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'macAddress', 'rem_mgmt_ip': '192.0.2.7'}},
+    {"in": {'rem_port': '00:00:00:00:00:00', 'rem_port_type': 'macAddress'}, "out": {'rem_port': '00:00:00:00:00:00', 'rem_port_type': 'macAddress'}},
+    {"in": {'rem_port': '01:00:5e:00:00:01', 'rem_port_type': 'macAddress'}, "out": {'rem_port': '01:00:5e:00:00:01', 'rem_port_type': 'macAddress'}},
+    {"in": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'local'}, "out": {'rem_port': 'aa:bb:cc:dd:ee:02', 'rem_port_type': 'local'}},
+]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", default=forms.SPEC)
