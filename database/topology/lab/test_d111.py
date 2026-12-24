@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 217 (D111): the order of the locks of `topologyobservationrow.update`; who requests a run after a crash, and who sees its reporter.
+"""Task 217 (D111): the order of the locks of `topologydiscoveredlink.update`; who requests a run after a crash, and who sees its reporter.
 
     python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender and, for part 2, R1 loaded; makes its own host, users and tokens and removes them, puts the run row back.
 The page checks log in over HTTP: ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin; skipped without them) and temporary users with random passwords that are kept in memory only.
@@ -273,7 +273,7 @@ class HeaderLock(unittest.TestCase):
         execute(self.conn, 'UPDATE topo_run SET %s WHERE id = 1' % ', '.join('%s = %%s' % k for k in RUN_FIELDS), tuple(self.saved[k] for k in RUN_FIELDS))
 
     def disable(self, value):
-        return api.call('topologyobservationrow.update', [{'topo_lld_rowid': str(self.rowid), 'disabled': value}])
+        return api.call('topologydiscoveredlink.update', [{'topo_lld_rowid': str(self.rowid), 'disabled': value}])
 
     def state(self):
         self.conn.commit()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 214 parts 4, 5, 7: who sees the observations (topologyobservationrow, the page Topology observations of a host, the count in the host navigation) and the audit of disable / enable.
+"""Task 214 parts 4, 5, 7: who sees the observations (topologydiscoveredlink, the page Topology observations of a host, the count in the host navigation) and the audit of disable / enable.
 Against the live lab (R1 is up with a run done: the rows and the results of SW18 and SW12 are there). Needs ZBX_TOKEN (Super admin) and the MySQL login of the lab (`mysql -uzabbix zabbix`,
 read of topo_observations, one update of a result that is put back).
 
@@ -8,7 +8,7 @@ Makes three users with random passwords (kept in memory only, never printed or w
   obsacc-admin  Admin,  read on OBSACC-G first, then read-write
   obsacc-user   User,   read on OBSACC-G
 Checks:
-  4  topologyobservationrow.get: the rows of SW18 for the readers of SW18 (any type), none of SW12; Device and link ids of a result only where the topology shows the object (empty otherwise);
+  4  topologydiscoveredlink.get: the rows of SW18 for the readers of SW18 (any type), none of SW12; Device and link ids of a result only where the topology shows the object (empty otherwise);
      update (disable / enable): Admin with write access only (read only Admin and User are refused, SW12 is refused)
   5  the two changes are two audit records of the resource Topology observation with the old and the new `disabled`; the Audit log page with the filter shows them
   7  zabbix.php?action=topologyobservation.list for SW18 and SW12 as each user: the HTTP status and the number of rows in the page; the number in the host navigation (hosts page of the host)
@@ -108,12 +108,12 @@ try:
         users[name]['auth'] = answer['result']
 
     def rows_of(who, hostid, **extra):
-        answer = call(users[who]['auth'], 'topologyobservationrow.get', dict({'hostids': [hostid], 'selectResult': 'extend'}, **extra))
+        answer = call(users[who]['auth'], 'topologydiscoveredlink.get', dict({'hostids': [hostid], 'selectResult': 'extend'}, **extra))
         return answer.get('result'), answer.get('error')
 
-    print('=== part 4: topologyobservationrow.get ===')
-    s18 = api('topologyobservationrow.get', {'hostids': [sw18['hostid']], 'selectResult': 'extend'})
-    s12 = api('topologyobservationrow.get', {'hostids': [sw12['hostid']], 'selectResult': 'extend'})
+    print('=== part 4: topologydiscoveredlink.get ===')
+    s18 = api('topologydiscoveredlink.get', {'hostids': [sw18['hostid']], 'selectResult': 'extend'})
+    s12 = api('topologydiscoveredlink.get', {'hostids': [sw12['hostid']], 'selectResult': 'extend'})
     check(len(s18) > 0 and len(s12) > 0, 'Super admin reads the rows of SW18 (%d) and SW12 (%d)' % (len(s18), len(s12)))
     with_dev = [r for r in s18 if r['result'] and r['result'].get('device_id') not in ('', '0', None)]
     check(len(with_dev) > 0, 'Super admin gets the Device id in the results of SW18 (%d results with a Device)' % len(with_dev))
@@ -124,7 +124,7 @@ try:
         got = got or []
         got12, err12 = rows_of(who, sw12['hostid'])
         check(err12 is None and got12 == [], '%s: no row of SW12 (the host is not readable)' % who)
-        cnt = call(users[who]['auth'], 'topologyobservationrow.get', {'hostids': [sw18['hostid']], 'countOutput': True}).get('result')
+        cnt = call(users[who]['auth'], 'topologydiscoveredlink.get', {'hostids': [sw18['hostid']], 'countOutput': True}).get('result')
         check(cnt == str(len(s18)), '%s: countOutput of SW18 = %s' % (who, cnt))
         # the Device ids that the user gets are the Devices that the user sees (topologydevice.get of the same user)
         devs = call(users[who]['auth'], 'topologydevice.get', {'output': ['deviceid']})
@@ -147,7 +147,7 @@ try:
     old_edge = sql('SELECT COALESCE(edge_id, 0) FROM topo_observations WHERE row_id=%s' % victim['topo_lld_rowid'])
     saved_result = (victim['topo_lld_rowid'], old_edge)
     sql('UPDATE topo_observations SET edge_id=%s WHERE row_id=%s' % (foreign[0], victim['topo_lld_rowid']))
-    sup = api('topologyobservationrow.get', {'topo_lld_rowids': [victim['topo_lld_rowid']], 'selectResult': 'extend'})[0]['result']
+    sup = api('topologydiscoveredlink.get', {'topo_lld_rowids': [victim['topo_lld_rowid']], 'selectResult': 'extend'})[0]['result']
     got, err = rows_of('obsacc-admin', sw18['hostid'], topo_lld_rowids=[victim['topo_lld_rowid']])
     check(sup.get('edge_id') == foreign[0], 'Super admin gets the link id %s of the changed result' % foreign[0])
     check(err is None and got[0]['result'].get('edge_id') == '', 'obsacc-admin does not see link %s: the id is empty (%r)' % (foreign[0], got[0]['result'].get('edge_id') if got else err))
@@ -157,23 +157,23 @@ try:
     print('=== part 4: update (disable, enable) ===')
     target = next(r for r in s18 if r['status'] == '0')
     rid = target['topo_lld_rowid']
-    answer = call(users['obsacc-admin']['auth'], 'topologyobservationrow.update', [{'topo_lld_rowid': rid, 'disabled': 1}])
+    answer = call(users['obsacc-admin']['auth'], 'topologydiscoveredlink.update', [{'topo_lld_rowid': rid, 'disabled': 1}])
     check('error' in answer, 'Admin with read access only is refused (%s)' % (answer.get('error') or {}).get('data'))
-    answer = call(users['obsacc-user']['auth'], 'topologyobservationrow.update', [{'topo_lld_rowid': rid, 'disabled': 1}])
+    answer = call(users['obsacc-user']['auth'], 'topologydiscoveredlink.update', [{'topo_lld_rowid': rid, 'disabled': 1}])
     check('error' in answer, 'a User is refused (%s)' % (answer.get('error') or {}).get('data'))
     api('usergroup.update', {'usrgrpid': ug, 'hostgroup_rights': [{'id': group, 'permission': 3}]})
     # the rights are read at the next request of the user
     row12 = s12[0]['topo_lld_rowid']
-    answer = call(users['obsacc-admin']['auth'], 'topologyobservationrow.update', [{'topo_lld_rowid': row12, 'disabled': 1}])
+    answer = call(users['obsacc-admin']['auth'], 'topologydiscoveredlink.update', [{'topo_lld_rowid': row12, 'disabled': 1}])
     check('error' in answer, 'Admin with write access to SW18 is refused for a row of SW12 (%s)' % (answer.get('error') or {}).get('data'))
     check(sql('SELECT disabled FROM topo_lld_row WHERE topo_lld_rowid=%s' % row12) == '0', 'the row of SW12 is not changed')
     audit_before = int(sql('SELECT COUNT(*) FROM auditlog WHERE resourcetype=64'))
     t_changes = int(sql('SELECT UNIX_TIMESTAMP()'))
-    answer = call(users['obsacc-admin']['auth'], 'topologyobservationrow.update', [{'topo_lld_rowid': rid, 'disabled': 1}])
+    answer = call(users['obsacc-admin']['auth'], 'topologydiscoveredlink.update', [{'topo_lld_rowid': rid, 'disabled': 1}])
     check('result' in answer and sql('SELECT disabled FROM topo_lld_row WHERE topo_lld_rowid=%s' % rid) == '1', 'Admin with write access disables a row of SW18 (%s)' % (answer.get('error') or 'ok'))
-    answer = call(users['obsacc-admin']['auth'], 'topologyobservationrow.update', [{'topo_lld_rowid': rid, 'disabled': 0}])
+    answer = call(users['obsacc-admin']['auth'], 'topologydiscoveredlink.update', [{'topo_lld_rowid': rid, 'disabled': 0}])
     check('result' in answer and sql('SELECT disabled FROM topo_lld_row WHERE topo_lld_rowid=%s' % rid) == '0', 'and enables it again (%s)' % (answer.get('error') or 'ok'))
-    answer = call(users['obsacc-admin']['auth'], 'topologyobservationrow.update', [{'topo_lld_rowid': rid, 'disabled': 0}])
+    answer = call(users['obsacc-admin']['auth'], 'topologydiscoveredlink.update', [{'topo_lld_rowid': rid, 'disabled': 0}])
     check(int(sql('SELECT COUNT(*) FROM auditlog WHERE resourcetype=64')) == audit_before + 2, 'an update that changes nothing writes no audit record')
 
     print('=== part 5: the audit ===')
@@ -182,7 +182,7 @@ try:
     details = [json.loads(r['details']) for r in records]
     expected_name = target['name']
     ok_details = len(records) == 2 and all(r['action'] == '1' and r['resourcename'] == expected_name and r['resourceid'] == rid for r in records) \
-        and details[0].get('topologyobservationrow.disabled') == ['update', '1', '0'] and details[1].get('topologyobservationrow.disabled') == ['update', '0', '1']
+        and details[0].get('topologydiscoveredlink.disabled') == ['update', '1', '0'] and details[1].get('topologydiscoveredlink.disabled') == ['update', '0', '1']
     check(ok_details, 'action update, the name of the row (%s), the id, and the new and the old value of disabled (the form of the audit log: [update, new, old]): %s' % (expected_name, details))
     check(all(r['username'] == 'obsacc-admin' for r in records), 'the user of the records is the user that changed the rows')
 

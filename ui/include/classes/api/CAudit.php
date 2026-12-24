@@ -248,7 +248,7 @@ class CAudit {
 		self::RESOURCE_TOPOLOGY_LINK => 'topologylink',
 		self::RESOURCE_TOPOLOGY_RUN => 'topologyrun',
 		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topologyprototype',
-		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topologyobservationrow',
+		self::RESOURCE_TOPOLOGY_OBSERVATION => 'topologydiscoveredlink',
 		self::RESOURCE_LLD_RULE => 'discoveryrule',
 		self::RESOURCE_LLD_RULE_PROTOTYPE => 'discoveryruleprototype',
 		self::RESOURCE_HOST => 'host',

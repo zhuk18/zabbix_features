@@ -38,7 +38,7 @@ class CControllerTopologyObservationUpdate extends CController {
 	protected function doAction(): void {
 		// two actions, one controller: topologyobservation.disable and topologyobservation.enable
 		$disabled = $this->getAction() === 'topologyobservation.disable' ? 1 : 0;
-		$result = API::TopologyObservationRow()->update(array_map(
+		$result = API::TopologyDiscoveredLink()->update(array_map(
 			static fn(string $id): array => ['topo_lld_rowid' => $id, 'disabled' => $disabled], array_values($this->getInput('rowids'))
 		));
 

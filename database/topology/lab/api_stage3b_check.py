@@ -577,12 +577,12 @@ def section_others():
     now = int(time.time())
     s_a, s_b = device_of_host(hosts[A[0]]), device_of_host(hosts[B[0]])
     # the discovered links: the rows of a reporter that the user can read (the hidden Device and link of a result: prototype_obs/test_observation_access.py part 4)
-    rows_a = api.call('topologyobservationrow.get', {'output': ['hostid']}, token=ta)
-    rows_b = api.call('topologyobservationrow.get', {'output': ['hostid']}, token=tb)
-    rows_s = api.call('topologyobservationrow.get', {'output': ['hostid']})
+    rows_a = api.call('topologydiscoveredlink.get', {'output': ['hostid']}, token=ta)
+    rows_b = api.call('topologydiscoveredlink.get', {'output': ['hostid']}, token=tb)
+    rows_s = api.call('topologydiscoveredlink.get', {'output': ['hostid']})
     a_hosts, b_hosts = {hosts[n] for n in A}, {hosts[n] for n in B}
     check(rows_a and {o['hostid'] for o in rows_a} <= a_hosts and rows_b and {o['hostid'] for o in rows_b} <= b_hosts, 'A gets the discovered links of its reporters only, B of its own (%d and %d of %d)' % (len(rows_a), len(rows_b), len(rows_s)))
-    check(api.call('topologyobservationrow.get', {'countOutput': True}, token=ta) == str(len(rows_a)), 'countOutput counts only the visible rows')
+    check(api.call('topologydiscoveredlink.get', {'countOutput': True}, token=ta) == str(len(rows_a)), 'countOutput counts only the visible rows')
     # decisions: records that find Devices of one tenant, and one that finds none
     def chassis_key(dev):
         rows = sql("select key_ from topo_identity_keys where device_id = %s and key_ like 'chassis:mac:%%' limit 1" % dev)

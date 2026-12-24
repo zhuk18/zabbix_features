@@ -538,7 +538,7 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 		// discovered links (task 249): the neighbor rows of the topology rules of the host. The count comes from the API, with its rights of the host (task 214 part 7);
 		// a user for whom the API gives nothing (no right to read the host) gets no tab
 		if (!$is_template) {
-			$observations_num = API::TopologyObservationRow()->get(['hostids' => [$db_host['hostid']],
+			$observations_num = API::TopologyDiscoveredLink()->get(['hostids' => [$db_host['hostid']],
 				'sections' => [ZBX_TOPOLOGY_SECTION_NEIGHBOR], 'countOutput' => true
 			]);
 

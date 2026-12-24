@@ -83,7 +83,7 @@ $table = (new CTableInfo())
 	->setPageNavigation($data['paging']);
 
 foreach ($data['rows'] as $row) {
-	$lost = $row['status'] == CTopologyObservationRow::STATUS_LOST;
+	$lost = $row['status'] == CTopologyDiscoveredLink::STATUS_LOST;
 	$values = $row['values'];
 	$observation = $row['observation'];
 

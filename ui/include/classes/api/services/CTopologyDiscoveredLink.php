@@ -22,7 +22,7 @@
  * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"); `topologyobservation.get`, the list of the evidence of the run,
  * stays Admin and Super admin. The result shows the outcome, the precision and the reason; the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
  */
-class CTopologyObservationRow extends CApiService {
+class CTopologyDiscoveredLink extends CApiService {
 
 	public const ACCESS_RULES = [
 		'get' => ['min_user_type' => USER_TYPE_ZABBIX_USER],

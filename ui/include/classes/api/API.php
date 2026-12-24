@@ -524,10 +524,10 @@ class API {
 	}
 
 	/**
-	 * @return CTopologyObservationRow
+	 * @return CTopologyDiscoveredLink
 	 */
-	public static function TopologyObservationRow() {
-		return self::getApi('topologyobservationrow');
+	public static function TopologyDiscoveredLink() {
+		return self::getApi('topologydiscoveredlink');
 	}
 
 	/**
