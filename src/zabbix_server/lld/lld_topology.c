@@ -657,6 +657,10 @@ static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, con
 static const char	*topo_outcomes[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
 		"local_port_unresolved", "old_snapshot", "port_limit", "shadowed"};
 
+/* the same outcomes as the third parameter of zabbix[topology,discovered_links] names them (D220) */
+static const char	*topo_outcome_params[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
+		"local_port_unresolved", "old_data", "port_limit", "shadowed"};
+
 /******************************************************************************
  *                                                                            *
  * Purpose: the sum of the numbers of an object of the run summary            *
@@ -802,9 +806,9 @@ out:
  * Parameters: mode    - [IN] request_wait (default, empty), status, lastrun, *
  *                            executor_lastaccess, devices_created,           *
  *                            links_superseded, links_created,                *
- *                            reporters_skipped, observations, stopped        *
+ *                            reporters_skipped, discovered_links, stopped    *
  *             outcome - [IN] an outcome of model 7.2, only with the mode     *
- *                            observations (D88); empty: all observations     *
+ *                            discovered_links (D88); empty: all of them      *
  *             value   - [OUT] the value                                      *
  *             error - [OUT] the message when the item is not supported       *
  *                                                                            *
@@ -827,31 +831,31 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
 			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded") &&
 			0 != strcmp(mode, "links_created") && 0 != strcmp(mode, "reporters_skipped") &&
-			0 != strcmp(mode, "observations") && 0 != strcmp(mode, "stopped"))
+			0 != strcmp(mode, "discovered_links") && 0 != strcmp(mode, "stopped"))
 	{
 		*error = zbx_strdup(NULL, "Invalid second parameter.");
 		return FAIL;
 	}
 
-	/* D88: the third parameter is an outcome of model 7.2 and is accepted only with the mode observations; empty is all observations */
+	/* D88: the third parameter is an outcome of model 7.2 and is accepted only with the mode discovered_links; empty is all of them */
 	if ('\0' != *outcome)
 	{
-		if (0 != strcmp(mode, "observations"))
+		if (0 != strcmp(mode, "discovered_links"))
 		{
-			*error = zbx_strdup(NULL, "Invalid third parameter: the outcome is accepted only with the mode \"observations\".");
+			*error = zbx_strdup(NULL, "Invalid third parameter: the outcome is accepted only with the mode \"discovered_links\".");
 			return FAIL;
 		}
 
 		for (outcome_index = 0; outcome_index < ZBX_DC_TOPO_OUTCOMES_NUM; outcome_index++)
 		{
-			if (0 == strcmp(outcome, topo_outcomes[outcome_index]))
+			if (0 == strcmp(outcome, topo_outcome_params[outcome_index]))
 				break;
 		}
 
 		if (ZBX_DC_TOPO_OUTCOMES_NUM == outcome_index)
 		{
 			*error = zbx_dsprintf(NULL, "Invalid third parameter: unknown outcome \"%s\" (one of: applied, device_only, conflict,"
-					" ambiguous, local_port_unresolved, old_snapshot, port_limit, shadowed).", outcome);
+					" ambiguous, local_port_unresolved, old_data, port_limit, shadowed).", outcome);
 			return FAIL;
 		}
 	}
@@ -893,7 +897,7 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 		*value = run.links_created;
 	else if (0 == strcmp(mode, "reporters_skipped"))
 		*value = run.reporters_skipped;
-	else if (0 == strcmp(mode, "observations"))
+	else if (0 == strcmp(mode, "discovered_links"))
 	{
 		if (ZBX_DC_TOPO_OUTCOMES_NUM != outcome_index)
 		{
