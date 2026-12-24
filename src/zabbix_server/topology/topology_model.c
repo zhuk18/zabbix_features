@@ -220,7 +220,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 	model->initialized = 1;
 
 	/* task 213 (variant H): the input is the header of every rule joined to its current rows that are not disabled, in ONE statement (one consistent read: a rule is never seen with a header and */
-	/* without the rows of its value). The row types that the rule is known to give (model 6.2: from its stored rows, current or lost, and from the sources of the step) are read with the header, bit (1 << type) each. The rows of a rule are     */
+	/* without the rows of its value). The row types that the rule is known to give (model 6.2: from its stored rows, current or lost, and from the sources of the step) are read with the header, bit (1 << type) each. With "Links to neighbors" off a current neighbor row was taken by an override (D216), so the rule gives neighbors then too. The rows of a rule are     */
 	/* sorted here (section, source, if_index, then the row text, byte order), whatever the collation of the database is.                                                                  */
 	if (1 != topology_model_tick(tick, tick_data))
 		goto out;
@@ -230,8 +230,9 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('ports')))"
 			" then 2 else 0 end)"
 			"+(case when exists (select null from topology_prototype tp where tp.itemid=s.itemid and tp.discover=0"
-			" and tp.links<>0) and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2)"
-			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('lldp','cdp','mndp')))"
+			" and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2 and x.status=0)"
+			" or (tp.links<>0 and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2)"
+			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('lldp','cdp','mndp'))))))"
 			" then 4 else 0 end)"
 			"+(case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=3)"
 			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('fdb'))"
