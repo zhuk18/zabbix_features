@@ -17,6 +17,8 @@ class FakeApi:
         if method == 'topologysnapshot.get':
             assert params.get('selectRows') == 'extend'
             return [dict(s) for s in self.snaps]
+        if method == 'topologyobservationrow.get':
+            return [{'itemid': s['itemid'], 'section': s['topology_type']} for s in self.snaps if s['itemid'] in params['itemids'] for _ in s['rows']]
         if method == 'discoveryrule.get':
             return [r for r in self.rules if r['itemid'] in params['itemids']]
         if method == 'host.get':

@@ -100,7 +100,9 @@ def is_ws(b): return (b['chassis'] or '').startswith('ZBX-')
 ws = [(a, b) for _, _, _, a, b in links if is_ws(b)]
 mik = [('SW18-09-ACC-2530-48G', '6')]
 NA_OLD, NA_NEW = '12:bf:b8:b9:6a:f5', '3a:5c:91:e2:07:4b'
-ndev = len(alldev)
+# neighbors of SW12 and SW14 that have only a port MAC (chassis ID of 6 zero bytes): a Device and a link each (D200); resolve.py does not count them
+PORT_MAC_ONLY = 10
+ndev = len(alldev) + PORT_MAC_ONLY
 
 S = []; s_ = S.append
 s_('id: R1')
@@ -112,9 +114,8 @@ s_('steps:')
 s_('  - id: 0')
 s_('    note: baseline, real capture as received + synthetic gateways')
 s_('    assert:')
-s_(f'      - status: {{field: devices_created, equals: {ndev}}}   # 14 reporters + {ndev-14}; no twin Devices (model 2.29 §6.7.1 same-port join)')
-s_(f'      - status: {{field: links_created, equals: {len(links)}}}')
-s_('      - pending: "10 rows of SW12 and SW14 (chassis subtype local, 6 zero bytes) are dropped by the server: no identity macro, contract model §5.2. No observation, no link on those ports."')
+s_(f'      - status: {{field: devices_created, equals: {ndev}}}   # 14 reporters + {ndev-14} ({PORT_MAC_ONLY} of them known by the MAC of their port only, D200): the MikroTik of SW18 is three Devices until the operator merges the group (model 2.50 §6.7.1, §15; lab 2.20)')
+s_(f'      - status: {{field: links_created, equals: {len(links) + PORT_MAC_ONLY}}}')
 s_('      - pending: "SW18 CDP port 6: two rows with one claim key; model 2.29 §7.1: the first row makes the observation, rows_duplicate_claim = 1 for the rule"')
 for x, y, src, a, b in links:
     s_(f'      - {{link: [{x}, {y}], state: active, type: physical_link}}   # {src}')
