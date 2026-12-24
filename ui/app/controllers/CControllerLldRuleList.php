@@ -120,6 +120,7 @@ class CControllerLldRuleList extends CController {
 			'profileIdx' => $this->getProfilePrefix().'filter',
 			'active_tab' => CProfile::get($this->getProfilePrefix().'filter.active', 1),
 			'discoveries' => $discoveries,
+			'topology_prototype_counts' => CTopologyPrototypeHelper::getCounts(array_column($discoveries, 'itemid')),
 			'topology_warnings' => CTopologyPrototype::getRuleWarnings($topology_itemids),
 			'paging' => $paging,
 			'parent_templates' => getItemParentTemplates($discoveries, ZBX_FLAG_DISCOVERY_RULE),

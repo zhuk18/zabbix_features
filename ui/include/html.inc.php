@@ -676,6 +676,26 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 
 		$content_menu->addItem($host_prototypes);
 
+		// topology prototypes
+		$topology_prototypes = new CSpan([
+			new CLink(_('Topology prototypes'),
+				(new CUrl('zabbix.php'))
+					->setArgument('action', 'topologyprototype.list')
+					->setArgument('parent_discoveryid', $db_discovery_rule['itemid'])
+					->setArgument('context', $context)
+			),
+			CViewHelper::showNum(API::TopologyPrototype()->get([
+				'countOutput' => true,
+				'discoveryids' => [$db_discovery_rule['itemid']]
+			]))
+		]);
+
+		if ($current_element === 'topology_prototypes') {
+			$topology_prototypes->addClass(ZBX_STYLE_SELECTED);
+		}
+
+		$content_menu->addItem($topology_prototypes);
+
 		// Discovery prototypes
 		$item_prototypes = new CSpan([
 			new CLink(_('Discovery prototypes'),

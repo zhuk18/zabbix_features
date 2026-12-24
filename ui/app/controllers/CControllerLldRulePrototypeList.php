@@ -107,6 +107,7 @@ class CControllerLldRulePrototypeList extends CController {
 			'active_tab' => CProfile::get($this->getProfilePrefix().'filter.active', 1),
 			'checkbox_hash' => $this->parent_discovery['itemid'],
 			'discoveries' => $discoveries,
+			'topology_prototype_counts' => CTopologyPrototypeHelper::getCounts(array_column($discoveries, 'itemid')),
 			'paging' => $paging,
 			'parent_templates' => getItemParentTemplates($discoveries, ZBX_FLAG_DISCOVERY_RULE_PROTOTYPE),
 			'allowed_ui_conf_templates' => CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_TEMPLATES)
