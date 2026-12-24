@@ -197,7 +197,6 @@ char		*zbx_topology_addr_name_key(const char *name);
 /* scopePorts($attrs): the scope_ports of a Device (also converts the old scope_port) */
 void		zbx_topology_addr_scope_ports(const zbx_jv_t *attrs, zbx_vector_uint64_t *out);
 /* macOctets: number of octets (0 = null) */
-int		zbx_topology_addr_mac_octets(const char *value);
 /* claimsMatch($a, $b): a, b are objects {addrs: [..], name: ".."} */
 int		zbx_topology_addr_claims_match(const zbx_jv_t *a, const zbx_jv_t *b);
 

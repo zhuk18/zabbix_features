@@ -1345,7 +1345,7 @@ char	*zbx_topology_keys_chassis_key(const char *value, const char *type, const c
 
 	if (0 == strcmp(type, "macAddress"))
 	{
-		int	octets = zbx_topology_addr_mac_octets(value);
+		int	octets = zbx_topology_normalize_mac_octets(value, 0, NULL);
 
 		if (0 != octets && 6 != octets)
 		{

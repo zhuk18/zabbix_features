@@ -223,68 +223,6 @@ void	zbx_topology_addr_scope_ports(const zbx_jv_t *attrs, zbx_vector_uint64_t *o
 	zbx_vector_uint64_destroy(&list);
 }
 
-int	zbx_topology_addr_mac_octets(const char *value)
-{
-	size_t	len;
-	int	groups, sep;
-
-	if (NULL == value)
-		return 0;
-
-	len = strlen(value);
-	/* the PHP patterns have no /D: `$` also matches before one final newline */
-	if (0 < len && '\n' == value[len - 1])
-		len--;
-	if (0 == len)
-		return 0;
-
-	/* form 1: groups of 1-2 hex digits with ':' only (at least two groups) */
-	/* form 2: pairs with '-' only */
-	/* form 3: Cisco dotted, groups of 4 */
-	sep = 0;
-	for (size_t i = 0; i < len; i++)
-	{
-		if (':' == value[i] || '-' == value[i] || '.' == value[i])
-		{
-			sep = value[i];
-			break;
-		}
-	}
-	if (0 == sep)
-		return 0;
-
-	groups = 0;
-	for (size_t i = 0; i <= len;)
-	{
-		size_t	start = i, digits;
-
-		while (i < len && topology_hex_digit((unsigned char)value[i]))
-			i++;
-		digits = i - start;
-
-		if (':' == sep && (1 > digits || 2 < digits))
-			return 0;
-		if ('-' == sep && 2 != digits)
-			return 0;
-		if ('.' == sep && 4 != digits)
-			return 0;
-
-		groups++;
-		if (i == len)
-			break;
-		if (value[i] != sep)
-			return 0;
-		i++;
-		if (i == len)
-			return 0;	/* a separator at the end: an empty group */
-	}
-
-	if (2 > groups)
-		return 0;
-
-	return '.' == sep ? groups * 2 : groups;
-}
-
 int	zbx_topology_addr_claims_match(const zbx_jv_t *a, const zbx_jv_t *b)
 {
 	const zbx_jv_t	*pair[2][2] = {{a, b}, {b, a}};

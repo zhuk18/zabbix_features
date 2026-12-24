@@ -16,6 +16,7 @@ char	*zbx_topology_normalize_clean(const char *value);
 char	*zbx_topology_normalize_clean_len(const char *value, size_t value_len);
 char	*zbx_topology_normalize_name_key(const char *value);
 char	*zbx_topology_normalize_name_key_len(const char *value, size_t value_len);
+int	zbx_topology_normalize_mac_octets(const char *value, int allow_bare, unsigned char *octets);
 char	*zbx_topology_normalize_mac(const char *value, int allow_bare);
 char	*zbx_topology_normalize_ip(const char *value);
 int	zbx_topology_normalize_numeric_id(const char *value, int *number);

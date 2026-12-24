@@ -174,90 +174,80 @@ char	*zbx_topology_normalize_name_key(const char *value)
 	return NULL == value ? NULL : zbx_topology_normalize_name_key_len(value, strlen(value));
 }
 
-static int	topology_mac_octets(const char *value, unsigned char octets[16], int *octets_num, int allow_bare)
+/*
+ * The text forms of a MAC (normalization 4.1): groups of 1-2 hex digits with ':', pairs with '-', groups of 4 with '.',
+ * and, where the caller allows it, 12 hex digits without separators. Returns the number of octets, 0 when the text is
+ * no MAC; the first 6 octets are written when `octets` is set.
+ */
+int	zbx_topology_normalize_mac_octets(const char *value, int allow_bare, unsigned char *octets)
 {
 	const char	*p = value;
-	char		separator = '\0';
+	char		separator;
 	int		count = 0;
 
-	if (NULL == value || '\0' == *value)
-		return FAIL;
-
-	/* Cisco xxxx.xxxx.xxxx form; count any whole number of groups for validity checks. */
-	if (NULL != strchr(value, '.'))
-	{
-		size_t	len = strlen(value);
-		if (len < 9 || 0 != (len + 1) % 5 || 16 < (len + 1) / 5 * 2)
-			return FAIL;
-		for (size_t i = 0; i < len; i++)
-		{
-			if (0 == (i + 1) % 5)
-			{
-				if ('.' != value[i])
-					return FAIL;
-			}
-			else if (0 == topology_is_hex(value[i]))
-				return FAIL;
-		}
-		count = (int)((len + 1) / 5 * 2);
-		for (int i = 0; i < count; i++)
-		{
-			int	pos = (i / 2) * 5 + (i % 2) * 2;
-			octets[i] = (unsigned char)(topology_hex_value(value[pos]) * 16 + topology_hex_value(value[pos + 1]));
-		}
-		*octets_num = count;
-		return 2 <= count ? SUCCEED : FAIL;
-	}
+	if (NULL == value)
+		return 0;
 
 	if (0 != allow_bare && 12 == strlen(value) && 12 == strspn(value, "0123456789abcdefABCDEF"))
 	{
-		for (int i = 0; i < 6; i++)
+		for (int i = 0; NULL != octets && i < 6; i++)
 			octets[i] = (unsigned char)(topology_hex_value(value[i * 2]) * 16 + topology_hex_value(value[i * 2 + 1]));
-		*octets_num = 6;
-		return SUCCEED;
+		return 6;
 	}
 
-	while ('\0' != *p)
+	separator = value[strspn(value, "0123456789abcdefABCDEF")];
+
+	if (':' != separator && '-' != separator && '.' != separator)
+		return 0;
+
+	while (1)
 	{
 		int	digits = 0, number = 0;
 
-		while (topology_is_hex(*p) && digits < 3)
+		for (; 0 != topology_is_hex(*p) && 4 >= digits; digits++)
 		{
 			number = number * 16 + topology_hex_value(*p++);
-			digits++;
+
+			/* two digits of a dotted group are one octet */
+			if ('.' == separator && 1 == digits % 2)
+			{
+				if (NULL != octets && 6 > count)
+					octets[count] = (unsigned char)number;
+				count++;
+				number = 0;
+			}
 		}
-		if (0 == digits || 2 < digits || 255 < number || count >= 16)
-			return FAIL;
-		octets[count++] = (unsigned char)number;
+
+		if ('.' == separator)
+		{
+			if (4 != digits)
+				return 0;
+		}
+		else
+		{
+			if (1 > digits || 2 < digits || ('-' == separator && 2 != digits))
+				return 0;
+			if (NULL != octets && 6 > count)
+				octets[count] = (unsigned char)number;
+			count++;
+		}
+
 		if ('\0' == *p)
 			break;
-		if (':' != *p && '-' != *p)
-			return FAIL;
-		if ('\0' == separator)
-			separator = *p;
-		else if (separator != *p)
-			return FAIL;
-		if ('-' == separator && 2 != digits)
-			return FAIL;
-		p++;
-		if ('\0' == *p)
-			return FAIL;
-		if ('-' == *p && 2 != digits)
-			return FAIL;
+		if (separator != *p++)
+			return 0;
 	}
-	if (count < 2)
-		return FAIL;
-	*octets_num = count;
-	return SUCCEED;
+
+	/* one group is no MAC */
+	return ('.' == separator ? 4 : 2) <= count ? count : 0;
 }
 
 char	*zbx_topology_normalize_mac(const char *value, int allow_bare)
 {
-	unsigned char	octets[16];
-	int		octets_num;
+	unsigned char	octets[6];
 	char		*result;
 
-	if (SUCCEED != topology_mac_octets(value, octets, &octets_num, allow_bare) || 6 != octets_num)
+	if (6 != zbx_topology_normalize_mac_octets(value, allow_bare, octets))
 		return NULL;
 
 	result = zbx_dsprintf(NULL, "%02x:%02x:%02x:%02x:%02x:%02x", octets[0], octets[1], octets[2], octets[3],
@@ -693,13 +683,12 @@ static void	topology_trim_end(char *value, const char *chars)
 static int	topology_row_normalize_mac_field(topology_json_pair_t *pairs, int pairs_num, const char *field,
 		int strict, int invalid_chassis, int bare, int *chassis_invalid, char **problem)
 {
-	int	index = topology_json_pair_find(pairs, pairs_num, field), octets_num = 0;
-	unsigned char	octets[16];
+	int	index = topology_json_pair_find(pairs, pairs_num, field), octets_num;
 	char	*normal;
 
 	if (-1 == index || 0 == pairs[index].active || ZBX_JSON_TYPE_STRING != pairs[index].type || '\0' == *pairs[index].value)
 		return SUCCEED;
-	if (SUCCEED != topology_mac_octets(pairs[index].value, octets, &octets_num, bare))
+	if (0 == (octets_num = zbx_topology_normalize_mac_octets(pairs[index].value, bare, NULL)))
 		return SUCCEED;
 	if (6 != octets_num)
 	{
