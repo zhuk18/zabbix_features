@@ -72,24 +72,22 @@ if ($summary !== null) {
 		))->setId('topology-lastrun-duplicates')
 	]]);
 
-	$outcome_labels = [
-		'applied' => _('applied'), 'device_only' => _('device only'), 'shadowed' => _('shadowed'),
-		'conflict' => _('conflict'), 'ambiguous' => _('ambiguous'), 'old_snapshot' => _('Old data'), 'port_limit' => _('Too many neighbors'), 'local_port_unresolved' => _('Local port unresolved'), 'duplicate_claim' => _('Duplicate claim')
-	];
-	$outcomes = [];
-	foreach (CTopologyRunSummary::OUTCOMES as $outcome) {
-		$link = (new CLink((string) ($summary['observations'][$outcome] ?? 0),
-			$list_url(['filter_outcomes' => [CTopologyGets::OBSERVATION_OUTCOMES[$outcome]]])
-		))->setId('topology-lastrun-outcome-'.$outcome);
-		// UI spec 0.8 §12.10 item 16 (s8-06): a count for each result, a chip; a click filters the list
-		$outcomes[] = (new CSpan([$outcome_labels[$outcome].': ', $link]))->addClass('topology-result-chip')->addClass($summary['observations'][$outcome] ?? 0 ? null : ZBX_STYLE_GREY);
+	// the outcomes of a run in the two groups that the filter "Show" of the list has (D218)
+	$counts = [];
+
+	foreach (['used' => [CTopologyRunSummary::OUTCOMES_USED, CTopologyRunSummary::SHOW_USED],
+			'not-used' => [CTopologyRunSummary::OUTCOMES_NOT_USED, CTopologyRunSummary::SHOW_NOT_USED]] as $id => [$outcomes, $show]) {
+		$count = array_sum(array_intersect_key($summary['observations'] ?? [], array_flip($outcomes)));
+		$counts[$id] = (new CLink((string) $count, $list_url(['filter_show' => $show])))->setId('topology-lastrun-'.$id);
 	}
-	$outcomes[] = new CLink(_('All discovered links'), $list_url());
-	$summary_table->addRow([_('Discovered links by result'), $outcomes]);
+
+	$summary_table->addRow([_('Discovered links'), [
+		$counts['used'], ' '._('used').', ', $counts['not-used'], ' '._('not used'), NBSP(), NBSP(),
+		new CLink(_('All discovered links'), $list_url())
+	]]);
 }
 
 $body = [
-	new CTag('style', true, '.topology-result-chip{display:inline-block;border:1px solid #d9d9d9;border-radius:12px;padding:1px 10px;margin:0 6px 4px 0;background:#fbfbfb;white-space:nowrap}'),
 	(new CDiv([new CTag('h4', true, _('Run summary')), $summary_table]))->setId('topology-lastrun-summary-block')
 ];
 
