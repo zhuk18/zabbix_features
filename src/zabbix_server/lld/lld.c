@@ -1033,6 +1033,17 @@ int	lld_validate_lldrule_override_no_discover(const zbx_vector_lld_override_ptr_
 	return ZBX_PROTOTYPE_NO_DISCOVER == override_default ? FAIL : SUCCEED;
 }
 
+static int	lld_override_is_topology_only(const zbx_lld_override_t *override)
+{
+	for (int i = 0; i < override->override_operations.values_num; i++)
+	{
+		if (ZBX_LLD_OVERRIDE_OP_OBJECT_TOPOLOGY != override->override_operations.values[i]->operationtype)
+			return FAIL;
+	}
+
+	return 0 != override->override_operations.values_num ? SUCCEED : FAIL;
+}
+
 static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_t *filter,
 		zbx_vector_lld_row_ptr_t *lld_rows, const zbx_vector_lld_override_ptr_t *overrides, char **info)
 {
@@ -1061,7 +1072,16 @@ static int	lld_rows_get(zbx_vector_lld_entry_ptr_t *lld_entries, zbx_lld_filter_
 		{
 			zbx_lld_override_t	*override = overrides->values[j];
 
-			if (SUCCEED != filter_evaluate(&override->filter, lld_entry, info))
+			char	*unused = NULL;
+			int	matched;
+
+			/* The rows of a topology rule are of different types: a condition on a macro of the neighbor rows */
+			/* has no value on the others. An override for the topology prototype alone does not report it. */
+			matched = filter_evaluate(&override->filter, lld_entry,
+					SUCCEED == lld_override_is_topology_only(override) ? &unused : info);
+			zbx_free(unused);
+
+			if (SUCCEED != matched)
 				continue;
 
 			zbx_vector_lld_override_ptr_append(&lld_row->overrides, override);
