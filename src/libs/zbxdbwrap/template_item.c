@@ -3330,7 +3330,7 @@ static void	prepare_lld_items(const zbx_vector_template_item_ptr_t *items, zbx_v
 
 /******************************************************************************
  *                                                                            *
- * Purpose: gives a discovery rule the topology prototypes of another rule    *
+ * Purpose: gives a discovery rule the topology prototype of another rule     *
  *                                                                            *
  * Parameters: src_itemid - [IN] the template rule or the rule prototype      *
  *             dst_itemid - [IN] the linked rule or the discovered rule       *
@@ -3338,8 +3338,8 @@ static void	prepare_lld_items(const zbx_vector_template_item_ptr_t *items, zbx_v
  *                              parent as with the API link; 0: a rule made   *
  *                              from a rule prototype, a plain copy           *
  *                                                                            *
- * Comments: A rule has at most one prototype of each type. As the API link   *
- *           does, a prototype inherited from another parent is not touched,  *
+ * Comments: A rule has at most one prototype. As the API link does, a        *
+ *           prototype inherited from another parent is not touched,          *
  *           and a template rule without a prototype leaves the rule as it   *
  *           is. A discovered rule follows its rule prototype, also when that *
  *           has a prototype no more. The stored rows are not touched: the    *
@@ -3348,64 +3348,61 @@ static void	prepare_lld_items(const zbx_vector_template_item_ptr_t *items, zbx_v
  ******************************************************************************/
 void	zbx_db_copy_topology_prototypes(zbx_uint64_t src_itemid, zbx_uint64_t dst_itemid, int inherit)
 {
-	for (int type = 0; type < 2; type++)
+	zbx_db_result_t	result, result_dst;
+	zbx_db_row_t	row, row_dst;
+	zbx_uint64_t	sourceid, prototypeid = 0, parentid = 0;
+	char		*description_esc;
+
+	result = zbx_db_select("select topology_prototypeid,discover,description,links from topology_prototype"
+			" where itemid=" ZBX_FS_UI64, src_itemid);
+
+	result_dst = zbx_db_select("select topology_prototypeid,templateid,discover,description,links from"
+			" topology_prototype where itemid=" ZBX_FS_UI64, dst_itemid);
+
+	row = zbx_db_fetch(result);
+
+	if (NULL != (row_dst = zbx_db_fetch(result_dst)))
 	{
-		zbx_db_result_t	result, result_dst;
-		zbx_db_row_t	row, row_dst;
-		zbx_uint64_t	sourceid, prototypeid = 0, parentid = 0;
-		char		*description_esc;
-
-		result = zbx_db_select("select topology_prototypeid,discover,description from topology_prototype where"
-				" itemid=" ZBX_FS_UI64 " and type=%d", src_itemid, type);
-
-		result_dst = zbx_db_select("select topology_prototypeid,templateid,discover,description from"
-				" topology_prototype where itemid=" ZBX_FS_UI64 " and type=%d", dst_itemid, type);
-
-		row = zbx_db_fetch(result);
-
-		if (NULL != (row_dst = zbx_db_fetch(result_dst)))
-		{
-			ZBX_STR2UINT64(prototypeid, row_dst[0]);
-			ZBX_DBROW2UINT64(parentid, row_dst[1]);
-		}
-
-		if (NULL == row)
-		{
-			if (0 == inherit && 0 != prototypeid)
-			{
-				zbx_db_execute("delete from topology_prototype where topology_prototypeid="
-						ZBX_FS_UI64, prototypeid);
-			}
-		}
-		else
-		{
-			ZBX_STR2UINT64(sourceid, row[0]);
-			description_esc = zbx_db_dyn_escape_string(row[2]);
-
-			if (0 == prototypeid)
-			{
-				zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,"
-						"type,discover,uuid,description) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
-						",%s,%d,%s,'','%s')", zbx_db_get_maxid("topology_prototype"),
-						dst_itemid, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), type,
-						row[1], description_esc);
-			}
-			else if ((0 == inherit || 0 == parentid || parentid == sourceid) &&
-					(parentid != (0 != inherit ? sourceid : 0) || 0 != strcmp(row[1], row_dst[2]) ||
-					0 != strcmp(row[2], row_dst[3])))
-			{
-				zbx_db_execute("update topology_prototype set templateid=%s,discover=%s,description='%s'"
-						" where topology_prototypeid=" ZBX_FS_UI64,
-						zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], description_esc,
-						prototypeid);
-			}
-
-			zbx_free(description_esc);
-		}
-
-		zbx_db_free_result(result_dst);
-		zbx_db_free_result(result);
+		ZBX_STR2UINT64(prototypeid, row_dst[0]);
+		ZBX_DBROW2UINT64(parentid, row_dst[1]);
 	}
+
+	if (NULL == row)
+	{
+		if (0 == inherit && 0 != prototypeid)
+		{
+			zbx_db_execute("delete from topology_prototype where topology_prototypeid="
+					ZBX_FS_UI64, prototypeid);
+		}
+	}
+	else
+	{
+		ZBX_STR2UINT64(sourceid, row[0]);
+		description_esc = zbx_db_dyn_escape_string(row[2]);
+
+		if (0 == prototypeid)
+		{
+			zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,"
+					"discover,uuid,description,links) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
+					",%s,%s,'','%s',%s)", zbx_db_get_maxid("topology_prototype"),
+					dst_itemid, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0),
+					row[1], description_esc, row[3]);
+		}
+		else if ((0 == inherit || 0 == parentid || parentid == sourceid) &&
+				(parentid != (0 != inherit ? sourceid : 0) || 0 != strcmp(row[1], row_dst[2]) ||
+				0 != strcmp(row[2], row_dst[3]) || 0 != strcmp(row[3], row_dst[4])))
+		{
+			zbx_db_execute("update topology_prototype set templateid=%s,discover=%s,description='%s',links=%s"
+					" where topology_prototypeid=" ZBX_FS_UI64,
+					zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], description_esc, row[3],
+					prototypeid);
+		}
+
+		zbx_free(description_esc);
+	}
+
+	zbx_db_free_result(result_dst);
+	zbx_db_free_result(result);
 }
 
 /******************************************************************************

@@ -19,6 +19,7 @@
 #include "zbxstr.h"
 
 #include "zbxdb.h"
+#include "zbxdbhigh.h"
 #include "zbxdbschema.h"
 #include "zbxnum.h"
 
@@ -914,6 +915,169 @@ static int	DBpatch_8010088(void)
 	return DBdrop_table("topo_observations");
 }
 
+/* task 250 (trial, D209): one topology prototype for a rule, with the setting "links" in place of the type */
+static int	DBpatch_8010089(void)
+{
+	const zbx_db_field_t	field = {"links", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+
+	return DBadd_field("topology_prototype", &field);
+}
+
+/* The two prototypes of a rule become one: the device prototype is kept, or the link prototype when it is alone. */
+static int	DBpatch_8010090(void)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_vector_uint64_t	extras, inherited;
+	int			ret = FAIL;
+
+	zbx_vector_uint64_create(&extras);
+	zbx_vector_uint64_create(&inherited);
+
+	/* one line a rule: the device prototype (d), the link prototype (l) */
+	result = zbx_db_select("select i.itemid,d.topology_prototypeid,d.templateid,d.description,"
+				"l.topology_prototypeid,l.templateid,l.description,l.discover"
+			" from items i"
+			" left join topology_prototype d on d.itemid=i.itemid and d.type=0"
+			" left join topology_prototype l on l.itemid=i.itemid and l.type=1"
+			" where d.topology_prototypeid is not null or l.topology_prototypeid is not null"
+			" order by i.itemid");
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	itemid, keepid, extraid;
+		int		device, link, links;
+
+		ZBX_STR2UINT64(itemid, row[0]);
+		device = SUCCEED != zbx_db_is_null(row[1]);
+		link = SUCCEED != zbx_db_is_null(row[4]);
+		ZBX_STR2UINT64(keepid, row[0 != device ? 1 : 4]);
+		/* links is on when the link prototype exists and discovers; a link prototype alone keeps its "discover" */
+		links = (0 != link && (0 == device || ZBX_PROTOTYPE_DISCOVER == atoi(row[7])));
+
+		if (ZBX_DB_OK > zbx_db_execute("update topology_prototype set links=%d where topology_prototypeid="
+				ZBX_FS_UI64, links, keepid))
+		{
+			goto out;
+		}
+
+		if (0 != device && 0 != link)
+		{
+			ZBX_STR2UINT64(extraid, row[4]);
+			zbx_vector_uint64_append(&extras, extraid);
+
+			if ('\0' == *row[3] && '\0' != *row[6])
+			{
+				char	*description_esc = zbx_db_dyn_escape_string(row[6]);
+				int	rc;
+
+				rc = zbx_db_execute("update topology_prototype set description='%s' where"
+						" topology_prototypeid=" ZBX_FS_UI64, description_esc, keepid);
+				zbx_free(description_esc);
+
+				if (ZBX_DB_OK > rc)
+					goto out;
+			}
+		}
+
+		if ((0 != device && SUCCEED != zbx_db_is_null(row[2])) ||
+				(0 != link && SUCCEED != zbx_db_is_null(row[5])))
+		{
+			zbx_vector_uint64_append(&inherited, itemid);
+		}
+	}
+
+	zbx_db_free_result(result);
+
+	/* an inherited prototype points at the one that is kept of the template rule, before the others are deleted: */
+	/* the delete of a parent cascades to the prototypes that point at it                                         */
+	for (int i = 0; i < inherited.values_num; i++)
+	{
+		int	rc = ZBX_DB_OK;
+
+		result = zbx_db_select("select p.topology_prototypeid from topology_prototype p,items c"
+				" where c.itemid=" ZBX_FS_UI64 " and p.itemid=c.templateid order by p.type",
+				inherited.values[i]);
+
+		if (NULL != (row = zbx_db_fetch(result)))
+		{
+			zbx_uint64_t	parentid;
+
+			ZBX_STR2UINT64(parentid, row[0]);
+
+			/* the kept prototype of the rule is the one with the lowest type */
+			zbx_db_result_t	result_own = zbx_db_select("select topology_prototypeid from topology_prototype"
+					" where itemid=" ZBX_FS_UI64 " order by type", inherited.values[i]);
+			zbx_db_row_t	row_own = zbx_db_fetch(result_own);
+
+			if (NULL != row_own)
+			{
+				rc = zbx_db_execute("update topology_prototype set templateid=" ZBX_FS_UI64
+						" where topology_prototypeid=%s", parentid, row_own[0]);
+			}
+
+			zbx_db_free_result(result_own);
+		}
+
+		zbx_db_free_result(result);
+		result = NULL;
+
+		if (ZBX_DB_OK > rc)
+			goto out;
+	}
+
+	for (int i = 0; i < extras.values_num; i++)
+	{
+		if (ZBX_DB_OK > zbx_db_execute("update topology_prototype set templateid=null where"
+				" topology_prototypeid=" ZBX_FS_UI64, extras.values[i]))
+		{
+			goto out;
+		}
+	}
+
+	for (int i = 0; i < extras.values_num; i++)
+	{
+		if (ZBX_DB_OK > zbx_db_execute("delete from topology_prototype where topology_prototypeid="
+				ZBX_FS_UI64, extras.values[i]))
+		{
+			goto out;
+		}
+	}
+
+	ret = SUCCEED;
+out:
+	zbx_vector_uint64_destroy(&inherited);
+	zbx_vector_uint64_destroy(&extras);
+
+	return ret;
+}
+
+/* the index of the foreign key of itemid is replaced: a second index holds the key meanwhile */
+static int	DBpatch_8010091(void)
+{
+	return DBcreate_index("topology_prototype", "topology_prototype_3", "itemid", 0);
+}
+
+static int	DBpatch_8010092(void)
+{
+	return DBdrop_index("topology_prototype", "topology_prototype_1");
+}
+
+static int	DBpatch_8010093(void)
+{
+	return DBcreate_index("topology_prototype", "topology_prototype_1", "itemid", 1);
+}
+
+static int	DBpatch_8010094(void)
+{
+	return DBdrop_index("topology_prototype", "topology_prototype_3");
+}
+
+static int	DBpatch_8010095(void)
+{
+	return DBdrop_field("topology_prototype", "type");
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -1009,6 +1173,13 @@ DBPATCH_ADD(8010085, 0, 1)
 DBPATCH_ADD(8010086, 0, 1)
 DBPATCH_ADD(8010087, 0, 1)
 DBPATCH_ADD(8010088, 0, 1)
+DBPATCH_ADD(8010089, 0, 1)
+DBPATCH_ADD(8010090, 0, 1)
+DBPATCH_ADD(8010091, 0, 1)
+DBPATCH_ADD(8010092, 0, 1)
+DBPATCH_ADD(8010093, 0, 1)
+DBPATCH_ADD(8010094, 0, 1)
+DBPATCH_ADD(8010095, 0, 1)
 
 DBPATCH_END()
 

@@ -52,8 +52,6 @@
 #define ZBX_TOPOLOGY_SECTION_LAG		4
 #define ZBX_TOPOLOGY_SECTION_DEVICE	5
 
-/* topology_prototype.type */
-#define ZBX_TOPOLOGY_PROTOTYPE_DEVICE	0
 
 #define ZBX_LLD_TOPO_STR	0	/* emitted as JSON string */
 #define ZBX_LLD_TOPO_UINT	1	/* emitted as JSON number; a non-numeric value invalidates the row */
@@ -1066,13 +1064,15 @@ int	lld_topology_changed_take(void)
 
 /******************************************************************************
  *                                                                            *
- * Purpose: finds the row types that the topology prototypes of a rule give   *
+ * Purpose: finds the row types that the topology prototype of a rule gives   *
  *                                                                            *
  * Parameters: itemid - [IN] discovery rule                                   *
- *             types  - [OUT] bit (1 << section) for each row type that a     *
- *                            prototype with "Discover" on gives              *
+ *             types  - [OUT] bit (1 << section) for each row type that the   *
+ *                            prototype gives: with "Discover" on the device  *
+ *                            and port rows, and with "links" on the          *
+ *                            neighbor rows                                   *
  *                                                                            *
- * Return value: the number of topology prototypes of the rule                *
+ * Return value: the number of topology prototypes of the rule (0 or 1)       *
  *                                                                            *
  ******************************************************************************/
 static int	lld_topology_prototype_types(zbx_uint64_t itemid, int *types)
@@ -1083,18 +1083,18 @@ static int	lld_topology_prototype_types(zbx_uint64_t itemid, int *types)
 
 	*types = 0;
 
-	result = zbx_db_select("select type,discover from topology_prototype where itemid=" ZBX_FS_UI64, itemid);
+	result = zbx_db_select("select discover,links from topology_prototype where itemid=" ZBX_FS_UI64, itemid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		num++;
 
-		if (ZBX_PROTOTYPE_DISCOVER != atoi(row[1]))
+		if (ZBX_PROTOTYPE_DISCOVER != atoi(row[0]))
 			continue;
 
-		if (ZBX_TOPOLOGY_PROTOTYPE_DEVICE == atoi(row[0]))
-			*types |= (1 << ZBX_TOPOLOGY_SECTION_DEVICE) | (1 << ZBX_TOPOLOGY_SECTION_PORT);
-		else
+		*types |= (1 << ZBX_TOPOLOGY_SECTION_DEVICE) | (1 << ZBX_TOPOLOGY_SECTION_PORT);
+
+		if (0 != atoi(row[1]))
 			*types |= 1 << ZBX_TOPOLOGY_SECTION_NEIGHBOR;
 	}
 

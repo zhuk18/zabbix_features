@@ -2553,11 +2553,11 @@ TABLE|topology_prototype|topology_prototypeid|ZBX_TEMPLATE
 FIELD		|topology_prototypeid|t_id	|	|NOT NULL	|0
 FIELD		|itemid		|t_id		|	|NOT NULL	|0			|1|items
 FIELD		|templateid	|t_id		|	|NULL		|0			|2|topology_prototype|topology_prototypeid
-FIELD		|type		|t_integer	|'0'	|NOT NULL	|0
 FIELD		|discover	|t_integer	|'0'	|NOT NULL	|0
 FIELD		|uuid		|t_varchar(32)	|''	|NOT NULL	|0
 FIELD		|description	|t_text		|''	|NOT NULL	|0
-UNIQUE		|1		|itemid,type
+FIELD		|links		|t_integer	|'1'	|NOT NULL	|0
+UNIQUE		|1		|itemid
 INDEX		|2		|templateid
 
 TABLE|topo_lld_snapshot|itemid|0
@@ -2659,4 +2659,4 @@ TABLE|dbversion|dbversionid|
 FIELD		|dbversionid	|t_id		|	|NOT NULL	|0
 FIELD		|mandatory	|t_integer	|'0'	|NOT NULL	|
 FIELD		|optional	|t_integer	|'0'	|NOT NULL	|
-ROW		|1		|8010088	|8010088
+ROW		|1		|8010095	|8010095
