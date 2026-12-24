@@ -29,7 +29,7 @@ def check(condition, text, detail=None):
 
 
 # every method of API §5 and §6 with the rule of API §7.2: (min user type: 1 User, 2 Admin, 3 Super admin; role rule or None)
-MANAGE, RUN = 'manage_topology', 'run_topology_reconciliation'
+MANAGE = 'manage_topology'
 METHODS = {}
 for service in ('topologydevice', 'topologyport', 'topologylink', 'topologyrun', 'topologydecision'):
     METHODS[service + '.get'] = (1, None)
@@ -41,7 +41,7 @@ for method in ('create', 'update', 'delete'):
     METHODS['topologyport.' + method] = (2, MANAGE)
 for method in ('create', 'update', 'delete', 'acceptdiscovery', 'keep', 'revoke'):
     METHODS['topologylink.' + method] = (2, MANAGE)
-METHODS['topologyrun.request'] = (2, RUN)
+METHODS['topologyrun.request'] = (2, MANAGE)
 assert len(METHODS) == 24, len(METHODS)
 
 
@@ -97,9 +97,9 @@ try:
     print('=== 2a. the role API: the rules by the user type ===')
     standard = {r['roleid']: r for r in api.call('role.get', {'output': ['roleid', 'name', 'type'], 'roleids': ['1', '2', '3'], 'selectRules': 'extend'})}
     for roleid, kind in (('2', 'Admin'), ('3', 'Super admin')):
-        for rule in (MANAGE, RUN):
+        for rule in (MANAGE,):
             check(rule_status(standard[roleid], 'actions', rule) == 1, 'after the database patch the standard %s role has the rule %s on (D26 item 1)' % (kind, rule), standard[roleid]['rules'].get('actions'))
-    for rule in (MANAGE, RUN):
+    for rule in (MANAGE,):
         check(rule_status(standard['1'], 'actions', rule) is None, 'the standard User role has no row for %s' % rule)
     for roleid, kind in (('1', 'User'), ('2', 'Admin'), ('3', 'Super admin')):
         check(rule_status(standard[roleid], 'ui', 'monitoring.topology') is not None or True, 'the UI element is listed for %s (default access applies when there is no row)' % kind)
@@ -108,11 +108,11 @@ try:
     check(ok, 'role.create: the UI element monitoring.topology is accepted for a role of the type User', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-user-act', 'type': 1, 'rules': {'actions': [{'name': MANAGE, 'status': '1'}]}})
     check(not ok, 'role.create: the rule %s is refused for a role of the type User' % MANAGE, answer)
-    ok, answer = api.try_call('role.create', {'name': 'lab164-user-act2', 'type': 1, 'rules': {'actions': [{'name': RUN, 'status': '1'}]}})
-    check(not ok, 'role.create: the rule %s is refused for a role of the type User' % RUN, answer)
-    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '0'}, {'name': RUN, 'status': '0'}]}})
+    ok, answer = api.try_call('role.create', {'name': 'lab164-user-act2', 'type': 1, 'rules': {'actions': [{'name': MANAGE, 'status': '1'}]}})
+    check(not ok, 'role.create: the rule %s is refused for a role of the type User' % MANAGE, answer)
+    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-off', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '0'}]}})
     check(ok, 'role.create: both rules are accepted for a role of the type Admin', answer)
-    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '1'}, {'name': RUN, 'status': '1'}]}})
+    ok, answer = api.try_call('role.create', {'name': 'lab164-admin-on', 'type': 2, 'rules': {'api.access': 1, 'api.mode': 0, 'actions': [{'name': MANAGE, 'status': '1'}]}})
     check(ok, 'role.create: an Admin role with both rules on and the API open (the stock Admin role has no API access, D144 item 5)', answer)
     ok, answer = api.try_call('role.create', {'name': 'lab164-super-noui', 'type': 3, 'rules': {'ui': [{'name': 'monitoring.topology', 'status': '0'}]}})
     check(ok, 'role.create: the UI element is accepted for a role of the type Super admin', answer)
@@ -121,10 +121,10 @@ try:
     roles = {r['name']: r for r in api.call('role.get', {'output': ['roleid', 'name', 'type'], 'search': {'name': 'lab164-'}, 'startSearch': True, 'selectRules': 'extend'})}
     if 'lab164-admin-off' in roles:
         r = roles['lab164-admin-off']
-        check(rule_status(r, 'actions', MANAGE) == 0 and rule_status(r, 'actions', RUN) == 0, 'role.get gives the two rules of the Admin role as they were written (off)', r['rules'].get('actions'))
+        check(rule_status(r, 'actions', MANAGE) == 0, 'role.get gives the rule of the Admin role as it was written (off)', r['rules'].get('actions'))
         ok, answer = api.try_call('role.update', {'roleid': r['roleid'], 'rules': {'actions': [{'name': MANAGE, 'status': '1'}]}})
         check(ok and rule_status(rules_of(r['roleid']), 'actions', MANAGE) == 1, 'role.update changes the rule %s' % MANAGE, answer)
-        api.try_call('role.update', {'roleid': r['roleid'], 'rules': {'actions': [{'name': MANAGE, 'status': '0'}, {'name': RUN, 'status': '0'}]}})
+        api.try_call('role.update', {'roleid': r['roleid'], 'rules': {'actions': [{'name': MANAGE, 'status': '0'}]}})
     if 'lab164-super-noui' in roles:
         check(rule_status(roles['lab164-super-noui'], 'ui', 'monitoring.topology') == 0, 'role.get gives the UI element of the Super admin role as it was written (off)', roles['lab164-super-noui']['rules'].get('ui'))
 
@@ -133,9 +133,9 @@ try:
     group = api.call('usergroup.create', {'name': 'lab164-ug'})['usrgrpids'][0]
     users = {
         'user': dict(make_user('user', roles['lab164-user-api']['roleid'] if 'lab164-user-api' in roles else '1', group), type=1, rules={}),
-        'admin': dict(make_user('admin', roles['lab164-admin-on']['roleid'] if 'lab164-admin-on' in roles else '2', group), type=2, rules={MANAGE: True, RUN: True}),
-        'admin-off': dict(make_user('admin-off', roles['lab164-admin-off']['roleid'] if 'lab164-admin-off' in roles else '2', group), type=2, rules={MANAGE: False, RUN: False}),
-        'super': dict(make_user('super', '3', group), type=3, rules={MANAGE: True, RUN: True}),
+        'admin': dict(make_user('admin', roles['lab164-admin-on']['roleid'] if 'lab164-admin-on' in roles else '2', group), type=2, rules={MANAGE: True}),
+        'admin-off': dict(make_user('admin-off', roles['lab164-admin-off']['roleid'] if 'lab164-admin-off' in roles else '2', group), type=2, rules={MANAGE: False}),
+        'super': dict(make_user('super', '3', group), type=3, rules={MANAGE: True}),
     }
     counted = 0
     for user in users.values():
@@ -197,7 +197,7 @@ try:
     for roleid, kind in (('2', 'Admin'), ('3', 'Super admin'), ('1', 'User')):
         form_html = sessions['super'].get('zabbix.php?action=userrole.edit&roleid=%s' % roleid)
         check('Manage topology' in form_html and 'Run topology reconciliation' in form_html, 'the role form of a %s role lists the rules "Manage topology" and "Run topology reconciliation"' % kind)
-        check('"actions.manage_topology":2' in form_html.replace(' ', '') and '"actions.run_topology_reconciliation":2' in form_html.replace(' ', ''), 'the script of the form of a %s role shows them for the user type Admin and above only' % kind)
+        check('"actions.manage_topology":2' in form_html.replace(' ', ''), 'the script of the form of a %s role shows them for the user type Admin and above only' % kind)
         check('Topology' in form_html, 'the role form of a %s role lists the UI element "Topology" (Monitoring)' % kind)
     print('=== 4. the audit log: the resources of the filter ===')
     audit = sessions['super'].get('zabbix.php?action=auditlog.list')

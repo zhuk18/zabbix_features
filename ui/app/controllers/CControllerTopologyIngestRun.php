@@ -3,7 +3,7 @@
 /**
  * POST /topo/ingest/run (topology-1-model.md "API") — requests a run: it records the request in the run row, and the topology manager of the server executes it. Nothing is run here.
  *
- * Until the role rule "Run topology ingest" exists the button is for Super admin only.
+ * The page is for Super admins; the button also needs the role action "Manage topology" (D218).
  */
 class CControllerTopologyIngestRun extends CController {
 	protected function init(): void {
@@ -11,7 +11,8 @@ class CControllerTopologyIngestRun extends CController {
 	}
 
 	protected function checkInput(): bool { return true; }
-	protected function checkPermissions(): bool { return CWebUser::getType() == USER_TYPE_SUPER_ADMIN && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool { return CWebUser::getType() == USER_TYPE_SUPER_ADMIN && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY)
+		&& $this->checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY); }
 
 	protected function doAction() {
 		try {

@@ -655,7 +655,7 @@ static int	DBpatch_8010067(void)
 	zbx_db_row_t	row;
 	zbx_db_insert_t	db_insert;
 	int		ret;
-	const char	*rules[] = {"actions.manage_topology", "actions.run_topology_reconciliation"};
+	const char	*rules[] = {"actions.manage_topology"};
 
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
 		return SUCCEED;
@@ -1078,6 +1078,19 @@ static int	DBpatch_8010095(void)
 	return DBdrop_field("topology_prototype", "type");
 }
 
+/* TODO: to be removed when the patches are put in order before the merge. Lab databases upgraded before D218 */
+/* have the rows of a role action that does not exist.                                                        */
+static int	DBpatch_8010096(void)
+{
+	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
+		return SUCCEED;
+
+	if (ZBX_DB_OK > zbx_db_execute("delete from role_rule where name='actions.run_topology_reconciliation'"))
+		return FAIL;
+
+	return SUCCEED;
+}
+
 #endif
 
 DBPATCH_START(8010)
@@ -1180,6 +1193,7 @@ DBPATCH_ADD(8010092, 0, 1)
 DBPATCH_ADD(8010093, 0, 1)
 DBPATCH_ADD(8010094, 0, 1)
 DBPATCH_ADD(8010095, 0, 1)
+DBPATCH_ADD(8010096, 0, 1)
 
 DBPATCH_END()
 

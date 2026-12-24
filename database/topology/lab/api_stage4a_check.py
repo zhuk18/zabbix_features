@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Task 168 (API stage 4, part 1; API spec 0.19 §4.6, §5.6, §6.4, §7.2, §9; model §6.1; FR-C O-14, V-20), on R1, by API token:
-  1. `topologyrun.request`: an Admin with the rule `run_topology_reconciliation` (recorded: `requested_by` is the userid, `requested_reason` `user`), an Admin without it and a User (refused), a second
+  1. `topologyrun.request`: an Admin with the rule `manage_topology` (recorded: `requested_by` is the userid, `requested_reason` `user`), an Admin without it and a User (refused), a second
      request while one waits (the same request is returned, nothing is recorded again), a Super admin;
   2. the topology manager then executes the request (task 240_fix: the C run; the run lock of the write methods, the former section 4 through the frozen PHP executor, is checked by
      api_stage4c_check.py, api_stage4e_check.py and api_stage4f_check.py, the fence by c_fence_check.py), and `topologyrun.get` shows `started_by` 1 and the reason `user`;
@@ -19,7 +19,7 @@ if not os.environ.get('ZBX_TOKEN'):
 api = Api(os.environ['ZBX_TOKEN'])
 failed = checks = 0
 PREFIX = 'lab168'
-RUN = 'run_topology_reconciliation'
+RUN = 'manage_topology'
 
 
 def check(condition, text, detail=None):
