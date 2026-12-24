@@ -1,18 +1,12 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "eth-0-1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:ea:6d:fd:d0", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_DESC}": "Neighbout Port Alias", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ACCESS PORT-1-1-1-5", "{#REM_SYSNAME}": "Neighbour Hostname", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "eth-0-1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:ea:6d:fd:d0", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_DESC}": "Neighbout Port Alias", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ACCESS PORT-1-1-1-5", "{#REM_SYSNAME}": "Neighbour Hostname", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "eth-0-1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:ea:6d:fd:d0", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_DESC}": "Neighbout Port Alias", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ACCESS PORT-1-1-1-5", "{#REM_SYSNAME}": "Neighbour Hostname", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "FSP150CC-GE114S", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "eth-0-1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:ea:6d:fd:d0", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_DESC}": "Neighbout Port Alias", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ACCESS PORT-1-1-1-5", "{#REM_SYSNAME}": "Neighbour Hostname", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "FSP150CC-GE114S", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "eth-0-4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:14:d0:52:a0:5d", "{#REM_MAN_ADDRS}": "lldp:0.0.0.0.0", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "Gig1/1/15", "{#REM_SYSNAME}": "Switch Name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "MANAGEMENT", "{#IFDESCR}": "vlan4093", "{#IFINDEX}": "8189", "{#IFMAC}": "00:14:d0:60:d4:be", "{#IFNAME}": "vlan4093", "{#IFTYPE}": "136"},
 {"{#IFALIAS}": "MANAGEMENT", "{#IFDESCR}": "vlan4094", "{#IFINDEX}": "8190", "{#IFMAC}": "00:14:d0:60:cf:5e", "{#IFNAME}": "vlan4094", "{#IFTYPE}": "136"},

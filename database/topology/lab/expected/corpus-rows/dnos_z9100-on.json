@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "hundredGigE 1/32", "{#LOC_PORT_NUM}": "2113038", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c 2c 30 16 74 80", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "hundredGigE 1/9", "{#REM_SYSNAME}": "swrr309a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "hundredGigE 1/32", "{#LOC_PORT_NUM}": "2113038", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c 2c 30 16 74 80", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "hundredGigE 1/9", "{#REM_SYSNAME}": "swrr309a", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Dell EMC Real Time Operating System Software. Dell EMC Operating System Version: 2.0. Dell EMC Application Software Version: 9.13(0.1) Copyright (c) 1999-2018 Dell Inc. All Rights Reserved.Build Time: Tue Feb 27 09:28:17 2018", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "P1;A1;teisl1-1,79", "{#IFDESCR}": "TenGigabitEthernet 1/1/1", "{#IFINDEX}": "2097156", "{#IFMAC}": "0c:29:ef:a0:a1:22", "{#IFNAME}": "TenGigabitEthernet 1/1/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "P1;A1;teisl2-1,80", "{#IFDESCR}": "TenGigabitEthernet 1/1/2", "{#IFINDEX}": "2097284", "{#IFMAC}": "0c:29:ef:a0:a1:22", "{#IFNAME}": "TenGigabitEthernet 1/1/2", "{#IFTYPE}": "6"},

@@ -1,28 +1,22 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "e1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:78:8e", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:78:8e", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e11", "{#LOC_PORT_NUM}": "11", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:86:0d:d8", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:86:0d:d8", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e12", "{#LOC_PORT_NUM}": "12", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:71:53", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:71:53", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:78:87", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:78:87", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "e22", "{#LOC_PORT_NUM}": "22", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ac:a3:1e:c3:4b:e6", "{#REM_MAN_ADDRS}": "lldp:1.4.172.31.114.123", "{#REM_PORT_DESC}": "bond0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:a3:1e:c3:4b:e6", "{#REM_SYSNAME}": "ar1-nexus6go2e", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "e23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ac:a3:1e:c3:4f:04", "{#REM_MAN_ADDRS}": "lldp:1.4.172.31.114.121", "{#REM_PORT_DESC}": "bond0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:a3:1e:c3:4f:04", "{#REM_SYSNAME}": "ar1-nexus6go2o", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "e22", "{#LOC_PORT_NUM}": "22", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ac:a3:1e:c3:4b:e6", "{#REM_MAN_ADDRS}": "lldp:1.4.172.31.114.123", "{#REM_PORT_DESC}": "bond0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:a3:1e:c3:4b:e6", "{#REM_SYSNAME}": "ar1-nexus6go2e", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#REM_SYS_DESC}": "ArubaOS (MODEL: 205), Version Aruba AP", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "e23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ac:a3:1e:c3:4f:04", "{#REM_MAN_ADDRS}": "lldp:1.4.172.31.114.121", "{#REM_PORT_DESC}": "bond0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:a3:1e:c3:4f:04", "{#REM_SYSNAME}": "ar1-nexus6go2o", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#REM_SYS_DESC}": "ArubaOS (MODEL: 205), Version Aruba AP", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:77:45", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:77:45", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e5", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:86:0d:d1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:86:0d:d1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e6", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:71:26", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:71:26", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e7", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:70:f7", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:70:f7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e8", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:70:0c", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:70:0c", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "bc:ae:c5:39:45:32", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "bc:ae:c5:39:45:32", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "g2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:15:47:e2:e1:00", "{#REM_PORT_DESC}": "Avaya Virtual Services Platform 4450GSX-PWR+ - GbicOther Port 1/30", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f8:15:47:e2:e1:1d", "{#REM_SYSNAME}": "v44-i1i2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "g2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:15:47:e2:e1:00", "{#REM_PORT_DESC}": "Avaya Virtual Services Platform 4450GSX-PWR+ - GbicOther Port 1/30", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f8:15:47:e2:e1:1d", "{#REM_SYSNAME}": "v44-i1i2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-4450GSX-PWR+ (6.0.1.0)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Ethernet Interface", "{#IFINDEX}": "1", "{#IFMAC}": "00:12:cf:c4:96:c1", "{#IFNAME}": "e1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "Ethernet Interface", "{#IFINDEX}": "10", "{#IFMAC}": "00:12:cf:c4:96:ca", "{#IFNAME}": "e10", "{#IFTYPE}": "6"},

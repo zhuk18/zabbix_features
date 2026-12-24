@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "gi1/0/24", "{#LOC_PORT_NUM}": "72", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a8:f9:4b:2e:e6:40", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi1/0/24", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "xxx", "{#IFDESCR}": "gigabitethernet 1/0/1", "{#IFINDEX}": "49", "{#IFMAC}": "e0:d9:e3:b5:d1:01", "{#IFNAME}": "gi1/0/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "xxx", "{#IFDESCR}": "gigabitethernet 1/0/10", "{#IFINDEX}": "58", "{#IFMAC}": "e0:d9:e3:b5:d1:0a", "{#IFNAME}": "gi1/0/10", "{#IFTYPE}": "6"},

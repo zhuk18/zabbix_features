@@ -1,19 +1,13 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "ge-1/1/0", "{#LOC_PORT_NUM}": "526", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:2a:d3:84:c2:47", "{#REM_MAN_ADDRS}": "lldp:1.4.10.99.204.52", "{#REM_PORT_DESC}": "ge-0/1/2", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "612", "{#REM_SYSNAME}": "lab-s1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "ge-1/1/9", "{#LOC_PORT_NUM}": "535", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:2a:d3:84:c2:47", "{#REM_MAN_ADDRS}": "lldp:1.4.10.99.204.52", "{#REM_PORT_DESC}": "ge-0/0/0", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "514", "{#REM_SYSNAME}": "lab-s1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "xe-0/0/0", "{#LOC_PORT_NUM}": "541", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "70:61:7b:99:30:81", "{#REM_MAN_ADDRS}": "lldp:1.4.10.99.252.255", "{#REM_PORT_DESC}": "lab-er1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/20", "{#REM_SYSNAME}": "lab-er100.lab.local", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "xe-0/0/1", "{#LOC_PORT_NUM}": "556", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a8:d0:e5:55:c6:d0", "{#REM_PORT_DESC}": "lab-er1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "xe-0/0/1", "{#REM_SYSNAME}": "lab-er2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "ge-1/1/0", "{#LOC_PORT_NUM}": "526", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:2a:d3:84:c2:47", "{#REM_MAN_ADDRS}": "lldp:1.4.10.99.204.52", "{#REM_PORT_DESC}": "ge-0/1/2", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "612", "{#REM_SYSNAME}": "lab-s1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex2300-48p Ethernet Switch, kernel JUNOS 18.2R3-S1.7, Build date: 2019-08-30 11:36:11 UTC Copyright (c) 1996-2019 Juniper Networks, Inc.", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "ge-1/1/9", "{#LOC_PORT_NUM}": "535", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:2a:d3:84:c2:47", "{#REM_MAN_ADDRS}": "lldp:1.4.10.99.204.52", "{#REM_PORT_DESC}": "ge-0/0/0", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "514", "{#REM_SYSNAME}": "lab-s1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex2300-48p Ethernet Switch, kernel JUNOS 18.2R3-S1.7, Build date: 2019-08-30 11:36:11 UTC Copyright (c) 1996-2019 Juniper Networks, Inc.", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "xe-0/0/0", "{#LOC_PORT_NUM}": "541", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "70:61:7b:99:30:81", "{#REM_MAN_ADDRS}": "lldp:1.4.10.99.252.255", "{#REM_PORT_DESC}": "lab-er1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/20", "{#REM_SYSNAME}": "lab-er100.lab.local", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "7.2.1, NCS540L", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "xe-0/0/1", "{#LOC_PORT_NUM}": "556", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a8:d0:e5:55:c6:d0", "{#REM_PORT_DESC}": "lab-er1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "xe-0/0/1", "{#REM_SYSNAME}": "lab-er2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. mx5-t internet router, kernel JUNOS 17.3R3-S9.3, Build date: 2020-08-17 23:23:22 UTC Copyright (c) 1996-2020 Juniper Networks, Inc.", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "lab-er100", "{#IFDESCR}": "xe-0/0/0", "{#IFINDEX}": "541", "{#IFMAC}": "a8:d0:e5:55:59:10", "{#IFNAME}": "xe-0/0/0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "lab-er2", "{#IFDESCR}": "xe-0/0/1", "{#IFINDEX}": "556", "{#IFMAC}": "a8:d0:e5:55:59:11", "{#IFNAME}": "xe-0/0/1", "{#IFTYPE}": "6"},

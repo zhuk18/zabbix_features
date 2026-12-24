@@ -1,22 +1,16 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "Eth 1/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "90:6c:ac:b9:f3:1d", "{#REM_MAN_ADDRS}": "lldp:2.16.32.1.176.48.20.54.87.0.0.0.0.0.0.0.0.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "internal6", "{#REM_SYSNAME}": "IrvingNH.wyc.local", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "90:6c:ac:b9:f3:1d", "{#REM_MAN_ADDRS}": "lldp:2.16.32.1.176.48.20.54.87.0.0.0.0.0.0.0.0.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "internal6", "{#REM_SYSNAME}": "IrvingNH.wyc.local", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "FortiGate-60E v6.0.7,build0302,191112 (GA)", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth 1/10", "{#LOC_PORT_NUM}": "10", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:c6:91:12:d2:77", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:c6:91:12:d2:77", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth 1/12", "{#LOC_PORT_NUM}": "12", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "60:31:97:81:e8:64", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.248", "{#REM_PORT_DESC}": "Uplink to S3900 P12 vlan trunk", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "8", "{#REM_SYSNAME}": "GS1900-ModemSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth 1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:15:57:a4:7f:40", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.32.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge-LAN/vlan32", "{#REM_SYSNAME}": "RB450Gx4@Home", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth 1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "cc:2d:e0:f3:29:fd", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.254", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge-Home_19216820/ether1", "{#REM_SYSNAME}": "RB450Gx4@Home", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth 1/25", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "04:bf:6d:23:90:6b", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.249", "{#REM_PORT_DESC}": "SFP fiber vlan trunk to S3900", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "10", "{#REM_SYSNAME}": "GS1900-TVSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/12", "{#LOC_PORT_NUM}": "12", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "60:31:97:81:e8:64", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.248", "{#REM_PORT_DESC}": "Uplink to S3900 P12 vlan trunk", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "8", "{#REM_SYSNAME}": "GS1900-ModemSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "GS1900-10HP", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:15:57:a4:7f:40", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.32.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge-LAN/vlan32", "{#REM_SYSNAME}": "RB450Gx4@Home", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "MikroTik RouterOS 6.45.7 (stable) RB450Gx4", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "cc:2d:e0:f3:29:fd", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.254", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge-Home_19216820/ether1", "{#REM_SYSNAME}": "RB450Gx4@Home", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "MikroTik RouterOS 6.45.7 (stable) RB450Gx4", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/25", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "04:bf:6d:23:90:6b", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.2.249", "{#REM_PORT_DESC}": "SFP fiber vlan trunk to S3900", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "10", "{#REM_SYSNAME}": "GS1900-TVSide", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "GS1900-10HP", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth 1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:52:82:17:63:35", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "3c:52:82:17:63:35", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "To 60E WAN1", "{#IFDESCR}": "Ethernet Port on unit 1, port 21", "{#IFINDEX}": "21", "{#IFMAC}": "64:9d:99:11:92:3d", "{#IFNAME}": "Port21", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "To 60E", "{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "64:9d:99:11:92:29", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

@@ -1,21 +1,15 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Ethernet1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1b:21:bb:e6:f0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1b:21:bb:e6:f0", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet3", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1b:21:bb:e6:ea", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1b:21:bb:e6:ea", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Ethernet47", "{#LOC_PORT_NUM}": "47", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "c4:7d:4f:d4:49:1d", "{#REM_MAN_ADDRS}": "lldp:1.4.172.20.21.194", "{#REM_PORT_DESC}": "TenGigabitEthernet1/0/1", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "\\A 7050s-estudio Et47\\", "{#REM_SYSNAME}": "3750E-Estudio1.example.net", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Ethernet48", "{#LOC_PORT_NUM}": "48", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "c4:7d:4f:c4:46:c0", "{#REM_MAN_ADDRS}": "lldp:1.4.84.232.18.1 lldp:2.16.42.4.65.192.0.0.0.0.0.0.0.0.0.0.0.1", "{#REM_PORT_DESC}": "TenGigabitEthernet1/3", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Te1/3", "{#REM_SYSNAME}": "4900M-CORE.example.net", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Ethernet47", "{#LOC_PORT_NUM}": "47", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "c4:7d:4f:d4:49:1d", "{#REM_MAN_ADDRS}": "lldp:1.4.172.20.21.194", "{#REM_PORT_DESC}": "TenGigabitEthernet1/0/1", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "\\A 7050s-estudio Et47\\", "{#REM_SYSNAME}": "3750E-Estudio1.example.net", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Cisco IOS Software, C3750E Software (C3750E-UNIVERSALK9-M), Version 12.2(40)SE, RELEASE SOFTWARE (fc3) Copyright (c) 1986-2007 by Cisco Systems, Inc. Compiled Fri 24-Aug-07 00:25 by myl", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Ethernet48", "{#LOC_PORT_NUM}": "48", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "c4:7d:4f:c4:46:c0", "{#REM_MAN_ADDRS}": "lldp:1.4.84.232.18.1 lldp:2.16.42.4.65.192.0.0.0.0.0.0.0.0.0.0.0.1", "{#REM_PORT_DESC}": "TenGigabitEthernet1/3", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Te1/3", "{#REM_SYSNAME}": "4900M-CORE.example.net", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Cisco IOS Software, Catalyst 4500 L3 Switch Software (cat4500e-ENTSERVICESK9-M), Version 15.2(1)E3, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2014 by Cisco Systems, Inc. Compiled Mon 05-May-14 07:56 by p", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet5", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1b:21:bb:e6:f6", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1b:21:bb:e6:f6", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet6", "{#LOC_PORT_NUM}": "6", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1b:21:bb:e6:f5", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1b:21:bb:e6:f5", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "\\A 3750E-Estudio1 Te1/0/1\\", "{#IFDESCR}": "Ethernet47", "{#IFINDEX}": "47", "{#IFMAC}": "00:1c:73:65:8e:68", "{#IFNAME}": "Ethernet47", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "\\A 3750E-Estudio2 Te1/0/1\\", "{#IFDESCR}": "Ethernet46", "{#IFINDEX}": "46", "{#IFMAC}": "00:1c:73:65:8e:67", "{#IFNAME}": "Ethernet46", "{#IFTYPE}": "6"},

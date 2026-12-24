@@ -1,19 +1,13 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "02:00:38:a2:7d:cc", "{#LOC_PORT_NUM}": "20", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:5b:6f:c7:7f", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "gi1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d2", "{#LOC_PORT_NUM}": "26", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:38:a2:7d:78", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.252", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:38:a2:7d:94", "{#REM_SYSNAME}": "SiteP2-Edge-CoreECS4150-28T", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d3", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:38:a2:7d:18", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.251", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:38:a2:7d:34", "{#REM_SYSNAME}": "SiteP3-Edge-CoreECS4150-28T", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d4", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:66:ed:a3:b9", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.254", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:66:ed:a3:ba", "{#REM_SYSNAME}": "SiteCore_ECS5520", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d2", "{#LOC_PORT_NUM}": "26", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:38:a2:7d:78", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.252", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:38:a2:7d:94", "{#REM_SYSNAME}": "SiteP2-Edge-CoreECS4150-28T", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "ECS4150-28T", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d3", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:38:a2:7d:18", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.251", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:38:a2:7d:34", "{#REM_SYSNAME}": "SiteP3-Edge-CoreECS4150-28T", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "ECS4150-28T", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "02:00:38:a2:7d:d4", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:66:ed:a3:b9", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.9.254", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:66:ed:a3:ba", "{#REM_SYSNAME}": "SiteCore_ECS5520", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "ECS5520-18X", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Console port", "{#IFINDEX}": "85", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console85", "{#IFTYPE}": "33"},
 {"{#IFDESCR}": "Ethernet 1/1", "{#IFINDEX}": "1", "{#IFMAC}": "02:00:38:a2:7d:b9", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

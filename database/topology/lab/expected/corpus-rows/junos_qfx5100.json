@@ -1,17 +1,11 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "513", "{#LOC_PORT_NUM}": "513", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "50:c5:8d:12:34:56", "{#REM_PORT_DESC}": "ifa", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2150", "{#REM_SYSNAME}": "devicea", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "518", "{#LOC_PORT_NUM}": "518", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:71:1f:12:34:56", "{#REM_PORT_DESC}": "ifb", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2447", "{#REM_SYSNAME}": "deviceb", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "513", "{#LOC_PORT_NUM}": "513", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "50:c5:8d:12:34:56", "{#REM_PORT_DESC}": "ifa", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2150", "{#REM_SYSNAME}": "devicea", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex8216 , version 12.3R12-S8.1 Build date: 2018-01-19 08:44:25 UTC", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "518", "{#LOC_PORT_NUM}": "518", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:71:1f:12:34:56", "{#REM_PORT_DESC}": "ifb", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2447", "{#REM_SYSNAME}": "deviceb", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex8216 , version 12.3R12-S8.1 Build date: 2018-01-19 08:44:25 UTC", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "bme0", "{#IFINDEX}": "37", "{#IFMAC}": "02:00:00:00:00:0a", "{#IFNAME}": "bme0", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "bme0.0", "{#IFINDEX}": "220", "{#IFMAC}": "02:00:00:00:00:0a", "{#IFNAME}": "bme0.0", "{#IFTYPE}": "53"},

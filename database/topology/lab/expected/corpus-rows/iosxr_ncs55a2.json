@@ -1,20 +1,14 @@
 {
 "cdp": {"rows": [
-{"{#IFINDEX}": "51", "{#IFNAME}": "TenGigE0/0/0/0", "{#REM_MAN_ADDRS}": "cdp:1:0a:31:31:01", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/1", "{#REM_SYSNAME}": "swi001", "{#SOURCE}": "cdp"},
-{"{#IFINDEX}": "67", "{#IFNAME}": "TenGigE0/0/0/8", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:01", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/2", "{#REM_SYSNAME}": "mcr003", "{#SOURCE}": "cdp"},
-{"{#IFINDEX}": "68", "{#IFNAME}": "TenGigE0/0/0/7", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:14", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/2", "{#REM_SYSNAME}": "MCR006", "{#SOURCE}": "cdp"},
-{"{#IFINDEX}": "70", "{#IFNAME}": "TenGigE0/0/0/4", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:03", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/0", "{#REM_SYSNAME}": "mrr001", "{#SOURCE}": "cdp"},
-{"{#IFINDEX}": "73", "{#IFNAME}": "TenGigE0/0/0/1", "{#REM_MAN_ADDRS}": "cdp:1:0a:31:31:02", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/1", "{#REM_SYSNAME}": "swi002", "{#SOURCE}": "cdp"}
+{"{#IFINDEX}": "51", "{#IFNAME}": "TenGigE0/0/0/0", "{#REM_MAN_ADDRS}": "cdp:1:0a:31:31:01", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/1", "{#REM_SYSNAME}": "swi001", "{#REM_SYS_DESC}": "N3K-C3064PQ-10GX, Cisco Nexus Operating System (NX-OS) Software, Version 7.0(3)I7(3)", "{#SOURCE}": "cdp"},
+{"{#IFINDEX}": "67", "{#IFNAME}": "TenGigE0/0/0/8", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:01", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/2", "{#REM_SYSNAME}": "mcr003", "{#REM_SYS_DESC}": "cisco NCS-5500, 7.4.1", "{#SOURCE}": "cdp"},
+{"{#IFINDEX}": "68", "{#IFNAME}": "TenGigE0/0/0/7", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:14", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/2", "{#REM_SYSNAME}": "MCR006", "{#REM_SYS_DESC}": "cisco NCS-5500, 7.4.1", "{#SOURCE}": "cdp"},
+{"{#IFINDEX}": "70", "{#IFNAME}": "TenGigE0/0/0/4", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:03", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/0", "{#REM_SYSNAME}": "mrr001", "{#REM_SYS_DESC}": "cisco NCS-540, 7.4.1", "{#SOURCE}": "cdp"},
+{"{#IFINDEX}": "73", "{#IFNAME}": "TenGigE0/0/0/1", "{#REM_MAN_ADDRS}": "cdp:1:0a:31:31:02", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/1", "{#REM_SYSNAME}": "swi002", "{#REM_SYS_DESC}": "N3K-C3064PQ-10GX, Cisco Nexus Operating System (NX-OS) Software, Version 7.0(3)I7(3)", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rows": [
-
-]},
-"lldp": {"rows": [
-
-]},
-"mndp": {"rows": [
-
-]},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": ">OOB001 Net2", "{#IFDESCR}": "GigabitEthernet0/0/0/6", "{#IFINDEX}": "74", "{#IFMAC}": "e8:5c:0a:48:90:06", "{#IFNAME}": "GigabitEthernet0/0/0/6", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "DC>SWI001 Eth1/1", "{#IFDESCR}": "TenGigE0/0/0/0", "{#IFINDEX}": "51", "{#IFMAC}": "e8:5c:0a:48:90:00", "{#IFNAME}": "TenGigE0/0/0/0", "{#IFTYPE}": "6"},

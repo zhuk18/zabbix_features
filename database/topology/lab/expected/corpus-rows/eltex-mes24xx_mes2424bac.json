@@ -1,18 +1,12 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "gi 0/23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:af:ca:0b:49:dc", "{#REM_MAN_ADDRS}": "lldp:2.16.0.0.0.0.0.0.0.0.0.0.0.0.169.254.2.140", "{#REM_PORT_DESC}": "wan", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "wan", "{#REM_SYSNAME}": "w140.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "gi 0/24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:a9:8a:c1:ae:9c", "{#REM_MAN_ADDRS}": "lldp:2.16.254.128.0.0.0.0.0.0.74.169.138.255.254.193.174.156", "{#REM_PORT_DESC}": "trunk: Switch (br1)/trunk: Up (eth1)", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Up (eth1)", "{#REM_SYSNAME}": "w105.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "te 0/4", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:28:c1:26:b9:c0", "{#REM_PORT_DESC}": "trk: sw39", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYSNAME}": "sw22.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "gi 0/23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:af:ca:0b:49:dc", "{#REM_MAN_ADDRS}": "lldp:2.16.0.0.0.0.0.0.0.0.0.0.0.0.169.254.2.140", "{#REM_PORT_DESC}": "wan", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "wan", "{#REM_SYSNAME}": "w140.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "OpenWRT_23.05", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "gi 0/24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:a9:8a:c1:ae:9c", "{#REM_MAN_ADDRS}": "lldp:2.16.254.128.0.0.0.0.0.0.74.169.138.255.254.193.174.156", "{#REM_PORT_DESC}": "trunk: Switch (br1)/trunk: Up (eth1)", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Up (eth1)", "{#REM_SYSNAME}": "w105.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "MikroTik RouterOS 7.18.2 (stable) 2025-03-11 11:59:04 cAPGi-5HaxD2HaxD", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "te 0/4", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:28:c1:26:b9:c0", "{#REM_PORT_DESC}": "trk: sw39", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYSNAME}": "sw22.soada", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "MES2324B 28-port 1G/10G Managed Switch, Software version: 4.0.24.1", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "ac100: PRN", "{#IFDESCR}": "gigabitethernet0/11", "{#IFINDEX}": "11", "{#IFMAC}": "e4:5a:d4:d8:c4:cb", "{#IFNAME}": "gi 0/11", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "ac100: PRN", "{#IFDESCR}": "gigabitethernet0/12", "{#IFINDEX}": "12", "{#IFMAC}": "e4:5a:d4:d8:c4:cc", "{#IFNAME}": "gi 0/12", "{#IFTYPE}": "6"},

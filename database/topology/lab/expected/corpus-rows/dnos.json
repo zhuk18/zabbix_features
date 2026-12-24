@@ -1,19 +1,13 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "ManagementEthernet 1/1", "{#LOC_PORT_NUM}": "9437185", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ManagementEthernet 1/1", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "fortyGigE 1/49", "{#LOC_PORT_NUM}": "2103301", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 fb 1f fb", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/50", "{#REM_SYSNAME}": "abc-cs2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "fortyGigE 1/53", "{#LOC_PORT_NUM}": "2105349", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/53", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "fortyGigE 1/54", "{#LOC_PORT_NUM}": "2105861", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/54", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "ManagementEthernet 1/1", "{#LOC_PORT_NUM}": "9437185", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ManagementEthernet 1/1", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Dell EMC Real Time Operating System Software. Dell EMC Operating System Version: 2.0. Dell EMC Application Software Version: 9.14(0.1) Copyright (c) 1999-2018 Dell Inc. All Rights Reserved.Build Time: Fri Aug 10 23:10:14 2018", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "fortyGigE 1/49", "{#LOC_PORT_NUM}": "2103301", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 fb 1f fb", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/50", "{#REM_SYSNAME}": "abc-cs2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Dell EMC Real Time Operating System Software. Dell EMC Operating System Version: 2.0. Dell EMC Application Software Version: 9.14(0.2) Copyright (c) 1999-2018 Dell Inc. All Rights Reserved.Build Time: Sat Sep 22 02:36:45 2018", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "fortyGigE 1/53", "{#LOC_PORT_NUM}": "2105349", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/53", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Dell EMC Real Time Operating System Software. Dell EMC Operating System Version: 2.0. Dell EMC Application Software Version: 9.14(0.1) Copyright (c) 1999-2018 Dell Inc. All Rights Reserved.Build Time: Fri Aug 10 23:10:14 2018", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "fortyGigE 1/54", "{#LOC_PORT_NUM}": "2105861", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4 f0 04 e1 89 18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "fortyGigE 1/54", "{#REM_SYSNAME}": "abc-ag7", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Dell EMC Real Time Operating System Software. Dell EMC Operating System Version: 2.0. Dell EMC Application Software Version: 9.14(0.1) Copyright (c) 1999-2018 Dell Inc. All Rights Reserved.Build Time: Fri Aug 10 23:10:14 2018", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "..", "{#IFDESCR}": "ManagementEthernet 2/1", "{#IFINDEX}": "10485761", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ManagementEthernet 2/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "..", "{#IFDESCR}": "ManagementEthernet 3/1", "{#IFINDEX}": "11534337", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "ManagementEthernet 3/1", "{#IFTYPE}": "6"},

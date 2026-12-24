@@ -1,17 +1,13 @@
 {
 "cdp": {"rows": [
-{"{#IFINDEX}": "436404224", "{#IFNAME}": "Ethernet1/49", "{#REM_MAN_ADDRS}": "cdp:1:00:11:22:33:44:56", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/49", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "router switch cvtaStpDispute", "{#SOURCE}": "cdp"},
-{"{#IFINDEX}": "83886080", "{#IFNAME}": "mgmt0", "{#REM_MAN_ADDRS}": "cdp:1:00:11:22:33:44:55", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0/0", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "router switch igmp", "{#SOURCE}": "cdp"}
+{"{#IFINDEX}": "436404224", "{#IFNAME}": "Ethernet1/49", "{#REM_MAN_ADDRS}": "cdp:1:00:11:22:33:44:56", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/49", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "router switch cvtaStpDispute", "{#REM_SYS_DESC}": "N3K-C3064PQ-10GE, Cisco Nexus Operating System (NX-OS) Software, Version 7.0(3)I7(8)", "{#SOURCE}": "cdp"},
+{"{#IFINDEX}": "83886080", "{#IFNAME}": "mgmt0", "{#REM_MAN_ADDRS}": "cdp:1:00:11:22:33:44:55", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0/0", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "<private>, Some OS", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rows": [
-
-]},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "Ethernet1/49", "{#LOC_PORT_NUM}": "436404224", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:e7:28:92:28:78", "{#REM_MAN_ADDRS}": "lldp:1.4.172.30.192.161 lldp:6.6.24.231.40.146.40.120", "{#REM_PORT_DESC}": "Uplink", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/49", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "Ethernet1/49", "{#LOC_PORT_NUM}": "436404224", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:e7:28:92:28:78", "{#REM_MAN_ADDRS}": "lldp:1.4.172.30.192.161 lldp:6.6.24.231.40.146.40.120", "{#REM_PORT_DESC}": "Uplink", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/49", "{#REM_SYSNAME}": "<private>", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Cisco Nexus Operating System (NX-OS) Software 7.0(3)I7(8) TAC support: http://www.cisco.com/tac Copyright (c) 2002-2020, Cisco Systems, Inc. All rights reserved.", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Uplink", "{#IFDESCR}": "port-channel10", "{#IFINDEX}": "369098761", "{#IFMAC}": "f8:72:ea:e0:09:98", "{#IFNAME}": "port-channel10", "{#IFTYPE}": "53"},
 {"{#IFALIAS}": "das_ist_n_test", "{#IFDESCR}": "Ethernet1/7", "{#IFINDEX}": "436232192", "{#IFMAC}": "f8:72:ea:e0:09:6e", "{#IFNAME}": "Ethernet1/7", "{#IFTYPE}": "6"},

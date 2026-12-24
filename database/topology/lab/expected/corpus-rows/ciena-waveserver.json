@@ -1,18 +1,12 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "1/3", "{#LOC_PORT_NUM}": "48", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:30:0c:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.16.100.20", "{#REM_PORT_DESC}": "100 Gig Ethernet Port", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "1/3", "{#REM_SYSNAME}": "8700", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "1/7", "{#LOC_PORT_NUM}": "112", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:30:0c:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.16.100.20", "{#REM_PORT_DESC}": "100 Gig Ethernet Port", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "2/3", "{#REM_SYSNAME}": "8700", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "08:66:11:df", "{#REM_MAN_ADDRS}": "lldp:6.6.8.102.31.1.17.223", "{#REM_PORT_DESC}": "Waveserver_DCN", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ethernet1/11", "{#REM_SYSNAME}": "PaloAlto", "{#REM_SYS_CAP}": "repeater stationOnly", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "1/3", "{#LOC_PORT_NUM}": "48", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "18:30:0c:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.16.100.20", "{#REM_PORT_DESC}": "100 Gig Ethernet Port", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "1/3", "{#REM_SYSNAME}": "8700", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "8700 4-slot Packetwave Platform", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/7", "{#LOC_PORT_NUM}": "112", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:30:0c:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.16.100.20", "{#REM_PORT_DESC}": "100 Gig Ethernet Port", "{#REM_PORT_TYPE}": "interfaceAlias", "{#REM_PORT}": "2/3", "{#REM_SYSNAME}": "8700", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "8700 4-slot Packetwave Platform", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "08:66:11:df", "{#REM_MAN_ADDRS}": "lldp:6.6.8.102.31.1.17.223", "{#REM_PORT_DESC}": "Waveserver_DCN", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ethernet1/11", "{#REM_SYSNAME}": "PaloAlto", "{#REM_SYS_CAP}": "repeater stationOnly", "{#REM_SYS_DESC}": "Palo Alto Networks PA-5200 series firewall", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Ciena Waveserver 100GigEthernet 1.1", "{#IFINDEX}": "4", "{#IFMAC}": "2c:39:c1:08:05:99", "{#IFNAME}": "1.1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "Ciena Waveserver 100GigEthernet 1.2", "{#IFINDEX}": "5", "{#IFMAC}": "2c:39:c1:08:05:9a", "{#IFNAME}": "1.2", "{#IFTYPE}": "6"},

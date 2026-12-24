@@ -1,20 +1,14 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "ethernet1/1/25", "{#LOC_PORT_NUM}": "612", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "4c:d9:8f:fb:1e:fe", "{#REM_PORT_DESC}": "VLT", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ethernet1/1/25", "{#REM_SYSNAME}": "1007-lan-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "ethernet1/1/26", "{#LOC_PORT_NUM}": "616", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "4c:d9:8f:fb:1e:fe", "{#REM_PORT_DESC}": "VLT", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ethernet1/1/26", "{#REM_SYSNAME}": "1007-lan-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "ethernet1/1/29", "{#LOC_PORT_NUM}": "628", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4:fc:82:36:23:c0", "{#REM_PORT_DESC}": "ae3", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "517", "{#REM_SYSNAME}": "core-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "ethernet1/1/30", "{#LOC_PORT_NUM}": "632", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:8e:38:55:de:f6", "{#REM_PORT_DESC}": "Not Advertised", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet 1/43", "{#REM_SYSNAME}": "Not Advertised", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "mgmt1/1/1", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:18:77:dd:6f:ca", "{#REM_PORT_DESC}": "Gi1/0/6", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/6", "{#REM_SYSNAME}": "1007-mnt-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "ethernet1/1/25", "{#LOC_PORT_NUM}": "612", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "4c:d9:8f:fb:1e:fe", "{#REM_PORT_DESC}": "VLT", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ethernet1/1/25", "{#REM_SYSNAME}": "1007-lan-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "Dell EMC Networking OS10 Enterprise.", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "ethernet1/1/26", "{#LOC_PORT_NUM}": "616", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "4c:d9:8f:fb:1e:fe", "{#REM_PORT_DESC}": "VLT", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ethernet1/1/26", "{#REM_SYSNAME}": "1007-lan-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "Dell EMC Networking OS10 Enterprise.", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "ethernet1/1/29", "{#LOC_PORT_NUM}": "628", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4:fc:82:36:23:c0", "{#REM_PORT_DESC}": "ae3", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "517", "{#REM_SYSNAME}": "core-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex4300-32f internet router, kernel JUNOS 17.3R3.10, Build date: 2018-09-07 02:06:48 UTC Copyright (c) 1996-2018 Juniper Networks, Inc.", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "ethernet1/1/30", "{#LOC_PORT_NUM}": "632", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:8e:38:55:de:f6", "{#REM_PORT_DESC}": "Not Advertised", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet 1/43", "{#REM_SYSNAME}": "Not Advertised", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "Not Advertised", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "mgmt1/1/1", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:18:77:dd:6f:ca", "{#REM_PORT_DESC}": "Gi1/0/6", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/6", "{#REM_SYSNAME}": "1007-mnt-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "Not Advertised", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "PO-1", "{#IFDESCR}": "ethernet1/1/30", "{#IFINDEX}": "42", "{#IFMAC}": "68:4f:64:01:51:10", "{#IFNAME}": "ethernet1/1/30", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "PO-2", "{#IFDESCR}": "ethernet1/1/29", "{#IFINDEX}": "41", "{#IFMAC}": "68:4f:64:01:51:0f", "{#IFNAME}": "ethernet1/1/29", "{#IFTYPE}": "6"},

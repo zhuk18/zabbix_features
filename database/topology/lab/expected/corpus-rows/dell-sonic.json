@@ -1,10 +1,6 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Eth1/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxx-GSHPBK3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:29:19:d0:25:58", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth1/15", "{#LOC_PORT_NUM}": "15", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxx5T6PSV3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:1a:3d:4f:f5:c1", "{#SOURCE}": "lldp"},
@@ -24,15 +20,13 @@
 {"{#LOC_PORT_ID}": "Eth1/46", "{#LOC_PORT_NUM}": "46", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxx-617T0U9", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "cc:96:e5:d0:fa:89", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth1/47", "{#LOC_PORT_NUM}": "47", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxx-T00634I", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "c4:5a:b1:e0:c0:f5", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth1/48", "{#LOC_PORT_NUM}": "48", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "28:f1:0e:fb:09:d8", "{#REM_PORT_DESC}": "Gi1/0/44", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/44", "{#REM_SYSNAME}": "xxxxx-xxx-xxx-sw-acc02", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth1/53", "{#LOC_PORT_NUM}": "53", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:65:5f:f5:f5:40", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.25.217", "{#REM_PORT_DESC}": "Ethernet56", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "Eth1/54", "{#REM_SYSNAME}": "xxxxx-xxx-xxx-sw-dist01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth1/53", "{#LOC_PORT_NUM}": "53", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:65:5f:f5:f5:40", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.25.217", "{#REM_PORT_DESC}": "Ethernet56", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "Eth1/54", "{#REM_SYSNAME}": "xxxxx-xxx-xxx-sw-dist01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "SONiC Software Version: SONiC.4.4.1-Lite - HwSku: DELL-E3248P - Distribution: Debian 11.11 - Kernel: 5.10.0-21-amd64", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth1/7", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxx-21I0STP", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:29:19:d0:20:b9", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth1/8", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxx-I7JNF7T", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:91:a1:7a:b4:1a", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth1/9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "xxxxxBH5VDK3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "ac:91:a1:81:8f:d5", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "eth0", "{#LOC_PORT_NUM}": "1000", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:8e:38:3b:99:69", "{#REM_PORT_DESC}": "Uplink to management network", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/42", "{#REM_SYSNAME}": "xxxxx-xxx-xxx-sw-acc-warehouse01", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Management0", "{#IFDESCR}": "eth0", "{#IFINDEX}": "1000", "{#IFMAC}": "e8:65:5f:f5:ee:41", "{#IFNAME}": "eth0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "xxxxx Help Desk", "{#IFDESCR}": "Vlan1", "{#IFINDEX}": "30001", "{#IFMAC}": "e8:65:5f:f5:ee:41", "{#IFNAME}": "Vlan1", "{#IFTYPE}": "136"},

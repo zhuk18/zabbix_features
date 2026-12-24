@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "None", "{#IFDESCR}": "Cambium 10/100 Ethernet", "{#IFINDEX}": "1", "{#IFMAC}": "0a:00:3e:a0:90:3b", "{#IFNAME}": "et1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "None", "{#IFDESCR}": "Canopy MultiPoint", "{#IFINDEX}": "2", "{#IFMAC}": "1a:00:3e:a0:90:3b", "{#IFNAME}": "rf1", "{#IFTYPE}": "6"},

@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "02:00:9a:98:ac:2b", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:23:33:92:e3", "{#REM_MAN_ADDRS}": "lldp:1.4.127.0.1.1", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:23:33:92:e3", "{#REM_SYSNAME}": "RT-AX5400", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "02:00:9a:98:ac:2b", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "02:00:23:33:92:e3", "{#REM_MAN_ADDRS}": "lldp:1.4.127.0.1.1", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "02:00:23:33:92:e3", "{#REM_SYSNAME}": "RT-AX5400", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Linux 4.19.183 #1 SMP PREEMPT Sun Nov 5 01:28:35 CST 2023 armv7l", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Console port", "{#IFINDEX}": "85", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console85", "{#IFTYPE}": "33"},
 {"{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "02:00:9a:98:ac:2b", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

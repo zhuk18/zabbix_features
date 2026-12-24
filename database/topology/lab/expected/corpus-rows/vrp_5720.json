@@ -1,20 +1,14 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "GigabitEthernet0/0/14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:a0:f8:cf:af:39", "{#REM_PORT_DESC}": "HUAWEI, AR Series, GigabitEthernet0/0/7 Interface", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0/0/7", "{#REM_SYSNAME}": "LNS-Huawei", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "MEth0/0/1", "{#LOC_PORT_NUM}": "901", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:68:10", "{#REM_PORT_DESC}": "Mgmt LAB Huawei", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0/0/1", "{#REM_SYSNAME}": "pm-test", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "XGigabitEthernet0/0/1", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:f9:ad:b8:81", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "10GE1/0/42", "{#REM_SYSNAME}": "CE-NG", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "XGigabitEthernet0/0/2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:61:60", "{#REM_PORT_DESC}": "XGigabitEthernet0/0/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/1", "{#REM_SYSNAME}": "Zrih", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "XGigabitEthernet0/0/4", "{#LOC_PORT_NUM}": "52", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:f9:ad:b8:81", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "10GE1/0/41", "{#REM_SYSNAME}": "CE-NG", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "GigabitEthernet0/0/14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "14:a0:f8:cf:af:39", "{#REM_PORT_DESC}": "HUAWEI, AR Series, GigabitEthernet0/0/7 Interface", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0/0/7", "{#REM_SYSNAME}": "LNS-Huawei", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Huawei AR1220E Huawei Versatile Routing Platform Software  VRP (R) software,Version 5.160 (AR1220E V200R007C00SPC900) Copyright (C) 2011-2016 Huawei Technologies Co., Ltd", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "MEth0/0/1", "{#LOC_PORT_NUM}": "901", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:68:10", "{#REM_PORT_DESC}": "Mgmt LAB Huawei", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0/0/1", "{#REM_SYSNAME}": "pm-test", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "S5720-56C-PWR-EI-AC Huawei Versatile Routing Platform Software VRP (R) software, Version 5.170 (S5720 V200R010C00SPC600) Copyright (C) 2000-2016 HUAWEI TECH CO., LTD", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "XGigabitEthernet0/0/1", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:f9:ad:b8:81", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "10GE1/0/42", "{#REM_SYSNAME}": "CE-NG", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Huawei Versatile Routing Platform Software VRP (R) software, Version 8.150 (CE6855HI V200R002C50SPC800) Copyright (C) 2012-2017 Huawei Technologies Co., Ltd. HUAWEI CE6855-48S6Q-HI", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "XGigabitEthernet0/0/2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:61:60", "{#REM_PORT_DESC}": "XGigabitEthernet0/0/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/1", "{#REM_SYSNAME}": "Zrih", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "S5720-56C-PWR-EI-AC Huawei Versatile Routing Platform Software VRP (R) software, Version 5.170 (S5720 V200R010C00SPC600) Copyright (C) 2000-2016 HUAWEI TECH CO., LTD", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "XGigabitEthernet0/0/4", "{#LOC_PORT_NUM}": "52", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:f9:ad:b8:81", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "10GE1/0/41", "{#REM_SYSNAME}": "CE-NG", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Huawei Versatile Routing Platform Software VRP (R) software, Version 8.150 (CE6855HI V200R002C50SPC800) Copyright (C) 2012-2017 Huawei Technologies Co., Ltd. HUAWEI CE6855-48S6Q-HI", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "*** PC ip, gw .254 ***", "{#IFDESCR}": "GigabitEthernet0/0/38", "{#IFINDEX}": "43", "{#IFMAC}": "48:8e:ef:71:66:e0", "{#IFNAME}": "GigabitEthernet0/0/38", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "do not modify", "{#IFDESCR}": "GigabitEthernet0/0/2.1", "{#IFINDEX}": "61", "{#IFMAC}": "48:8e:ef:71:66:e0", "{#IFNAME}": "GigabitEthernet0/0/2.1", "{#IFTYPE}": "135"},

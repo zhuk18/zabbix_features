@@ -1,22 +1,16 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "port10", "{#LOC_PORT_NUM}": "10", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "XXX-LT-24392", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:f3:eb:12", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "port17", "{#LOC_PORT_NUM}": "17", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:c6:91:ac:43:31", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:c6:91:ac:43:31", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "port22", "{#LOC_PORT_NUM}": "22", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "10.10.20.38", "{#REM_PORT_DESC}": "WAN PORT", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:5e:0c:46:17:ed", "{#REM_SYSNAME}": "SIP-T41S", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "port37", "{#LOC_PORT_NUM}": "37", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "10.10.20.27", "{#REM_PORT_DESC}": "WAN PORT", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:5e:0c:46:16:04", "{#REM_SYSNAME}": "SIP-T41S", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "port45", "{#LOC_PORT_NUM}": "45", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "10.10.20.42", "{#REM_PORT_DESC}": "WAN PORT", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:5e:0c:46:16:a2", "{#REM_SYSNAME}": "SIP-T41S", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:80:2c:ba:5e:2f", "{#REM_MAN_ADDRS}": "lldp:1.172.24.92.21", "{#REM_PORT_DESC}": "port9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port9", "{#REM_SYSNAME}": "01-04-U32-22431", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:80:2c:ba:93:f3", "{#REM_PORT_DESC}": "port9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port9", "{#REM_SYSNAME}": "03-01-U32-22430", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "port22", "{#LOC_PORT_NUM}": "22", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "10.10.20.38", "{#REM_PORT_DESC}": "WAN PORT", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:5e:0c:46:17:ed", "{#REM_SYSNAME}": "SIP-T41S", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "66.86.188.8", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port37", "{#LOC_PORT_NUM}": "37", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "10.10.20.27", "{#REM_PORT_DESC}": "WAN PORT", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:5e:0c:46:16:04", "{#REM_SYSNAME}": "SIP-T41S", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "66.86.188.8", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "port45", "{#LOC_PORT_NUM}": "45", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "10.10.20.42", "{#REM_PORT_DESC}": "WAN PORT", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:5e:0c:46:16:a2", "{#REM_SYSNAME}": "SIP-T41S", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "66.86.188.8", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:80:2c:ba:5e:2f", "{#REM_MAN_ADDRS}": "lldp:1.172.24.92.21", "{#REM_PORT_DESC}": "port9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port9", "{#REM_SYSNAME}": "01-04-U32-22431", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "FortiSwitch-1048E v7.6.0,build1015,240812 (GA)", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:80:2c:ba:93:f3", "{#REM_PORT_DESC}": "port9", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port9", "{#REM_SYSNAME}": "03-01-U32-22430", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "FortiSwitch-1048E v7.6.0,build1015,240812 (GA)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "_FlInK1_MLAG0_", "{#IFDESCR}": "_FlInK1_MLAG0_(primary)", "{#IFINDEX}": "55", "{#IFMAC}": "78:18:ec:d4:8d:f3", "{#IFNAME}": "_FlInK1_MLAG0_", "{#IFTYPE}": "54"},
 {"{#IFALIAS}": "internal", "{#IFDESCR}": "internal", "{#IFINDEX}": "54", "{#IFMAC}": "78:18:ec:d4:8d:c0", "{#IFNAME}": "internal", "{#IFTYPE}": "6"},

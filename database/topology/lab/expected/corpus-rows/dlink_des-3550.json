@@ -1,17 +1,11 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "1/49", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "5c:d9:98:3e:bb:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B48 Port 8", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "5c:d9:98:3e:bb:ff", "{#REM_SYSNAME}": "PCM Eikenhof B4-RTR1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "1/50", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:ad:24:6c:df:80", "{#REM_PORT_DESC}": "D-Link DGS-3000-28XMP R4.00.017 Port 26", "{#REM_PORT_TYPE}": "macAddress", "{#REM_SYSNAME}": "PCM B4 WLAN SW 138.78", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "1/49", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "5c:d9:98:3e:bb:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B48 Port 8", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "5c:d9:98:3e:bb:ff", "{#REM_SYSNAME}": "PCM Eikenhof B4-RTR1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Gigabit Ethernet Switch", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1/50", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:ad:24:6c:df:80", "{#REM_PORT_DESC}": "D-Link DGS-3000-28XMP R4.00.017 Port 26", "{#REM_PORT_TYPE}": "macAddress", "{#REM_SYSNAME}": "PCM B4 WLAN SW 138.78", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Gigabit Ethernet Switch", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 2001", "{#IFINDEX}": "3024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 2001", "{#IFTYPE}": "135"},

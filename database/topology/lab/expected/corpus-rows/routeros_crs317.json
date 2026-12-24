@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "esxi2.jason.corp.local - iSCSI", "{#IFDESCR}": "sfp-sfpplus10", "{#IFINDEX}": "10", "{#IFMAC}": "cc:2d:e0:a3:3d:de", "{#IFNAME}": "sfp-sfpplus10", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "esxi2.jason.corp.local", "{#IFDESCR}": "sfp-sfpplus9", "{#IFINDEX}": "9", "{#IFMAC}": "cc:2d:e0:a3:3d:dd", "{#IFNAME}": "sfp-sfpplus9", "{#IFTYPE}": "6"},

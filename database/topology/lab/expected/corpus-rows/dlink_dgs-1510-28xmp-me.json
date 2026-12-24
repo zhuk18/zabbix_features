@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "18:0f:76:0c:bb:b9", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1e:58:5c:09:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B47 Port 6", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1e:58:5c:09:ff", "{#REM_SYSNAME}": "PCM F-blok-RTR3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "18:0f:76:0c:bb:b9", "{#LOC_PORT_NUM}": "25", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1e:58:5c:09:00", "{#REM_PORT_DESC}": "D-Link DGS-3627G R3.00.B47 Port 6", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:1e:58:5c:09:ff", "{#REM_SYSNAME}": "PCM F-blok-RTR3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Gigabit Ethernet Switch", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 2002", "{#IFINDEX}": "3025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 2002", "{#IFTYPE}": "135"},

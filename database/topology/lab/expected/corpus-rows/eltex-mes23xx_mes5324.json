@@ -1,17 +1,13 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "te1/0/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:28:c1:8e:49:00", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te2/0/3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/13", "{#LOC_PORT_NUM}": "13", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "44:67:47:62:60:e2", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "44:67:47:62:60:e2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "44:67:47:62:61:9c", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "44:67:47:62:61:9c", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4:5a:d4:08:fe:00", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/22", "{#LOC_PORT_NUM}": "22", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e4:5a:d4:64:db:40", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "te1/0/23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "2c:c8:1b:d3:41:58", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.10.254", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "vlan10 - switch mgmt", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "te1/0/23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "2c:c8:1b:d3:41:58", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.10.254", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "vlan10 - switch mgmt", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "MikroTik RouterOS 7.0.4 (stable) Jun/16/2021 15:11:29 CCR2004-16G-2S+", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/3", "{#LOC_PORT_NUM}": "3", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d9:e3:cf:b4:c0", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:28:c1:8d:e0:c0", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/5", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:28:c1:8e:49:00", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
@@ -31,9 +27,7 @@
 {"{#LOC_PORT_ID}": "te2/0/7", "{#LOC_PORT_NUM}": "59", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d9:e3:cf:b4:c0", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te2/0/4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te2/0/8", "{#LOC_PORT_NUM}": "60", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:28:c1:8d:e0:c0", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "e0:d9:e3:f2:90:40", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
 {"{#IFDESCR}": "10", "{#IFINDEX}": "100009", "{#IFMAC}": "e0:d9:e3:f2:90:40", "{#IFNAME}": "10", "{#IFTYPE}": "53"},

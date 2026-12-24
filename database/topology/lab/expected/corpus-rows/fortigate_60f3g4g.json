@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_NUM}": "16", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:12:34:56:78:9a", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.1.2", "{#REM_PORT_DESC}": "port12", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port12", "{#REM_SYSNAME}": "forti-60f-3g4g", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_NUM}": "16", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e8:12:34:56:78:9a", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.1.2", "{#REM_PORT_DESC}": "port12", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "port12", "{#REM_SYSNAME}": "forti-60f-3g4g", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "FortiSwitchRugged-112D-POE v6.4.5,build0461,201215 (GA)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "DCN", "{#IFDESCR}": "To yyyy", "{#IFINDEX}": "20", "{#IFMAC}": "d4:76:a0:5b:47:5c", "{#IFNAME}": "VLANxxxx", "{#IFTYPE}": "135"},
 {"{#IFALIAS}": "SSL VPN interface", "{#IFINDEX}": "5", "{#IFNAME}": "ssl.root", "{#IFTYPE}": "131"},

@@ -1,17 +1,11 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "80:2a:a8:4d:a4:36", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "80:2a:a8:4d:a4:38", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "30:9c:23:7d:90:2a", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "30:9c:23:7d:90:2a", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "CPU Interface for Slot: 5 Port: 1", "{#IFINDEX}": "65", "{#IFMAC}": "f0:3e:34:f3:42:c3", "{#IFNAME}": "CPU Interface:  5/1", "{#IFTYPE}": "1"},
 {"{#IFDESCR}": "Link Aggregate 1", "{#IFINDEX}": "66", "{#IFMAC}": "f0:3e:34:f3:42:c4", "{#IFNAME}": "3/1", "{#IFTYPE}": "1"},

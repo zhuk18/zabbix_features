@@ -1,17 +1,11 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "Eth 1/27", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "64:9d:99:10:05:ec", "{#REM_MAN_ADDRS}": "lldp:6.6.100.157.153.16.5.236", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Eth 1/28", "{#REM_SYSNAME}": "sw11406", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth 1/28", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "64:9d:99:10:05:f6", "{#REM_MAN_ADDRS}": "lldp:6.6.100.157.153.16.5.246", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 27", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Eth 1/27", "{#REM_SYSNAME}": "sw11398", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "Eth 1/27", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "64:9d:99:10:05:ec", "{#REM_MAN_ADDRS}": "lldp:6.6.100.157.153.16.5.236", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 28", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Eth 1/28", "{#REM_SYSNAME}": "sw11406", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "S3900-24T4S", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth 1/28", "{#LOC_PORT_NUM}": "28", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "64:9d:99:10:05:f6", "{#REM_MAN_ADDRS}": "lldp:6.6.100.157.153.16.5.246", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 27", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Eth 1/27", "{#REM_SYSNAME}": "sw11398", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "S3900-24T4S", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "mgmt", "{#IFDESCR}": "VLAN ID 2000", "{#IFINDEX}": "3000", "{#IFMAC}": "64:9d:99:10:06:32", "{#IFNAME}": "VLAN2000", "{#IFTYPE}": "136"},
 {"{#IFALIAS}": "sw11398 1/27", "{#IFDESCR}": "Ethernet Port on unit 1, port 28", "{#IFINDEX}": "28", "{#IFMAC}": "64:9d:99:10:06:4e", "{#IFNAME}": "Port28", "{#IFTYPE}": "6"},

@@ -1,16 +1,10 @@
 {
-"cdp": {"rows": [
-
-]},
-"device": {"rows": [
-
-]},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "ethernet0/8/0", "{#LOC_PORT_NUM}": "234946560", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:4c:7f:24:1a:f0", "{#REM_PORT_DESC}": "holt02-uz", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/17", "{#REM_SYSNAME}": "HW01-UZ", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "ethernet0/8/0", "{#LOC_PORT_NUM}": "234946560", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:4c:7f:24:1a:f0", "{#REM_PORT_DESC}": "holt02-uz", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "XGigabitEthernet0/0/17", "{#REM_SYSNAME}": "HW01-UZ", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "S6720-30C-EI-24S-AC Huawei Versatile Routing Platform Software VRP (R) software, Version 5.170 (S6720 V200R010C00SPC600) Copyright (C) 2000-2016 HUAWEI TECH CO., LTD", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rows": [
-
-]},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFALIAS}": "HUAWEI, SmartAX Series, InLoopBack0 Interface", "{#IFDESCR}": "InLoopBack0", "{#IFINDEX}": "128", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "InLoopBack0", "{#IFTYPE}": "24"},
 {"{#IFALIAS}": "HUAWEI, SmartAX Series, meth0 Interface", "{#IFDESCR}": "meth0", "{#IFINDEX}": "263", "{#IFMAC}": "04:f9:38:b2:d9:77", "{#IFNAME}": "meth0", "{#IFTYPE}": "6"},

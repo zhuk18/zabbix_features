@@ -1,16 +1,10 @@
 {
 "cdp": {"rows": [
-{"{#IFINDEX}": "5", "{#IFNAME}": "Te1/0/3", "{#REM_MAN_ADDRS}": "cdp:1:c0:a8:0a:02", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/28", "{#REM_SYSNAME}": "core.example.com(SSI18110EXV)", "{#REM_SYS_CAP}": "router switch igmp cvtaStpDispute", "{#SOURCE}": "cdp"}
+{"{#IFINDEX}": "5", "{#IFNAME}": "Te1/0/3", "{#REM_MAN_ADDRS}": "cdp:1:c0:a8:0a:02", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/28", "{#REM_SYSNAME}": "core.example.com(SSI18110EXV)", "{#REM_SYS_CAP}": "router switch igmp cvtaStpDispute", "{#REM_SYS_DESC}": "N5K-C5548UP, Cisco Nexus Operating System (NX-OS) Software, Version 6.0(2)N2(5)", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rows": [
-
-]},
-"lldp": {"rows": [
-
-]},
-"mndp": {"rows": [
-
-]},
+"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Capwap0", "{#IFINDEX}": "17", "{#IFNAME}": "Ca0", "{#IFTYPE}": "1"},
 {"{#IFDESCR}": "GigabitEthernet0/0", "{#IFINDEX}": "1", "{#IFMAC}": "20:bb:c0:a2:93:80", "{#IFNAME}": "Gi0/0", "{#IFTYPE}": "6"},
