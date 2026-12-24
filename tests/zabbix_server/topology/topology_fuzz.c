@@ -10,7 +10,7 @@
  *
  *   norm   the normalization functions of topology_normalize.c on random and mutated text
  *   rows   the snapshot row path: the text of a snapshot value -> zbx_json -> zbx_topology_normalize_row_json ->
- *          zbx_jv_parse / zbx_jv_dump / clone / equal, and the local port resolver of topology_observe.c
+ *          zbx_jv_parse / zbx_jv_dump / clone / equal, and the local port resolver of the run (topology_neighbors.c)
  *
  * Build with -fsanitize=address,undefined; the target runs for N seconds from a seed:
  *
@@ -21,8 +21,9 @@
  *   gcc -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -DHAVE_CONFIG_H -Iinclude \
  *       -Iinclude/common (and the other include/ subfolders) -Isrc/libs -Isrc/zabbix_server/topology \
  *       tests/zabbix_server/topology/topology_fuzz.c src/zabbix_server/topology/topology_normalize.c \
- *       src/zabbix_server/topology/topology_observe.c src/zabbix_server/topology/topology_jv.c \
- *       -Wl,--start-group $(find src/libs -name "*.a") -Wl,--end-group -lpcre2-8 -lmysqlclient -lz -lzstd \
+ *       src/zabbix_server/topology/topology_jv.c \
+ *       -Wl,--start-group src/zabbix_server/topology/libzbx_topology.a $(find src/libs -name "*.a") -Wl,--end-group \
+ *       -lpcre2-8 -lmysqlclient -lz -lzstd \
  *       -lssl -lcrypto -lresolv -lm -lnetsnmp -lpthread -levent_core -levent_extra -levent_pthreads
  *
  * Any sanitizer report, abort or a result that is not NULL or a NUL-terminated string stops the run.
@@ -34,8 +35,8 @@
 #include "zbxalgo.h"
 #include "zbxstr.h"
 #include "topology_normalize.h"
-#include "topology_observe.h"
 #include "topology_jv.h"
+#include "topology_run.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -146,7 +147,8 @@ static size_t	build(char *buf, size_t max)
 static size_t	build_rows(char *buf, size_t max)
 {
 	static const char	*keys[] = {"if_index", "name", "descr", "mac", "chassis", "sysname", "local_port",
-			"remote", "mgmt", "type", "speed", "oper", "admin", "addr", "far_port_reason", "kind", "id"};
+			"remote", "mgmt", "type", "speed", "oper", "admin", "addr", "far_port_reason", "kind", "id",
+			"loc_port_num", "loc_port_id", "loc_port_id_type", "loc_port_desc", "if_name"};
 	size_t			len = 0, rows = pick(5);
 
 	len += (size_t)zbx_snprintf(buf, max, "[");
@@ -270,7 +272,7 @@ static void	rows_once(const char *text)
 	struct zbx_json_parse	jp, row_jp;
 	const char		*p = NULL;
 	zbx_jv_t		*v, *c;
-	char			*dump, *normalized, *problem = NULL, *res;
+	char			*dump, *normalized, *problem = NULL;
 
 	/* the snapshot value as the model load reads it: every row object to the normalizer */
 	if (SUCCEED == zbx_json_open(text, &jp))
@@ -338,9 +340,24 @@ static void	rows_once(const char *text)
 	v = zbx_jv_parse_obj(text);
 	zbx_jv_free(v);
 
-	res = zbx_topology_resolve_local_port_json(text);
-	check_text("resolve", res);
-	zbx_free(res);
+	/* every element of the array is a PORTS row of the reporter, and then a neighbor row to resolve */
+	if (NULL != (v = zbx_jv_parse(text)))
+	{
+		zbx_vector_ptr_t	ports;
+
+		zbx_vector_ptr_create(&ports);
+		for (int i = 0; i < zbx_jv_len(v); i++)
+			zbx_topology_neighbors_port_add(&ports, zbx_jv_val_at(v, i));
+		for (int i = 0; i < zbx_jv_len(v); i++)
+		{
+			zbx_int64_t	if_index;
+
+			check_text("resolve", zbx_topology_neighbors_local_port(zbx_jv_val_at(v, i), &ports, &if_index));
+		}
+		zbx_vector_ptr_clear_ext(&ports, (zbx_clean_func_t)zbx_topology_neighbors_port_free);
+		zbx_vector_ptr_destroy(&ports);
+		zbx_jv_free(v);
+	}
 }
 
 int	main(int argc, char **argv)

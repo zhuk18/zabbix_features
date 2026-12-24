@@ -10,10 +10,9 @@ TOPOLOGY_TEST_LIBS = \
 
 topology_normalize_test_SOURCES = \
 	topology_normalize_test.c \
-	../../../src/zabbix_server/topology/topology_normalize.c \
-	../../../src/zabbix_server/topology/topology_observe.c
+	../../../src/zabbix_server/topology/topology_normalize.c
 
-topology_normalize_test_LDADD = $(TOPOLOGY_TEST_LIBS) @SERVER_LIBS@
+topology_normalize_test_LDADD = ../../../src/zabbix_server/topology/libzbx_topology.a $(TOPOLOGY_TEST_LIBS) @SERVER_LIBS@
 topology_normalize_test_LDFLAGS = @SERVER_LDFLAGS@ $(CMOCKA_LDFLAGS) $(YAML_LDFLAGS) $(TLS_LDFLAGS) \
 	-Wl,--wrap=fopen \
 	-Wl,--wrap=fclose \

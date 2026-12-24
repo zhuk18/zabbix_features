@@ -7,8 +7,6 @@ libzbx_topology_a_SOURCES = \
 	topology_manager.h \
 	topology_model.c \
 	topology_model.h \
-	topology_observe.c \
-	topology_observe.h \
 	topology_normalize.c \
 	topology_normalize.h \
 	topology_normalize_tables.h \

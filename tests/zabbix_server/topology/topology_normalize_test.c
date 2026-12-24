@@ -11,7 +11,8 @@
 #include "zbxalgo.h"
 #include "../../zbxmockassert.h"
 #include "../../../src/zabbix_server/topology/topology_normalize.h"
-#include "../../../src/zabbix_server/topology/topology_observe.h"
+#include "../../../src/zabbix_server/topology/topology_jv.h"
+#include "../../../src/zabbix_server/topology/topology_run.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -255,6 +256,49 @@ static void check_hex_case(const zbx_jsonobj_t *input, const zbx_jsonobj_t *expe
 	zbx_free(copy);
 }
 
+/* the cases `local_port` on the code of the run: the ports are built from PORTS rows as pass B builds them */
+static void	check_local_port(const zbx_jsonobj_t *input, const zbx_jsonobj_t *expected)
+{
+	char			*input_json = NULL, *expected_json = NULL;
+	size_t			input_alloc = 0, input_offset = 0, expected_alloc = 0, expected_offset = 0;
+	zbx_jv_t		*in, *want;
+	const zbx_jv_t		*list, *want_index, *want_reason;
+	zbx_vector_ptr_t	ports;
+	zbx_int64_t		if_index = -1;
+	const char		*reason;
+
+	zbx_jsonobj_to_string(&input_json, &input_alloc, &input_offset, (zbx_jsonobj_t *)input);
+	zbx_jsonobj_to_string(&expected_json, &expected_alloc, &expected_offset, (zbx_jsonobj_t *)expected);
+	in = zbx_jv_parse(input_json);
+	want = zbx_jv_parse(expected_json);
+	list = zbx_jv_get(in, "ports");
+
+	zbx_vector_ptr_create(&ports);
+	for (int i = 0; i < zbx_jv_len(list); i++)
+		zbx_topology_neighbors_port_add(&ports, zbx_jv_val_at(list, i));
+
+	reason = zbx_topology_neighbors_local_port(zbx_jv_get(in, "row"), &ports, &if_index);
+
+	want_index = zbx_jv_get(want, "if_index");
+	want_reason = zbx_jv_get(want, "reason");
+
+	if (NULL == reason)
+	{
+		if (ZBX_JV_INT != zbx_jv_type(want_index) || zbx_jv_as_int(want_index, -1) != if_index)
+			fail_msg("local_port differs: expected %s, got if_index " ZBX_FS_I64 " for %s", expected_json,
+					if_index, input_json);
+	}
+	else if (ZBX_JV_STR != zbx_jv_type(want_reason) || 0 != strcmp(zbx_jv_as_str(want_reason, ""), reason))
+		fail_msg("local_port differs: expected %s, got reason %s for %s", expected_json, reason, input_json);
+
+	zbx_vector_ptr_clear_ext(&ports, (zbx_clean_func_t)zbx_topology_neighbors_port_free);
+	zbx_vector_ptr_destroy(&ports);
+	zbx_jv_free(in);
+	zbx_jv_free(want);
+	zbx_free(input_json);
+	zbx_free(expected_json);
+}
+
 static void check_case(const char *category, int case_index, const zbx_jsonobj_t *test)
 {
 	zbx_jsonobj_t	*input = zbx_jsonobj_get_value(test, "in");
@@ -333,20 +377,7 @@ static void check_case(const char *category, int case_index, const zbx_jsonobj_t
 		zbx_free(input_json); zbx_free(expected_json); zbx_free(actual_json); zbx_free(problem);
 	}
 	else if (0 == strcmp(category, "local_port"))
-	{
-		char	*input_json = NULL, *expected_json = NULL, *actual_json;
-		size_t	input_alloc = 0, input_offset = 0, expected_alloc = 0, expected_offset = 0;
-		zbx_jsonobj_t	expected_obj, actual_obj;
-		zbx_jsonobj_to_string(&input_json, &input_alloc, &input_offset, input);
-		zbx_jsonobj_to_string(&expected_json, &expected_alloc, &expected_offset, expected);
-		actual_json = zbx_topology_resolve_local_port_json(input_json);
-		if (NULL == actual_json || SUCCEED != zbx_jsonobj_open(expected_json, &expected_obj) ||
-				SUCCEED != zbx_jsonobj_open(actual_json, &actual_obj) || 0 == json_equal(&expected_obj, &actual_obj))
-			fail_msg("%s local port differs: expected %s, got %s", category, expected_json,
-					NULL == actual_json ? "(null)" : actual_json);
-		zbx_jsonobj_clear(&expected_obj); zbx_jsonobj_clear(&actual_obj);
-		zbx_free(input_json); zbx_free(expected_json); zbx_free(actual_json);
-	}
+		check_local_port(input, expected);
 	else if (0 == strcmp(category, "port_mac"))
 	{
 		zbx_jsonobj_t	*mac = zbx_jsonobj_get_value(input, "mac"), *ports = zbx_jsonobj_get_value(input, "ports");

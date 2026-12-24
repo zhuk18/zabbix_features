@@ -291,6 +291,21 @@ int		zbx_topology_farport_classify_candidates(zbx_topology_run_t *run, zbx_jv_t 
 /* reporterNeighbors for one reporter. `reporter` is the PHP reporter array as an object:
  *   {hostid, host, snapshots: {<type>: [ {itemid, clock, old, rows: [row objects]} ]}} with type 3 NEIGHBORS = "4"? -
  * the module that builds it from the 009 model is topology_neighbors.c itself (it owns the conversion). */
+/* a port of the reporter as pass B sees it: if_index and the first non-empty name, descr, mac (NULL = not set) */
+typedef struct
+{
+	zbx_int64_t	if_index;
+	char		*name;
+	char		*descr;
+	char		*mac;
+}
+zbx_topology_port_t;
+
+void		zbx_topology_neighbors_port_add(zbx_vector_ptr_t *ports, const zbx_jv_t *row);
+void		zbx_topology_neighbors_port_free(zbx_topology_port_t *port);
+/* model 6.7.6: NULL and *if_index when the local port of a neighbor row is resolved, else the reason */
+const char	*zbx_topology_neighbors_local_port(const zbx_jv_t *row, const zbx_vector_ptr_t *ports, zbx_int64_t *if_index);
+
 /* IngestSelf::allowedAge: the allowed age in seconds of a snapshot of a rule (model 6.2, 2.96); the normalize stage
  * needs it for the flag "old" and summary.snapshots_old. Cached per run. */
 int		zbx_topology_neighbors_allowed_age(zbx_topology_run_t *run, zbx_uint64_t itemid);

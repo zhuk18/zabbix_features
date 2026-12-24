@@ -523,17 +523,9 @@ static void	nb_snapshots_of(zbx_topology_run_t *run, const zbx_topology_model_re
 /* resolveLocalPort                                                                                             */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-/* a port of the reporter as pass B sees it: if_index and the first non-empty name, descr, mac (NULL = not set) */
-typedef struct
-{
-	zbx_int64_t	if_index;
-	char	*name;
-	char	*descr;
-	char	*mac;
-}
-nb_port_t;
+typedef zbx_topology_port_t	nb_port_t;
 
-static void	nb_port_free(nb_port_t *port)
+void	zbx_topology_neighbors_port_free(zbx_topology_port_t *port)
 {
 	zbx_free(port->name);
 	zbx_free(port->descr);
@@ -586,11 +578,35 @@ static int	nb_by_index(const zbx_vector_ptr_t *ports, zbx_int64_t if_index)
 	return -1;
 }
 
+/* a PORTS row of the reporter into its list of ports: one port per if_index, the first non-empty name, descr, mac */
+void	zbx_topology_neighbors_port_add(zbx_vector_ptr_t *ports, const zbx_jv_t *row)
+{
+	zbx_int64_t	if_index = nb_empty(row, "if_index") ? 0 : (zbx_int64_t)strtoll(nb_s(row, "if_index"), NULL, 10);
+	int		p;
+	nb_port_t	*port;
+
+	if (-1 == (p = nb_by_index(ports, if_index)))
+	{
+		port = (nb_port_t *)zbx_calloc(NULL, 1, sizeof(*port));
+		port->if_index = if_index;
+		zbx_vector_ptr_append(ports, port);
+	}
+	else
+		port = (nb_port_t *)ports->values[p];
+
+	if (!nb_empty(row, "name") && NULL == port->name)
+		port->name = zbx_strdup(NULL, nb_s(row, "name"));
+	if (!nb_empty(row, "descr") && NULL == port->descr)
+		port->descr = zbx_strdup(NULL, nb_s(row, "descr"));
+	if (!nb_empty(row, "mac") && NULL == port->mac)
+		port->mac = zbx_strdup(NULL, nb_s(row, "mac"));
+}
+
 /*
  * IngestObserve::resolveLocalPort (model 6.7.6): returns NULL and *if_index when the local port is resolved, else the
  * reason text.
  */
-static const char	*nb_resolve_local_port(const zbx_jv_t *row, const zbx_vector_ptr_t *ports, zbx_int64_t *if_index)
+const char	*zbx_topology_neighbors_local_port(const zbx_jv_t *row, const zbx_vector_ptr_t *ports, zbx_int64_t *if_index)
 {
 	static const char *const	pairs[][2] = {{"loc_port_id", "name"}, {"loc_port_id", "descr"},
 			{"loc_port_desc", "name"}, {"loc_port_desc", "descr"}};
@@ -886,7 +902,7 @@ static const zbx_jv_t	*nb_limited_ports(zbx_topology_run_t *run, const zbx_topol
 			zbx_int64_t	if_index;
 			char		*identity;
 
-			if (NULL != nb_resolve_local_port(row, ports, &if_index))
+			if (NULL != zbx_topology_neighbors_local_port(row, ports, &if_index))
 				continue;
 			if (NULL == (identity = nb_neighbor_identity(row, segment)))
 				continue;
@@ -1066,7 +1082,7 @@ static void	nb_candidate_tail_plain(zbx_jv_t *c, const char *pre_outcome, const 
 
 static void	nb_free_ports(zbx_vector_ptr_t *ports)
 {
-	zbx_vector_ptr_clear_ext(ports, (zbx_clean_func_t)nb_port_free);
+	zbx_vector_ptr_clear_ext(ports, (zbx_clean_func_t)zbx_topology_neighbors_port_free);
 	zbx_vector_ptr_destroy(ports);
 }
 
@@ -1176,26 +1192,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 
 		for (int r = 0; r < snapshot->rows.values_num; r++)
 		{
-			const zbx_jv_t	*row = (const zbx_jv_t *)snapshot->rows.values[r];
-			zbx_int64_t	if_index = nb_empty(row, "if_index") ? 0 : (zbx_int64_t)strtoll(nb_s(row, "if_index"), NULL, 10);
-			int		p;
-			nb_port_t	*port;
-
-			if (-1 == (p = nb_by_index(&ports, if_index)))
-			{
-				port = (nb_port_t *)zbx_calloc(NULL, 1, sizeof(*port));
-				port->if_index = if_index;
-				zbx_vector_ptr_append(&ports, port);
-			}
-			else
-				port = (nb_port_t *)ports.values[p];
-
-			if (!nb_empty(row, "name") && NULL == port->name)
-				port->name = zbx_strdup(NULL, nb_s(row, "name"));
-			if (!nb_empty(row, "descr") && NULL == port->descr)
-				port->descr = zbx_strdup(NULL, nb_s(row, "descr"));
-			if (!nb_empty(row, "mac") && NULL == port->mac)
-				port->mac = zbx_strdup(NULL, nb_s(row, "mac"));
+			zbx_topology_neighbors_port_add(&ports, (const zbx_jv_t *)snapshot->rows.values[r]);
 		}
 	}
 	limited = nb_limited_ports(run, reporter, &neighbors, &ports, segment);	/* 6.7.7 */
@@ -1232,7 +1229,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				ret = SUCCEED;
 				goto out;
 			}
-			reason = nb_resolve_local_port(row, &ports, &resolved);
+			reason = zbx_topology_neighbors_local_port(row, &ports, &resolved);
 
 			if (NULL != reason && 0 != snapshot->old)
 			{
