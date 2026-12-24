@@ -1792,11 +1792,15 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 					SUCCEED != lld_override_topology(&lld_rows->values[i]->overrides,
 					0 != (row_types & (1 << section))))
 			{
+				rows_total--;	/* a row that is not taken is not counted (D220) */
 				continue;
 			}
 		}
 		else if (0 == (row_types & (1 << section)))	/* no prototype with "Discover" on gives this type */
+		{
+			rows_total--;
 			continue;
+		}
 
 		while (types[n] != section)
 			n++;
