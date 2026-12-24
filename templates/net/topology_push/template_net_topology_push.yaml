@@ -45,9 +45,6 @@ zabbix_export:
           allowed_hosts: '{$TOPOLOGY.PUSH.ALLOWED_HOSTS}'
           topology_prototypes:
             - uuid: 8d5c58569b28445c8631281174310cb3
-              type: DEVICE
-            - uuid: 695e574d4fb3411d834f94135cdc76bb
-              type: LINK
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'One row per interface, sent by push.py.'
@@ -58,9 +55,6 @@ zabbix_export:
           allowed_hosts: '{$TOPOLOGY.PUSH.ALLOWED_HOSTS}'
           topology_prototypes:
             - uuid: 699db5d8f08e4e4b976b59559f06cffb
-              type: DEVICE
-            - uuid: b6623f41f1394b4493c8908a0659c235
-              type: LINK
           lifetime_type: DELETE_NEVER
           enabled_lifetime_type: DISABLE_NEVER
           description: 'LLDP neighbors, sent by push.py with {#SOURCE} = lldp.'

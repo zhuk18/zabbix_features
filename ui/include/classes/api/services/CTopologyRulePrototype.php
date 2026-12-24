@@ -15,10 +15,9 @@
 
 
 /**
- * Topology prototypes (task 249, D207): at most one device prototype and one link prototype per discovery rule or discovery rule
- * prototype. A rule with at least one is a topology rule. The device prototype makes the device and port rows, the link prototype
- * the neighbor rows. The ones of a discovered rule are made by LLD from its rule prototype: read-only. The model of the API and of the
- * inheritance is the item prototype.
+ * Topology prototypes (task 250, D209): at most one per discovery rule or discovery rule prototype. A rule with one is a topology
+ * rule: the prototype takes the device and port rows, and with "links" the neighbor rows. The one of a discovered rule is made by LLD
+ * from its rule prototype: read-only. The model of the API and of the inheritance is the item prototype.
  */
 class CTopologyRulePrototype extends CApiService {
 
@@ -31,25 +30,21 @@ class CTopologyRulePrototype extends CApiService {
 
 	protected $tableName = 'topology_prototype';
 	protected $tableAlias = 'tp';
-	protected $sortColumns = ['topology_prototypeid', 'itemid', 'type'];
+	protected $sortColumns = ['topology_prototypeid', 'itemid'];
 
-	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'type', 'discover', 'uuid', 'description'];
+	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'links', 'uuid', 'description'];
 
-	public const TYPE_DEVICE = 0;
-	public const TYPE_LINK = 1;
+	public const LINKS_OFF = 0;
+	public const LINKS_ON = 1;
 
 	public const DISCOVER = 0;
 	public const NO_DISCOVER = 1;
 
-	public static function getTypeLabel(int $type): string {
-		return $type == self::TYPE_DEVICE ? _('Device and its ports') : _('Links');
-	}
-
 	/**
-	 * The strings of `type` in export/import.
+	 * What the prototype takes from its rule, for lists.
 	 */
-	public static function getTypeExportStrings(): array {
-		return [self::TYPE_DEVICE => 'DEVICE', self::TYPE_LINK => 'LINK'];
+	public static function getLinksLabel(int $links): string {
+		return $links == self::LINKS_ON ? _('Device, links') : _('Device');
 	}
 
 	/**
@@ -66,7 +61,7 @@ class CTopologyRulePrototype extends CApiService {
 			'discoveryids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'hostids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'inherited' =>				['type' => API_BOOLEAN, 'flags' => API_ALLOW_NULL, 'default' => null],
-			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'type', 'discover']],
+			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'links']],
 			// output
 			'output' =>					['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'countOutput' =>			['type' => API_FLAG, 'default' => false],
@@ -117,7 +112,7 @@ class CTopologyRulePrototype extends CApiService {
 		}
 
 		$result = DBfetchArray(DBselect(
-			'SELECT tp.topology_prototypeid,tp.itemid,tp.templateid,tp.type,tp.discover,tp.uuid,tp.description FROM '.$from.
+			'SELECT tp.topology_prototypeid,tp.itemid,tp.templateid,tp.discover,tp.links,tp.uuid,tp.description FROM '.$from.
 				($where ? ' WHERE '.implode(' AND ', $where) : ''),
 			$options['limit']
 		));
@@ -148,7 +143,7 @@ class CTopologyRulePrototype extends CApiService {
 			$result = $this->addRelatedObjects($options, $result);
 
 			if ($options['output'] !== API_OUTPUT_EXTEND) {
-				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'type', 'discover', 'uuid', 'description'], $options['output']);
+				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'discover', 'links', 'uuid', 'description'], $options['output']);
 			}
 		}
 
@@ -212,10 +207,10 @@ class CTopologyRulePrototype extends CApiService {
 	 * @throws APIException
 	 */
 	private static function validateCreate(array &$topology_prototypes): void {
-		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['itemid', 'type']], 'fields' => [
+		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['itemid']], 'fields' => [
 			'itemid' =>			['type' => API_ID, 'flags' => API_REQUIRED],
-			'type' =>			['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [self::TYPE_DEVICE, self::TYPE_LINK])],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER]), 'default' => self::DISCOVER],
+			'links' =>			['type' => API_INT32, 'in' => implode(',', [self::LINKS_OFF, self::LINKS_ON]), 'default' => self::LINKS_ON],
 			'uuid' =>			['type' => API_UUID],
 			'description' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'description'), 'default' => '']
 		]];
@@ -233,8 +228,8 @@ class CTopologyRulePrototype extends CApiService {
 
 		$existing = [];
 
-		foreach (DB::select('topology_prototype', ['output' => ['itemid', 'type'], 'filter' => ['itemid' => $itemids]]) as $row) {
-			$existing[$row['itemid']][$row['type']] = true;
+		foreach (DB::select('topology_prototype', ['output' => ['itemid'], 'filter' => ['itemid' => $itemids]]) as $row) {
+			$existing[$row['itemid']] = true;
 		}
 
 		foreach ($topology_prototypes as $i => &$tp) {
@@ -246,9 +241,9 @@ class CTopologyRulePrototype extends CApiService {
 				));
 			}
 
-			if (isset($existing[$tp['itemid']][$tp['type']])) {
-				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/type',
-					_s('discovery rule "%1$s" already has a topology prototype of this type', $rule['name'])
+			if (isset($existing[$tp['itemid']])) {
+				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1).'/itemid',
+					_s('discovery rule "%1$s" already has a topology prototype', $rule['name'])
 				));
 			}
 
@@ -298,7 +293,7 @@ class CTopologyRulePrototype extends CApiService {
 			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
 			$values = [];
 
-			foreach (['discover', 'description'] as $field) {
+			foreach (['discover', 'links', 'description'] as $field) {
 				if ((string) $tp[$field] !== (string) $db[$field]) {
 					$values[$field] = $tp[$field];
 				}
@@ -329,10 +324,10 @@ class CTopologyRulePrototype extends CApiService {
 	 * @throws APIException
 	 */
 	private static function validateUpdate(array &$topology_prototypes, ?array &$db_topology_prototypes = null): void {
-		// `type` is fixed after creation
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['topology_prototypeid']], 'fields' => [
 			'topology_prototypeid' => ['type' => API_ID, 'flags' => API_REQUIRED],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER])],
+			'links' =>			['type' => API_INT32, 'in' => implode(',', [self::LINKS_OFF, self::LINKS_ON])],
 			'description' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'description')]
 		]];
 
@@ -365,11 +360,11 @@ class CTopologyRulePrototype extends CApiService {
 			if (bccomp((string) $db['templateid'], '0') != 0 && array_key_exists('description', $tp)
 					&& $tp['description'] !== $db['description']) {
 				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1),
-					_('cannot update a prototype inherited from a template, except "discover"')
+					_('cannot update a prototype inherited from a template, except "discover" and "links"')
 				));
 			}
 
-			$tp += array_intersect_key($db, array_flip(['itemid', 'type', 'discover', 'description']));
+			$tp += array_intersect_key($db, array_flip(['itemid', 'discover', 'links', 'description']));
 		}
 		unset($tp);
 	}
@@ -438,7 +433,7 @@ class CTopologyRulePrototype extends CApiService {
 
 	/**
 	 * Inheritance: a prototype of a template rule is copied to the rules that the template's rule is linked to (items.templateid = the
-	 * rule), with templateid = the parent prototype. A child rule with its own prototype of the type gets it taken over, as items are;
+	 * rule), with templateid = the parent prototype. A child rule with its own prototype gets it taken over, as items are;
 	 * one that is linked from another template is not touched.
 	 *
 	 * @param array      $topology_prototypeids  the prototypes on template rules (others have no child rules)
@@ -479,7 +474,7 @@ class CTopologyRulePrototype extends CApiService {
 			'output' => self::OUTPUT_FIELDS,
 			'filter' => ['itemid' => array_column($children, 'itemid')]
 		]) as $child) {
-			$existing[$child['itemid']][$child['type']] = $child;
+			$existing[$child['itemid']] = $child;
 		}
 
 		$ins = [];
@@ -487,11 +482,13 @@ class CTopologyRulePrototype extends CApiService {
 
 		foreach ($children as $row) {
 			foreach ($by_rule[$row['parent_itemid']] as $parentid => $parent) {
-				$values = ['templateid' => $parentid, 'discover' => $parent['discover'], 'description' => $parent['description']];
-				$child = $existing[$row['itemid']][$parent['type']] ?? null;
+				$values = ['templateid' => $parentid, 'discover' => $parent['discover'], 'links' => $parent['links'],
+					'description' => $parent['description']
+				];
+				$child = $existing[$row['itemid']] ?? null;
 
 				if ($child === null) {
-					$ins[] = $values + ['itemid' => $row['itemid'], 'type' => $parent['type'], 'uuid' => ''];
+					$ins[] = $values + ['itemid' => $row['itemid'], 'uuid' => ''];
 					continue;
 				}
 
@@ -538,13 +535,13 @@ class CTopologyRulePrototype extends CApiService {
 	}
 
 	/**
-	 * The objects for the audit log: the table fields and a display name (the type and the rule).
+	 * The objects for the audit log: the table fields and a display name (the rule).
 	 */
 	private static function auditObjects(array $objects): array {
 		$result = [];
 
 		foreach ($objects as $id => $o) {
-			$o['name'] = self::getTypeLabel((int) $o['type']).' (rule '.$o['itemid'].')';
+			$o['name'] = 'Topology prototype (rule '.$o['itemid'].')';
 			$result[$id] = $o;
 		}
 

@@ -35,7 +35,7 @@ function standin_create_row_tables(PDO $pdo): void {
 		' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin');
 
 	$pdo->exec('DROP TABLE IF EXISTS topology_prototype');
-	$pdo->exec('CREATE TABLE topology_prototype (itemid BIGINT UNSIGNED NOT NULL, type INT NOT NULL, discover INT NOT NULL DEFAULT 0, PRIMARY KEY (itemid, type))');
+	$pdo->exec('CREATE TABLE topology_prototype (itemid BIGINT UNSIGNED NOT NULL, discover INT NOT NULL DEFAULT 0, links INT NOT NULL DEFAULT 1, PRIMARY KEY (itemid))');
 
 	standin_create_row_triggers($pdo);
 }
@@ -78,7 +78,7 @@ SQL;
 			$pdo->exec("DROP TRIGGER IF EXISTS {$name}");
 			$pdo->exec("CREATE TRIGGER {$name} AFTER {$event} ON items FOR EACH ROW BEGIN".
 				' DELETE FROM topology_prototype WHERE itemid = NEW.itemid;'.
-				' IF NEW.topology_type > 0 THEN INSERT INTO topology_prototype (itemid, type) VALUES (NEW.itemid, 0), (NEW.itemid, 1); END IF;'.
+				' IF NEW.topology_type > 0 THEN INSERT INTO topology_prototype (itemid) VALUES (NEW.itemid); END IF;'.
 				' END');
 		}
 	}

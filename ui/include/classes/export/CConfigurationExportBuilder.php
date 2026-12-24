@@ -1024,14 +1024,14 @@ class CConfigurationExportBuilder {
 	}
 
 	/**
-	 * Format topology prototypes: the type and the discover flag as strings; one of a template has a UUID.
+	 * Format topology prototypes (at most one a rule): "links" only when it is off; one of a template has a UUID.
 	 */
 	protected function formatTopologyPrototypes(array $topology_prototypes): array {
 		$result = [];
 
 		foreach ($topology_prototypes as $tp) {
 			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
-				'type' => $tp['type'],
+				'links' => $tp['links'],
 				'discover' => $tp['discover'],
 				'description' => $tp['description']
 			];

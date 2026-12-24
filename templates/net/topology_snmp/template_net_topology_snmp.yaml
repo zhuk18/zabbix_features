@@ -37,9 +37,6 @@ zabbix_export:
           description: 'The device itself, its interfaces and its LLDP and CDP neighbors.'
           topology_prototypes:
             - uuid: e95eac3f57944d1cad47ccb9051b0852
-              type: DEVICE
-            - uuid: 66c932439871496394daaed6b71f8487
-              type: LINK
           master_item:
             key: topology.walk.core
           preprocessing:
