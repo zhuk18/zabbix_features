@@ -10,7 +10,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import c_full_compare as cf
-import topology_json as tj  # the SQL conditions on JSON attrs (model §18)
 
 TABLES = ['topo_nodes', 'topo_identity_keys', 'topo_edges', 'topo_observations', 'topo_run_input', 'topo_decision']
 
@@ -42,57 +41,74 @@ def actions_tool(actions):
     return out
 
 
-def devices_plain(limit=12):
-    """Devices that no host represents, that have a port with no edge, in id order."""
-    return [r[0] for r in q("SELECT d.id FROM topo_nodes d WHERE d.type='device' AND d.represented_by_node_id IS NULL ORDER BY d.id LIMIT %d" % limit)]
+# The objects of the cases are named by host, port name and identity key, never taken by the order of ids (server/061, D208): a new Device or link of the stand must not
+# change what a case acts on.
+SW12, SW13, SW14, SW16 = 'SW12-10-CORE-6000-48G', 'SW13-10-ACC-6000-48G', 'SW14-10-ACC-6000-48G', 'SW16-09-ACC-2530-48G'
 
 
-def free_ports(device_id, n=2):
-    return [r[0] for r in q(("SELECT p.id FROM topo_nodes p WHERE p.type='port' AND p.device_id=%s AND NOT COALESCE(" + tj.is_true('p.attrs', '$.pseudo') + ", 0)"
-                             " AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id=p.id OR e.dst_id=p.id) ORDER BY p.id LIMIT %d") % (device_id, n))]
+def one(rows, what):
+    if len(rows) != 1:
+        raise RuntimeError('decision cases: %d objects for %s, expected one' % (len(rows), what))
+    return rows[0]
+
+
+def device(key):
+    return one(q("SELECT DISTINCT device_id FROM topo_identity_keys WHERE key_=%s AND replaced=0", key), key)[0]
+
+
+def host_id(name):
+    return one(q("SELECT hostid FROM hosts WHERE host=%s", name), name)[0]
+
+
+def host_device(name):
+    return one(q("SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id WHERE d.type='device' AND h.type='host' AND h.host_ref=%s", host_id(name)), name)[0]
+
+
+def port(device_id, name):
+    rows = q("SELECT p.id, p.attrs FROM topo_nodes p WHERE p.type='port' AND p.device_id=%s", device_id)
+    return one([i for i, attrs in rows if json.loads(attrs).get('name') == name], 'port %s of device %s' % (name, device_id))
+
+
+def chassis_key(name):
+    return one(q("SELECT key_ FROM topo_identity_keys WHERE device_id=%s AND kind='chassis' AND replaced=0", host_device(name)), 'the chassis key of ' + name)[0]
+
+
+def windows(name):
+    return device('chassis:local:server:' + name)
 
 
 def case_merge():
-    d = devices_plain(6)
-    return [], [{'op': 'merge', 'keep': d[0], 'remove': d[1]}, {'op': 'merge', 'keep': d[0], 'remove': d[2]}]
+    keep = windows('ZBX-5CG55240H4')
+    return [], [{'op': 'merge', 'keep': keep, 'remove': windows('ZBX-5CD225BY3Y')}, {'op': 'merge', 'keep': keep, 'remove': windows('ZBX-BV1DKC4')}]
 
 
 def case_dismiss():
-    d = devices_plain(6)
-    return [], [{'op': 'dismiss', 'a': d[3], 'b': d[4]}]
+    return [], [{'op': 'dismiss', 'a': windows('ZBX-5CD1479M1Q'), 'b': windows('ZBX-9V1DKC4')}]
 
 
 def case_associate():
-    hosts = [r[0] for r in q("SELECT h.hostid FROM hosts h WHERE h.status IN (0,1) AND h.flags=0 AND NOT EXISTS (SELECT 1 FROM topo_nodes n WHERE n.type='host' AND n.host_ref=h.hostid) ORDER BY h.hostid LIMIT 3")]
-    d = devices_plain(8)
-    return [], [{'op': 'promote', 'device': d[5], 'type': 'host', 'target': hosts[0]}] if hosts else []
-
-
-def free_port_pairs():
-    """Free (no edge) physical ports, one per device, in id order: [(device_id, port_id)]."""
-    rows = q("SELECT p.device_id, MIN(p.id) FROM topo_nodes p WHERE p.type='port' AND NOT COALESCE(" + tj.is_true('p.attrs', '$.pseudo') + ", 0)"
-             " AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id=p.id OR e.dst_id=p.id) GROUP BY p.device_id ORDER BY p.device_id")
-    return [(r[0], r[1]) for r in rows]
+    return [], [{'op': 'promote', 'device': device('chassis:mac:18:60:24:b2:bd:06'), 'type': 'host', 'target': host_id('Zabbix server')}]
 
 
 def case_manual_link():
-    f = free_port_pairs()
-    return [], [{'op': 'linkports', 'src': f[0][1], 'dst': f[1][1]}]
+    return [], [{'op': 'linkports', 'src': port(host_device(SW12), '1/1/1'), 'dst': port(host_device(SW13), '1/1/1')}]
 
 
 def case_manual_device_link():
-    f = free_port_pairs()
-    return [], [{'op': 'linkporttodevice', 'port': f[2][1], 'device': f[3][0]}]
+    return [], [{'op': 'linkporttodevice', 'port': port(host_device(SW14), '1/1/1'), 'device': device('chassis:mac:7c:a8:ec:7f:b9:00')}]
+
+
+def contradicting_link(local):
+    """A manual link from a port of SW12 that carries a discovered link to a free port of SW16."""
+    first = actions_tool([{'op': 'linkports', 'src': port(host_device(SW12), local), 'dst': port(host_device(SW16), '1')}])
+    cf.run_c()
+    return first
 
 
 def case_acknowledge():
     """A manual link from a port that carries a discovered link: the discovered neighbor is contradicted (hidden); a run notes it, then the
     operator keeps the manual link (acknowledges the hidden neighbor Device)."""
-    rows = q("SELECT e.id, e.src_id, e.dst_id FROM topo_edges e JOIN topo_nodes s ON s.id=e.src_id JOIN topo_nodes sd ON sd.id=s.device_id"
-             " WHERE e.type='physical_link' AND sd.represented_by_node_id IS NOT NULL ORDER BY e.id LIMIT 4")
-    f = free_port_pairs()
-    first = actions_tool([{'op': 'linkports', 'src': rows[0][1], 'dst': f[4][1]}])
-    cf.run_c()
+    first = contradicting_link('1/1/35')      # the link to SW14
     links = cf.api.call('topologylink.get', {'manual': True, 'selectHiddenNeighbors': 'extend', 'output': ['linkid', 'contradiction']})
     acts = []
     for link in links:
@@ -125,47 +141,32 @@ def _edit_rows(host, old, new):
 def case_accept_chassis():
     """RMA: the host reports a new chassis (its own LLDP/CDP/loc_chassis rows are changed in the stored snapshot, as the hardware swap would), the Device
     keeps the old one; a run notes the change, the operator accepts it."""
-    import hashlib
-    row = q("SELECT k.device_id, k.key_, h.host_ref FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id"
-            " WHERE k.kind='chassis' AND k.replaced=0 AND h.type='host' ORDER BY k.device_id LIMIT 1")[0]
-    mac = row[1].split('chassis:mac:')[1]
-    new_mac = 'de:ad:be:ef:00:01'
-    n = 0
-    n = _edit_rows(row[2], mac, new_mac)
+    key, d = chassis_key(SW12), host_device(SW12)
+    n = _edit_rows(host_id(SW12), key.split('chassis:mac:')[1], 'de:ad:be:ef:00:01')
     cf.run_c()
-    print('  accept_chassis: device', row[0], 'host', row[2], 'was', row[1], 'snapshots changed', n, flush=True)
-    return [], [{'op': 'acceptchassis', 'device': row[0]}]
-
-
-def _edit_snapshots(host, old, new):
-    n = _edit_rows(host, old, new)
-    return n
+    print('  accept_chassis: device', d, 'host', SW12, 'was', key, 'snapshots changed', n, flush=True)
+    return [], [{'op': 'acceptchassis', 'device': d}]
 
 
 def case_shared_key():
     """Two reporters claim one chassis (the second host's own chassis rows are changed to the first host's): `reporters_share_key`, the candidate on
     their Devices, the key reported as shared; the operator then merges nothing (no action): the state of an unresolved shared key."""
-    rows = q("SELECT k.key_, h.host_ref FROM topo_identity_keys k JOIN topo_nodes d ON d.id=k.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id"
-             " WHERE k.kind='chassis' AND k.replaced=0 AND h.type='host' ORDER BY k.device_id LIMIT 2")
-    a, b = rows[0], rows[1]
-    n = _edit_snapshots(b[1], b[0].split('chassis:mac:')[1], a[0].split('chassis:mac:')[1])
-    print('  shared_key: hosts', a[1], b[1], 'snapshots changed', n, flush=True)
+    a, b = chassis_key(SW12), chassis_key(SW13)
+    n = _edit_rows(host_id(SW13), b.split('chassis:mac:')[1], a.split('chassis:mac:')[1])
+    print('  shared_key: hosts', SW12, SW13, 'snapshots changed', n, flush=True)
     return [], []
 
 
 def case_accept_discovery_manual():
     """A manual link from a busy port (contradiction), the operator accepts the discovery instead of keeping the manual link: it is replaced at the next run."""
-    rows = q("SELECT e.id, e.src_id FROM topo_edges e JOIN topo_nodes s ON s.id=e.src_id JOIN topo_nodes sd ON sd.id=s.device_id"
-             " WHERE e.type='physical_link' AND sd.represented_by_node_id IS NOT NULL ORDER BY e.id LIMIT 4")
-    f = free_port_pairs()
-    first = actions_tool([{'op': 'linkports', 'src': rows[0][1], 'dst': f[4][1]}])
-    cf.run_c()
+    contradicting_link('1/1/42')      # the link to SW13, the other holder of the chassis that the two cases before make shared
     links = cf.api.call('topologylink.get', {'manual': True, 'output': ['linkid', 'contradiction']})
     return [], [{'op': 'acceptdiscovery', 'edges': [l['linkid'] for l in links]}]
 
 
 def case_accept_discovery():
-    rows = q("SELECT e.id FROM topo_edges e WHERE e.type='device_link' ORDER BY e.id LIMIT 3")
+    """Every device link is accepted (all of them: none is picked among them)."""
+    rows = q("SELECT e.id FROM topo_edges e WHERE e.type='device_link'")
     return [], [{'op': 'acceptdiscovery', 'edges': [r[0] for r in rows]}] if rows else []
 
 
