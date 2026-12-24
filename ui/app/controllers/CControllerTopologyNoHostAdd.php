@@ -1,6 +1,6 @@
 <?php
 
-/** The action of the Device panel "Do not create a host" (D140 item 3, model §10.3): writes the operator decision `no_host` of a Device with a natural key, no host and no record. */
+/** The checkbox "Exclude from network discovery" of the Device panel, on (D213, D140 item 3, model §10.3): writes the operator decision `no_host` of a Device with a natural key, no host and no record. */
 class CControllerTopologyNoHostAdd extends CController {
 	use CTopologyJsonInput;
 

@@ -26,9 +26,40 @@ class CControllerTopologyDevicesGet extends CController {
 		// Depth: absent = no limit (§12.1); otherwise 1-6, the values of the page's Depth select.
 		$hops = $this->hasInput('hops') ? min(6, max(1, (int) $this->getInput('hops'))) : null;
 
-		$this->setResponse(new CControllerResponseData(['main_block' => json_encode(
-			CTopologyPrototype::getGraph($groupids, $hostid, $hops, (int) $this->getInput('duplicates', 0) === 1, $this->getInput('include', []), $this->getInput('include_hostids', [])),
+		$graph = CTopologyPrototype::getGraph($groupids, $hostid, $hops, (int) $this->getInput('duplicates', 0) === 1, $this->getInput('include', []), $this->getInput('include_hostids', []));
+		$this->markNoHostRights($graph['devices']);
+
+		$this->setResponse(new CControllerResponseData(['main_block' => json_encode($graph,
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
 		)]));
+	}
+
+	/**
+	 * D213: may the user change "Exclude from network discovery" of a Device: the rights that `topologydevice.denyhost` and `.allowhost` check (Manage topology and write rights on the Device).
+	 */
+	private function markNoHostRights(array &$devices): void {
+		$ids = [];
+
+		foreach ($devices as $device) {
+			if (array_key_exists('no_host', $device) || !empty($device['can_deny_host'])) {
+				$ids[] = (string) $device['id'];
+			}
+		}
+
+		if (!$ids) {
+			return;
+		}
+
+		// the API asks for the role action of every user; a Super Admin may write every Device
+		$manage = $this->checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY);
+		$super_admin = CWebUser::getType() == USER_TYPE_SUPER_ADMIN;
+		$rights = !$manage || $super_admin ? [] : (new CTopologyVisibility(CWebUser::$data))->devices($ids);
+
+		foreach ($devices as &$device) {
+			if (array_key_exists('no_host', $device) || !empty($device['can_deny_host'])) {
+				$device['nohost_editable'] = $manage && ($super_admin || ($rights[$device['id']]['editable'] ?? false));
+			}
+		}
+		unset($device);
 	}
 }

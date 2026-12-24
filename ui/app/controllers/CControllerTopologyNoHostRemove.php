@@ -1,6 +1,6 @@
 <?php
 
-/** The action of the Device panel that removes the operator decision `no_host` without creating a host (D115): the next cycle of the crawl may create the host. */
+/** The checkbox "Exclude from network discovery" of the Device panel, off (D213): removes the operator decision `no_host` without creating a host (D115): the next cycle of the crawl may create the host. */
 class CControllerTopologyNoHostRemove extends CController {
 	use CTopologyJsonInput;
 

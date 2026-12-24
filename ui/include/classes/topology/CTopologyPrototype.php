@@ -328,14 +328,14 @@ class CTopologyPrototype {
 		// never one call per host (topology-1-model.md "Scaling notes (not required now)"). $host_rows maps topo_nodes.id => hostid.
 		$assignments = self::getMonitoringAssignments(array_values($host_rows));
 		$host_severities = self::getMaxActiveSeverityByHostIds(array_values($host_rows));
-		// D115: the Devices with the decision `no_host`: the panel says who deleted the host and when (the name only of a user that the caller can see)
+		// D115, D213: the Devices with the decision `no_host`: the panel says who set it and when (the name only of a user that the caller can see)
 		$no_host = self::noHostRecords();
 		$deleters = [];
 		if ($no_host) {
 			$userids = array_filter(array_map(static fn (array $records) => $records[0]['created_by'], $no_host));
 			$deleters = $userids ? API::User()->get(['output' => ['username', 'name', 'surname'], 'userids' => $userids, 'preservekeys' => true]) : [];
 		}
-		// D140 item 3 (model §10.3): "Do not create a host" is offered on a Device with a natural key, no host and no `no_host` record. A Device holding an identity key has a natural key;
+		// D140 item 3, D213 (model §10.3): "Exclude from network discovery" can be set on a Device with a natural key, no host and no `no_host` record. A Device holding an identity key has a natural key;
 		// one without goes through the full rule (a `port:` key of its reporter port)
 		$with_key = [];
 		$candidates = [];
@@ -3650,7 +3650,7 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * The operator action "Do not create a host" (D140 item 3, API `topologydevice.denyhost`): writes the `no_host` record of a Device with its natural key, the opposite of removeNoHost().
+	 * The operator action "Exclude from network discovery" (D140 item 3, D213, API `topologydevice.denyhost`): writes the `no_host` record of a Device with its natural key, the opposite of removeNoHost().
 	 * A Device that has a record already: nothing changes (false). Refused, with an error that names the Device: a Device without a natural key (no record can name it) and a Device that
 	 * a host represents (delete the host: that writes the record, D115).
 	 *

@@ -593,7 +593,7 @@ const view = new class {
 			return;
 		}
 		const labels = {
-			target: <?= json_encode(_('To discover')) ?>, has_host: <?= json_encode(_('Have a host')) ?>, no_host: <?= json_encode(_('Do not create a host')) ?>,
+			target: <?= json_encode(_('To discover')) ?>, has_host: <?= json_encode(_('Have a host')) ?>, no_host: <?= json_encode(_('Excluded')) ?>,
 			duplicate: <?= json_encode(_('Possible duplicate')) ?>, no_address: <?= json_encode(_('No address')) ?>, not_routable: <?= json_encode(_('No routable address')) ?>,
 			outside: <?= json_encode(_('Outside the allowed subnets')) ?>, in_use: <?= json_encode(_('Address used by another host')) ?>, other: <?= json_encode(_('Other')) ?>
 		};
@@ -641,6 +641,9 @@ const view = new class {
 				const a = link(`${labels[item.reason] ?? item.reason}: ${item.count}`, null);
 				a.href = '#';
 				a.dataset.reason = item.reason;
+				if (item.reason === 'no_host') {
+					a.title = <?= json_encode(_('Excluded from network discovery')) ?>;
+				}
 				a.addEventListener('click', event => {
 					event.preventDefault();
 					this.guard(() => this.showCrawlDevices(item.deviceids));
@@ -1927,33 +1930,57 @@ const view = new class {
 		$anchor.menuPopup(sections, jQuery.Event(native_event), {position: {of: where, my: 'left top', at: 'left bottom', collision: 'fit flip'}});
 	}
 
-	// D115: the operator decision `no_host` of a Device: who deleted its host and when, and the removal without a host. The words are here only (the UI spec decides them later).
-	noHostFragment(device) {
-		// 2.191 (D142, FR-0 1.38 Later 13): a Device without a host that has a duplicate candidate: why discovery skips it
-		const skipped = device?.crawl_skipped_duplicate && !device.no_host
-			? `<div class="topology-nohost">${this.escape(<?= json_encode(_('Network discovery does not create a host for this device while it has a possible duplicate: merge the Devices, mark them as not the same device, or delete one.')) ?>)}</div>`
-			: '';
-		// D140 item 3 (model §10.3): a Device with a natural key, no host and no record: "Do not create a host"
-		if (device?.can_deny_host && !device.no_host && <?= json_encode($data['can_create_host'] ?? false) ?>) {
-			return `<div class="topology-nohost"><button type="button" class="btn-alt topology-nohost-add">${this.escape(<?= json_encode(_('Do not create a host')) ?>)}</button></div>${skipped}`;
+	// D213: the last rows of Identity of a Device without a host: the checkbox "Exclude from network discovery" (the operator decision `no_host`, saved at once), who set it, and under it why
+	// network discovery skips a Device with a possible duplicate (model §10.3, 2.191). Disabled without the right to change it (`nohost_editable`, what the API checks).
+	noHostRows(node, device) {
+		if (node.type !== 'device' || !device) {
+			return '';
 		}
-		if (!device?.no_host) {
-			return skipped;
+		const esc = value => this.escape(value);
+		const lines = [];
+		if (device.no_host || device.can_deny_host) {
+			lines.push(`<div class="topology-nohost-check"><input type="checkbox" id="topology-nohost" class="checkbox-radio"${device.no_host ? ' checked' : ''}${device.nohost_editable ? '' : ' disabled'}>` +
+				`<label for="topology-nohost"><span></span>${esc(<?= json_encode(_('Exclude from network discovery')) ?>)}</label>` +
+				<?= json_encode(makeHelpIcon(_('Network discovery does not create a host for this device. You can still create one manually.'))->toString()) ?> + '</div>');
 		}
-		const who = device.no_host.by === '' ? <?= json_encode(_('a user')) ?> : device.no_host.by;
-		const text = <?= json_encode(_('Host deleted by %1$s at %2$s. Network discovery does not create a host for this device.')) ?>
-			.replace('%1$s', () => who).replace('%2$s', () => device.no_host.at);
-		return `<div class="topology-nohost">${this.escape(text)} <button type="button" class="btn-alt topology-nohost-remove">${this.escape(<?= json_encode(_('Allow creating the host again')) ?>)}</button></div>`;
+		if (device.no_host) {
+			const text = device.no_host.by === ''
+				? <?= json_encode(_('Set at %1$s')) ?>.replace('%1$s', () => device.no_host.at)
+				: <?= json_encode(_('Set by %1$s, %2$s')) ?>.replace('%1$s', () => device.no_host.by).replace('%2$s', () => device.no_host.at);
+			lines.push(`<div class="topology-nohost grey">${esc(text)}</div>`);
+		}
+		else if (device.crawl_skipped_duplicate) {
+			lines.push(`<div class="topology-nohost">${esc(<?= json_encode(_('Network discovery does not create a host for this device while it has a possible duplicate: merge the Devices, mark them as not the same device, or delete one.')) ?>)}</div>`);
+		}
+		return lines.length ? `<label></label><div class="form-field">${lines.join('')}</div>` : '';
 	}
 
 	wireNoHost(device) {
-		this.details.querySelector('.topology-nohost-add')?.addEventListener('click', () => this.guard(async () => {
-			await this.request('topology.nohost.add', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
+		const checkbox = this.details.querySelector('#topology-nohost');
+		checkbox?.addEventListener('change', () => this.guard(async () => {
+			const exclude = checkbox.checked;
+			checkbox.disabled = true;
+			try {
+				await this.request(exclude ? 'topology.nohost.add' : 'topology.nohost.remove',
+					{method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
+			}
+			catch (error) {
+				checkbox.checked = !exclude;
+				checkbox.disabled = false;
+				throw error;
+			}
+			// the panel is built again: it stays at the same place, with the same sections open
+			const state = this.capturePanelState();
+			const panel = this.current_panel;
+			const stack = [...this.panel_stack];
 			await this.loadDevices();
-		}));
-		this.details.querySelector('.topology-nohost-remove')?.addEventListener('click', () => this.guard(async () => {
-			await this.request('topology.nohost.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
-			await this.loadDevices();
+			// a Device in a folded group is not drawn: the reload closes its panel, open it again
+			if (panel && !this.current_panel) {
+				this.panel_stack = stack;
+				this.current_panel = panel;
+				await panel.reopen();
+			}
+			this.restorePanelState(state);
 		}));
 	}
 
@@ -2493,7 +2520,7 @@ const view = new class {
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
 		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';
 		return `<details class="topology-section topology-identity" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Identity')) ?>)}</summary>` +
-			`<div class="form-grid topology-address-identity">${rows}</div></details>${addresses_html}`;
+			`<div class="form-grid topology-address-identity">${rows}${this.noHostRows(node, device)}</div></details>${addresses_html}`;
 	}
 
 	// The header of a node panel: class icon, name (a Host: the standard Zabbix host menu), kind mark, badges, actions, summary.
@@ -2596,7 +2623,7 @@ const view = new class {
 		const hidden_host = device?.host_hidden ? `<div class="topology-host-hidden">${this.escape(<?= json_encode(_('Associated with a host you can\'t see')) ?>)}</div>` : '';
 		const duplicates = device ? `<div class="topology-duplicates-block" hidden>${this.duplicatesFragment(device)}</div>` : '';
 		const hidden_by = device ? this.hiddenByFragment(device.id) : '';
-		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + this.noHostFragment(device) + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
+		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
 		this.wireNodePanel(node, device);
 		this.wireNoHost(device);
 		if (this.host_note && device && String(device.id) !== this.host_note.device) {
