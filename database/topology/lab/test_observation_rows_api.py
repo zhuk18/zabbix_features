@@ -45,7 +45,7 @@ def ids(answer):
 
 def truth(where):
     return sorted(int(r[0]) for r in sql('SELECT r.topo_lld_rowid FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid '
-                                          'LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid WHERE r.section=2 AND (' + where + ')'))
+                                          'LEFT JOIN topo_link_state o ON o.row_id=r.topo_lld_rowid WHERE r.section=2 AND (' + where + ')'))
 
 
 def login(username, password):
@@ -55,7 +55,7 @@ def login(username, password):
 
 
 def listed(browser, **filters):
-    """The ids of the rows of the list Topology observations with this filter, as the page of the user shows them."""
+    """The ids of the rows of the list Discovered links with this filter, as the page of the user shows them."""
     query = [('action', 'topologydiscoveredlink.list'), ('filter_set', 1)] + [('filter_' + name, value) for name, value in filters.items()]
     html = browser.open(PAGE + 'zabbix.php?' + urllib.parse.urlencode(query)).read().decode()
     assert 'name="filter_neighbor"' in html, 'not the list page'
@@ -73,8 +73,8 @@ def check_filter(api, made, username, password):
 
     print('=== task 248 part 1: the filter of the page ===')
     # a Device that LLDP and CDP report, where the CDP row has a MAC and no name
-    pairs = sql("SELECT o.device_id,c.topo_lld_rowid,l.topo_lld_rowid,c.name,c.raw_key,c.row_json FROM topo_observations o JOIN topo_lld_row c ON c.topo_lld_rowid=o.row_id "
-                "JOIN topo_observations o2 ON o2.device_id=o.device_id AND o2.itemid<>o.itemid JOIN topo_lld_row l ON l.topo_lld_rowid=o2.row_id "
+    pairs = sql("SELECT o.device_id,c.topo_lld_rowid,l.topo_lld_rowid,c.name,c.raw_key,c.row_json FROM topo_link_state o JOIN topo_lld_row c ON c.topo_lld_rowid=o.row_id "
+                "JOIN topo_link_state o2 ON o2.device_id=o.device_id JOIN topo_lld_row l ON l.topo_lld_rowid=o2.row_id AND l.itemid<>c.itemid "
                 "WHERE INSTR(c.row_json,CONCAT('source',CHAR(34),':',CHAR(34),'cdp'))>0 AND INSTR(l.row_json,CONCAT('source',CHAR(34),':',CHAR(34),'lldp'))>0")
     pairs = [p for p in pairs if p[0] in devices and ':' not in devices[p[0]]['name']
              and not any(devices[p[0]]['name'].lower() in text.lower() for text in p[3:])]
@@ -99,7 +99,7 @@ def check_filter(api, made, username, password):
     check(set(listed(admin, neighbor=name)) >= set(row for d in same for row in of(d)), 'the name finds the rows of all of them')
 
     port = "JSON_UNQUOTE(JSON_EXTRACT(p.attrs,'$.name'))"
-    of_port = lambda where: sorted(int(r[0]) for r in sql('SELECT o.row_id FROM topo_observations o JOIN topo_nodes p ON p.id=o.local_port_id WHERE ' + where))
+    of_port = lambda where: sorted(int(r[0]) for r in sql('SELECT o.row_id FROM topo_link_state o JOIN topo_nodes p ON p.id=o.local_port_id WHERE ' + where))
     got = listed(admin, port='3')
     check(got and got == of_port("%s='3'" % port) and not set(got) & set(of_port("%s='13'" % port)) and of_port("%s='13'" % port),
           '"3" in Local port finds the port "3" and not "13" (%d)' % len(got), got)
@@ -143,7 +143,7 @@ def main():
         got = ids(rows(api, hostids=[a, b], outcomes=[0, 'none']))
         check(got == truth(both + " AND (o.outcome='applied' OR o.id IS NULL AND r.section=2)"), 'outcomes [0, "none"]: either')
 
-        device, port, rowid = sql('SELECT o.device_id,o.local_port_id,o.row_id FROM topo_observations o JOIN items i ON i.itemid=o.itemid '
+        device, port, rowid = sql('SELECT o.device_id,o.local_port_id,o.row_id FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=w.itemid '
                                   'WHERE i.hostid=%s AND o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL LIMIT 1' % b)[0]
         got = ids(rows(api, deviceids=[device]))
         check(int(rowid) in got and got == truth('o.device_id=%s' % device), 'deviceids: the rows whose result is the Device (%d)' % len(got))
@@ -167,8 +167,8 @@ def main():
         check(int(rows(user, hostids=[a, b], countOutput=True)) == len(got), 'the count equals the number of rows')
         check(rows(user, hostids=[a]) == [] and rows(user, hostids=[a], countOutput=True) == '0', 'the other host gives nothing')
         hidden = sql('SELECT d.id FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id WHERE d.type="device" AND h.host_ref NOT IN (%s) '
-                     'AND d.id NOT IN (SELECT o.device_id FROM topo_observations o JOIN items i ON i.itemid=o.itemid WHERE i.hostid=%s AND o.device_id IS NOT NULL) '
-                     'AND EXISTS (SELECT 1 FROM topo_observations x WHERE x.device_id=d.id) LIMIT 1' % (b, b))
+                     'AND d.id NOT IN (SELECT o.device_id FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=w.itemid WHERE i.hostid=%s AND o.device_id IS NOT NULL) '
+                     'AND EXISTS (SELECT 1 FROM topo_link_state x WHERE x.device_id=d.id) LIMIT 1' % (b, b))
         if hidden:
             check(rows(user, deviceids=[hidden[0][0]]) == [] and rows(user, deviceids=[hidden[0][0]], countOutput=True) == '0',
                   'deviceids: a Device that the user can\'t see gives nothing, no error')

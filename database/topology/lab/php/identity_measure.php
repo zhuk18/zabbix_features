@@ -9,7 +9,7 @@ declare(strict_types=1);
  * Usage: php identity_measure.php <PDO DSN of the copy> <database user> [password]
  *
  * 1. Devices by the keys they hold (topo_identity_keys): chassis MAC; chassis of another subtype (per subtype); only IP; only sysname; IP and sysname without a chassis.
- * 2. The current neighbor claims (topo_observations) without a MAC chassis, per source.
+ * 2. The current neighbor claims (topo_link_state) without a MAC chassis, per source.
  * 3. Of the Devices without a MAC chassis: seen by one reporter only, by two or more, by none now.
  * 4. Part B on the same claims: a claim with a chassis is the Device of that chassis (a reporter's own Device has its own chassis); a claim without a chassis is the Device
  *    of the claim with a chassis on the same local port of the same reporter when there is exactly one (LLDP and CDP of one reporter), else the Device of this reporter
@@ -46,8 +46,8 @@ foreach ($pdo->query('SELECT device_id, key_, kind, replaced FROM topo_identity_
 	}
 }
 $claims = [];
-foreach ($pdo->query('SELECT o.id, o.itemid, o.local_port_id, o.remote_key, o.outcome, o.edge_id, o.device_id, o.remote_attrs, h.host AS reporter, h.hostid'.
-		' FROM topo_observations o JOIN items i ON i.itemid = o.itemid JOIN hosts h ON h.hostid = i.hostid ORDER BY o.id') as $row) {
+foreach ($pdo->query('SELECT o.row_id AS id, w.itemid, o.local_port_id, o.remote_key, o.outcome, o.edge_id, o.device_id, o.remote_attrs, h.host AS reporter, h.hostid'.
+		' FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid = o.row_id JOIN items i ON i.itemid = w.itemid JOIN hosts h ON h.hostid = i.hostid ORDER BY o.row_id') as $row) {
 	$remote = json_decode((string) $row['remote_attrs'], true) ?: [];
 	$row['source'] = (string) ($remote['source'] ?? 'lldp');
 	$row['ip'] = isset($remote['rem_mgmt_ip']) && $remote['rem_mgmt_ip'] !== '' ? (string) $remote['rem_mgmt_ip'] : null;

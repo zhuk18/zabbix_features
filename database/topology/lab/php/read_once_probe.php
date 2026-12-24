@@ -14,7 +14,7 @@ $time = static function (string $name, callable $f) use (&$out): void {
 foreach (['SELECT id, type, device_id, lag_id, represented_by_node_id, represented_by_matched_by, attrs FROM topo_nodes' => 'topo_nodes (with attrs decoded)',
 		'SELECT id, type, src_id, dst_id, attrs FROM topo_edges' => 'topo_edges (with attrs decoded)',
 		'SELECT * FROM topo_identity_keys' => 'topo_identity_keys',
-		'SELECT id, itemid, local_port_id, local_port_ref, remote_key, outcome, edge_id, device_id, remote_attrs, last_seen FROM topo_observations' => 'topo_observations (with remote_attrs decoded)'] as $sql => $name) {
+		'SELECT o.row_id, w.itemid, o.local_port_id, o.local_port_ref, o.remote_key, o.outcome, o.edge_id, o.device_id, o.remote_attrs, o.last_seen FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id' => 'topo_link_state (with remote_attrs decoded)'] as $sql => $name) {
 	$time($name, static function () use ($pdo, $sql): int {
 		$all = [];
 		foreach ($pdo->query($sql, PDO::FETCH_ASSOC) as $row) {

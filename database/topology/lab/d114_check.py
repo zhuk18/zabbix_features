@@ -20,6 +20,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from fixture_run import load_rule
 from labsim import bench, db, model, runner, zbx
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 GROUP = 'D114 check'
 MAC = {'a': 'a2:d1:14:00:00:01', 'b': 'a2:d1:14:00:00:02', 'c': 'a2:d1:14:00:00:03', 'd': 'a2:d1:14:00:00:04'}
@@ -40,7 +42,7 @@ def make_host(api, groupid, name, ip, kinds):
     for kind in kinds:
         key, ttype = bench.RULES[kind]
         itemid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'D114 ' + kind, 'key_': key, 'type': 2})['itemids'][0]
-        api.call('discoveryrule.update', {'itemid': itemid, 'topology': 1})
+        topo_prototype.set_topology(api.call, itemid)
         items[kind] = int(itemid)
     return int(hostid), items
 

@@ -20,6 +20,9 @@ import time
 
 from . import db, runner, zbx
 from .model import HERE, LabError
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import topo_prototype   # noqa: E402
 
 STAND = 'bench'
 GROUP = 'lab-bench'
@@ -221,7 +224,7 @@ def provision(api, cfg, net, log=print):
         batch = rules[i:i + 500]
         made = api.call('discoveryrule.create', [{k: v for k, v in x.items() if k != '_kind'} for x in batch])['itemids']
         for itemid in made:      # a topology rule
-            api.call('discoveryrule.update', {'itemid': itemid, 'topology': 1})
+            topo_prototype.set_topology(api.call, itemid)
         log('rules: %d of %d' % (min(i + 500, len(rules)), len(rules)))
     return ids
 

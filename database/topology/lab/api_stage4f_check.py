@@ -292,7 +292,7 @@ try:
 
     print('=== a contradicted manual link: acceptdiscovery, keep, revoke (task 235 part 3) ===')
     # a contradicted link needs an observation of outcome shadowed on a Port of the link, from a monitored topology rule with a snapshot
-    rule = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid join hosts h on h.hostid = i.hostid where i.status = 0 and h.status = 0 and i.topology = 1 limit 1")
+    rule = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid join hosts h on h.hostid = i.hostid where i.status = 0 and h.status = 0 and exists (select 1 from topology_prototype tp where tp.itemid = i.itemid) limit 1")
     if not rule:
         check(False, 'a monitored topology rule with a snapshot exists (R1 must be up)')
     else:
@@ -308,7 +308,7 @@ try:
             row_id = 9000000000 + int(time.time()) % 100000 * 10 + n
             row_ids.append(row_id)
             sqlx("insert into topo_lld_row (topo_lld_rowid, itemid, raw_key, section, name, row_json, first_seen, last_seen) values (%d, %s, 'lab234:%d', 2, 'lab234', '{}', 1, 1)" % (row_id, rule, row_id))
-            sqlx("insert into topo_observations (itemid, row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%s, %d, 'lab234:%d', %s, 'lab234:%d', '{}', 'shadowed', %s, %s, 1, %d)" % (rule, row_id, row_id, cp1['c1'], row_id, m, hid, int(time.time())))
+            sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, 'lab234:%d', %s, 'lab234:%d', '{}', 'shadowed', %s, %s, 1, %d)" % (row_id, row_id, cp1['c1'], row_id, m, hid, int(time.time())))
         try:
             got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
             check(got[0] and [x['linkid'] for x in got[1]] == [m], 'the link M is contradicted by the observations of the rule', got)
@@ -355,7 +355,7 @@ try:
             r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd]})
             check((not r[0]) and 'accepted' in r[1], 'keep on an accepted link: refused (the text of the page)', r)
         finally:
-            sqlx("delete from topo_observations where remote_key like 'lab234:%'")
+            sqlx("delete from topo_link_state where remote_key like 'lab234:%'")
             sqlx("delete from topo_lld_row where raw_key like 'lab234:%'")
             sqlx("update topo_run set requested_at = 0 where id = 1")
 

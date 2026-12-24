@@ -26,11 +26,11 @@ def timed(q, runs=3):
 
 CTE = """
 WITH rep AS (
-  SELECT DISTINCT p.device_id AS device_id, i.hostid AS hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid JOIN topo_nodes p ON p.id = o.local_port_id WHERE p.device_id IS NOT NULL
+  SELECT DISTINCT p.device_id AS device_id, i.hostid AS hostid FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid = o.row_id JOIN items i ON i.itemid = w.itemid JOIN topo_nodes p ON p.id = o.local_port_id WHERE p.device_id IS NOT NULL
   UNION SELECT dev.id, t.host_ref FROM topo_nodes dev JOIN topo_nodes t ON t.id = dev.represented_by_node_id WHERE dev.type = 'device' AND t.type = 'host'
 ), ev AS (
   SELECT dev.id AS device_id, t.host_ref AS hostid FROM topo_nodes dev JOIN topo_nodes t ON t.id = dev.represented_by_node_id AND t.type = 'host' WHERE dev.type = 'device'
-  UNION SELECT o.device_id, i.hostid FROM topo_observations o JOIN items i ON i.itemid = o.itemid WHERE o.device_id IS NOT NULL
+  UNION SELECT o.device_id, i.hostid FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid = o.row_id JOIN items i ON i.itemid = w.itemid WHERE o.device_id IS NOT NULL
   UNION SELECT IF(e.type = 'device_link', e.dst_id, dp.device_id), r.hostid FROM topo_edges e JOIN topo_nodes sp ON sp.id = e.src_id LEFT JOIN topo_nodes dp ON dp.id = e.dst_id
         JOIN rep r ON r.device_id = sp.device_id WHERE e.type IN ('physical_link', 'device_link') AND """ + tj.number('e.attrs', '$.last_seen_src') + """ IS NOT NULL
   UNION SELECT sp.device_id, r.hostid FROM topo_edges e JOIN topo_nodes sp ON sp.id = e.src_id LEFT JOIN topo_nodes dp ON dp.id = e.dst_id

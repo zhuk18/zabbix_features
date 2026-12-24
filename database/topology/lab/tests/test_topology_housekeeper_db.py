@@ -64,11 +64,10 @@ class Hk(Fixture):
         self.decisions.append(decisionid)
 
     def observe(self, port, tag):
-        rowid, itemid = self.spare.pop()
-        observationid = topo_ids.reserve(self.sql, 'topo_observations')
-        self.sql("INSERT INTO topo_observations (id, itemid, row_id, local_port_id, local_port_ref, remote_key, remote_attrs, outcome, first_seen, last_seen)"
-                 " VALUES (%s, %s, %s, %s, 'num:1', %s, '{}', 'applied', 1, 1)", (observationid, itemid, rowid, port, tag))
-        self.observations.append(observationid)
+        rowid = self.spare.pop()[0]
+        self.sql("INSERT INTO topo_link_state (row_id, local_port_id, local_port_ref, remote_key, remote_attrs, outcome, first_seen, last_seen)"
+                 " VALUES (%s, %s, 'num:1', %s, '{}', 'applied', 1, 1)", (rowid, port, tag))
+        self.observations.append(rowid)
 
     def exists(self, table, ids):
         if not ids:
@@ -198,7 +197,7 @@ def test_housekeeping(tmp_path):
         assert f.exists('topo_nodes', [gone_port]) == set()                  # the Port of a deleted Device goes by the foreign key
         assert f.exists('topo_edges', [link_to_gone, l_old]) == set()
         assert got['ports'] == 1 and got['links'] == 2 and got['observations'] == 1, got
-        assert f.sql('SELECT COUNT(*) FROM topo_observations WHERE remote_key = %s', ('d056-1',))[0][0] == 0
+        assert f.sql('SELECT COUNT(*) FROM topo_link_state WHERE remote_key = %s', ('d056-1',))[0][0] == 0
         stays = [inside, merged_a, merged_b, notsame, accept, in_keys_b, manual_dev, manual_link_dev, acked, rep, hosted_gone, ack_edge_a, gone_p, in_snap, recent, linked]
         assert f.exists('topo_nodes', stays) == set(stays)
         assert f.exists('topo_edges', [l_new, l_manual, l_live]) == {l_new, l_manual, l_live}

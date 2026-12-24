@@ -129,14 +129,14 @@ def main():
         # question 5 (0.27): B reads the Device of SA, with the name and the addresses that its own reporter heard
         b_sa = seen['b'][0].get('SA')
         sa_id = next((i for i, n in every.items() if n == 'SA'), None)
-        # §3.12 item 2 (D91): B reads the name and the addresses that B's own reporter heard: the `remote_attrs` of the observation of SB with this Device (read as the Super admin from topo_observations)
-        heard = [json.loads(r[0]) for r in sql("select o.remote_attrs from topo_observations o join items i on i.itemid=o.itemid join hosts h on h.hostid=i.hostid where o.device_id=%s and h.host='SB'" % sa_id)]
+        # §3.12 item 2 (D91): B reads the name and the addresses that B's own reporter heard: the `remote_attrs` of the observation of SB with this Device (read as the Super admin from topo_link_state)
+        heard = [json.loads(r[0]) for r in sql("select o.remote_attrs from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid join hosts h on h.hostid=i.hostid where o.device_id=%s and h.host='SB'" % sa_id)]
         want_name, want_ip = (heard[0].get('rem_sysname', ''), heard[0].get('rem_mgmt_ip', '')) if len(heard) == 1 else ('<%d observations of SB>' % len(heard), '')
         row(1, 'B reads the Device of SA with the name and the address that SB heard (§3.12 item 2; lab spec 2.46 M1 step 1)', '', 'name=%s mgmt_ip=%s' % ((b_sa or {}).get('name'), (b_sa or {}).get('mgmt_ip')),
             'name=%s mgmt_ip=%s (remote_attrs of SB)' % (want_name, want_ip), bool(b_sa) and len(heard) == 1 and b_sa['name'] == want_name and b_sa['mgmt_ip'] == want_ip)
         b_b2 = seen['b'][0].get('B2')
         row(1, 'B reads the Device of B2 (the cloned one) with what B\'s reporter heard of it (§3.12 item 2)', '', 'name=%s stale=%s' % ((b_b2 or {}).get('name'), (b_b2 or {}).get('stale')), 'a Device of B2 that B reads', bool(b_b2))
-        reporters = sorted(r[0] for r in sql("select distinct h.host from topo_observations o join items i on i.itemid=o.itemid join hosts h on h.hostid=i.hostid where o.device_id=%s" % sa_id))
+        reporters = sorted(r[0] for r in sql("select distinct h.host from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid join hosts h on h.hostid=i.hostid where o.device_id=%s" % sa_id))
         row(1, 'SB is an evidence reporter of the Device of SA (§3.2)', '', 'reporters of SA: %s' % ' '.join(reporters), 'SB among the reporters', 'SB' in reporters)
         # the effects of question 5: a pseudo port, attributes, the write evidence
         ports = [p for p in api.call('topologyport.get', {'output': 'extend', 'deviceids': [sa_id]}, token=users['b']['token'])] if sa_id else []

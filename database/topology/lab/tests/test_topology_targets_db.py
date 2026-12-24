@@ -37,7 +37,7 @@ class Fixture:
     def __init__(self, conn):
         self.conn, self.nodes, self.observations, self.decisions = conn, [], [], []
         self.now = int(time.time())
-        self.spare = self.sql('SELECT topo_lld_rowid, itemid FROM topo_lld_row WHERE topo_lld_rowid NOT IN (SELECT row_id FROM topo_observations) ORDER BY topo_lld_rowid LIMIT 20')
+        self.spare = self.sql('SELECT topo_lld_rowid, itemid FROM topo_lld_row WHERE topo_lld_rowid NOT IN (SELECT row_id FROM topo_link_state) ORDER BY topo_lld_rowid LIMIT 20')
 
     def sql(self, text, args=()):
         cur = self.conn.cursor()
@@ -58,12 +58,11 @@ class Fixture:
         for key, replaced in keys:
             self.sql("INSERT INTO topo_identity_keys (device_id, key_, kind, replaced) VALUES (%s, %s, 'chassis', %s)", (nodeid, key, replaced))
         cap = more.get('cap', 'bridge')
-        rowid, itemid = self.spare.pop()
-        observationid = topo_ids.reserve(self.sql, 'topo_observations')
-        self.sql("INSERT INTO topo_observations (id, itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
-                                          " VALUES (%s, %s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
-                 (observationid, itemid, rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), nodeid, self.now, self.now))
-        self.observations.append(observationid)
+        rowid = self.spare.pop()[0]
+        self.sql("INSERT INTO topo_link_state (row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
+                                          " VALUES (%s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
+                 (rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), nodeid, self.now, self.now))
+        self.observations.append(rowid)
         return nodeid
 
     def no_host(self, key):
@@ -72,7 +71,7 @@ class Fixture:
         self.decisions.append(decisionid)
 
     def close(self):
-        for table, column, ids in (('topo_decision', 'decisionid', self.decisions), ('topo_observations', 'id', self.observations), ('topo_nodes', 'id', self.nodes[::-1])):
+        for table, column, ids in (('topo_decision', 'decisionid', self.decisions), ('topo_link_state', 'row_id', self.observations), ('topo_nodes', 'id', self.nodes[::-1])):
             for i in ids:
                 self.sql('DELETE FROM %s WHERE %s = %%s' % (table, column), (i,))
 

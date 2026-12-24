@@ -3,7 +3,7 @@
   - the header of the link panel: the line icon, "A ↔ B", and under it where the link comes from ("Discovered · LLDP" or "Manual"); no outer title;
   - the problems on the link ports come first (a link with a severity), then the section Link details with one fact per row, and "Delete link" under the table;
   - a link with no severity has no problems section;
-  - the menu of a line: "Topology" (Link details, Topology observations of both ends), a separator (a section of its own), "Delete link".
+  - the menu of a line: "Topology" (Link details, Discovered links of both ends), a separator (a section of its own), "Delete link".
 Exit code 1 when a check fails."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +49,7 @@ check(r['sections'][:1] == ['link-details-section+'] and r['badge'] is None, 'a 
 # the menu of a line
 text = P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.link.discovered_via !== 'manual' && e.menu)")
 items = js("Array.from(document.querySelectorAll('.menu-popup-item')).map(e => e.textContent.trim())")
-check(items[:1] == ['Link details'] and sum(1 for i in items if i.startswith('Topology observations')) == 2 and items[-1] == 'Delete link', 'the menu of a discovered line: Link details, Topology observations of both ends, Delete link', items)
+check(items[:1] == ['Link details'] and sum(1 for i in items if i.startswith('Discovered links')) == 2 and items[-1] == 'Delete link', 'the menu of a discovered line: Link details, Discovered links of both ends, Delete link', items)
 check(js("(() => { const m = document.querySelector('.menu-popup'); const last = m && m.lastElementChild, before = last && last.previousElementSibling; return !!(before && before.querySelector('div') && !before.querySelector('a')); })()"), 'Delete link is below a separator line of the menu')
 if os.environ.get('DUMP'):
     print(js("document.querySelector('.menu-popup') ? document.querySelector('.menu-popup').outerHTML : null"))

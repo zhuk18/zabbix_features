@@ -51,7 +51,7 @@ try:
     try:
         cur.execute('SELECT COUNT(*) FROM topo_lld_row'); res['rows'] = cur.fetchone()[0]
     except Exception: res['rows'] = None
-    cur.execute("SELECT table_name, ROUND((data_length+index_length)/1048576,2) FROM information_schema.tables WHERE table_schema='zabbix' AND table_name IN ('topo_lld_snapshot','topo_lld_row','topo_observations')")
+    cur.execute("SELECT table_name, ROUND((data_length+index_length)/1048576,2) FROM information_schema.tables WHERE table_schema='zabbix' AND table_name IN ('topo_lld_snapshot','topo_lld_row','topo_link_state')")
     res['sizes_mb'] = {a: float(b) for a, b in cur.fetchall()}
 finally:
     bench.remove(api, log=quiet)

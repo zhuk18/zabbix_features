@@ -39,8 +39,8 @@ STATE = """(() => {
 })()"""
 
 # the Junction of R1 and the observations that make it
-row = db("select o.local_port_id, o.itemid from topo_observations o join topo_nodes p on p.id = o.local_port_id where o.outcome = 'ambiguous' and o.device_id is not null "
-         "group by o.itemid, o.local_port_id having count(distinct o.device_id) > 1 order by count(*) desc limit 1").split('\t')
+row = db("select o.local_port_id, w.itemid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid = o.row_id join topo_nodes p on p.id = o.local_port_id where o.outcome = 'ambiguous' and o.device_id is not null "
+         "group by w.itemid, o.local_port_id having count(distinct o.device_id) > 1 order by count(*) desc limit 1").split('\t')
 chrome = None
 changed = False
 try:
@@ -53,7 +53,7 @@ try:
     check(before is not None and before['stale'] is False and before['faded'] == 0, 'current data: the Junction is not stale and its lines are not faded', before)
     chrome.close()
     chrome = None
-    db("update topo_observations set outcome = 'old_snapshot' where local_port_id = %s and device_id is not null and outcome = 'ambiguous'" % port_id)
+    db("update topo_link_state set outcome = 'old_snapshot' where local_port_id = %s and device_id is not null and outcome = 'ambiguous'" % port_id)
     changed = True
     chrome, ws, js = P.open_page(cookie, 'stale-junction', 9880)
     P.idle(js)
@@ -67,7 +67,7 @@ try:
     check(text is not None and text.startswith('Stale'), 'the panel of the Junction says it is stale', text)
 finally:
     if changed:
-        db("update topo_observations set outcome = 'ambiguous' where local_port_id = %s and outcome = 'old_snapshot'" % port_id)
+        db("update topo_link_state set outcome = 'ambiguous' where local_port_id = %s and outcome = 'old_snapshot'" % port_id)
     if chrome is not None:
         chrome.close()
 print('\nAll stale Junction checks passed.' if failed == 0 else '\n%d stale Junction check(s) FAILED.' % failed)

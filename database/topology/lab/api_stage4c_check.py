@@ -58,7 +58,7 @@ def admin_role():
     return _admin_role[0]
 
 
-ROW_BASE = 9170000000           # topo_lld_rowid of the observation rows of this check (topo_observations.row_id is NOT NULL and names a topo_lld_row, one observation per row)
+ROW_BASE = 9170000000           # topo_lld_rowid of the observation rows of this check (topo_link_state.row_id names a topo_lld_row, one state per row)
 _rows = []
 
 
@@ -159,7 +159,7 @@ try:
     def observe(device, host):
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % host)[0][0]
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(host))[0][0]
-        sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, 'lab170:%s', %s, 'lab170:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item), item, device, port, device, device, now))
+        sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, 'lab170:%s', %s, 'lab170:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item), device, port, device, device, now))
 
     print('=== topologydevice.create: the rows of API §7.2 ===')
     row = {'sysname': 'lab170-m1', 'device_class': '2', 'chassis_id': '02:17:00:00:00:11', 'mgmt_ip': '10.170.0.11', 'ports': [{'name': 'p1'}, {'name': 'p2', 'description': 'second'}]}
@@ -337,7 +337,7 @@ try:
 finally:
     sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1 and owner = 'alive:170:holder'")
     cleanup()
-    sqlx("delete from topo_observations where remote_key like 'lab170:%'")
+    sqlx("delete from topo_link_state where remote_key like 'lab170:%'")
     drop_lld_rows()
 
 left = [u['username'] for u in api.call('user.get', {'output': ['username'], 'search': {'username': PREFIX}, 'startSearch': True})]

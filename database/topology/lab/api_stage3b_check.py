@@ -53,7 +53,7 @@ def admin_role():
     return _admin_role[0]
 
 
-ROW_BASE = 9166000000           # topo_lld_rowid of the observation rows of this check (topo_observations.row_id is NOT NULL and names a topo_lld_row, one observation per row)
+ROW_BASE = 9166000000           # topo_lld_rowid of the observation rows of this check (topo_link_state.row_id names a topo_lld_row, one state per row)
 _rows = []
 
 
@@ -86,7 +86,7 @@ def cleanup():
     for g in api.call('proxygroup.get', {'output': ['proxy_groupid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         api.try_call('proxygroup.delete', [g['proxy_groupid']])
     ids = [r[0] for r in sql("select id from topo_nodes where json_unquote(json_extract(attrs,'$.lab166')) = 'true'")]
-    sqlx("delete from topo_observations where remote_key like 'lab166:%' or remote_key like 'lab167:%'")
+    sqlx("delete from topo_link_state where remote_key like 'lab166:%' or remote_key like 'lab167:%'")
     drop_lld_rows()
     sqlx("delete from topo_decision where key_a like 'manual:lab167%' or key_a like 'port:%lab167%' or key_a like 'port:%zzz:never'")
     sqlx("delete from topo_nodes where type = 'proxy' and json_unquote(json_extract(attrs,'$.lab166')) = 'true'")
@@ -150,7 +150,7 @@ def section_proxy_rights():
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hosts[A[0]])
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(hosts[A[0]]))
         if item and port:
-            sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, 'lab166:%s', %s, 'lab166:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item[0][0]), item[0][0], dev, port[0][0], dev, dev, int(time.time())))
+            sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, 'lab166:%s', %s, 'lab166:%s', '{}', 'applied', %s, 1, %d)" % (lld_row(item[0][0]), dev, port[0][0], dev, dev, int(time.time())))
     for key, kind in (('ip:proxy:%s:10.166.0.1' % p1, 'ip'), ('ip:proxy:%s:10.166.0.2' % p2, 'ip'), ('ip:pg:%s:10.166.0.3' % pg, 'ip'), ('ip:server:10.166.0.4', 'ip')):
         sqlx("insert into topo_identity_keys (device_id, key_, kind, first_seen, replaced) values (%s, '%s', '%s', 1, 0)" % (d3, key, kind))
     for who, user, sees_p1, sees_pg in (('reads p1 and the group', reads, True, True), ('reads no proxy', none, False, False)):
@@ -402,7 +402,7 @@ def observe(device, hostid, remote, outcome='applied', suffix=''):
     item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % hostid)[0][0]
     port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % device_of_host(hostid))[0][0]
     ref = 'lab166:%s:%s%s' % (device, hostid, suffix)
-    sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, %s, '%s', %s, 'lab166:%s%s', '%s', '%s', %s, 1, %d)" % (lld_row(item), item, ref, port, device, suffix, json.dumps(remote), outcome, device, int(time.time())))
+    sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) values (%d, '%s', %s, 'lab166:%s%s', '%s', '%s', %s, 1, %d)" % (lld_row(item), ref, port, device, suffix, json.dumps(remote), outcome, device, int(time.time())))
 
 
 def tenants():
@@ -510,7 +510,7 @@ def section_links():
     for host, dev, suffix in ((hosts[A[0]], s_a, 'a'), (hosts[B[0]], s_b, 'b')):
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % host)[0][0]
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % dev)[0][0]
-        sqlx("insert into topo_observations (row_id, itemid, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, %s, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (lld_row(item), item, suffix, port, suffix, ml, sw12, now))
+        sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (lld_row(item), suffix, port, suffix, ml, sw12, now))
     sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'), json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-a:1', 'at', %d, 'by', 'lab166-t-a'))) where id = %s" % (s_b, now, s_a, now, ml))
     # A's acknowledgment of its own reporter: removed again, so that A's contradiction is open: only B's is acknowledged
     sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'))) where id = %s" % (s_b, now, ml))
@@ -527,7 +527,7 @@ def section_links():
         check([k['deviceid'] for k in ls[0]['acknowledgments']] == [s_b], 'Super admin: every acknowledgment')
     check([l['linkid'] for l in api.call('topologylink.get', {'contradicted': True, 'linkids': [ml], 'output': ['linkid']}, token=ta)] == [ml] and api.call('topologylink.get', {'contradicted': True, 'linkids': [ml], 'output': ['linkid']}, token=tb) == [], 'contradicted: M for A (open), not for B (acknowledged)')
     # a manual link contradicted ONLY by neighbors that the user can not see is a plain manual link: acknowledge A's shadow too and remove B's reporter shadow for B; then A sees 2 and B sees...: instead take B's observation away: A sees the same, B sees a plain manual link
-    sqlx("delete from topo_observations where remote_key = 'lab166:ml:b'")
+    sqlx("delete from topo_link_state where remote_key = 'lab166:ml:b'")
     lb2 = api.call('topologylink.get', opts, token=tb)
     check(len(lb2) == 1 and lb2[0]['contradiction'] == '0' and lb2[0]['hiddenneighbors'] == [], 'B: with the shadow of B\'s reporter gone, the only contradicting neighbor is A\'s switch, which B can not see: M is a plain manual link (no badge, no hidden neighbor, access spec §3.8)', lb2)
     check(api.call('topologylink.get', opts, token=ta)[0]['contradiction'] == '1', 'A still sees M contradicted by A\'s own switch')

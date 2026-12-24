@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 175 (level 2; D57; API spec §6.1): the same result as the page, for a Super admin, for each of the seven Device methods.
 
-For each method the topology tables of R1 (topo_nodes, topo_edges, topo_observations, topo_identity_keys, topo_decision) are restored from one dump, the page's action is made through
+For each method the topology tables of R1 (topo_nodes, topo_edges, topo_link_state, topo_identity_keys, topo_decision) are restored from one dump, the page's action is made through
 its endpoint (a web session of ZBX_UI_USER, the CSRF token of the page), and the stored topology is taken by natural keys (topo_equal.fingerprint) with the decision records (kind, keys,
 host, proxy; not the time and the user); then the same from the dump with the API call (ZBX_TOKEN). The two results must be equal, and so must the answers (both succeed or both refuse).
   create            topology.devices.create          topologydevice.create

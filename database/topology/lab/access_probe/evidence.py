@@ -17,11 +17,11 @@ def evidence():
     for dev, host in sql("select dev.id, t.host_ref from topo_nodes dev join topo_nodes t on t.id=dev.represented_by_node_id where dev.type='device' and t.type='host'"):
         ev[dev].add(host)
         repr_host[dev] = host
-    for dev, host in sql("select distinct o.device_id, i.hostid from topo_observations o join items i on i.itemid=o.itemid where o.device_id is not null"):
+    for dev, host in sql("select distinct o.device_id, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid where o.device_id is not null"):
         if dev in ev:
             ev[dev].add(host)
     reporters = {}      # device -> hosts that report ON it (its own reporters)
-    for dev, host in sql("select distinct p.device_id, i.hostid from topo_observations o join items i on i.itemid=o.itemid join topo_nodes p on p.id=o.local_port_id where p.device_id is not null"):
+    for dev, host in sql("select distinct p.device_id, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid join topo_nodes p on p.id=o.local_port_id where p.device_id is not null"):
         reporters.setdefault(dev, set()).add(host)
     for dev, host in repr_host.items():
         reporters.setdefault(dev, set()).add(host)

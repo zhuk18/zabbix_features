@@ -3,7 +3,7 @@
 
 The table is discovery/row_contract_cases.json (a row of macros for each case, the topology type, whether the server keeps it). For each case the check makes one Zabbix trapper discovery rule of the type of
 the case on the host ROWCON-CHECK (its own host group), sends the row with `zabbix_sender -T`, and reads the result only through the interfaces of Zabbix, no database: `rows_valid` of the snapshot
-(`topologysnapshot.get`), and the state and the info text of the rule (`discoveryrule.get`: the rule stays supported, the skipped rows are counted: "Topology (PORTS): 1 of 1 rows
+(table topo_lld_snapshot, by SQL, task 255), and the state and the info text of the rule (`discoveryrule.get`: the rule stays supported, the skipped rows are counted: "Topology (PORTS): 1 of 1 rows
 skipped: missing {#IFINDEX} (1)"). The same table goes through CTopologySection::checkRows() (the check of the Test dialog, the only place of the frontend that validates rows; lab/php/row_contract_frontend.php): the same
 row must be valid or invalid on both sides (FR-B D-14). A difference is a finding: the cases that differ say so in the table (`frontend`, `reason`), the check pins them (a difference that is not in the table fails;
 so does a pinned difference that is gone), and it prints them. The two contract tables (src/zabbix_server/lld/lld_topology.c and CTopologySection.php) are compared from the sources; the pinned difference is KNOWN_TABLE_DIFFERENCES.
@@ -12,6 +12,8 @@ import json, os, subprocess, sys, time, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 if not os.environ.get('ZBX_UI_USER') or not os.environ.get('ZBX_UI_PASSWORD') or not os.environ.get('ZBX_TOKEN'):
     print('ZBX_UI_USER, ZBX_UI_PASSWORD and ZBX_TOKEN are needed')
@@ -78,7 +80,7 @@ try:
     rules = {}
     for case in server_table:
         rules[case['name']] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Row contract ' + case['name'], 'key_': 'rowcon.' + case['name'], 'type': 2})['itemids'][0]
-        api('discoveryrule.update', {'itemid': rules[case['name']], 'topology': 1})
+        topo_prototype.set_topology(api, rules[case['name']])
     now = int(time.time())
     print('=== the server: %d cases, one trapper rule each ===' % len(server_table))
     check(send(['%s\trowcon.%s\t%d\t%s\n' % (HOST, c['name'], now, json.dumps(c['rows'], separators=(',', ':'))) for c in server_table]), 'the values are sent')
@@ -112,7 +114,7 @@ try:
     extra = {}
     for name in values:
         extra[name] = api('discoveryrule.create', {'hostid': host_id, 'name': 'Source lines ' + name, 'key_': 'rowcon.sources.' + name, 'type': 2})['itemids'][0]
-        api('discoveryrule.update', {'itemid': extra[name], 'topology': 1})
+        topo_prototype.set_topology(api, extra[name])
     now = int(time.time())
     check(send(['%s\trowcon.sources.%s\t%d\t%s\n' % (HOST, n, now, json.dumps(v, separators=(',', ':'))) for n, v in values.items()]), 'the two values are sent')
     end = time.time() + 240

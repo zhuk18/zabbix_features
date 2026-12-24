@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Task server/059 part 3: the server copies "Use for topology" (`items.topology`) on every path by which it copies a discovery rule (LLD spec 2.4, model 5.5 rule 6).
+"""Task server/059 part 3: the server copies the topology prototype of a discovery rule on every path by which it copies the rule (LLD spec 2.4, model 5.5 rule 6, D216).
 
     python3 test_topology_copy.py      needs ZBX_TOKEN (a Super admin), the server with StartTopologyManagers=1 and a built zabbix_sender.
 
 The paths: a host made by an autoregistration action (a discovery action uses the same function), a host made from a host prototype, rules made from a rule prototype and one level
-deeper, and the checkbox turned off on a rule prototype and on a template. It makes and removes its own template, groups, hosts, action and the Devices of its hosts.
+deeper, and the topology prototype deleted on a rule prototype and on a template. It makes and removes its own template, groups, hosts, action and the Devices of its hosts.
 """
 import json
 import os
@@ -20,6 +20,8 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from labsim import c1, db, model, zbx   # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..'))
+import topo_prototype   # noqa: E402
 
 SENDER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'src', 'zabbix_sender', 'zabbix_sender'))
 PREFIX = 'tc-'
@@ -69,9 +71,10 @@ def send(host, key, value):
 
 
 def rules(host):
-    """key_ => (items.topology, stored rows) of the discovery rules and rule prototypes of the host."""
-    return {r['key_']: (r['topology'], r['n']) for r in query(
-        'SELECT i.key_, i.topology, (SELECT COUNT(*) FROM topo_lld_row w WHERE w.itemid = i.itemid) AS n FROM items i JOIN hosts h ON h.hostid = i.hostid'
+    """key_ => (topology prototypes, stored rows) of the discovery rules and rule prototypes of the host."""
+    return {r['key_']: (r['t'], r['n']) for r in query(
+        'SELECT i.key_, (SELECT COUNT(*) FROM topology_prototype p WHERE p.itemid = i.itemid) AS t,'
+        ' (SELECT COUNT(*) FROM topo_lld_row w WHERE w.itemid = i.itemid) AS n FROM items i JOIN hosts h ON h.hostid = i.hostid'
         ' WHERE h.host = %s AND i.flags IN (1, 3, 5, 7)', (host,))}
 
 
@@ -108,10 +111,13 @@ class Copy(unittest.TestCase):
         cls.templateid = api.call('template.create', {'host': TEMPLATE, 'groups': [{'groupid': tgroupid}]})['templateids'][0]
         cls.addClassCleanup(api.call, 'template.delete', [cls.templateid])
         common = {'hostid': cls.templateid, 'type': 2}
-        cls.topo = api.call('discoveryrule.create', dict(common, name=TOPO, key_=TOPO, topology=1))['itemids'][0]
+        cls.topo = api.call('discoveryrule.create', dict(common, name=TOPO, key_=TOPO))['itemids'][0]
+        topo_prototype.set_topology(api.call, cls.topo)
         plain = api.call('discoveryrule.create', dict(common, name=PLAIN, key_=PLAIN))['itemids'][0]
-        cls.inner = api.call('discoveryruleprototype.create', dict(common, ruleid=plain, name='inner {#X}', key_=INNER, topology=1))['itemids'][0]
-        api.call('discoveryruleprototype.create', dict(common, ruleid=cls.inner, name='deep {#Y}', key_=DEEP, topology=1))
+        cls.inner = api.call('discoveryruleprototype.create', dict(common, ruleid=plain, name='inner {#X}', key_=INNER))['itemids'][0]
+        topo_prototype.set_topology(api.call, cls.inner)
+        deep = api.call('discoveryruleprototype.create', dict(common, ruleid=cls.inner, name='deep {#Y}', key_=DEEP))['itemids'][0]
+        topo_prototype.set_topology(api.call, deep)
 
         parent = api.call('host.create', {'host': PARENT, 'groups': [{'groupid': groupid}]})['hostids'][0]
         cls.addClassCleanup(cls.delete_hosts)
@@ -181,11 +187,11 @@ class Copy(unittest.TestCase):
         self.assert_host(CHILD)
 
     def test_3_off_on_the_rule_prototype(self):
-        api.call('discoveryruleprototype.update', {'itemid': self.inner, 'topology': 0})
+        topo_prototype.set_topology(api.call, self.inner, False)
         for host in (REGISTERED, CHILD):
             self.assertEqual(rules(host)[INNER][0], 0, host)      # the linked rule prototype, at once
             send(host, PLAIN, '[{"{#X}":"a"}]')                   # the discovered rule, with the next value of its parent rule
-            wait('the discovered rule of %s without the checkbox and rows' % host, lambda: rules(host)['tc.inner[a]'] == (0, 0))
+            wait('the discovered rule of %s without a topology prototype' % host, lambda: rules(host)['tc.inner[a]'][0] == 0)
             self.assertEqual(rules(host)[TOPO][0], 1, host)
 
     def test_4_off_on_the_template(self):
@@ -193,9 +199,9 @@ class Copy(unittest.TestCase):
         devices = {host: device_of(host) for host in (REGISTERED, CHILD)}
         for host, found in devices.items():
             self.assertEqual(len(found), 1, 'the Device of %s' % host)
-        api.call('discoveryrule.update', {'itemid': self.topo, 'topology': 0})
+        topo_prototype.set_topology(api.call, self.topo, False)
         for host in devices:
-            self.assertEqual(rules(host)[TOPO], (0, 0), host)
+            self.assertEqual(rules(host)[TOPO][0], 0, host)      # the rows stay until the next value of the rule (D216)
         topology_run()
         for host, found in devices.items():
             self.assertEqual(device_of(host), found, 'the Device of %s stays' % host)

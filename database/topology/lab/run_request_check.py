@@ -11,6 +11,8 @@ Exit code 1 when a check fails.
 Since server/033 a `data` request is written by the LLD manager after TopologySettleTime of quiet and the topology manager takes it at once, so the check keeps the automatic runs
 stopped (`automatic_runs_stopped`, put back at the end) and waits longer than TopologySettleTime (TOPOLOGY_SETTLE_TIME, default 30) before it says that there is no request."""
 import json, os, subprocess, sys, time, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 if not os.environ.get('ZBX_TOKEN'):
     print('ZBX_TOKEN is needed')
@@ -123,7 +125,7 @@ try:
     group_id = api('hostgroup.create', {'name': 'RUNREQ-CHECK-GROUP'})['groupids'][0]
     host_id = api('host.create', {'host': HOST, 'groups': [{'groupid': group_id}]})['hostids'][0]
     rule_id = api('discoveryrule.create', {'hostid': host_id, 'name': 'Run request check', 'key_': KEY, 'type': 2})['itemids'][0]
-    api('discoveryrule.update', {'itemid': rule_id, 'topology': 1})      # a topology rule
+    topo_prototype.set_topology(api, rule_id)      # a topology rule
     now = int(time.time())
 
     print('=== 1. a new snapshot: the server asks for a run with the reason `data` ===')
@@ -161,12 +163,12 @@ try:
     time.sleep(SETTLE + 8)
     check(request_row()['at'] == first_at, 'one request at a time: its time stays (many changed snapshots give one request)', request_row())
 
-    print('=== 4. "Use for topology" turned off deletes the snapshot: the frontend sets `data` (§5.5 rule 6) ===')
+    print('=== 4. the topology prototype is deleted: the frontend sets `data`; the rows stay until the next value of the rule (D216) ===')
     clear()
-    api('discoveryrule.update', {'itemid': rule_id, 'topology': 0})
+    topo_prototype.set_topology(api, rule_id, False)
     row = request_row()
     check(row['at'] > 0 and row['reason'] == 'data', 'the request is set with the reason `data` by the API call', row)
-    check(sql("SELECT COUNT(*) FROM topo_lld_snapshot WHERE itemid = %s" % rule_id) == '0', 'and the snapshot of the rule is gone')
+    check(sql("SELECT COUNT(*) FROM topo_lld_snapshot WHERE itemid = %s" % rule_id) == '1', 'and the snapshot of the rule stays')
 
     print('=== 5. the timer (TopologyRunPeriod=%d s): a waiting `data` request becomes `timer`, its time stays ===' % PERIOD)
     clear()

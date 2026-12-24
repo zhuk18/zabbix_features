@@ -65,9 +65,9 @@ def wipe():
     if state is None or state[1] or state[0] in ('requested', 'running'):
         raise RuntimeError(f'topo_run is not idle: {state!r}')
     cur.execute('SET FOREIGN_KEY_CHECKS=0')
-    for table in ('topo_run_input', 'topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes'):
+    for table in ('topo_run_input', 'topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes'):
         cur.execute(f'DELETE FROM {table}')
-    for table in ('topo_observations', 'topo_edges', 'topo_nodes'):
+    for table in ('topo_edges', 'topo_nodes'):
         cur.execute(f'ALTER TABLE {table} AUTO_INCREMENT=1')
     cur.execute('SET FOREIGN_KEY_CHECKS=1')
     conn.commit()
@@ -171,7 +171,7 @@ def fingerprint():
             a['superseded_run'] = 'run'
         result['edges'][f'{etype}|{label(src)}|{label(dst)}'] = a
     cur2 = conn.cursor()
-    cur2.execute('SELECT itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen,(SELECT r.raw_key FROM topo_lld_row r WHERE r.topo_lld_rowid=topo_observations.row_id) FROM topo_observations')
+    cur2.execute('SELECT w.itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,o.first_seen,o.last_seen,w.raw_key FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id')
     for row in cur2.fetchall():
         itemid, ref, lport, rkey, rattrs, outcome, edge_id, dev, precision, reason, lower, first, last, row_key = row
         result['observations'][f'{itemid}|{ref}|{rkey}'] = {

@@ -166,8 +166,8 @@ def natural_state(conn):
     links.sort(key=lambda l: (l['type'], l['ends']))
 
     obs = []
-    for o in rows(conn, 'SELECT o.*, h.host AS reporter FROM topo_observations o JOIN items i ON i.itemid=o.itemid '
-                        'JOIN hosts h ON h.hostid=i.hostid ORDER BY o.id'):
+    for o in rows(conn, 'SELECT o.*, o.row_id AS id, h.host AS reporter FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id '
+                        'JOIN items i ON i.itemid=w.itemid JOIN hosts h ON h.hostid=i.hostid ORDER BY o.row_id'):
         obs.append({'id': o['id'], 'reporter': o['reporter'], 'port': port_label(o['local_port_id']).split(':', 1)[1] if o['local_port_id'] is not None else None,      # None: an `old_snapshot` row whose port is not resolved (2.60)
                     'remote_key': o['remote_key'], 'outcome': o['outcome'], 'edge_id': o['edge_id'],
                     'link_precision': o['link_precision'], 'precision_lower': bool(o['precision_lower']),
@@ -216,7 +216,7 @@ def snapshot_clocks(conn):
 
 def counts(conn):
     out = {}
-    for t in ('topo_lld_snapshot', 'topo_nodes', 'topo_edges', 'topo_observations'):
+    for t in ('topo_lld_snapshot', 'topo_nodes', 'topo_edges', 'topo_link_state'):
         out[t] = rows(conn, 'SELECT COUNT(*) c FROM %s' % t)[0]['c']
     return out
 
@@ -238,7 +238,7 @@ def age_topo(conn, stale_after):
     moved = {}
     cur.execute('UPDATE topo_lld_snapshot SET clock = clock - %s', (seconds,))
     moved['snapshots'] = cur.rowcount
-    cur.execute('UPDATE topo_observations SET first_seen = first_seen - %s, last_seen = last_seen - %s', (seconds, seconds))
+    cur.execute('UPDATE topo_link_state SET first_seen = first_seen - %s, last_seen = last_seen - %s', (seconds, seconds))
     moved['observations'] = cur.rowcount
     for table, where, name in (('topo_edges', '1=1', 'links'), ('topo_nodes', "type = 'device'", 'devices')):
         changed = set()
@@ -262,7 +262,7 @@ def reset_topo(conn, keep_hosts=()):
     keep their row: the snapshot of a host that the scenario does not use would be a reporter in a scenario that does not have it. No `keep_hosts`: nothing stays."""
     cur = conn.cursor()
     cur.execute('SET FOREIGN_KEY_CHECKS = 0')
-    for t in ('topo_identity_keys', 'topo_observations', 'topo_edges', 'topo_nodes', 'topo_decision'):      # a reset of the lab model also clears the operator's decisions (task 129)
+    for t in ('topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_decision'):      # a reset of the lab model also clears the operator's decisions (task 129)
         cur.execute('DELETE FROM %s' % t)
     keep = list(keep_hosts)
     if keep:
@@ -362,7 +362,7 @@ def crash_marked(conn):
     return bool(row and row[0]['crash_mark'])
 
 
-TOPO_TABLES = ('topo_nodes', 'topo_edges', 'topo_identity_keys', 'topo_observations', 'topo_lld_snapshot', 'topo_decision')
+TOPO_TABLES = ('topo_nodes', 'topo_edges', 'topo_identity_keys', 'topo_link_state', 'topo_lld_snapshot', 'topo_decision')
 
 
 def topo_counts(conn):

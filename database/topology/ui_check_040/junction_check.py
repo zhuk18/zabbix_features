@@ -101,8 +101,8 @@ try:
     REPORTER = "view.line_entries.find(e => e.link && e.link.type === 'junction_link')"
     js("view.panel_from = null; document.getElementById('topology-details').innerHTML = ''")
     text = P.line_menu(js, MEMBER)
-    check('Junction details' in text and 'Device details' in text and 'Topology observations' in text and 'Delete link' not in text and 'Unlink' not in text,
-          'a line to a Device: the menu has Junction details, Device details and Topology observations, no Delete link', text)
+    check('Junction details' in text and 'Device details' in text and 'Discovered links' in text and 'Delete link' not in text and 'Unlink' not in text,
+          'a line to a Device: the menu has Junction details, Device details and Discovered links, no Delete link', text)
     js("document.body.click()")
     P.after_input(js)
     P.line_menu(js, MEMBER, choose='Junction details')
@@ -115,7 +115,7 @@ try:
     check(member_label is not None and member_label in (js(TITLE_ID) or '') + js("document.getElementById('topology-details').textContent"), '"Device details" opens the panel of the Device at the end of the line', [member_label, js(TITLE_ID)])
     js("view.panel_from = null; document.getElementById('topology-details').innerHTML = ''")
     text = P.line_menu(js, REPORTER)
-    check('Junction details' in text and 'Device details' not in text and 'Topology observations' in text, 'the line of the reporter: Junction details and Topology observations, no Device details', text)
+    check('Junction details' in text and 'Device details' not in text and 'Discovered links' in text, 'the line of the reporter: Junction details and Discovered links, no Device details', text)
     js("document.body.click()")
     P.after_input(js)
     print('=== every line of the projection has its own tooltip ===')

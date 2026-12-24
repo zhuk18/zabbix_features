@@ -7,6 +7,8 @@ by AUTO_INCREMENT without updating the table "ids", so the second run could get 
 The host IDCOLL-CHECK-<pid> and its host group are removed at the end, and so are the three Devices (the far ends and the manual one); the rest of the stored topology is not touched.
 Needs ZBX_TOKEN, bin/zabbix_sender and the server with a topology manager. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, tempfile, time, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..', '..')
@@ -96,7 +98,7 @@ try:
     host_id = api('host.create', {'host': NAME, 'groups': [{'groupid': group_id}]})['hostids'][0]
     for key, name, section in (('idcoll.ports', 'Ports', 1), ('idcoll.neighbors', 'Neighbors', 2)):
         itemid = api('discoveryrule.create', {'hostid': host_id, 'name': name, 'key_': key, 'type': 2})['itemids'][0]
-        api('discoveryrule.update', {'itemid': itemid, 'topology': 1})
+        topo_prototype.set_topology(api, itemid)
     subprocess.run([os.path.join(ROOT, 'sbin', 'zabbix_server'), '-c', os.path.join(ROOT, 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'], capture_output=True)
     time.sleep(5)
 

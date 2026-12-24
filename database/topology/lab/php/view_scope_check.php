@@ -224,15 +224,15 @@ check(count(array_filter($context, static fn (array $relation): bool => ($relati
 DBstart();
 try {
 	$a = device_of_host($sw13);
-	$obs = DBfetch(DBselect('SELECT o.id,o.itemid,o.local_port_id FROM topo_observations o JOIN topo_nodes p ON p.id=o.local_port_id WHERE p.device_id='.zbx_dbstr($a).
-		' AND o.device_id IS NOT NULL AND o.outcome='.zbx_dbstr('applied').' ORDER BY o.id', 1));
-	$others = $obs === false ? [] : array_column(DBfetchArray(DBselect('SELECT id FROM topo_observations WHERE itemid='.zbx_dbstr($obs['itemid']).' AND id<>'.zbx_dbstr($obs['id']).
-		' AND local_port_id<>'.zbx_dbstr($obs['local_port_id']).' ORDER BY id', 2)), 'id');
+	$obs = DBfetch(DBselect('SELECT o.row_id,w.itemid,o.local_port_id FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id JOIN topo_nodes p ON p.id=o.local_port_id WHERE p.device_id='.zbx_dbstr($a).
+		' AND o.device_id IS NOT NULL AND o.outcome='.zbx_dbstr('applied').' ORDER BY o.row_id', 1));
+	$others = $obs === false ? [] : array_column(DBfetchArray(DBselect('SELECT o.row_id FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id WHERE w.itemid='.zbx_dbstr($obs['itemid']).' AND o.row_id<>'.zbx_dbstr($obs['row_id']).
+		' AND o.local_port_id<>'.zbx_dbstr($obs['local_port_id']).' ORDER BY o.row_id', 2)), 'row_id');
 	check($obs !== false && count($others) === 2, 'a Port of SW13 with an observation, and two more rows of its rule, to build the projection on');
 	if ($obs !== false && count($others) === 2) {
 		$members = [device_of_host($sw12), device_of_host($sw15)];
 		foreach ($members as $n => $member) {
-			DBexecute('UPDATE topo_observations SET local_port_id='.zbx_dbstr($obs['local_port_id']).',device_id='.zbx_dbstr($member).',outcome='.zbx_dbstr('applied').' WHERE id='.zbx_dbstr($others[$n]));
+			DBexecute('UPDATE topo_link_state SET local_port_id='.zbx_dbstr($obs['local_port_id']).',device_id='.zbx_dbstr($member).',outcome='.zbx_dbstr('applied').' WHERE row_id='.zbx_dbstr($others[$n]));
 		}
 		$behind = junction_members([$a]);
 		check(count(array_intersect($members, $behind)) === 2, 'the projection of the Port has the Devices of SW12 and SW15 (the case is built)', json_encode($behind));

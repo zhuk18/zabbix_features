@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 181 (D88; requirements FR-C O-18; reconciliation service 0.5 §2 "Internal item"; model §6.11, §7.2): the numbers of each run as modes of zabbix[topology,<mode>,<outcome>], on R1, by API token.
 
-Modes `links_created`, `reporters_skipped`, `observations` (with an optional third parameter `<outcome>`: applied | device_only | conflict | ambiguous | local_port_unresolved | old_snapshot |
+Modes `links_created`, `reporters_skipped`, `discovered_links` (with an optional third parameter `<outcome>`: applied | device_only | conflict | ambiguous | local_port_unresolved | old_snapshot |
 port_limit | shadowed; without it, all observations), from the summary of the last run that ended done, as `devices_created` and `links_superseded` (task 176); the copy that timer #1 keeps holds them.
   1. the real last run (R1): each mode gives the number of the summary that topologyrun.get (selectSummary) gives, and the old modes give theirs; with --cold-run a cold full run is made first
      (the topology tables are emptied, the snapshots stay; a run of the server), so that links_created and the outcomes are not all zero; R1 is restored with --reset afterwards;
@@ -72,20 +72,21 @@ try:
         api.try_call('host.delete', [h['hostid']])
     group = api.call('hostgroup.get', {'output': ['groupid'], 'filter': {'name': 'Test'}})[0]['groupid']
     hostid = api.call('host.create', {'host': 'lab181-srv', 'groups': [{'groupid': group}]})['hostids'][0]
-    keys = {'links_created': 'zabbix[topology,links_created]', 'reporters_skipped': 'zabbix[topology,reporters_skipped]', 'observations': 'zabbix[topology,observations]',
+    keys = {'links_created': 'zabbix[topology,links_created]', 'reporters_skipped': 'zabbix[topology,reporters_skipped]', 'observations': 'zabbix[topology,discovered_links]',
             'devices_created': 'zabbix[topology,devices_created]', 'links_superseded': 'zabbix[topology,links_superseded]', 'status': 'zabbix[topology,status]',
             'request_wait': 'zabbix[topology,request_wait]', 'lastrun': 'zabbix[topology,lastrun]', 'executor_lastaccess': 'zabbix[topology,executor_lastaccess]',
-            'observations_empty': 'zabbix[topology,observations,]'}
+            'observations_empty': 'zabbix[topology,discovered_links,]'}
     for o in OUTCOMES:
-        keys['obs_' + o] = 'zabbix[topology,observations,%s]' % o
+        keys['obs_' + o] = 'zabbix[topology,discovered_links,%s]' % ('old_data' if o == 'old_snapshot' else o)
     bad = {'outcome_with_links_created': 'zabbix[topology,links_created,applied]', 'outcome_with_status': 'zabbix[topology,status,applied]', 'outcome_without_mode': 'zabbix[topology,,applied]',
-           'unknown_outcome': 'zabbix[topology,observations,nonsense]', 'upper_outcome': 'zabbix[topology,observations,Applied]', 'fourth': 'zabbix[topology,observations,applied,x]'}
+           'unknown_outcome': 'zabbix[topology,discovered_links,nonsense]', 'upper_outcome': 'zabbix[topology,discovered_links,Applied]', 'fourth': 'zabbix[topology,discovered_links,applied,x]',
+           'old_mode': 'zabbix[topology,observations]', 'old_outcome': 'zabbix[topology,discovered_links,old_snapshot]'}
     items = {n: api.call('item.create', {'name': 'lab181 ' + n, 'key_': k, 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0] for n, k in {**keys, **bad}.items()}
     time.sleep(70)      # the cache gets the items
 
     if COLD:
         print('=== a cold full run (the topology tables are emptied; the snapshots stay) ===')
-        sqlx("SET FOREIGN_KEY_CHECKS = 0; DELETE FROM topo_identity_keys; DELETE FROM topo_observations; DELETE FROM topo_edges; DELETE FROM topo_nodes; SET FOREIGN_KEY_CHECKS = 1")
+        sqlx("SET FOREIGN_KEY_CHECKS = 0; DELETE FROM topo_identity_keys; DELETE FROM topo_link_state; DELETE FROM topo_edges; DELETE FROM topo_nodes; SET FOREIGN_KEY_CHECKS = 1")
         runner.run_ingest(model.load_lab(None).settings)      # raises when the run does not end done
 
     print('=== 1. the real last run: each mode gives the number of its summary ===')

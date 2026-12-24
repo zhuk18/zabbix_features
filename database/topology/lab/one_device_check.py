@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.join(HERE, 'access_probe'))
 from zapi import Api   # noqa: E402
 from labsim import ctl, model, runner   # noqa: E402
 from labsim.model import LabError   # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 if not os.environ.get('ZBX_TOKEN'):
     print('ZBX_TOKEN is needed')
@@ -98,8 +100,8 @@ try:
     subprocess.run([os.path.join(HERE, '..', '..', '..', 'sbin', 'zabbix_server'), '-c', os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'), '-R', 'config_cache_reload'],
                    capture_output=True)
     time.sleep(5)
-    rules = api.call('discoveryrule.get', {'output': ['itemid', 'key_', 'topology'], 'hostids': [hostid]})
-    typed = {r['itemid'] for r in rules if r['topology'] == '1'}
+    rules = api.call('discoveryrule.get', {'output': ['itemid', 'key_'], 'hostids': [hostid]})
+    typed = topo_prototype.rule_ids(api.call, hostids=[hostid])
     snmp_items = [i['itemid'] for i in api.call('item.get', {'output': ['itemid'], 'hostids': [hostid], 'filter': {'type': 20}})]
     end = time.time() + 240
     snaps = []

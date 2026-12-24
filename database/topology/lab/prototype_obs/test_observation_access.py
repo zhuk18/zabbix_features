@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 214 parts 4, 5, 7: who sees the observations (topologydiscoveredlink, the page Topology observations of a host, the count in the host navigation) and the audit of disable / enable.
 Against the live lab (R1 is up with a run done: the rows and the results of SW18 and SW12 are there). Needs ZBX_TOKEN (Super admin) and the MySQL login of the lab (`mysql -uzabbix zabbix`,
-read of topo_observations, one update of a result that is put back).
+read of topo_link_state, one update of a result that is put back).
 
 Makes three users with random passwords (kept in memory only, never printed or written) and a host group OBSACC-G that holds SW18 only; removes all of it at the end:
   obsacc-super  Super admin              sees everything
@@ -144,14 +144,14 @@ try:
     foreign = [l for l in all_links if l not in seen_links]
     check(bool(foreign), 'the topology has links that obsacc-admin does not see (%d of %d)' % (len(foreign), len(all_links)))
     victim = s18[0]
-    old_edge = sql('SELECT COALESCE(edge_id, 0) FROM topo_observations WHERE row_id=%s' % victim['topo_lld_rowid'])
+    old_edge = sql('SELECT COALESCE(edge_id, 0) FROM topo_link_state WHERE row_id=%s' % victim['topo_lld_rowid'])
     saved_result = (victim['topo_lld_rowid'], old_edge)
-    sql('UPDATE topo_observations SET edge_id=%s WHERE row_id=%s' % (foreign[0], victim['topo_lld_rowid']))
+    sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % (foreign[0], victim['topo_lld_rowid']))
     sup = api('topologydiscoveredlink.get', {'topo_lld_rowids': [victim['topo_lld_rowid']], 'selectResult': 'extend'})[0]['result']
     got, err = rows_of('obsacc-admin', sw18['hostid'], topo_lld_rowids=[victim['topo_lld_rowid']])
     check(sup.get('edge_id') == foreign[0], 'Super admin gets the link id %s of the changed result' % foreign[0])
     check(err is None and got[0]['result'].get('edge_id') == '', 'obsacc-admin does not see link %s: the id is empty (%r)' % (foreign[0], got[0]['result'].get('edge_id') if got else err))
-    sql('UPDATE topo_observations SET edge_id=%s WHERE row_id=%s' % ('NULL' if old_edge in ('0', 'NULL', '') else old_edge, saved_result[0]))
+    sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % ('NULL' if old_edge in ('0', 'NULL', '') else old_edge, saved_result[0]))
     saved_result = None
 
     print('=== part 4: update (disable, enable) ===')
@@ -223,7 +223,7 @@ try:
     check(status == 200 and html.count('Topology observation') >= 2 and expected_name in html, 'the Audit log page with the filter (resource Topology observation, id %s): HTTP %s, %d records, the name of the row is there' % (rid, status, html.count('Topology observation') - 1))
 finally:
     if saved_result:
-        sql('UPDATE topo_observations SET edge_id=%s WHERE row_id=%s' % ('NULL' if saved_result[1] in ('0', 'NULL', '') else saved_result[1], saved_result[0]))
+        sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % ('NULL' if saved_result[1] in ('0', 'NULL', '') else saved_result[1], saved_result[0]))
     for uid in created['users']:
         api('user.delete', [uid])
     for ugid in created['usrgrps']:

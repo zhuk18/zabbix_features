@@ -12,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import page_shot as P
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import topo_ids  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 for var in ('ZBX_UI_USER', 'ZBX_UI_PASSWORD', 'ZBX_TOKEN'):
     if not os.environ.get(var):
@@ -84,7 +86,7 @@ group = api('hostgroup.create', {'name': PREFIX})['groupids'][0]
 h1 = api('host.create', {'host': PREFIX + '-H1', 'groups': [{'groupid': group}]})['hostids'][0]
 h2 = api('host.create', {'host': PREFIX + '-H2', 'groups': [{'groupid': group}]})['hostids'][0]
 rule = api('discoveryrule.create', {'name': PREFIX, 'key_': 'pbmenu.t', 'hostid': h2, 'type': 2})['itemids'][0]
-api('discoveryrule.update', {'itemid': rule, 'topology': 1})
+topo_prototype.set_topology(api, rule)
 db("INSERT INTO topo_lld_snapshot (itemid, hostid, clock) VALUES (%s, %s, UNIX_TIMESTAMP())" % (rule, h2))
 now = int(time.time())
 

@@ -15,6 +15,8 @@ Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment
 Usage: ZBX_TOKEN=... test_snapshot_result.py        Exit code 1 when a check fails.
 """
 import json, os, subprocess, sys, tempfile, time, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -115,7 +117,7 @@ groupid = groups[0]['groupid'] if groups else api('hostgroup.create', {'name': G
 hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['hostids'][0]
 itemid = api('discoveryrule.create', {'hostid': hostid, 'name': 'Snapshot result', 'key_': KEY, 'type': 2,
                                       'filter': {'evaltype': 0, 'conditions': [{'macro': '{#IFNAME}', 'value': '^keep', 'operator': 8}]}})['itemids'][0]
-api('discoveryrule.update', {'itemid': itemid, 'topology': 1})      # a topology rule
+topo_prototype.set_topology(api, itemid)      # a topology rule
 saved_request = run_request()
 try:
     t = int(time.time()) - 1000

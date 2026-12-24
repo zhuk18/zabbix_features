@@ -6,7 +6,7 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
-TABLES = ['topo_nodes', 'topo_edges', 'topo_observations', 'topo_identity_keys', 'topo_decision']
+TABLES = ['topo_nodes', 'topo_edges', 'topo_link_state', 'topo_identity_keys', 'topo_decision']
 USERS = {'a': {'userid': '9001', 'username': 'lab-a', 'type': 2}, 'b': {'userid': '9002', 'username': 'lab-b', 'type': 2}, 's': {'userid': '1', 'username': 'Admin', 'type': 3}}
 
 

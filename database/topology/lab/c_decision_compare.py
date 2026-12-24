@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import c_full_compare as cf
 
-TABLES = ['topo_nodes', 'topo_identity_keys', 'topo_edges', 'topo_observations', 'topo_run_input', 'topo_decision']
+TABLES = ['topo_nodes', 'topo_identity_keys', 'topo_edges', 'topo_link_state', 'topo_run_input', 'topo_decision']
 
 
 def q(sql, *params):

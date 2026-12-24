@@ -1,6 +1,8 @@
 """Live check of the DEVICE rule of the server (LLD spec 2.19 section 3.5): a trapper discovery rule with topology type DEVICE.
 One row -> one row stored; two valid rows -> an empty snapshot and the info text; Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment and the MySQL login of the lab. Makes and deletes one host."""
 import json, os, subprocess, sys, time, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
 TOKEN = os.environ['ZBX_TOKEN']
@@ -21,7 +23,7 @@ grp = call('hostgroup.get', {'output': ['groupid'], 'limit': 1})[0]['groupid']
 hid = call('host.create', {'host': name, 'groups': [{'groupid': grp}]})['hostids'][0]
 rid = call('discoveryrule.create', {'hostid': hid, 'name': 'dev', 'key_': 'dev.rows', 'type': 2,
     'lifetime_type': 2, 'enabled_lifetime_type': 2})['itemids'][0]
-call('discoveryrule.update', {'itemid': rid, 'topology': 1})      # a topology rule
+topo_prototype.set_topology(call, rid)      # a topology rule
 # task 213: the rows of a snapshot are observation rows (topo_lld_row), the header has the counters
 ROWS = "(select concat('[', coalesce(group_concat(r.row_json order by r.row_json separator ','), ''), ']') from topo_lld_row r where r.itemid=s.itemid and r.status=0)"
 def send(rows):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dumps topo_nodes / topo_edges / topo_observations by natural keys (chassis id, ifIndex, endpoints) to a JSON file,
+"""Dumps topo_nodes / topo_edges / topo_link_state by natural keys (chassis id, ifIndex, endpoints) to a JSON file,
 so two clean ingest runs (JS template vs native template) can be compared: ids and last_seen differ, natural keys must
 not (topology-2-lld-delivery.md "Acceptance criteria"; topology-1-model.md "Acceptance criteria", "compare by natural keys").
 
@@ -38,8 +38,8 @@ def dump():
     for r in q("select id,src_id,dst_id,attrs from topo_edges"):
         a = {k: v for k, v in json.loads(r[3]).items() if k not in volatile}
         out['edges'].append([pkey(int(r[1])), pkey(int(r[2])), a])
-    cols = [c[0] for c in q("describe topo_observations")]
-    for r in q("select * from topo_observations"):
+    cols = [c[0] for c in q("describe topo_link_state")]
+    for r in q("select * from topo_link_state"):
         o = dict(zip(cols, r))
         ra = {k: v for k, v in json.loads(o['remote_attrs']).items() if k not in volatile} if o.get('remote_attrs') else {}
         dev_id = o.get('device_id')

@@ -22,6 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import expected_check as ec
 from labsim import bench, db, model, runner, zbx
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 FIXTURES = os.path.join(HERE, 'fixtures_c')
 NOW_RX = __import__('re').compile(r'^now(?:([+-])(\d+))?$')
@@ -103,9 +105,9 @@ def stale_after_of(fx):
 
 
 def observation_state(conn):
-    """The observation rows as a run leaves them: what must stay while nothing changes (the id, the reference, whether the Port is set, the first time)."""
+    """The observation rows as a run leaves them: what must stay while nothing changes (the row, the reference, whether the Port is set, the first time)."""
     cur = conn.cursor()
-    cur.execute('SELECT id, row_id, local_port_ref, local_port_id IS NOT NULL, remote_key, outcome, first_seen FROM topo_observations ORDER BY local_port_ref, remote_key, id')
+    cur.execute('SELECT row_id, local_port_ref, local_port_id IS NOT NULL, remote_key, outcome, first_seen FROM topo_link_state ORDER BY local_port_ref, remote_key, row_id')
     return [list(r) for r in cur.fetchall()]
 
 
@@ -332,7 +334,7 @@ def main(argv):
             for name in spec.get('rules', []):
                 if name not in bench.RULES:
                     itemid = api.call('discoveryrule.create', {'hostid': ids[host], 'name': 'Fixture ' + name, 'key_': 'topology.fixture.' + name, 'type': 2})['itemids'][0]
-                    api.call('discoveryrule.update', {'itemid': itemid, 'topology': 1})
+                    topo_prototype.set_topology(api.call, itemid)
         time.sleep(3)
         rules = api.call('discoveryrule.get', {'hostids': list(ids.values()), 'output': ['itemid', 'hostid', 'key_']})
         itemids, hostids = {}, {h: int(i) for h, i in ids.items()}

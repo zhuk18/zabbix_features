@@ -94,9 +94,9 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'name' => 'Rule '.$source,
 			'key_' => 'topo.step.'.$source,
 			'type' => ITEM_TYPE_TRAPPER,
-			'topology' => 1,
 			'preprocessing' => self::step($source."\n20")
 		])['result']['itemids'][0];
+		$this->call('topologyprototype.create', ['itemid' => $itemid]);
 
 		$this->assertSame($source."\n20", $this->getParams($itemid));
 	}
@@ -308,12 +308,18 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 		$read = function (string $templateid): array {
 			$result = [];
 
+			$prototypes = array_column($this->call('topologyprototype.get', [
+				'output' => ['itemid', 'links'],
+				'hostids' => $templateid
+			])['result'], 'links', 'itemid');
+
 			foreach ($this->call('discoveryrule.get', [
-				'output' => ['itemid', 'key_', 'topology'],
+				'output' => ['itemid', 'key_'],
 				'hostids' => $templateid,
 				'selectPreprocessing' => ['type', 'params']
 			])['result'] as $rule) {
-				$result[$rule['key_']] = [$rule['topology'], $rule['preprocessing']];
+				$links = array_key_exists($rule['itemid'], $prototypes) ? $prototypes[$rule['itemid']] : null;
+				$result[$rule['key_']] = [$links, $rule['preprocessing']];
 			}
 
 			ksort($result);

@@ -69,7 +69,7 @@ $hidden = 0;
 $hidden_examples = [];
 foreach ($without as $id) {
 	$found = [];
-	foreach (DBfetchArray(DBselect('SELECT remote_attrs FROM topo_observations WHERE device_id='.$id)) as $row) {
+	foreach (DBfetchArray(DBselect('SELECT remote_attrs FROM topo_link_state WHERE device_id='.$id)) as $row) {
 		$remote = json_decode((string) $row['remote_attrs'], true) ?: [];
 		foreach (is_string($remote['rem_man_addrs'] ?? null) ? CTopologyAddress::decodeEntries($remote['rem_man_addrs']) : [] as $entry) {
 			$found[$entry['address']] = true;

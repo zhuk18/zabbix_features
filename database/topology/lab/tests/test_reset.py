@@ -52,7 +52,7 @@ class ResetBySteps(unittest.TestCase):
                     'CREATE TABLE topo_lld_snapshot (itemid BIGINT PRIMARY KEY, clock INT)',
                     'CREATE TABLE topo_lld_row (topo_lld_rowid BIGINT PRIMARY KEY AUTO_INCREMENT, itemid BIGINT NOT NULL)',
                     'CREATE TABLE topo_lld_source (itemid BIGINT NOT NULL, source VARCHAR(16))', 'CREATE TABLE topo_crawl_target (deviceid BIGINT)',
-                    'CREATE TABLE topo_identity_keys (id INT)', 'CREATE TABLE topo_observations (id INT)', 'CREATE TABLE topo_edges (id INT)', 'CREATE TABLE topo_nodes (id INT)',
+                    'CREATE TABLE topo_identity_keys (id INT)', 'CREATE TABLE topo_link_state (id INT)', 'CREATE TABLE topo_edges (id INT)', 'CREATE TABLE topo_nodes (id INT)',
                     table_from_schema('topo_decision')):      # reset_topo deletes from it (task 129; task 182: the fixture lacked it)
             cur.execute(sql)
         cur.execute("INSERT INTO hosts VALUES (1, 'A'), (2, 'B')")
@@ -116,7 +116,7 @@ class ResetBySteps(unittest.TestCase):
         from labsim import runner
         report = {}
         runner.reset_report(self.conn, ['A'], report, True, log=lambda *_: None)
-        self.assertEqual(report['topo_rows_after_reset'], {'topo_nodes': 0, 'topo_edges': 0, 'topo_identity_keys': 0, 'topo_observations': 0, 'topo_lld_snapshot': 2, 'topo_decision': 0})
+        self.assertEqual(report['topo_rows_after_reset'], {'topo_nodes': 0, 'topo_edges': 0, 'topo_identity_keys': 0, 'topo_link_state': 0, 'topo_lld_snapshot': 2, 'topo_decision': 0})
 
     def test_a_report_without_reset_has_no_counts_and_the_tables_stay(self):
         from labsim import runner

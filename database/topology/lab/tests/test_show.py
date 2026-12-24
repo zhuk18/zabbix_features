@@ -226,10 +226,10 @@ class InterfaceRule(unittest.TestCase):
     def test_a_template_with_a_type_on_the_interface_rule_is_refused(self):
         class Api:
             def call(self, method, params):
-                return [{'itemid': '1', 'key_': 'net.if.discovery', 'topology': '1'}]
+                return [{'itemid': '1', 'key_': 'net.if.discovery'}]
         with self.assertRaises(LabError) as caught:
             zbx._check_interface_rule(Api(), '12', 'Network Generic Device by SNMP')
-        self.assertIn('is used for topology', str(caught.exception))
+        self.assertIn('has a topology prototype', str(caught.exception))
 
     def test_a_template_without_the_interface_rule_is_refused(self):
         class Api:

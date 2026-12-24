@@ -6,6 +6,9 @@ import urllib.request
 
 from . import db
 from .model import LabError
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+import topo_prototype   # noqa: E402
 
 TAG = 'lab.managed'
 SCENARIO_TAG = 'lab.scenario'    # lab 2.33 §7: the scenario that made the host; the next provision of that scenario deletes the host and makes it again (no items of an earlier run are left)
@@ -73,14 +76,14 @@ def stale_hosts(existing, stand, scenario, adopt=()):
 
 def _check_interface_rule(api, templateid, name):
     """The interface discovery rule of the template (`net.if.discovery`) is not used for topology (FR-B D-49, model §3.2, lab 2.31 §7): the view
-    finds the items of a port from the items of the host, so the interface rule is not a PORTS rule and a host that links it is no reporter because of it. The tool never turns the checkbox on. A template
-    with no such rule, or one with the checkbox on it, is an error."""
-    rules = api.call('discoveryrule.get', {'hostids': [templateid], 'output': ['itemid', 'key_', 'topology'],
+    finds the items of a port from the items of the host, so the interface rule is not a PORTS rule and a host that links it is no reporter because of it. The tool never adds a topology prototype to it. A template
+    with no such rule, or one with a topology prototype on it, is an error."""
+    rules = api.call('discoveryrule.get', {'hostids': [templateid], 'output': ['itemid', 'key_'],
                                            'filter': {'key_': 'net.if.discovery'}})
     if not rules:
         raise LabError('template %r has no interface discovery rule (net.if.discovery)' % name)
-    if str(rules[0].get('topology', '0')) == '1':
-        raise LabError('the interface discovery rule of template %r is used for topology; the official interface templates are not (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
+    if topo_prototype.rule_ids(api.call, filter={'itemid': [rules[0]['itemid']]}):
+        raise LabError('the interface discovery rule of template %r has a topology prototype; the official interface templates are not (FR-B D-49): import the template file of the tree (templates/net/generic_snmp)' % name)
 
 
 def monitor_params(w, proxies, groups):

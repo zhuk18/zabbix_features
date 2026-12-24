@@ -66,7 +66,7 @@ def main():
         keep_nodes |= {r[0] for r in cur.fetchall()}
     print('kept as they are: %d Devices (manual Devices and the ends of %d manual links), %d nodes' % (len(keep_devices), len(manual_edges), len(keep_nodes)))
     cur.execute('SET FOREIGN_KEY_CHECKS = 0')
-    cur.execute('DELETE FROM topo_observations')
+    cur.execute('DELETE FROM topo_link_state')
     if keep_nodes:
         marks = ','.join(['%s'] * len(keep_nodes))
         cur.execute("DELETE FROM topo_edges WHERE (" + tj.text('attrs', '$.discovered_via') + " IS NULL OR " + tj.text('attrs', '$.discovered_via') + " <> 'manual')")
@@ -145,7 +145,7 @@ def separation():
     check(own is not None and own['keys'] == [key_b + ':0'], 'the removed Device has its own key and no other')
     kept_view = after['devices'].get(key_a)
     check(kept_view is not None and all(not k.startswith(key_b + ':') for k in kept_view['keys']) and key_b.split(':', 3)[-1] not in kept_view['replaced_chassis'], 'the kept Device has not the key any more and no replaced chassis for it')
-    cur.execute("SELECT COUNT(*) FROM topo_observations WHERE device_id = %s OR remote_key = %s", (holders[0] if holders else 0, key_b))
+    cur.execute("SELECT COUNT(*) FROM topo_link_state WHERE device_id = %s OR remote_key = %s", (holders[0] if holders else 0, key_b))
     observations = cur.fetchone()[0]
     check(any(key_b in l for l in after['links']) or observations > 0, 'the removed Device has its own links or observations, from the snapshots (%d observations; on a junction port the claims of two Devices are ambiguous: no link)' % observations)
     check(len(after['devices']) >= n_before + 1, 'at least one more Device: %d -> %d (a Device that was identified by matching with the single merged Device, here the keyless MikroTik of the same port, can come back too)' % (n_before, len(after['devices'])))

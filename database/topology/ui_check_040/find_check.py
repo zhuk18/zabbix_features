@@ -53,8 +53,8 @@ def make_data():
     # the observation of a neighbor row that reports another address for the Device (the observation needs an item: any one)
     # an observation belongs to a row of a rule (task 214): an own row, the observation goes with it
     db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, row_json) SELECT 9000000000100, MIN(itemid), 'find-check', '{}' FROM items")
-    db("INSERT INTO topo_observations (id, row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) SELECT %d, 9000000000100, MIN(itemid), 'FIND-CHECK', 'find-check', '%s', 'linked', %s, 0, 0 FROM items"
-       % (topo_ids.reserve_cli(db, 'topo_observations'), attrs_json(rem_mgmt_ip=REPORTED_IP, rem_sysname=NAME), device))
+    db("INSERT INTO topo_link_state (row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) SELECT 9000000000100, 'FIND-CHECK', 'find-check', '%s', 'linked', %s, 0, 0"
+       % (attrs_json(rem_mgmt_ip=REPORTED_IP, rem_sysname=NAME), device))
     db("INSERT INTO topo_nodes (id, type, device_id, attrs, created_at, updated_at) VALUES (%d, 'port', %s, '%s', 0, 0)" % (new_node(), device, attrs_json(if_index=1, name='ge-0/0/9', mac=PORT_MAC, pseudo=False, if_type='physical', admin_status='up', oper_status='up', speed='1000')))
     db("INSERT INTO topo_nodes (id, type, attrs, created_at, updated_at) VALUES (%d, 'device', '%s', 0, 0)" % (new_node(), attrs_json(sysname=MARKUP)))
     # task 125 part 1 (model 2.104 §12.1): the order: an exact address first, then a name that starts with the text, then a name that contains it
@@ -77,7 +77,7 @@ def remove_data():
 
 def left_over():
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
-    return db("SELECT (SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%') + (SELECT COUNT(*) FROM topo_identity_keys WHERE key_ LIKE '%aa:bb:cc:00:11:2%') + (SELECT COUNT(*) FROM topo_observations WHERE local_port_ref = 'FIND-CHECK')")
+    return db("SELECT (SELECT COUNT(*) FROM topo_nodes WHERE attrs LIKE '%FIND-CHECK-%' OR attrs LIKE '%FIND-LIMIT-%') + (SELECT COUNT(*) FROM topo_identity_keys WHERE key_ LIKE '%aa:bb:cc:00:11:2%') + (SELECT COUNT(*) FROM topo_link_state WHERE local_port_ref = 'FIND-CHECK')")
 
 
 remove_data()

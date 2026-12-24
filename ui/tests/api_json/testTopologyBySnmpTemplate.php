@@ -125,7 +125,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	 */
 	public function testTopologyBySnmpTemplate_Rules(): void {
 		$rules = $this->call('discoveryrule.get', [
-			'output' => ['itemid', 'key_', 'type', 'topology', 'master_itemid', 'lifetime_type', 'lifetime'],
+			'output' => ['itemid', 'key_', 'type', 'master_itemid', 'lifetime_type', 'lifetime'],
 			'hostids' => self::$ids['templateid'],
 			'selectPreprocessing' => ['type', 'params', 'error_handler'],
 			'selectLLDMacroPaths' => ['lld_macro', 'path'],
@@ -139,11 +139,16 @@ class testTopologyBySnmpTemplate extends CAPITest {
 
 		$this->assertEqualsCanonicalizing(array_keys(self::RULES), array_column($rules, 'key_'));
 
+		$prototypes = array_column($this->call('topologyprototype.get', [
+			'output' => ['itemid', 'links'],
+			'hostids' => self::$ids['templateid']
+		])['result'], 'links', 'itemid');
+
 		foreach ($rules as $rule) {
 			[$master, $params] = self::RULES[$rule['key_']];
 
 			$this->assertEquals(ITEM_TYPE_DEPENDENT, $rule['type'], $rule['key_']);
-			$this->assertEquals(1, $rule['topology'], $rule['key_'].' is used for topology');
+			$this->assertEquals(1, $prototypes[$rule['itemid']] ?? null, $rule['key_'].' has a topology prototype with links');
 			$this->assertSame($master, $masters[$rule['master_itemid']], $rule['key_'].' master');
 
 			// exactly one step: the native one, with no custom on-fail, no JS and no LLD macro paths

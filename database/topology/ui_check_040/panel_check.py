@@ -2,7 +2,7 @@
 """task 094 §6 (model §12.5 "Structure of a node panel", 2.75): the side panel of a node on the real page, 1500 x 900, office stand.
 
 SW12 (Host) and zbx-office-gw1 (Host): the sections in the order Problems, Links, Ports, Identity (folded); no "Device details" on any node panel; the header has the class icon, the name, the kind
-mark and Focus, Topology observations and the menu; no button or link on a row of the Links section but the neighbor, the toggle of a bundle and the row menu; one line per row; the name of a Host opens
+mark and Focus, Discovered links and the menu; no button or link on a row of the Links section but the neighbor, the toggle of a bundle and the row menu; one line per row; the name of a Host opens
 the standard Zabbix host menu; Focus sets the filter; a hover on a row highlights its line and a hover on a line marks its row (DevTools Input mouse events); Unlink asks for a confirmation (cancelled).
 A FortiAP Device without association: Identity (Addresses open), Links, Ports. A Proxy with a Device: the stand has none, the order is covered by the node tests.
 Needs ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome and the office stand data. Exit code 1 when a check fails.
@@ -69,7 +69,7 @@ try:
     check(r['sections'] == ['links+', 'ports+', 'identity-', 'group topology-addresses-'], 'sections: Links, Ports, Identity and Addresses (folded); a host with no problem has no Problems section (UI spec 0.8 §12.10 item 9)', r['sections'])
     check(not r['title_visible'] and not r['has_device_details'], 'no "Device details" on the node panel', [r['title_text'], r['title_visible']])
     check(r['icon'] and r['name'] == 'SW12-10-CORE-6000-48G' and r['kind'] == 'Zabbix host' and not r['badge'], 'header (UI spec 0.8 §12.10 item 9): the class icon, the name, the kind as grey text at the start of the summary line, no kind badge', [r['name'], r['kind']])
-    check(r['actions'] == [], 'the header has no action row: Focus, Topology observations and the menu are in the menu of the label (task 117 section 3)', r['actions'])
+    check(r['actions'] == [], 'the header has no action row: Focus, Discovered links and the menu are in the menu of the label (task 117 section 3)', r['actions'])
     check(r['summary'].startswith('Zabbix host · 11 links to 7 neighbors · 58 ports (30 up)'), 'summary line "<kind> · <N> links to <M> neighbors · <P> ports (<U> up)" (and the problem counters after it)', r['summary'])
     check(r['rows'] >= 5 and r['row_controls'] == 0, 'no button or link on a Links row but the neighbor and the toggle', [r['rows'], r['row_controls']])
     check(all(n == 2 for n in r['line_counts']) and all(h <= 70 for h in r['row_heights']) and r['row_overflow'] == 0, 'a row has two lines (line 1: neighbor; line 2: ports, status, source, load) and nothing is wider than the panel', [r['line_counts'], r['row_heights'], r['row_overflow']])

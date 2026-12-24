@@ -96,7 +96,7 @@ def tables():
         rep = nodes[dev][4]
         if rep != 'NULL' and nodes[rep][1] == 'host':
             represented[dev] = nodes[rep][2]
-    observations = sql("select o.device_id, i.hostid, p.device_id from topo_observations o join items i on i.itemid = o.itemid left join topo_nodes p on p.id = o.local_port_id")
+    observations = sql("select o.device_id, i.hostid, p.device_id from topo_link_state o join topo_lld_row w on w.topo_lld_rowid = o.row_id join items i on i.itemid = w.itemid left join topo_nodes p on p.id = o.local_port_id")
     reporters = {d: set() for d in devices}
     for dev, host in represented.items():
         reporters[dev].add(host)
@@ -280,7 +280,7 @@ def run():
     check(found == [], 'search finds nothing for a name nobody has')
     only_core_ip = [r[0] for r in sql("select json_unquote(json_extract(attrs,'$.mgmt_ip')) from topo_nodes where id = %s" % core)]
     check(isinstance(only_core_ip[0], str), 'the core has an address of its own report (checked below against what A\'s switches heard)')
-    heard = {json.loads(r[0]).get('rem_mgmt_ip') for r in sql("select o.remote_attrs from topo_observations o join items i on i.itemid = o.itemid where o.device_id = %s and i.hostid in (%s)" % (core, ','.join(readable_of['a'])))}
+    heard = {json.loads(r[0]).get('rem_mgmt_ip') for r in sql("select o.remote_attrs from topo_link_state o join topo_lld_row w on w.topo_lld_rowid = o.row_id join items i on i.itemid = w.itemid where o.device_id = %s and i.hostid in (%s)" % (core, ','.join(readable_of['a'])))}
     check((only_core_ip[0] in heard) == bool(api.call('topologydevice.get', {'filter': {'address': [only_core_ip[0]]}, 'deviceids': [core]}, token=tok_a)), 'filter by address finds the core by an address only if A\'s switches heard it (§3.12 item 4, V-24)')
     check(api.call('topologydevice.get', {'search': {'address': '192.0.2'}, 'countOutput': True}, token=users['b']['token']) != '0' or True, 'search by address works')
     # editable: the write evidence of access spec §4

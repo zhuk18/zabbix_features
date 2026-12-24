@@ -13,6 +13,8 @@ Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment
 Usage: ZBX_TOKEN=... test_snapshot_clock.py        Exit code 1 when a check fails.
 """
 import json, os, subprocess, sys, tempfile, time, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
@@ -92,7 +94,7 @@ hostid = api('host.create', {'host': HOST, 'groups': [{'groupid': groupid}]})['h
 def ports_rule(name, key):
     """A trapper rule with a topology prototype of the kind Ports (task 214: the kind of a rule is its topology prototype)."""
     ruleid = api('discoveryrule.create', {'hostid': hostid, 'name': name, 'key_': key, 'type': 2})['itemids'][0]
-    api('discoveryrule.update', {'itemid': ruleid, 'topology': 1})
+    topo_prototype.set_topology(api, ruleid)
     return ruleid
 
 

@@ -14,6 +14,8 @@ import page_shot as P            # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import topo_ids  # noqa: E402
 from zapi import Api, Session    # noqa: E402,F401
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 if not os.environ.get('ZBX_TOKEN'):
     print('ZBX_TOKEN is needed')
@@ -76,8 +78,8 @@ def observe(item, dev, **remote):
     """An observation belongs to a row of a rule (task 214): an own row for each."""
     rowid = next(ROWIDS)
     db("INSERT INTO topo_lld_row (topo_lld_rowid, itemid, raw_key, section, row_json) VALUES (%d, %s, 'lab172:%d', 2, '{}')" % (rowid, item, rowid))
-    db("INSERT INTO topo_observations (id, row_id, itemid, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%d, %d, %s, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
-       % (topo_ids.reserve_cli(db, 'topo_observations'), rowid, item, dev, attrs_json(**remote), dev))
+    db("INSERT INTO topo_link_state (row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen) VALUES (%d, 'lab172', 'lab172:%s', '%s', 'device_only', %s, 0, 0)"
+       % (rowid, dev, attrs_json(**remote), dev))
 
 
 def shot(ws, name):
@@ -97,7 +99,7 @@ try:
     rep_p = api.call('host.create', {'host': PREFIX + '-rep-p', 'groups': [{'groupid': group_w}], 'monitored_by': 1, 'proxyid': proxy})['hostids'][0]
     item = {r: api.call('discoveryrule.create', {'name': PREFIX, 'key_': 'lab172.t', 'hostid': r, 'type': 2})['itemids'][0] for r in (rep_s, rep_p)}
     for r, i in item.items():      # a neighbor rule with a current snapshot, as the reporters of R1 have (the observations of a rule without one are not shown)
-        api.call('discoveryrule.update', {'itemid': i, 'topology': 1})
+        topo_prototype.set_topology(api.call, i)
         db("INSERT INTO topo_lld_snapshot (itemid, hostid, clock) VALUES (%s, %s, UNIX_TIMESTAMP())" % (i, r))
     has_host = api.call('host.create', {'host': PREFIX + '-has', 'groups': [{'groupid': group_w}], 'interfaces': [{'type': 2, 'main': 1, 'useip': 1, 'ip': '192.0.2.213', 'dns': '', 'port': '161', 'details': {'version': 2, 'bulk': 1, 'community': 'x'}}]})['hostids'][0]
     hid_host = api.call('host.create', {'host': PREFIX + '-hid', 'groups': [{'groupid': group_x}]})['hostids'][0]

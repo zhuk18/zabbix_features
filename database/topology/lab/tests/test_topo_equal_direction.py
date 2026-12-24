@@ -28,7 +28,7 @@ class Conn:
         """One link stored as src > dst, seen by the given sides ('last_seen_src', 'last_seen_dst'), and an observation that names it."""
         attrs = dict({'discovered_via': 'lldp'}, **{side: 100 for side in seen})
         self.tables = {'topo_identity_keys': KEYS, 'topo_nodes': NODES, 'topo_edges': [(7, 'physical_link', src, dst, json.dumps(attrs))],
-                       'topo_observations': [(5, 'num:1', 11, 'key', None, 'applied', 7, 2, 'port', None, 0)]}
+                       'topo_link_state': [(5, 'num:1', 11, 'key', None, 'applied', 7, 2, 'port', None, 0)]}
 
     def cursor(self):
         return Cursor(self.tables)

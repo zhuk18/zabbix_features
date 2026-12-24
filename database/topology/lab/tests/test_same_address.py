@@ -59,11 +59,10 @@ def test_same_address(tmp_path):
         return nodeid
 
     def seen_at(nodeid, address):
-        rowid, itemid = f.spare.pop()
-        observationid = topo_ids.reserve(f.sql, 'topo_observations')
-        f.sql("INSERT INTO topo_observations (id, itemid, row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
-                                    " VALUES (%s, %s, %s, 'num:1', %s, %s, 'applied', %s, %s, %s)", (observationid, itemid, rowid, 'sa-%d' % nodeid, json.dumps({'rem_mgmt_ip': address}), nodeid, now, now))
-        f.observations.append(observationid)
+        rowid = f.spare.pop()[0]
+        f.sql("INSERT INTO topo_link_state (row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
+                                    " VALUES (%s, 'num:1', %s, %s, 'applied', %s, %s, %s)", (rowid, 'sa-%d' % nodeid, json.dumps({'rem_mgmt_ip': address}), nodeid, now, now))
+        f.observations.append(rowid)
 
     try:
         a_x = device({'sysname': 'sa-a-x', 'mgmt_ip': '10.243.0.1', 'mgmt_ip_scope': 'server'}, 'a2:43:00:00:00:01')

@@ -56,7 +56,7 @@ def wait_problem(trigid, want, wait=60):
     return False
 
 
-saved_rows = {r[0]: r[1] for r in sql("select itemid, status from items where topology = 1 and flags = 1")}
+saved_rows = {r[0]: r[1] for r in sql("select itemid, status from items i where flags = 1 and exists (select 1 from topology_prototype tp where tp.itemid = i.itemid)")}
 saved_run = sql("select requested_at, requested_by, requested_reason, status, finished_at, executor_seen_at, owner, heartbeat, run_id from topo_run where id = 1")[0]
 # --raw: the summary as stored (the batch output of mysql escapes a backslash), restored as an SQL literal at the end
 saved_stopped = sql("select automatic_runs_stopped from topo_run where id = 1")[0][0]
@@ -187,7 +187,7 @@ try:
             time.sleep(10)
         check(not waited, 'all topology rules disabled: no timer request for two periods (%d s watched)' % (time.time() - start), waited)
         # a rule of a monitored host (task 176: the smallest itemid is a rule of the template Topology by SNMP, whose host is a template: enabling it makes no topology rule on a monitored host)
-        one = sql("select min(i.itemid) from items i join hosts h on h.hostid = i.hostid where i.topology = 1 and i.flags = 1 and h.status = 0")[0][0]
+        one = sql("select min(i.itemid) from items i join hosts h on h.hostid = i.hostid where exists (select 1 from topology_prototype tp where tp.itemid = i.itemid) and i.flags = 1 and h.status = 0")[0][0]
         sqlx("update items set status = 0 where itemid = %s" % one)
         time.sleep(70)
         got = None

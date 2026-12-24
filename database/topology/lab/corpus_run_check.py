@@ -24,6 +24,8 @@ sys.path.insert(0, os.path.join(HERE, '..', 'corpus'))
 import corpus_rows_check as rows_check
 import expected_check
 from labsim import bench, c1, corpus, db, model, runner, zbx
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import topo_prototype   # noqa: E402
 
 # Sources that are not pushed, so that the walk matches what the SNMP path stores (task 216, decided by Dima 2026-12-16). smartax: the server reads only the first 10 ifIndex values of its ifTable over
 # SNMP (one GETBULK) and no ifType, so its Ports rule fails in C1 ("the SNMP walk holds no ifType"); offline the step reads all 42 ports. corpus_rows_check.py keeps the 42 rows: they are the step's.
@@ -58,7 +60,7 @@ def make_host(api, name, ip, groupid):
     for source, kind in KINDS.items():
         itemid = api.call('discoveryrule.create', {'hostid': hostid, 'name': 'Topology ' + source, 'key_': 'topology.' + source, 'type': 2,
                                                    'lifetime_type': 1, 'enabled_lifetime_type': 1})['itemids'][0]
-        api.call('discoveryrule.update', {'itemid': itemid, 'topology': 1})
+        topo_prototype.set_topology(api.call, itemid)
     return int(hostid)
 
 
