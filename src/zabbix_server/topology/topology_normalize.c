@@ -11,6 +11,7 @@
 #include "zbxstr.h"
 
 #include "topology_normalize.h"
+#include "topology_run.h"
 #include "topology_normalize_tables.h"
 
 #include <ctype.h>
@@ -171,59 +172,6 @@ char	*zbx_topology_normalize_name_key_len(const char *value, size_t value_len)
 char	*zbx_topology_normalize_name_key(const char *value)
 {
 	return NULL == value ? NULL : zbx_topology_normalize_name_key_len(value, strlen(value));
-}
-
-char	*zbx_topology_normalize_device_name_key(const char *value)
-{
-	char	*key, *group, *dot;
-	size_t	len;
-	int	all_numeric = 1;
-
-	if (NULL == (key = zbx_topology_normalize_clean(value)))
-		return NULL;
-
-	for (char *p = key; '\0' != *p; p++)
-	{
-		if ('A' <= *p && 'Z' >= *p)
-			*p = (char)(*p - 'A' + 'a');
-	}
-
-	len = strlen(key);
-	if (0 < len && ')' == key[len - 1] && NULL != (group = strrchr(key, '(')) && group > key)
-	{
-		*group = '\0';
-		len = strlen(key);
-		while (0 < len && topology_is_space(key[len - 1]))
-			key[--len] = '\0';
-	}
-
-	/* Preserve the Cisco dotted MAC in names such as APa0b1.c2d3.e4f5.domain. */
-	for (char *p = key; '\0' != *p; p++)
-	{
-		if (4 <= strlen(p) && 0 != strspn(p, "0123456789abcdef") &&
-				4 == strspn(p, "0123456789abcdef") && '.' == p[4] &&
-				4 == strspn(p + 5, "0123456789abcdef") && '.' == p[9] &&
-				4 == strspn(p + 10, "0123456789abcdef"))
-		{
-			char	*end = p + 14;
-			if ('\0' == *end || '.' == *end)
-			{
-				if ('.' == *end)
-					*end = '\0';
-				return key;
-			}
-		}
-	}
-
-	for (char *p = key; '\0' != *p; p++)
-	{
-		if (('.' != *p) && ('0' > *p || '9' < *p))
-			all_numeric = 0;
-	}
-	if (0 == all_numeric && NULL != (dot = strchr(key, '.')) && dot != key)
-		*dot = '\0';
-
-	return key;
 }
 
 static int	topology_mac_octets(const char *value, unsigned char octets[16], int *octets_num, int allow_bare)
@@ -477,7 +425,7 @@ char	*zbx_topology_normalize_cdp_device_id(const char *value, char **kind)
 		return mac;
 	}
 
-	name_key = zbx_topology_normalize_device_name_key(clean);
+	name_key = zbx_topology_addr_name_key(clean);
 	for (size_t i = 0; NULL != topo_default_names[i].kind; i++)
 	{
 		if (0 == strcmp(topo_default_names[i].kind, "exact") && 0 == strcmp(name_key, topo_default_names[i].value))

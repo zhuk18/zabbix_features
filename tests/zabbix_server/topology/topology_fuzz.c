@@ -236,7 +236,7 @@ static void	norm_once(const char *text, size_t len)
 	r = zbx_topology_normalize_name_key_len(text, len);
 	check_text("r", r);
 	zbx_free(r);
-	r = zbx_topology_normalize_device_name_key(text);
+	r = zbx_topology_addr_name_key(text);
 	check_text("r", r);
 	zbx_free(r);
 	r = zbx_topology_normalize_mac(text, 0);

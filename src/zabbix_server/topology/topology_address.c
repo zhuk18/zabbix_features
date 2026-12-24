@@ -132,12 +132,13 @@ static int	topology_is_hex4(const char *s)
 
 char	*zbx_topology_addr_name_key(const char *name)
 {
-	char	*key = zbx_strdup(NULL, NULL != name ? name : ""), *dot;
+	char	*key = zbx_topology_normalize_clean(name), *dot;
 	size_t	len;
 	int	all_digits_dots = 1;
 
-	/* strtolower(trim()) */
-	topology_php_trim(key);
+	if (NULL == key)
+		return zbx_strdup(NULL, "");
+
 	for (char *c = key; '\0' != *c; c++)
 	{
 		if ('A' <= *c && 'Z' >= *c)
