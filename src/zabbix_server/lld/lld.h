@@ -482,6 +482,7 @@ void	lld_override_trigger(const zbx_vector_lld_override_ptr_t *overrides, const 
 void	lld_override_host(const zbx_vector_lld_override_ptr_t *overrides, const char *name,
 		zbx_vector_uint64_t *lnk_templateids, signed char *inventory_mode,
 		zbx_vector_db_tag_ptr_t *override_tags, unsigned char *status, unsigned char *discover);
+int	lld_override_topology(const zbx_vector_lld_override_ptr_t *overrides, unsigned char discover);
 void	lld_override_graph(const zbx_vector_lld_override_ptr_t *overrides, const char *name, unsigned char *discover);
 
 int	lld_validate_item_override_no_discover(const zbx_vector_lld_override_ptr_t *overrides, const char *name,

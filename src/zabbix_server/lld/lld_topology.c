@@ -1771,8 +1771,18 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 			continue;
 		}
 
-		/* no prototype with "Discover" on gives this type */
-		if (0 == (row_types & (1 << section)))
+		if (ZBX_TOPOLOGY_SECTION_NEIGHBOR == section)
+		{
+			/* a prototype with "Discover" on gives the device rows; "Links to neighbors" is where a neighbor row */
+			/* starts, an override that matches the row replaces it (D216) */
+			if (0 == (row_types & (1 << ZBX_TOPOLOGY_SECTION_DEVICE)) ||
+					SUCCEED != lld_override_topology(&lld_rows->values[i]->overrides,
+					0 != (row_types & (1 << section))))
+			{
+				continue;
+			}
+		}
+		else if (0 == (row_types & (1 << section)))	/* no prototype with "Discover" on gives this type */
 			continue;
 
 		while (types[n] != section)

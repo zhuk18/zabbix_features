@@ -943,6 +943,48 @@ void	lld_override_graph(const zbx_vector_lld_override_ptr_t *overrides, const ch
 	zabbix_log(LOG_LEVEL_DEBUG, "End of %s()", __func__);
 }
 
+/******************************************************************************
+ *                                                                            *
+ * Purpose: tells whether a neighbor row of a topology rule is taken          *
+ *                                                                            *
+ * Parameters: overrides - [IN] the overrides that match the row, up to the   *
+ *                              first one with "Stop processing"              *
+ *             discover  - [IN] without an override: "Links to neighbors" of  *
+ *                              the topology prototype                        *
+ *                                                                            *
+ * Return value: SUCCEED - the row is taken                                   *
+ *               FAIL    - otherwise                                          *
+ *                                                                            *
+ * Comments: As for the other prototypes the last operation in the order of   *
+ *           the overrides wins. A topology operation has no name condition.  *
+ *                                                                            *
+ ******************************************************************************/
+int	lld_override_topology(const zbx_vector_lld_override_ptr_t *overrides, unsigned char discover)
+{
+	int	ret = (0 != discover ? SUCCEED : FAIL);
+
+	for (int i = 0; i < overrides->values_num; i++)
+	{
+		const zbx_lld_override_t	*override = overrides->values[i];
+
+		for (int j = 0; j < override->override_operations.values_num; j++)
+		{
+			const zbx_lld_override_operation_t	*override_operation =
+					override->override_operations.values[j];
+
+			if (ZBX_LLD_OVERRIDE_OP_OBJECT_TOPOLOGY != override_operation->operationtype ||
+					ZBX_PROTOTYPE_DISCOVER_COUNT == override_operation->discover)
+			{
+				continue;
+			}
+
+			ret = (ZBX_PROTOTYPE_DISCOVER == override_operation->discover ? SUCCEED : FAIL);
+		}
+	}
+
+	return ret;
+}
+
 int	lld_validate_item_override_no_discover(const zbx_vector_lld_override_ptr_t *overrides, const char *name,
 		unsigned char override_default)
 {
