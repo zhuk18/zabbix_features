@@ -539,7 +539,7 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 		// a user for whom the API gives nothing (no right to read the host) gets no tab
 		if (!$is_template) {
 			$observations_num = API::TopologyDiscoveredLink()->get(['hostids' => [$db_host['hostid']],
-				'sections' => [ZBX_TOPOLOGY_SECTION_NEIGHBOR], 'countOutput' => true
+				'countOutput' => true
 			]);
 
 			if ($observations_num !== false && ($observations_num > 0 || $current_element === 'topology_observations')) {

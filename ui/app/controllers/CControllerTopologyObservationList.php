@@ -180,7 +180,6 @@ class CControllerTopologyObservationList extends CController {
 	private function getRows(array $filter, string $sort, string $sortorder, int $limit): array {
 		$options = [
 			'selectResult' => API_OUTPUT_EXTEND,
-			'sections' => [ZBX_TOPOLOGY_SECTION_NEIGHBOR],
 			'sortfield' => $sort === 'last_seen' ? $sort : 'name',
 			'sortorder' => $sort === 'last_seen' ? $sortorder : ZBX_SORT_UP,
 			'limit' => $limit

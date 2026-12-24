@@ -15,12 +15,12 @@
 
 
 /**
- * The observations of a host (task 213; reviews/observations-as-objects-2026-12-14.md, variant H): the objects that the topology rules (a rule with a
- * topology prototype) create, one per row, with a status (current, or lost until its lifetime ends) as the discovered items of a host. LLD writes them (topo_lld_row);
- * this API reads them with the result that the run wrote next to each (topo_link_state) and sets the flag "disabled" (a disabled observation is ignored by the run).
+ * The discovered links of a host (task 213, D218): the neighbor rows that the topology rules (a rule with a topology prototype) create, one per row, with a status (current, or
+ * lost until its lifetime ends) as the discovered items of a host. LLD writes them (topo_lld_row); this API reads them with the result that the run wrote next to each
+ * (topo_link_state) and sets the flag "disabled" (a disabled discovered link is ignored by the run). The port and device rows of the same table are not objects of this API.
  *
- * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"); `topologyobservation.get`, the list of the evidence of the run,
- * stays Admin and Super admin. The result shows the outcome, the precision and the reason; the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
+ * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"). The result shows the outcome, the precision and the reason;
+ * the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
  */
 class CTopologyDiscoveredLink extends CApiService {
 
@@ -31,20 +31,20 @@ class CTopologyDiscoveredLink extends CApiService {
 
 	protected $tableName = 'topo_lld_row';
 	protected $tableAlias = 'r';
-	protected $sortColumns = ['topo_lld_rowid', 'name', 'section', 'status', 'last_seen'];
+	protected $sortColumns = ['topo_lld_rowid', 'name', 'status', 'last_seen'];
 
 	public const STATUS_CURRENT = 0;
 	public const STATUS_LOST = 1;
 
-	public const OUTPUT_FIELDS = ['topo_lld_rowid', 'itemid', 'hostid', 'raw_key', 'section', 'name', 'status', 'disabled', 'first_seen',
+	public const OUTPUT_FIELDS = ['topo_lld_rowid', 'itemid', 'hostid', 'raw_key', 'name', 'status', 'disabled', 'first_seen',
 		'last_seen', 'ts_delete'
 	];
 
 	/**
 	 * The filters, the rights of the user and the limit are part of the query (API 0.57 §5.8).
 	 *
-	 * @param array $options  groupids, hostids, itemids (the rules), topo_lld_rowids, sections (1 port, 2 neighbor, 5 device), status (0 current, 1 lost), disabled (0/1), search (the name of the
-	 *                        row, or a value of it), outcomes (numbers of API §4.4, or "none": a Neighbor row without a result), deviceids (the Device of the result; one that the user can't see gives nothing),
+	 * @param array $options  groupids, hostids, itemids (the rules), topo_lld_rowids, status (0 current, 1 lost), disabled (0/1), search (the name of the
+	 *                        row, or a value of it), outcomes (numbers of API §4.4, or "none": a row without a result), deviceids (the Device of the result; one that the user can't see gives nothing),
 	 *                        portids (the local port of the result), limit, countOutput,
 	 *                        selectResult (extend: outcome, precision, far_port_reason; the Device and the link as far as the user sees them)
 	 */
@@ -57,7 +57,6 @@ class CTopologyDiscoveredLink extends CApiService {
 			'portids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'hostids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'itemids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
-			'sections' =>			['type' => API_INTS32, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'protocols' =>			['type' => API_STRINGS_UTF8, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => 'lldp,cdp,mndp', 'default' => null],
 			'status' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => self::STATUS_CURRENT.','.self::STATUS_LOST, 'default' => null],
 			'disabled' =>			['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '0,1', 'default' => null],
@@ -84,7 +83,7 @@ class CTopologyDiscoveredLink extends CApiService {
 		$empty = $options['countOutput'] ? '0' : [];
 		$super = self::$userData['type'] == USER_TYPE_SUPER_ADMIN;
 		$join = ' JOIN items i ON i.itemid=r.itemid LEFT JOIN topo_lld_snapshot s ON s.itemid=r.itemid';
-		$where = [];
+		$where = ['r.section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR];
 
 		// the rights of the host of the rule: the readable (or editable) hosts
 		if (!$super) {
@@ -108,10 +107,6 @@ class CTopologyDiscoveredLink extends CApiService {
 
 		if ($options['groupids'] !== null) {
 			$where[] = 'EXISTS (SELECT NULL FROM hosts_groups hg WHERE hg.hostid=i.hostid AND '.dbConditionId('hg.groupid', $options['groupids']).')';
-		}
-
-		if ($options['sections'] !== null) {
-			$where[] = dbConditionInt('r.section', $options['sections']);
 		}
 
 		if ($options['protocols'] !== null) {
@@ -156,12 +151,12 @@ class CTopologyDiscoveredLink extends CApiService {
 			$join .= ' LEFT JOIN topo_link_state o ON o.row_id=r.topo_lld_rowid';
 
 			if ($options['outcomes'] !== null) {
-				// numbers as in topologyobservation.get (API §4.4); the column has the names
+				// the numbers of API §4.4; the column has the names
 				$outcomes = array_keys(array_intersect(CTopologyGets::OBSERVATION_OUTCOMES, $options['outcomes']));
 				$any = $outcomes ? [dbConditionString('o.outcome', $outcomes)] : [];
 
 				if (in_array('none', $options['outcomes'], true)) {
-					$any[] = '(o.row_id IS NULL AND r.section='.ZBX_TOPOLOGY_SECTION_NEIGHBOR.')';
+					$any[] = 'o.row_id IS NULL';
 				}
 
 				$where[] = $any ? '('.implode(' OR ', $any).')' : '1=0';
@@ -176,7 +171,7 @@ class CTopologyDiscoveredLink extends CApiService {
 			}
 		}
 
-		$from = ' FROM topo_lld_row r'.$join.($where ? ' WHERE '.implode(' AND ', $where) : '');
+		$from = ' FROM topo_lld_row r'.$join.' WHERE '.implode(' AND ', $where);
 
 		if ($options['countOutput']) {
 			$count = DBfetch(DBselect('SELECT COUNT(*) AS cnt'.$from));
@@ -185,7 +180,7 @@ class CTopologyDiscoveredLink extends CApiService {
 		}
 
 		// the last time that a current row was seen is the clock of the header of its rule
-		$sort_columns = ['topo_lld_rowid' => 'r.topo_lld_rowid', 'name' => 'r.name', 'section' => 'r.section', 'status' => 'r.status',
+		$sort_columns = ['topo_lld_rowid' => 'r.topo_lld_rowid', 'name' => 'r.name', 'status' => 'r.status',
 			'last_seen' => '(CASE WHEN r.status='.self::STATUS_CURRENT.' AND s.clock IS NOT NULL THEN s.clock ELSE r.last_seen END)'
 		];
 		$order = [];
@@ -200,7 +195,7 @@ class CTopologyDiscoveredLink extends CApiService {
 		}
 
 		$rows = [];
-		$res = DBselect('SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.raw_key,r.section,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.$from.
+		$res = DBselect('SELECT r.topo_lld_rowid,r.itemid,i.hostid,r.raw_key,r.name,r.status,r.disabled,r.first_seen,r.last_seen,r.ts_delete,s.clock'.$from.
 			($order ? ' ORDER BY '.implode(',', $order) : ''), $options['limit']
 		);
 
@@ -299,7 +294,7 @@ class CTopologyDiscoveredLink extends CApiService {
 	}
 
 	/**
-	 * Disable or enable observations: [{"topo_lld_rowid": "1", "disabled": 1}, ...]. A disabled observation stays as it is for the user and is ignored by the run (the next run drops its result).
+	 * Disable or enable discovered links: [{"topo_lld_rowid": "1", "disabled": 1}, ...]. A disabled one stays as it is for the user and is ignored by the run (the next run drops its result).
 	 * The run is asked for (reason "user") so that the change reaches the graph.
 	 *
 	 * @return array  ['topo_lld_rowids' => [...]]
@@ -346,7 +341,7 @@ class CTopologyDiscoveredLink extends CApiService {
 				DB::update('topo_lld_row', ['values' => ['disabled' => (int) $row['disabled']], 'where' => ['topo_lld_rowid' => $id]]);
 				$itemids[$db[$id]['itemid']] = true;
 
-				// the audit record of a change (task 214 part 5): the resource "Topology observation", the id and the name of the row, the old and the new value of `disabled`
+				// the audit record of a change (task 214 part 5): the resource "Discovered link", the id and the name of the row, the old and the new value of `disabled`
 				$audit_old[$id] = ['topo_lld_rowid' => $id, 'name' => $db[$id]['name'], 'disabled' => (string) (int) $db[$id]['disabled']];
 				$audit_new[$id] = ['topo_lld_rowid' => $id, 'name' => $db[$id]['name'], 'disabled' => (string) (int) $row['disabled']];
 			}

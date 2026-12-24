@@ -45,7 +45,7 @@ def ids(answer):
 
 def truth(where):
     return sorted(int(r[0]) for r in sql('SELECT r.topo_lld_rowid FROM topo_lld_row r JOIN items i ON i.itemid=r.itemid '
-                                          'LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid WHERE ' + where))
+                                          'LEFT JOIN topo_observations o ON o.row_id=r.topo_lld_rowid WHERE r.section=2 AND (' + where + ')'))
 
 
 def login(username, password):
@@ -151,7 +151,7 @@ def main():
         check(int(rowid) in got and got == truth('o.local_port_id=%s' % port), 'portids: the rows of the local port (%d)' % len(got))
 
         print('=== countOutput, sort and limit ===')
-        for params in [{'hostids': [a, b]}, {'hostids': [a, b], 'outcomes': [0]}, {'deviceids': [device]}, {'groupids': [made['group']], 'sections': [2]}]:
+        for params in [{'hostids': [a, b]}, {'hostids': [a, b], 'outcomes': [0]}, {'deviceids': [device]}, {'groupids': [made['group']]}]:
             count = int(rows(api, countOutput=True, **params))
             check(count == len(rows(api, **params)), 'countOutput = the number of rows (%d) for %s' % (count, ', '.join(sorted(params))))
         full = api.call('topologydiscoveredlink.get', {'hostids': [a, b], 'output': ['topo_lld_rowid', 'name', 'last_seen'], 'sortfield': ['name']})
@@ -184,7 +184,7 @@ def main():
 
         print('=== task 246 part 0: the search looks in the name, the key and the address ===')
         def found(text):
-            return api.call('topologydiscoveredlink.get', {'hostids': [a, b], 'sections': [2], 'search': text, 'output': ['topo_lld_rowid', 'name', 'raw_key']})
+            return api.call('topologydiscoveredlink.get', {'hostids': [a, b], 'search': text, 'output': ['topo_lld_rowid', 'name', 'raw_key']})
         for text in ['mac', 'chassis', 'lldp', 'rem_port']:
             got = found(text)
             check(all(text in (r['name'] + ' ' + r['raw_key']).lower() for r in got), '"%s": no row without it in the name or the key (%d)' % (text, len(got)))
