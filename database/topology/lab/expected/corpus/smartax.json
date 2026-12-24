@@ -10,7 +10,7 @@
 ],
 "edges": [],
 "observations": [
-"{\"attrs\": {\"rem_chassis\": \"f4:4c:7f:24:1a:f0\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"XGigabitEthernet0/0/17\", \"rem_port_desc\": \"holt02-uz\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint docsisCableDevice\", \"rem_sysname\": \"HW01-UZ\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"no_ports\", \"ref\": \"num:234946560\", \"remote\": \"chassis:mac:f4:4c:7f:24:1a:f0\"}"
+"{\"attrs\": {\"rem_chassis\": \"f4:4c:7f:24:1a:f0\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"XGigabitEthernet0/0/17\", \"rem_port_desc\": \"holt02-uz\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint docsisCableDevice\", \"rem_sys_desc\": \"S6720-30C-EI-24S-AC Huawei Versatile Routing Platform Software VRP (R) software, Version 5.170 (S6720 V200R010C00SPC600) Copyright (C) 2000-2016 HUAWEI TECH CO., LTD\", \"rem_sysname\": \"HW01-UZ\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"no_ports\", \"ref\": \"num:234946560\", \"remote\": \"chassis:mac:f4:4c:7f:24:1a:f0\"}"
 ],
 "observations_by_outcome": {
 "local_port_unresolved": 1
