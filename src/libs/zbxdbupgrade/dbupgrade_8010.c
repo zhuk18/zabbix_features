@@ -742,11 +742,9 @@ static int	DBpatch_8010074(void)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
-	zbx_db_insert_t	db_insert;
-	int		ret;
+	int		ret = SUCCEED;
 
-	zbx_db_insert_prepare(&db_insert, "topology_prototype", "topology_prototypeid", "itemid", "type", "uuid",
-			"description", (char *)NULL);
+	/* plain SQL: the field "type" is not in the schema of this build, a later patch drops it */
 
 	/* on a template only a rule of its own has a uuid; so has its prototype */
 	result = zbx_db_select("select i.itemid,h.status,h.host,i.key_,i.templateid from items i"
@@ -771,17 +769,19 @@ static int	DBpatch_8010074(void)
 				zbx_free(seed);
 			}
 
-			zbx_db_insert_add_values(&db_insert, __UINT64_C(0), itemid, type,
-					ZBX_NULL2EMPTY_STR(uuid), "");
+			if (ZBX_DB_OK > zbx_db_execute("insert into topology_prototype"
+					" (topology_prototypeid,itemid,type,uuid,description) values ("
+					ZBX_FS_UI64 "," ZBX_FS_UI64 ",%d,'%s','')",
+					zbx_db_get_maxid("topology_prototype"), itemid, type, ZBX_NULL2EMPTY_STR(uuid)))
+			{
+				ret = FAIL;
+			}
+
 			zbx_free(uuid);
 		}
 	}
 
 	zbx_db_free_result(result);
-
-	zbx_db_insert_autoincrement(&db_insert, "topology_prototypeid");
-	ret = zbx_db_insert_execute(&db_insert);
-	zbx_db_insert_clean(&db_insert);
 
 	if (SUCCEED != ret)
 		return FAIL;
