@@ -183,13 +183,13 @@ class CTopologySection {
 	private const SECTION_NAMES = [ZBX_TOPOLOGY_SECTION_PORT => 'port', ZBX_TOPOLOGY_SECTION_NEIGHBOR => 'neighbor', ZBX_TOPOLOGY_SECTION_DEVICE => 'device'];
 
 	/**
-	 * Read a tested LLD value of a topology rule (LLD spec sections 2.7 and 4.3, D56, D81, D121): a bare array of rows, or an object with the rows in "data"; the native step adds its result per
+	 * Read a tested LLD value of a topology rule (LLD spec sections 2.7 and 4.3, D56, D81, D121): a bare array of rows, or an object with the rows in "data"; the template script adds its result per
 	 * source in "topology": {"sources": [{"source", "mib": "found"|"not_found", "dropped"}]}.
 	 *
 	 * @param string $value  The value as the test gives it.
 	 *
 	 * @return array|null  null when the value is not LLD JSON; else ['rows' => [...], 'sources' => [['source' => .., 'mib' => .., 'dropped' => ..]]] (no source: the value has no such result, for
-	 *                     example a rule without the native step).
+	 *                     example a rule without the template script).
 	 */
 	public static function parseValue(string $value): ?array {
 		$value = json_decode($value, true);

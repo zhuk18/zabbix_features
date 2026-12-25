@@ -71,7 +71,7 @@ zbx_lld_topo_field_t;
 /* does not block a valid value (topology-1-model.md "Snapshot rules" rule 9). The one place the tolerance is defined.       */
 #define ZBX_LLD_TOPO_FUTURE_TOLERANCE	300
 
-/* topo_lld_snapshot.mib_state (model 2.167 section 5.4, D81); 0 is not checked: a rule without the native step */
+/* topo_lld_snapshot.mib_state (model 2.167 section 5.4, D81); 0 is not checked: a rule without the template script */
 #define ZBX_LLD_TOPO_MIB_FOUND		1
 #define ZBX_LLD_TOPO_MIB_NOT_FOUND	2
 
@@ -931,7 +931,7 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
  * Comments: LLD spec 2.34 sections 3.3 and 4.3 (D56, D121): the step gives   *
  *           {"data":[...],"topology":{"sources":[{"source":"lldp",           *
  *           "mib":"found"|"not_found","dropped":N},...]}}. A bare array, an  *
- *           object without "topology" (a rule without the native step) or    *
+ *           object without "topology" (a rule without the template script) or    *
  *           without a list of sources gives no source. An entry without a    *
  *           known source or a valid "mib", and a source that is there twice, *
  *           is left out; "dropped" that is not a count is 0.                 *
@@ -1821,7 +1821,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		}
 		else if (0 != identity_only && 0 < topo_result->sources_num)
 		{
-			/* LLD spec 3.5 (D200): a neighbor of the native step that nothing identifies is skipped with no */
+			/* LLD spec 3.5 (D200): a neighbor of the template script that nothing identifies is skipped with no */
 			/* line, it stays counted in rows_total; an own collector keeps the line */
 			reasons[n][2 * ZBX_LLD_TOPO_MAX_FIELDS]--;
 			silent[n]++;

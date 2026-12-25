@@ -1,7 +1,7 @@
 #!/bin/bash
 # The C1 part of level 3 (README-tests.md, task 135): the `C1-core` walks (stands/corpus/core.txt, 48 walks, about 30 minutes), compared with stands/corpus/baseline-core.json.
 # The corpus stand needs the office stand down, so the script takes it down first and restores R1 at the end (`run R1 --reset`, `up R1`: about 5 minutes more).
-# Usage: run_c1_core.sh [full]     `full`: every walk (128, about 75 minutes) against baseline.json instead (the night run; when a task changes the native step, the normalization
+# Usage: run_c1_core.sh [full]     `full`: every walk (128, about 75 minutes) against baseline.json instead (the night run; when a task changes the template script, the normalization
 #                                  or the local port and identity rules, and before a release of the specs)
 # A foreign enabled host on a walk address stops the run before the first walk (labsim c1 exit code 2, task 198), R1 is restored all the same.
 # Exit status 0: no difference from the baseline; 1: a difference (printed), a walk that did not run ok, or R1 not restored.

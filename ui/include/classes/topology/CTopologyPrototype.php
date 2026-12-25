@@ -5397,7 +5397,7 @@ class CTopologyPrototype {
 
 	const OBSERVATION_OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
 
-	/** topo_lld_snapshot.mib_state (model 2.167 §5.4, D81): 0 not checked (no native step), 1 the MIB of the step is in the walk, 2 it is not */
+	/** topo_lld_snapshot.mib_state (model 2.167 §5.4, D81): 0 not checked (no template script), 1 the MIB of the step is in the walk, 2 it is not */
 	public const MIB_STATE_NOT_CHECKED = 0;
 	public const MIB_STATE_FOUND = 1;
 	public const MIB_STATE_NOT_FOUND = 2;

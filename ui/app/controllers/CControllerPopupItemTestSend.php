@@ -579,7 +579,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 			return;
 		}
 
-		// LLD spec 2.25 section 2.7: an array of rows, or an object with the rows in "data" (the native step adds its result in "topology")
+		// LLD spec 2.25 section 2.7: an array of rows, or an object with the rows in "data" (the template script adds its result in "topology")
 		$parsed = CTopologySection::parseValue($value);
 
 		if ($parsed === null) {
@@ -594,7 +594,7 @@ class CControllerPopupItemTestSend extends CControllerPopupItemTest {
 
 		$lines = [];
 
-		// the result of the native step per source (LLD spec 2.27 sections 2.7 and 4.3, D56, D81, D121): the MIB found or not, and the dropped rows
+		// the result of the template script per source (LLD spec 2.27 sections 2.7 and 4.3, D56, D81, D121): the MIB found or not, and the dropped rows
 		foreach ($parsed['sources'] as $source) {
 			$label = CTopologySection::sourceLabel($source['source']);
 

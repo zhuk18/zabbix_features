@@ -139,21 +139,21 @@ void	zbx_topology_run_request_data(const char *cause);
 int	lld_topology_changed_take(void);
 int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *value, char **error);
 void	zbx_topology_run_read(void);
-/* the result of the collection, per source of the native step (topology-1-model.md 2.177 section 5.4 topo_lld_source; LLD spec 2.34 sections 3.3, 4.3) */
+/* the result of the collection, per source of the template script (topology-1-model.md 2.177 section 5.4 topo_lld_source; LLD spec 2.34 sections 3.3, 4.3) */
 #define ZBX_LLD_TOPO_SOURCES_MAX	7
 
 typedef struct
 {
 	const char	*source;	/* one of the names of lld_topology_result_get() */
 	int		mib_state;	/* 1 found, 2 not found (D81) */
-	int		rows_dropped;	/* rows the native step dropped (LLD spec section 4.5) */
+	int		rows_dropped;	/* rows the template script dropped (LLD spec section 4.5) */
 }
 zbx_lld_topo_source_result_t;
 
 typedef struct
 {
 	zbx_lld_topo_source_result_t	sources[ZBX_LLD_TOPO_SOURCES_MAX];
-	int				sources_num;	/* 0: no native step */
+	int				sources_num;	/* 0: no template script */
 	int				rows_received;	/* rows before the LLD filter */
 }
 zbx_lld_topo_result_t;
