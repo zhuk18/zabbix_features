@@ -2,7 +2,7 @@
 """Task 178 part 3 (D69; FR-B D-31, D-57; LLD spec §5; FR-C V-14): `ifAlias` on R1, from the walk to the panel.
 
   1. the walk of the master item of the template "Topology by SNMP" has 1.3.6.1.2.1.31.1.1.1.18 (ifAlias);
-  2. SW12 (R1): its captured walk (stands/office/data/SW12-.../zbxlab.snmprec) has an alias on some ports and none on others; the rows of its Ports rule (topologysnapshot.get selectRows, task 177) give
+  2. SW12 (R1): its captured walk (stands/office/data/SW12-.../zbxlab.snmprec) has an alias on some ports and none on others; the rows of its Ports rule (table topo_lld_row; task 177) give
      `alias` (the macro {#IFALIAS} of the native step) equal to the captured text on every port that has one, and no alias on a port that has none;
   3. topologyport.get gives the same `alias` for the Ports of the Device of SW12;
   4. the port panel of SW12 on the real page shows the alias of its ports (the Ports section; FR-C V-14 "Port alias").
