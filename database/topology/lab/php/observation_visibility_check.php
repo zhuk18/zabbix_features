@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Task 246 part 0: what the list Topology observations names for a user of type User (CTopologyDiscoveredLinkText). Run by test_observation_rows_api.py, which makes the user.
+ * Task 246 part 0: what the list Discovered links names for a user of type User (CTopologyDiscoveredLinkText). Run by test_observation_rows_api.py, which makes the user.
  *
  * Usage: php observation_visibility_check.php <userid> <ugsetid> <hostid that the user reads>
  */

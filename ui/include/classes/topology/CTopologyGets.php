@@ -651,7 +651,7 @@ class CTopologyGets {
 	}
 
 	/**
-	 * D111 item 5 (access §3.10, API §4.6, topology-12 §7.1 item 5): after a crash the reporter host and the rules of the mark are for a user who can read that host. Another user gets the stage only, with
+	 * D111 item 5 (access §3.10, API §4.6, topology-10 §7.1 item 5): after a crash the reporter host and the rules of the mark are for a user who can read that host. Another user gets the stage only, with
 	 * no host name, no host id and no placeholder for them. A crash in a global step names no host and does not change. An error that names a reporter and has no mark to check is hidden too.
 	 */
 	private static function hideCrashReporter(array $object, CTopologyVisibility $visibility): array {

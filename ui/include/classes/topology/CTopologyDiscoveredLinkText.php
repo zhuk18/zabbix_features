@@ -15,7 +15,7 @@
 
 
 /**
- * The texts of the results of the observations, one place for the list Topology observations (UI spec §12.11) and the window Last run (§12.7). All of them are plain text: the values that a
+ * The texts of the results of the observations, one place for the list Discovered links (UI spec §12.11) and the window Last run (§12.7). All of them are plain text: the values that a
  * neighbor announced are data, and the caller puts them into tags that escape them.
  *
  * The list is open to every user type, so what names a Device or a link goes through restrict() first: CTopologyPrototype::getObservations() checks only the host of the rule.

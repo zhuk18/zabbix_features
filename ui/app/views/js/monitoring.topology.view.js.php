@@ -251,7 +251,7 @@ const view = new class {
 		if (this.ingest_polling) {
 			return;
 		}
-		// topology-12 §7.1 item 6: while the automatic runs are stopped after a crash, a request asks first
+		// topology-10 §7.1 item 6: while the automatic runs are stopped after a crash, a request asks first
 		if (document.getElementById('topology-ingest-run')?.dataset.runsStopped === '1'
 				&& !confirm(<?= json_encode(_('The last run stopped the server, and this run can stop it again. Run reconciliation?')) ?>)) {
 			return;
@@ -2183,7 +2183,7 @@ const view = new class {
 		const link = entry.link ?? null;
 		if (entry.junction_node) {
 			// a line of a Junction projection (2026-12-18): the menu of a line, as a link has. "Junction details" is the panel that a click opened before; "Device details" the panel of the Device at
-			// the end of a member line; "Topology observations" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
+			// the end of a member line; "Discovered links" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
 			const junction = entry.junction_node.junction;
 			item(<?= json_encode(_('Junction details')) ?>, () => entry.open());
 			if (entry.member) {

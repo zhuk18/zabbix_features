@@ -15,7 +15,7 @@
 
 
 /**
- * Disable or enable topology observations (task 213): a disabled observation is ignored by the run.
+ * Disable or enable discovered links (task 213): a disabled one is ignored by the run.
  */
 class CControllerTopologyDiscoveredLinkUpdate extends CController {
 

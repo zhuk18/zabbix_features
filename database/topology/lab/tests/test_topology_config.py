@@ -29,7 +29,7 @@ def test_trigger_names_the_option():
 
 
 def test_stopped_runs_give_one_alert():
-    """topology-12 §7.1 item 6: the item, its trigger, and the two triggers of FR-C O-18 depend on it."""
+    """topology-10 §7.1 item 6: the item, its trigger, and the two triggers of FR-C O-18 depend on it."""
     template = read('templates', 'app', 'zabbix_server', 'template_app_zabbix_server.yaml')
     assert "key: 'zabbix[topology,stopped]'" in template
     stopped = 'Zabbix server: Topology automatic runs stopped after a crash'

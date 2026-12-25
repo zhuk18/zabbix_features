@@ -1977,9 +1977,3 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 	zbx_vector_lld_topo_row_ptr_clear_ext(&rows, lld_topology_row_free);
 	zbx_vector_lld_topo_row_ptr_destroy(&rows);
 }
-
-/*
- * topology-12 server executor prototype. This process deliberately only reads
- * snapshots and writes coordination state in topo_run; pass A and pass B are
- * marked, but topology reconciliation remains a stub in this task.
- */

@@ -347,7 +347,7 @@ def wait_no_run(conn, timeout=RUN_WAIT_SECONDS, poll=1.0, sleep=None, now=None, 
 
 
 def runs_stopped(conn):
-    """`topo_run.automatic_runs_stopped` (topology-12 §7.1 item 4): 0 or 1; None without a run row."""
+    """`topo_run.automatic_runs_stopped` (topology-10 §7.1 item 4): 0 or 1; None without a run row."""
     row = rows(conn, 'SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
     return int(row[0]['automatic_runs_stopped']) if row else None
 
@@ -357,7 +357,7 @@ def set_runs_stopped(conn, value):
 
 
 def crash_marked(conn):
-    """The server found a crashed run and no run has been taken since (topology-12 §7.1 item 3): the stop is then the server's own."""
+    """The server found a crashed run and no run has been taken since (topology-10 §7.1 item 3): the stop is then the server's own."""
     row = rows(conn, 'SELECT crash_mark FROM topo_run WHERE id = 1')
     return bool(row and row[0]['crash_mark'])
 

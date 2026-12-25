@@ -43,7 +43,7 @@ def runs_stop_holder():
 
 def restore_runs_stopped(conn, log=print):
     """Puts back the value of `automatic_runs_stopped` that STOP_FILE keeps and removes the file; the file is there while a `run` or `show` holds the stop, and stays when one is killed.
-    Returns the value put back, None when there was nothing to do. A crash that the server recorded meanwhile keeps its own stop (topology-12 §7.1 item 4: a user ends it)."""
+    Returns the value put back, None when there was nothing to do. A crash that the server recorded meanwhile keeps its own stop (topology-10 §7.1 item 4: a user ends it)."""
     if not os.path.exists(STOP_FILE) or runs_stop_holder() is not None:      # a living holder puts its value back itself
         return None
     with open(STOP_FILE) as f:
@@ -64,7 +64,7 @@ def _interrupt(signum, frame):
 @contextlib.contextmanager
 def automatic_runs_stopped(conn, log=print):
     """Lab spec 8.2 "No other run in a scenario run" (D108): the automatic runs of the server are stopped while the block runs, and the value that was there is put back at its end, also after a
-    failure, SIGINT or SIGTERM. The end of a run that a user requested ends the stop (topology-12 §7.1 item 4), so every run of the runner inside the block sets it again (run_ingest).
+    failure, SIGINT or SIGTERM. The end of a run that a user requested ends the stop (topology-10 §7.1 item 4), so every run of the runner inside the block sets it again (run_ingest).
     A block inside another one (this process, or a `labsim` child of a lab tool that holds the stop) only sets the stop: the outer block puts the value back."""
     global _stop_held
     if runs_stop_holder() is not None:
@@ -111,7 +111,7 @@ def _with_runs_stopped(run_scenario):
 
 def run_ingest(settings, timeout=3600, keep_stopped=False):
     """One run of the server (task 215, D109: the C run is the only executor; the name stays from the PHP ingest that it replaced). It is requested through the API as a user
-    request (`topologyrun.request`, reason `user`) and waited for. A user request is taken also while the automatic runs are stopped (topology-12 §7.1 item 4: the stop keeps out
+    request (`topologyrun.request`, reason `user`) and waited for. A user request is taken also while the automatic runs are stopped (topology-10 §7.1 item 4: the stop keeps out
     every reason but `user`, the check is in the take of the manager). The manager must run (`StartTopologyManagers` >= 1): without it the request stays and this fails after the
     wait. A run of the server itself that is active (its own `data` request) is waited for first; the run that ends after the request, was started by a user request and is not the run that was there before is ours.
     Returns the record that the callers read, as the status file of the PHP run had it: `status` (`done`), `started_at`, `finished_at`, `summary`, `run_id`, `error`.

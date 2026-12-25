@@ -1216,7 +1216,7 @@ int	zbx_proxy_proxy_list_discovery_get(const zbx_vector_uint64_t *proxyids, char
 #define ZBX_DC_TOPO_STATUS_RUNNING	1
 #define ZBX_DC_TOPO_STATUS_DONE		2
 #define ZBX_DC_TOPO_STATUS_ERROR	3
-#define ZBX_DC_TOPO_STATUS_INTERRUPTED	4	/* the run was stopped by a stop of the server (topology-12 7.1) */
+#define ZBX_DC_TOPO_STATUS_INTERRUPTED	4	/* the run was stopped by a stop of the server (topology-10 7.1) */
 
 /* the outcomes of an observation that the item zabbix[topology,observations,<outcome>] counts (model section 7.2; fdb_not_used is release 3) */
 #define ZBX_DC_TOPO_OUTCOMES_NUM	8

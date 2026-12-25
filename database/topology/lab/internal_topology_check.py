@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Task 173 (D55; model §6.1 "Internal item"; FR-C O-18): zabbix[topology,<mode>] and the timer, on R1, by API token. Part A (fast): every mode returns the value of the run row; a wrong mode is
-not supported; the three triggers fire and resolve (the third: the mode stopped, topology-12 §7.1 item 6) (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
+not supported; the three triggers fire and resolve (the third: the mode stopped, topology-10 §7.1 item 6) (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
 monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, needs the server started with TopologyRunPeriod=300 and the worker stopped): with all topology rules disabled the
 timer makes no `timer` request for two periods; with one rule enabled again the next period makes a request.
 Task 176 (D59, D60; model 2.159, 2.160 §6.1): the item reads the copy of the run row that timer #1 keeps in the configuration cache every 5 seconds, and opens no database connection (part A
