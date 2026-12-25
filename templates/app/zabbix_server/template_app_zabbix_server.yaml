@@ -5271,7 +5271,7 @@ zabbix_export:
           type: INTERNAL
           key: 'zabbix[topology,status]'
           delay: 1m
-          description: 'The state of the topology run: 0 idle, 1 running, 2 done, 3 error. A run that died is an error.'
+          description: 'The state of the topology run: 0 idle, 1 running, 2 done, 3 error, 4 interrupted by a stop of the server. A run that died is an error.'
           valuemap:
             name: 'Topology run status'
           tags:
@@ -14643,6 +14643,8 @@ zabbix_export:
               newvalue: Done
             - value: '3'
               newvalue: Error
+            - value: '4'
+              newvalue: Interrupted
         - uuid: 97bbea700550483bbd8405b4dd9d8005
           name: 'Value cache operating mode'
           mappings:
