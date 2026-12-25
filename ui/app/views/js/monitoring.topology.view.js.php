@@ -4231,6 +4231,24 @@ const view = new class {
 							});
 						}
 					}
+					// a line still crosses a node: the area can be full. One search more in a larger area (§12.1 "No line goes through a node"); it stays when there are
+					// fewer crossings and every label has a free point
+					if (G.linesThrough(nodes, drawn_lines, 2).length > 0) {
+						const saved = nodes.map(node => [node.x, node.y]);
+						const crossings_before = G.linesThrough(nodes, drawn_lines, 2).length;
+						const larger = {width: width * 1.3, height: height * 1.3, padding};
+						G.clearThroughLines(nodes, drawn_lines, larger, 80, [], 8, 5);
+						if (G.makeLabelRoom(nodes, bundles, larger, 60, drawn_lines) && G.linesThrough(nodes, drawn_lines, 2).length < crossings_before) {
+							width = Math.max(width, ...nodes.map(node => node.x + node.box.w / 2 + padding));
+							height = Math.max(height, ...nodes.map(node => node.y + node.box.bottom + padding));
+						}
+						else {
+							nodes.forEach((node, i) => {
+								node.x = saved[i][0];
+								node.y = saved[i][1];
+							});
+						}
+					}
 					held.forEach(node => {
 						node.fx = undefined;
 						node.fy = undefined;

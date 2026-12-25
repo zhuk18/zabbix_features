@@ -246,6 +246,7 @@
 	// ---- the tree: the layout with a focus host (§12.10 item 23) ----
 	const TREE_ROW_GAP = 70;
 	const TREE_ROW_GAP_MAX = 200;
+	const TREE_GAP_STEP = 10;
 	const TREE_COLUMNS = 5;
 	const FRAME_PAD = 8;
 
@@ -291,6 +292,18 @@
 				remote: (link ? (leaf_is_source ? link.source_port : link.target_port) : null) ?? null};
 		});
 		return rows.sort((a, b) => (a.local === null) - (b.local === null) || natural(a.local ?? '', b.local ?? '') || natural(a.id, b.id));
+	}
+
+	/**
+	 * Does a straight line from a parent in the row above to an item of `row`, placed at height `y`, pass through another node of the two rows? A frame of
+	 * an unfolded group is not a node.
+	 */
+	function rowLineClips(row, previous, above, y, margin = 3) {
+		const nodes = [...previous.map(node => [node, node.y]), ...row.map(node => [node, y])].filter(([node]) => !node.block);
+
+		return row.some(item => above.get(item).some(parent => nodes.some(([node, node_y]) => node !== item && node !== parent
+			&& segmentHitsBox(parent, {x: item.x, y}, node.x - node.box.w / 2 - margin, node.x + node.box.w / 2 + margin,
+				node_y + node.box.top - margin, node_y + node.box.bottom + margin))));
 	}
 
 	/**
@@ -377,14 +390,22 @@
 		let y = top.y;
 		let previous = null;
 		filled.forEach(row => {
+			row.forEach(item => {
+				item.x += shift_x;
+			});
 			if (previous !== null) {
 				// a flat line to a far node runs along its row: the rows stand farther apart when the lines are long
 				const reach = Math.max(0, ...row.flatMap(item => above.get(item).map(parent => Math.abs(parent.x - item.x))));
-				y += Math.max(...previous.map(item => item.box.bottom)) + Math.min(TREE_ROW_GAP_MAX, Math.max(TREE_ROW_GAP, reach * 0.15))
-					- Math.min(...row.map(item => item.box.top));
+				const least = Math.min(TREE_ROW_GAP_MAX, Math.max(TREE_ROW_GAP, reach * 0.15));
+				const edges = Math.max(...previous.map(item => item.box.bottom)) - Math.min(...row.map(item => item.box.top));
+				// and farther still while a line clips a node of one of the two rows (§12.1: no line through a node): a lower row makes the lines steeper
+				let gap = least;
+				while (gap < TREE_ROW_GAP_MAX && rowLineClips(row, previous, above, y + edges + gap)) {
+					gap += TREE_GAP_STEP;
+				}
+				y += edges + Math.min(TREE_ROW_GAP_MAX, rowLineClips(row, previous, above, y + edges + gap) ? least : gap);
 			}
 			row.forEach(item => {
-				item.x += shift_x;
 				item.y = y;
 			});
 			previous = row;
