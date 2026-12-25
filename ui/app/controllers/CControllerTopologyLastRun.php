@@ -45,10 +45,51 @@ class CControllerTopologyLastRun extends CController {
 		$summary = is_array($status['summary'] ?? null) ? $status['summary'] : null;
 
 		$this->setResponse(new CControllerResponseData([
-			'status' => $is_super ? $status : array_diff_key($status, ['summary' => null, 'error' => null]),
+			'status' => $is_super ? $status : array_diff_key($status, ['summary' => null, 'error' => null, 'crash' => null]),
+			'crash' => $is_super ? self::stoppedRun($status['crash'] ?? null) : null,
 			'summary' => $is_super ? $summary : null,
 			'result' => CTopologyRunSummary::result($status['status'] ?? null, $summary),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]));
+	}
+
+	/**
+	 * The run that stopped (UI spec §12.7, D222): the host and the step where it stopped, and each topology rule of this host with the state of its data since the crash. Without a host (a global
+	 * step), or with a host that the user can't read, the step only.
+	 *
+	 * @param array|null $crash  "crash" of the run row: the mark of the step and the state of the rows of its rules (topology-10 §7.1 item 3).
+	 *
+	 * @return array|null  ['hostid', 'host', 'stage', 'step', 'rules' => [['itemid', 'name', 'state'], ...]]; hostid is null with the step only.
+	 */
+	private static function stoppedRun(?array $crash): ?array {
+		if ($crash === null) {
+			return null;
+		}
+
+		$mark = is_array($crash['mark'] ?? null) ? $crash['mark'] : [];
+		$stopped = ['hostid' => null, 'host' => null, 'stage' => (string) ($mark['stage'] ?? ''), 'step' => (string) ($mark['step'] ?? ''), 'rules' => []];
+
+		$hosts = array_key_exists('hostid', $mark)
+			? API::Host()->get(['output' => ['hostid', 'name'], 'hostids' => [$mark['hostid']]])
+			: [];
+
+		if (!$hosts) {
+			return $stopped;
+		}
+
+		$stopped['hostid'] = $hosts[0]['hostid'];
+		$stopped['host'] = $hosts[0]['name'];
+		$states = array_column($crash['snapshot_states'] ?? [], 'state', 'itemid');
+		$rules = DBselect(
+			'SELECT i.itemid,i.name FROM items i'.
+			' WHERE '.dbConditionId('i.hostid', [$stopped['hostid']]).' AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
+			' ORDER BY i.name'
+		);
+
+		while ($rule = DBfetch($rules)) {
+			$stopped['rules'][] = ['itemid' => $rule['itemid'], 'name' => $rule['name'], 'state' => $states[$rule['itemid']] ?? 'unavailable'];
+		}
+
+		return $stopped;
 	}
 }

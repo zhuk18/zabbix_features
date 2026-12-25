@@ -92,7 +92,9 @@ $body = [
 ];
 
 // ---- needs attention ----
-if ($summary !== null) {
+$crash = $data['crash'];
+
+if ($summary !== null || $crash !== null) {
 	$attention_table = (new CTableInfo())
 		->setId('topology-lastrun-attention')
 		->setNoDataMessage(_('Nothing needs attention'))
@@ -111,12 +113,38 @@ if ($summary !== null) {
 		CTopologyRunSummary::ATTENTION_PORT_LIMIT => _('Too many neighbors'),
 		CTopologyRunSummary::ATTENTION_PORTS_DISAGREE => _('PORTS rules disagree')
 	];
+	$host_link = static fn (string $name, $hostid): CLink => new CLink($name, (new CUrl('zabbix.php'))
+		->setArgument('action', 'popup')->setArgument('popup', 'host.edit')->setArgument('hostid', $hostid));
+	$rule_link = static fn (string $name, $itemid): CLink => new CLink($name, (new CUrl('zabbix.php'))
+		->setArgument('action', 'popup')->setArgument('popup', 'lldrule.edit')->setArgument('itemid', $itemid)
+		->setArgument('context', 'host'));
+
+	// after a crash the run that stopped comes first, with the rules of its host: the administrator sees which one to disable
+	if ($crash !== null) {
+		$attention_table->addRow([
+			$crash['hostid'] === null ? '' : $host_link($crash['host'], $crash['hostid']),
+			'',
+			$crash['step'] !== ''
+				? _s('The run stopped in or after step %1$s', $crash['step'])
+				: ($crash['stage'] !== ''
+					? _s('The run stopped in or after step %1$s', $crash['stage'])
+					: _('The run stopped before its first step')),
+			''
+		]);
+		$states = [
+			'unchanged' => _('data unchanged since the crash'),
+			'changed' => _('data changed since the crash'),
+			'unavailable' => _('data not available')
+		];
+
+		foreach ($crash['rules'] as $rule) {
+			$attention_table->addRow(['', $rule_link($rule['name'], $rule['itemid']), $states[$rule['state']] ?? $states['unavailable'], '']);
+		}
+	}
+
 	foreach ($summary['attention'] ?? [] as $line) {
-		$host = $line['host'] === null ? '' : (new CLink($line['host'], (new CUrl('zabbix.php'))
-			->setArgument('action', 'popup')->setArgument('popup', 'host.edit')->setArgument('hostid', $line['hostid'])));
-		$rule = $line['itemid'] === null ? '' : (new CLink($line['rule'] ?? '#'.$line['itemid'], (new CUrl('zabbix.php'))
-			->setArgument('action', 'popup')->setArgument('popup', 'lldrule.edit')->setArgument('itemid', $line['itemid'])
-			->setArgument('context', 'host')));
+		$host = $line['host'] === null ? '' : $host_link($line['host'], $line['hostid']);
+		$rule = $line['itemid'] === null ? '' : $rule_link($line['rule'] ?? '#'.$line['itemid'], $line['itemid']);
 		// the time of an old snapshot in the time zone of the user (the text of the run has the time zone of the process)
 		$problem = $line['kind'] === CTopologyRunSummary::ATTENTION_SNAPSHOT_OLD && ($line['clock'] ?? null) !== null
 			? _s('Old data from %1$s', zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $line['clock']))
