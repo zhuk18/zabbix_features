@@ -4908,11 +4908,11 @@ const view = new class {
 		});
 		badge(node_selection.filter(node => hidden_tooltips.has(String(node.id))), 1, 1, marks.contradiction, node => hidden_tooltips.get(String(node.id)).join('\n'))
 			.attr('class', 'topology-badge topology-hidden-badge');
-		// Possible duplicates: the reasons are the tooltip
+		// Possible duplicates: the reasons are the tooltip, in the words of the side panel (markLabel)
 		const duplicates_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason !== 'reporter_chassis_change');
 		const replacements_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason === 'reporter_chassis_change');
 		badge(node_selection.filter(node => node.type === 'device' && duplicates_of(node).length > 0), -1, 1, marks.duplicate,
-			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + duplicates_of(node).map(candidate => `${candidate.reason} (${candidate.name ?? candidate.value})`).join(', '))
+			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + duplicates_of(node).map(candidate => this.markLabel(candidate)).join(', '))
 			.attr('class', 'topology-badge topology-duplicate-badge');
 		// the mark of a possible hardware replacement (FR-A §8.5; UI spec 0.8 §12.10 item 5.3): its own circle, not the mark of a duplicate
 		badge(node_selection.filter(node => node.type === 'device' && replacements_of(node).length > 0), -1, 1, marks.replacement,
