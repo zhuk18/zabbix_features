@@ -142,7 +142,12 @@ final class CTopologyDiscoveredLinkText {
 			}
 		}
 
-		return $remote_key;
+		return self::portMac($attrs) ?: $remote_key;
+	}
+
+	/** The MAC of the neighbor's port, or '': what a row with no name, hardware ID and address shows of its neighbor (UI spec §12.11, D200). */
+	public static function portMac(array $attrs): string {
+		return ($attrs['rem_port_type'] ?? '') === 'macAddress' ? (string) ($attrs['rem_port'] ?? '') : '';
 	}
 
 	/**

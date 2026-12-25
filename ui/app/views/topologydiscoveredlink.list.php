@@ -99,6 +99,10 @@ foreach ($data['rows'] as $row) {
 		], static fn ($part): bool => $part !== null && $part !== ''));
 	}
 
+	if ($neighbor_name === '') {
+		$neighbor_name = CTopologyDiscoveredLinkText::portMac($attrs);
+	}
+
 	// the Device as a link when the user may see it (the API leaves its id out otherwise): the list filtered by it
 	$deviceid = $row['result']['device_id'] ?? '';
 	$neighbor = $deviceid !== '' && $row['neighbor_filter'] !== ''
