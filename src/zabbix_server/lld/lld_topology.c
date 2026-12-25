@@ -338,7 +338,7 @@ static char	*lld_topology_key_default(int section, const zbx_lld_topo_field_t *c
 /* the default name of an observation per section */
 static char	*lld_topology_name_default(int section, const zbx_lld_topo_field_t *contract, char **values)
 {
-	const char	*local, *ident;
+	const char	*local, *ident, *source;
 	char		*name;
 
 	switch (section)
@@ -360,8 +360,10 @@ static char	*lld_topology_name_default(int section, const zbx_lld_topo_field_t *
 
 	local = lld_topology_first(contract, values, "if_name", "loc_port_id", "loc_port_num", "if_index");
 	ident = lld_topology_first(contract, values, "rem_sysname", "rem_chassis", "rem_mgmt_ip", "rem_man_addrs");
-	name = zbx_dsprintf(NULL, "%s: port %s sees %s %s", 0 == strcmp(ZBX_NULL2STR(lld_topology_field_value(contract, values, "source")), "cdp") ?
-			"CDP" : "LLDP", ZBX_NULL2EMPTY_STR(local), ZBX_NULL2EMPTY_STR(ident),
+	source = ZBX_NULL2STR(lld_topology_field_value(contract, values, "source"));
+	name = zbx_dsprintf(NULL, "%s: port %s sees %s %s",
+			0 == strcmp(source, "cdp") ? "CDP" : (0 == strcmp(source, "mndp") ? "MNDP" : "LLDP"),
+			ZBX_NULL2EMPTY_STR(local), ZBX_NULL2EMPTY_STR(ident),
 			ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "rem_port")));
 
 	return name;
