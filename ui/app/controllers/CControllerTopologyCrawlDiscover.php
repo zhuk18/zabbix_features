@@ -26,7 +26,7 @@ class CControllerTopologyCrawlDiscover extends CController {
 	protected function doAction() {
 		try {
 			$result = (new CTopologyCrawlSetup())->discover($this->getInputAll());
-			$body = ['result' => $result];
+			$body = ['result' => $result + ['rule_url' => CTopologyCrawlState::ruleUrl($result['name']), 'action_url' => CTopologyCrawlState::actionUrl($result['name'])]];
 		}
 		catch (Exception $exception) {
 			$body = ['error' => ['messages' => [$exception->getMessage()]]];

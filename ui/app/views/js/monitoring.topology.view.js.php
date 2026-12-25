@@ -159,6 +159,7 @@ const view = new class {
 		document.getElementById('topology-discover')?.addEventListener('click', () => this.guard(() => this.discoverDialog()));
 		this.can_discover = document.getElementById('topology-discover') !== null;
 		this.loadCrawlState();
+		this.showDiscovered();
 		this.initFind();
 		// Manual links contradicted by discovery (topology-1-model.md "Contradiction"): the buttons live in
 		// the details panel, which is rebuilt on every selection, so one delegated handler serves them all.
@@ -3614,7 +3615,7 @@ const view = new class {
 			`<label for="topology-discover-privpass" class="topology-discover-snmp-row topology-discover-v3">${esc(<?= json_encode(_('Privacy passphrase')) ?>)}</label><div class="form-field topology-discover-snmp-row topology-discover-v3"><input type="password" id="topology-discover-privpass" maxlength="64"></div>` +
 			`<label for="topology-discover-subnets" class="form-label-asterisk">${esc(<?= json_encode(_('Allowed subnets')) ?>)}</label><div class="form-field"><input type="text" id="topology-discover-subnets" maxlength="2048" placeholder="10.0.0.0/24,10.0.1.0/24"><div class="topology-field-help grey">${esc(<?= json_encode(_('Only devices with a management address in these subnets are probed. Comma separated, CIDR or ranges.')) ?>)}</div></div>` +
 			`<label for="topology-discover-group" class="form-label-asterisk">${esc(<?= json_encode(_('Host group')) ?>)}</label><div class="form-field"><select id="topology-discover-group">${option_list(options.groups, null)}</select></div>` +
-			`<label for="topology-discover-template">${esc(<?= json_encode(_('Template')) ?>)}</label><div class="form-field"><select id="topology-discover-template"><option value="">${esc(<?= json_encode(_('None')) ?>)}</option>${option_list(options.templates, options.default_template)}</select></div></div>`;
+			`<label for="topology-discover-template">${esc(<?= json_encode(_('Template')) ?>)}</label><div class="form-field"><select id="topology-discover-template"><option value="">${esc(<?= json_encode(_('None')) ?>)}</option>${option_list(options.templates, options.default_template)}</select><div class="topology-field-help grey">${esc(<?= json_encode(_('To link templates by vendor, add discovery actions with the condition Received value.')) ?>)}</div></div></div>`;
 		const field = id => form.querySelector('#topology-discover-' + id);
 		const mode = () => form.querySelector('input[name="topology-discover-from"]:checked').value;
 		let subnets_edited = false;
@@ -3662,8 +3663,10 @@ const view = new class {
 						Object.assign(body, {snmp_version: field('version').value, snmp_community: field('community').value, snmp_securityname: field('secname').value,
 							snmp_securitylevel: field('seclevel').value, snmp_authpassphrase: field('authpass').value, snmp_privpassphrase: field('privpass').value});
 					}
-					request('topology.crawl.discover', body).then(async () => {
+					request('topology.crawl.discover', body).then(async answer => {
 						overlayDialogueDestroy(overlay.dialogueid);
+						// said after the page is loaded again
+						sessionStorage.setItem('topology.discovered', JSON.stringify([answer.result.rule_url, answer.result.action_url]));
 						window.location.reload();
 					}).catch(exception => {
 						output.textContent = exception.message;
@@ -3677,6 +3680,19 @@ const view = new class {
 			dialogueid: 'topology-discover-dialog'
 		}, {dialogueid: 'topology-discover-dialog'});
 		form.addEventListener('submit', event => event.preventDefault());
+	}
+
+	// The message of "Discover", with links to the rule and the action.
+	showDiscovered() {
+		const stored = sessionStorage.getItem('topology.discovered');
+		if (stored === null) {
+			return;
+		}
+		sessionStorage.removeItem('topology.discovered');
+		const [rule_url, action_url] = JSON.parse(stored);
+		this.showMessage('good', <?= json_encode(_('Network discovery is started.')) ?>);
+		const link = (label, href) => Object.assign(document.createElement('a'), {href, textContent: label});
+		this.message_box.find('span').first().append(' ', link(<?= json_encode(_('Rule')) ?>, rule_url), ' ', link(<?= json_encode(_('Action')) ?>, action_url));
 	}
 
 	// Bind a manual port to an interface of the host of its Device (§9.7, 2.91): the list of the interfaces with the name and the index; one that another Port has is shown with that Port and not selectable.

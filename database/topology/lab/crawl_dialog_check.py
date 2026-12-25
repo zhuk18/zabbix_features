@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """server/055 part 3 (UI spec 0.16 §12.12, FR-C O-19): the dialog "Discover network", through the controllers of the page with a session (`topology.crawl.options`, `topology.crawl.discover`).
 Checked: the options (groups, templates, the default "Topology by SNMP", the hosts that have it with their address and /24); "Discover" from a host makes the rule (topology mode, the allowed subnets,
-enabled, one SNMP check with the credentials of the host's interface) and its action (conditions this rule and status up; add host, add to the group, link the template, tag topology.crawl=<rule>), named
+enabled, two SNMP checks, sysName and sysDescr, with the credentials of the host's interface) and its action (conditions this rule and status up; add host, add to the group, link the template, tag topology.crawl=<rule>), named
 "Topology: discover <subnets>"; the same subnets again (in another order) update the same rule and action, nothing is duplicated; from a host with SNMP fields the rule takes them and the host keeps its own; from an address a new host is made (SNMP interface with the community,
-group, template); the undo: a new start host is deleted when the rule fails, a new rule is deleted when the action fails, the status of an old rule comes back when the action update fails; a User type gets nothing.
+group, template); what the user added to the rule and its action stays after the next "Discover"
+(D224); a rule that has one check gets the second; the answer has links to the rule and the action; the undo: a new start host is deleted when the rule fails, a new rule is deleted when the action fails, the status of an old rule comes back when the action update fails; a User type gets nothing.
 Needs ZBX_TOKEN (the Super admin of the lab), a web frontend at ZBX_URL. Makes a host group, users, hosts, rules and actions with the prefix lab055d and removes them in a `finally`.
 """
 import json, os, subprocess, sys
@@ -89,7 +90,12 @@ try:
     rl = rules('10.215.77.0/24,10.215.78.0/24')
     check(len(rl) == 1 and rl[0]['iprange'] == '10.215.77.0/24,10.215.78.0/24' and rl[0]['target_type'] == '1' and rl[0]['status'] == '0', 'the rule: topology mode, the subnets, enabled', rl)
     dchecks = rl[0]['dchecks'] if rl else []
-    check(len(dchecks) == 1 and dchecks[0]['type'] == '11' and dchecks[0]['snmp_community'] == 'commA' and dchecks[0]['key_'] == '1.3.6.1.2.1.1.5.0' and dchecks[0]['uniq'] == '1', 'the check: SNMPv2 sysName.0 with the community of the host, unique', dchecks)
+    by_key = {c['key_']: c for c in dchecks}
+    descr, sysname = by_key.get('1.3.6.1.2.1.1.1.0', {}), by_key.get('1.3.6.1.2.1.1.5.0', {})
+    check(len(dchecks) == 2 and all(c['type'] == '11' and c['snmp_community'] == 'commA' for c in dchecks), 'two checks, SNMPv2 with the community of the host', dchecks)
+    check((sysname.get('uniq'), sysname.get('host_source'), sysname.get('name_source')) == ('1', '3', '3'), 'sysName.0: unique, the name of the host', sysname)
+    check((descr.get('uniq'), descr.get('host_source'), descr.get('name_source')) == ('0', '1', '0'), 'sysDescr.0: not unique, no source of a name', descr)
+    check(res.get('rule_url', '').startswith('zabbix.php?action=discovery.list') and res.get('action_url', '').startswith('zabbix.php?action=action.list'), 'the answer has links to the rule and the action', res)
     ac = actions(name)
     check(len(ac) == 1 and ac[0]['status'] == '0', 'the action with the same name, enabled', ac)
     if ac and rl:
@@ -107,6 +113,40 @@ try:
     res = r.get('result', {})
     check(res and not res['rule_created'] and not res['action_created'] and res['druleid'] == druleid and res['actionid'] == actionid, 'the same rule and action are updated', r)
     check(len(rules()) == 1 and len(actions()) == 1, 'one rule and one action of this dialog', (rules(), actions()))
+
+    print('=== the next Discover keeps what the user added (D224) ===')
+    checks_before = {c['key_']: c['dcheckid'] for c in rules('10.215.77.0/24,10.215.78.0/24')[0]['dchecks']}
+    other_group = api.call('hostgroup.create', {'name': PREFIX + '-g2'})['groupids'][0]
+    stored = rules('10.215.77.0/24,10.215.78.0/24')[0]['dchecks']
+    api.call('drule.update', {'druleid': druleid, 'delay': '5m', 'status': 1, 'dchecks': [{k: v for k, v in c.items() if k != 'druleid'} for c in stored] + [{'type': '12'}]})
+    a = actions(name)[0]
+    ops = [{k: v for k, v in op.items() if k in ('operationtype', 'opgroup', 'optemplate', 'optag') and v} for op in a['operations']]
+    for op in ops:
+        for part in ('opgroup', 'optemplate', 'optag'):
+            if part in op:
+                op[part] = [{k: v for k, v in item.items() if k in ('groupid', 'templateid', 'tag', 'value')} for item in op[part]]
+    conditions = [{k: c[k] for k in ('conditiontype', 'operator', 'value')} for c in a['filter']['conditions']]
+    api.call('action.update', {'actionid': actionid, 'status': 1, 'filter': {'evaltype': a['filter']['evaltype'], 'conditions': conditions + [{'conditiontype': '12', 'operator': '2', 'value': 'Cisco'}]},
+                               'operations': ops + [{'operationtype': '8'}]})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'snmp_version': '2', 'snmp_community': 'commD', 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': other_group, 'templateid': template})
+    check('result' in r, 'Discover again', r)
+    rl = api.call('drule.get', {'output': ['delay', 'status'], 'selectDChecks': 'extend', 'druleids': [druleid]})[0]
+    ids = {c['key_']: c['dcheckid'] for c in rl['dchecks']}
+    check(len(rl['dchecks']) == 3 and rl['delay'] == '5m' and rl['status'] == '0' and any(c['type'] == '12' for c in rl['dchecks']), 'the check and the interval of the user stay, the rule is enabled', rl)
+    check(all(ids.get(k) == v for k, v in checks_before.items()) and all(c['snmp_community'] == 'commD' for c in rl['dchecks'] if c['type'] == '11'), 'the two checks are the same ones, with the new community', rl['dchecks'])
+    a = actions(name)[0]
+    types = sorted(op['operationtype'] for op in a['operations'])
+    groups = sorted(g['groupid'] for op in a['operations'] if op['operationtype'] == '4' for g in op['opgroup'])
+    check(a['status'] == '0' and len(a['filter']['conditions']) == 3 and types == ['13', '2', '4', '4', '6', '8'] and groups == sorted([group, other_group]),
+          'the condition and the operation of the user stay, the new group is added, the action is enabled', (a['filter']['conditions'], types, groups))
+
+    print('=== a rule made before the second check gets it ===')
+    keep = [{k: v for k, v in c.items() if k != 'druleid'} for c in rl['dchecks'] if c['key_'] == '1.3.6.1.2.1.1.5.0']
+    api.call('drule.update', {'druleid': druleid, 'dchecks': keep})
+    r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': group, 'templateid': template})
+    rl = api.call('drule.get', {'output': ['druleid'], 'selectDChecks': 'extend', 'druleids': [druleid]})[0]
+    ids = {c['key_']: c['dcheckid'] for c in rl['dchecks']}
+    check('result' in r and len(rl['dchecks']) == 2 and ids.get('1.3.6.1.2.1.1.5.0') == keep[0]['dcheckid'] and '1.3.6.1.2.1.1.1.0' in ids, 'sysDescr is added, sysName stays', (r, rl))
 
     print('=== Discover from a host with other SNMP credentials ===')
     r = S.post('topology.crawl.discover', {'start_hostid': start, 'snmp_version': '2', 'snmp_community': 'commC', 'subnets': '10.215.83.0/24', 'groupid': group, 'templateid': template})
@@ -138,9 +178,9 @@ try:
     r = S.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.77.0/24,10.215.78.0/24', 'groupid': group, 'templateid': '999999999'})
     check('error' in r, 'an update with a wrong template is refused', r)
     rl = rules('10.215.77.0/24,10.215.78.0/24')
-    check(len(rl) == 1 and rl[0]['status'] == '1' and len(rl[0]['dchecks']) == 1, 'the old rule has the status it had (disabled) and its check', rl)
+    check(len(rl) == 1 and rl[0]['status'] == '1' and sorted(c['dcheckid'] for c in rl[0]['dchecks']) == sorted(ids.values()), 'the old rule has the status it had (disabled) and its checks', rl)
     ac = actions(name)
-    check(len(ac) == 1 and len(ac[0]['operations']) == 4, 'the old action is as it was', ac)
+    check(len(ac) == 1 and sorted(op['operationtype'] for op in ac[0]['operations']) == types, 'the old action is as it was', ac)
     u = U.post('topology.crawl.discover', {'start_hostid': start, 'subnets': '10.215.82.0/24', 'groupid': group, 'templateid': template})
     check('result' not in u and not rules('10.215.82.0/24'), 'a User type makes nothing', u)
 finally:

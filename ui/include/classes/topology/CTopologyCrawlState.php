@@ -79,9 +79,8 @@ class CTopologyCrawlState {
 			$objects[] = [
 				'druleid' => $id, 'name' => $rule['name'], 'iprange' => $rule['iprange'], 'state' => $state, 'delay' => $rule['delay'], 'last_cycle' => $last[$id] ?? 0, 'hosts' => (int) $hosts,
 				'reasons' => $reasons, 'actionid' => isset($actions[$id]) ? (string) $actions[$id]['actionid'] : null,
-				'rule_url' => (new CUrl('zabbix.php'))->setArgument('action', 'discovery.list')->setArgument('filter_name', $rule['name'])->setArgument('filter_set', '1')->getUrl(),
-				'action_url' => isset($actions[$id]) ? (new CUrl('zabbix.php'))->setArgument('action', 'action.list')->setArgument('eventsource', EVENT_SOURCE_DISCOVERY)
-					->setArgument('filter_name', $actions[$id]['name'])->setArgument('filter_set', '1')->getUrl() : null,
+				'rule_url' => self::ruleUrl($rule['name']),
+				'action_url' => isset($actions[$id]) ? self::actionUrl($actions[$id]['name']) : null,
 				'hosts_url' => (new CUrl('zabbix.php'))->setArgument('action', 'host.list')->setArgument('filter_tags', [['tag' => CTopologyCrawlSetup::TAG, 'operator' => (string) TAG_OPERATOR_EQUAL,
 					'value' => $id]])->setArgument('filter_set', '1')->getUrl()
 			];
@@ -89,4 +88,16 @@ class CTopologyCrawlState {
 
 		return $objects;
 	}
+
+	/** The list of discovery rules, filtered to the rule. */
+	public static function ruleUrl(string $name): string {
+		return (new CUrl('zabbix.php'))->setArgument('action', 'discovery.list')->setArgument('filter_name', $name)->setArgument('filter_set', '1')->getUrl();
+	}
+
+	/** The list of discovery actions, filtered to the action. */
+	public static function actionUrl(string $name): string {
+		return (new CUrl('zabbix.php'))->setArgument('action', 'action.list')->setArgument('eventsource', EVENT_SOURCE_DISCOVERY)->setArgument('filter_name', $name)
+			->setArgument('filter_set', '1')->getUrl();
+	}
+
 }

@@ -16,9 +16,13 @@
 
 
 /**
- * "Discover network" (UI spec 0.16 §12.12, FR-C O-19, D150, task 055): the dialog saves the objects of the crawl in one step through the API: the start host when it is new (`host.create`), the
+ * "Discover network" (UI spec §12.12, FR-C O-19, D150, D224): the dialog saves the objects of the crawl in one step through the API: the start host when it is new (`host.create`), the
  * discovery rule in topology mode (`drule.create`, or `drule.update` of the rule that this dialog made before for the same allowed subnets), its action (`action.create` or `.update`) and the start
  * of the rule. An error of any call undoes the calls before it: nothing half-made stays.
+ *
+ * The rule has two SNMP checks: sysName (unique, the name of a new host) and sysDescr, which the base action does not use: the user adds discovery actions with the condition "Received value
+ * contains ..." to link templates by vendor. A second "Discover" changes only the credentials of these two checks (and adds one that is missing), enables the rule and the action, and adds the
+ * host group, the template and the tag to the action when they are not there. It removes and replaces nothing of the user.
  *
  * The names are "Topology: discover <subnets>" (rule and action). The rule is found by that name and by the same set of subnets, so a second "Discover" updates and does not duplicate.
  * The start of the rule: a new rule is due when it is made; an old one that is disabled is enabled (the configuration cache queues it at once); an old one that runs is left to its delay and to the
@@ -30,6 +34,7 @@ class CTopologyCrawlSetup {
 	public const TEMPLATE_NAME = 'Topology by SNMP';
 	public const TAG = 'topology.crawl';
 	public const SNMP_KEY = '1.3.6.1.2.1.1.5.0';
+	public const SNMP_DESCR_KEY = '1.3.6.1.2.1.1.1.0';
 
 	/** The calls that undo what was done, last first */
 	private array $undo = [];
@@ -110,26 +115,116 @@ class CTopologyCrawlSetup {
 		return $snmp;
 	}
 
-	/** The check of the rule: SNMP sysName.0, unique by that value (as the rule of server/026), with the credentials of the details of an interface (host.create takes the same array) */
-	private static function dcheck(array $details): array {
+	/**
+	 * The SNMP credentials of a check, from the details of an interface (host.create takes the same array). Every field is given, so a change of the version leaves nothing of the old one.
+	 */
+	private static function credentials(array $details): array {
 		$version = (int) $details['version'];
-		$check = ['type' => $version == SNMP_V1 ? SVC_SNMPv1 : ($version == SNMP_V3 ? SVC_SNMPv3 : SVC_SNMPv2c), 'key_' => self::SNMP_KEY, 'ports' => '161', 'uniq' => '1',
-			'host_source' => (string) ZBX_DISCOVERY_VALUE, 'name_source' => (string) ZBX_DISCOVERY_VALUE
-		];
+		$v3 = $version == SNMP_V3;
 
-		if ($version == SNMP_V3) {
-			foreach (['securityname' => 'snmpv3_securityname', 'securitylevel' => 'snmpv3_securitylevel', 'authprotocol' => 'snmpv3_authprotocol', 'authpassphrase' => 'snmpv3_authpassphrase',
-					'privprotocol' => 'snmpv3_privprotocol', 'privpassphrase' => 'snmpv3_privpassphrase', 'contextname' => 'snmpv3_contextname'] as $from => $to) {
-				if (array_key_exists($from, $details)) {
-					$check[$to] = (string) $details[$from];
+		return [
+			'type' => (string) ($version == SNMP_V1 ? SVC_SNMPv1 : ($v3 ? SVC_SNMPv3 : SVC_SNMPv2c)),
+			'snmp_community' => $v3 ? '' : (string) ($details['community'] ?? 'public'),
+			'snmpv3_securityname' => $v3 ? (string) ($details['securityname'] ?? '') : '',
+			'snmpv3_securitylevel' => (string) ($v3 ? ($details['securitylevel'] ?? ITEM_SNMPV3_SECURITYLEVEL_NOAUTHNOPRIV) : ITEM_SNMPV3_SECURITYLEVEL_NOAUTHNOPRIV),
+			'snmpv3_authprotocol' => (string) ($v3 ? ($details['authprotocol'] ?? ITEM_SNMPV3_AUTHPROTOCOL_MD5) : ITEM_SNMPV3_AUTHPROTOCOL_MD5),
+			'snmpv3_authpassphrase' => $v3 ? (string) ($details['authpassphrase'] ?? '') : '',
+			'snmpv3_privprotocol' => (string) ($v3 ? ($details['privprotocol'] ?? ITEM_SNMPV3_PRIVPROTOCOL_DES) : ITEM_SNMPV3_PRIVPROTOCOL_DES),
+			'snmpv3_privpassphrase' => $v3 ? (string) ($details['privpassphrase'] ?? '') : '',
+			'snmpv3_contextname' => $v3 ? (string) ($details['contextname'] ?? '') : ''
+		];
+	}
+
+	/**
+	 * The checks of the rule with the credentials of the details of an interface: the checks that are there stay (with their dcheckid, so their discovered services stay), the two of this dialog get
+	 * the credentials, and one of them that is missing is added. A rule has one unique check and one check that names the host: sysName takes these roles when no check of the user has them.
+	 *
+	 * @param array $dchecks  the checks of the existing rule, [] for a new one
+	 */
+	private static function dchecks(array $details, array $dchecks): array {
+		$credentials = self::credentials($details);
+		$found = [];
+
+		foreach ($dchecks as &$check) {
+			unset($check['druleid']);
+
+			if (in_array($check['type'], [SVC_SNMPv1, SVC_SNMPv2c, SVC_SNMPv3])
+					&& in_array($check['key_'], [self::SNMP_KEY, self::SNMP_DESCR_KEY]) && !array_key_exists($check['key_'], $found)) {
+				$check = $credentials + $check;
+				$found[$check['key_']] = true;
+			}
+		}
+		unset($check);
+
+		if (!array_key_exists(self::SNMP_KEY, $found)) {
+			$check = $credentials + ['key_' => self::SNMP_KEY, 'ports' => '161'];
+
+			if (!in_array('1', array_column($dchecks, 'uniq'))) {
+				$check['uniq'] = '1';
+			}
+
+			foreach (['host_source', 'name_source'] as $source) {
+				if (!in_array((string) ZBX_DISCOVERY_VALUE, array_column($dchecks, $source))) {
+					$check[$source] = (string) ZBX_DISCOVERY_VALUE;
+				}
+			}
+
+			$dchecks[] = $check;
+		}
+
+		if (!array_key_exists(self::SNMP_DESCR_KEY, $found)) {
+			$dchecks[] = $credentials + ['key_' => self::SNMP_DESCR_KEY, 'ports' => '161'];
+		}
+
+		return $dchecks;
+	}
+
+	/** The operations of an action as `action.get` gives them, in the form that `action.update` takes. */
+	private static function operationsForUpdate(array $operations): array {
+		$parts = ['opmessage', 'opmessage_grp', 'opmessage_usr', 'opcommand', 'opcommand_grp', 'opcommand_hst', 'opgroup', 'optemplate', 'optag', 'opinventory'];
+		$ids = array_flip(['operationid', 'actionid', 'opmessage_grpid', 'opmessage_usrid', 'opcommand_grpid', 'opcommand_hstid', 'opgroupid', 'optemplateid', 'optagid']);
+		$result = [];
+
+		foreach ($operations as $operation) {
+			$out = ['operationtype' => $operation['operationtype']];
+
+			foreach ($parts as $part) {
+				if (empty($operation[$part])) {
+					continue;
+				}
+
+				$value = array_key_exists(0, $operation[$part])
+					? array_map(static fn (array $item): array => array_diff_key($item, $ids), $operation[$part])
+					: array_diff_key($operation[$part], $ids);
+
+				if ($part === 'opmessage' && ($value['default_msg'] ?? 0) == 1) {
+					unset($value['subject'], $value['message']);
+				}
+
+				$out[$part] = $value;
+			}
+
+			$result[] = $out;
+		}
+
+		return $result;
+	}
+
+	/** True when an operation of the list has the item with these values in its part. */
+	private static function hasOperation(array $operations, int $operationtype, string $part, array $values): bool {
+		foreach ($operations as $operation) {
+			if ($operation['operationtype'] != $operationtype) {
+				continue;
+			}
+
+			foreach ($operation[$part] ?? [] as $item) {
+				if (array_intersect_key($item, $values) == $values) {
+					return true;
 				}
 			}
 		}
-		else {
-			$check['snmp_community'] = (string) ($details['community'] ?? 'public');
-		}
 
-		return $check;
+		return false;
 	}
 
 	private function undoAll(): void {
@@ -231,8 +326,8 @@ class CTopologyCrawlSetup {
 			$result['hostid'] = $hostid;
 
 			// 2. the rule
-			$dchecks = [self::dcheck($snmp)];
 			$rule = self::findRule($subnets);
+			$dchecks = self::dchecks($snmp, $rule['dchecks'] ?? []);
 
 			if ($rule === null) {
 				$created = self::api(API::DRule()->create([['name' => $name, 'iprange' => implode(',', $subnets), 'delay' => '1m', 'status' => DRULE_STATUS_ACTIVE, 'target_type' => ZBX_DRULE_TARGET_TOPOLOGY,
@@ -246,10 +341,10 @@ class CTopologyCrawlSetup {
 				$druleid = (string) $rule['druleid'];
 				$name = $result['name'] = (string) $rule['name'];      // the name that the dialog gave it the first time: the action is found by it
 				$before = ['druleid' => $druleid, 'status' => (string) $rule['status'], 'dchecks' => array_map(static function (array $check): array {
-					unset($check['dcheckid'], $check['druleid']);
+					unset($check['druleid']);
 
 					return $check;
-				}, $rule['dchecks'] ?? [])];
+				}, $rule['dchecks'])];
 				self::api(API::DRule()->update([['druleid' => $druleid, 'status' => DRULE_STATUS_ACTIVE, 'dchecks' => $dchecks]]));
 				$this->undo[] = static fn () => API::DRule()->update([$before]);
 			}
@@ -257,25 +352,26 @@ class CTopologyCrawlSetup {
 			$result['druleid'] = $druleid;
 
 			// 3. the action: this rule and status up; add the host, add it to the group, link the template, tag topology.crawl
-			$operations = [
-				['operationtype' => OPERATION_TYPE_HOST_ADD],
-				['operationtype' => OPERATION_TYPE_GROUP_ADD, 'opgroup' => [['groupid' => $groupid]]]
-			];
-
-			if ($templateid !== '') {
-				$operations[] = ['operationtype' => OPERATION_TYPE_TEMPLATE_ADD, 'optemplate' => [['templateid' => $templateid]]];
-			}
-
-			$operations[] = ['operationtype' => OPERATION_TYPE_HOST_TAGS_ADD, 'optag' => [['tag' => self::TAG, 'value' => $druleid]]];
-			$filter = ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => [
-				['conditiontype' => ZBX_CONDITION_TYPE_DRULE, 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => $druleid],
-				['conditiontype' => ZBX_CONDITION_TYPE_DSTATUS, 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => (string) DOBJECT_STATUS_UP]
-			]];
+			$rule_condition = ['conditiontype' => ZBX_CONDITION_TYPE_DRULE, 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => $druleid];
+			$group_operation = ['operationtype' => OPERATION_TYPE_GROUP_ADD, 'opgroup' => [['groupid' => $groupid]]];
+			$template_operation = ['operationtype' => OPERATION_TYPE_TEMPLATE_ADD, 'optemplate' => [['templateid' => $templateid]]];
+			$tag_operation = ['operationtype' => OPERATION_TYPE_HOST_TAGS_ADD, 'optag' => [['tag' => self::TAG, 'value' => $druleid]]];
 			$actions = self::api(API::Action()->get(['output' => ['actionid', 'status'], 'filter' => ['name' => $name, 'eventsource' => EVENT_SOURCE_DISCOVERY], 'selectOperations' => 'extend',
 				'selectFilter' => 'extend'
 			]));
 
 			if (!$actions) {
+				$operations = [['operationtype' => OPERATION_TYPE_HOST_ADD], $group_operation];
+
+				if ($templateid !== '') {
+					$operations[] = $template_operation;
+				}
+
+				$operations[] = $tag_operation;
+				$filter = ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => [
+					$rule_condition,
+					['conditiontype' => ZBX_CONDITION_TYPE_DSTATUS, 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => (string) DOBJECT_STATUS_UP]
+				]];
 				$created = self::api(API::Action()->create([['name' => $name, 'eventsource' => EVENT_SOURCE_DISCOVERY, 'status' => ACTION_STATUS_ENABLED, 'filter' => $filter, 'operations' => $operations]]));
 				$actionid = (string) $created['actionids'][0];
 				$result['action_created'] = true;
@@ -283,28 +379,38 @@ class CTopologyCrawlSetup {
 			}
 			else {
 				$actionid = (string) $actions[0]['actionid'];
-				$before = self::api(API::Action()->get(['output' => ['actionid', 'status'], 'actionids' => [$actionid], 'selectOperations' => 'extend', 'selectFilter' => 'extend']))[0];
-				self::api(API::Action()->update([['actionid' => $actionid, 'status' => ACTION_STATUS_ENABLED, 'filter' => $filter, 'operations' => $operations]]));
-				$this->undo[] = static function () use ($before) {
-					foreach ($before['operations'] as &$operation) {
-						unset($operation['operationid'], $operation['actionid']);
+				$operations = self::operationsForUpdate($actions[0]['operations']);
+				$before = ['actionid' => $actionid, 'status' => $actions[0]['status'], 'operations' => $operations];
 
-						foreach (['opgroup', 'optemplate', 'optag'] as $part) {
-							foreach ($operation[$part] ?? [] as &$item) {
-								unset($item['operationid'], $item['optagid'], $item['opgroupid'], $item['optemplateid']);
-							}
-							unset($item);
-						}
+				if (!self::hasOperation($operations, OPERATION_TYPE_GROUP_ADD, 'opgroup', ['groupid' => $groupid])) {
+					$operations[] = $group_operation;
+				}
+
+				if ($templateid !== '' && !self::hasOperation($operations, OPERATION_TYPE_TEMPLATE_ADD, 'optemplate', ['templateid' => $templateid])) {
+					$operations[] = $template_operation;
+				}
+
+				if (!self::hasOperation($operations, OPERATION_TYPE_HOST_TAGS_ADD, 'optag', ['tag' => self::TAG, 'value' => $druleid])) {
+					$operations[] = $tag_operation;
+				}
+
+				$update = ['actionid' => $actionid, 'status' => ACTION_STATUS_ENABLED, 'operations' => $operations];
+
+				// An action that is left from a deleted rule has lost its condition of the rule: enabled as it is, it would act for every rule.
+				if ($result['rule_created']) {
+					$filter = $actions[0]['filter'];
+
+					if ($filter['evaltype'] == CONDITION_EVAL_TYPE_EXPRESSION || $filter['evaltype'] == CONDITION_EVAL_TYPE_OR) {
+						throw new Exception(_s('Action "%1$s" exists and does not limit itself to the new discovery rule. Rename or delete it.', $name));
 					}
-					unset($operation);
 
-					foreach ($before['filter']['conditions'] ?? [] as &$condition) {
-						unset($condition['conditionid'], $condition['actionid']);
-					}
-					unset($condition);
+					$conditions = array_map(static fn (array $condition): array => array_intersect_key($condition,
+						array_flip(['conditiontype', 'operator', 'value', 'value2'])), $filter['conditions']);
+					$update['filter'] = ['evaltype' => $filter['evaltype'], 'conditions' => array_merge($conditions, [$rule_condition])];
+				}
 
-					return API::Action()->update([['actionid' => $before['actionid'], 'status' => $before['status'], 'filter' => $before['filter'], 'operations' => $before['operations']]]);
-				};
+				self::api(API::Action()->update([$update]));
+				$this->undo[] = static fn () => API::Action()->update([$before]);
 			}
 
 			$result['actionid'] = $actionid;
