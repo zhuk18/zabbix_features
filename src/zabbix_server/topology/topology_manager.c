@@ -1385,8 +1385,21 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		if (0 != run.phase_2_failed)
 			zbx_strlcpy(error, "The links and observations of this run could not be stored.", sizeof(error));
 		else if (0 == run.close_ok)
-			zbx_snprintf(error, sizeof(error), "%d reporter(s) failed and none succeeded \xe2\x80\x94 see stderr/run log"
-					" for details.", run.close_skipped);
+		{
+			/* a reporter whose step failed is in the log already; these have no identity to work with */
+			const zbx_jv_t	*skipped = zbx_jv_get(run.summary, "reporters_skipped_list");
+
+			for (int i = 0; i < zbx_jv_len(skipped); i++)
+			{
+				const zbx_jv_t	*reporter = zbx_jv_val_at(skipped, i);
+
+				zabbix_log(LOG_LEVEL_WARNING, "topology manager cannot process reporter \"%s\": %s",
+						zbx_jv_get_str(reporter, "host", ""), zbx_jv_get_str(reporter, "reason", ""));
+			}
+
+			zbx_snprintf(error, sizeof(error), "No reporter could be processed (%d failed). See the log of"
+					" Zabbix server.", run.close_skipped);
+		}
 		status = topology_manager_finish(coord_db, owner, reason, 0 != run_ok ? "done" : "error", error,
 				run.summary);
 

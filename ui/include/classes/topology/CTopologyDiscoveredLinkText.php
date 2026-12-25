@@ -171,7 +171,7 @@ final class CTopologyDiscoveredLinkText {
 
 		switch ($observation['outcome']) {
 			case 'old_snapshot':
-				return _('The data is older than the freshness threshold: the row is used for no link and no Device');
+				return self::oldData((int) ($observation['itemid'] ?? 0));
 
 			case 'local_port_unresolved':
 				$reasons = ['name_on_several_ports' => _('The name of the local port is on several ports of the reporter'),
@@ -192,5 +192,21 @@ final class CTopologyDiscoveredLinkText {
 		}
 
 		return $observation['outcome'] === 'device_only' ? _('No far port in the claim: no link') : '';
+	}
+
+	/**
+	 * Why old data is not used (D222). The age that a rule allows is three of its update intervals (CTopologyFreshness::allowedAge), and the freshness threshold when the rule has no interval
+	 * or three of them are longer than it.
+	 */
+	private static function oldData(int $itemid): string {
+		static $ages = [];
+
+		$ages[$itemid] ??= CTopologyFreshness::allowedAge(CTopologyFreshness::ruleBase(
+			static fn (string $sql): array => DBfetchArray(DBselect($sql)), $itemid
+		), CTopologyFreshness::FRESH_DEFAULT);
+
+		return $ages[$itemid] < CTopologyFreshness::FRESH_DEFAULT
+			? _('The data is older than 3 update intervals of the rule: it is used for no link and no Device')
+			: _('The data is older than 7 days: it is used for no link and no Device');
 	}
 }

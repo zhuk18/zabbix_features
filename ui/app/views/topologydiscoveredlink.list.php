@@ -127,7 +127,7 @@ foreach ($data['rows'] as $row) {
 	elseif (!empty($row['result'])) {
 		$outcome = $row['result']['outcome'];
 		// the reason is what restrict() left of it: what the user may not see is not in the hint
-		$reason = $observation !== null ? CTopologyDiscoveredLinkText::reason($observation, $neighbor_name) : '';
+		$reason = $observation !== null ? CTopologyDiscoveredLinkText::reason($observation + ['itemid' => $row['itemid']], $neighbor_name) : '';
 
 		if ($outcome === 'applied') {
 			if ($reason !== '') {

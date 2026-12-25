@@ -500,7 +500,7 @@ const view = new class {
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices whose Neighbors rules found no MIB in the walk (2.167)
 			no_mib: [<?= json_encode(_s('%1$s devices give no LLDP or CDP MIB over SNMP.', '{count}')) ?>, <?= json_encode(_('Discovery rules')) ?>],
 			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Discovery rules')) ?>],
-			never_ran: [<?= json_encode(_('The reconciliation has never run. Check the process that executes the runs, or click Run reconciliation.')) ?>, null],
+			never_ran: [<?= json_encode(_('The reconciliation has never run. Check that StartTopologyManagers=1 is set in the configuration file of Zabbix server, or click Run reconciliation.')) ?>, null],
 			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]
 		};
 		// one component for every state of the empty graph area (§12.10 item 3, s1-01): the filter icon, a line (a title and a text for the empty start), a link where the state has one;
