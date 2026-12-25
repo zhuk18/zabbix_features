@@ -1818,7 +1818,7 @@ const view = new class {
 				[line('#64748b', 2, '5 3'), <?= json_encode(_('Dashed: manual')) ?>],
 				[line('#e97659', 4, '0'), <?= json_encode(_('Colour: the severity of the problems on the port items')) ?>],
 				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale')) ?>],
-				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3;stroke-dasharray:1 4"/><circle cx="35" cy="13" r="7" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
+				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3"/><circle cx="35" cy="13" r="7" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
 					<?= json_encode(_('Device-level link: ends at the node border')) ?>],
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)"><path d="M0,-8 L8,7 L-8,7 Z" style="fill:#374151;stroke:#f9fafb;stroke-width:1.4;stroke-linejoin:round"/><path d="M0,-2.5 V1.5 M0,3.8 V3.9" style="fill:none;stroke:#ffffff;stroke-width:1.6;stroke-linecap:round"/></g></svg>`,
@@ -4453,15 +4453,12 @@ const view = new class {
 				if (link.type === 'monitored_by') {
 					return '2 2';
 				}
-				// A device-level link (far port unknown) is dotted: distinct from dashed manual, faded stale and the orange dotted ghost line.
-				if (link.type === 'device_link') {
-					return '1 4';
-				}
 				// 2.145 (D42): an accepted manual link ("Replaced at the next run") is dashed finer than a manual link
 				if (link.accepted_at !== null && link.accepted_at !== undefined) {
 					return '2 2';
 				}
-				return (['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
+				// the dash says only who made the link (§12.3, D222): a device-level link (far port unknown) is known by its end at the border of the node
+				return (['physical_link', 'lag_bundle', 'device_link', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
 			})
 			// staleness (§12.3): a third independent channel; never collapse it into the dash pattern or the colour
 			.style('opacity', link => (['physical_link', 'lag_bundle', 'device_link', 'junction_member', 'junction_link'].includes(link.type) && (link.stale || link.superseded_at)) ? 0.45 : 1);
