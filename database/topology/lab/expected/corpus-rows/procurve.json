@@ -1,16 +1,16 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "27", "{#LOC_PORT_NUM}": "27", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b8:a4:4f:b9:3d:1a", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0 lldp:1.4.10.1.1.1", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "b8:a4:4f:b9:3d:1a", "{#REM_SYSNAME}": "axis", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "AXIS", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "31", "{#LOC_PORT_NUM}": "31", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:ec:ef:76:4c:88", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "3c:ec:ef:76:4c:88", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "31", "{#LOC_PORT_NUM}": "31", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:ec:ef:76:4c:88", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "3c:ec:ef:76:4c:88", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "41", "{#LOC_PORT_NUM}": "41", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b8:a4:4f:1b:e2:1d", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0 lldp:1.4.10.1.1.1", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "b8:a4:4f:1b:e2:1d", "{#REM_SYSNAME}": "axis", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "AXIS", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "42", "{#LOC_PORT_NUM}": "42", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b8:a4:4f:2b:bb:10", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0 lldp:1.4.10.1.1.1", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "b8:a4:4f:2b:bb:10", "{#REM_SYSNAME}": "axis", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "AXIS", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "44", "{#LOC_PORT_NUM}": "44", "{#REM_CHASSIS_TYPE}": "networkAddress", "{#REM_CHASSIS}": "01:0a:38:20:71", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0 lldp:1.4.10.1.1.1", "{#REM_PORT_DESC}": "1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:04:f2:c6:70:78", "{#REM_SYSNAME}": "Polycom SoundPoint IP 335", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Polycom;SoundPointIP", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "55", "{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ec:02:73:96:21:00", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0 lldp:1.4.10.1.1.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/7/18", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Aruba", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "56", "{#LOC_PORT_NUM}": "56", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "ec:02:73:96:81:00", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0 lldp:1.4.10.1.1.1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/7/18", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Aruba", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "1234", "{#IFDESCR}": "34", "{#IFINDEX}": "34", "{#IFMAC}": "70:10:6f:8f:78:5e", "{#IFNAME}": "34", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "1234", "{#IFDESCR}": "35", "{#IFINDEX}": "35", "{#IFMAC}": "70:10:6f:8f:78:5d", "{#IFNAME}": "35", "{#IFTYPE}": "6"},

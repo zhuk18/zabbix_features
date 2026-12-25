@@ -2,9 +2,9 @@
 "cdp": {"rows": [
 {"{#IFINDEX}": "1", "{#IFNAME}": "Gi0/0", "{#REM_MAN_ADDRS}": "cdp:1:0a:1f:79:c6", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet1/0/47", "{#REM_SYSNAME}": "MX066-K-09-SW.cisco.com", "{#REM_SYS_CAP}": "switch igmp", "{#REM_SYS_DESC}": "cisco WS-C2960X-48TS-L, \"Cisco IOS Software, C2960X Software (C2960X-UNIVERSALK9-M), Version 15.2(2)E7, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2017 by Cisco Systems, Inc. Compiled Wed 12-Jul-17 13:06 by prod_rel_team\"", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "FiftyGigE1/1/0/1", "{#IFINDEX}": "5", "{#IFMAC}": "6c:29:d2:a4:c8:85", "{#IFNAME}": "Fif1/1/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "FiftyGigE1/1/0/10", "{#IFINDEX}": "14", "{#IFMAC}": "6c:29:d2:a4:c8:85", "{#IFNAME}": "Fif1/1/0/10", "{#IFTYPE}": "6"},

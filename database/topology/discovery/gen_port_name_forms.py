@@ -2,7 +2,7 @@
 """Writes generated code copies of the normalization TSV files into the C implementation between marker pairs.
 
 The C copies live in src/zabbix_server/topology/topology_normalize_tables.h.
-The table is sorted longest long form first (the first match wins). The native step and push.py do not use it (handoff 025: the step extracts, ingest decides).
+The table is sorted longest long form first (the first match wins). The preprocessing of the template and push.py do not use it (handoff 025: the step extracts, ingest decides).
 
   gen_port_name_forms.py [--spec PATH] [--check]
 

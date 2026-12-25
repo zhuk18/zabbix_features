@@ -2,12 +2,12 @@
 """
 push.py — topology discovery "push" component (topology-3-push-delivery.md, Trapper delivery mechanism).
 
-Runs near a reporter/segment: walks a device with net-snmp's snmpbulkwalk, decodes the walk the way the native step "SNMP walk to topology rows"
-does (extract and decode only, LLD spec §4), and sends the contract rows per rule (ports, LLDP) to Zabbix trapper DISCOVERY rules with a
+Runs near a reporter/segment: walks a device with net-snmp's snmpbulkwalk, decodes the walk the way the two preprocessing steps of "Topology by SNMP"
+do ("SNMP walk to JSON" and topology_rows.js; extract and decode only, LLD spec §4), and sends the contract rows per rule (ports, LLDP) to Zabbix trapper DISCOVERY rules with a
 topology_type (template "Topology by push": topology.push.ports, topology.push.lldp), each with the time the walk finished (zabbix_sender -T),
 plus the heartbeat (topology.push.heartbeat). The server stores them as topo_lld_snapshot rows, the same table the SNMP-walk LLD template fills,
 so the run reconciles both transports on one path. A rule whose collection failed is left out of the call (failed != empty, FR 5.d): the last
-snapshot then stays. The rows are the output of the native step (src/libs/zbxpreproc/preproc_topology.c) for the same walk; step_golden/ is the
+snapshot then stays. This file is the second implementation of those steps: it gives the same rows for the same walk; step_golden/ is the
 test (test_push.py).
 
 No access to topo_nodes/topo_edges or DB here — only SNMP reach to the segment and network reach to zabbix_sender's trapper port. This component
@@ -127,9 +127,9 @@ def load_reporters(config_path: str) -> list[ReporterConfig]:
 
 # ---- contract rows (topology-3-push-delivery.md "`push.py`") ----
 #
-# A port of the JavaScript that the native step was made from (at the tag topology_prototypes_final). It works on the same
+# A second implementation of topology_rows.js, for the sources ports and lldp. It works on the same
 # text the walk[] item returns, one variable per line: ".1.3.6... = TYPE: value". Identity strings (chassis ids, MACs,
-# management IPs) must come out byte for byte as the step emits them; step_golden/expected/ is the test.
+# management IPs) must come out byte for byte as the script emits them; step_golden/expected/ is the test.
 
 RULE_PORTS_KEY = "topology.push.ports"
 RULE_LLDP_KEY = "topology.push.lldp"
@@ -160,8 +160,8 @@ def _walk_error(message: str) -> WalkUnusable:
 
 
 def _trim_walk(text: str) -> str:
-    """The native step's edges (`topo_walk_trim`): leading blank lines and lines that start with '#' are comments (the template's bridge master item stores
-    "# device has no bridge tables"); trailing white space is dropped. Only the edges are touched."""
+    """Leading blank lines and lines that start with '#' are comments (the synthetic fixtures begin with one; no walk of a device does); trailing white
+    space is dropped. Only the edges are touched."""
     pos = 0
     while True:
         end = pos
@@ -185,15 +185,15 @@ def _is_upper(ch: str) -> bool:
 
 
 def parse_walk(text: str) -> dict[str, tuple[str, str]]:
-    """{oid (no leading dot): (type, raw)} of the `walk[]` text (topology-2-lld-delivery.md §4.1): a port of the parser of the native step (`topo_walk_trim` and
-    `preproc_snmp_walk_to_pairs` of src/libs/zbxpreproc), so that push.py accepts exactly what the native step accepts and fails on the rest (LLD spec 2.12
-    §6.2: garbage text is an error, never a dropped line): WalkUnusable "cannot parse the SNMP walk: <the native message>". A line is
+    """{oid (no leading dot): (type, raw)} of the `walk[]` text (topology-2-lld-delivery.md §4.1): a port of Zabbix's walk parser
+    (`preproc_snmp_walk_to_pairs` of src/libs/zbxpreproc, the one "SNMP walk to JSON" uses), so that push.py accepts exactly what that step accepts and fails on the rest (LLD spec 2.12
+    §6.2: garbage text is an error, never a dropped line): WalkUnusable "cannot parse the SNMP walk: <the message of the parser>". A line is
     `<OID> = [<TYPE>: ]<value>`; a quoted value may hold raw line feeds; a Hex-STRING or BITS value goes on in the lines that do not start with '.'; a line
-    `No more variables left in this MIB View` or `NULL` is accepted and has no value (not stored). The first value of an OID wins, as in the native step."""
+    `No more variables left in this MIB View` or `NULL` is accepted and has no value (not stored). The first value of an OID wins, as in the step."""
     text = _trim_walk(str(text))
     rows: dict[str, tuple[str, str]] = {}
     pos, n = 0, len(text)
-    type_buf = ""                       # the native parser keeps the type of the previous line for a line that has none
+    type_buf = ""                       # Zabbix's parser keeps the type of the previous line for a line that has none
     while pos < n:
         m = _OID_CHARS.match(text, pos)
         if m.end() == pos:
@@ -245,7 +245,7 @@ def parse_walk(text: str) -> dict[str, tuple[str, str]]:
                     escape = (not escape) and text[q] == "\\"
                     q += 1
                 if q >= n:
-                    raise _walk_error("invalid text following value")        # an unterminated quote: the native parser stops at the quote
+                    raise _walk_error("invalid text following value")        # an unterminated quote: Zabbix's parser stops at the quote
                 q += 1
             else:
                 nl = text.find("\n", p)
@@ -270,7 +270,7 @@ def parse_walk(text: str) -> dict[str, tuple[str, str]]:
     return rows
 
 
-# --- decoding (topology-6-normalization.md §3): the only thing the step and push.py do to a value; the same rules as preproc_topology.c ---
+# --- decoding (topology-6-normalization.md §3): the only thing the script and push.py do to a value; the same rules as topology_rows.js ---
 def _hex_bytes(raw: str) -> bytes:
     return bytes(int(o, 16) for o in re.split(r"[\s:]+", raw.strip()) if o)
 
@@ -394,22 +394,23 @@ def _with_chassis(row: dict, chassis: tuple[str, str]) -> dict:
 
 
 def rows_ports(rows: dict) -> list[dict]:
-    """PORTS: one row per interface. Fails (WalkUnusable) when there is no ifType, like the step's `error` anchor. The names are the walk's (ifName and
+    """PORTS: one row per interface. Fails (WalkUnusable) when there is no ifType, like the script. The names are the walk's (ifName and
     ifDescr apart; ingest chooses)."""
     if not _table(rows, IF_TYPE_BASE):
         raise WalkUnusable("the walk holds no ifType (no IF-MIB)")
     base = "1.3.6.1.2.1.2.2.1"
-    indexes, descr, phys = _table(rows, base + ".1"), _table(rows, base + ".2"), _table(rows, base + ".6")
-    names = _table(rows, "1.3.6.1.2.1.31.1.1.1.1")
+    descr, phys = _table(rows, base + ".2"), _table(rows, base + ".6")
+    names, aliases = _table(rows, "1.3.6.1.2.1.31.1.1.1.1"), _table(rows, "1.3.6.1.2.1.31.1.1.1.18")
     types, admin, oper = _table(rows, IF_TYPE_BASE), _table(rows, "1.3.6.1.2.1.2.2.1.7"), _table(rows, "1.3.6.1.2.1.2.2.1.8")
     speeds = _table(rows, "1.3.6.1.2.1.31.1.1.1.15")
     chassis = _local_chassis(rows)
     out = []
-    for key in _numeric_keys(indexes):
+    for key in _numeric_keys(types):          # the ports are taken by ifType, the anchor (the column ifIndex is not read)
         k = str(key)
         row = {"{#IFINDEX}": k}
         _put(row, "{#IFNAME}", _text(names[k]) if k in names else "")
         _put(row, "{#IFDESCR}", _text(descr[k]) if k in descr else "")
+        _put(row, "{#IFALIAS}", _text(aliases[k]) if k in aliases else "")
         if k in types:
             _put(row, "{#IFTYPE}", _decode(types[k]))
         if k in phys:
@@ -435,7 +436,7 @@ LLDP_SYSTEM_CAPABILITIES = ("other", "repeater", "bridge", "wlanAccessPoint", "r
 
 def _octets(row: tuple[str, str]) -> bytes | None:
     """The octets of an OCTET STRING cell: a Hex-STRING or BITS (the octets in hex, then the names of the bits), or a STRING (printable bytes); None for another type
-    (an INTEGER is not a bit string). The same as the native step (topo_pair_octets)."""
+    (an INTEGER is not a bit string). The same as bytes() of topology_rows.js."""
     if row[0] in ("Hex-STRING", "BITS"):
         out = bytearray()
         for token in re.split(r"[ \t\r\n:]+", row[1].strip()):
@@ -537,13 +538,12 @@ RULE_OIDS = {
 
 
 def _has_table(rows: dict, base: str) -> bool:
-    """The walk holds a variable under `base` (the anchor test of the native step, topo_walk_has)."""
+    """The walk holds a variable under `base` (the anchor test of the script)."""
     return any(oid == base or oid.startswith(base + ".") for oid in rows)
 
 
 def rule_value(data: list[dict], mib: str, dropped: int) -> str:
-    """The LLD object of the native step (LLD spec 2.27 §4.3, D56, D81): the rows in `data`, the result of the collection in `topology` (`mib`: found or not_found); byte for byte the
-    form of preproc_topology.c."""
+    """The LLD object of a trapper rule (LLD spec §4.3, D56, D81): the rows in `data`, the result of the collection in `topology` (`mib`: found or not_found)."""
     return json.dumps({"data": data, "topology": {"mib": mib, "dropped": dropped}}, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -641,7 +641,7 @@ def collect_walk(target: str, port: int, community: str, version: str) -> tuple[
             continue
         # what the net-snmp tool prints and `walk[]` text does not have (LLD spec §4.1): a record without a value of a missing subtree ("No Such Instance|Object"),
         # and the endOfMibView records ("No more variables left in this MIB View", once per requested variable of a bulk walk). They were used above to find a walk
-        # that ended early; they are not part of the text (the parser of this file accepts what the native parser accepts, and no more)
+        # that ended early; they are not part of the text (the parser of this file accepts what Zabbix's parser accepts, and no more)
         lines += [l for l in walked if not _NO_VALUE_RECORD.match(l)]
     return "\n".join(lines), failed
 

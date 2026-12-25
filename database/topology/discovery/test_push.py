@@ -5,7 +5,7 @@ test_push.py — tests of push.py's contract rows (topology-3-push-delivery.md "
   python3 test_push.py
 
 * Equivalence: for every walk of step_golden/fixtures, the ports and LLDP rows push.py builds
-  equal step_golden/expected/*.json (the output of the reference JavaScript and of the native step), as sets. This
+  equal step_golden/expected/*.json (the output of the reference JavaScript and of the preprocessing of the template), as sets. This
   covers "identity bytes": every {#LOC_CHASSIS}, {#REM_CHASSIS}, {#IFMAC} and {#REM_MGMT_IP} is the step's.
 * Failed != empty (FR 5.d): an unusable walk, or a walk without IF-MIB, sends nothing for the rule; an LLDP table
   without rows is "[]".
@@ -42,7 +42,7 @@ def canonical(rows):
     return sorted(json.dumps(r, sort_keys=True, ensure_ascii=False, separators=(",", ":")) for r in rows)
 
 
-print("\n=== equivalence with the native step / reference JavaScript (step_golden/expected) ===")
+print("\n=== equivalence with the preprocessing of the template / reference JavaScript (step_golden/expected) ===")
 walks = sorted(glob.glob(os.path.join(HERE, "step_golden", "fixtures", "*.walk")))
 compared = 0
 for path in walks:
@@ -51,7 +51,7 @@ for path in walks:
     error_files = glob.glob(os.path.join(HERE, "step_golden", "expected", f"{name}.*.error")) + \
         glob.glob(os.path.join(HERE, "step_golden", "expected", f"{name}.error"))
     if error_files:
-        # garbage text (LLD spec 2.12 §6.2): the native step fails the whole walk; push.py fails the same way (WalkUnusable, nothing sent for any rule). Compared: both fail,
+        # garbage text (LLD spec 2.12 §6.2): the preprocessing of the template fails the whole walk; push.py fails the same way (WalkUnusable, nothing sent for any rule). Compared: both fail,
         # and the message of push.py starts with the text of the .error file (the native message has its own tail: "invalid value separator following OID")
         want = open(error_files[0], encoding="utf-8").read().strip()
         try:
@@ -99,7 +99,7 @@ for what, extra in [("a record `No more variables left in this MIB View`", ".1.3
     except push.WalkUnusable as exc:
         check(False, f"accepted: {what}", str(exc))
 check(push.parse_walk("# device has no bridge tables\n\n" + IFT + "\n\n  \n").keys() == {"1.3.6.1.2.1.2.2.1.3.1"}, "accepted: leading comment and blank lines, trailing white space (the edges only)")
-check(push.parse_walk(IFT + "\n.1.3.6.1.2.1.2.2.1.3.1 = INTEGER: 9\n")["1.3.6.1.2.1.2.2.1.3.1"][1] == "ethernetCsmacd(6)", "the first value of an OID wins, as in the native step")
+check(push.parse_walk(IFT + "\n.1.3.6.1.2.1.2.2.1.3.1 = INTEGER: 9\n")["1.3.6.1.2.1.2.2.1.3.1"][1] == "ethernetCsmacd(6)", "the first value of an OID wins, as in the preprocessing of the template")
 two = push.parse_walk(".1.0.8802.1.1.2.1.3.2.0 = Hex-STRING: 00 11 22 \n33 44 55 \n.1.3.6.1.2.1.2.2.1.3.1 = INTEGER: 6\n")
 check(len(two) == 2 and push._hex_bytes(two["1.0.8802.1.1.2.1.3.2.0"][1]) == bytes.fromhex("001122334455"), "a Hex-STRING goes on in the lines that do not start with '.' (net-snmp wraps long values)")
 
@@ -289,7 +289,7 @@ finally:
 check(ok is False and list(sent.get("values", {})) == [push.RULE_PORTS_KEY],
       "the run sends the ports rule (and the heartbeat), not the LLDP rule")
 
-# Decoding cases shared with the native step (step_golden/decoding_cases.json; push.py has no CDP)
+# Decoding cases shared with the preprocessing of the template (step_golden/decoding_cases.json; push.py has no CDP)
 print("\n=== decoding (decoding_cases.json) ===")
 for case in json.load(open(os.path.join(HERE, "step_golden", "decoding_cases.json"), encoding="utf-8")):
     if case["source"] == "cdp":

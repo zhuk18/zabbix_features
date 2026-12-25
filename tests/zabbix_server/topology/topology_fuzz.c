@@ -37,7 +37,6 @@
 #include "topology_normalize.h"
 #include "topology_jv.h"
 #include "topology_run.h"
-#include "zbxpreproc/preproc_topology.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -262,9 +261,6 @@ static void	norm_once(const char *text, size_t len)
 	check_text("problem", problem);
 	zbx_free(r);
 	zbx_free(problem);
-	r = item_preproc_topology_text_or_hex((const unsigned char *)text, len);
-	check_text("r", r);
-	zbx_free(r);
 	(void)zbx_topology_normalize_port_mac(text, port_macs, 3, &port_index);
 }
 

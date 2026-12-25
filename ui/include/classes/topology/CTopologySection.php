@@ -130,14 +130,6 @@ class CTopologySection {
 	}
 
 	/**
-	 * The sources of the preprocessing step "SNMP walk to topology" in release 1 (LLD spec 2.22 §4.2): the sources `fdb` and `lag` are release 3. The MAC limit (third parameter) belongs to `fdb`:
-	 * the form does not offer it and only its default is accepted.
-	 */
-	public static function getStepSources(): array {
-		return ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1;
-	}
-
-	/**
 	 * Contract of a topology type, or null for NONE and unknown topology types.
 	 *
 	 * @return array|null  ['required' => [], 'one_of' => [[]], 'optional' => [], 'numeric' => [], 'snmpindex_fallback' => bool]

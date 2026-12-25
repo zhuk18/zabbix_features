@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds the standalone driver (driver.c) of the topology preprocessing step against the built tree.
-# Usage: build.sh [output]   (default: ./topo_step). Run "make" in src/libs/zbxpreproc and src/zabbix_server first.
+# Builds the standalone driver (driver.c) of the two preprocessing steps of "Topology by SNMP" against the built tree.
+# Usage: build.sh [output]   (default: ./topo_rows). Run "make" in src/libs/zbxpreproc and src/zabbix_server first.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(cd "$HERE/../../../.." && pwd)
-OUT=${1:-$HERE/topo_step}
+OUT=${1:-$HERE/topo_rows}
 SERVER=$TOP/src/zabbix_server
 
 # The link line of zabbix_server: every static library it uses, plus the system libraries.

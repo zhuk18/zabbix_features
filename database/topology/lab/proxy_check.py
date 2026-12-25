@@ -4,7 +4,7 @@
 Needs the R1 stand up (labsim ... run R1 --reset; up R1), ZBX_TOKEN (API) and the lab proxy (setup/lab-proxy.sh create; the check starts and stops it).
 Three reporters of R1 (SW13: no CDP; SW17 and SW21: LLDP and CDP) are moved from direct monitoring to the proxy `lab-proxy` through the API (host.update monitored_by = proxy), as an operator would. Part 3:
   - the Topology by SNMP template works through the proxy with no proxy-side configuration: the proxy has only its own configuration file (Server, Hostname, the database); the rules of the three hosts stay supported and
-    their snapshots get a newer clock (the native step ran on the proxy: nothing else reads the devices of these hosts; the control is part 4: with the proxy stopped, the clock stops);
+    their snapshots get a newer clock (the preprocessing ran on the proxy: nothing else reads the devices of these hosts; the control is part 4: with the proxy stopped, the clock stops);
   - the snapshots equal those of direct monitoring: for each rule the same rows_hash, rows_total and rows_valid as before the move (the clock is the only change);
   - the Devices are in the segment of the proxy (§6.7.0): after a run of ingest the identity keys of the CDP-only neighbors of the moved reporters are `cdp:proxy:<id>:...` and the result of the run otherwise is the one of
     direct monitoring (the links between the Devices that have a MAC chassis are the same).

@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "70:72:cf:66:bf:11", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "70:72:cf:8a:c5:13", "{#REM_MAN_ADDRS}": "lldp:1.5.172.16.251.3.0", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "70:72:cf:8a:c5:2c", "{#REM_SYSNAME}": "cementnikiv12-1-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "ECS3510-28T", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "70:72:cf:66:bf:12", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "70:72:cf:b8:e4:a0", "{#REM_MAN_ADDRS}": "lldp:1.5.172.16.251.28.0", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "70:72:cf:b8:e4:b9", "{#REM_SYSNAME}": "zavodska1-2-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "ECS3510-28T", "{#SOURCE}": "lldp"},
@@ -24,7 +24,7 @@
 {"{#LOC_PORT_ID}": "70:72:cf:66:bf:25", "{#LOC_PORT_NUM}": "21", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "70:72:cf:15:a2:b7", "{#REM_MAN_ADDRS}": "lldp:1.5.172.16.251.44.0", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "70:72:cf:15:a2:d0", "{#REM_SYSNAME}": "kotlarevskogo2-4-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Edge-Core FE L2 Switch ES3528M", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "70:72:cf:66:bf:28", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "cc:37:ab:f6:d1:0e", "{#REM_MAN_ADDRS}": "lldp:6.7.204.55.171.246.209.14.0", "{#REM_PORT_DESC}": "Ethernet Port on unit 1, port 3", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "cc:37:ab:f6:d1:11", "{#REM_SYSNAME}": "core2.kv-molodigna-44-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "ECS4120-28F", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "cementnikiv12-1-1", "{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "70:72:cf:66:bf:11", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "cementnikiv12-3-1", "{#IFDESCR}": "Ethernet Port on unit 1, port 18", "{#IFINDEX}": "18", "{#IFMAC}": "70:72:cf:66:bf:22", "{#IFNAME}": "Port18", "{#IFTYPE}": "6"},

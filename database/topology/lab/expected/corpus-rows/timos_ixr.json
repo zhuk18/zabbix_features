@@ -1,8 +1,8 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "10-Gig/25-Gig Ethernet", "{#IFDESCR}": "1/1/27, 10-Gig/25-Gig Ethernet", "{#IFINDEX}": "1610891480", "{#IFMAC}": "58:30:6e:bc:a5:a2", "{#IFNAME}": "1/1/27", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "10-Gig/25-Gig Ethernet", "{#IFDESCR}": "1/1/28, 10-Gig/25-Gig Ethernet", "{#IFINDEX}": "1610891488", "{#IFMAC}": "58:30:6e:bc:a5:a3", "{#IFNAME}": "1/1/28", "{#IFTYPE}": "6"},

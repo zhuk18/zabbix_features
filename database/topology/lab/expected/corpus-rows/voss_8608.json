@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "1/1", "{#LOC_PORT_NUM}": "192", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "64:6a:52:dd:34:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8404C Module 8418XSQ - 40GbCR4 Port 2/18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "2/18", "{#REM_SYSNAME}": "cdc.d1.8k", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-8404C (7.1.0.0)", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/2", "{#LOC_PORT_NUM}": "196", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "64:6a:52:dd:18:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8404C Module 8418XSQ - 40GbLR4 Port 1/18", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/18", "{#REM_SYSNAME}": "ppark.d2.8k", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-8404C (7.1.0.0)", "{#SOURCE}": "lldp"},
@@ -17,7 +17,7 @@
 {"{#LOC_PORT_ID}": "6/1", "{#LOC_PORT_NUM}": "512", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:2d:56:96:f0:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8608 Module 8606CQ - 100GbLR4 Port 6/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "6/1", "{#REM_SYSNAME}": "ppark.c2.8k", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-8608 (6.2.0.2)", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "6/2", "{#LOC_PORT_NUM}": "516", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:2d:56:95:f0:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8608 Module 8606CQ - 100GbSR4 Port 2/2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "2/2", "{#REM_SYSNAME}": "cdc.s2.8k", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-8608 (6.2.0.2)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "aura.podfx.uplinks", "{#IFDESCR}": "Extreme Networks Virtual Services Platform 8608 Module 8624XS - 10GbSR Port 3/1", "{#IFINDEX}": "320", "{#IFMAC}": "b4:2d:56:95:70:c0", "{#IFNAME}": "3/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "aura.podfx.uplinks", "{#IFDESCR}": "Extreme Networks Virtual Services Platform 8608 Module 8624XS - 10GbSR Port 4/1", "{#IFINDEX}": "384", "{#IFMAC}": "b4:2d:56:95:71:20", "{#IFNAME}": "4/1", "{#IFTYPE}": "6"},

@@ -1,12 +1,12 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "90:a4:de:ac:de:a1", "{#REM_MAN_ADDRS}": "lldp:1.4.10.0.0.12 lldp:1.4.192.168.0.30 lldp:1.4.192.168.1.5 lldp:1.4.192.168.2.2 lldp:1.4.192.168.10.10 lldp:1.4.192.168.20.2 lldp:1.4.192.168.56.25 lldp:1.4.192.168.88.22 lldp:1.4.192.168.88.100 lldp:1.4.192.168.100.10 lldp:1.4.192.168.169.1 lldp:2.16.42.7.9.192.103.1.3.0.146.164.222.255.254.172.222.161 lldp:2.16.254.128.0.0.0.0.0.0.146.164.222.255.254.172.222.161", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "bridge1-LANklub", "{#REM_SYSNAME}": "Klubovna-d", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "MikroTik RouterOS 6.42.5 (stable) RB433GL", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:de:80:b3:13:68", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:de:80:b3:13:68", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d5:5e:22:94:36", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "e0:d5:5e:22:94:36", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:de:80:b3:13:68", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:de:80:b3:13:68", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "3c:2c:99:7a:5d:88", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d5:5e:22:94:36", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "e0:d5:5e:22:94:36", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Console port", "{#IFINDEX}": "41", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Console41", "{#IFTYPE}": "33"},
 {"{#IFDESCR}": "Ethernet Port on unit 1, port 1", "{#IFINDEX}": "1", "{#IFMAC}": "3c:2c:99:7a:5d:81", "{#IFNAME}": "Port1", "{#IFTYPE}": "6"},

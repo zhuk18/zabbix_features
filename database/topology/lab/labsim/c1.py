@@ -1,4 +1,4 @@
-"""C1, corpus replay (topology-4-lab-simulator.md §9 C1; task 127): every walk of the vendor corpus alone through the real path (snmpsim -> Zabbix with the native step -> snapshot -> run). One walk is
+"""C1, corpus replay (topology-4-lab-simulator.md §9 C1; task 127): every walk of the vendor corpus alone through the real path (snmpsim -> Zabbix with the preprocessing of the template -> snapshot -> run). One walk is
 one replay device on a lab address, provisioned alone with the templates of the lab, polled once, run once, read, and its host (tag lab.stand=corpus) removed. The results are read from the API (the
 state and the rows of every rule) and the run summary; the identity keys of the reporter's Device are read from the tables (the API does not give them). Nothing of the corpus is copied here.
 

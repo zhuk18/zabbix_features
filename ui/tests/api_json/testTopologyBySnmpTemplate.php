@@ -38,7 +38,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 	}
 
 	private const RULES = [
-		'topology.discovery' => ['topology.walk.core', "device,ports,lldp,cdp,mndp\n20"]
+		'topology.discovery' => 'topology.walk.core'
 	];      // LLD spec 2.31 §5: no Learned MACs and no LAG rule in release 1, and no table of theirs in the walk
 
 	public static function prepareTestData(): void {
@@ -145,17 +145,33 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		])['result'], 'links', 'itemid');
 
 		foreach ($rules as $rule) {
-			[$master, $params] = self::RULES[$rule['key_']];
+			$master = self::RULES[$rule['key_']];
 
 			$this->assertEquals(ITEM_TYPE_DEPENDENT, $rule['type'], $rule['key_']);
 			$this->assertEquals(1, $prototypes[$rule['itemid']] ?? null, $rule['key_'].' has a topology prototype with links');
 			$this->assertSame($master, $masters[$rule['master_itemid']], $rule['key_'].' master');
 
-			// exactly one step: the native one, with no custom on-fail, no JS and no LLD macro paths
-			$this->assertCount(1, $rule['preprocessing'], $rule['key_']);
-			$this->assertEquals(ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY, $rule['preprocessing'][0]['type']);
-			$this->assertSame($params, $rule['preprocessing'][0]['params'], $rule['key_'].' parameters');
-			$this->assertEquals(ZBX_PREPROC_FAIL_DEFAULT, $rule['preprocessing'][0]['error_handler']);
+			// two steps of Zabbix (LLD spec §4, D221): the columns of the walk, then the script; no custom on-fail and no LLD macro paths
+			$this->assertEquals([ZBX_PREPROC_SNMP_WALK_TO_JSON, ZBX_PREPROC_SCRIPT],
+				array_column($rule['preprocessing'], 'type'), $rule['key_']);
+			$this->assertEquals([ZBX_PREPROC_FAIL_DEFAULT, ZBX_PREPROC_FAIL_DEFAULT],
+				array_column($rule['preprocessing'], 'error_handler'), $rule['key_']);
+
+			// each column: a macro of a column (never of the topology contract), an OID under the walk, the value unchanged
+			$columns = array_chunk(explode("\n", $rule['preprocessing'][0]['params']), 3);
+			$walk = explode(',', substr($this->call('item.get', [
+				'output' => ['snmp_oid'],
+				'itemids' => $rule['master_itemid']
+			])['result'][0]['snmp_oid'], 5, -1));
+
+			foreach ($columns as [$macro, $oid, $format]) {
+				$this->assertRegExp('/^\{#(IF|LOC|LP|REM|CDP|MNDP)\.[A-Z]+\}$|^\{#MA\}$/', $macro);
+				$this->assertSame('0', $format, $macro);
+				$this->assertNotEmpty(array_filter($walk, static fn (string $root): bool => str_starts_with($oid.'.', $root.'.')),
+					$macro.' is not in the walk');
+			}
+
+			$this->assertStringContainsString('{#TOPOLOGY.TYPE}', $rule['preprocessing'][1]['params']);
 			$this->assertSame([], $rule['lld_macro_paths'], $rule['key_'].' has LLD macro paths');
 
 			$this->assertEquals(ZBX_LLD_DELETE_AFTER, $rule['lifetime_type']);

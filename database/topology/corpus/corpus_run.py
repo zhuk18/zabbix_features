@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""corpus_run.py — the native step and push.py on every file of the vendor corpus (handoff 020 section 1).
+"""corpus_run.py — the preprocessing of the template and push.py on every file of the vendor corpus (handoff 020 section 1).
 
-For each snmprec file and each source (ports, lldp, cdp, fdb, lag): the walk text (corpus_walk.py), the native C step (step_golden/topo_step) and
+For each snmprec file and each source (ports, lldp, cdp, fdb, lag): the walk text (corpus_walk.py), the preprocessing steps of the template (step_golden/topo_source) and
 push.py (build_rule_values: ports and lldp; it has no CDP). Records rows out, rows dropped by the server contract of lld_topology.c, errors, and
 every difference between the two. The PHP ingest normalization that this tool also applied is gone with the PHP run (D109; task 241).
 Output goes to out/ (git ignores it): results.json. Nothing of the corpus is committed.
@@ -122,7 +122,7 @@ def diff_rows(a, b):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", default=corpus_walk.CORPUS)
-    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_step"))
+    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_source"))
     ap.add_argument("--with-ifindex", action="store_true", help="add the ifIndex column the corpus does not keep (a measurement variant)")
     ap.add_argument("only", nargs="*")
     args = ap.parse_args()

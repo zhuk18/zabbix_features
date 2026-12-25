@@ -1,0 +1,44 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The rows of one source of "Topology by SNMP" on a walk file, for the corpus tools of the lab:
+ *
+ *     topo_source <walk-file> <source>
+ *
+ * Runs the two preprocessing steps of the template (template_steps.inc.php, the driver topo_rows) and prints the rows of the
+ * source with its result, {"data":[…],"topology":{"sources":[…]}}. Exit code 1 and "ERROR: <message>" when a step fails or
+ * the walk has no MIB of the source.
+ */
+
+require_once __DIR__.'/template_steps.inc.php';
+
+if ($argc < 3 || !is_readable($argv[1])) {
+	fwrite(STDERR, "usage: {$argv[0]} <walk-file> <source>\n");
+	exit(2);
+}
+
+[, $walk_file, $source] = $argv;
+[$code, $out] = run_template_steps(__DIR__.'/topo_rows', $walk_file);
+$object = json_decode($out, true);
+
+if ($code !== 0 || !is_array($object)) {
+	echo $out, "\n";
+	exit($code === 0 ? 2 : $code);
+}
+
+$results = array_column($object['topology']['sources'], null, 'source');
+
+if (!array_key_exists($source, $results) || $results[$source]['mib'] !== 'found') {
+	echo "ERROR: the SNMP walk holds no MIB of the source {$source}\n";
+	exit(1);
+}
+
+$type = ['device' => 'device', 'ports' => 'port'][$source] ?? 'neighbor';
+$rows = array_values(array_filter($object['data'], static fn (array $row): bool =>
+	$row['{#TOPOLOGY.TYPE}'] === $type && ($type !== 'neighbor' || $row['{#SOURCE}'] === $source)));
+
+echo json_encode(['data' => $rows, 'topology' => ['sources' => [$results[$source]]]],
+	JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";

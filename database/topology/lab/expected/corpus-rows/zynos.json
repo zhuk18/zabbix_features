@@ -1,12 +1,12 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "28", "{#LOC_PORT_NUM}": "128", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "0", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0", "{#REM_PORT_DESC}": "Distribution", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1/28", "{#REM_SYSNAME}": "helpdesk", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "V4.60(ABBI.0)_20190328 | 03/28/2019", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "29", "{#LOC_PORT_NUM}": "129", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "0", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0", "{#REM_PORT_DESC}": "Uplink", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "1/0/26", "{#REM_SYSNAME}": "office", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "M5300-28GF3", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "30", "{#LOC_PORT_NUM}": "130", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "0", "{#REM_MAN_ADDRS}": "lldp:1.4.0.0.0.0", "{#REM_PORT_DESC}": "Custome", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "619", "{#REM_SYSNAME}": "qfx", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Custome", "{#IFDESCR}": "swp28", "{#IFINDEX}": "129", "{#IFMAC}": "bc:99:11:a7:36:f2", "{#IFNAME}": "swp28", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Custome", "{#IFDESCR}": "swp29", "{#IFINDEX}": "130", "{#IFMAC}": "bc:99:11:a7:36:f2", "{#IFNAME}": "swp29", "{#IFTYPE}": "6"},

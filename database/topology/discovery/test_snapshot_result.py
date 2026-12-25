@@ -6,7 +6,7 @@ Needs a running zabbix_server built from this tree, ZBX_TOKEN in the environment
 `topo_lld_snapshot`, the run request from `topo_run`). Makes a host SNAPRESULT-CHECK-<pid> with one Zabbix trapper discovery rule of the topology type Ports and an LLD filter
 ({#IFNAME} matches ^keep) and removes it in a `finally`; the run request (`topo_run.requested_*`) is put back as it was.
 
-  a bare array (a rule without the native step): mib_state 0, rows_dropped 0; rows_received the rows before the LLD filter, rows_total after it
+  a bare array (a rule without the preprocessing of the template): mib_state 0, rows_dropped 0; rows_received the rows before the LLD filter, rows_total after it
   the same rows as the object of the step, found with 2 dropped rows: the same rows_hash (rule 5), the result is written, no run is requested
   an object without `topology`: 0 and 0; with the old key `source` or a value that is not found or not_found: 0 and 0
   C-300: [] with the MIB, then as not_found, then found again: one rows_hash, the clock and the result change each time, no run is requested by the result alone
@@ -122,7 +122,7 @@ saved_request = run_request()
 try:
     t = int(time.time()) - 1000
 
-    print('=== a bare array: a rule without the native step (LLD spec 2.25 §3.3) ===')
+    print('=== a bare array: a rule without the preprocessing of the template (LLD spec 2.25 §3.3) ===')
     check(send([(t, json.dumps(ROWS))], lambda s: s['clock'] == t), 'the first value makes the snapshot')
     first = snapshot()
     check((first['mib_state'], first['rows_dropped']) == (0, 0), 'mib_state 0 (not checked) and rows_dropped 0', first)

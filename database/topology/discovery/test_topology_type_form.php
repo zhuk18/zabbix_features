@@ -4,9 +4,8 @@
 declare(strict_types=1);
 
 /**
- * test_topology_type_form.php — release 1 has three row types and five step sources (model 2.105 §5.1, 2.121; LLD spec 2.22 §2.6, §4.2; task 138), checked in PHP, not in a browser:
- *   - CTopologySection still names the reserved types 3 and 4 for display and keeps their contract (the server and the contract table);
- *   - the step form (the partial of the preprocessing tab and its script) offers the sources ports, LLDP, CDP and Device, and has no MAC limit field.
+ * test_topology_type_form.php — release 1 has three row types (model 2.105 §5.1, 2.121; LLD spec 2.22 §2.6; task 138), checked in PHP:
+ * CTopologySection still names the reserved types 3 and 4 for display and keeps their contract (the server and the contract table).
  * No database.
  *
  * Usage: test_topology_type_form.php
@@ -41,17 +40,7 @@ $loader->register();
 echo "=== CTopologySection ===\n";
 check(CTopologySection::getLabel(ZBX_TOPOLOGY_SECTION_LEARNED_MACS) === 'Learned MACs' && CTopologySection::getLabel(ZBX_TOPOLOGY_SECTION_LAG) === 'LAG membership', 'a rule that still has a reserved type (data of an earlier build) is named in the list');
 check(CTopologySection::getContract(ZBX_TOPOLOGY_SECTION_LEARNED_MACS) !== null && CTopologySection::getContract(ZBX_TOPOLOGY_SECTION_LAG) !== null, 'the contract of the reserved types stays (the server table is compared with it)');
-check(CTopologySection::getStepSources() === ['ports', 'lldp', 'cdp', 'mndp', 'device'], 'the step sources of release 1 (mndp: D137)', CTopologySection::getStepSources());
-check(ZBX_TOPOLOGY_SECTION_LEARNED_MACS === 3 && ZBX_TOPOLOGY_SECTION_LAG === 4 && ZBX_PREPROC_TOPOLOGY_SOURCE_FDB === 'fdb' && ZBX_PREPROC_TOPOLOGY_SOURCE_LAG === 'lag', 'the constants stay: the numbers do not move later');
 
 // task 214: the rule form has no Topology type any more (the kind of a rule is its topology prototype), the checks of its select and hint are gone with it
-
-echo "=== the step form ===\n";
-$partial = (string) file_get_contents($ui.'/app/partials/item.edit.preprocessing.tab.php');
-$script = (string) file_get_contents($ui.'/app/partials/js/item.edit.preprocessing.tab.js.php');
-check(str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1') && str_contains($partial, 'preprocessing[#{rowNum}][params_0]'), 'the form has the list of sources (LLD spec 2.34), with those of release 1 in its hint');
-check(!str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_FDB') && !str_contains($partial, 'ZBX_PREPROC_TOPOLOGY_SOURCE_LAG') && !str_contains($partial, 'Learned MACs') && !str_contains($partial, 'LAG members'), 'the form does not offer fdb and lag');
-check(!str_contains($partial, 'MAC limit') && !str_contains($partial, 'topology-mac-limit') && !str_contains($script, 'topology-mac-limit') && !str_contains($script, 'TOPOLOGY_SOURCE_FDB'), 'the form has no MAC limit field and the script does not handle it');
-check(ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1 === ['ports', 'lldp', 'cdp', 'mndp', 'device'], 'the validators of the step (API and form) use the list of release 1');
 
 echo "\nAll topology type form checks passed ({$checks}).\n";

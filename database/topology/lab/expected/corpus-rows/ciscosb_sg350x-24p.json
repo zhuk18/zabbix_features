@@ -4,7 +4,7 @@
 {"{#IFINDEX}": "49", "{#IFNAME}": "te1/0/1", "{#REM_MAN_ADDRS}": "cdp:1:c0:a8:b1:0e", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYSNAME}": "a0f849f0eb08", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "Cisco SG550XG-8F8T (PID:SG550XG-8F8T-K9)-VSD, 2.5.9.13", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "50", "{#IFNAME}": "te1/0/2", "{#REM_MAN_ADDRS}": "cdp:1:c0:a8:b1:15", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/2", "{#REM_SYSNAME}": "40a6e8ea0a5b", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "Cisco SG350X-24P (PID:SG350X-24P-K9)-VSD, 2.5.9.13", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "c4:c6:03:88:38:60", "{#LOC_PORT_NUM}": "17", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:92:bf:a6:3f:95", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.177.194 lldp:2.16.254.128.0.0.0.0.0.0.246.146.191.255.254.166.63.149", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f4:92:bf:a6:3f:95", "{#REM_SYSNAME}": "InforaumPC", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "USW-Flex, 6.2.14.13855", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "gi1/0/14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "20:4c:9e:6e:08:fe", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi10", "{#REM_SYSNAME}": "Biologie", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
@@ -12,7 +12,7 @@
 {"{#LOC_PORT_ID}": "te1/0/1", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:f8:49:f0:eb:08", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.177.14 lldp:2.16.254.128.0.0.0.0.0.0.162.248.73.255.254.240.235.8", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/3", "{#REM_SYSNAME}": "CoreSwitch", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te1/0/2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:a6:e8:ea:0a:5b", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.177.21 lldp:2.16.254.128.0.0.0.0.0.0.66.166.232.255.254.234.10.91", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "te1/0/2", "{#REM_SYSNAME}": "BIB", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "c4:c6:03:88:38:4f", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
 {"{#IFDESCR}": "10", "{#IFINDEX}": "100009", "{#IFMAC}": "c4:c6:03:88:38:4f", "{#IFNAME}": "10", "{#IFTYPE}": "53"},

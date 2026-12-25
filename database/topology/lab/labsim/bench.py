@@ -66,7 +66,7 @@ def mac(prefix, n):
 
 
 def generate(cfg):
-    """The network and the rows of every rule at the steps 0, 1 and 2. The same seed gives the same rows. Rows are as the native step gives them (macros, raw values), before normalization."""
+    """The network and the rows of every rule at the steps 0, 1 and 2. The same seed gives the same rows. Rows are as the preprocessing of the template gives them (macros, raw values), before normalization."""
     rng = random.Random(cfg['seed'])
     n, ports = int(cfg['reporters']), int(cfg['ports_per_reporter'])
     core = min(int(cfg['core']), n)

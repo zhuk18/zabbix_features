@@ -24,9 +24,9 @@
 {"{#IFINDEX}": "74", "{#IFNAME}": "Fo1/2/0/23", "{#REM_MAN_ADDRS}": "cdp:1:0a:58:92:4d", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "FortyGigabitEthernet2/2/0/23", "{#REM_SYSNAME}": "Cat9600_SVL", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9606R, \"Cisco IOS Software [Dublin], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.12.4, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Tue 23-Jul-24 09:40 by mcpre\"", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "75", "{#IFNAME}": "Fo1/2/0/24", "{#REM_MAN_ADDRS}": "cdp:1:0a:58:92:4d", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "FortyGigabitEthernet2/2/0/24", "{#REM_SYSNAME}": "Cat9600_SVL", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9606R, \"Cisco IOS Software [Dublin], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.12.4, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Tue 23-Jul-24 09:40 by mcpre\"", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "FortyGigabitEthernet1/2/0/1", "{#IFINDEX}": "52", "{#IFMAC}": "b8:a3:77:cb:1f:02", "{#IFNAME}": "Fo1/2/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "FortyGigabitEthernet1/2/0/10", "{#IFINDEX}": "61", "{#IFMAC}": "b8:a3:77:cb:1f:02", "{#IFNAME}": "Fo1/2/0/10", "{#IFTYPE}": "6"},

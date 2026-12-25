@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """corpus_evidence.py — evidence for finding F6 of corpus/vendor-quirks.md on the walks with ifIndex added (handoff 023 section 2), plus the
-rows dropped by reason. (F1 moved to corpus_f1.py in 024.) Reads out/walks-ifindex/*.walk (made by `corpus_run.py --with-ifindex`) and the native step; writes out/evidence.json and prints a summary.
+rows dropped by reason. (F1 moved to corpus_f1.py in 024.) Reads out/walks-ifindex/*.walk (made by `corpus_run.py --with-ifindex`) and the preprocessing of the template; writes out/evidence.json and prints a summary.
 Nothing is changed in any implementation; nothing of the corpus is committed (out/ is ignored).
 
   corpus_evidence.py [--topo-step PATH] [file-name-fragment ...]
 
 F1: for every LLDP row whose lldpLocPortNum is not the ifIndex of the port its lldpLocPortId / lldpLocPortDesc names (an exact match against ifName,
-then ifDescr, of the same walk): the file, the row (LocalPortNum, remote chassis and port), the port the native step gave it, the port it should get,
+then ifDescr, of the same walk): the file, the row (LocalPortNum, remote chassis and port), the port the preprocessing of the template gave it, the port it should get,
 and the verdict: wrong port, dropped (no {#IFINDEX}), or correct (the step used the right port although the number differs).
 F6: the number of lldpRemManAddr rows in the walk and the number of native rows with {#REM_MGMT_IP}.
 """
@@ -84,7 +84,7 @@ def analyse(name, walk, topo_step):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_step"))
+    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_source"))
     ap.add_argument("only", nargs="*")
     a = ap.parse_args()
     result = {}

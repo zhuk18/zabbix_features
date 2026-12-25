@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Task 216 part 2: the rows of the vendor corpus, checked offline (no Zabbix, no SNMP).
 
-For every walk of corpus/librenms/ the walk text is made as C1 makes it (`corpus_walk.convert_file` with ifIndex.N = N added) and the native step (`discovery/step_golden/topo_step`, the C function that the
-server runs) turns it into the rows of each source of the template "Topology by SNMP" (device, ports, lldp, cdp), with the step parameters of that template. The rows, or the message of a rejected source, are
+For every walk of corpus/librenms/ the walk text is made as C1 makes it (`corpus_walk.convert_file` with ifIndex.N = N added) and the two preprocessing steps of the template "Topology by SNMP", run by the
+C function and the script engine of the server (`discovery/step_golden/topo_source`), turn it into the rows of its sources device, ports, lldp and cdp. The rows, or the message of a rejected source, are
 compared with `expected/corpus-rows/<walk>.json`.
 
     corpus_rows_check.py [--files a,b]            check; exit 0 equal, 1 differences (printed by walk, source and row), 2 usage or setup error
     corpus_rows_check.py [--files a,b] --write    write the expected files (a change of an expected file is a commit of its own, naming the task and the reason)
 
-The corpus is $TOPOLOGY_CORPUS or $TOPOLOGY_SPECS/corpus, as for the other corpus tools. topo_step is built with `discovery/step_golden/build.sh` when it is not there (after `make`); after a change of
-the step build it again.
+The corpus is $TOPOLOGY_CORPUS or $TOPOLOGY_SPECS/corpus, as for the other corpus tools. The driver (`topo_rows`) is built with `discovery/step_golden/build.sh` when it is not there (after `make`); after a change of
+"SNMP walk to JSON" or the script engine build it again.
 """
 import json
 import os
@@ -26,24 +26,12 @@ sys.path.insert(0, HERE)
 from labsim import gen
 
 STEP_DIR = os.path.join(HERE, '..', 'discovery', 'step_golden')
-STEP = os.path.join(STEP_DIR, 'topo_step')
+STEP = os.path.join(STEP_DIR, 'topo_source')
 TEMPLATE = os.path.join(HERE, '..', '..', '..', 'templates', 'net', 'topology_snmp', 'template_net_topology_snmp.yaml')
 EXPECTED = os.path.join(HERE, 'expected', 'corpus-rows')
 SHOWN = 5      # differing rows printed per walk and source
-SECTIONS = {'device': 'device', 'ports': 'port', 'lldp': 'neighbor', 'cdp': 'neighbor'}
-
-
-def step_parameters(path=TEMPLATE):
-    """[(source, mac_limit)] of each source of the steps of the template, in the order of the template (the lists of a step, LLD spec 2.34 §4.2, taken apart)."""
-    with open(path, encoding='utf-8') as f:
-        rules = yaml.safe_load(f)['zabbix_export']['templates'][0]['discovery_rules']
-    out = []
-    for r in rules:
-        for s in r.get('preprocessing', []):
-            if s['type'] != 'SNMP_WALK_TO_TOPOLOGY':
-                continue
-            out += [(source, s['parameters'][1]) for source in s['parameters'][0].split(',')]
-    return out
+SOURCES = ('device', 'ports', 'lldp', 'cdp', 'mndp')
+SECTIONS = {'device': 'device', 'ports': 'port', 'lldp': 'neighbor', 'cdp': 'neighbor', 'mndp': 'neighbor'}
 
 
 def walk_roots(path=TEMPLATE):
@@ -64,22 +52,22 @@ def write_walk(path, roots, scratch):
     return walk
 
 
-def walk_rows(path, parameters, roots, scratch):
+def walk_rows(path, roots, scratch):
     """{source: {"rows": [...]} or {"rejected": message}} of one walk file. The rows are sorted: their order carries no meaning (step_golden/README.md)."""
     walk = write_walk(path, roots, scratch)
     out = {}
-    for params in parameters:
-        p = subprocess.run([STEP, walk] + list(params), capture_output=True, text=True, errors='replace')
+    for source in SOURCES:
+        p = subprocess.run([STEP, walk, source], capture_output=True, text=True, errors='replace')
         if p.returncode == 1:
-            out[params[0]] = {'rejected': p.stdout.strip()}
+            out[source] = {'rejected': p.stdout.strip()}
         elif p.returncode == 0:
             rows = json.loads(p.stdout)['data']
             for row in rows:      # D121: every row names its section; the expected rows are the ones without it
-                if row.pop('{#TOPOLOGY.TYPE}', None) != SECTIONS[params[0]]:
-                    raise RuntimeError('topo_step gave a row of %s without its type %s: %s' % (path, params[0], canonical(row)))
-            out[params[0]] = {'rows': sorted(rows, key=canonical)}
+                if row.pop('{#TOPOLOGY.TYPE}', None) != SECTIONS[source]:
+                    raise RuntimeError('topo_source gave a row of %s without its type %s: %s' % (path, source, canonical(row)))
+            out[source] = {'rows': sorted(rows, key=canonical)}
         else:
-            raise RuntimeError('topo_step failed on %s %s (status %d): %s' % (path, params[0], p.returncode, p.stderr.strip()[-300:]))
+            raise RuntimeError('topo_source failed on %s %s (status %d): %s' % (path, source, p.returncode, p.stderr.strip()[-300:]))
     return out
 
 
@@ -108,8 +96,8 @@ def differences(expected, current):
 def main(argv):
     write = '--write' in argv
     files = argv[argv.index('--files') + 1].split(',') if '--files' in argv else None
-    if not os.path.exists(STEP) and subprocess.run(['sh', os.path.join(STEP_DIR, 'build.sh')]).returncode != 0:
-        print('topo_step could not be built (make the server first)')
+    if not os.path.exists(os.path.join(STEP_DIR, 'topo_rows')) and subprocess.run(['sh', os.path.join(STEP_DIR, 'build.sh')]).returncode != 0:
+        print('topo_rows could not be built (make the server first)')
         return 2
     corpus = os.path.join(corpus_walk.CORPUS, 'librenms')
     names = sorted(f[:-len('.snmprec')] for f in os.listdir(corpus) if f.endswith('.snmprec')) if os.path.isdir(corpus) else []
@@ -118,7 +106,7 @@ def main(argv):
     if not names:
         print('no walk files in %s' % corpus)
         return 2
-    parameters, roots = step_parameters(), walk_roots()
+    roots = walk_roots()
     bad = 0
     if write:
         os.makedirs(EXPECTED, exist_ok=True)
@@ -128,7 +116,7 @@ def main(argv):
             bad += 1
     with tempfile.TemporaryDirectory() as scratch:
         for name in names:
-            current = walk_rows(os.path.join(corpus, name + '.snmprec'), parameters, roots, scratch)
+            current = walk_rows(os.path.join(corpus, name + '.snmprec'), roots, scratch)
             path = os.path.join(EXPECTED, name + '.json')
             if write:
                 with open(path, 'w', encoding='utf-8') as f:      # one row per line: a readable diff in git

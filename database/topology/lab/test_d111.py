@@ -27,7 +27,7 @@ from labsim import c1, db, model, runner, zbx
 HOST = 'd111-test'
 ADMIN = 'R_admin'      # a user of the type Admin of the lab
 CANDIDATES = ('O_admin', 'OR_admin', 'support', 'L1 support')
-# one LLDP row as the native step gives it
+# one LLDP row as the preprocessing of the template gives it
 BUTTON = 'id="topology-ingest-run"'
 LINE = 'id="topology-runs-stopped"'
 REFUSED = 'You have no permissions to access this page'

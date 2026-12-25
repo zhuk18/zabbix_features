@@ -16,9 +16,9 @@
 {"{#IFINDEX}": "58", "{#IFNAME}": "Twe2/0/4", "{#REM_MAN_ADDRS}": "cdp:1:0a:52:8a:5d", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TwentyFiveGigE1/0/4", "{#REM_SYSNAME}": "F241.01.18-C9500-4.cisco.com", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9500-48Y4C, \"Cisco IOS Software [Bengaluru], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.6.5, RELEASE SOFTWARE (fc2) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2023 by Cisco Systems, Inc. Compiled Wed 25-Jan-23 16:15 by mcpre\"", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "6", "{#IFNAME}": "Twe1/0/4", "{#REM_MAN_ADDRS}": "cdp:1:0a:52:8a:5b", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TwentyFiveGigE1/0/4", "{#REM_SYSNAME}": "Cat9500H_standalone", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9500-48Y4C, \"Cisco IOS Software [Dublin], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.12.4, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Tue 23-Jul-24 09:40 by mcpre\"", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "GigabitEthernet0/0", "{#IFINDEX}": "1", "{#IFMAC}": "f4:db:e6:19:04:80", "{#IFNAME}": "Gi0/0", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "HundredGigE1/0/49", "{#IFINDEX}": "51", "{#IFMAC}": "f4:db:e6:19:05:1f", "{#IFNAME}": "Hu1/0/49", "{#IFTYPE}": "6"},

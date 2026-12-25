@@ -1,11 +1,11 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "520", "{#LOC_PORT_NUM}": "520", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1a:c1:40:90:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.1.2.241", "{#REM_PORT_DESC}": "GigabitEthernet1/0/3", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet1/0/3", "{#REM_SYSNAME}": "gsm-core-1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Switch 5500G-EI 24-Port", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "525", "{#LOC_PORT_NUM}": "525", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "6c:c2:17:94:82:00", "{#REM_MAN_ADDRS}": "lldp:1.4.10.1.2.242", "{#REM_PORT_DESC}": "Port #3", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "3", "{#REM_SYSNAME}": "J9660A", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "HP V1810-48G, PK.1.36, eCos-2.0, CFE-3.8", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "KPN Uplink", "{#IFDESCR}": "ge-0/0/6", "{#IFINDEX}": "526", "{#IFMAC}": "7c:39:53:e3:85:28", "{#IFNAME}": "ge-0/0/6", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Tunnel Interface PADNET #1", "{#IFDESCR}": "st0.1", "{#IFINDEX}": "508", "{#IFNAME}": "st0.1", "{#IFTYPE}": "53"},

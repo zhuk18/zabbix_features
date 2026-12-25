@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """corpus_identity.py — task 055 section 2: the chassis of the neighbor rows of the vendor corpus (read only; nothing is written but the JSON in out/, which git ignores).
 
-For every walk of the corpus and each neighbor source (LLDP, CDP) the native step makes the rows (corpus_walk.py, step_golden/topo_step). Each row is classified by its
+For every walk of the corpus and each neighbor source (LLDP, CDP) the preprocessing of the template makes the rows (corpus_walk.py, step_golden/topo_source). Each row is classified by its
 chassis: a MAC chassis; a chassis of another subtype (per subtype); no usable chassis (empty, placeholder MAC, not a MAC although typed as one; a CDP row has only the
 device id). Rows without a MAC chassis are counted by what else they carry: a management address, a sysname, both, none. A row without a chassis of any kind is also
 counted separately. Per source and per OS family (the file name up to the first underscore) when the family has 10 or more such rows.
@@ -116,7 +116,7 @@ def same_port_analysis(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", default=corpus_walk.CORPUS)
-    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_step"))
+    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_source"))
     ap.add_argument("--out", default=os.path.join(HERE, "out", "identity.json"))
     a = ap.parse_args()
     files = sorted(glob.glob(os.path.join(a.corpus, "librenms", "*.snmprec")))

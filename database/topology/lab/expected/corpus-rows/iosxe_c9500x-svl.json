@@ -10,9 +10,9 @@
 {"{#IFINDEX}": "33", "{#IFNAME}": "Fou1/0/32", "{#REM_MAN_ADDRS}": "cdp:1:0a:59:f0:5a", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "FourHundredGigE2/0/32", "{#REM_SYSNAME}": "Cat9500X_SVL", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9500X-60L4D, \"Cisco IOS Software [IOSXE], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.15.1, RELEASE SOFTWARE (fc4) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Sun 11-Aug-24 22:16 by mcpre\"", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "4", "{#IFNAME}": "Fif1/0/3", "{#REM_MAN_ADDRS}": "cdp:65535:", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TwentyFiveGigE1/0/4", "{#REM_SYSNAME}": "Switch", "{#REM_SYS_CAP}": "switch igmp", "{#REM_SYS_DESC}": "cisco C9300X-24Y, \"Cisco IOS Software [IOSXE], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.15.1, RELEASE SOFTWARE (fc4) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Sun 11-Aug-24 22:16 by mcpre\"", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "AppGigabitEthernet1/0/1", "{#IFINDEX}": "66", "{#IFMAC}": "24:6c:84:66:58:41", "{#IFNAME}": "Ap1/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "AppGigabitEthernet1/0/2", "{#IFINDEX}": "67", "{#IFMAC}": "24:6c:84:66:58:42", "{#IFNAME}": "Ap1/0/2", "{#IFTYPE}": "6"},

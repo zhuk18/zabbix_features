@@ -1,13 +1,13 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Ethernet1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:18:82:56:f6:80", "{#REM_MAN_ADDRS}": "lldp:1.4.172.29.173.53", "{#REM_PORT_DESC}": "47", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "47", "{#REM_SYSNAME}": "switchname2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Aruba JL355A 2540-48G-4SFP+ Switch, revision YC.16.08.0001, ROM YC.16.01.0001 (/ws/swbuildm/rel_yakima_qaoff/code/build/cpm(swbuildm_rel_yakima_qaoff_rel_yakima))", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1c:73:b3:af:bb", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.1.2", "{#REM_PORT_DESC}": "MLAG-SW1-SW2 #1of2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet23", "{#REM_SYSNAME}": "switchname3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Arista Networks EOS version 4.20.12.1M running on an Arista Networks DCS-7150S-24", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Ethernet24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:1c:73:b3:af:bb", "{#REM_MAN_ADDRS}": "lldp:1.4.169.254.1.2", "{#REM_PORT_DESC}": "MLAG-SW1-SW2 #2of2", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet24", "{#REM_SYSNAME}": "switchname3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Arista Networks EOS version 4.20.12.1M running on an Arista Networks DCS-7150S-24", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Management1", "{#LOC_PORT_NUM}": "97", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:24:a8:e1:d0:80", "{#REM_MAN_ADDRS}": "lldp:6.6.0.36.168.225.208.128", "{#REM_PORT_DESC}": "41", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "41", "{#REM_SYSNAME}": "switchname4", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "HP J9147A 2910al-48G Switch, revision W.15.14.0012, ROM W.14.06 (/ws/swbuildm/rel_memphis_qaoff/code/build/sbm(swbuildm_rel_memphis_qaoff_rel_memphis))", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "MLAG-SW1-SW2 #1of2", "{#IFDESCR}": "Ethernet23", "{#IFINDEX}": "23", "{#IFMAC}": "00:1c:73:b3:bd:88", "{#IFNAME}": "Ethernet23", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "MLAG-SW1-SW2 #2of2", "{#IFDESCR}": "Ethernet24", "{#IFINDEX}": "24", "{#IFMAC}": "00:1c:73:b3:bd:89", "{#IFNAME}": "Ethernet24", "{#IFTYPE}": "6"},

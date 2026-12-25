@@ -1,12 +1,12 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "1/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b8:50:01:f0:b7:83", "{#REM_PORT_DESC}": "ge1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "ge1", "{#REM_SYSNAME}": "hole-ap8432-F0B783", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "AP-8432-680B30-US, Version 5.9.3.0-018R", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/49", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:43:44:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbCX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp8k1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-8284XSQ (7.1.1.0)", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/50", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b0:ad:aa:42:fc:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 8284XSQ - 10GbCX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp8k2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-8284XSQ (7.1.1.0)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "fa: uplink", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 49", "{#IFINDEX}": "49", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/49", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "fa: uplink", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 4950GTS-PWR+ Module - Port 50", "{#IFINDEX}": "50", "{#IFMAC}": "60:49:c1:4a:bc:00", "{#IFNAME}": "1/50", "{#IFTYPE}": "6"},

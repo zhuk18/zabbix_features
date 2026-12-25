@@ -1,5 +1,5 @@
 """normalization_ref.py — a reading of topology-6-normalization.md §3-§4.8 written for measurement (handoff 025), independent of the three implementations
-(native step, push.py, PHP ingest). It is the oracle of corpus_norm.py. Not production code.
+(the script of the template, push.py, PHP ingest). It is the oracle of corpus_norm.py. Not production code.
 
 The forms table is read from the spec folder (or TOPOLOGY_NORMALIZATION_FORMS).
 """

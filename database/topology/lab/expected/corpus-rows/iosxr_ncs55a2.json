@@ -6,9 +6,9 @@
 {"{#IFINDEX}": "70", "{#IFNAME}": "TenGigE0/0/0/4", "{#REM_MAN_ADDRS}": "cdp:1:64:60:80:03", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigE0/0/0/0", "{#REM_SYSNAME}": "mrr001", "{#REM_SYS_DESC}": "cisco NCS-540, 7.4.1", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "73", "{#IFNAME}": "TenGigE0/0/0/1", "{#REM_MAN_ADDRS}": "cdp:1:0a:31:31:02", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Ethernet1/1", "{#REM_SYSNAME}": "swi002", "{#REM_SYS_DESC}": "N3K-C3064PQ-10GX, Cisco Nexus Operating System (NX-OS) Software, Version 7.0(3)I7(3)", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": ">OOB001 Net2", "{#IFDESCR}": "GigabitEthernet0/0/0/6", "{#IFINDEX}": "74", "{#IFMAC}": "e8:5c:0a:48:90:06", "{#IFNAME}": "GigabitEthernet0/0/0/6", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "DC>SWI001 Eth1/1", "{#IFDESCR}": "TenGigE0/0/0/0", "{#IFINDEX}": "51", "{#IFMAC}": "e8:5c:0a:48:90:00", "{#IFNAME}": "TenGigE0/0/0/0", "{#IFTYPE}": "6"},

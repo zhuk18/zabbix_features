@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "b0:8b:d0:95:33:90", "{#LOC_PORT_NUM}": "7", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:e4:e0:09:31", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.1.245 lldp:2.16.253.105.17.192.133.178.0.1.182.251.228.255.254.224.9.49", "{#REM_PORT_DESC}": "br0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "b4:fb:e4:e0:09:31", "{#REM_SYSNAME}": "ap1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "vendor1", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "b0:8b:d0:95:33:91", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "b4:fb:e4:24:7c:e4", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.1.246 lldp:2.16.253.105.17.192.133.178.0.1.182.251.228.255.254.36.124.228", "{#REM_PORT_DESC}": "br0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "b4:fb:e4:24:7c:e4", "{#REM_SYSNAME}": "ap2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "vendor1", "{#SOURCE}": "lldp"},
@@ -25,7 +25,7 @@
 {"{#LOC_PORT_ID}": "te1/0/2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:0e:1e:d6:82:69", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:0e:1e:d6:82:69", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "te2/0/2", "{#LOC_PORT_NUM}": "102", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:0e:1e:d6:82:68", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:0e:1e:d6:82:68", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "2", "{#IFDESCR}": "GigabitEthernet1/0/4", "{#IFINDEX}": "4", "{#IFMAC}": "b0:8b:d0:95:33:8d", "{#IFNAME}": "gi1/0/4", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "a1", "{#IFDESCR}": "GigabitEthernet1/0/2", "{#IFINDEX}": "2", "{#IFMAC}": "b0:8b:d0:95:33:8b", "{#IFNAME}": "gi1/0/2", "{#IFTYPE}": "6"},

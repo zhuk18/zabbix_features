@@ -8,9 +8,9 @@
 {"{#IFINDEX}": "53", "{#IFNAME}": "Te1/3/0/3", "{#REM_MAN_ADDRS}": "cdp:1:0a:58:ae:03", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet2/3/0/3", "{#REM_SYSNAME}": "Cat9400_SVL", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9404R, \"Cisco IOS Software [IOSXE], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.15.2, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Wed 27-Nov-24 23:19 by mcpre\"", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "54", "{#IFNAME}": "Te1/3/0/4", "{#REM_MAN_ADDRS}": "cdp:1:0a:58:ae:03", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "TenGigabitEthernet2/3/0/4", "{#REM_SYSNAME}": "Cat9400_SVL", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco C9404R, \"Cisco IOS Software [IOSXE], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.15.2, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2024 by Cisco Systems, Inc. Compiled Wed 27-Nov-24 23:19 by mcpre\"", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "AppGigabitEthernet1/3/0/1", "{#IFINDEX}": "61", "{#IFMAC}": "dc:0b:09:9a:f7:40", "{#IFNAME}": "Ap1/3/0/1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "AppGigabitEthernet2/3/0/1", "{#IFINDEX}": "120", "{#IFMAC}": "dc:0b:09:9a:f8:c0", "{#IFNAME}": "Ap2/3/0/1", "{#IFTYPE}": "6"},

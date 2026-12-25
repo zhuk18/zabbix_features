@@ -1,10 +1,10 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "01", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "switch.example.com", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.159.66", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "FastEthernet0/22", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#REM_SYS_DESC}": "Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 12.2(55)SE12, RELEASE SOFTWARE (fc2) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2017 by Cisco Systems, Inc. Compiled Thu 28-Sep-17 02:53 by prod_rel_team cisco WS", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Customer", "{#IFDESCR}": "Port  2", "{#IFINDEX}": "2", "{#IFMAC}": "b8:38:61:68:8b:2a", "{#IFNAME}": "GigabitEthernet 1/2", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Customer", "{#IFDESCR}": "VLAN    5", "{#IFINDEX}": "200000005", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Customer", "{#IFTYPE}": "135"},

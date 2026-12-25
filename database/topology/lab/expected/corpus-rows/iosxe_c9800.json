@@ -6,8 +6,8 @@
 "device": {"rows": [
 {"{#LOC_CDP_DEVICE_ID}": "MAR-WLC-C9800.int.nutriasia.com.ph"}
 ]},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "***TO MAR-COR-SW-1 Ten 1/0/9***", "{#IFDESCR}": "TenGigabitEthernet0/1/1", "{#IFINDEX}": "6", "{#IFMAC}": "8c:1e:80:6f:23:71", "{#IFNAME}": "Te0/1/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "***TO MAR-COR-SW-1 Ten 2/0/9***", "{#IFDESCR}": "TenGigabitEthernet0/1/0", "{#IFINDEX}": "5", "{#IFMAC}": "8c:1e:80:6f:23:70", "{#IFNAME}": "Te0/1/0", "{#IFTYPE}": "6"},

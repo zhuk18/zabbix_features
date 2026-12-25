@@ -258,7 +258,6 @@ var ItemEditPreprocessingTab = class {
 			case '<?= ZBX_PREPROC_THROTTLE_TIMED_VALUE ?>':
 			case '<?= ZBX_PREPROC_SCRIPT ?>':
 			case '<?= ZBX_PREPROC_STR_REPLACE ?>':
-			case '<?= ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY ?>':
 				on_fail_input.checked = false;
 				on_fail_input.removeAttribute('readonly');
 				on_fail_input.disabled = true;
@@ -289,9 +288,6 @@ var ItemEditPreprocessingTab = class {
 			?.addEventListener('change', (e) => this.#updateRow(e.target.closest('.preprocessing-list-item')));
 
 		row.querySelector('.js-preproc-param-prometheus-pattern-function')
-			?.addEventListener('change', (e) => this.#updateRow(e.target.closest('.preprocessing-list-item')));
-
-		row.querySelector('.js-preproc-param-topology-source')
 			?.addEventListener('change', (e) => this.#updateRow(e.target.closest('.preprocessing-list-item')));
 
 		const multiline = row.querySelector('.multilineinput-control');
@@ -387,9 +383,6 @@ var ItemEditPreprocessingTab = class {
 
 			case '<?= ZBX_PREPROC_SNMP_GET_VALUE ?>':
 				return 'preprocessing-steps-parameters-snmp-get-value-tmpl';
-
-			case '<?= ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY ?>':
-				return 'preprocessing-steps-parameters-snmp-walk-to-topology-tmpl';
 		}
 
 		return null;
@@ -423,10 +416,6 @@ var ItemEditPreprocessingTab = class {
 
 			case '<?= ZBX_PREPROC_SNMP_GET_VALUE ?>':
 				params[0] = <?= ZBX_PREPROC_SNMP_UTF8_FROM_HEX; ?>;
-				break;
-
-			case '<?= ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY ?>':
-				params[0] = '<?= ZBX_PREPROC_TOPOLOGY_SOURCE_PORTS ?>';
 				break;
 		}
 

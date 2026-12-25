@@ -7,11 +7,12 @@ declare(strict_types=1);
  * Builds templates/net/topology_snmp/template_net_topology_snmp.yaml ("Topology by SNMP") — topology-2-lld-delivery.md "Template Topology by SNMP".
  *
  * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
- * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with exactly one preprocessing step "SNMP walk to topology rows" of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no
- * LAG), no JavaScript, no LLD macro paths, and a topology prototype with links to neighbors (D209).
+ * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with two preprocessing steps (LLD spec §4, D221): "SNMP walk to JSON", one column of the walk for each line, and JavaScript, which makes
+ * the rows of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no LAG); no LLD macro paths, and a topology prototype with links to neighbors (D209).
  *
- * It replaced a temporary JavaScript template; it uses
- * the same master item key on purpose: Zabbix refuses to link both to one host.
+ * The script is topology_rows.js beside this file: its only source. The columns that it reads are listed below.
+ *
+ * The template replaced a temporary one; it uses the same master item key on purpose: Zabbix refuses to link both to one host.
  *
  * Usage: build_template.php [output-file]   (default: the file in templates/net/topology_snmp)
  */
@@ -49,8 +50,36 @@ $uuid = static function (string $seed): string {
 	return substr($hex, 0, 12).'4'.substr($hex, 13, 3).dechex(8 + (hexdec($hex[16]) & 3)).substr($hex, 17, 15);
 };
 
-// LLD spec 2.22 §5: release 1 has no Learned MACs and LAG (FR-B D-31 [Rel 3]); they come back in release 3 with the sources `fdb` and `lag`, and with their tables in the walk.
-$sources = 'device,ports,lldp,cdp,mndp';
+// The columns of the first step (LLD spec §4.1): macro => OID. The macros are names of columns, never macros of the contract, so a raw row can't be taken for a topology row. The rows are by index only,
+// so the result is only the input of the script. LLD spec 2.22 §5: release 1 has no Learned MACs and LAG; their tables are not in the walk.
+$columns = [
+	'IF.DESCR' => '1.3.6.1.2.1.2.2.1.2', 'IF.TYPE' => '1.3.6.1.2.1.2.2.1.3', 'IF.PHYS' => '1.3.6.1.2.1.2.2.1.6',
+	'IF.ADMIN' => '1.3.6.1.2.1.2.2.1.7', 'IF.OPER' => '1.3.6.1.2.1.2.2.1.8', 'IF.NAME' => '1.3.6.1.2.1.31.1.1.1.1',
+	'IF.HSPEED' => '1.3.6.1.2.1.31.1.1.1.15', 'IF.ALIAS' => '1.3.6.1.2.1.31.1.1.1.18',
+	'LOC.CTYPE' => '1.0.8802.1.1.2.1.3.1', 'LOC.CHASSIS' => '1.0.8802.1.1.2.1.3.2', 'LOC.SYSNAME' => '1.0.8802.1.1.2.1.3.3',
+	'LOC.CAP' => '1.0.8802.1.1.2.1.3.6', 'LP.TYPE' => '1.0.8802.1.1.2.1.3.7.1.2', 'LP.ID' => '1.0.8802.1.1.2.1.3.7.1.3',
+	'LP.DESC' => '1.0.8802.1.1.2.1.3.7.1.4',
+	'REM.CTYPE' => '1.0.8802.1.1.2.1.4.1.1.4', 'REM.CHASSIS' => '1.0.8802.1.1.2.1.4.1.1.5', 'REM.PTYPE' => '1.0.8802.1.1.2.1.4.1.1.6',
+	'REM.PORT' => '1.0.8802.1.1.2.1.4.1.1.7', 'REM.PDESC' => '1.0.8802.1.1.2.1.4.1.1.8', 'REM.SYSNAME' => '1.0.8802.1.1.2.1.4.1.1.9',
+	'REM.SDESC' => '1.0.8802.1.1.2.1.4.1.1.10', 'REM.CAP' => '1.0.8802.1.1.2.1.4.1.1.12',
+	'MA' => '1.0.8802.1.1.2.1.4.2.1.3',	// lldpRemManAddrTable: only its index is read
+	'CDP.ATYPE' => '1.3.6.1.4.1.9.9.23.1.2.1.1.3', 'CDP.ADDR' => '1.3.6.1.4.1.9.9.23.1.2.1.1.4', 'CDP.VER' => '1.3.6.1.4.1.9.9.23.1.2.1.1.5',
+	'CDP.DEV' => '1.3.6.1.4.1.9.9.23.1.2.1.1.6', 'CDP.PORT' => '1.3.6.1.4.1.9.9.23.1.2.1.1.7', 'CDP.PLAT' => '1.3.6.1.4.1.9.9.23.1.2.1.1.8',
+	'CDP.CAP' => '1.3.6.1.4.1.9.9.23.1.2.1.1.9', 'CDP.RUN' => '1.3.6.1.4.1.9.9.23.1.3.1', 'CDP.ID' => '1.3.6.1.4.1.9.9.23.1.3.4',
+	'MNDP.IP' => '1.3.6.1.4.1.14988.1.1.11.1.1.2', 'MNDP.MAC' => '1.3.6.1.4.1.14988.1.1.11.1.1.3', 'MNDP.VER' => '1.3.6.1.4.1.14988.1.1.11.1.1.4',
+	'MNDP.PLAT' => '1.3.6.1.4.1.14988.1.1.11.1.1.5', 'MNDP.IDENT' => '1.3.6.1.4.1.14988.1.1.11.1.1.6', 'MNDP.IF' => '1.3.6.1.4.1.14988.1.1.11.1.1.8'
+];
+
+// Every column is under an OID of the walk.
+foreach ($columns as $oid) {
+	if (!array_filter($walk_oids, static fn (string $root): bool => str_starts_with($oid.'.', $root.'.'))) {
+		fwrite(STDERR, "The column {$oid} of the first step is not in the walk of the master item.\n");
+		exit(1);
+	}
+}
+
+// The script as a YAML literal block, each line under the indent of the parameter.
+$script = preg_replace('/^(?=.)/m', str_repeat(' ', 18), rtrim((string) file_get_contents(__DIR__.'/topology_rows.js'), "\n"));
 
 $yaml = <<<YAML
 zabbix_export:
@@ -64,8 +93,9 @@ zabbix_export:
       name: 'Topology by SNMP'
       description: |
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). One SNMP
-        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a topology prototype: its preprocessing step "SNMP walk to topology rows" reads the sources device, ports,
-        LLDP, CDP and MNDP. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
+        walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a topology prototype. Its
+        preprocessing has two steps: "SNMP walk to JSON" reads the columns of the walk, and JavaScript makes from them the
+        rows of the sources device, ports, LLDP, CDP and MNDP. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
 
         The rule gives no Device, LLDP or CDP rows when the device does not have that MIB, so the template can be applied to a mixed fleet. It fails when there is no IF-MIB.
 
@@ -100,10 +130,17 @@ $yaml .= "          topology_prototypes:\n";
 $yaml .= "            - uuid: e95eac3f57944d1cad47ccb9051b0852\n";
 $yaml .= "          master_item:\n            key: topology.walk.core\n";
 $yaml .= "          preprocessing:\n";
-$yaml .= "            - type: SNMP_WALK_TO_TOPOLOGY\n";
+$yaml .= "            - type: SNMP_WALK_TO_JSON\n";
 $yaml .= "              parameters:\n";
-$yaml .= "                - '{$sources}'\n";
-$yaml .= "                - '20'\n";
+
+foreach ($columns as $macro => $oid) {
+	// format 0: the value of the walk as it is
+	$yaml .= "                - '{#{$macro}}'\n                - {$oid}\n                - '0'\n";
+}
+
+$yaml .= "            - type: JAVASCRIPT\n";
+$yaml .= "              parameters:\n";
+$yaml .= "                - |\n{$script}\n";
 $yaml .= "      macros:\n";
 $yaml .= "        - macro: '{\$TOPOLOGY.INTERVAL}'\n";
 $yaml .= "          value: 30m\n";

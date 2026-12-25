@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "00:1e:58:5c:09:ff", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:22:b0:b5:5c:d0", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.121.136", "{#REM_PORT_DESC}": "D-Link DES-3528 R3.00.012 Port 25 on Unit 1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:22:b0:b5:5c:e9", "{#REM_SYSNAME}": "PCM F10A SW 121.136", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Fast Ethernet Switch", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "00:1e:58:5c:09:ff", "{#LOC_PORT_NUM}": "10", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:9b:cd:db:2e:80", "{#REM_PORT_DESC}": "D-Link DGS-1510-28X/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "40:9b:cd:db:2e:99", "{#REM_SYSNAME}": "PCM F9 SW 121.141", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Gigabit Ethernet Switch", "{#SOURCE}": "lldp"},
@@ -20,7 +20,7 @@
 {"{#LOC_PORT_ID}": "00:1e:58:5c:09:ff", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:9b:cd:db:41:e0", "{#REM_MAN_ADDRS}": "lldp:1.4.143.160.121.142", "{#REM_PORT_DESC}": "D-Link DGS-1510-28XMP/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "40:9b:cd:db:41:f9", "{#REM_SYSNAME}": "PCM F9 WLAN SW 121.142", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Gigabit Ethernet Switch", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "00:1e:58:5c:09:ff", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "40:9b:cd:db:2b:a0", "{#REM_PORT_DESC}": "D-Link DGS-1510-28X/ME R1.10.010 Port 25", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "40:9b:cd:db:2b:b9", "{#REM_SYSNAME}": "PCM F9 SW 121.140", "{#REM_SYS_CAP}": "bridge wlanAccessPoint telephone docsisCableDevice", "{#REM_SYS_DESC}": "Gigabit Ethernet Switch", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 0001", "{#IFINDEX}": "1024", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 0001", "{#IFTYPE}": "135"},
 {"{#IFDESCR}": "802.1Q Encapsulation Tag 1002", "{#IFINDEX}": "2025", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "802.1Q Encapsulation Tag 1002", "{#IFTYPE}": "135"},

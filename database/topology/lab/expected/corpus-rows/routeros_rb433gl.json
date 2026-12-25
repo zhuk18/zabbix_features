@@ -1,11 +1,11 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "00:80:48:70:70:49", "{#LOC_PORT_NUM}": "5", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "6C:3B:6B:AD:A2:29", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: Switch (br1)/trunk: Silos (wifi1)", "{#REM_SYSNAME}": "mkt202.hemiko", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "MikroTik RouterOS 7.18.2 (stable) 2025-03-11 11:59:04 RBDynaDishG-5HacDr3", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "D4:CA:6D:EA:FE:91", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "5C:62:8B:37:A5:87", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "trunk: mkt71", "{#REM_SYSNAME}": "sw72.hemiko", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Omada 10-Port Gigabit Smart Switch with 8-Port PoE+", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Guest7", "{#IFDESCR}": "Vlan2", "{#IFINDEX}": "12", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan2", "{#IFTYPE}": "135"},
 {"{#IFALIAS}": "Kam_brazda", "{#IFDESCR}": "Vlan7", "{#IFINDEX}": "11", "{#IFMAC}": "0a:03:00:00:00:71", "{#IFNAME}": "Vlan7", "{#IFTYPE}": "135"},

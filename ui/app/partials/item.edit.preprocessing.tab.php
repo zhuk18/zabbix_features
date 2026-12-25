@@ -291,13 +291,6 @@ foreach (get_preprocessing_types(null, true, $data['preprocessing_types']) as $g
 			])
 	]))->addClass('preprocessing-steps-parameters-snmp-get-value-tmpl'),
 	(new CTemplateTag('', [
-		(new CTextBox('preprocessing[#{rowNum}][params_0]', '#{params[0]}'))
-			->setAttribute('placeholder', _s('sources: %1$s', implode(',', ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1)))
-			->setAttribute('title', _('Sources of the rows, separated by commas: device (own identity), ports (IF-MIB), lldp, cdp'))
-			->addClass('js-preproc-param-topology-source')
-			->removeId()
-	]))->addClass('preprocessing-steps-parameters-snmp-walk-to-topology-tmpl'),
-	(new CTemplateTag('', [
 		(new CRow([
 			new CCol(
 				(new CTextBox('preprocessing[#{rowNum}][params_set_snmp][#{rowIndex}][name]', '#{name}'))

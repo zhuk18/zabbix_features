@@ -1,11 +1,11 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "GigabitEthernet0/0/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "50:6f:77:ea:dc:a0", "{#REM_PORT_DESC}": "HUAWEI, AP Series, MultiGE0/0/0 Interface", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "MultiGE0/0/0", "{#REM_SYSNAME}": "TestAP-NAME", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Huawei AP AP7050DN-E Huawei Versatile Routing Platform Software VRP (R) software,Version 5.170 (AP7050DN-E V200R010C00SPC500) Copyright (C) 2011-2016 Huawei Technologies Co., Ltd", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "GigabitEthernet0/0/24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "48:8e:ef:71:62:60", "{#REM_PORT_DESC}": "Cust: acme-PM7-1er [Access;Test-Ctrl-Wifi] (Wireless Test AP)", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet2/0/47", "{#REM_SYSNAME}": "acme-pm7-s-110", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "S5720-56C-PWR-EI-AC Huawei Versatile Routing Platform Software VRP (R) software, Version 5.170 (S5720 V200R010C00SPC600) Copyright (C) 2000-2016 HUAWEI TECH CO., LTD", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "HUAWEI, AC Series, Ethernet0/0/47 Interface", "{#IFDESCR}": "Ethernet0/0/47", "{#IFINDEX}": "38", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "Ethernet0/0/47", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "HUAWEI, AC Series, GigabitEthernet0/0/10 Interface", "{#IFDESCR}": "GigabitEthernet0/0/10", "{#IFINDEX}": "12", "{#IFMAC}": "9c:71:3a:da:8f:8e", "{#IFNAME}": "GigabitEthernet0/0/10", "{#IFTYPE}": "6"},

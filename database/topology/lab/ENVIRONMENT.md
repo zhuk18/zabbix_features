@@ -74,7 +74,7 @@ the other keys are the defaults. The lab PHP helpers read the same file (`lab/ph
 | `configure` line | `./configure --enable-proxy --enable-server --enable-agent --with-mysql --with-libcurl --with-net-snmp --with-libxml2 --prefix=/home/zhuk/work/branches/zabbix` | `grep -m1 '^  \$ ' config.log` |
 | Build | `./bootstrap.sh` (if `configure` is missing), `./configure …`, `make -j4`: all of it by `database/topology/lab/setup/build_server.sh` (task 199 part 5), which also writes `<binary>.commit` beside each binary it built (`src/zabbix_server/zabbix_server.commit`; the dev machine's installed copies `sbin/zabbix_server`, `bin/zabbix_sender` … are replaced by the new binary and get their own file): `commit=`, `tree_changed=no\|yes` (the tracked files that differ, listed), `built_at=`. `zabbix_server -V` has no commit. | `database/topology/lab/setup/build_server.sh`; `cat src/zabbix_server/zabbix_server.commit` |
 | Install | no `make install`: the binaries stay in the tree — `sbin/zabbix_server`, `sbin/zabbix_proxy`, `sbin/zabbix_agentd`, `bin/zabbix_sender`, `bin/zabbix_get`, `bin/zabbix_js` (`ls sbin bin`) | |
-| Rebuilt after C changes | the native step (`src/libs/zbxpreproc/preproc_topology.c`) and `lld_topology.c` are part of `sbin/zabbix_server`; the step test program is `database/topology/discovery/step_golden/topo_step` (built by `build.sh` in that folder, linked against the built tree: `make` the server first) | `ls database/topology/discovery/step_golden` |
+| Rebuilt after C changes | `lld_topology.c` is part of `sbin/zabbix_server`; the preprocessing of "Topology by SNMP" is in the template (no C of ours); its test program is `database/topology/discovery/step_golden/topo_rows` (built by `build.sh` in that folder, linked against the built tree: `make` the server first) | `ls database/topology/discovery/step_golden` |
 
 Server configuration `etc/zabbix_server.conf` (non-default parameters): `LogFile=/home/zhuk/work/logs/zabbix_server.log`, `DebugLevel=3`, `DBName=zabbix`, `DBUser=zabbix`, `DBPassword=` (**empty**: the `zabbix` database user has no password; a password would go here — secret),
 `StartPollers=1`, `StartAgentPollers=1`, `StartHTTPAgentPollers=2`, `StartSNMPPollers=2`, `StartIPMIPollers=0`, `StartPreprocessors=1`, `StartConnectors=3`, `StartPollersUnreachable=1`, `StartHistoryPollers=1`, `StartTrappers=1`,
@@ -125,7 +125,7 @@ The test harness builds its throwaway databases itself from stand-in tables plus
   `export_dir` default `~/work/lab-backup`. The five carry `lab.adopted=1` once `provision` has run on them; no lab path deletes them (`labsim remove <scenario>` lists and deletes only the hosts a scenario makes, with `--yes`; task 200).
 - Environment variables read (names only): `ZBX_TOKEN` (lab API), `TMPDIR`,
   `ZABBIX_SENDER_SERVER`, `ZABBIX_SENDER_PORT`, `ZABBIX_SENDER_BIN` (push.py), `TOPOLOGY_CORPUS` (corpus path), `CATALOG_CASES`, `CATALOG_DUMP`, `CATALOG_ECHO`, `X01_DEBUG` (harness).
-- Tools the tests call: `php`, `mysql`, `python3`, `snmpbulkwalk`, `snmpget`, `snmpset`, `zabbix_js` (`bin/`), `bin/zabbix_sender`, `step_golden/topo_step`.
+- Tools the tests call: `php`, `mysql`, `python3`, `snmpbulkwalk`, `snmpget`, `snmpset`, `zabbix_js` (`bin/`), `bin/zabbix_sender`, `step_golden/topo_rows`.
 - Corpus (read only, GPLv3): `/media/sf_topology-specs/corpus/librenms/*.snmprec`; generated files go to `database/topology/corpus/out/` (git-ignored).
 
 ## 7. The agent

@@ -1,11 +1,11 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:12:34", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:12:34", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:ce:c8:ce:12:34", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:ce:c8:ce:12:34", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "4", "{#LOC_PORT_NUM}": "4", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:90:e8:a8:12:34", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "5", "{#REM_SYSNAME}": "device-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "AWK3131A", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "(Management Loopback Port of EtherDevice Switch)", "{#IFINDEX}": "130", "{#IFMAC}": "00:00:00:00:00:00", "{#IFTYPE}": "24"},
 {"{#IFDESCR}": "Ethernet Port 1", "{#IFINDEX}": "1", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "Ethernet Port 1", "{#IFTYPE}": "6"},

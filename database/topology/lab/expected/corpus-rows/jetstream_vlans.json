@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D", "{#LOC_PORT_NUM}": "18", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "“02:64:32:9F:B\n43 3A 30 32 E2 80 9D ", "{#REM_PORT_DESC}": "“”", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "“vlan254”", "{#REM_SYSNAME}": "“soada”", "{#REM_SYS_DESC}": "“MikroTik Rout 65 72 4F 53 20 36 2E 34 37 62 65 74 61 34 39 20 28 74 65 73 74 69 6E 67 29 20 52 42 33 30 31 31 55 69 41 53 E2 80 9D", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D", "{#LOC_PORT_NUM}": "18", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "“64:D1:54:19:C\n38 3A 42 43 E2 80 9D ", "{#REM_PORT_DESC}": "“”", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "“SWITCH”", "{#REM_SYSNAME}": "“ADA KOZSEGHAZ\n41 E2 80 9D ", "{#REM_SYS_DESC}": "“MikroTik Rout 65 72 4F 53 20 36 2E 34 35 2E 31 20 28 73 74 61 62 6C 65 29 20 52 42 37 35 30 47 72 33 E2 80 9D", "{#SOURCE}": "lldp"},
@@ -8,7 +8,7 @@
 {"{#LOC_PORT_ID}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D", "{#LOC_PORT_NUM}": "18", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "“AC:84:C6:00:C\n42 3A 43 31 E2 80 9D ", "{#REM_PORT_DESC}": "“FiberEthernet\n31 2F 30 2F 31 38 20 49 6E 74 65 72 66 61 63 65 \nE2 80 9D ", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D ", "{#REM_SYSNAME}": "“SW-27”", "{#REM_SYS_DESC}": "“JetStream 16- 50 6F 72 74 20 47 69 67 61 62 69 74 20 53 6D 61 72 74 20 53 77 69 74 63 68 20 77 69 74 68 20 32 20 53 46 50 20 53 6C 6F 74 73 E2 80 9D", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "“FiberEthernet\n31 2F 30 2F 31 38 E2 80 9D", "{#LOC_PORT_NUM}": "18", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "“E4:8D:8C:53:F\n34 3A 39 38 E2 80 9D ", "{#REM_PORT_DESC}": "“”", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "“BR-Lan/eth5-P\n31 37 E2 80 9D ", "{#REM_SYSNAME}": "“soada”", "{#REM_SYS_DESC}": "“MikroTik Rout 65 72 4F 53 20 36 2E 34 37 62 65 74 61 34 39 20 28 74 65 73 74 69 6E 67 29 20 52 42 33 30 31 31 55 69 41 53 E2 80 9D", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "BANKA", "{#IFDESCR}": "gigabitEthernet 1/0/14 : copper", "{#IFINDEX}": "49166", "{#IFMAC}": "b0:4e:26:7c:45:cf", "{#IFNAME}": "gigabitEthernet 1/0/14 : copper", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "LPA", "{#IFDESCR}": "gigabitEthernet 1/0/10 : copper", "{#IFINDEX}": "49162", "{#IFMAC}": "b0:4e:26:7c:45:cf", "{#IFNAME}": "gigabitEthernet 1/0/10 : copper", "{#IFTYPE}": "6"},

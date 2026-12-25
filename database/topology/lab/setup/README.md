@@ -36,7 +36,7 @@ columns (they are `longtext` on the old server), and the Python version for snmp
    ./configure --enable-proxy --enable-server --enable-agent --with-mysql --with-libcurl --with-net-snmp --with-libxml2 --prefix=$PWD
    make -j4
    ```
-   The binaries stay in the tree (`sbin/zabbix_server`, `bin/zabbix_sender`, `bin/zabbix_js`). Then the standalone driver of the native step:
+   The binaries stay in the tree (`sbin/zabbix_server`, `bin/zabbix_sender`, `bin/zabbix_js`). Then the standalone driver of the template's preprocessing steps:
    `cd database/topology/discovery/step_golden && ./build.sh` (needs the built tree).
 6. **Configuration files** (they hold the database password; the script does not write them):
    - `ui/conf/zabbix.conf.php`: copy `ui/conf/zabbix.conf.php.example`, set `$DB['TYPE']='MYSQL'`, `SERVER 'localhost'`, `PORT '0'`, `DATABASE 'zabbix'`, `USER 'zabbix'`, `PASSWORD`.

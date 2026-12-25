@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "0c:f5:a4:be:71:0c", "{#LOC_PORT_NUM}": "55", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "9c:05:d6:f6:5d:0c", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.176.190 lldp:2.16.253.0.0.0.0.0.0.1.158.5.214.255.254.246.93.12", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "9c:05:d6:f6:5d:0c", "{#REM_SYSNAME}": "Switch", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "USW-Flex, 7.5.10.17129", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "0c:f5:a4:be:71:13", "{#LOC_PORT_NUM}": "62", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f4:92:bf:a9:6d:d8", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.176.198 lldp:2.16.253.0.0.0.0.0.0.1.246.146.191.255.254.169.109.216", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f4:92:bf:a9:6d:d8", "{#REM_SYSNAME}": "Switch", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "USW-Flex, 7.5.10.17129", "{#SOURCE}": "lldp"},
@@ -20,7 +20,7 @@
 {"{#LOC_PORT_ID}": "gi25", "{#LOC_PORT_NUM}": "73", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "e0:d1:73:bd:c6:a1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "gi9", "{#REM_SYSNAME}": "AP Name 16", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "gi3", "{#LOC_PORT_NUM}": "51", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "38:ff:36:20:7e:a0", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.176.174", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "38:ff:36:20:7e:a0", "{#REM_SYSNAME}": "AP Name 3", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice stationOnly", "{#REM_SYS_DESC}": "Ruckus R500 Multimedia Hotzone Wireless AP/SW Version: 5.2.2.0.2122", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "1", "{#IFINDEX}": "100000", "{#IFMAC}": "0c:f5:a4:be:71:05", "{#IFNAME}": "1", "{#IFTYPE}": "53"},
 {"{#IFDESCR}": "1", "{#IFINDEX}": "300000", "{#IFMAC}": "0c:f5:a4:be:71:05", "{#IFNAME}": "1", "{#IFTYPE}": "53"},

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes decoding_cases.json: walk text -> the raw row of the native step and push.py (topology-6-normalization.md §3, LLD spec §4.4 as of 2.4, handoff 025).
+"""Writes decoding_cases.json: walk text -> the raw row of the preprocessing of the template and push.py (topology-6-normalization.md §3, LLD spec §4.4 as of 2.4, handoff 025).
 The step extracts and decodes; it makes no decision (no trim, no cleaning, no key, no local port, no address choice). edge_cases.php runs the cases
-through the native step, test_push.py through push.py (ports and lldp; push.py has no CDP). Each case names the row and the macros it expects; `null`
+through the preprocessing of the template, test_push.py through push.py (ports and lldp; push.py has no CDP). Each case names the row and the macros it expects; `null`
 means the macro is absent.
 
     python3 make_decoding_cases.py

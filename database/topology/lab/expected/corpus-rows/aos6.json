@@ -1,13 +1,13 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_DESC}": "Alcatel-Lucent 1/49", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "1049", "{#LOC_PORT_NUM}": "49", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "78:24:59:79:d1:f5", "{#REM_PORT_DESC}": "Example neighbor port", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "102001", "{#REM_SYSNAME}": "example-neighbor-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_DESC}": "Alcatel-Lucent 2/49", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "2049", "{#LOC_PORT_NUM}": "177", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "78:24:59:79:d1:f5", "{#REM_PORT_DESC}": "Example neighbor port", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "2001", "{#REM_SYSNAME}": "example-neighbor-2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_DESC}": "Alcatel-Lucent 3/14", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "3014", "{#LOC_PORT_NUM}": "270", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:8c:fd:c0:7f:c1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:8c:fd:c0:7f:c1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_DESC}": "Alcatel-Lucent 3/24", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "3024", "{#LOC_PORT_NUM}": "280", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "example-neighbor-1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "c8:d9:d2:1a:ce:41", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_DESC}": "Alcatel-Lucent 3/14", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "3014", "{#LOC_PORT_NUM}": "270", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "a0:8c:fd:c0:7f:c1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "a0:8c:fd:c0:7f:c1", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_DESC}": "Alcatel-Lucent 3/24", "{#LOC_PORT_ID_TYPE}": "local", "{#LOC_PORT_ID}": "3024", "{#LOC_PORT_NUM}": "280", "{#REM_CHASSIS_TYPE}": "local", "{#REM_CHASSIS}": "example-neighbor-1", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "c8:d9:d2:1a:ce:41", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Interface 1019", "{#IFDESCR}": "Alcatel-Lucent 1/19", "{#IFINDEX}": "1019", "{#IFMAC}": "e8:e7:32:3c:96:e4", "{#IFNAME}": "1/19", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Interface 1048", "{#IFDESCR}": "Alcatel-Lucent 1/48", "{#IFINDEX}": "1048", "{#IFMAC}": "e8:e7:32:3c:97:01", "{#IFNAME}": "1/48", "{#IFTYPE}": "6"},

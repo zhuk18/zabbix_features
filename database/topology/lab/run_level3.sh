@@ -72,7 +72,7 @@ item decisions "$py" expected_check.py decisions --run
 item corpus-rows "$py" corpus_rows_check.py
 down
 item corpus-run "$py" corpus_run_check.py "${core[@]}"
-item C1-one-walk "$py" expected_check.py corpus --run --files moxa-awk_4131a      # the path walk -> simulator -> poller -> native step -> LLD
+item C1-one-walk "$py" expected_check.py corpus --run --files moxa-awk_4131a      # the path walk -> simulator -> poller -> preprocessing -> LLD
 [ "${WITH_B1:-}" != 1 ] || item B1 "$py" expected_check.py B1 --run
 item R1-restore r1
 echo "level 3 end $(date +%T), $(( $(date +%s) - t_all )) s, $([ $status = 0 ] && echo passed || echo FAILED)"

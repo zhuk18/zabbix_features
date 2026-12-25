@@ -11,7 +11,6 @@
 #include "zbxalgo.h"
 #include "../../zbxmockassert.h"
 #include "../../../src/zabbix_server/topology/topology_normalize.h"
-#include "../../../src/libs/zbxpreproc/preproc_topology.h"
 #include "../../../src/zabbix_server/topology/topology_jv.h"
 #include "../../../src/zabbix_server/topology/topology_run.h"
 
@@ -231,32 +230,6 @@ static void check_string_case(const char *category, int case_index, const zbx_js
 	zbx_free(raw_value);
 }
 
-static void check_hex_case(const zbx_jsonobj_t *input, const zbx_jsonobj_t *expected)
-{
-	unsigned char	bytes[4096];
-	char		*copy = zbx_strdup(NULL, input->data.string), *p = copy, *end;
-	size_t		count = 0;
-	char		*actual;
-
-	while ('\0' != *p)
-	{
-		unsigned long	byte;
-		while (' ' == *p)
-			p++;
-		if ('\0' == *p)
-			break;
-		byte = strtoul(p, &end, 16);
-		if (end == p || count >= ARRSIZE(bytes))
-			fail_msg("invalid hex normalization input");
-		bytes[count++] = (unsigned char)byte;
-		p = end;
-	}
-	actual = item_preproc_topology_text_or_hex(bytes, count);
-	zbx_mock_assert_str_eq("text_or_hex", expected->data.string, actual);
-	zbx_free(actual);
-	zbx_free(copy);
-}
-
 /* the cases `local_port` on the code of the run: the ports are built from PORTS rows as pass B builds them */
 static void	check_local_port(const zbx_jsonobj_t *input, const zbx_jsonobj_t *expected)
 {
@@ -307,9 +280,12 @@ static void check_case(const char *category, int case_index, const zbx_jsonobj_t
 
 	if (NULL == input || NULL == expected)
 		fail_msg("bad %s normalization case", category);
+
+	/* the text of a Hex-STRING is decoded by the script of the template: discovery/step_golden/edge_cases.php */
 	if (0 == strcmp(category, "text_or_hex"))
-		check_hex_case(input, expected);
-	else if (0 == strcmp(category, "clean") || 0 == strcmp(category, "name_key") ||
+		return;
+
+	if (0 == strcmp(category, "clean") || 0 == strcmp(category, "name_key") ||
 			0 == strcmp(category, "ip_text") || 0 == strcmp(category, "man_addrs"))
 		check_string_case(category, case_index, input, expected);
 	else if (0 == strcmp(category, "neighbor_name_key"))

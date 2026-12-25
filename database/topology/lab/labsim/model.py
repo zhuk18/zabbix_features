@@ -294,7 +294,7 @@ WAIT_KEYS = {'unsupported', 'timeout', 'seconds', 'until'}
 
 def check_capabilities(name, d):
     """`lldp_capabilities` and `cdp_capabilities` (task 078, LLD spec 2.14): a list of the names of the bits the device advertises as enabled (`lldpRemSysCapEnabled`,
-    `cdpCacheCapabilities`); the names are those of the native step."""
+    `cdpCacheCapabilities`); the names are those of the script of the template."""
     from .gen import LLDP_CAPS, CDP_CAPS
     for key, names in (('lldp_capabilities', LLDP_CAPS), ('cdp_capabilities', CDP_CAPS)):
         value = d.get(key)

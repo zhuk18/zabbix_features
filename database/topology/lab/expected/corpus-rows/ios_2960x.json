@@ -8,9 +8,9 @@
 {"{#IFINDEX}": "11104", "{#IFNAME}": "Gi3/0/4", "{#REM_MAN_ADDRS}": "cdp:1:ac:1b:31:48", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet0", "{#REM_SYSNAME}": "acme-fr-ap-014", "{#REM_SYS_CAP}": "transBridge srcRouteBridge igmp", "{#REM_SYS_DESC}": "cisco AIR-AP2702I-UXK9, Cisco IOS Software, C2700 Software (AP3G2-K9W8-M), Version 15.3(3)JC14, RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2017 by Cisco Systems, Inc. Compiled Sun 29-Oct-17 17:15 by prod_rel_team", "{#SOURCE}": "cdp"},
 {"{#IFINDEX}": "11152", "{#IFNAME}": "Gi3/0/52", "{#REM_MAN_ADDRS}": "cdp:1:0a:36:40:05", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GigabitEthernet3/0/2", "{#REM_SYSNAME}": "acme-fr-s-001", "{#REM_SYS_CAP}": "router switch igmp", "{#REM_SYS_DESC}": "cisco WS-C3850-12S, Cisco IOS Software, IOS-XE Software, Catalyst L3 Switch Software (CAT3K_CAA-UNIVERSALK9-M), Version 03.07.05E RELEASE SOFTWARE (fc1) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2017 by Cisco Systems, Inc. Compiled Fri 10-Feb-17", "{#SOURCE}": "cdp"}
 ]},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
-"lldp": {"rejected": "ERROR: the SNMP walk holds no lldpLocPortTable or lldpRemTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
+"lldp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source lldp"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": " *** DECT ***", "{#IFDESCR}": "GigabitEthernet3/0/1", "{#IFINDEX}": "11101", "{#IFMAC}": "ac:7e:8a:19:7d:01", "{#IFNAME}": "Gi3/0/1", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": " *** DECT ***", "{#IFDESCR}": "GigabitEthernet3/0/2", "{#IFINDEX}": "11102", "{#IFMAC}": "ac:7e:8a:19:7d:02", "{#IFNAME}": "Gi3/0/2", "{#IFTYPE}": "6"},

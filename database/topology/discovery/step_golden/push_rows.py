@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Runs walks through push.py's decoder: reads a JSON list of {"source", "walk"} on stdin, writes a JSON list with the rows of each walk (null when push.py
-refuses the walk). Used by test_generated.php to compare push.py with the native step on generated values (handoff 060)."""
+refuses the walk). Used by test_generated.php to compare push.py with the preprocessing of the template on generated values (handoff 060)."""
 import json
 import os
 import sys

@@ -4,31 +4,36 @@
 declare(strict_types=1);
 
 /**
- * Golden test of the "SNMP walk to topology rows" step (topology-2-lld-delivery.md "Golden fixtures"): on every walk the C step must give the stored results of expected/.
+ * Golden test of the two preprocessing steps of "Topology by SNMP" (topology-2-lld-delivery.md §4, §6.1): on every walk of fixtures/ "SNMP walk to JSON" and the JavaScript of the template, run by the
+ * C function and the script engine of Zabbix with the parameters of the template file (template_steps.inc.php), must give the stored results of expected/.
  *
- *   compare.php [--from-step] [--results] [--topo-step=PATH]
+ *   compare.php [--write] [--results] [--topo-rows=PATH]
  *
- * Default: runs the C driver (build.sh) on every fixtures/*.walk for every source and compares with the committed expected/<fixture>.<source>.json. The results of fdb and lag were written by
- * the reference JavaScript that the step was made from (removed by task 241; it is at the tag topology_prototypes_final) and are not rewritten. The rows of ports, lldp and cdp are the raw
- * contract of model §5.2 (LLD spec 2.4): --from-step rewrites them from the step, and the diff of that rewrite is the review.
+ * Default: runs the driver (build.sh) on every fixtures/*.walk and compares each source with the committed expected/<fixture>.<source>.json. --write rewrites the expected rows from the steps, --results
+ * rewrites expected/results.json; the diff of a rewrite is the review.
  *
- * Rows are compared as sets: ingest sorts them again before hashing (topology-1-model.md "Snapshot rules"). Since LLD spec 2.34 (D121) the step gives the LLD object
- * {"data":[rows with {#TOPOLOGY.TYPE}],"topology":{"sources":[{"source":…,"mib":…,"dropped":N}]}} (single_source.inc.php): here the step runs with one source at a time (multi_source.py runs it with a
- * list). Since 2.25 (D56) the step gives a result next to the rows: it is compared with expected/results.json ("<walk> <source>" => {"source","dropped"}); --results rewrites that file from
- * the step. Every drop path of LLD spec §4.5 has a fixture with its count there.
+ * Rows are compared as sets: ingest sorts them again before hashing (topology-1-model.md "Snapshot rules"). The steps give the LLD object
+ * {"data":[rows with {#TOPOLOGY.TYPE}],"topology":{"sources":[{"source":…,"mib":…,"dropped":N}]}} of all five sources; here each source is taken out of it and compared alone. expected/results.json holds
+ * {mib, dropped} of each "<walk> <source>". Every drop path of LLD spec §4.5 has a fixture with its count there.
+ *
+ * The expected files of the sources fdb and lag stay for release 3; no step reads them now.
  */
 
-require_once __DIR__.'/single_source.inc.php';
+require_once __DIR__.'/template_steps.inc.php';
 
-$options = getopt('', ['from-step', 'results', 'topo-step::']);
-$topo_step = $options['topo-step'] ?? __DIR__.'/topo_step';
-$from_step = array_key_exists('from-step', $options);
-$write_results = array_key_exists('results', $options);    // rewrite expected/results.json from the step      // rewrite the decided expectations (ports, lldp, cdp) from the step: the diff is the review
+$options = getopt('', ['write', 'results', 'topo-rows::']);
+$topo_rows = $options['topo-rows'] ?? __DIR__.'/topo_rows';
+$write = array_key_exists('write', $options);
+$write_results = array_key_exists('results', $options);
 $fixtures = glob(__DIR__.'/fixtures/*.walk');
 sort($fixtures);
 
-// source => whether a walk without an expected file has no such data (the step gives no rows).
-$sources = ['ports' => false, 'lldp' => false, 'fdb' => false, 'lag' => false, 'cdp' => true, 'device' => true, 'mndp' => true];
+// source => whether a walk without an expected file has no such data (no rows).
+$sources = ['ports' => false, 'lldp' => false, 'cdp' => true, 'device' => true, 'mndp' => true];
+
+// Where the text of a walk can't say what step 31 read from it, so the expected file differs from the script: the lab fixture gives the capabilities as INTEGER, a type that "SNMP walk to JSON" does not
+// keep, and the script reads "16" as the octet 0x16.
+$known = ['lab-switch1 lldp' => '{#REM_SYS_CAP}'];
 
 $failures = 0;
 $checks = 0;
@@ -54,79 +59,97 @@ function canonical(array $rows): array {
 	return $out;
 }
 
-function run(array $command): array {
-	$process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-	$out = stream_get_contents($pipes[1]);
-	$err = stream_get_contents($pipes[2]);
-	$code = proc_close($process);
+/**
+ * The rows and the result of one source: ['ok', 'rows', 'topology', 'text'].
+ *
+ * The script needs IF-MIB (LLD spec §4.2: a walk without ifType is broken). Some walks here test one source and have none; for the sources other than ports they get one interface, which gives a row of
+ * the source ports only.
+ */
+function run_source(string $topo_rows, string $walk_file, string $source): array {
+	static $last = [];
 
-	return ['code' => $code, 'out' => trim($out), 'err' => trim($err)];
-}
+	// The comment lines at the start of a synthetic fixture say what it is; "SNMP walk to JSON" knows no comments, and no walk of a device has them.
+	$walk = preg_replace('/\A(?:#[^\n]*\n)+/', '', (string) file_get_contents($walk_file));
+	$has_iftype = str_contains($walk, '.1.3.6.1.2.1.2.2.1.3.');
+	$added = !$has_iftype && $source !== 'ports';
+	$key = $walk_file.($added ? ' +ifType' : '');
 
-function run_c(string $topo_step, string $walk_file, string $source, string $limit = ''): array {
-	$result = run($limit === '' ? [$topo_step, $walk_file, $source] : [$topo_step, $walk_file, $source, $limit]);
-
-	// a step with one source fails when the walk has not its MIB (LLD spec §4.2); in a list such a source gives no rows, and that is what the expected files hold
-	if ($result['code'] !== 0 && str_contains($result['out'], 'holds no')) {
-		return ['ok' => true, 'rows' => [], 'topology' => ['mib' => 'not_found', 'dropped' => 0], 'text' => $result['out']];
+	if (!array_key_exists($key, $last)) {
+		$file = tempnam(sys_get_temp_dir(), 'walk');
+		file_put_contents($file, ($added ? '.1.3.6.1.2.1.2.2.1.3.999999999 = INTEGER: 6'."\n" : '').$walk);
+		$last = [$key => run_template_steps($topo_rows, $file)];
+		unlink($file);
 	}
 
-	// the LLD object of LLD spec §4.3: exactly the two keys, one result of the source, {#TOPOLOGY.TYPE} on every row
-	[$rows, $topology] = single_source(json_decode($result['out'], true), $source);
-	$ok = $result['code'] === 0 && $rows !== null;
+	[$code, $out] = $last[$key];
+	$object = json_decode($out, true);
 
-	return ['ok' => $ok, 'rows' => $rows, 'topology' => $topology, 'text' => $result['out']];
+	// a walk without IF-MIB, tested for the ports: no rows
+	if ($code !== 0 && !$has_iftype && $source === 'ports' && preg_match('/no ifType|no data was found/', $out)) {
+		return ['ok' => true, 'rows' => [], 'topology' => ['mib' => 'not_found', 'dropped' => 0], 'text' => $out];
+	}
+
+	if ($code !== 0 || !is_array($object)) {
+		return ['ok' => false, 'rows' => null, 'topology' => null, 'text' => $out];
+	}
+
+	$type = ['device' => 'device', 'ports' => 'port'][$source] ?? 'neighbor';
+	$rows = [];
+
+	foreach ($object['data'] as $row) {
+		if ($row['{#TOPOLOGY.TYPE}'] === $type && ($type !== 'neighbor' || $row['{#SOURCE}'] === $source)) {
+			unset($row['{#TOPOLOGY.TYPE}']);
+			$rows[] = $row;
+		}
+	}
+
+	$result = array_column($object['topology']['sources'], null, 'source')[$source] ?? null;
+
+	return ['ok' => true, 'rows' => $rows, 'topology' => $result === null ? null : ['mib' => $result['mib'], 'dropped' => $result['dropped']],
+		'text' => $out
+	];
 }
 
 $results_file = __DIR__.'/expected/results.json';
 $results = file_exists($results_file) ? json_decode((string) file_get_contents($results_file), true) : [];
 $results_new = [];
 
-if (!is_executable($topo_step)) {
-	fwrite(STDERR, "topo_step not found at {$topo_step} — run build.sh (needs the built server tree).\n");
+if (!is_executable($topo_rows)) {
+	fwrite(STDERR, "topo_rows not found at {$topo_rows} — run build.sh (needs the built server tree).\n");
 	exit(1);
 }
 
-/* The sources whose expected rows --from-step writes (LLD 2.4 §4.4: the raw contract of model §5.2). */
-$decided_sources = ['ports', 'lldp', 'cdp', 'device', 'mndp'];
-
-echo "\n=== the walks: the C step against the stored results ===\n";
+echo "\n=== the walks: the steps of the template against the stored results ===\n";
 
 foreach ($fixtures as $walk_file) {
 	$name = basename($walk_file, '.walk');
 
 	foreach ($sources as $source => $absent_is_empty) {
 		$expected_file = __DIR__.'/expected/'.$name.'.'.$source.'.json';
+		$c = run_source($topo_rows, $walk_file, $source);
 
-		if ($from_step) {
-			if (!in_array($source, $decided_sources, true)) {
-				continue;
+		if ($write) {
+			if (!$c['ok']) {
+				echo "  skip: {$name} {$source}: ".trim($c['text'])."\n";
+			}
+			elseif (!array_key_exists($name.' '.$source, $known) && (file_exists($expected_file) || $c['rows'] !== [])) {
+				$rows = $c['rows'];
+				usort($rows, static fn ($a, $b) => strcmp(json_encode($a), json_encode($b)));
+				file_put_contents($expected_file, json_encode(array_map(static function (array $row) {
+					ksort($row);
+					return $row;
+				}, $rows), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
+				echo "  wrote: {$name} {$source} (".count($rows)." rows)\n";
 			}
 
-			$c = run_c($topo_step, $walk_file, $source);
-
-			if (!$c['ok'] || $c['rows'] === null) {
-				echo "  skip: {$name} {$source}: the step answers ".trim($c['text'])."\n";
-				continue;
-			}
-
-			$rows = $c['rows'];
-			usort($rows, static fn ($a, $b) => strcmp(json_encode($a), json_encode($b)));
-			file_put_contents($expected_file, json_encode(array_map(static function (array $row) {
-				ksort($row);
-				return $row;
-			}, $rows), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n");
-			echo "  wrote: {$name} {$source} (".count($rows)." rows)\n";
 			continue;
 		}
-
-		$c = run_c($topo_step, $walk_file, $source);
 
 		if ($c['ok']) {
 			$results_new[$name.' '.$source] = $c['topology'];
 
 			if (!$write_results) {
-				check(($results[$name.' '.$source] ?? null) === $c['topology'], "{$name} {$source}: the result of the step is "
+				check(($results[$name.' '.$source] ?? null) === $c['topology'], "{$name} {$source}: the result of the source is "
 					.json_encode($results[$name.' '.$source] ?? null), json_encode($c['topology']));
 			}
 		}
@@ -139,7 +162,9 @@ foreach ($fixtures as $walk_file) {
 		}
 
 		if (file_exists($error_file)) {
-			$want = trim((string) file_get_contents($error_file));
+			// the message of the walk parser; the text before it in the file was the prefix of the step 31
+			$want = str_replace('cannot parse the SNMP walk: ', '', trim((string) file_get_contents($error_file)));
+			$want = $want === 'cannot parse the SNMP walk' ? 'ERROR' : $want;
 			check(!$c['ok'] && str_contains($c['text'], $want), "{$name} {$source}: the step fails with \"{$want}…\" (garbage text, never a drop or an empty result)", $c['text']);
 			continue;
 		}
@@ -158,9 +183,16 @@ foreach ($fixtures as $walk_file) {
 
 		$expected = json_decode(file_get_contents($expected_file), true);
 
+		if (array_key_exists($name.' '.$source, $known) && $c['ok']) {
+			$macro = $known[$name.' '.$source];
+			$strip = static fn (array $row): array => array_diff_key($row, [$macro => true]);
+			$expected = array_map($strip, $expected);
+			$c['rows'] = array_map($strip, $c['rows']);
+		}
+
 		check($c['ok'] && canonical($c['rows']) === canonical($expected),
 			"{$name} {$source}: ".count($expected).' rows equal the expected output',
-			$c['ok'] ? 'C:  '.implode("\n             ", array_diff(canonical($c['rows']), canonical($expected))).
+			$c['ok'] ? 'steps:  '.implode("\n             ", array_diff(canonical($c['rows']), canonical($expected))).
 				"\n        expected: ".implode("\n             ", array_diff(canonical($expected), canonical($c['rows']))) : $c['text']
 		);
 
@@ -172,7 +204,7 @@ if ($write_results) {
 	file_put_contents($results_file, json_encode($results_new, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
 	echo "wrote expected/results.json (".count($results_new)." results)\n";
 }
-elseif (!$from_step) {
+elseif (!$write) {
 	echo "\n".($failures === 0 ? "OK: {$checks} checks\n" : "FAILED: {$failures} of {$checks} checks\n");
 }
 

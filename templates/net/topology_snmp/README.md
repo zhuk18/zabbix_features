@@ -5,10 +5,18 @@
 
 Collects the network topology of a device by SNMP through low-level discovery: the device itself, its interfaces and its neighbors (LLDP, CDP, MNDP).
 
-One SNMP `walk[]` master item feeds one dependent discovery rule, "Topology discovery". Its preprocessing step "SNMP walk to topology rows" reads the sources device, ports, LLDP, CDP and MNDP,
-and the topology prototype of the rule maps the rows to the sections Device, Port and Neighbor. The master item keeps no history: every value confirms that the links are alive.
+One SNMP `walk[]` master item feeds one dependent discovery rule, "Topology discovery", and the topology prototype of the rule maps its rows to the sections Device, Port and Neighbor. The master item
+keeps no history: every value confirms that the links are alive.
 
-A device without the LLDP or CDP MIB gives no rows of that source, so the template can be linked to a mixed fleet. The rule fails when the device has no IF-MIB.
+The rule makes its rows in two preprocessing steps:
+
+1. "SNMP walk to JSON" reads the columns of the walk, one line for each. The macros of this step are names of columns (`{#IF.NAME}`, `{#REM.PORT}`), not the macros of the topology contract.
+2. JavaScript makes from them the rows of the sources device, ports, LLDP, CDP and MNDP, and says for each source whether the walk has its MIB.
+
+To collect from another source (CLI, REST API), copy the rule and change the script: the output `{"data": [...], "topology": {"sources": [...]}}` is all that low-level discovery needs. A change of the
+template does not reach a copy.
+
+A device without the LLDP or CDP MIB gives no rows of that source, so the template can be linked to a mixed fleet. The rule fails when the device has no IF-MIB (the walk has no `ifType`).
 
 ## Requirements
 

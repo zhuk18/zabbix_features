@@ -4220,54 +4220,15 @@ class CApiInputValidator {
 					'1' =>	['type' => API_INT32, 'flags' => API_REQUIRED, 'in' => implode(',', [ZBX_PREPROC_SNMP_UTF8_FROM_HEX, ZBX_PREPROC_SNMP_MAC_FROM_HEX, ZBX_PREPROC_SNMP_INT_FROM_BITS])]
 				]];
 				break;
-
-			case ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY:
-				// source, MAC limit. LLD spec §4.2: the source is a list of different sources. Release 1 (2.22): the sources `fdb` and `lag` are refused with the error of an unknown value; the MAC
-				// limit belongs to `fdb` and only its default is accepted (the exports write it)
-				$api_input_rules = ['type' => API_OBJECT, 'fields' => [
-					'1' =>	['type' => API_STRING_UTF8, 'flags' => API_REQUIRED | API_NOT_EMPTY],
-					'2' =>	['type' => API_INT32, 'in' => (string) ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT, 'default' => ZBX_PREPROC_TOPOLOGY_MAC_LIMIT_DEFAULT]
-				]];
-				break;
 		}
 
 		if (self::validate($api_input_rules, $params, $path, $error)) {
-			if ($preproc_type == ZBX_PREPROC_SNMP_WALK_TO_TOPOLOGY && !self::validateTopologySources($params, $path, $error)) {
-				return false;
-			}
-
 			$data = implode("\n", $params);
 
 			return true;
 		}
 
 		return false;
-	}
-
-	/**
-	 * The sources of the "SNMP walk to topology rows" step (LLD spec §4.2): every source once. The items are trimmed.
-	 *
-	 * @param array  $params  parameters of the step, 1 is the list of sources
-	 */
-	private static function validateTopologySources(array &$params, string $path, string &$error): bool {
-		$sources = array_map('trim', explode(',', $params['1']));
-
-		foreach ($sources as $source) {
-			if (!self::validate(['type' => API_STRING_UTF8, 'in' => implode(',', ZBX_PREPROC_TOPOLOGY_SOURCES_RELEASE_1)],
-					$source, $path.'/1', $error)) {
-				return false;
-			}
-		}
-
-		$params['1'] = implode(',', $sources);
-
-		if (count(array_unique($sources)) != count($sources)) {
-			$error = _s('Invalid parameter "%1$s": %2$s.', $path.'/1', _('each source can be listed once'));
-
-			return false;
-		}
-
-		return true;
 	}
 
 	/**

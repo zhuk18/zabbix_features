@@ -1,12 +1,12 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "1/1/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "cc:88:c7:c8:00:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.100.102", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "cc:88:c7:00:00:00", "{#REM_SYSNAME}": "XXap01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#REM_SYS_DESC}": "ArubaOS (MODEL: 515), Version Aruba IAP", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/1/14", "{#LOC_PORT_NUM}": "14", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "20:4c:03:81:00:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.0.2.1", "{#REM_PORT_DESC}": "LINK to Loft Switch", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "GE0/0/1", "{#REM_SYSNAME}": "XXgw01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "\"Model:Aruba9004 Aruba Networks ArubaOS Version 10.3.1.3 (build 85763 / label #85763) Built by jenkins@pr-hpn-cd-build10 on 2022-12-12 at 04:25:32 PST (gcc version 4.9.4) (c) Copyright 2022 Hewlett Packard Enterprise Development LP.\"", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "1/1/2", "{#LOC_PORT_NUM}": "2", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "94:64:24:c0:00:00", "{#REM_MAN_ADDRS}": "lldp:1.4.192.168.100.101", "{#REM_PORT_DESC}": "eth0", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "94:64:24:00:00:00", "{#REM_SYSNAME}": "XXam01", "{#REM_SYS_CAP}": "bridge wlanAccessPoint stationOnly", "{#REM_SYS_DESC}": "ArubaOS (MODEL: 635), Version Aruba IAP", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "LINK - InstantOn Rogue AP", "{#IFDESCR}": "1/1/5", "{#IFINDEX}": "5", "{#IFMAC}": "38:10:f0:38:00:0b", "{#IFNAME}": "1/1/5", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "LINK - THam01", "{#IFDESCR}": "1/1/2", "{#IFINDEX}": "2", "{#IFMAC}": "38:10:f0:38:00:0e", "{#IFNAME}": "1/1/2", "{#IFTYPE}": "6"},

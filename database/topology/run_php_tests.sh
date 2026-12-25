@@ -269,18 +269,10 @@ else
 	skip lab/c_unit_check.py "needs the headers of cmocka and libyaml (libcmocka-dev, libyaml-dev)"
 fi
 
-# the native step of the walk: the standalone driver, linked against the built tree
+# the two steps of the template on the walk (D221): the standalone driver of Zabbix's C functions and Duktape, linked against the built tree
 if (cd "$here/discovery/step_golden" && ./build.sh >/tmp/topo_t_step_build.log 2>&1); then
 	exec_test discovery/step_golden/compare.php /tmp/topo_t_step_compare.log php "$here/discovery/step_golden/compare.php"
 	exec_test discovery/step_golden/edge_cases.php /tmp/topo_t_step_edge.log php "$here/discovery/step_golden/edge_cases.php"
-	# the YAML cases of the step (tests/libs/zbxpreproc/zbx_item_preproc.yaml) through the driver: no cmocka needed (handoff 071)
-	if [ -x "$labpy" ]; then
-		exec_test discovery/step_golden/check_yaml_cases.py /tmp/topo_t_step_yaml.log "$labpy" "$here/discovery/step_golden/check_yaml_cases.py"
-		exec_test discovery/step_golden/multi_source.py /tmp/topo_t_step_multi.log "$labpy" "$here/discovery/step_golden/multi_source.py"      # task 223 part 2: the step with a list of sources on three corpus walks
-	else
-		skip discovery/step_golden/check_yaml_cases.py "no python with PyYAML at $labpy (LABPY)"
-		skip discovery/step_golden/multi_source.py "no python at $labpy (LABPY)"
-	fi
 	# the step's LLD object in the Test dialog: CTopologySection::parseValue() and checkRows() (task 174 part 4; LLD spec 2.25 §2.7; no server, no database, no login)
 	exec_test discovery/test_dialog_value.php /tmp/topo_t_dialog_value.log php "$here/discovery/test_dialog_value.php"
 else
@@ -402,11 +394,11 @@ fi
 
 # ---- 6. API tests of the frontend against the lab Zabbix (they create and remove their own hosts) ----
 if [ -f "$phpunit" ] && [ -f "$repo/ui/tests/bootstrap.php" ]; then
-	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testSettings; do
+	for t in testTopologyBySnmpTemplate testSettings; do
 		exec_test "ui/tests/api_json/$t.php" "/tmp/topo_t_$t.log" bash -c "cd '$repo/ui/tests' && php -d include_path='.:$repo/ui' '$phpunit' --configuration phpunit.xml api_json/$t.php"
 	done
 else
-	for t in testDiscoveryRuleTopologyStep testTopologyBySnmpTemplate testSettings; do
+	for t in testTopologyBySnmpTemplate testSettings; do
 		skip "ui/tests/api_json/$t.php" "no phpunit 8.5 phar at $phpunit (PHPUNIT) or no ui/tests/bootstrap.php"
 	done
 fi
@@ -457,6 +449,8 @@ else
 	if [ -n "${ZBX_UI_USER:-}" ] && [ -n "${ZBX_UI_PASSWORD:-}" ] && command -v google-chrome >/dev/null && [ -n "$(mysql -N -u"$user" zabbix -e "select 1 from hosts where host like 'SW12-%' limit 1" 2>/dev/null)" ]; then
 		shot="$here/ui_check_040/page_shot.py"
 		sw12=SW12-10-CORE-6000-48G
+		# task 151, first of the page checks: a later check deletes links of R1 and the run makes them again with new ids, then the cause on a superseded link points at no link
+		page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 		page_test "page layout 1280x800, menu collapsed" /tmp/topo_t_page_1280.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1280 --height 800 --menu collapsed --check layout --out /tmp/topo_t_page_1280.png
 		page_test "page layout 1460x900, menu open" /tmp/topo_t_page_1460.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1460 --height 900 --menu open --check layout --out /tmp/topo_t_page_1460.png
 		# task 090 (model §12.1, §12.2): no node box overlaps another, at both window sizes, without a focus host (force placement) and with one (radial placement); the switch
@@ -529,7 +523,6 @@ else
 		page_test "page: Bind to interface of a pseudo port (row menu, a reporter's pseudo port, the text of no_binding)" /tmp/topo_t_pseudo_menu_page.log python3 "$here/ui_check_040/pseudo_bind_menu_check.py"
 	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
-	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)
 	page_test "page: a link to an end device: the load of one side, no data on the other (real mouse events)" /tmp/topo_t_nodata.log python3 "$here/ui_check_040/no_data_check.py"
 		# the first layout is the same at every load: 10 loads at each size, positions equal within 1 px, the overlap check passes every time (101)

@@ -1,6 +1,6 @@
 # Stand `corpus` (lab spec 9 C1; task 127)
 
-The 128 real walks of `corpus/librenms/` (LibreNMS, GPLv3, internal lab use only) replayed **one at a time** through the real path: snmpsim -> Zabbix with the native step -> snapshot -> run. This folder has
+The 128 real walks of `corpus/librenms/` (LibreNMS, GPLv3, internal lab use only) replayed **one at a time** through the real path: snmpsim -> Zabbix with the preprocessing of the template -> snapshot -> run. This folder has
 tools, the lab file template and results only; **the walks are read from `/media/sf_topology-specs/corpus/librenms/` and are never copied into this repository.**
 
 ```
@@ -17,7 +17,7 @@ contributors can share anonymized or cloned identifiers; together they would mak
 ## Changes to a walk (the same for every walk)
 Made in memory when the device is generated (`corpus_records`, `lines`), only to make the walk a valid replay device; nothing is written back to the corpus:
 1. the end record the end record `LAB_TAIL.0 = "end of lab data"` is added (lab spec 5.2);
-2. `ifIndex.N = N` is added for every row of `ifTable` and `ifXTable` (the corpus does not record that column; `--ifindex` of `corpus-smoke`): without it the native step finds no ports and every LLDP row
+2. `ifIndex.N = N` is added for every row of `ifTable` and `ifXTable` (the corpus does not record that column; `--ifindex` of `corpus-smoke`): without it the preprocessing finds fewer ports and every LLDP row
    would be `local_port_unresolved` (`no_ports`);
 3. the OIDs are written sorted numerically (snmpsim needs it).
 

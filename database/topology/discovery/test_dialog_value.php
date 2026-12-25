@@ -6,23 +6,24 @@ declare(strict_types=1);
 /**
  * test_dialog_value.php — the value of the Test dialog of a rule with a topology type (task 174 part 4, task 179 part 3, task 223 part 4; LLD spec §2.7, §4.3; D56, D81, D121).
  *
- * The real native step (step_golden/topo_step) on the walks of the golden fixtures, its LLD object through CTopologySection::parseValue() and checkRows(), the functions
+ * The two preprocessing steps of the template (step_golden/topo_rows, template_steps.inc.php) on the walks of the golden fixtures, its LLD object through CTopologySection::parseValue() and checkRows(), the functions
  * that the Test dialog (CControllerPopupItemTestSend::addTopologyCheck) calls: the rows come from "data", the result of the step (the MIB found or not, the
  * dropped rows) from "topology"; a bare array and an object without "topology" have rows and no result; a value that is not LLD JSON is refused. It needs no database
  * and writes nothing.
  *
- * Usage: php test_dialog_value.php [--topo-step=PATH]      Exit code 1 when a check fails.
+ * Usage: php test_dialog_value.php [--topo-rows=PATH]      Exit code 1 when a check fails.
  */
 
 $root = realpath(__DIR__.'/../../..');
 require_once $root.'/ui/include/defines.inc.php';
 require_once $root.'/ui/include/classes/topology/CTopologySection.php';
+require_once __DIR__.'/step_golden/template_steps.inc.php';
 
-$options = getopt('', ['topo-step::']);
-$topo_step = $options['topo-step'] ?? __DIR__.'/step_golden/topo_step';
+$options = getopt('', ['topo-rows::']);
+$topo_rows = $options['topo-rows'] ?? __DIR__.'/step_golden/topo_rows';
 
-if (!is_executable($topo_step)) {
-	fwrite(STDERR, "topo_step not found at {$topo_step} — run step_golden/build.sh.\n");
+if (!is_executable($topo_rows)) {
+	fwrite(STDERR, "topo_rows not found at {$topo_rows} — run step_golden/build.sh.\n");
 	exit(1);
 }
 
@@ -37,38 +38,45 @@ function check(bool $ok, string $what, $detail = null): void {
 	echo ($ok ? '  ok: ' : '  FAIL: ').$what.(!$ok && $detail !== null ? "\n        ".json_encode($detail) : '')."\n";
 }
 
-function step(string $topo_step, string $walk, string $source): string {
-	$process = proc_open([$topo_step, $walk, $source], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-	$out = trim(stream_get_contents($pipes[1]));
-	stream_get_contents($pipes[2]);
-	proc_close($process);
+/** The LLD object of the steps on a fixture. The script needs ifType; a fixture without one gets one interface. */
+function steps(string $topo_rows, string $walk_file): string {
+	$walk = preg_replace('/\A(?:#[^\n]*\n)+/', '', (string) file_get_contents($walk_file));
+
+	if (!str_contains($walk, '.1.3.6.1.2.1.2.2.1.3.')) {
+		$walk = '.1.3.6.1.2.1.2.2.1.3.999999999 = INTEGER: 6'."\n".$walk;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'walk');
+	file_put_contents($file, $walk);
+	[, $out] = run_template_steps($topo_rows, $file);
+	unlink($file);
 
 	return $out;
 }
 
 $fixtures = __DIR__.'/step_golden/fixtures/';
-$lab = __DIR__.'/step_golden/fixtures/';
 
-echo "=== the step's LLD object in the Test dialog ===\n";
+echo "=== the LLD object of the steps in the Test dialog ===\n";
 $cases = [
-	// walk, source, row type, expected mib, expected dropped, expected rows, what
-	[$lab.'lab-switch1.walk', 'ports', ZBX_TOPOLOGY_SECTION_PORT, 'found', 0, null, 'ports of a lab switch: the MIB is found, nothing dropped'],
+	// walk, source, row type, expected mib, expected dropped, expected rows of the source, what
+	[$fixtures.'lab-switch1.walk', 'ports', ZBX_TOPOLOGY_SECTION_PORT, 'found', 0, null, 'ports of a lab switch: the MIB is found, nothing dropped'],
 	[$fixtures.'synthetic-lldp-badindex.walk', 'lldp', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 1, 2, 'an lldpRemTable row with a 1-part index (F14): 1 dropped, 2 rows'],
 	[$fixtures.'synthetic-lldp-empty.walk', 'lldp', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 0, 0, 'LLDP-MIB without neighbors: the MIB is found, no rows'],
-	[$fixtures.'synthetic-fdb-unmapped.walk', 'fdb', ZBX_TOPOLOGY_SECTION_LEARNED_MACS, 'found', 2, 1, 'two FDB entries on a bridge port without an ifIndex: 2 dropped, 1 row']
+	[$fixtures.'synthetic-mndp.walk', 'mndp', ZBX_TOPOLOGY_SECTION_NEIGHBOR, 'found', 0, 3, 'MikroTik neighbors: 3 rows']
 ];
 
 foreach ($cases as [$walk, $source, $type, $want_mib, $want_dropped, $want_rows, $what]) {
-	$out = step($topo_step, $walk, $source);
+	$out = steps($topo_rows, $walk);
 	$parsed = CTopologySection::parseValue($out);
-	$rows = json_decode($out, true)['data'] ?? null;
-	$check = $parsed !== null ? CTopologySection::checkRows($type, $parsed['rows'], []) : null;
+	$data = json_decode($out, true)['data'] ?? [];
+	$rows = array_values(array_filter($data, static fn (array $row): bool => CTopologySection::rowType($row) === $type
+		&& ($type !== ZBX_TOPOLOGY_SECTION_NEIGHBOR || $row['{#SOURCE}'] === $source)));
+	$results = $parsed === null ? [] : array_column($parsed['sources'], null, 'source');
+	$check = CTopologySection::checkRows($type, $rows, []);
 
-	check($parsed !== null && $parsed['sources'] === [['source' => $source, 'mib' => $want_mib, 'dropped' => $want_dropped]]
-		&& $parsed['rows'] === $rows && ($want_rows === null || count($parsed['rows']) === $want_rows)
-		&& $check['rows'] === count($rows) && $check['failed'] === 0,
-		$what, ['parsed' => $parsed === null ? null : ['sources' => $parsed['sources'], 'rows' => count($parsed['rows'])],
-			'check' => $check === null ? null : ['rows' => $check['rows'], 'failed' => $check['failed']], 'step' => substr($out, 0, 200)]
+	check($parsed !== null && ($results[$source] ?? null) === ['source' => $source, 'mib' => $want_mib, 'dropped' => $want_dropped] && count($results) === 5
+		&& $parsed['rows'] === $data && ($want_rows === null || count($rows) === $want_rows) && $check['rows'] === count($rows) && $check['failed'] === 0,
+		$what, ['sources' => $results, 'rows' => count($rows), 'failed' => $check['failed'], 'output' => substr($out, 0, 200)]
 	);
 }
 
@@ -77,7 +85,7 @@ $row = ['{#IFINDEX}' => '1', '{#IFNAME}' => 'Gi0/1'];
 $result = static fn (array $rows, array $sources = []): array => ['rows' => $rows, 'sources' => $sources];
 $source = static fn (string $name, string $mib, int $dropped): array => ['source' => $name, 'mib' => $mib, 'dropped' => $dropped];
 $values = [
-	[json_encode([$row]), $result([$row]), 'a bare array (a rule without the native step, or the JavaScript template): rows, no result'],
+	[json_encode([$row]), $result([$row]), 'a bare array (a rule of another kind): rows, no result'],
 	[json_encode(['data' => [$row]]), $result([$row]), 'an object with data and without topology: rows, no result'],
 	['[]', $result([]), 'an empty array'],
 	[json_encode(['data' => [], 'topology' => ['sources' => [['source' => 'lldp', 'mib' => 'other', 'dropped' => 1]]]]), $result([]), 'a source with an unknown mib is not a result'],

@@ -1,11 +1,11 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "23", "{#LOC_PORT_NUM}": "23", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "41", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "41", "{#REM_SYSNAME}": "switch-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "HP J8693A Switch 3500yl-48G, revision K.15.10.0009, ROM K.15.30 (/ws/swbuildm/K_rel_irvine_qaoff/code/build/btm(swbuildm_K_rel_irvine_qaoff_rel_irvine))", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "24", "{#LOC_PORT_NUM}": "24", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:00:00:00", "{#REM_PORT_DESC}": "42", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "42", "{#REM_SYSNAME}": "switch-name", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "HP J8693A Switch 3500yl-48G, revision K.15.10.0009, ROM K.15.30 (/ws/swbuildm/K_rel_irvine_qaoff/code/build/btm(swbuildm_K_rel_irvine_qaoff_rel_irvine))", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "DEFAULT_VLAN", "{#IFDESCR}": "DEFAULT_VLAN", "{#IFINDEX}": "174", "{#IFMAC}": "00:00:00:00:00:00", "{#IFNAME}": "DEFAULT_VLAN", "{#IFTYPE}": "53"},
 {"{#IFALIAS}": "lo0", "{#IFDESCR}": "HP Switch software loopback interface", "{#IFINDEX}": "12461", "{#IFNAME}": "lo0", "{#IFTYPE}": "24"},

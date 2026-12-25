@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""walk_text_check.py — what the Zabbix `walk[]` item really returns for STRING values, and what the native step and push.py make of it
+"""walk_text_check.py — what the Zabbix `walk[]` item really returns for STRING values, and what the preprocessing of the template and push.py make of it
 (handoff 023 section 3). Nothing is fixed here; it only measures.
 
 Two devices are served by snmpsim on 127.0.0.91 and 127.0.0.92 (port 1611):
@@ -7,7 +7,7 @@ Two devices are served by snmpsim on 127.0.0.91 and 127.0.0.92 (port 1611):
             a newline, a NUL, a non-printable byte and a UTF-8 multi-byte character;
   aos6walk  the corpus file aos6.snmprec (ifName with a newline: finding D2 of 020), with ifIndex.N = N added.
 Two hosts with one SNMP agent item each, `walk[<IF-MIB and LLDP roots>]` (the real item, value type text), read through the API. The item text is saved
-under out/walktext/ (git-ignored), then fed to the native step (topo_step) and to push.py, and compared with `snmpbulkwalk -On` of the same device.
+under out/walktext/ (git-ignored), then fed to the preprocessing of the template (topo_source) and to push.py, and compared with `snmpbulkwalk -On` of the same device.
 The hosts and the simulators are removed at the end. Needs: zabbix_server running, ZBX_TOKEN, the lab venv (labenv) and the snmpsim of the repository's .venv.
 
   ZBX_TOKEN=... ~/work/labenv/bin/python walk_text_check.py [--corpus DIR]
@@ -127,7 +127,7 @@ def main():
                 fh.write(net)
             native = {}
             for source in ("ports", "lldp"):
-                rows, err = corpus_run.run_native(os.path.join(HERE, "..", "discovery", "step_golden", "topo_step"), path, source)
+                rows, err = corpus_run.run_native(os.path.join(HERE, "..", "discovery", "step_golden", "topo_source"), path, source)
                 native[source] = rows if rows is not None else err
             pushed, perr = corpus_run.run_push(text)
             results[name] = {"item_text_lines": text.count("\n") + 1, "native": native, "push": pushed, "push_problems": perr}

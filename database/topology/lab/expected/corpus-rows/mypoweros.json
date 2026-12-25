@@ -1,10 +1,10 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
-{"{#LOC_PORT_ID}": "link-aggregation 31", "{#LOC_PORT_NUM}": "187", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:01:7a:6a:00:1e", "{#REM_PORT_DESC}": "link-aggregation 31", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "link-aggregation 31", "{#REM_SYSNAME}": "1DC-0_MP-S6600", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "MyPower (R) Operating System SoftwareCopyright (C) 2009 Maipu Communication Technology Co., Ltd. All Rights Reserved.", "{#SOURCE}": "lldp"}
+{"{#LOC_PORT_ID}": "link-aggregation 31", "{#LOC_PORT_NUM}": "187", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:01:7a:6a:00:1e", "{#REM_PORT_DESC}": "link-aggregation 31", "{#REM_PORT_TYPE}": "portComponent", "{#REM_PORT}": "link-aggregation 31", "{#REM_SYSNAME}": "1DC-0_MP-S6600", "{#REM_SYS_DESC}": "MyPower (R) Operating System SoftwareCopyright (C) 2009 Maipu Communication Technology Co., Ltd. All Rights Reserved.", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "DanDao-NeiJieKou", "{#IFDESCR}": "gi0/29", "{#IFINDEX}": "29", "{#IFMAC}": "00:01:7a:c8:98:4b", "{#IFNAME}": "gi0/29", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "DanDao-NeiJieKou", "{#IFDESCR}": "gi0/30", "{#IFINDEX}": "30", "{#IFMAC}": "00:01:7a:c8:98:4b", "{#IFNAME}": "gi0/30", "{#IFTYPE}": "6"},

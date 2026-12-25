@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """corpus_f1.py — the local port rule (LLD spec §4.4 `lldp`, steps 1-4) and the management address rule (F6) as an independent reference, and the native
 step / push.py measured against it on the walks with ifIndex added (handoff 024). Reads out/walks-ifindex/*.walk; writes out/f1.json.
-Nothing of the corpus is committed. This file is the oracle: the native step and push.py are the implementations under test.
+Nothing of the corpus is committed. This file is the oracle: the preprocessing of the template and push.py are the implementations under test.
 
   corpus_f1.py [--topo-step PATH] [--tag before|after] [file-name-fragment ...]
 
-For every lldpRemTable row: the local port the oracle resolves (the step that did it, 1/2/3, or the drop reason), the ifIndex the native step and
+For every lldpRemTable row: the local port the oracle resolves (the step that did it, 1/2/3, or the drop reason), the ifIndex the preprocessing of the template and
 push.py gave, and for step-3 rows a second judgement where the walk allows it (macAddress port id against a unique ifPhysAddress; numeric port id against
 an ifIndex whose ifName equals lldpLocPortDesc).
 """
@@ -187,7 +187,7 @@ def records(text):
 
 
 def native_row(topo_step, recs, suffix, tmp):
-    """The native step on the walk reduced to ONE remote index (its rows come out sorted by ifIndex, not by index, so they cannot be paired by position)."""
+    """The preprocessing of the template on the walk reduced to ONE remote index (its rows come out sorted by ifIndex, not by index, so they cannot be paired by position)."""
     keep = []
     for rec in recs:
         oid = rec.split(" = ", 1)[0]
@@ -230,7 +230,7 @@ def analyse(name, walk, topo_step, id_major=True):
         local_num = suffix.split(".")[1]
         nrow, nerr = native_row(topo_step, recs, suffix, tmp)
         if nrow is None:
-            out["error"] = "the native step on the reduced walk of %s: %s" % (suffix, nerr or "no single row")
+            out["error"] = "the preprocessing of the template on the reduced walk of %s: %s" % (suffix, nerr or "no single row")
             return out
         step, res = resolve(cells, local_num, id_major)
         other = resolve(cells, local_num, not id_major)
@@ -247,7 +247,7 @@ def analyse(name, walk, topo_step, id_major=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_step"))
+    ap.add_argument("--topo-step", default=os.path.join(HERE, "..", "discovery", "step_golden", "topo_source"))
     ap.add_argument("--tag", default="")
     ap.add_argument("only", nargs="*")
     a = ap.parse_args()

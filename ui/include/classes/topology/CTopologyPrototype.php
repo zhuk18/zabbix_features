@@ -5862,7 +5862,7 @@ class CTopologyPrototype {
 
 	/**
 	 * The speed of a Port in bit/s (topology-1-model.md §4.8 "Speed unit", 2.89). The port attribute `speed` is the LLD macro {#IFSPEED}, which is ifHighSpeed in Mbit/s
-	 * (template_topology_by_snmp_js.yaml, preproc_topology.c); the page formats bit/s. A value that is not a number stays as it is.
+	 * (the template "Topology by SNMP"); the page formats bit/s. A value that is not a number stays as it is.
 	 *
 	 * @param mixed $value
 	 *

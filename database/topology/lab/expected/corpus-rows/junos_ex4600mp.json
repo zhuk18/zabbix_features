@@ -1,11 +1,11 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "994", "{#LOC_PORT_NUM}": "994", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:0f:4e:40", "{#REM_PORT_DESC}": "Interface Description", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "518", "{#REM_SYSNAME}": "core.example.org", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex4600-40f Ethernet Switch, kernel JUNOS 14.1, Build date: 2010-11-09 02:00:00 UTC Copyright (c) 1996-2016 Juniper Networks, Inc.", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "996", "{#LOC_PORT_NUM}": "996", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:00:00:0f:4e:40", "{#REM_PORT_DESC}": "Interface Description", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "533", "{#REM_SYSNAME}": "core.example.org", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Juniper Networks, Inc. ex4600-40f Ethernet Switch, kernel JUNOS 14.1, Build date: 2010-11-09 02:00:00 UTC Copyright (c) 1996-2016 Juniper Networks, Inc.", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Customer:  [GE/T]", "{#IFDESCR}": "ge-0/0/0", "{#IFINDEX}": "539", "{#IFNAME}": "ge-0/0/0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Customer:  [GE/T]", "{#IFDESCR}": "ge-0/0/1", "{#IFINDEX}": "540", "{#IFNAME}": "ge-0/0/1", "{#IFTYPE}": "6"},

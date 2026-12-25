@@ -103,7 +103,7 @@ try:
         else:
             check('rows skipped' not in info['error'] and 'expected' not in info['error'], '%s: no skipped rows in the info text' % case['name'], info['error'])
 
-    print('=== LLD spec 2.35 section 3.5: one Info line per source of the native step (task 224) ===')
+    print('=== LLD spec 2.35 section 3.5: one Info line per topology source of the value (task 224) ===')
     row = {'{#IFINDEX}': '1'}
     values = {'steps': {'data': [dict(row, **{'{#TOPOLOGY.TYPE}': 'port'})], 'topology': {'sources': [{'source': 'cdp', 'mib': 'not_found', 'dropped': 0}, {'source': 'lldp', 'mib': 'found', 'dropped': 2},
                                                                                               {'source': 'ports', 'mib': 'found', 'dropped': 0}]}},
@@ -126,10 +126,10 @@ try:
         time.sleep(2)
     lines = [l for l in errors.get(extra['steps'], '').split('\n') if l.startswith('Topology source')]
     check(lines == ['Topology source lldp: 2 rows dropped'],
-          'a rule with the native step: only a source with dropped rows is a line (D194)', errors.get(extra['steps']))
+          'a value with sources: only a source with dropped rows is a line (D194)', errors.get(extra['steps']))
     five = [l for l in errors.get(extra['five'], '').split('\n') if l.startswith('Topology source')]
     check(five == ['Topology source lldp: 1 rows dropped'], 'a rule with the five sources of D137: only the source with dropped rows is a line', errors.get(extra['five']))
-    check('Topology source' not in errors.get(extra['plain'], ''), 'a rule without the native step has no such line', errors.get(extra['plain']))
+    check('Topology source' not in errors.get(extra['plain'], ''), 'a value without sources has no such line', errors.get(extra['plain']))
 
     print('=== the frontend: the same table through CTopologySection::checkRows() ===')
     differences = []

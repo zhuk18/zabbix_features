@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Te0/10", "{#LOC_PORT_NUM}": "10", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Te0/11", "{#LOC_PORT_NUM}": "11", "{#SOURCE}": "lldp"},
@@ -21,7 +21,7 @@
 {"{#LOC_PORT_ID}": "Te0/6", "{#LOC_PORT_NUM}": "6", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Te0/9", "{#LOC_PORT_NUM}": "9", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "IP management Console", "{#IFDESCR}": "Mgmt 0", "{#IFINDEX}": "4095", "{#IFMAC}": "58:69:6c:06:82:3c", "{#IFNAME}": "Mg 0", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "AggregatePort 1", "{#IFINDEX}": "69", "{#IFMAC}": "58:69:6c:06:82:3b", "{#IFNAME}": "Ag1", "{#IFTYPE}": "53"},

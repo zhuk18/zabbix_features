@@ -1,6 +1,6 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "e1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:85:78:8e", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:85:78:8e", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "e11", "{#LOC_PORT_NUM}": "11", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "00:80:9f:86:0d:d8", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "00:80:9f:86:0d:d8", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#SOURCE}": "lldp"},
@@ -16,7 +16,7 @@
 {"{#LOC_PORT_ID}": "e9", "{#LOC_PORT_NUM}": "9", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "bc:ae:c5:39:45:32", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "bc:ae:c5:39:45:32", "{#REM_SYS_CAP}": "bridge wlanAccessPoint router", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "g2", "{#LOC_PORT_NUM}": "50", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:15:47:e2:e1:00", "{#REM_PORT_DESC}": "Avaya Virtual Services Platform 4450GSX-PWR+ - GbicOther Port 1/30", "{#REM_PORT_TYPE}": "macAddress", "{#REM_PORT}": "f8:15:47:e2:e1:1d", "{#REM_SYSNAME}": "v44-i1i2", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-4450GSX-PWR+ (6.0.1.0)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFDESCR}": "Ethernet Interface", "{#IFINDEX}": "1", "{#IFMAC}": "00:12:cf:c4:96:c1", "{#IFNAME}": "e1", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "Ethernet Interface", "{#IFINDEX}": "10", "{#IFMAC}": "00:12:cf:c4:96:ca", "{#IFNAME}": "e10", "{#IFTYPE}": "6"},

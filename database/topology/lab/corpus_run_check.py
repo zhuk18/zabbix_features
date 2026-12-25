@@ -2,13 +2,13 @@
 """Task 216 part 3: the C run over the vendor corpus, one walk at a time, without SNMP.
 
 For every walk of corpus/librenms/ (but for the sources of NOT_PUSHED): reset the topology tables; make one host with the name and the interface address that C1 gives it, with five trapper discovery rules (device, ports, cdp, lldp, mndp: the sources of the step parameter, D137) that have the keys and the topology
-prototypes of "Topology by SNMP"; push with `zabbix_sender` what the native step (`topo_step`, the parameters of the template) gives for each source; wait for the snapshots; request one C run; compare the
+prototypes of "Topology by SNMP"; push with `zabbix_sender` what the preprocessing steps of the template (`step_golden/topo_source`) give for each source; wait for the snapshots; request one C run; compare the
 stored topology with `expected/corpus/<walk>.json`, the fingerprint of the same walk replayed through SNMP (task 215). A source that the step rejects gets no value, as its rule gets none in C1. The server
 stays up. The automatic runs are stopped for the time of the check, as in expected_check.py.
 
     corpus_run_check.py [--files a,b | --core] [--save DIR]     --core: the walks of stands/corpus/core.txt (C1-core, 50 walks; task 240_fix); exit 0 equal, 1 differences (by natural key) or a walk that failed, 2 usage or setup error
 
-Needs ZBX_TOKEN, the server with StartTopologyManagers >= 1, bin/zabbix_sender and topo_step. It empties the topology tables of the lab database: restore the stand that was there afterwards
+Needs ZBX_TOKEN, the server with StartTopologyManagers >= 1, bin/zabbix_sender and step_golden/topo_rows. It empties the topology tables of the lab database: restore the stand that was there afterwards
 (`labsim run R1 --reset`).
 """
 import json
@@ -41,16 +41,16 @@ if not os.path.exists(SERVER_CONF):
 SERVER = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'src', 'zabbix_server', 'zabbix_server'))
 
 
-def step_values(path, parameters, roots, scratch):
-    """{source: the text that the step gives} for the sources that it does not reject."""
+def step_values(path, roots, scratch):
+    """{source: the text that the steps give} for the sources that they do not reject."""
     walk = rows_check.write_walk(path, roots, scratch)
     out = {}
-    for params in parameters:
-        p = subprocess.run([rows_check.STEP, walk] + list(params), capture_output=True)
+    for source in rows_check.SOURCES:
+        p = subprocess.run([rows_check.STEP, walk, source], capture_output=True)
         if p.returncode == 0:
-            out[params[0]] = p.stdout.rstrip(b'\n')
+            out[source] = p.stdout.rstrip(b'\n')
         elif p.returncode != 1:
-            raise RuntimeError('topo_step failed (status %d): %s' % (p.returncode, p.stderr.decode(errors='replace')[-300:]))
+            raise RuntimeError('topo_source failed (status %d): %s' % (p.returncode, p.stderr.decode(errors='replace')[-300:]))
     return out
 
 
@@ -103,7 +103,7 @@ def wait_snapshots(conn, hostid, name, values, clock, resends=None, wait=120, ag
         time.sleep(0.2)
 
 
-def one(path, api, conn, settings, groupid, parameters, roots, scratch, resends):
+def one(path, api, conn, settings, groupid, roots, scratch, resends):
     """The masked fingerprint of one walk after one C run."""
     name = corpus.host_name(path)
     ip = corpus.batch_addresses([path])[name]
@@ -111,7 +111,7 @@ def one(path, api, conn, settings, groupid, parameters, roots, scratch, resends)
     db.reset_topo(conn)
     try:
         corpus.check_walk_hosts(conn, [ip], [name])
-        values = {k: v for k, v in step_values(path, parameters, roots, scratch).items() if k not in NOT_PUSHED.get(name, ())}
+        values = {k: v for k, v in step_values(path, roots, scratch).items() if k not in NOT_PUSHED.get(name, ())}
         hostid = make_host(api, name, ip, groupid)
         subprocess.run([SERVER, '-c', SERVER_CONF, '-R', 'config_cache_reload'], capture_output=True, timeout=60)
         clock = int(time.time())
@@ -143,7 +143,7 @@ def main(argv):
         return 2
     group = settings['zabbix']['group']
     groupid = api.call('hostgroup.get', {'filter': {'name': [group]}})[0]['groupid']
-    parameters, roots = rows_check.step_parameters(), rows_check.walk_roots()
+    roots = rows_check.walk_roots()
     corpus.check_plan_hosts(conn, [[p] for p in paths])
     if save:
         os.makedirs(save, exist_ok=True)
@@ -156,7 +156,7 @@ def main(argv):
                 name = corpus.host_name(path)
                 t = time.time()
                 try:
-                    fp = one(path, api, conn, settings, groupid, parameters, roots, scratch, resends)
+                    fp = one(path, api, conn, settings, groupid, roots, scratch, resends)
                     if save:
                         expected_check.store(os.path.join(save, name), fp)
                     lines = expected_check.differences(expected_check.load(expected_check.path_of('corpus', name)), fp)

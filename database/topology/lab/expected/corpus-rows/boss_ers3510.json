@@ -1,10 +1,10 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "1/1", "{#LOC_PORT_NUM}": "1", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "f8:15:47:e3:22:00", "{#REM_PORT_DESC}": "Extreme Networks Virtual Services Platform 4450GSX-PWR+ - 1000BaseTX Port 1/1", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "1/1", "{#REM_SYSNAME}": "cox-base-vsp4k1", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "VSP-4450GSX-PWR+ (7.1.1.0)", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "core: cox-base-ibr1150", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 8", "{#IFINDEX}": "8", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/8", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "fap: cox-base-vsp4k1", "{#IFDESCR}": "Extreme Networks Ethernet Routing Switch 3510GT PWR+ Module - Port 1", "{#IFINDEX}": "1", "{#IFMAC}": "64:c3:54:52:fc:00", "{#IFNAME}": "1/1", "{#IFTYPE}": "6"},

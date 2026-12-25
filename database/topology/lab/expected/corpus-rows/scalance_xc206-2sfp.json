@@ -1,10 +1,10 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "port-008", "{#LOC_PORT_NUM}": "8", "{#REM_CHASSIS_TYPE}": "macAddress", "{#REM_CHASSIS}": "3c:41:0e:e8:4b:80", "{#REM_MAN_ADDRS}": "lldp:1.4.10.10.11.4", "{#REM_PORT_DESC}": "GigabitEthernet1/0/16", "{#REM_PORT_TYPE}": "interfaceName", "{#REM_PORT}": "Gi1/0/16", "{#REM_SYSNAME}": "C3560", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "Cisco IOS Software, C3560CX Software (C3560CX-UNIVERSALK9-M), Version 15.2(4)E8, RELEASE SOFTWARE (fc3) Technical Support: http://www.cisco.com/techsupport Copyright (c) 1986-2019 by Cisco Systems, Inc. Compiled Fri 15-Mar-19 12:14 by prod_rel_team", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "po1", "{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, Aggregation, AG1", "{#IFINDEX}": "53", "{#IFMAC}": "d4:f5:27:66:5a:d9", "{#IFNAME}": "AG1", "{#IFTYPE}": "161"},
 {"{#IFALIAS}": "vlan10", "{#IFDESCR}": "Siemens, SIMATIC NET, SCALANCE XC206-2SFP, 6GK5 206-2BS00-2AC2, HW: Version 3, FW: Version V04.02.00, SVPM81xxxxx, L3 VLAN, VLAN10", "{#IFINDEX}": "61", "{#IFMAC}": "d4:f5:27:66:5a:d0", "{#IFNAME}": "vlan10", "{#IFTYPE}": "136"},

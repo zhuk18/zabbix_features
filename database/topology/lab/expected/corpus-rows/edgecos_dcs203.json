@@ -1,17 +1,17 @@
 {
-"cdp": {"rejected": "ERROR: the SNMP walk holds no cdpCacheTable (the device does not support the MIB, or the walk[] item does not cover it)"},
-"device": {"rejected": "ERROR: the SNMP walk holds no lldpLocChassisId, lldpLocSysName or cdpGlobalDeviceId (the device does not support the MIB, or the walk[] item does not cover it)"},
+"cdp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source cdp"},
+"device": {"rejected": "ERROR: the SNMP walk holds no MIB of the source device"},
 "lldp": {"rows": [
 {"{#LOC_PORT_ID}": "Eth11/1(Port11)", "{#LOC_PORT_NUM}": "11", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth11/2(Port10)", "{#LOC_PORT_NUM}": "10", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth11/4(Port8)", "{#LOC_PORT_NUM}": "8", "{#REM_MAN_ADDRS}": "lldp:1.4.172.17.11.29 lldp:1.4.172.17.11.29 lldp:1.4.172.17.11.29 lldp:1.4.172.17.11.29 lldp:1.4.172.17.11.29 lldp:1.4.172.17.11.29", "{#REM_PORT_DESC}": "NIC 10/40Gb QSFP", "{#REM_SYS_DESC}": "ProLiant DL380 Gen10", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth18/1(Port18)", "{#LOC_PORT_NUM}": "18", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth18/2(Port14)", "{#LOC_PORT_NUM}": "14", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth18/4(Port15)", "{#LOC_PORT_NUM}": "15", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth18/2(Port14)", "{#LOC_PORT_NUM}": "14", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth18/4(Port15)", "{#LOC_PORT_NUM}": "15", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth19/1(Port19)", "{#LOC_PORT_NUM}": "19", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth19/2(Port21)", "{#LOC_PORT_NUM}": "21", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth19/3(Port17)", "{#LOC_PORT_NUM}": "17", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
-{"{#LOC_PORT_ID}": "Eth19/4(Port16)", "{#LOC_PORT_NUM}": "16", "{#REM_SYS_CAP}": "bridge wlanAccessPoint", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth19/3(Port17)", "{#LOC_PORT_NUM}": "17", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
+{"{#LOC_PORT_ID}": "Eth19/4(Port16)", "{#LOC_PORT_NUM}": "16", "{#REM_SYS_DESC}": "Emulex OneConnect 10Gb Multi function Adapter", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth23/4(Port20)", "{#LOC_PORT_NUM}": "20", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth30/1(Port30)", "{#LOC_PORT_NUM}": "30", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "Eth31/3(Port29)", "{#LOC_PORT_NUM}": "29", "{#SOURCE}": "lldp"},
@@ -33,7 +33,7 @@
 {"{#LOC_PORT_ID}": "Eth7/4(Port4)", "{#LOC_PORT_NUM}": "4", "{#REM_MAN_ADDRS}": "lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45 lldp:1.4.172.17.11.45", "{#REM_PORT_DESC}": "PCI-E Slot 3, Port 2", "{#REM_SYS_DESC}": "HPE ProLiant DL360 Gen10", "{#SOURCE}": "lldp"},
 {"{#LOC_PORT_ID}": "eth0", "{#LOC_PORT_NUM}": "1000", "{#REM_MAN_ADDRS}": "lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:1.4.240.127.1.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1 lldp:2.16.253.0.0.0.0.0.0.0.0.0.0.0.0.0.0.1", "{#REM_PORT_DESC}": "removed", "{#REM_PORT_TYPE}": "local", "{#REM_PORT}": "Eth4(Port4)", "{#REM_SYSNAME}": "removed", "{#REM_SYS_CAP}": "bridge wlanAccessPoint docsisCableDevice", "{#REM_SYS_DESC}": "SONiC Software Version: SONiC.Edgecore-SONiC_20230706_055328_ec202111_453 - HwSku: Accton-AS4630-54TE - Distribution: Debian 11.7 - Kernel: 5.10.0-8-2-amd64", "{#SOURCE}": "lldp"}
 ]},
-"mndp": {"rejected": "ERROR: the SNMP walk holds no mtxrNeighborTable (the device does not support the MIB, or the walk[] item does not cover it)"},
+"mndp": {"rejected": "ERROR: the SNMP walk holds no MIB of the source mndp"},
 "ports": {"rows": [
 {"{#IFALIAS}": "Management Port", "{#IFDESCR}": "eth0", "{#IFINDEX}": "1000", "{#IFMAC}": "d0:77:ce:4b:bd:7a", "{#IFNAME}": "eth0", "{#IFTYPE}": "6"},
 {"{#IFALIAS}": "Server: removed", "{#IFDESCR}": "Ethernet10", "{#IFINDEX}": "11", "{#IFMAC}": "d0:77:ce:4b:bd:7a", "{#IFNAME}": "Eth11/1(Port11)", "{#IFTYPE}": "6"},
