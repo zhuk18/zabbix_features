@@ -162,7 +162,8 @@ def make_agent_host():
         if len(found) != 1:
             raise RuntimeError('the template "Linux by Zabbix agent" has %d prototype(s) for %s (expected 1): %s' % (len(found), role, found))
         ROLE_KEYS[role] = found[0]
-    rule = db("select itemid from items where hostid = %s and key_ = 'net.if.discovery'" % hostid)
+    # the rule of the prototypes, whatever its key is in the template (task 242: net.if.get.discovery)
+    rule = db("select lldruleid from item_discovery where itemid = %s" % prototypes[ROLE_KEYS[ROLE_PATTERNS[0][0]]])
     interface = db("select interfaceid from interface where hostid = %s and type = 1" % hostid)
     for name in AGENT_NAMES:
         for role, template_key in ROLE_KEYS.items():

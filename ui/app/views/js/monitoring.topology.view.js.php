@@ -2519,8 +2519,8 @@ const view = new class {
 			// what the neighbors say about a Device without a host (§12.5): one line, the full text in the hint
 			[<?= json_encode(_('Description')) ?>, node.type === 'device' ? addresses?.sys_desc : null, true,
 				addresses?.sys_desc ? `<span class="topology-sys-desc">${esc(addresses.sys_desc)}</span>` : null],
-			[<?= json_encode(_('Device class')) ?>, class_text, true, class_html]]
-			.filter(([, value]) => value).map(([label, value, can_copy, html]) => `<label>${esc(label)}</label><div class="form-field topology-address-value${html ? ' topology-class-value' : ''}" title="${esc(value)}">${html ?? esc(value)}${can_copy ? ' ' + copy(value, label) : ''}</div>`).join('');
+			[<?= json_encode(_('Device class')) ?>, class_text, true, class_html, ' topology-class-value']]
+			.filter(([, value]) => value).map(([label, value, can_copy, html, value_class = '']) => `<label>${esc(label)}</label><div class="form-field topology-address-value${value_class}" title="${esc(value)}">${html ?? esc(value)}${can_copy ? ' ' + copy(value, label) : ''}</div>`).join('');
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
 		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';
 		return `<details class="topology-section topology-identity" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Identity')) ?>)}</summary>` +
@@ -3857,7 +3857,12 @@ const view = new class {
 		// (the rule is for every node: a Host without a Device too; a Proxy is in the view by the view scope rules)
 		// V-1 item 1: a Device that is in a Junction (or the reporter of one) is drawn without a link of its own, also with "Show devices without links" off
 		const in_junction = new Set(junction_nodes.flatMap(junction_node => [String(junction_node.parent), ...junction_node.devices.map(String)]));
-		nodes = nodes.filter(node => G.isDrawn(node, {has_link: link_count.has(String(node.id)) || in_junction.has(String(node.id)), show_unlinked: this.show_unlinked, only_duplicates: this.only_duplicates,
+		// §12.4: both ends of the line to a hidden neighbor are drawn; the neighbor can have no link of its own
+		const ghost_ends = new Set(this.unacknowledgedShadows()
+			.filter(({shadow}) => shadow.hidden_device_id !== null && shadow.local_device_id !== null)
+			.flatMap(({shadow}) => [shadow.local_device_id, shadow.remote_device_id ?? shadow.hidden_device_id])
+			.map(id => String(resolve_display_id(String(id)))));
+		nodes = nodes.filter(node => G.isDrawn(node, {has_link: link_count.has(String(node.id)) || in_junction.has(String(node.id)) || ghost_ends.has(String(node.id)), show_unlinked: this.show_unlinked, only_duplicates: this.only_duplicates,
 			is_focus: String(node.id) === focus_id, is_pinned: this.pinned.has(String(node.id))}));
 		nodes.push(...group_nodes.filter(group_node => nodes.some(node => String(node.id) === group_node.parent)));
 		// a projection is drawn with its reporter and at least two of its Devices (the others of the view may be folded into a group or hidden)

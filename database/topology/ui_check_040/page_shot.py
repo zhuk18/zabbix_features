@@ -481,7 +481,7 @@ CHECKS = {
             source_lines_visible: Array.from(section.querySelectorAll('details.topology-address-sources .topology-address-source')).filter(e => e.checkVisibility ? e.checkVisibility() : e.offsetHeight > 0).length,
             duplicate_addresses: (() => { const v = Array.from(section.querySelectorAll('.topology-address-head .topology-address-value')).map(e => e.textContent); return v.length - new Set(v).size; })()};
         r.counts_ok = r.counts.every(t => /^reported by \d+ ports? of \d+ hosts?$/.test(t));
-        r.ok = labels.length > 0 && r.labels.every(t => t === 'System name' || t === 'Hardware ID' || t === 'Device class') && r.identity_open && r.addresses_open && !r.labels_cut.length && !r.out_of_panel.length && (r.addresses > 0 || r.empty) && r.counts_ok && r.sources_open === 0 && r.source_lines_visible === 0 && r.duplicate_addresses === 0;
+        r.ok = labels.length > 0 && r.labels.every(t => ['System name', 'Hardware ID', 'Description', 'Device class', 'Discovery', 'Exclude'].includes(t)) && r.identity_open && r.addresses_open && !r.labels_cut.length && !r.out_of_panel.length && (r.addresses > 0 || r.empty) && r.counts_ok && r.sources_open === 0 && r.source_lines_visible === 0 && r.duplicate_addresses === 0;
         return r;
     })()''',
     # model §12.2, §12.1 (2.47, task 057): with a Device that has a duplicate candidate selected (--select), the panel names the reason in words and offers Merge,
@@ -623,10 +623,14 @@ CHECKS = {
         const svg = document.getElementById('topology-canvas').getBoundingClientRect();
         const boxes = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).map(g => g.getBoundingClientRect());
         const left = Math.min(...boxes.map(b => b.left)), right = Math.max(...boxes.map(b => b.right)), top = Math.min(...boxes.map(b => b.top)), bottom = Math.max(...boxes.map(b => b.bottom));
+        // D203: the search field and the zoom buttons lie over the top of the area, the graph is centred in what is below them
+        const strip = Math.max(...['.topology-find', '.topology-map-controls'].map(selector => document.querySelector(selector).getBoundingClientRect().bottom));
+        const free_top = Math.max(svg.top + 24, strip + 8), free_bottom = svg.bottom - 24;
         const r = {k_before: Math.round(before * 100) / 100, k_after: Math.round(view.zoom_transform.k * 100) / 100, nodes: boxes.length,
+            below_controls: top >= strip - 1,
             inside: left >= svg.left - 1 && right <= svg.right + 1 && top >= svg.top - 1 && bottom <= svg.bottom + 1,
-            centre_offset: [Math.round((left + right) / 2 - (svg.left + svg.right) / 2), Math.round((top + bottom) / 2 - (svg.top + svg.bottom) / 2)]};
-        r.ok = r.inside && Math.abs(r.centre_offset[0]) <= 3 && Math.abs(r.centre_offset[1]) <= 3 && r.k_after > 0;
+            centre_offset: [Math.round((left + right) / 2 - (svg.left + svg.right) / 2), Math.round((top + bottom) / 2 - (free_top + free_bottom) / 2)]};
+        r.ok = r.inside && r.below_controls && Math.abs(r.centre_offset[0]) <= 3 && Math.abs(r.centre_offset[1]) <= 3 && r.k_after > 0;
         return r;
     })()''',
     # model §12.8 (2.72, 2.74; tasks 092, 093): for every leaf group of the view, unfolded alone (a new layout each time): the leaves are on one or two staggered arcs around the parent, the radius is

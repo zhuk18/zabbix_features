@@ -45,7 +45,7 @@ check(js("(() => { const t = document.querySelector('#topology-canvas g.topology
 text = P.node_menu(js, 'SW12-10-CORE-6000-48G', node_type='host')
 check(all(word in text for word in ('Latest data', 'Problems', 'Inventory')) and 'Topology' in text, 'the host menu (Latest data, Problems, Inventory ...) and the section Topology', text)
 check('Focus' in text and 'Discovered links' in text, 'the section Topology has "Focus" and "Discovered links"', text)
-check('Unfold' not in text and 'Fold' not in text, 'no Fold / Unfold: SW12 has no folded neighbors', text)
+check('Unfold 5 devices' in text, 'Unfold: the 5 end devices of SW12 that are known by the MAC of their port are folded (D200)', text)
 check(js("document.querySelectorAll('#topology-details .topology-host-name').length") == 0, 'a click on the label opens a menu and does not open the panel', js("document.getElementById('topology-details').textContent.slice(0, 60)"))
 close_menu(js)
 check(js("document.getElementById('topology-canvas').querySelectorAll('.topology-selected').length") == 0, 'a click on the label selects nothing')
@@ -86,7 +86,7 @@ check('Associate' in text and 'Delete Device' in text, 'it has "Associate" and "
 close_menu(js)
 
 print('=== the label of a Proxy: the section Topology only (a node made for the check) ===')
-proxy = js("""(() => { const items = view.nodeMenuItems({type: 'proxy', id: 'proxy:1', name: 'P', label: 'P', device: {id: '99', represented: true, duplicates: [], dismissed: []}});
+proxy = js("""(() => { const items = view.nodeMenuItems({type: 'proxy', id: 'proxy:1', name: 'P', label: 'P', device: {id: '99', name: 'P', represented: true, duplicates: [], dismissed: []}});
     return items.map(i => i.label); })()""")
 check(proxy == ['Discovered links', 'Remove association'], 'a Proxy: only topology actions that apply (no Focus: it is not a host)', proxy)
 
@@ -118,8 +118,8 @@ if P.BUNDLE:
     check('↔' in js("document.querySelector('#topology-details h2').textContent") and js("document.querySelectorAll('#topology-details [data-member]').length") > 0, '"Link details" of a bundle opens the bundle panel')
 else:
     P.skip_bundle('the menu of a bundle line and "Link details" of a bundle')
-ghost = js("""(() => view.lineMenuItems({ghost: {entry: {edge_id: 7}, shadow: {hidden_device_id: 5}}, open() {}}).map(i => i.label))()""")
-check(ghost == ['Link details', 'Keep manual', 'Accept discovery'], 'a ghost line (a manual link that discovery contradicts): Link details, Keep manual, Accept discovery', ghost)
+ghost = js("""(() => view.lineMenuItems({ghost: {entry: {edge_id: 7}, shadow: {hidden_device_id: 5, local_port: 'p1', reporter: {hostid: '1', name: 'H'}}}, open() {}}).map(i => i.label))()""")
+check(ghost == ['Link details', 'Discovered links (H p1)', 'Keep manual', 'Accept discovery'], 'a ghost line (a manual link that discovery contradicts): Link details, Discovered links of the reporting port, Keep manual, Accept discovery', ghost)
 manual = js("""(() => view.lineMenuItems({link: {type: 'device_link', edge_id: 9, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}, source_port_id: null, target_port_id: null}, open() {}}).map(i => i.separator ? '---' : i.label))()""")
 check(manual == ['Link details', '---', 'Delete link'], 'a manual device link: Link details, a separator and Delete link (with the confirmation)', manual)
 print('=== the panel: the Zabbix font, no kind badge, the class icon (task 117 section 8; UI spec 0.8 item 9) ===')

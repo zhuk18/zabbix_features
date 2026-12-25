@@ -95,7 +95,7 @@ def center(js, selector, text=None):
 
 def open_view():
     chrome, ws, js = P.open_page(cookie, 'contra', 9880)
-    js("document.getElementById('topology-legend').style.display = 'none'; window.confirm = () => true; window.__alerts = []; window.alert = text => { window.__alerts.push(String(text)); }")
+    js("document.getElementById('topology-legend').style.display = 'none'; window.confirm = () => true;")
     js("view.unfolded.clear(); view.render()")
     P.idle(js)
     return chrome, ws, js
@@ -206,10 +206,11 @@ try:
         hold_after_poll()
         panel_button(ws, js, 'accept')
         # task 158 (D42, model 2.145 §9.6): Accept discovery marks M as accepted and requests a run; nothing is deleted and nothing runs in the request. The page tells it and draws M as accepted.
-        P.until(js, "window.__alerts && window.__alerts.length === 1", 'the page tells that a run is requested', 120)
+        said_boxes = "Array.from(document.querySelectorAll('.msg-good')).map(e => e.textContent).filter(t => t.includes('A run is requested'))"
+        P.until(js, said_boxes + '.length === 1', 'the page tells that a run is requested', 120)
         sql("update topo_run set owner = 'contradiction_check', heartbeat = unix_timestamp() where id = 1 and owner = ''")
         check(run_row()[3] == 'contradiction_check' and run_row()[0] != '0', 'the request waits (the check holds the lock of the run)', run_row())
-        said = js('window.__alerts')[0]
+        said = js(said_boxes)[0]
         check('A run is requested' in said and 'replaced at the next run' in said, 'the message says that a run is requested and that M is replaced at the next run', said)
         P.idle(js)
         e = entry(manual)

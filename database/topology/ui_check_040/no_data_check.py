@@ -43,9 +43,7 @@ try:
 
     host = db("select hostid, name from hosts where host = '%s'" % SWITCH_HOST).split('\t')
     check(len(host) == 2, 'the office host %s is in the lab' % SWITCH_HOST, host)
-    js("""(() => { jQuery('#hostid').multiSelect('addData', [{id: %s, name: %s}]); document.getElementById('topology-filter-hops').value = '1'; document.getElementById('topology-filter-apply').click(); return 1; })()"""
-       % (json.dumps(host[0]), json.dumps(host[1])))
-    P.after_input(js)
+    # no focus host: an unfolded group has a line for each end Device (UI spec §12.8; with a focus host it has one line to the frame)
     js("(view.leaf_groups ?? []).forEach(g => view.unfoldGroup(g.parent))")      # set-up: the end Devices of SW15 are in a leaf group, folded until the group is unfolded
     P.until(js, "view.drawn_nodes.some(n => n.label === %s)" % json.dumps(END_DEVICE), 'the end Device %s is drawn after the unfold' % END_DEVICE)
     P.after_input(js)

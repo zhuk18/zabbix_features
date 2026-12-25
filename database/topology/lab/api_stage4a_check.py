@@ -107,7 +107,7 @@ try:
         details = json.loads(r['details'])
         check(r['username'] == admin['name'] and r['userid'] == admin['userid'] and r['action'] == '0' and r['resourcetype'] == '62', 'the record: resource "Topology run" (62), the user, the action add (0)', r)
         check(details.get('topologyrun.requested_reason') == ['add', 'user'] and details.get('topologyrun.requested_by') == ['add', admin['name']] and details.get('topologyrun.status') == ['add', 'requested'], 'its details: who requested, the reason, the status', details)
-    page = Session('Topo', os.environ.get('ZBX_UI_PASSWORD', '')).get('zabbix.php?action=auditlog.list') if os.environ.get('ZBX_UI_PASSWORD') else ''
+    page = Session(os.environ.get('ZBX_UI_USER', 'Admin'), os.environ.get('ZBX_UI_PASSWORD', '')).get('zabbix.php?action=auditlog.list') if os.environ.get('ZBX_UI_PASSWORD') else ''
     if page:
         check('Topology run' in page, 'Reports > Audit log: the resource "Topology run" is in the filter')
 

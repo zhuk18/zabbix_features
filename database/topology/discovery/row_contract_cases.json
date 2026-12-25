@@ -1,11 +1,12 @@
 {
- "comment": "The row contract of model §5.2 as a table (task 128 part 1). Read by ui_check_040/row_contract_check.py (the server, through trapper rules) and by lab/php/row_contract_frontend.php (CTopologySection::checkRows). valid_rows: rows that the server keeps; `reserved`: a type of release 3 (no rule of it can be made in release 1): the page check does not send it to the server, the frontend side and test_contract_tables.php use it (every macro of a table has a case); (task 138: no case differs; the frontend keys `frontend` and `reason` are no longer in use)",
+ "comment": "The row contract of model §5.2 as a table (task 128 part 1). Read by ui_check_040/row_contract_check.py (the server, through trapper rules) and by lab/php/row_contract_frontend.php (CTopologySection::checkRows). Every row says its type in {#TOPOLOGY.TYPE} (model §5.1): without it a row with only {#SNMPINDEX} has none. valid_rows: rows that the server keeps; `reserved`: a type of release 3 (no rule of it can be made in release 1): the page check does not send it to the server, the frontend side and test_contract_tables.php use it (every macro of a table has a case); (task 138: no case differs; the frontend keys `frontend` and `reason` are no longer in use)",
  "cases": [
   {
    "name": "ports-ifindex",
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "5",
      "{#IFNAME}": "Gi0/5"
     }
@@ -20,6 +21,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "1"
     }
    ],
@@ -33,6 +35,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#SNMPINDEX}": "7",
      "{#IFNAME}": "eth7"
     }
@@ -47,6 +50,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "5",
      "{#SNMPINDEX}": "99"
     }
@@ -61,6 +65,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "",
      "{#SNMPINDEX}": "8"
     }
@@ -75,6 +80,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "",
      "{#IFNAME}": "x"
     }
@@ -90,6 +96,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "",
      "{#SNMPINDEX}": ""
     }
@@ -105,6 +112,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFNAME}": "x",
      "{#IFDESCR}": "y"
     }
@@ -119,10 +127,12 @@
    "name": "ports-no-macros",
    "type": 1,
    "rows": [
-    {}
+    {
+     "{#TOPOLOGY.TYPE}": "port"
+    }
    ],
    "valid": 0,
-   "why": "a row with no macro",
+   "why": "a port row with no other macro",
    "valid_rows": 0,
    "rows_total": 1,
    "info": "1 of 1 rows skipped"
@@ -132,6 +142,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "abc"
     }
    ],
@@ -146,6 +157,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "3",
      "{#REM_SYS_DESC}": "RouterOS 7.13.4",
      "{#REM_SYSNAME}": "sw2"
@@ -161,6 +173,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#LOC_PORT_NUM}": "10",
      "{#REM_CHASSIS}": "aa:bb:cc:00:00:02"
     }
@@ -175,6 +188,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFNAME}": "Gi0/1",
      "{#REM_MGMT_IP}": "10.0.0.2"
     }
@@ -189,6 +203,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "3",
      "{#REM_MAN_ADDRS}": "raw"
     }
@@ -203,6 +218,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#SNMPINDEX}": "1.2.3",
      "{#REM_SYSNAME}": "sw2"
     }
@@ -218,6 +234,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#SNMPINDEX}": "1.2.3",
      "{#IFINDEX}": "4",
      "{#REM_SYSNAME}": "sw2"
@@ -233,6 +250,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#REM_SYSNAME}": "sw2"
     }
    ],
@@ -247,6 +265,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "3"
     }
    ],
@@ -261,6 +280,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "3",
      "{#REM_CHASSIS}": "",
      "{#REM_SYSNAME}": ""
@@ -277,6 +297,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "",
      "{#REM_SYSNAME}": "sw2"
     }
@@ -292,6 +313,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#REM_PORT}": "Gi0/2"
     }
    ],
@@ -306,6 +328,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#LOC_PORT_NUM}": "x",
      "{#REM_SYSNAME}": "sw2"
     }
@@ -321,6 +344,7 @@
    "type": 5,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_CHASSIS}": "aa:bb:cc:00:00:09"
     }
    ],
@@ -334,6 +358,7 @@
    "type": 5,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_CDP_DEVICE_ID}": "sw9.example"
     }
    ],
@@ -347,6 +372,7 @@
    "type": 5,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_SYSNAME}": "sw9"
     }
    ],
@@ -360,6 +386,7 @@
    "type": 5,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_CHASSIS_TYPE}": "macAddress",
      "{#LOC_SYS_CAP}": "bridge"
     }
@@ -375,6 +402,7 @@
    "type": 5,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_CHASSIS}": "",
      "{#LOC_SYSNAME}": ""
     }
@@ -390,9 +418,11 @@
    "type": 5,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_SYSNAME}": "sw9"
     },
     {
+     "{#TOPOLOGY.TYPE}": "device",
      "{#LOC_SYSNAME}": "sw10"
     }
    ],
@@ -407,13 +437,16 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "3",
      "{#REM_SYSNAME}": "a"
     },
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#REM_SYSNAME}": "b"
     },
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "4"
     }
    ],
@@ -428,6 +461,7 @@
    "type": 1,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "port",
      "{#IFINDEX}": "1",
      "{#IFNAME}": "Gi0/1",
      "{#IFDESCR}": "uplink",
@@ -451,6 +485,7 @@
    "type": 2,
    "rows": [
     {
+     "{#TOPOLOGY.TYPE}": "neighbor",
      "{#IFINDEX}": "2",
      "{#LOC_PORT_NUM}": "2",
      "{#LOC_PORT_ID}": "Gi0/2",

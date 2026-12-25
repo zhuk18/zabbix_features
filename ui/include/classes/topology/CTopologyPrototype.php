@@ -1266,6 +1266,12 @@ class CTopologyPrototype {
 				$node_ids = array_values(array_unique($node_ids));
 			}
 		}
+		// UI spec §12.1 item 7: the neighbor that a contradicted manual link hides is drawn with its line. It can be a Device with no other link, which no
+		// walk over links reaches.
+		$contradictions = self::getContradictions();
+		if ($node_ids !== null && !$empty_scope && !$duplicates) {
+			$node_ids = self::addHiddenNeighbors($node_ids, $contradictions);
+		}
 		// 2.136: the scope is counted before the graph data is built (getGraph() answers with the count when it is over the limit)
 		if ($limited && $node_ids !== null && ($count = self::scopeNodeCount($node_ids, $duplicates ? [] : $transient_hostids, $junctions)) > self::VIEW_NODE_LIMIT) {
 			return ['too_many' => $count];
@@ -1273,7 +1279,6 @@ class CTopologyPrototype {
 
 		$devices = self::getDevices($node_ids, $duplicates ? [] : $transient_hostids);
 		$relations = self::getRelations($node_ids);
-		$contradictions = self::getContradictions();
 		// a Device with a badge other than "possible duplicate" (an unacknowledged hidden neighbor of a contradicted manual link) is in no leaf group (§12.8)
 		$badge_device_ids = [];
 		foreach ($contradictions as $entry) {
@@ -1296,6 +1301,45 @@ class CTopologyPrototype {
 			// and details. Strings inside come from the network and are escaped where they are rendered.
 			'contradictions' => $contradictions
 		];
+	}
+
+	/**
+	 * The view with the hidden neighbors of its contradicted manual links: a neighbor that is not acknowledged, of a link with an end in the view, and the
+	 * Host or Proxy that represents it.
+	 *
+	 * @param string[] $node_ids
+	 */
+	private static function addHiddenNeighbors(array $node_ids, array $contradictions): array {
+		$in_view = array_flip($node_ids);
+		$hidden_ids = [];
+
+		foreach ($contradictions as $entry) {
+			if (!isset($in_view[$entry['device_a']]) && !isset($in_view[$entry['device_b']])) {
+				continue;
+			}
+
+			foreach ($entry['shadows'] as $shadow) {
+				if (!$shadow['acknowledged'] && $shadow['hidden_device_id'] !== null && !isset($in_view[$shadow['hidden_device_id']])) {
+					$hidden_ids[$shadow['hidden_device_id']] = true;
+				}
+			}
+		}
+
+		if (!$hidden_ids) {
+			return $node_ids;
+		}
+
+		$result = DBselect('SELECT id,represented_by_node_id FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.
+			dbConditionId('id', array_keys($hidden_ids)));
+		while ($row = DBfetch($result, false)) {
+			$node_ids[] = (string) $row['id'];
+
+			if ($row['represented_by_node_id'] !== null) {
+				$node_ids[] = (string) $row['represented_by_node_id'];
+			}
+		}
+
+		return array_values(array_unique($node_ids));
 	}
 
 	/**
@@ -2439,7 +2483,8 @@ class CTopologyPrototype {
 				$device_level[$link['src_id']] = [
 					'id' => $link['id'], 'discovered_via' => (string) ($link_attrs['discovered_via'] ?? 'lldp'),
 					'reason' => (string) ($link_attrs['far_port_reason'] ?? ''),
-					'device' => json_decode($link['device_attrs'], true)['sysname'] ?? null,
+					'device' => self::nodeLabel('device', null, ...array_map(static fn (string $key): ?string =>
+						json_decode($link['device_attrs'], true)[$key] ?? null, ['sysname', 'chassis_id', 'mgmt_ip'])),
 					'device_id' => (string) $link['dst_id'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null
 				];
 			}
@@ -5959,7 +6004,9 @@ class CTopologyPrototype {
 				' AND ('.dbConditionId('link.src_id', $portids).' OR '.dbConditionId('link.dst_id', $portids).')'
 		);
 		while ($row = DBfetch($result)) {
-			$name = self::attrs($row)['sysname'];
+			// the name of the node on the graph (§12.2): a neighbor known only by a MAC has no system name (D200)
+			$attrs = self::attrs($row);
+			$name = self::nodeLabel('device', null, $attrs['sysname'] ?? null, $attrs['chassis_id'] ?? null, $attrs['mgmt_ip'] ?? null);
 			if (in_array($row['src_id'], $portids)) {
 				$names[$row['src_id']] = $name;
 			}

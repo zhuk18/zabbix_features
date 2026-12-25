@@ -70,7 +70,7 @@ try:
     check(not r['title_visible'] and not r['has_device_details'], 'no "Device details" on the node panel', [r['title_text'], r['title_visible']])
     check(r['icon'] and r['name'] == 'SW12-10-CORE-6000-48G' and r['kind'] == 'Zabbix host' and not r['badge'], 'header (UI spec 0.8 §12.10 item 9): the class icon, the name, the kind as grey text at the start of the summary line, no kind badge', [r['name'], r['kind']])
     check(r['actions'] == [], 'the header has no action row: Focus, Discovered links and the menu are in the menu of the label (task 117 section 3)', r['actions'])
-    check(r['summary'].startswith('Zabbix host · 11 links to 7 neighbors · 58 ports (30 up)'), 'summary line "<kind> · <N> links to <M> neighbors · <P> ports (<U> up)" (and the problem counters after it)', r['summary'])
+    check(r['summary'].startswith('Zabbix host · 16 links to 12 neighbors · 58 ports (30 up)'), 'summary line "<kind> · <N> links to <M> neighbors · <P> ports (<U> up)" (and the problem counters after it)', r['summary'])
     check(r['rows'] >= 5 and r['row_controls'] == 0, 'no button or link on a Links row but the neighbor and the toggle', [r['rows'], r['row_controls']])
     check(all(n == 2 for n in r['line_counts']) and all(h <= 70 for h in r['row_heights']) and r['row_overflow'] == 0, 'a row has two lines (line 1: neighbor; line 2: ports, status, source, load) and nothing is wider than the panel', [r['line_counts'], r['row_heights'], r['row_overflow']])
     if P.BUNDLE:
@@ -84,7 +84,7 @@ try:
         check(len(bundles) == 4 and all(b[1] <= 20 and b[2] <= 60 and ' ↔ ' not in b[0] for b in bundles), '2.78: a bundle row has two text lines (line 2 does not wrap) and no ports in line 2', bundles)
     else:
         P.skip_bundle('the bundle rows of the Links section (core-lag x2, Trk1 x2; two text lines)')
-    check(all(' in ' in t or t.endswith('—') or '%' in t for t in r['line2']), 'line 2 has the load "in x % / out y %"', r['line2'])
+    check(any(' in ' in t for t in r['line2']) and not any('—' in t for t in r['line2']), 'line 2 has the load "in x % / out y %"; a part with no value is left out (§12.5)', r['line2'])
     # the Links section replaces the group Connected; the Ports section has the others, folded
     groups = js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group')).map(e => [e.dataset.group, e.open, e.querySelector('summary').textContent.trim()])")
     check(groups and all(not g[1] for g in groups) and 'connected' not in [g[0] for g in groups], 'Ports: the other groups, folded, and no group Connected', groups)
@@ -99,16 +99,16 @@ try:
 
     print('=== a row and its line ===')
     js("document.body.click()")
-    row = js("""(() => { const r = Array.from(document.querySelectorAll('#topology-details .topology-links-table tr.topology-link-row')).filter(x => !x.hidden && !x.classList.contains('topology-link-bundle'))[0];
+    row = js("""(() => { const r = Array.from(document.querySelectorAll('#topology-details .topology-links-table tr.topology-link-row')).filter(x => !x.hidden && !x.classList.contains('topology-link-bundle') && view.line_entries.some(e => e.link && String(e.link.edge_id) === x.dataset.edges))[0];
         r.scrollIntoView({block: 'center'}); const b = r.getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2, edges: r.dataset.edges}; })()""")
     P.after_input(js)
-    row = js("""(() => { const r = Array.from(document.querySelectorAll('#topology-details .topology-links-table tr.topology-link-row')).filter(x => !x.hidden && !x.classList.contains('topology-link-bundle'))[0];
+    row = js("""(() => { const r = Array.from(document.querySelectorAll('#topology-details .topology-links-table tr.topology-link-row')).filter(x => !x.hidden && !x.classList.contains('topology-link-bundle') && view.line_entries.some(e => e.link && String(e.link.edge_id) === x.dataset.edges))[0];
         const b = r.getBoundingClientRect(); return {x: b.left + b.width / 2, y: b.top + b.height / 2, edges: r.dataset.edges}; })()""")
     mouse(ws, row['x'], row['y'])
     P.after_input(js)
     state = js("(() => ({hover: !!view.hover_entry, edge: view.hover_entry ? String(view.hover_entry.link.edge_id) : null, glow: document.querySelectorAll('.topology-link-hover').length, row: document.querySelectorAll('tr.topology-row-hover').length}))()")
     check(state['hover'] and state['edge'] == row['edges'] and state['glow'] >= 1, 'a hover on a row highlights its line', [state, row['edges']])
-    mouse(ws, 700, 700)
+    mouse(ws, 5, 5)      # the page header: no line is there
     P.after_input(js)
     check(js("!view.hover_entry"), 'the pointer leaves the row: no hover on the line')
     # a hover on a line marks its row: the pointer on the line of a row of the open panel (the middle of the line, then other points of it when a node or another line is there)
@@ -221,7 +221,7 @@ try:
     P.after_input(js)
     r = js("""(() => ({copies: document.querySelectorAll('#topology-details .topology-identity .topology-copy-button').length, rows: document.querySelectorAll('#topology-details .topology-identity .topology-address-identity label').length,
         addresses: (document.querySelector('#topology-details .topology-addresses > summary') || {textContent: ''}).textContent.trim(), icon: !!document.querySelector('#topology-details .topology-node-head .topology-node-icon')}))()""")
-    check(r['copies'] == 3 and r['rows'] == 3, 'Identity: the system name, the hardware ID and the device class, each with Copy', r)
+    check(r['copies'] == 4 and r['rows'] == 6, 'Identity: the system name, the hardware ID, the description and the device class, each with Copy, then Discovery and Exclude', r)
     check(re.fullmatch(r'Addresses \(\d+\)', r['addresses']) is not None and r['icon'], 'a Device without a host: the section Addresses (N) of its own and the class icon in the header', r)
 
 finally:

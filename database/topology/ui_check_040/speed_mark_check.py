@@ -221,7 +221,7 @@ try:
     mouse('mousePressed', m1['x'], m1['y'])
     mouse('mouseReleased', m1['x'], m1['y'])
     menu = P._menu_choose(js, None)
-    check('Link details' in menu and 'Discovered links' in menu, 'the click on the mark of HUB-B opens the line menu (Link details, Discovered links ...)', menu)
+    check('Link details' in menu and 'Discovered links' not in menu, 'the click on the mark of HUB-B opens the line menu (Link details; no Discovered links: neither end is a host)', menu)
     check(js("!document.getElementById('topology-details').textContent.includes('MK-B')") or 'MK-B' not in panel_text().split('\n')[0], 'the click did not open the panel by itself', panel_text()[:100])
     shot('121-mark-menu.png', {'x': m1['x'], 'y': m1['y']})
     P._menu_choose(js, 'Link details')
@@ -241,7 +241,7 @@ try:
     fill = js("(() => { const p = document.querySelector('#topology-canvas g.topology-speed-mark path'); const c = getComputedStyle(p).fill.match(/\\d+/g).map(Number); return c; })()")
     dist = min(sum((a - int(h[i * 2:i * 2 + 2], 16)) ** 2 for i, a in enumerate(fill[:3])) ** 0.5 for h in SEVERITY)
     check(max(fill[:3]) < 100 and dist > 80, 'the mark is dark grey (%s), far from every severity colour of §4.8 (distance %d)' % (fill[:3], dist), [fill, dist])
-    legend_fill = js("(() => { const p = document.querySelector('#topology-legend .topology-legend-row svg path[style*=\"stroke-linejoin\"]'); return p ? getComputedStyle(p).fill : null; })()")
+    legend_fill = js("(() => { const p = document.querySelector('#topology-legend .topology-legend-row svg path[style*=\"374151\"]'); return p ? getComputedStyle(p).fill : null; })()")
     check(legend_fill == js("getComputedStyle(document.querySelector('#topology-canvas g.topology-speed-mark path')).fill"), 'the legend swatch has the same colour', legend_fill)
     hover(5, 5)
 
