@@ -291,6 +291,9 @@ static int	topology_manager_global_mark(zbx_dbconn_t *coord_db, const char *owne
 	return ret;
 }
 
+/* A row `running` is a crash (topology-10 section 7.1 item 3) when its owner is an earlier start of this server, or another HA node that sends
+ * no heartbeat any more, or when the lock of the dead run was taken over: the owner is empty, an operator action or the housekeeper. Such an
+ * owner can still work: its `owner` and `heartbeat` stay. A working run and a run stopped with the server (`interrupted`) are not a crash. */
 static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_node, zbx_uint64_t server_start)
 {
 	zbx_db_result_t	result, current;
@@ -298,11 +301,11 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	zbx_jsonobj_t	mark_obj;
 	zbx_jsonobj_t	*stage_obj, *host_obj, *step_obj, *snapshots_obj, *snapshot_obj, *id_obj, *hash_obj;
 	zbx_json_t	wrapper;
-	char		old_node[80], owner_esc[190], error_text[512];
+	char		old_node[80], old_owner[190], error_text[512];
 	char		old_token[80];
-	char		*escaped_mark, *escaped_error, *old_mark;
+	char		*escaped_mark, *escaped_error, *old_mark, *owner_esc;
 	long long	owner_pid = 0, owner_start = 0;
-	int		old = 0, remote_old = 0, heartbeat = 0, now = (int)time(NULL), ret;
+	int		old = 0, remote_old = 0, taken_over = 0, heartbeat = 0, now = (int)time(NULL), ret;
 
 	result = zbx_dbconn_select(db, "select r.status,r.owner,r.heartbeat,m.crash_mark from topo_run r"
 			" left join topo_run_mark m on m.id=1 where r.id=1");
@@ -318,22 +321,28 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 		zbx_db_free_result(result);
 		return SUCCEED;
 	}
-	zbx_strlcpy(owner_esc, row[1], sizeof(owner_esc));
+	zbx_strlcpy(old_owner, row[1], sizeof(old_owner));
 	heartbeat = atoi(row[2]);
 	old_mark = NULL != row[3] ? zbx_strdup(NULL, row[3]) : zbx_strdup(NULL, "");
 	zbx_db_free_result(result);
 	result = NULL;
-	if (4 == sscanf(owner_esc, "%79[^:]:%79[^:]:%lld:%lld", old_token, old_node, &owner_pid, &owner_start))
+	/* the owners that are not a run: "action:..." of the frontend, "hk-..." of the housekeeper */
+	if ('\0' == *old_owner || 0 == strncmp(old_owner, "action:", ZBX_CONST_STRLEN("action:")) ||
+			0 == strncmp(old_owner, "hk-", ZBX_CONST_STRLEN("hk-")))
 	{
-		if (0 == strcmp(local_node, old_node))
-			old = owner_start < (long long)server_start;
-		else
-			remote_old = 1;
+		taken_over = 1;
+		old = 1;
+	}
+	else if (4 == sscanf(old_owner, "%79[^:]:%79[^:]:%lld:%lld", old_token, old_node, &owner_pid, &owner_start) &&
+			0 == strcmp(local_node, old_node))
+	{
+		old = owner_start < (long long)server_start;
 	}
 	else
+	{
 		remote_old = 1;
-	if (remote_old && heartbeat < now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT)
-		old = 1;
+		old = heartbeat < now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT;
+	}
 	if (0 == old)
 	{
 		zbx_free(old_mark);
@@ -396,6 +405,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	}
 
 	/* Keep only the conditional UPDATE's owner as the ownership check; a fresh remote heartbeat wins. */
+	owner_esc = zbx_dbconn_dyn_escape_string(db, old_owner);
 	if (remote_old)
 		current = zbx_dbconn_select(db, "select heartbeat from topo_run where id=1 and status='running' and owner='%s'"
 				" and heartbeat<%d", owner_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT);
@@ -406,6 +416,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	{
 		if (NULL != current)
 			zbx_db_free_result(current);
+		zbx_free(owner_esc);
 		zbx_json_free(&wrapper);
 		zbx_free(old_mark);
 		return SUCCEED;
@@ -414,7 +425,13 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 
 	escaped_mark = zbx_dbconn_dyn_escape_string(db, wrapper.buffer);
 	escaped_error = zbx_dbconn_dyn_escape_string(db, error_text);
-	if (remote_old)
+	if (taken_over)
+		ret = zbx_dbconn_execute(db,
+				"update topo_run set status='error',error='%s',automatic_runs_stopped=1,requested_at=0,"
+				"requested_by='',requested_reason='',crash_mark='%s',finished_at=%d"
+				" where id=1 and status='running' and owner='%s'",
+				escaped_error, escaped_mark, now, owner_esc);
+	else if (remote_old)
 		ret = zbx_dbconn_execute(db,
 				"update topo_run set status='error',error='%s',automatic_runs_stopped=1,requested_at=0,"
 				"requested_by='',requested_reason='',crash_mark='%s',owner='',heartbeat=0,finished_at=%d"
@@ -426,6 +443,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 				"requested_by='',requested_reason='',crash_mark='%s',owner='',heartbeat=0,finished_at=%d"
 				" where id=1 and status='running' and owner='%s'",
 				escaped_error, escaped_mark, now, owner_esc);
+	zbx_free(owner_esc);
 	if (ZBX_DB_OK < ret)
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "topology manager detected a crashed run: %s; mark:%s",
@@ -1450,6 +1468,8 @@ ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
 				char		cuid[64], reason[24] = "", requested_by[101] = "";
 				int		request_at = 0, take;
 				char		*reason_ptr = NULL, *by_ptr = NULL;
+				/* before each take: the run of another node can die, or its lock be taken over, while we work */
+				(void)topology_manager_detect_crash(coord_db, node_id, server_start);
 				zbx_new_cuid(cuid);
 				/* Owner: <random-CUID>:<HA-node-id-or-standalone>:<server-PID>:<server-start-ms>. */
 				zbx_snprintf(owner, sizeof(owner), "%s:%s:%d:" ZBX_FS_UI64, cuid, node_id, server_pid, server_start);
