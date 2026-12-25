@@ -114,7 +114,9 @@ def delete_a_device():
         and exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id)
         and not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) join topo_edges o on p.id in (o.src_id, o.dst_id)
             or o.src_id in (select q.id from topo_nodes q where q.device_id = p.device_id) or o.dst_id in (select q.id from topo_nodes q where q.device_id = p.device_id)
-            where p.device_id = d.id and json_extract(o.attrs, '$.superseded_at') is not null) order by d.id desc limit 1""")
+            where p.device_id = d.id and json_extract(o.attrs, '$.superseded_at') is not null)
+        and not exists (select 1 from topo_edges s join topo_edges t on t.id = json_value(s.attrs, '$.superseded_by') join topo_nodes p on p.id in (t.src_id, t.dst_id)
+            where p.device_id = d.id) order by d.id desc limit 1""")      # not the far end of a link that replaced one: the run makes it with a new id and the cause would name no link
     if not device:
         raise model.LabError('the stand has no discovered Device that can be deleted')
     wait_idle()

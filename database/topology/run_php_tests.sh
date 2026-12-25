@@ -449,8 +449,6 @@ else
 	if [ -n "${ZBX_UI_USER:-}" ] && [ -n "${ZBX_UI_PASSWORD:-}" ] && command -v google-chrome >/dev/null && [ -n "$(mysql -N -u"$user" zabbix -e "select 1 from hosts where host like 'SW12-%' limit 1" 2>/dev/null)" ]; then
 		shot="$here/ui_check_040/page_shot.py"
 		sw12=SW12-10-CORE-6000-48G
-		# task 151, first of the page checks: a later check deletes links of R1 and the run makes them again with new ids, then the cause on a superseded link points at no link
-		page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 		page_test "page layout 1280x800, menu collapsed" /tmp/topo_t_page_1280.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1280 --height 800 --menu collapsed --check layout --out /tmp/topo_t_page_1280.png
 		page_test "page layout 1460x900, menu open" /tmp/topo_t_page_1460.log python3 "$shot" --host $sw12 --depth 1 --select $sw12 --width 1460 --height 900 --menu open --check layout --out /tmp/topo_t_page_1460.png
 		# task 090 (model §12.1, §12.2): no node box overlaps another, at both window sizes, without a focus host (force placement) and with one (radial placement); the switch
@@ -523,6 +521,7 @@ else
 		page_test "page: Bind to interface of a pseudo port (row menu, a reporter's pseudo port, the text of no_binding)" /tmp/topo_t_pseudo_menu_page.log python3 "$here/ui_check_040/pseudo_bind_menu_check.py"
 	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
+	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)
 	page_test "page: a link to an end device: the load of one side, no data on the other (real mouse events)" /tmp/topo_t_nodata.log python3 "$here/ui_check_040/no_data_check.py"
 		# the first layout is the same at every load: 10 loads at each size, positions equal within 1 px, the overlap check passes every time (101)
