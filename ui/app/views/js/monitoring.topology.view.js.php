@@ -1737,7 +1737,7 @@ const view = new class {
 			return `${+(bps / 1e9).toFixed(1)} Gbps`;
 		}
 		if (bps >= 1e6) {
-			return `${+(bps / 1e6).toFixed(1)} Mbps`;
+			return `${+(bps / 1e6).toFixed(3)} Mbps`;		// ifSpeed of a slow port has decimals: 1.544 Mbps
 		}
 		if (bps >= 1e3) {
 			return `${+(bps / 1e3).toFixed(1)} Kbps`;

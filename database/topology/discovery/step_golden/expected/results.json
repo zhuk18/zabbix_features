@@ -7,14 +7,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "lab-accessswitch1 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "lab-accessswitch1 lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "lab-accessswitch1 lldp": {
         "mib": "found",
         "dropped": 0
@@ -33,14 +25,6 @@
     },
     "lab-accessswitch2 device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "lab-accessswitch2 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "lab-accessswitch2 lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "lab-accessswitch2 lldp": {
@@ -63,14 +47,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "lab-router1 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "lab-router1 lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "lab-router1 lldp": {
         "mib": "found",
         "dropped": 0
@@ -89,14 +65,6 @@
     },
     "lab-switch1 device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "lab-switch1 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "lab-switch1 lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "lab-switch1 lldp": {
@@ -119,14 +87,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "lab-switch2 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "lab-switch2 lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "lab-switch2 lldp": {
         "mib": "found",
         "dropped": 0
@@ -147,14 +107,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "lab-ups1 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "lab-ups1 lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "lab-ups1 lldp": {
         "mib": "found",
         "dropped": 0
@@ -172,14 +124,6 @@
         "dropped": 0
     },
     "mikrotik-cap7a device": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "mikrotik-cap7a fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "mikrotik-cap7a lag": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -203,14 +147,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "mikrotik-cap9d fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "mikrotik-cap9d lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "mikrotik-cap9d lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -228,14 +164,6 @@
         "dropped": 0
     },
     "synthetic-bridge device": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-bridge fdb": {
-        "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-bridge lag": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -259,14 +187,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "synthetic-cdp fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-cdp lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-cdp lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -285,14 +205,6 @@
     },
     "synthetic-core device": {
         "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-core fdb": {
-        "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-core lag": {
-        "mib": "found",
         "dropped": 0
     },
     "synthetic-core lldp": {
@@ -315,14 +227,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "synthetic-device fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-device lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-device lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -341,14 +245,6 @@
     },
     "synthetic-device-cdphex device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-device-cdphex fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-device-cdphex lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-device-cdphex lldp": {
@@ -371,14 +267,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "synthetic-device-cdponly fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-device-cdponly lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-device-cdponly lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -396,14 +284,6 @@
         "dropped": 0
     },
     "synthetic-fdb-limit device": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-fdb-limit fdb": {
-        "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-fdb-limit lag": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -427,14 +307,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "synthetic-fdb-unmapped fdb": {
-        "mib": "found",
-        "dropped": 2
-    },
-    "synthetic-fdb-unmapped lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-fdb-unmapped lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -452,14 +324,6 @@
         "dropped": 0
     },
     "synthetic-ifmib-only device": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-ifmib-only fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-ifmib-only lag": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -483,14 +347,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "synthetic-lag-empty fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lag-empty lag": {
-        "mib": "found",
-        "dropped": 0
-    },
     "synthetic-lag-empty lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -509,14 +365,6 @@
     },
     "synthetic-lldp-badindex device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-lldp-badindex fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-badindex lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-lldp-badindex lldp": {
@@ -539,14 +387,6 @@
         "mib": "found",
         "dropped": 0
     },
-    "synthetic-lldp-empty fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-empty lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-lldp-empty lldp": {
         "mib": "found",
         "dropped": 0
@@ -564,14 +404,6 @@
         "dropped": 0
     },
     "synthetic-lldp-fourpart device": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-fourpart fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-fourpart lag": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -595,14 +427,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "synthetic-lldp-nolldp fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-nolldp lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-lldp-nolldp lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -620,14 +444,6 @@
         "dropped": 0
     },
     "synthetic-lldp-noloc device": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-noloc fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-noloc lag": {
         "mib": "not_found",
         "dropped": 0
     },
@@ -651,14 +467,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "synthetic-lldp-port0 fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-lldp-port0 lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-lldp-port0 lldp": {
         "mib": "found",
         "dropped": 0
@@ -677,14 +485,6 @@
     },
     "synthetic-locchassis device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-locchassis fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-locchassis lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-locchassis lldp": {
@@ -707,14 +507,6 @@
         "mib": "not_found",
         "dropped": 0
     },
-    "synthetic-mndp fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-mndp lag": {
-        "mib": "not_found",
-        "dropped": 0
-    },
     "synthetic-mndp lldp": {
         "mib": "not_found",
         "dropped": 0
@@ -727,20 +519,32 @@
         "mib": "not_found",
         "dropped": 0
     },
+    "synthetic-speed cdp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-speed device": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-speed lldp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-speed mndp": {
+        "mib": "not_found",
+        "dropped": 0
+    },
+    "synthetic-speed ports": {
+        "mib": "found",
+        "dropped": 0
+    },
     "synthetic-textmac cdp": {
         "mib": "not_found",
         "dropped": 0
     },
     "synthetic-textmac device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-textmac fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-textmac lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-textmac lldp": {
@@ -761,14 +565,6 @@
     },
     "synthetic-walk-accepted device": {
         "mib": "found",
-        "dropped": 0
-    },
-    "synthetic-walk-accepted fdb": {
-        "mib": "not_found",
-        "dropped": 0
-    },
-    "synthetic-walk-accepted lag": {
-        "mib": "not_found",
         "dropped": 0
     },
     "synthetic-walk-accepted lldp": {

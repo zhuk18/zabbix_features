@@ -54,7 +54,7 @@ $uuid = static function (string $seed): string {
 // so the result is only the input of the script. LLD spec 2.22 §5: release 1 has no Learned MACs and LAG; their tables are not in the walk.
 $columns = [
 	'IF.DESCR' => '1.3.6.1.2.1.2.2.1.2', 'IF.TYPE' => '1.3.6.1.2.1.2.2.1.3', 'IF.PHYS' => '1.3.6.1.2.1.2.2.1.6',
-	'IF.ADMIN' => '1.3.6.1.2.1.2.2.1.7', 'IF.OPER' => '1.3.6.1.2.1.2.2.1.8', 'IF.NAME' => '1.3.6.1.2.1.31.1.1.1.1',
+	'IF.SPEED' => '1.3.6.1.2.1.2.2.1.5', 'IF.ADMIN' => '1.3.6.1.2.1.2.2.1.7', 'IF.OPER' => '1.3.6.1.2.1.2.2.1.8', 'IF.NAME' => '1.3.6.1.2.1.31.1.1.1.1',
 	'IF.HSPEED' => '1.3.6.1.2.1.31.1.1.1.15', 'IF.ALIAS' => '1.3.6.1.2.1.31.1.1.1.18',
 	'LOC.CTYPE' => '1.0.8802.1.1.2.1.3.1', 'LOC.CHASSIS' => '1.0.8802.1.1.2.1.3.2', 'LOC.SYSNAME' => '1.0.8802.1.1.2.1.3.3',
 	'LOC.CAP' => '1.0.8802.1.1.2.1.3.6', 'LP.TYPE' => '1.0.8802.1.1.2.1.3.7.1.2', 'LP.ID' => '1.0.8802.1.1.2.1.3.7.1.3',

@@ -277,6 +277,15 @@ function addDevice() {
     });
 }
 
+// The speed of an interface in Mbit/s: ifHighSpeed. When it is not there or is 0, ifSpeed (bit/s),
+// unless that is 0 or its maximum, which says only that the speed is higher.
+function speed(index) {
+    var high = number(cell('IF.HSPEED', index)),
+        low = Number(number(cell('IF.SPEED', index)));
+
+    return (Number(high) === 0 && low && low !== 4294967295) ? String(low / 1000000) : high;
+}
+
 // One row for each interface (IF-MIB).
 function addPorts() {
     indexesOf(['IF.TYPE']).filter(isIndex).forEach(function (index) {
@@ -289,7 +298,7 @@ function addPorts() {
             '{#IFMAC}': binary(cell('IF.PHYS', index)),
             '{#IFADMINSTATUS}': number(cell('IF.ADMIN', index)),
             '{#IFOPERSTATUS}': number(cell('IF.OPER', index)),
-            '{#IFSPEED}': number(cell('IF.HSPEED', index))
+            '{#IFSPEED}': speed(index)
         });
     });
 }

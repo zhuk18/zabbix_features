@@ -380,6 +380,15 @@ def _local_chassis(rows: dict) -> tuple[str, str]:
     return value, (LLDP_CHASSIS_ID_SUBTYPES.get(subtype, "") if value != "" else "")
 
 
+def _speed(high_row, low_row) -> str:
+    """Mbit/s: ifHighSpeed; when it is not there or is 0, ifSpeed (bit/s) unless that is 0 or its maximum (LLD spec §4.4)."""
+    high = _decode(high_row) if high_row else ""
+    low = _decode(low_row) if low_row else ""
+    if (high == "" or (high.isdigit() and int(high) == 0)) and low.isdigit() and int(low) not in (0, 4294967295):
+        return "{:.6f}".format(int(low) / 1000000).rstrip("0").rstrip(".")
+    return high
+
+
 def _put(row: dict, key: str, value) -> None:
     """An absent value is omitted, not written as an empty string (model §5.3)."""
     if value is not None and value != "":
@@ -402,7 +411,7 @@ def rows_ports(rows: dict) -> list[dict]:
     descr, phys = _table(rows, base + ".2"), _table(rows, base + ".6")
     names, aliases = _table(rows, "1.3.6.1.2.1.31.1.1.1.1"), _table(rows, "1.3.6.1.2.1.31.1.1.1.18")
     types, admin, oper = _table(rows, IF_TYPE_BASE), _table(rows, "1.3.6.1.2.1.2.2.1.7"), _table(rows, "1.3.6.1.2.1.2.2.1.8")
-    speeds = _table(rows, "1.3.6.1.2.1.31.1.1.1.15")
+    speeds, low_speeds = _table(rows, "1.3.6.1.2.1.31.1.1.1.15"), _table(rows, base + ".5")
     chassis = _local_chassis(rows)
     out = []
     for key in _numeric_keys(types):          # the ports are taken by ifType, the anchor (the column ifIndex is not read)
@@ -419,8 +428,7 @@ def rows_ports(rows: dict) -> list[dict]:
             _put(row, "{#IFADMINSTATUS}", _decode(admin[k]))
         if k in oper:
             _put(row, "{#IFOPERSTATUS}", _decode(oper[k]))
-        if k in speeds:
-            _put(row, "{#IFSPEED}", _decode(speeds[k]))      # ifHighSpeed, Mbit/s
+        _put(row, "{#IFSPEED}", _speed(speeds.get(k), low_speeds.get(k)))
         row = _with_chassis(row, chassis)
         row["{#TOPOLOGY.TYPE}"] = "port"
         out.append(row)

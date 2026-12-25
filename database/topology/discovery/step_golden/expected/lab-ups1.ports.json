@@ -6,6 +6,7 @@
         "{#IFMAC}": "02:00:00:04:00:01",
         "{#IFNAME}": "eth0",
         "{#IFOPERSTATUS}": "1",
+        "{#IFSPEED}": "1000",
         "{#IFTYPE}": "6",
         "{#LOC_CHASSIS}": "00:11:22:33:44:05"
     }
