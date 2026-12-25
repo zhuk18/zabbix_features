@@ -10,7 +10,7 @@
 ],
 "edges": [],
 "observations": [
-"{\"attrs\": {\"rem_chassis\": \"74:4d:28:e3:17:31\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"eth1-kupeckeho_lan\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint\", \"rem_sysname\": \"Jizak\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"if_index_missing\", \"ref\": \"num:0\", \"remote\": \"chassis:mac:74:4d:28:e3:17:31\"}",
+"{\"attrs\": {\"rem_chassis\": \"74:4d:28:e3:17:31\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"eth1-kupeckeho_lan\", \"rem_port_type\": \"interfaceName\", \"rem_sysname\": \"Jizak\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"if_index_missing\", \"ref\": \"num:0\", \"remote\": \"chassis:mac:74:4d:28:e3:17:31\"}",
 "{\"attrs\": {\"rem_chassis\": \"b8:69:f4:7f:41:70\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"bridge/wlan60-1\", \"rem_port_type\": \"interfaceName\", \"rem_sys_cap\": \"bridge wlanAccessPoint docsisCableDevice\", \"rem_sys_desc\": \"MikroTik RouterOS 6.48.2 (stable) RBLHGG-60ad\", \"rem_sysname\": \"Spoj Jizak-Kupeckeho-60G\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"local_port_unresolved\", \"precision\": null, \"reason\": \"if_index_missing\", \"ref\": \"num:0\", \"remote\": \"chassis:mac:b8:69:f4:7f:41:70\"}"
 ],
 "observations_by_outcome": {
