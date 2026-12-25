@@ -77,6 +77,7 @@
 {"{#IFDESCR}": "eth-0-54", "{#IFINDEX}": "54", "{#IFMAC}": "64:9d:99:00:b0:67", "{#IFNAME}": "eth-0-54", "{#IFTYPE}": "6"},
 {"{#IFDESCR}": "vlan20", "{#IFINDEX}": "4116", "{#IFMAC}": "64:9d:99:00:b0:31", "{#IFNAME}": "vlan20", "{#IFTYPE}": "136"},
 {"{#IFDESCR}": "vlan21", "{#IFINDEX}": "4117", "{#IFMAC}": "64:9d:99:00:b0:31", "{#IFNAME}": "vlan21", "{#IFTYPE}": "136"},
-{"{#IFDESCR}": "vlan9", "{#IFINDEX}": "4105", "{#IFMAC}": "64:9d:99:00:b0:31", "{#IFNAME}": "vlan9", "{#IFTYPE}": "136"}
+{"{#IFDESCR}": "vlan9", "{#IFINDEX}": "4105", "{#IFMAC}": "64:9d:99:00:b0:31", "{#IFNAME}": "vlan9", "{#IFTYPE}": "136"},
+{"{#IFINDEX}": "541703", "{#IFNAME}": "cps"}
 ]}
 }

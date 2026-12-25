@@ -414,7 +414,8 @@ def rows_ports(rows: dict) -> list[dict]:
     speeds, low_speeds = _table(rows, "1.3.6.1.2.1.31.1.1.1.15"), _table(rows, base + ".5")
     chassis = _local_chassis(rows)
     out = []
-    for key in _numeric_keys(types):          # the ports are taken by ifType, the anchor (the column ifIndex is not read)
+    # one port for each index that has a value in a column, also without ifType (the column ifIndex is not read)
+    for key in _numeric_keys({k: None for table in (descr, types, phys, low_speeds, admin, oper, names, speeds, aliases) for k in table}):
         k = str(key)
         row = {"{#IFINDEX}": k}
         _put(row, "{#IFNAME}", _text(names[k]) if k in names else "")
