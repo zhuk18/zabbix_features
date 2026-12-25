@@ -15,4 +15,4 @@ def set_topology(call, itemid, on=True):
     elif got:
         call('topologyprototype.update', [{'topology_prototypeid': got[0]['topology_prototypeid'], 'links': 1, 'discover': 0}])
     else:
-        call('topologyprototype.create', {'itemid': itemid})
+        call('topologyprototype.create', [{'itemid': itemid}])

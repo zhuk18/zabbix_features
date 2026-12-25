@@ -96,7 +96,7 @@ class testDiscoveryRuleTopologyStep extends CAPITest {
 			'type' => ITEM_TYPE_TRAPPER,
 			'preprocessing' => self::step($source."\n20")
 		])['result']['itemids'][0];
-		$this->call('topologyprototype.create', ['itemid' => $itemid]);
+		$this->call('topologyprototype.create', [['itemid' => $itemid]]);
 
 		$this->assertSame($source."\n20", $this->getParams($itemid));
 	}
