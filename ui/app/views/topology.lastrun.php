@@ -119,16 +119,13 @@ if ($summary !== null || $crash !== null) {
 		->setArgument('action', 'popup')->setArgument('popup', 'lldrule.edit')->setArgument('itemid', $itemid)
 		->setArgument('context', 'host'));
 
-	// after a crash the run that stopped comes first, with the rules of its host: the administrator sees which one to disable
-	if ($crash !== null) {
+	// after a crash the run that stopped comes first, with the rules of its host: the administrator sees which one to disable. A crash in a global step names no host: "Error" says it once
+	if ($crash !== null && $crash['stage'] !== '') {
+		$step_words = ['passA' => _('reading the Devices and ports'), 'passB' => _('reading the neighbors')];
 		$attention_table->addRow([
 			$crash['hostid'] === null ? '' : $host_link($crash['host'], $crash['hostid']),
 			'',
-			$crash['step'] !== ''
-				? _s('The run stopped in or after step %1$s', $crash['step'])
-				: ($crash['stage'] !== ''
-					? _s('The run stopped in or after step %1$s', $crash['stage'])
-					: _('The run stopped before its first step')),
+			_s('The run stopped in or after %1$s', $step_words[$crash['stage']] ?? $crash['stage']),
 			''
 		]);
 		$states = [

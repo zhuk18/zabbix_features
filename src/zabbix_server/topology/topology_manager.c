@@ -291,6 +291,21 @@ static int	topology_manager_global_mark(zbx_dbconn_t *coord_db, const char *owne
 	return ret;
 }
 
+/* the step of a crash mark in words for a user (UI spec 12.7) */
+static const char	*topology_manager_step_words(const char *step)
+{
+	if (0 == strcmp(step, "passA"))
+		return "reading the Devices and ports";
+	if (0 == strcmp(step, "passB"))
+		return "reading the neighbors";
+	if (0 == strcmp(step, "resolve"))
+		return "resolving the links";
+	if (0 == strcmp(step, "finish"))
+		return "completing the run";
+
+	return step;
+}
+
 /* A row `running` is a crash (topology-10 section 7.1 item 3) when its owner is an earlier start of this server, or another HA node that sends
  * no heartbeat any more, or when the lock of the dead run was taken over: the owner is empty, an operator action or the housekeeper. Such an
  * owner can still work: its `owner` and `heartbeat` stay. A working run and a run stopped with the server (`interrupted`) are not a crash. */
@@ -359,9 +374,10 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 		if (NULL != stage_obj && ZBX_JSON_TYPE_STRING == stage_obj->type && NULL != host_obj &&
 				ZBX_JSON_TYPE_STRING == host_obj->type)
 			zbx_snprintf(error_text, sizeof(error_text), "The run stopped in or after reporter %s, %s",
-					host_obj->data.string, stage_obj->data.string);
+					host_obj->data.string, topology_manager_step_words(stage_obj->data.string));
 		else if (NULL != step_obj && ZBX_JSON_TYPE_STRING == step_obj->type)
-			zbx_snprintf(error_text, sizeof(error_text), "The run stopped in or after step %s", step_obj->data.string);
+			zbx_snprintf(error_text, sizeof(error_text), "The run stopped in or after %s",
+					topology_manager_step_words(step_obj->data.string));
 		else
 			zbx_strlcpy(error_text, "The run stopped before its first step", sizeof(error_text));
 

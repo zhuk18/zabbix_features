@@ -625,14 +625,18 @@ const view = new class {
 			const badge = Object.assign(document.createElement('span'), {className: 'topology-crawl-badge', textContent: states[rule.state] ?? rule.state});
 			badge.dataset.state = rule.state;
 			title.append(badge, ' ', rule.name, ' ');
-			title.append(link(<?= json_encode(_('Rule')) ?>, rule.rule_url), ' ');
+			title.append(link(<?= json_encode(_('Rule')) ?>, rule.rule_url));
 			if (rule.action_url) {
-				title.append(link(<?= json_encode(_('Action')) ?>, rule.action_url));
+				// apart, as two links of one line in "Last run": two links side by side read as one
+				title.append('\u00a0\u00a0', link(<?= json_encode(_('Action')) ?>, rule.action_url));
 			}
 			const facts = document.createElement('div');
 			facts.className = 'topology-crawl-line';
 			const last = rule.last_cycle > 0 ? new Date(rule.last_cycle * 1000).toLocaleString() : <?= json_encode(_('none yet')) ?>;
-			facts.append(`${<?= json_encode(_('Last cycle')) ?>}: ${last}`, `${<?= json_encode(_('Delay')) ?>}: ${rule.delay}`);
+			// an element each: texts side by side are one item of the flex line
+			for (const fact of [`${<?= json_encode(_('Last cycle')) ?>}: ${last}`, `${<?= json_encode(_('Delay')) ?>}: ${rule.delay}`]) {
+				facts.append(Object.assign(document.createElement('span'), {textContent: fact}));
+			}
 			const hosts = document.createElement('span');
 			hosts.append(`${<?= json_encode(_('Hosts created')) ?>}: `, link(String(rule.hosts), rule.hosts_url));
 			facts.append(hosts);
@@ -1583,7 +1587,7 @@ const view = new class {
 			const far = this.nodeName(item.far_device);
 			const ports = (link.links ?? []).filter(other => String(other.near_device) === String(item.near_device))
 				.map(other => other.near_port).filter(Boolean).join(', ');
-			return `${near} ${item.near_port ?? '?'} → ${far}: ${this.farPortReasonText(item, near, far, ports)}`;
+			return `${near} ${item.near_port ?? '?'} → ${far}: ${<?= json_encode(_('Remote port not known')) ?>}. ${this.farPortReasonText(item, near, far, ports)}`;
 		}).join('\n');
 	}
 
@@ -1600,7 +1604,7 @@ const view = new class {
 			}
 			rows.push([`${this.escape(near)} ${this.escape(<?= json_encode(_('port')) ?>)}`, item.near_port ?? '?']);
 			rows.push([`${this.escape(far)} ${this.escape(<?= json_encode(_('port')) ?>)}`,
-				<?= json_encode(_('unknown')) ?>]);
+				<?= json_encode(_('Remote port not known')) ?>]);
 			rows.push([<?= json_encode(_('Why')) ?>, this.farPortReasonText(item, near, far, ports)]);
 			if (item.far_port_hint) {
 				rows.push([<?= json_encode(_('Advertised by the far end')) ?>, this.hintText(item.far_port_hint)]);
@@ -1819,8 +1823,6 @@ const view = new class {
 				[line('#64748b', 2, '5 3'), <?= json_encode(_('Dashed: manual')) ?>],
 				[line('#e97659', 4, '0'), <?= json_encode(_('Colour: the severity of the problems on the port items')) ?>],
 				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale')) ?>],
-				[`<svg width="44" height="26" viewBox="0 0 44 26"><line x1="2" y1="13" x2="30" y2="13" style="stroke:#64748b;stroke-width:3"/><circle cx="35" cy="13" r="7" style="fill:#f3f4f6;stroke:#697386;stroke-width:2"/></svg>`,
-					<?= json_encode(_('Device-level link: ends at the node border')) ?>],
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)"><path d="M0,-8 L8,7 L-8,7 Z" style="fill:#374151;stroke:#f9fafb;stroke-width:1.4;stroke-linejoin:round"/><path d="M0,-2.5 V1.5 M0,3.8 V3.9" style="fill:none;stroke:#ffffff;stroke-width:1.6;stroke-linecap:round"/></g></svg>`,
 					<?= json_encode(_('Speed mismatch: the data is wrong, or a device that is not on the graph is between the ports')) ?>]
@@ -2567,7 +2569,7 @@ const view = new class {
 			badges.push(<?= json_encode(_('Link hidden by a manual link')) ?>);
 		}
 		if (device && (device.duplicates ?? []).length) {
-			badges.push(<?= json_encode(_('Possible duplicate')) ?> + ': ' + device.duplicates.map(candidate => this.markLabel(candidate)).join(', '));
+			badges.push(<?= json_encode(_('Possible duplicate')) ?> + ': ' + [...new Set(device.duplicates.map(candidate => this.markLabel(candidate)))].join(', '));
 		}
 		// the summary line (§12.5): "<N> links · <L> LAG · <P> ports (<U> up)"
 		let summary = '';
@@ -3696,7 +3698,7 @@ const view = new class {
 		const [rule_url, action_url] = JSON.parse(stored);
 		this.showMessage('good', <?= json_encode(_('Network discovery is started.')) ?>);
 		const link = (label, href) => Object.assign(document.createElement('a'), {href, textContent: label});
-		this.message_box.find('span').first().append(' ', link(<?= json_encode(_('Rule')) ?>, rule_url), ' ', link(<?= json_encode(_('Action')) ?>, action_url));
+		this.message_box.find('span').first().append(' ', link(<?= json_encode(_('Rule')) ?>, rule_url), '\u00a0\u00a0', link(<?= json_encode(_('Action')) ?>, action_url));
 	}
 
 	// Bind a manual port to an interface of the host of its Device (§9.7, 2.91): the list of the interfaces with the name and the index; one that another Port has is shown with that Port and not selectable.
@@ -4448,14 +4450,11 @@ const view = new class {
 				if (link.type === 'group_link' || link.type === 'junction_link') {
 					return '#64748b';
 				}
-				if (link.type === 'device_link') {
-					return link.discovered_via === 'manual' ? '#334155' : '#64748b';
-				}
 				return ['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.severity !== null && link.severity !== undefined ? this.cssColor(link.color) : '#64748b';
 			},
 			width: link => {
 				const severe = ['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.severity !== null && link.severity !== undefined;
-				return link.type === 'device_link' ? 3 : (severe ? 4 : 2);
+				return severe ? 4 : 2;
 			}
 		};
 		// the highlight under the line of a hovered node (§12.3 "Hover"): its own element, so the channels of the link itself do not change
@@ -4477,7 +4476,7 @@ const view = new class {
 				if (link.accepted_at !== null && link.accepted_at !== undefined) {
 					return '2 2';
 				}
-				// the dash says only who made the link (§12.3, D222): a device-level link (far port unknown) is known by its end at the border of the node
+				// the dash says only who made the link (§12.3, D222): a device-level link looks as every other link (D225); its tooltip and panel say that the remote port is not known
 				return (['physical_link', 'lag_bundle', 'device_link', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
 			})
 			// staleness (§12.3): a third independent channel; never collapse it into the dash pattern or the colour
@@ -4932,7 +4931,7 @@ const view = new class {
 		const duplicates_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason !== 'reporter_chassis_change');
 		const replacements_of = node => (node.duplicates ?? []).filter(candidate => candidate.reason === 'reporter_chassis_change');
 		badge(node_selection.filter(node => node.type === 'device' && duplicates_of(node).length > 0), -1, 1, marks.duplicate,
-			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + duplicates_of(node).map(candidate => this.markLabel(candidate)).join(', '))
+			node => <?= json_encode(_('Possible duplicate')) ?> + ': ' + [...new Set(duplicates_of(node).map(candidate => this.markLabel(candidate)))].join(', '))
 			.attr('class', 'topology-badge topology-duplicate-badge');
 		// the mark of a possible hardware replacement (FR-A §8.5; UI spec 0.8 §12.10 item 5.3): its own circle, not the mark of a duplicate
 		badge(node_selection.filter(node => node.type === 'device' && replacements_of(node).length > 0), -1, 1, marks.replacement,

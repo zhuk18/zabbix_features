@@ -671,7 +671,8 @@ class CTopologyGets {
 		$stage = is_array($mark) ? (string) ($mark['stage'] ?? '') : '';
 
 		if ($names_reporter) {
-			$object['error'] = 'The run stopped in or after a reporter step'.($stage === '' ? '' : ', '.$stage);
+			$words = ['passA' => 'reading the Devices and ports', 'passB' => 'reading the neighbors'];
+			$object['error'] = 'The run stopped in or after a reporter step'.($stage === '' ? '' : ', '.($words[$stage] ?? $stage));
 		}
 
 		if (array_key_exists('crash', $object)) {
