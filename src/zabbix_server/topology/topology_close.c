@@ -327,36 +327,37 @@ static void	close_mac_note_shared(zbx_topology_run_t *run, const char *kind, con
 
 typedef struct
 {
-	zbx_uint64_t	device_id;	/* the key */
+	zbx_uint64_t	hostid;		/* the key: a host is associated with one Device (unique represented_by_node_id) */
+	zbx_uint64_t	device_id;
 	zbx_uint64_t	node_id;
-	zbx_uint64_t	hostid;
+	int		has_mac;	/* the inventory of the host has a MAC */
 	int		held;		/* the inventory of the host has a MAC of the Device */
+	int		moved;		/* the inventory of the host has a MAC of another Device */
 }
 close_mac_assoc_t;
 
-/* D225 (model 10.2): an association with matched_by `mac` follows the inventory. It ends when the inventory of the host
- * has none of the MACs of the Device; a MAC that several hosts or Devices have does not end it. A reporter keeps it: the
- * association is its own. `hosts` and `devices` are sorted by MAC. */
-static int	close_mac_dissociate(zbx_topology_run_t *run, const zbx_vector_ptr_t *hosts,
-		const zbx_vector_ptr_t *devices)
+static int	close_mac_assoc_device_compare(const void *d1, const void *d2)
 {
-	zbx_db_result_t		result;
-	zbx_db_row_t		row;
-	zbx_hashset_t		assocs;
-	zbx_hashset_iter_t	iter;
-	zbx_vector_uint64_t	ended;
-	close_mac_assoc_t	*assoc;
-	int			ret = FAIL;
+	const close_mac_assoc_t	*a = *(const close_mac_assoc_t * const *)d1;
+	const close_mac_assoc_t	*b = *(const close_mac_assoc_t * const *)d2;
 
-	zbx_hashset_create(&assocs, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
-	zbx_vector_uint64_create(&ended);
+	ZBX_RETURN_IF_NOT_EQUAL(a->device_id, b->device_id);
+
+	return 0;
+}
+
+/* The associations with matched_by `mac`, by hostid. A reporter keeps its association (it is its own), so it is not here. */
+static int	close_mac_read_assocs(zbx_topology_run_t *run, zbx_hashset_t *assocs)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
 
 	if (NULL == (result = zbx_dbconn_select(run->db, "select d.id,n.id,n.host_ref from topo_nodes d"
 			" join topo_nodes n on n.id=d.represented_by_node_id where d.type='device'"
 			" and d.represented_by_matched_by='mac' and n.type='host' and not exists (select 1"
 			" from topo_lld_snapshot s join items i on i.itemid=s.itemid join hosts h on h.hostid=s.hostid"
 			" where s.hostid=n.host_ref and i.status=0 and h.status=0)")))
-		goto out;
+		return FAIL;
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -365,34 +366,71 @@ static int	close_mac_dissociate(zbx_topology_run_t *run, const zbx_vector_ptr_t 
 		ZBX_STR2UINT64(entry.device_id, row[0]);
 		ZBX_STR2UINT64(entry.node_id, row[1]);
 		ZBX_STR2UINT64(entry.hostid, row[2]);
-		zbx_hashset_insert(&assocs, &entry, sizeof(entry));
+		zbx_hashset_insert(assocs, &entry, sizeof(entry));
 	}
 	zbx_db_free_result(result);
 
-	for (int i = 0; i < devices->values_num && 0 != assocs.num_data; i++)
+	return SUCCEED;
+}
+
+/* D225, D227 (model 10.2): an association with matched_by `mac` follows the inventory. It stays while the inventory of the
+ * host has a MAC of the Device; a MAC that several hosts or Devices have does not end it. Without such a MAC it ends only
+ * when the inventory has no MAC at all, when a MAC of it belongs to another Device, or when the Device has a current result
+ * that is not old: a neighbor or a switch that is away changes nothing.
+ * `hosts`, `devices` and `old_devices` (the MACs that only old results give) are sorted by MAC, `current` (the Devices with a
+ * current result that is not old) by id. */
+static int	close_mac_dissociate(zbx_topology_run_t *run, zbx_hashset_t *assocs, const zbx_vector_ptr_t *hosts,
+		const zbx_vector_ptr_t *devices, const zbx_vector_ptr_t *old_devices, const zbx_vector_uint64_t *current)
+{
+	zbx_hashset_iter_t	iter;
+	zbx_vector_ptr_t	ended;
+	close_mac_assoc_t	*assoc;
+	int			ret = FAIL;
+
+	zbx_vector_ptr_create(&ended);
+
+	for (int i = 0; i < hosts->values_num && 0 != assocs->num_data; i++)
 	{
-		const close_mac_pair_t	*device = (const close_mac_pair_t *)devices->values[i];
+		const close_mac_pair_t	*host = (const close_mac_pair_t *)hosts->values[i];
 		int			first, n;
 
-		if (NULL == (assoc = (close_mac_assoc_t *)zbx_hashset_search(&assocs, &device->id)))
+		if (NULL == (assoc = (close_mac_assoc_t *)zbx_hashset_search(assocs, &host->id)))
 			continue;
 
-		n = close_mac_range(hosts, device->mac, &first);
+		assoc->has_mac = 1;
+
+		n = close_mac_range(devices, host->mac, &first);
 
 		for (int j = 0; j < n; j++)
 		{
-			if (((const close_mac_pair_t *)hosts->values[first + j])->id == assoc->hostid)
+			if (((const close_mac_pair_t *)devices->values[first + j])->id == assoc->device_id)
+				assoc->held = 1;
+			else
+				assoc->moved = 1;
+		}
+
+		n = close_mac_range(old_devices, host->mac, &first);
+
+		for (int j = 0; j < n; j++)
+		{
+			if (((const close_mac_pair_t *)old_devices->values[first + j])->id == assoc->device_id)
 				assoc->held = 1;
 		}
 	}
 
-	zbx_hashset_iter_reset(&assocs, &iter);
+	zbx_hashset_iter_reset(assocs, &iter);
 	while (NULL != (assoc = (close_mac_assoc_t *)zbx_hashset_iter_next(&iter)))
 	{
-		if (0 == assoc->held)
-			zbx_vector_uint64_append(&ended, assoc->device_id);
+		if (0 != assoc->held)
+			continue;
+
+		if (0 == assoc->has_mac || 0 != assoc->moved || FAIL != zbx_vector_uint64_bsearch(current,
+				assoc->device_id, ZBX_DEFAULT_UINT64_COMPARE_FUNC))
+		{
+			zbx_vector_ptr_append(&ended, assoc);
+		}
 	}
-	zbx_vector_uint64_sort(&ended, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+	zbx_vector_ptr_sort(&ended, close_mac_assoc_device_compare);
 
 	for (int i = 0; i < ended.values_num; i++)
 	{
@@ -400,7 +438,7 @@ static int	close_mac_dissociate(zbx_topology_run_t *run, const zbx_vector_ptr_t 
 
 		CLOSE_TICK(run);
 
-		assoc = (close_mac_assoc_t *)zbx_hashset_search(&assocs, &ended.values[i]);
+		assoc = (close_mac_assoc_t *)ended.values[i];
 
 		if (SUCCEED != zbx_topology_store_depromote(run, assoc->device_id, assoc->node_id))
 			goto out;
@@ -421,8 +459,7 @@ static int	close_mac_dissociate(zbx_topology_run_t *run, const zbx_vector_ptr_t 
 
 	ret = SUCCEED;
 out:
-	zbx_vector_uint64_destroy(&ended);
-	zbx_hashset_destroy(&assocs);
+	zbx_vector_ptr_destroy(&ended);
 
 	return ret;
 }
@@ -433,13 +470,18 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 {
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
-	zbx_vector_ptr_t	hosts, devices;
+	zbx_vector_ptr_t	hosts, devices, old_devices;
+	zbx_vector_uint64_t	current;	/* the Devices with a current result that is not old */
+	zbx_hashset_t		assocs;
 	close_mac_pair_t	*pair;
 	int			seq = 0, ret = FAIL;
 	char			buf[32];
 
 	zbx_vector_ptr_create(&hosts);
 	zbx_vector_ptr_create(&devices);
+	zbx_vector_ptr_create(&old_devices);
+	zbx_vector_uint64_create(&current);
+	zbx_hashset_create(&assocs, 0, ZBX_DEFAULT_UINT64_HASH_FUNC, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
 	/* a database without the inventory table (a test stand-in): nothing to match */
 	if (NULL == (result = zbx_dbconn_select(run->db, "select hi.hostid,hi.macaddress_a,hi.macaddress_b from"
@@ -484,6 +526,16 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 	}
 	zbx_db_free_result(result);
 
+	if (SUCCEED != close_mac_read_assocs(run, &assocs))
+		goto out;
+
+	/* no MAC to match and no association to end: the MACs of all Devices, ports and results are not read (D227) */
+	if (0 == hosts.values_num && 0 == assocs.num_data)
+	{
+		ret = SUCCEED;
+		goto out;
+	}
+
 	if (NULL == (result = zbx_dbconn_select(run->db, "select id,device_id,type,JSON_UNQUOTE(JSON_EXTRACT(attrs,'$.mac'))"
 			" from topo_nodes where type in ('device','port') and (JSON_EXTRACT(attrs,'$.mac') is not null)"
 			" order by id")))
@@ -520,10 +572,11 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 	}
 	zbx_db_free_result(result);
 
-	/* D225: the MAC of a neighbor's port, `rem_port` with the type macAddress of the current results of the Device */
-	if (NULL == (result = zbx_dbconn_select(run->db, "select o.device_id,o.remote_attrs from topo_link_state o"
+	/* D225: the MAC of a neighbor's port, `rem_port` with the type macAddress of the current results of the Device. An old result makes
+	 * no new association, but it keeps the one that exists (D227) */
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.device_id,o.remote_attrs,o.outcome from topo_link_state o"
 			" join topo_lld_row r on r.topo_lld_rowid=o.row_id where o.device_id is not null"
-			" and o.outcome<>'old_snapshot' and r.status=0 and r.disabled=0 order by o.row_id")))
+			" and r.status=0 and r.disabled=0 order by o.row_id")))
 		goto out;
 
 	while (NULL != (row = zbx_db_fetch(result)))
@@ -531,6 +584,7 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 		zbx_uint64_t	device_id;
 		zbx_jv_t	*remote;
 		char		*mac = NULL;
+		int		is_old;
 
 		if (0 != close_stopped(run))
 		{
@@ -540,6 +594,11 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 		}
 
 		ZBX_STR2UINT64(device_id, row[0]);
+		is_old = 0 == strcmp(row[2], "old_snapshot");
+
+		if (0 == is_old)
+			zbx_vector_uint64_append(&current, device_id);
+
 		remote = zbx_jv_parse_obj(row[1]);
 
 		if (0 == strcmp(zbx_jv_get_str(remote, "rem_port_type", ""), "macAddress"))
@@ -554,7 +613,7 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 		zbx_strlcpy(pair->mac, mac, sizeof(pair->mac));
 		pair->id = device_id;
 		pair->seq = seq++;
-		zbx_vector_ptr_append(&devices, pair);
+		zbx_vector_ptr_append(0 != is_old ? &old_devices : &devices, pair);
 	}
 	zbx_db_free_result(result);
 
@@ -573,9 +632,11 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 	}
 	zbx_vector_ptr_sort(&hosts, close_mac_pair_compare);	/* ksort($hosts_by_mac); hosts keep their order */
 	zbx_vector_ptr_sort(&devices, close_mac_pair_compare);
+	zbx_vector_ptr_sort(&old_devices, close_mac_pair_compare);
+	zbx_vector_uint64_sort(&current, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
 	/* before the match, so a MAC that moved to another host gives the new association in the same run */
-	if (SUCCEED != close_mac_dissociate(run, &hosts, &devices))
+	if (SUCCEED != close_mac_dissociate(run, &assocs, &hosts, &devices, &old_devices, &current))
 		goto out;
 
 	for (int i = 0; i < hosts.values_num;)
@@ -671,8 +732,12 @@ int	zbx_topology_close_associate_hosts_by_mac(zbx_topology_run_t *run)
 out:
 	zbx_vector_ptr_clear_ext(&hosts, zbx_ptr_free);
 	zbx_vector_ptr_clear_ext(&devices, zbx_ptr_free);
+	zbx_vector_ptr_clear_ext(&old_devices, zbx_ptr_free);
 	zbx_vector_ptr_destroy(&hosts);
 	zbx_vector_ptr_destroy(&devices);
+	zbx_vector_ptr_destroy(&old_devices);
+	zbx_vector_uint64_destroy(&current);
+	zbx_hashset_destroy(&assocs);
 
 	return ret;
 }

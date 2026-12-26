@@ -125,7 +125,7 @@ if ($summary !== null || $crash !== null) {
 		$attention_table->addRow([
 			$crash['hostid'] === null ? '' : $host_link($crash['host'], $crash['hostid']),
 			'',
-			_s('The run stopped in or after %1$s', $step_words[$crash['stage']] ?? $crash['stage']),
+			_s('The run stopped while %1$s, or right after it', $step_words[$crash['stage']] ?? $crash['stage']),
 			''
 		]);
 		$states = [

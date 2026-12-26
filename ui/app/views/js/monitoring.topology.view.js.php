@@ -1389,7 +1389,7 @@ const view = new class {
 		this.hideDetailsTitle();      // UI spec 0.8 §12.10 item 10: the header of the link panel is its title, as the header of a node panel is
 		const type_labels = {
 			physical_link: <?= json_encode(_('Physical link (LLDP/manual)')) ?>,
-			device_link: <?= json_encode(_('Device-level link (far port unknown)')) ?>,
+			device_link: <?= json_encode(_('Link, remote port not known')) ?>,
 			monitored_by: <?= json_encode(_('Monitored by')) ?>
 		};
 		const status_labels = {
@@ -1591,7 +1591,7 @@ const view = new class {
 		}).join('\n');
 	}
 
-	// "Link details" of a device-level link (or bundle): one block per stored link, with its reason, and the actions.
+	// "Link details" of a device-level link (or bundle): one block per stored link, with its reason, and the actions. The row "Type" says once that the remote port is not known (D227).
 	deviceLinkRows(link) {
 		const rows = [];
 		(link.links ?? []).forEach((item, index) => {
@@ -1603,8 +1603,6 @@ const view = new class {
 				rows.push(['', '']);
 			}
 			rows.push([`${this.escape(near)} ${this.escape(<?= json_encode(_('port')) ?>)}`, item.near_port ?? '?']);
-			rows.push([`${this.escape(far)} ${this.escape(<?= json_encode(_('port')) ?>)}`,
-				<?= json_encode(_('Remote port not known')) ?>]);
 			rows.push([<?= json_encode(_('Why')) ?>, this.farPortReasonText(item, near, far, ports)]);
 			if (this.hintText(item.far_port_hint)) {
 				rows.push([<?= json_encode(_('Advertised by the far end')) ?>, this.hintText(item.far_port_hint)]);
