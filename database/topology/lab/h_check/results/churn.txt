@@ -1,0 +1,43 @@
+Columns: values = rule values (rule x step); same_values = same rows hash (header only in every variant); rows/added/removed/changed/unchanged = row counts summed over the values;
+dups = rows with an already used raw key (first wins); today_* = the snapshot row; hs_* = H-status (unchanged rows not written); hg_* = H-gen (every row of a changed value written).
+stmts = batched statements, bytes = JSON of the rows written (+ key). B1-300: the bench generator, 300 reporters, steps 0-2 (cables_between_reporters 299, end_devices 12901, neighbor_rows 26869, ports 14400, reporters 300, rows_cdp 13499, rows_device 300, rows_lldp 13370, rows_ports 14400, step2_moved 110).
+
+| scenario | steps | values | same_values | rows | added | removed | changed | unchanged | dups | today_stmts | today_bytes | hs_stmts | hs_rows | hs_bytes | hg_stmts | hg_rows | hg_bytes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CAP1 | 1 | 8 | 0 | 16 | 16 | 0 | 0 | 0 | 0 | 8 | 2659 | 14 | 16 | 2799 | 14 | 16 | 2799 |
+| D1 | 11 | 616 | 555 | 9889 | 901 | 2 | 3 | 8985 | 0 | 616 | 255007 | 671 | 906 | 223279 | 673 | 1068 | 263283 |
+| M1 | 2 | 24 | 11 | 44 | 23 | 1 | 0 | 21 | 0 | 24 | 5692 | 35 | 24 | 5361 | 36 | 26 | 6039 |
+| R1 | 5 | 320 | 231 | 4435 | 942 | 46 | 12 | 3481 | 0 | 320 | 232970 | 394 | 1000 | 235486 | 395 | 1012 | 241977 |
+| S1 | 5 | 100 | 76 | 169 | 37 | 3 | 0 | 132 | 0 | 100 | 7440 | 121 | 40 | 6340 | 125 | 48 | 8016 |
+| S10 | 4 | 120 | 89 | 133 | 34 | 0 | 0 | 99 | 0 | 120 | 5796 | 136 | 34 | 5733 | 137 | 36 | 6152 |
+| S12 | 5 | 160 | 124 | 240 | 52 | 4 | 2 | 186 | 0 | 160 | 15500 | 191 | 58 | 14114 | 194 | 66 | 16303 |
+| S13 | 2 | 108 | 52 | 112 | 57 | 1 | 1 | 54 | 0 | 108 | 12090 | 138 | 59 | 12558 | 138 | 59 | 12558 |
+| S14 | 3 | 60 | 37 | 105 | 38 | 3 | 0 | 67 | 0 | 60 | 7206 | 78 | 41 | 6489 | 81 | 47 | 7730 |
+| S15 | 3 | 96 | 61 | 149 | 51 | 0 | 2 | 96 | 0 | 96 | 9199 | 122 | 53 | 8437 | 123 | 60 | 9676 |
+| S2 | 3 | 84 | 54 | 102 | 35 | 1 | 0 | 67 | 0 | 84 | 6487 | 101 | 36 | 5918 | 103 | 41 | 6944 |
+| S3 | 5 | 160 | 125 | 209 | 43 | 1 | 0 | 166 | 0 | 160 | 9081 | 181 | 44 | 7459 | 184 | 55 | 9850 |
+| S4 | 3 | 84 | 54 | 98 | 34 | 1 | 0 | 64 | 0 | 84 | 6179 | 101 | 35 | 5751 | 103 | 39 | 6589 |
+| S6 | 3 | 90 | 60 | 96 | 32 | 0 | 0 | 64 | 0 | 90 | 5090 | 105 | 32 | 5371 | 105 | 32 | 5371 |
+| S7 | 4 | 112 | 79 | 119 | 34 | 7 | 6 | 79 | 0 | 112 | 6482 | 133 | 47 | 6610 | 134 | 48 | 6818 |
+| S9 | 2 | 96 | 48 | 160 | 80 | 0 | 0 | 80 | 0 | 96 | 13619 | 122 | 80 | 14302 | 122 | 80 | 14302 |
+| B1-300 | 3 | 3600 | 2137 | 124707 | 41644 | 214 | 2 | 82638 | 423 | 3600 | 9915544 | 5094 | 41860 | 8405398 | 5355 | 53568 | 10769195 |
+
+Totals over all scenarios:
+{'values': 5838, 'same_values': 3793, 'rows': 140783, 'added': 44053, 'removed': 284, 'changed': 28, 'unchanged': 96279, 'dups': 423, 'today_stmts': 5838, 'today_bytes': 10516041, 'hs_stmts': 7737, 'hs_rows': 44365, 'hs_bytes': 8971405, 'hg_stmts': 8022, 'hg_rows': 56301, 'hg_bytes': 11393602}
+
+Worst rules by H-gen row writes (hg_rows; hs_rows, today bytes, hg bytes, scenario, rule, values, rows summed):
+   (117, 61, 29559, 33098, 'B1-300', 'BENCH-0174/lldp', 3, 173)
+   (117, 61, 12234, 14076, 'B1-300', 'BENCH-0174/cdp', 3, 173)
+   (116, 59, 25750, 25878, 'D1', 'SW12-10-CORE-6000-48G/ports', 11, 638)
+   (116, 59, 12244, 14086, 'B1-300', 'BENCH-0151/cdp', 3, 173)
+   (113, 57, 11999, 13807, 'B1-300', 'BENCH-0064/cdp', 3, 169)
+   (112, 57, 11819, 13597, 'B1-300', 'BENCH-0277/cdp', 3, 167)
+   (112, 57, 11794, 13570, 'B1-300', 'BENCH-0136/cdp', 3, 167)
+   (110, 56, 28307, 30641, 'B1-300', 'BENCH-0151/lldp', 3, 170)
+
+Worst rules by bytes ratio hg_bytes / today_bytes (today_bytes > 0, at least 10 rows):
+   1.16 (19, 19, 2034, 2367, 'B1-300', 'BENCH-0016/cdp', 3, 57)
+   1.16 (20, 20, 2140, 2490, 'B1-300', 'BENCH-0014/cdp', 3, 60)
+   1.16 (20, 20, 2140, 2490, 'B1-300', 'BENCH-0013/cdp', 3, 60)
+   1.16 (20, 20, 2140, 2490, 'B1-300', 'BENCH-0012/cdp', 3, 60)
+   1.16 (20, 20, 2140, 2490, 'B1-300', 'BENCH-0011/cdp', 3, 60)
