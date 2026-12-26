@@ -1591,7 +1591,7 @@ const view = new class {
 		}).join('\n');
 	}
 
-	// "Link details" of a device-level link (or bundle): one block per stored link, with its reason, and the actions.
+	// "Link details" of a device-level link (or bundle): one block per stored link, with its reason, and the actions. The row "Type" says once that the remote port is not known (D227).
 	deviceLinkRows(link) {
 		const rows = [];
 		(link.links ?? []).forEach((item, index) => {

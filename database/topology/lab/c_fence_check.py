@@ -159,7 +159,9 @@ try:
     d = [e for t in ('nodes', 'keys', 'edges', 'observations', 'run_input') for e in cf.diff(before[t], after[t], t)]
     check(not d, 'nothing was written to the model after the fence changed', d[:3])
     r = run_row()
-    check(fence() == 'intruder:1:x' and r['status'] == 'running' and r['owner'] == token, 'the fence is as the second connection set it; the run wrote no final status (as a lost lock at a tick)', [fence(), r])
+    check(fence() == 'intruder:1:x' and r['status'] == 'error' and r['error'].startswith('The run lost its lock') and r['owner'] == token,
+          'the fence is as the second connection set it; the run ended its own row as an error and left the owner (task 260)', [fence(), r])
+    check(one('SELECT automatic_runs_stopped, crash_mark IS NULL FROM topo_run WHERE id=1') == (0, 1), 'a lost lock is no crash: the automatic runs go on')
     reset_run()
     idle()
 

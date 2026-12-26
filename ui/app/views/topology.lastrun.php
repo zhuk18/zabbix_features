@@ -125,7 +125,7 @@ if ($summary !== null || $crash !== null) {
 		$attention_table->addRow([
 			$crash['hostid'] === null ? '' : $host_link($crash['host'], $crash['hostid']),
 			'',
-			// a user who can't read the host gets no name of it: the line says that it was a reporter
+			// a mark whose host is gone or unreadable names no host: the line says that it was a reporter
 			_s($crash['hostid'] === null
 					? 'The run stopped at a reporter while %1$s, or right after it'
 					: 'The run stopped while %1$s, or right after it',

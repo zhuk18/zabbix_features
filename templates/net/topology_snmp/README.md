@@ -39,7 +39,7 @@ Add an SNMP interface to the host and link the template.
 
 |Name|Description|Type|Key and additional info|
 |----|-----------|----|-----------------------|
-|Topology walk: interfaces, LLDP, CDP|<p>One walk of IF-MIB, LLDP-MIB and CISCO-CDP-MIB; feeds the discovery rule.</p>|SNMP agent|topology.walk.core<p>**Update**: 30m</p>|
+|Topology walk: interfaces, LLDP, CDP|<p>One walk of IF-MIB, LLDP-MIB, CISCO-CDP-MIB and the MikroTik neighbor table (MNDP); feeds the rule "Topology discovery".</p>|SNMP agent|topology.walk.core<p>**Update**: 30m</p>|
 
 ### LLD rule Topology discovery
 

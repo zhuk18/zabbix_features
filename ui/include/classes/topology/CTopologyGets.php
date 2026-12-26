@@ -657,10 +657,12 @@ class CTopologyGets {
 	private static function hideCrashReporter(array $object, CTopologyVisibility $visibility): array {
 		$mark = $object['crash']['mark'] ?? null;
 		$hostid = is_array($mark) ? (string) ($mark['hostid'] ?? '') : '';
-		// the text of a run row can be of before D227: "in or after reporter" hides the host too
-		$error = (string) ($object['error'] ?? '');
-		$names_reporter = strncmp($error, 'The run stopped at reporter ', 28) == 0
-			|| strncmp($error, 'The run stopped in or after reporter ', 37) == 0;
+		// the beginning of the text of topology_manager.c: change both together. The second one is the text of an earlier version, which can still be in the run row
+		$names_reporter = false;
+
+		foreach (['The run stopped at reporter ', 'The run stopped in or after reporter '] as $prefix) {
+			$names_reporter = $names_reporter || str_starts_with((string) ($object['error'] ?? ''), $prefix);
+		}
 
 		if ($hostid === '' && !$names_reporter) {
 			return $object;

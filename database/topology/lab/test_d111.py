@@ -208,26 +208,23 @@ class CrashReporter(RunRow):
         execute(self.conn, 'UPDATE topo_run SET %s WHERE id = 1' % ', '.join('%s = %%s' % k for k in self.CRASH_FIELDS), tuple(self.crash_saved[k] for k in self.CRASH_FIELDS))
         super().tearDown()
 
-    def crash(self, host, text='The run stopped at reporter %s while observe, or right after it'):
-        mark = {'mark': {'stage': 'observe', 'hostid': int(host['hostid']), 'host': host['host'], 'snapshots': [{'itemid': 999999, 'name': 'd111 rule', 'rows_hash': 'x'}]},
+    def crash(self, host, text='The run stopped at reporter %s while reading the neighbors, or right after it'):
+        mark = {'mark': {'stage': 'passB', 'hostid': int(host['hostid']), 'host': host['host'], 'snapshots': [{'itemid': 999999, 'name': 'd111 rule', 'rows_hash': 'x'}]},
                 'snapshot_states': [{'itemid': 999999, 'state': 'unavailable'}]}
         execute(self.conn, "UPDATE topo_run SET status = 'error', error = %s, crash_mark = %s WHERE id = 1",
                 (text % host['host'], json.dumps(mark)))
 
     def test_a_user_who_cannot_read_the_host_gets_no_trace_of_it(self):
-        self.crash(self.hidden)
-        run = self.admin.call('topologyrun.get', {'output': 'extend'})
-        self.assertEqual(run['error'], 'The run stopped at a reporter while observe, or right after it')
-        self.assertEqual(run['crash'], {'mark': {'stage': 'observe'}})
-        text = json.dumps(run)
-        for secret in (self.hidden['host'], self.hidden['hostid'], '999999', 'd111 rule'):
-            self.assertNotIn(secret, text)
-
-    def test_a_text_stored_before_d227_hides_the_host_too(self):
-        self.crash(self.hidden, 'The run stopped in or after reporter %s, observe')
-        run = self.admin.call('topologyrun.get', {'output': 'extend'})
-        self.assertEqual(run['error'], 'The run stopped at a reporter while observe, or right after it')
-        self.assertNotIn(self.hidden['host'], json.dumps(run))
+        # the second text is of a server before task 260: it can still be in the run row
+        for stored in ('The run stopped at reporter %s while reading the neighbors, or right after it', 'The run stopped in or after reporter %s, reading the neighbors'):
+            with self.subTest(stored=stored):
+                self.crash(self.hidden, stored)
+                run = self.admin.call('topologyrun.get', {'output': 'extend'})
+                self.assertEqual(run['error'], 'The run stopped at a reporter while reading the neighbors, or right after it')
+                self.assertEqual(run['crash'], {'mark': {'stage': 'passB'}})
+                text = json.dumps(run)
+                for secret in (self.hidden['host'], self.hidden['hostid'], '999999', 'd111 rule'):
+                    self.assertNotIn(secret, text)
 
     def test_a_user_who_reads_the_host_sees_it(self):
         self.crash(self.readable)
@@ -244,7 +241,7 @@ class CrashReporter(RunRow):
         page = temp_page(type(self), self.username)     # the window itself: an Admin has no access to the graph page
         html = json.loads(page.opener.open(page.base + 'zabbix.php?action=topology.lastrun', timeout=120).read())['body']
         self.assertIn('topology-lastrun-summary', html)
-        self.assertNotIn(self.hidden['host'], html)
+        self.assertNotIn(self.hidden['host'], html.replace('Zabbix server (', ''))     # "Started by" names the server so
         self.assertNotIn('The run stopped', html)
 
     def test_a_super_admin_sees_all(self):
@@ -254,11 +251,11 @@ class CrashReporter(RunRow):
         self.assertEqual(str(run['crash']['mark']['hostid']), self.hidden['hostid'])
 
     def test_a_crash_in_a_global_step_does_not_change(self):
-        execute(self.conn, "UPDATE topo_run SET status = 'error', error = 'The run stopped in or after step close', crash_mark = %s WHERE id = 1",
-                (json.dumps({'mark': {'step': 'close'}, 'snapshot_states': []}),))
+        execute(self.conn, "UPDATE topo_run SET status = 'error', error = 'The run stopped while closing the run, or right after it', crash_mark = %s WHERE id = 1",
+                (json.dumps({'mark': {'step': 'finish'}, 'snapshot_states': []}),))
         run = self.admin.call('topologyrun.get', {'output': 'extend'})
-        self.assertEqual(run['error'], 'The run stopped in or after step close')
-        self.assertEqual(run['crash']['mark'], {'step': 'close'})
+        self.assertEqual(run['error'], 'The run stopped while closing the run, or right after it')
+        self.assertEqual(run['crash']['mark'], {'step': 'finish'})
 
 
 class HeaderLock(unittest.TestCase):
