@@ -1402,10 +1402,10 @@ const view = new class {
 			// selectNode()'s per-click refresh) — a missing value (device removed a port, or the
 			// topo_nodes attrs never had one) just skips that row rather than showing a blank.
 			if (link.source_port) {
-				rows.push([`${this.escape(link.source.name)} ${<?= json_encode(_('port')) ?>}`, link.source_port]);
+				rows.push([`${this.escape(link.source.label ?? link.source.name)} ${<?= json_encode(_('port')) ?>}`, link.source_port]);
 			}
 			if (link.target_port) {
-				rows.push([`${this.escape(link.target.name)} ${<?= json_encode(_('port')) ?>}`, link.target_port]);
+				rows.push([`${this.escape(link.target.label ?? link.target.name)} ${<?= json_encode(_('port')) ?>}`, link.target_port]);
 			}
 			rows.push([<?= json_encode(_('Discovered via')) ?>,
 				link.discovered_via === 'manual'
@@ -1416,11 +1416,11 @@ const view = new class {
 				rows.push([<?= json_encode(_('Last seen')) ?>, this.formatDate(link.last_seen)]);
 			}
 			if (link.source_status) {
-				rows.push([`${this.escape(link.source.name)} ${<?= json_encode(_('status')) ?>}`,
+				rows.push([`${this.escape(link.source.label ?? link.source.name)} ${<?= json_encode(_('status')) ?>}`,
 					this.statusCell(link.source_status, status_labels), true]);
 			}
 			if (link.target_status) {
-				rows.push([`${this.escape(link.target.name)} ${<?= json_encode(_('status')) ?>}`,
+				rows.push([`${this.escape(link.target.label ?? link.target.name)} ${<?= json_encode(_('status')) ?>}`,
 					this.statusCell(link.target_status, status_labels), true]);
 			}
 			// A speed mismatch is a real, common misconfiguration (autonegotiation gone wrong) —
@@ -1430,11 +1430,11 @@ const view = new class {
 			// 2.100 (V-25): the server decides (both ends are up reporter ports with known, different speeds; not for a LAG aggregate); the mark is the same text as in the tooltip and the Links row
 			const speed_mismatch = Boolean(link.speed_mismatch);
 			if (link.source_speed) {
-				rows.push([`${this.escape(link.source.name)} ${<?= json_encode(_('speed')) ?>}`,
+				rows.push([`${this.escape(link.source.label ?? link.source.name)} ${<?= json_encode(_('speed')) ?>}`,
 					this.formatSpeed(link.source_speed) + (speed_mismatch ? ' ⚠' : '')]);
 			}
 			if (link.target_speed) {
-				rows.push([`${this.escape(link.target.name)} ${<?= json_encode(_('speed')) ?>}`,
+				rows.push([`${this.escape(link.target.label ?? link.target.name)} ${<?= json_encode(_('speed')) ?>}`,
 					this.formatSpeed(link.target_speed) + (speed_mismatch ? ' ⚠' : '')]);
 			}
 			if (speed_mismatch) {
