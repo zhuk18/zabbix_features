@@ -63,6 +63,9 @@ Not in `run_php_tests.sh`: the corpus stand needs the office stand down and ends
 ### Lab checks of the C run that are not in `run_php_tests.sh` (they need the live server)
 
 - `lab/c_fence_check.py` (tasks 192, 194; D101, D103): the fence of the C run. Needs a server built with `-DZBX_TOPOLOGY_MANAGER_DEBUG` (the recipe is in its header); put the normal build back after it.
+- `lab/lost_lock_check.py` (task 260, D227): a run that lost its lock (at a step, a heartbeat, the fence, the finish) ends its own run row as an error and stops no automatic run; a real crash is still found. Needs the same server:
+  `CHECK=lost_lock_check.py lab/c_fence_run.sh`. It empties the topology tables: no stand while it runs, `labsim run R1 --reset` after it.
+- `lab/inventory_mac_check.py` (task 260, D225, D227): the association by the MAC in the inventory, and when it ends. The normal server. It empties the topology tables too.
 
 ### Times of the full run 502 (2026-11-24, start 12:38:26, 94 passed, 1680 s; code of task 118)
 

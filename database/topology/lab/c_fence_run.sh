@@ -1,6 +1,7 @@
 #!/bin/bash
 # task 240_fix item 5: c_fence_check.py needs a server built with the failpoint (-DZBX_TOPOLOGY_MANAGER_DEBUG). This builds it in place, runs the check and ALWAYS puts the normal binary back and
 # starts the server again (also when the check or the build fails). It stops the zabbix_server of this machine. Needs ZBX_TOKEN and a stand up (R1). Exit code: that of the check.
+# CHECK=lost_lock_check.py: the other check that needs this server (task 260); it empties the topology tables, so it needs no stand.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -42,4 +43,4 @@ trap restore EXIT
 build -DZBX_TOPOLOGY_MANAGER_DEBUG || { echo "the build with the failpoint failed, see $out/build.log" >&2; exit 2; }
 install_and_start || exit 2
 sleep 30      # the configuration cache of the server
-CF_SERVER_ROOT=$root CF_SERVER_CONF=$conf "$py" "$here/c_fence_check.py" "$out"
+CF_SERVER_ROOT=$root CF_SERVER_CONF=$conf "$py" "$here/${CHECK:-c_fence_check.py}" "$out"

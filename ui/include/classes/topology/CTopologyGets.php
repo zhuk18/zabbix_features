@@ -657,8 +657,12 @@ class CTopologyGets {
 	private static function hideCrashReporter(array $object, CTopologyVisibility $visibility): array {
 		$mark = $object['crash']['mark'] ?? null;
 		$hostid = is_array($mark) ? (string) ($mark['hostid'] ?? '') : '';
-		$prefix = 'The run stopped in or after reporter ';
-		$names_reporter = strncmp((string) ($object['error'] ?? ''), $prefix, strlen($prefix)) == 0;
+		// the beginning of the text of topology_manager.c: change both together. The second one is the text of an earlier version, which can still be in the run row
+		$names_reporter = false;
+
+		foreach (['The run stopped at reporter ', 'The run stopped in or after reporter '] as $prefix) {
+			$names_reporter = $names_reporter || str_starts_with((string) ($object['error'] ?? ''), $prefix);
+		}
 
 		if ($hostid === '' && !$names_reporter) {
 			return $object;
@@ -672,7 +676,9 @@ class CTopologyGets {
 
 		if ($names_reporter) {
 			$words = ['passA' => 'reading the Devices and ports', 'passB' => 'reading the neighbors'];
-			$object['error'] = 'The run stopped in or after a reporter step'.($stage === '' ? '' : ', '.($words[$stage] ?? $stage));
+			$object['error'] = $stage === ''
+				? 'The run stopped at a reporter'
+				: 'The run stopped at a reporter while '.($words[$stage] ?? $stage).', or right after it';
 		}
 
 		if (array_key_exists('crash', $object)) {

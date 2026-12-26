@@ -115,7 +115,7 @@ $yaml .= <<<YAML
           history: '0'
           trends: '0'
           value_type: TEXT
-          description: 'One walk of IF-MIB, LLDP-MIB and CISCO-CDP-MIB; feeds the device, ports, LLDP and CDP rules.'
+          description: 'One walk of IF-MIB, LLDP-MIB, CISCO-CDP-MIB and the MikroTik neighbor table (MNDP); feeds the rule "Topology discovery".'
       discovery_rules:
 
 YAML;
@@ -125,7 +125,7 @@ $yaml .= "          name: 'Topology discovery'\n";
 $yaml .= "          type: DEPENDENT\n";
 $yaml .= "          key: topology.discovery\n";
 $yaml .= "          enabled_lifetime_type: DISABLE_NEVER\n";
-$yaml .= "          description: 'The device itself, its interfaces and its LLDP and CDP neighbors.'\n";
+$yaml .= "          description: 'The device itself, its interfaces and its LLDP, CDP and MNDP neighbors, all from one walk.'\n";
 $yaml .= "          topology_prototypes:\n";
 $yaml .= "            - uuid: e95eac3f57944d1cad47ccb9051b0852\n";
 $yaml .= "          master_item:\n            key: topology.walk.core\n";
