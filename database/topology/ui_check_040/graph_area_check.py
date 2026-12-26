@@ -141,7 +141,7 @@ for width, height in ((1500, 900), (1280, 800)):
     P.until(js, "!document.getElementById('topology-legend').classList.contains('topology-legend-collapsed')", 'the legend is open')
     t = js("document.getElementById('topology-legend').textContent")
     check('Possible hardware replacement' in t, 'the legend has the mark "Possible hardware replacement"', t[-200:])
-    check('Device-level link: ends at the node border' in t and 'Dotted: device-level' not in t, 'the legend shows the device-level link as drawn (not "Dotted: ...")', t)
+    check('Device-level link' not in t and 'Dotted' not in t, 'the legend has no row for a device-level link: it looks as every other link (D225)', t)
     chrome.close()
     # the empty state: its text is not under the legend
     chrome, ws, js = P.open_page(cookie, 'gh', 9710, width, height, action='topology.view', ready="document.readyState === 'complete' && typeof view !== 'undefined' && view.first_load_done")
