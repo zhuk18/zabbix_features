@@ -110,6 +110,7 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(s, "identity_keys_shared", topology_count_list());
 	zbx_jv_set(s, "macs_shared", topology_count_list());
 	zbx_jv_set(s, "hosts_associated_by_mac", topology_count_list());
+	zbx_jv_set(s, "hosts_dissociated_by_mac", topology_count_list());
 	zbx_jv_set(s, "hosts_duplicate_transport", zbx_jv_arr());
 	zbx_jv_set(s, "links_refined", zbx_jv_int(0));
 	zbx_jv_set(s, "device_level_reasons", zbx_jv_obj());	/* reason => count */

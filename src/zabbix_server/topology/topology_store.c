@@ -1060,6 +1060,25 @@ int	zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id, 
 	return 1;
 }
 
+/* What "Remove association" does (model 10.3): the Device loses its association and the bindings of its pseudo ports;
+ * the host node goes when no other Device is represented by it. */
+int	zbx_topology_store_depromote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid)
+{
+	if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "update topo_nodes set represented_by_node_id=null,"
+			"represented_by_matched_by=null,represented_by_at=null where id=" ZBX_FS_UI64
+			" and type='device'", device_id) || SUCCEED != store_clear_pseudo_bindings(run, device_id))
+		return FAIL;
+
+	if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "delete from topo_nodes where id=" ZBX_FS_UI64
+			" and type='host' and not exists (select 1 from (select represented_by_node_id from topo_nodes"
+			" where represented_by_node_id=" ZBX_FS_UI64 ") r)", target_nodeid, target_nodeid))
+		return FAIL;
+
+	zbx_topology_store_forget_node(run, target_nodeid);
+
+	return SUCCEED;
+}
+
 /* IngestStore::findOrCreateHostNode */
 zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run, zbx_uint64_t hostid)
 {

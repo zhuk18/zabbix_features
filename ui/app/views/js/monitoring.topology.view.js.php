@@ -2135,6 +2135,10 @@ const view = new class {
 		}
 		if (device && device.represented) {
 			item(<?= json_encode(_('Remove association')) ?>, () => this.guard(async () => {
+				if (device.association_refusal) {
+					this.showMessage('bad', device.association_refusal);
+					return;
+				}
 				const device_name = device.label ?? device.name ?? '?';
 				if (!await this.confirmAction(<?= json_encode(_('Remove the association of %1$s?')) ?>.replace('%1$s', () => device_name),
 						<?= json_encode(_('%1$s is no longer shown as %2$s. Its links stay.')) ?>.replace('%1$s', () => device_name).replace('%2$s', () => node?.label ?? node?.name ?? '?'),

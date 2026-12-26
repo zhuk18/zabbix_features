@@ -827,7 +827,8 @@ int	zbx_topology_links_link_reporter_self(zbx_topology_run_t *run, zbx_uint64_t 
 
 	/* PHP prints "OK" only when promote() returned true; the C store does not tell "promoted" from "already", so
 	   the state is read back and logged (the log text is the only difference) */
-	(void)zbx_topology_store_promote(run, device_id, host_node_id, "reporter_self");
+	if (-1 == zbx_topology_store_promote(run, device_id, host_node_id, "reporter_self"))
+		return FAIL;
 
 	if (NULL == (result = zbx_dbconn_select(run->db, "select 1 from topo_nodes where id=" ZBX_FS_UI64
 			" and type='device' and represented_by_node_id=" ZBX_FS_UI64, device_id, host_node_id)))

@@ -354,9 +354,12 @@ class CTopologyPrototype {
 		if ($candidates) {
 			$with_key = array_flip(DBfetchColumn(DBselect('SELECT DISTINCT device_id FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionId('device_id', $candidates)), 'device_id'));
 		}
+		$refusals = self::associationRefusals(array_keys($represented_ids));
 		foreach ($nodes as &$node) {
 			if ($node['type'] === 'device') {
 				$node['represented'] = isset($represented_ids[$node['id']]);
+				// D225: why "Remove association" is refused; the menu shows the text instead of asking
+				$node['association_refusal'] = $refusals[$node['id']] ?? null;
 				// Which host to scope the "attach item" picker to on the Link details panel —
 				// null when unrepresented, represented by a proxy (proxies have no items), or
 				// the representing host isn't visible to this caller.
@@ -3133,7 +3136,45 @@ class CTopologyPrototype {
 			' WHERE dev.id='.zbx_dbstr($deviceid).' AND dev.type='.zbx_dbstr('device').' AND target.type='.zbx_dbstr('proxy'), 1));
 	}
 
+	/**
+	 * D225 (model §10.2): an association with `matched_by` mac follows the inventory of the host, so "Remove association" is refused for it (the next run would make it again).
+	 * A reporter's association is its own. The name of the host is in the text only for a user who can read it.
+	 *
+	 * @return array  device id => the text of the refusal; a Device without one is not listed
+	 */
+	public static function associationRefusals(array $deviceids): array {
+		if (!$deviceids) {
+			return [];
+		}
+
+		$hostids = [];
+		$result = DBselect('SELECT d.id,t.host_ref FROM topo_nodes d JOIN topo_nodes t ON t.id=d.represented_by_node_id'.
+			' WHERE d.type='.zbx_dbstr('device').' AND d.represented_by_matched_by='.zbx_dbstr('mac').' AND t.type='.zbx_dbstr('host').
+			' AND '.dbConditionId('d.id', $deviceids).
+			' AND NOT EXISTS (SELECT 1 FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid JOIN hosts h ON h.hostid=s.hostid'.
+				' WHERE s.hostid=t.host_ref AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED.')');
+		while ($row = DBfetch($result)) {
+			$hostids[(string) $row['id']] = (string) $row['host_ref'];
+		}
+
+		if (!$hostids) {
+			return [];
+		}
+
+		$hosts = API::Host()->get(['output' => ['name'], 'hostids' => array_values($hostids), 'preservekeys' => true]);
+
+		return array_map(static fn (string $hostid): string => array_key_exists($hostid, $hosts)
+			? _s('The association comes from the inventory of the host "%1$s". Change "MAC address A" or "MAC address B" there.', $hosts[$hostid]['name'])
+			: _('The association comes from the inventory of a host you can\'t see.'), $hostids);
+	}
+
 	public static function depromote(string $deviceid): void {
+		$refusals = self::associationRefusals([$deviceid]);
+
+		if ($refusals) {
+			throw new Exception(reset($refusals));
+		}
+
 		$device = DBfetch(DBselect('SELECT represented_by_node_id FROM topo_nodes WHERE id='.zbx_dbstr($deviceid)), false);
 		$target_nodeid = $device['represented_by_node_id'] ?? null;
 		self::deleteDecisions(CTopologyDecisionRules::KIND_ASSOCIATE, $deviceid);      // the association of the Device is no decision any more (§6.7.8)

@@ -1042,7 +1042,8 @@ int	zbx_topology_decisions_give_keys(zbx_topology_run_t *run, zbx_uint64_t devic
 		is_reporter = NULL != zbx_db_fetch(result);
 		zbx_db_free_result(result);
 
-		holds = 0 == is_reporter ? zbx_topology_keys_device_holds_key(run, device_id, primary_key) : 0;
+		if (0 > (holds = 0 == is_reporter ? zbx_topology_keys_device_holds_key(run, device_id, primary_key) : 0))
+			goto out;
 
 		if (0 == is_reporter && 0 != holds)
 		{
@@ -1719,7 +1720,7 @@ static int	apply_accept_chassis(zbx_topology_run_t *run, const zbx_jv_t *record)
 	zbx_uint64_t		device_id;
 	zbx_jv_t		*before = NULL, *attrs = NULL;
 	zbx_vector_str_t	replaced;
-	int			ret = SUCCEED, written, rc;
+	int			ret = SUCCEED, written, rc, holds;
 
 	if ('\0' == *new_key || NULL == old_chassis || NULL == (new_chassis = chassis_of_key(new_key)))
 	{
@@ -1771,7 +1772,9 @@ static int	apply_accept_chassis(zbx_topology_run_t *run, const zbx_jv_t *record)
 	if (SUCCEED != (ret = zbx_topology_store_write_attrs(run, device_id, attrs, before, &written)))
 		goto out;
 
-	if (0 != zbx_topology_keys_device_holds_key(run, device_id, old_key))
+	if (0 > (holds = zbx_topology_keys_device_holds_key(run, device_id, old_key)))
+		ret = FAIL;
+	else if (0 != holds)
 		ret = set_key_replaced(run, device_id, old_key, 1);
 	else
 		ret = zbx_topology_keys_insert(run, device_id, old_key, "chassis", run->now, 1);
@@ -1874,8 +1877,11 @@ int	zbx_topology_decisions_apply_operator_records(zbx_topology_run_t *run)
 			}
 
 			/* a refusal (already represented, target taken) is nothing to do: the first association wins */
-			(void)zbx_topology_store_promote(run, ids.values[0], target_node, "manual");
+			int	promoted = zbx_topology_store_promote(run, ids.values[0], target_node, "manual");
+
 			zbx_vector_uint64_destroy(&ids);
+			if (-1 == promoted)
+				return FAIL;
 		}
 		else if (0 == strcmp(kind, "accept_chassis"))
 		{
