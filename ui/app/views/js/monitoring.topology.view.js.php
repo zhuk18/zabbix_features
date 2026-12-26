@@ -1606,7 +1606,7 @@ const view = new class {
 			rows.push([`${this.escape(far)} ${this.escape(<?= json_encode(_('port')) ?>)}`,
 				<?= json_encode(_('Remote port not known')) ?>]);
 			rows.push([<?= json_encode(_('Why')) ?>, this.farPortReasonText(item, near, far, ports)]);
-			if (item.far_port_hint) {
+			if (this.hintText(item.far_port_hint)) {
 				rows.push([<?= json_encode(_('Advertised by the far end')) ?>, this.hintText(item.far_port_hint)]);
 			}
 			rows.push([<?= json_encode(_('Discovered via')) ?>, item.discovered_via === 'manual'
