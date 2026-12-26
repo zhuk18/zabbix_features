@@ -18,12 +18,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import topology_json as tj  # noqa: E402
-from labsim import runner, zbx  # noqa: E402
+from labsim import model, runner, zbx  # noqa: E402
 
 PROXY_SCRIPT = os.path.join(HERE, 'setup', 'lab-proxy.sh')
 MOVED = ['SW13-10-ACC-6000-48G', 'SW17-09-ACC-2530-48G', 'SW21-07-ACC-2530-48G']
 URL = os.environ.get('ZBX_URL', 'http://localhost/zabbix/ui/api_jsonrpc.php')
-SETTINGS = {'database': 'zabbix', 'db_socket': '/run/mysqld/mysqld.sock'}
+SETTINGS = model.load_lab(None).settings      # what a run of the lab is asked and waited for with
 failed = 0
 
 
@@ -120,7 +120,7 @@ try:
     check(bool(online), 'the server sees the proxy online (state 2), same major version')
     print('=== before: direct monitoring ===')
     before = snapshots()
-    check(len(before) >= 3 * 4, '%d snapshots of the three hosts (device, ports, lldp, cdp: release 1 has no Learned MACs and LAG rules)' % len(before))
+    check({h for h, _ in before} == set(MOVED), 'each of the three hosts has a snapshot (the one rule of "Topology by SNMP"): %d' % len(before), sorted(before))
     base_run = runner.run_ingest(SETTINGS)
     links_before = link_set()
     keyed_before = {r[0] for r in sql("select device_id from topo_identity_keys where key_ like '%:server:%'")}      # keys of the segment `server` (cdp:<segment>:..., chassis:local:<segment>:..., ip:<segment>:...)

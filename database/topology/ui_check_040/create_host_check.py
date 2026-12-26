@@ -5,7 +5,7 @@ Fixture (removed at the end): a proxy, a host group the Admin can write and one 
 Device, Devices with the observations that report addresses, a user group, three users (an Admin with Manage topology, one without it, read-write on the group only), a role.
 Needs ZBX_TOKEN (a Super admin). The users' passwords are random and stay in memory. Screenshots: 172-*.png in the folder given as argv[1] (default: the scratch folder of the run).
 Exit code 1 when a check fails."""
-import base64, itertools, json, os, secrets, subprocess, sys
+import base64, itertools, json, os, secrets, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -91,6 +91,14 @@ def shot(ws, name):
 
 cleanup()
 saved_run = db("SELECT requested_at, requested_by, requested_reason, executor_seen_at FROM topo_run WHERE id = 1").split('\t')
+# The observations of the fixture are rows that no walk gave: a run of reconciliation removes them, and then an address of a Device is missing from its panel. No automatic run starts while
+# the check works (the state that the server itself sets after a crash), and a run that works now is waited for.
+for attempt in range(300):
+    if db("SELECT status <> 'running' FROM topo_run WHERE id = 1") == '1':
+        break
+    time.sleep(1)
+runs_stopped = db('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
+db('UPDATE topo_run SET automatic_runs_stopped = 1 WHERE id = 1')
 try:
     group_w = api.call('hostgroup.create', {'name': PREFIX + '-write'})['groupids'][0]
     group_x = api.call('hostgroup.create', {'name': PREFIX + '-other'})['groupids'][0]
@@ -239,6 +247,7 @@ try:
     chrome.terminate()
 finally:
     cleanup()
+    db('UPDATE topo_run SET automatic_runs_stopped = %d WHERE id = 1' % int(runs_stopped))
     if len(saved_run) == 4:
         db("UPDATE topo_run SET requested_at = %s, requested_by = '%s', requested_reason = '%s', executor_seen_at = %s WHERE id = 1" % tuple(saved_run))
 print('\n%s' % ('%d check(s) FAILED' % failed if failed else 'ALL OK'))

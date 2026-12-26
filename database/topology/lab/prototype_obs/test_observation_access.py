@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 214 parts 4, 5, 7: who sees the observations (topologydiscoveredlink, the page Topology observations of a host, the count in the host navigation) and the audit of disable / enable.
+"""Task 214 parts 4, 5, 7: who sees the observations (topologydiscoveredlink, the page Discovered links of a host, the count in the host navigation) and the audit of disable / enable.
 Against the live lab (R1 is up with a run done: the rows and the results of SW18 and SW12 are there). Needs ZBX_TOKEN (Super admin) and the MySQL login of the lab (`mysql -uzabbix zabbix`,
 read of topo_link_state, one update of a result that is put back).
 
@@ -10,7 +10,7 @@ Makes three users with random passwords (kept in memory only, never printed or w
 Checks:
   4  topologydiscoveredlink.get: the rows of SW18 for the readers of SW18 (any type), none of SW12; Device and link ids of a result only where the topology shows the object (empty otherwise);
      update (disable / enable): Admin with write access only (read only Admin and User are refused, SW12 is refused)
-  5  the two changes are two audit records of the resource Topology observation with the old and the new `disabled`; the Audit log page with the filter shows them
+  5  the two changes are two audit records of the resource Discovered link with the old and the new `disabled`; the Audit log page with the filter shows them
   7  zabbix.php?action=topologydiscoveredlink.list for SW18 and SW12 as each user: the HTTP status and the number of rows in the page; the number in the host navigation (hosts page of the host)
 Usage: ZBX_TOKEN=... test_observation_access.py       Exit code 1 when a check fails.
 """
@@ -178,7 +178,7 @@ try:
 
     print('=== part 5: the audit ===')
     records = api('auditlog.get', {'output': 'extend', 'filter': {'resourcetype': 64, 'resourceid': rid}, 'time_from': t_changes - 1, 'sortfield': 'clock', 'sortorder': 'ASC'})
-    check(len(records) == 2, 'two audit records of the resource Topology observation for the row %s (%d)' % (rid, len(records)))
+    check(len(records) == 2, 'two audit records of the resource Discovered link for the row %s (%d)' % (rid, len(records)))
     details = [json.loads(r['details']) for r in records]
     expected_name = target['name']
     ok_details = len(records) == 2 and all(r['action'] == '1' and r['resourcename'] == expected_name and r['resourceid'] == rid for r in records) \
@@ -190,7 +190,7 @@ try:
     pages = {name: Page(name, pw[name]) for name in users}
     for who, page in pages.items():
         for label, h in (('SW18', sw18), ('SW12', sw12)):
-            status, html = page.get('zabbix.php?action=topologydiscoveredlink.list&hostid=%s' % h['hostid'])
+            status, html = page.get('zabbix.php?action=topologydiscoveredlink.list&filter_set=1&filter_hostids%%5B%%5D=%s' % h['hostid'])
             n = len(set(re.findall(r'name="rowids\[(\d+)\]"', html)))
             msg = re.search(r'(?i)(no permissions[^<\"]{0,80}|you do not have[^<\"]{0,80}|access denied[^<\"]{0,80})', html)
             print('  %s opens the page of %s: HTTP %s, %d rows in the page%s' % (who, label, status, n, ', message: "%s"' % msg.group(1) if msg else ''))
@@ -199,28 +199,28 @@ try:
             elif label == 'SW18':
                 check(status == 200 and n > 0 and 'No permissions' not in html, '%s: the page of SW18 lists rows' % who)
             else:
-                check(n == 0 and bool(msg or status in (403, 404)), '%s: the page of SW12 is refused (no rows, a message of the page)' % who)
+                check(status == 200 and n == 0, '%s: the list filtered by SW12 has no rows (as other lists with a filter on a host that can not be read)' % who)
     # the count in the host navigation: the page of a host where the navigation is drawn (the items of the host)
     for who, page in pages.items():
         status, html = page.get('zabbix.php?action=item.list&context=host&filter_hostids%5B%5D=' + sw18['hostid'] + '&filter_set=1')
         if who == 'obsacc-user':
             # the navigation of a host is drawn on the configuration pages, which a User (role without Data collection) does not open: the page is the "no permissions" page
-            check(len(html) < 5000 and 'Topology observations' not in html, '%s: the configuration pages with the host navigation are not open to a User (HTTP %s, %d bytes); the page of the observations is (above)' % (who, status, len(html)))
+            check(len(html) < 5000 and 'Discovered links</a><sup' not in html, '%s: the configuration pages with the host navigation are not open to a User (HTTP %s, %d bytes); the page of the observations is (above)' % (who, status, len(html)))
             continue
-        m = re.search(r'Topology observations</a>(?:&nbsp;)?<sup[^>]*>(\d+)</sup>', html)
-        print('  %s: the host navigation of SW18 shows %s' % (who, m.group(1) if m else 'no Topology observations tab'))
+        m = re.search(r'Discovered links</a>(?:&nbsp;)?<sup[^>]*>(\d+)</sup>', html)
+        print('  %s: the host navigation of SW18 shows %s' % (who, m.group(1) if m else 'no Discovered links tab'))
         check(bool(m) and m.group(1) == str(len(s18)), '%s: the tab of SW18 shows the count of the API (%d)' % (who, len(s18)))
         status, html = page.get('zabbix.php?action=item.list&context=host&filter_hostids%5B%5D=' + sw12['hostid'] + '&filter_set=1')
-        m = re.search(r'Topology observations</a>(?:&nbsp;)?<sup[^>]*>(\d+)</sup>', html)
+        m = re.search(r'Discovered links</a>(?:&nbsp;)?<sup[^>]*>(\d+)</sup>', html)
         if who == 'obsacc-super':
             check(bool(m) and m.group(1) == str(len(s12)), '%s: the tab of SW12 shows %d' % (who, len(s12)))
         else:
-            check(not m and 'Topology observations' not in html, '%s: no Topology observations tab on the page of SW12 (not readable: HTTP %s, %d bytes)' % (who, status, len(html)))
+            check(not m and 'Discovered links</a><sup' not in html, '%s: no Discovered links tab on the page of SW12 (not readable: HTTP %s, %d bytes)' % (who, status, len(html)))
 
     print('=== part 5: Reports > Audit log with the filter ===')
     page = pages['obsacc-super']
     status, html = page.get('zabbix.php?action=auditlog.list&filter_set=1&filter_resourcetype=64&filter_resourceid=%s&filter_rst=1' % rid)
-    check(status == 200 and html.count('Topology observation') >= 2 and expected_name in html, 'the Audit log page with the filter (resource Topology observation, id %s): HTTP %s, %d records, the name of the row is there' % (rid, status, html.count('Topology observation') - 1))
+    check(status == 200 and html.count('Discovered link') >= 2 and expected_name in html, 'the Audit log page with the filter (resource Discovered link, id %s): HTTP %s, %d records, the name of the row is there' % (rid, status, html.count('Discovered link') - 1))
 finally:
     if saved_result:
         sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % ('NULL' if saved_result[1] in ('0', 'NULL', '') else saved_result[1], saved_result[0]))
