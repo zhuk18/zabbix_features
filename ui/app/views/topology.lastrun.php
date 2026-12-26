@@ -125,7 +125,12 @@ if ($summary !== null || $crash !== null) {
 		$attention_table->addRow([
 			$crash['hostid'] === null ? '' : $host_link($crash['host'], $crash['hostid']),
 			'',
-			_s('The run stopped in or after %1$s', $step_words[$crash['stage']] ?? $crash['stage']),
+			// a user who can't read the host gets no name of it: the line says that it was a reporter
+			_s($crash['hostid'] === null
+					? 'The run stopped at a reporter while %1$s, or right after it'
+					: 'The run stopped while %1$s, or right after it',
+				$step_words[$crash['stage']] ?? $crash['stage']
+			),
 			''
 		]);
 		$states = [

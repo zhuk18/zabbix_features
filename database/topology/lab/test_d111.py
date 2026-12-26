@@ -193,6 +193,7 @@ class CrashReporter(RunRow):
             cls.admin = admin_api(cls, username)
             seen = {h['hostid'] for h in cls.admin.call('host.get', {'output': ['hostid']})}
             if 0 < len(seen) < len(everything):
+                cls.username = username
                 break
         else:
             raise unittest.SkipTest('no user of %s reads some hosts and not all' % ', '.join(CANDIDATES))
@@ -207,20 +208,26 @@ class CrashReporter(RunRow):
         execute(self.conn, 'UPDATE topo_run SET %s WHERE id = 1' % ', '.join('%s = %%s' % k for k in self.CRASH_FIELDS), tuple(self.crash_saved[k] for k in self.CRASH_FIELDS))
         super().tearDown()
 
-    def crash(self, host):
+    def crash(self, host, text='The run stopped at reporter %s while observe, or right after it'):
         mark = {'mark': {'stage': 'observe', 'hostid': int(host['hostid']), 'host': host['host'], 'snapshots': [{'itemid': 999999, 'name': 'd111 rule', 'rows_hash': 'x'}]},
                 'snapshot_states': [{'itemid': 999999, 'state': 'unavailable'}]}
         execute(self.conn, "UPDATE topo_run SET status = 'error', error = %s, crash_mark = %s WHERE id = 1",
-                ('The run stopped in or after reporter %s, observe' % host['host'], json.dumps(mark)))
+                (text % host['host'], json.dumps(mark)))
 
     def test_a_user_who_cannot_read_the_host_gets_no_trace_of_it(self):
         self.crash(self.hidden)
         run = self.admin.call('topologyrun.get', {'output': 'extend'})
-        self.assertEqual(run['error'], 'The run stopped in or after a reporter step, observe')
+        self.assertEqual(run['error'], 'The run stopped at a reporter while observe, or right after it')
         self.assertEqual(run['crash'], {'mark': {'stage': 'observe'}})
         text = json.dumps(run)
         for secret in (self.hidden['host'], self.hidden['hostid'], '999999', 'd111 rule'):
             self.assertNotIn(secret, text)
+
+    def test_a_text_stored_before_d227_hides_the_host_too(self):
+        self.crash(self.hidden, 'The run stopped in or after reporter %s, observe')
+        run = self.admin.call('topologyrun.get', {'output': 'extend'})
+        self.assertEqual(run['error'], 'The run stopped at a reporter while observe, or right after it')
+        self.assertNotIn(self.hidden['host'], json.dumps(run))
 
     def test_a_user_who_reads_the_host_sees_it(self):
         self.crash(self.readable)
@@ -231,6 +238,14 @@ class CrashReporter(RunRow):
     def test_the_last_run_page_shows_a_super_admin_the_host(self):
         self.crash(self.hidden)
         self.assertIn(self.hidden['host'], super_page().get('lastrun'))
+
+    def test_the_last_run_window_of_an_admin_has_nothing_of_the_crash(self):
+        self.crash(self.hidden)
+        page = temp_page(type(self), self.username)     # the window itself: an Admin has no access to the graph page
+        html = json.loads(page.opener.open(page.base + 'zabbix.php?action=topology.lastrun', timeout=120).read())['body']
+        self.assertIn('topology-lastrun-summary', html)
+        self.assertNotIn(self.hidden['host'], html)
+        self.assertNotIn('The run stopped', html)
 
     def test_a_super_admin_sees_all(self):
         self.crash(self.hidden)

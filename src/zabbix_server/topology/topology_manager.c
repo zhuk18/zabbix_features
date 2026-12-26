@@ -373,10 +373,10 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 		snapshots_obj = zbx_jsonobj_get_value(&mark_obj, "snapshots");
 		if (NULL != stage_obj && ZBX_JSON_TYPE_STRING == stage_obj->type && NULL != host_obj &&
 				ZBX_JSON_TYPE_STRING == host_obj->type)
-			zbx_snprintf(error_text, sizeof(error_text), "The run stopped in or after reporter %s, %s",
+			zbx_snprintf(error_text, sizeof(error_text), "The run stopped at reporter %s while %s, or right after it",
 					host_obj->data.string, topology_manager_step_words(stage_obj->data.string));
 		else if (NULL != step_obj && ZBX_JSON_TYPE_STRING == step_obj->type)
-			zbx_snprintf(error_text, sizeof(error_text), "The run stopped in or after %s",
+			zbx_snprintf(error_text, sizeof(error_text), "The run stopped while %s, or right after it",
 					topology_manager_step_words(step_obj->data.string));
 		else
 			zbx_strlcpy(error_text, "The run stopped before its first step", sizeof(error_text));
@@ -494,6 +494,7 @@ static char	*topology_manager_sql_text(zbx_dbconn_t *db, const char *name, const
 
 static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
 		const char *reason, const char *by, const char *error, int clear_mark, const char *row_sql);
+static void	topology_manager_end_lost(zbx_dbconn_t *db, const char *owner, const zbx_jv_t *summary_jv);
 
 static int	topology_manager_fence_take(zbx_dbconn_t *db, const char *owner)
 {
@@ -604,6 +605,7 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 
 	if (SUCCEED != topology_manager_row_owned(db, owner))
 	{
+		topology_manager_end_lost(db, owner, NULL);
 		zbx_free(row_sql);
 		return 1;
 	}
@@ -612,8 +614,11 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 		/* a step of the old owner is still open: free the lease, put the request and the run row back as they were, the next poll tries again (D103 item 7: no `interrupted`, no text in `error`) */
 		zabbix_log(LOG_LEVEL_WARNING, "topology manager could not write the fence (a step of the previous run is still open);"
 				" the run did not start");
-		(void)topology_manager_restore_request(db, owner, *request_at, *request_reason, *request_by, NULL, 0,
-				row_sql);
+		if (SUCCEED != topology_manager_restore_request(db, owner, *request_at, *request_reason, *request_by,
+				NULL, 0, row_sql))
+		{
+			topology_manager_end_lost(db, owner, NULL);
+		}
 		zbx_free(row_sql);
 
 		return 1;
@@ -800,6 +805,24 @@ out:
 	zbx_db_free_result(result);
 }
 
+/* topology-10 section 7.1 item 3 (D227): a run that finds it lost its lock is no crash. It ends its own run row, if that is
+ * still `running` with its run_id: a run that another node has started since has another one. `owner` and `heartbeat` are
+ * of the new owner and stay, and so do the automatic runs. When this can't be written, the crash detection finds the row.
+ * `summary_jv` is NULL for a run that did not start. */
+static void	topology_manager_end_lost(zbx_dbconn_t *db, const char *owner, const zbx_jv_t *summary_jv)
+{
+	char	*owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
+	int	ret;
+
+	ret = zbx_dbconn_execute(db, "update topo_run set status='error',finished_at=%d,"
+			"error='The run lost its lock: the database did not answer for too long'"
+			" where id=1 and status='running' and run_id=left('%s',32)", (int)time(NULL), owner_esc);
+	zbx_free(owner_esc);
+
+	if (ZBX_DB_OK < ret && NULL != summary_jv)
+		topology_manager_audit(db, "error", summary_jv);
+}
+
 static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const char *reason, const char *status,
 		const char *error, const zbx_jv_t *summary_jv)
 {
@@ -827,6 +850,7 @@ static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const ch
 	if (ZBX_DB_OK >= ret)
 	{
 		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock while finishing");
+		topology_manager_end_lost(db, owner, summary_jv);
 		return FAIL;
 	}
 
@@ -1370,9 +1394,15 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 
 	if (0 == ZBX_IS_RUNNING() || 0 != run.stopped)
 	{
-		int restore_status = 0 != run.stopped && -1 == run.stopped ? SUCCEED :
-				topology_manager_restore_request(coord_db, owner, request_at, reason, requested_by,
-						"The run was stopped by a stop of the server", 1, NULL);
+		int restore_status = SUCCEED;
+
+		if (-1 == run.stopped)
+			topology_manager_end_lost(coord_db, owner, run.summary);
+		else if (SUCCEED != (restore_status = topology_manager_restore_request(coord_db, owner, request_at,
+				reason, requested_by, "The run was stopped by a stop of the server", 1, NULL)))
+		{
+			topology_manager_end_lost(coord_db, owner, run.summary);
+		}
 		if (0 != model_loaded)
 			zbx_topology_model_clear(&model);
 		zbx_topology_run_clear(&run);
@@ -1384,8 +1414,13 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	if (FAIL == status)
 	{
 		if (SUCCEED == topology_manager_row_owned(coord_db, owner))
+		{
 			(void)topology_manager_finish(coord_db, owner, reason, "error",
 					"The topology manager could not complete the run", run.summary);
+		}
+		else
+			topology_manager_end_lost(coord_db, owner, run.summary);
+
 		if (0 != model_loaded)
 			zbx_topology_model_clear(&model);
 		zbx_topology_run_clear(&run);
@@ -1420,7 +1455,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 				run.summary);
 
 		/* a run that added a target of a topology-mode discovery rule starts that rule now */
-		if (0 != run.close_ok)
+		if (SUCCEED == status && 0 != run.close_ok)
 			zbx_topology_targets_after_run();
 	}
 	if (0 != model_loaded)
