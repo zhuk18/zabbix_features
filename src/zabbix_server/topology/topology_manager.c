@@ -301,7 +301,7 @@ static const char	*topology_manager_step_words(const char *step)
 	if (0 == strcmp(step, "resolve"))
 		return "resolving the links";
 	if (0 == strcmp(step, "finish"))
-		return "completing the run";
+		return "closing the run";
 
 	return step;
 }
