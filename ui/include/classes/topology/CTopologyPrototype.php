@@ -5686,12 +5686,12 @@ class CTopologyPrototype {
 		}
 		$others = [];
 		if ($ports) {
-			$cursor = DBselect('SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,remote.attrs AS device_attrs FROM topo_link_state o'.
+			$cursor = DBselect('SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,o.device_id,remote.attrs AS device_attrs FROM topo_link_state o'.
 				' LEFT JOIN topo_nodes remote ON remote.id=o.device_id WHERE '.dbConditionId('o.local_port_id', array_values(array_unique($ports))).
 					' AND o.outcome='.zbx_dbstr('ambiguous'));
 			while ($other = DBfetch($cursor, false)) {
 				$device_attrs = json_decode((string) $other['device_attrs'], true) ?: [];
-				$others[$other['local_port_id']][$other['id']] = (string) ($device_attrs['sysname'] ?? $other['remote_key']);
+				$others[$other['local_port_id']][$other['id']] = $other + ['name' => (string) ($device_attrs['sysname'] ?? $other['remote_key'])];
 			}
 		}
 		foreach ($rows as &$row) {
@@ -5705,7 +5705,9 @@ class CTopologyPrototype {
 			}
 			elseif ($row['outcome'] === 'ambiguous') {
 				$row['reason'] = ['type' => 'other_neighbors',
-					'neighbors' => array_values(array_diff_key($others[$row['local_port']['id']] ?? [], [$row['id'] => true]))
+					'neighbors' => CTopologyDiscoveredLinkText::neighborNames($others[$row['local_port']['id']] ?? [],
+						(string) $row['id']
+					)
 				];
 			}
 		}

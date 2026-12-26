@@ -1819,7 +1819,7 @@ const view = new class {
 			[<?= json_encode(_('Links')) ?>, [
 				[line('#64748b', 2, '0'), <?= json_encode(_('Solid: discovered')) ?>],
 				[line('#64748b', 2, '5 3'), <?= json_encode(_('Dashed: manual')) ?>],
-				[line('#e97659', 4, '0'), <?= json_encode(_('Colour: the severity of the problems on the port items')) ?>],
+				[line('#e97659', 4, '0'), <?= json_encode(_('Color: the severity of the problems on the port items')) ?>],
 				[line('#64748b', 2, '0', 0.45), <?= json_encode(_('Faded: stale')) ?>],
 				// 2.101 (§12.3): the warning mark on the line, the same shape and colours as the mark that is drawn
 				[`<svg width="44" height="26" viewBox="0 0 44 26"><g transform="translate(22,13)"><path d="M0,-8 L8,7 L-8,7 Z" style="fill:#374151;stroke:#f9fafb;stroke-width:1.4;stroke-linejoin:round"/><path d="M0,-2.5 V1.5 M0,3.8 V3.9" style="fill:none;stroke:#ffffff;stroke-width:1.6;stroke-linecap:round"/></g></svg>`,
@@ -2991,6 +2991,8 @@ const view = new class {
 		// §12.5 (2.70): one line per address with the count "reported by <N> ports of <M> hosts"; the sources (reporter, local port, protocol, how the reporter is monitored) are in a
 		// folded list under the line, closed by default
 		const plural = (n, one, many) => (n === 1 ? one : many).replace('%1$s', String(n));
+		const duplicate = can_create && Boolean(this.panel_device?.duplicates?.length);
+		const offer = can_create && !duplicate;      // a possible duplicate is merged first: the note says so, no button says otherwise
 		const lines = data.addresses.map(line => {
 			const ports = new Set(line.sources.map(source => `${source.reporter.hostid ?? source.reporter.name}|${source.local_port ?? ''}`)).size;
 			const hosts = new Set(line.sources.map(source => source.reporter.hostid ?? source.reporter.name)).size;
@@ -3001,7 +3003,7 @@ const view = new class {
 				: '';
 			return `<li class="topology-address">
 			<div class="topology-address-head"><span class="topology-address-value" title="${escape(line.address)}">${escape(line.address)}</span>
-				${line.management ? `<span class="topology-source-badge">${escape(<?= json_encode(_('management')) ?>)}</span>` : ''}${line.link_local ? `<span class="topology-source-badge">${escape(<?= json_encode(_('link-local')) ?>)}</span>` : ''}${copy(line.address, line.address)}${can_create && !line.link_local ? `<button type="button" class="btn-alt topology-create-host" data-address="${escape(line.address)}">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : ''}</div>
+				${line.management ? `<span class="topology-source-badge">${escape(<?= json_encode(_('management')) ?>)}</span>` : ''}${line.link_local ? `<span class="topology-source-badge">${escape(<?= json_encode(_('link-local')) ?>)}</span>` : ''}${copy(line.address, line.address)}${offer && !line.link_local ? `<button type="button" class="btn-alt topology-create-host" data-address="${escape(line.address)}">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : ''}</div>
 			${line.not_reported_now ? `<div class="topology-address-source">${escape(<?= json_encode(_('not reported now')) ?>)}</div>` : ''}
 			${count ? `<details class="topology-address-sources"><summary class="topology-address-count">${escape(count)}</summary>` +
 				line.sources.map(source => `<div class="topology-address-source" title="${escape(`${source.reporter.name}, ${source.local_port ?? ''}, ${source.source}`)}">` +
@@ -3009,9 +3011,9 @@ const view = new class {
 				`</details>` : ''}
 		</li>`;
 		}).join('');
-		const note = can_create && this.panel_device?.duplicates?.length ? `<div class="topology-create-host-note">${escape(<?= json_encode(_('This Device is a possible duplicate. Merge it first, then create the host.')) ?>)}</div>` : '';
+		const note = duplicate ? `<div class="topology-create-host-note">${escape(<?= json_encode(_('This Device is a possible duplicate. Merge it first, then create the host.')) ?>)}</div>` : '';
 		const has_usable_address = this.createHostLines(data).length > 0;
-		const no_address_action = can_create && !has_usable_address
+		const no_address_action = offer && !has_usable_address
 			? `<button type="button" class="btn-alt topology-create-host">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : '';
 		return note + `<details class="topology-section topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)} (${data.addresses.length})</summary>` +
 			(data.addresses.length ? `<ul class="topology-address-list">${lines}</ul>`
@@ -4574,7 +4576,8 @@ const view = new class {
 		const pair_lines = pairs.append('line').attr('stroke', '#b45309').attr('stroke-width', 2)
 			.attr('stroke-dasharray', '8 4').style('pointer-events', 'none');
 		const pair_labels = pairs.append('text').attr('text-anchor', 'middle').style('font-size', '10px')
-			.style('fill', '#b45309').style('pointer-events', 'none').text(pair => this.pairReason(pair.candidate));
+			.style('fill', '#b45309').style('pointer-events', 'none')
+			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round').text(pair => this.pairReason(pair.candidate));
 		const contradicted_links = simulation_links.filter(link => ['physical_link', 'device_link'].includes(link.type) && link.edge_id !== null
 			&& link.edge_id !== undefined && this.contradictionOf(link.edge_id)?.contradicted);
 		const link_badges = scene.append('g').selectAll('g').data(contradicted_links).join('g')

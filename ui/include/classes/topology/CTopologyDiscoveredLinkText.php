@@ -116,20 +116,55 @@ final class CTopologyDiscoveredLinkText {
 				$observation['reason']['ends'] = $ends;
 			}
 			elseif (($observation['reason']['type'] ?? null) === 'other_neighbors') {
-				$names = [];
+				$claims = [];
 
 				foreach ($others[$observation['local_port']['id']] ?? [] as $id => $other) {
-					if ((string) $id !== (string) $observation['id']) {
-						$names[] = $devices[$other['device_id']]['name'] ?? self::claimedName((string) $other['remote_attrs'], (string) $other['remote_key']);
-					}
+					$claims[$id] = $other + ['name' => $devices[$other['device_id']]['name']
+						?? self::claimedName((string) $other['remote_attrs'], (string) $other['remote_key'])
+					];
 				}
 
-				$observation['reason']['neighbors'] = $names;
+				$observation['reason']['neighbors'] = self::neighborNames($claims, (string) $observation['id']);
 			}
 		}
 		unset($observation);
 
 		return $observations;
+	}
+
+	/**
+	 * The other neighbors of an ambiguous port for the hint: each neighbor once, with its hardware ID (else its address or the MAC of its port) when
+	 * several of them have the same name. A neighbor is its Device, else its claim key.
+	 *
+	 * @param array  $claims  row ID => ['name', 'device_id', 'remote_key', 'remote_attrs'], every ambiguous row of the port; the names are what the user may see
+	 * @param string $own     the row ID of the hint: its neighbor is not an "other" one
+	 */
+	public static function neighborNames(array $claims, string $own): array {
+		$identity = static fn (array $claim): string => $claim['device_id'] !== null
+			? 'device '.$claim['device_id']
+			: 'key '.$claim['remote_key'];
+		$own_identity = array_key_exists($own, $claims) ? $identity($claims[$own]) : null;
+		$neighbors = [];
+
+		foreach ($claims as $claim) {
+			if ($identity($claim) !== $own_identity) {
+				$neighbors[$identity($claim)] ??= $claim;
+			}
+		}
+
+		$count = array_count_values(array_column($neighbors, 'name'));
+		$names = [];
+
+		foreach ($neighbors as $neighbor) {
+			$attrs = json_decode((string) $neighbor['remote_attrs'], true) ?: [];
+			$id = (string) (($attrs['rem_chassis'] ?? '') ?: ($attrs['rem_mgmt_ip'] ?? '') ?: self::portMac($attrs));
+
+			$names[] = $count[$neighbor['name']] > 1 && $id !== '' && $id !== $neighbor['name']
+				? $neighbor['name'].' ('.$id.')'
+				: $neighbor['name'];
+		}
+
+		return array_values(array_unique($names));
 	}
 
 	/** What a row says about its neighbor: its name, else its hardware ID or address. */
