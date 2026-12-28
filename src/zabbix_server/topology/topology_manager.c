@@ -1227,7 +1227,7 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 	/* what the stages before have stored; the counts of this one are dropped with its transaction (model 6.11) */
 	stored = zbx_jv_clone(run->summary);
 
-	if (SUCCEED != zbx_topology_links_resolve(run, 1, &frozen_edges))
+	if (SUCCEED != zbx_topology_links_resolve(run, &frozen_edges))
 	{
 		zbx_dbconn_rollback(work_db);
 		if (0 != run->stopped)

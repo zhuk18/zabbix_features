@@ -300,7 +300,7 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int no
 	zbx_db_free_result(result);
 
 	if (NULL != (result = zbx_db_select("select o.device_id,o.remote_attrs from topo_link_state o join topo_nodes d"
-			" on d.id=o.device_id%s order by o.row_id",
+			" on d.id=o.device_id join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0%s order by o.row_id",
 			with_hosts ? "" : " where d.represented_by_node_id is null")))
 	{
 		while (NULL != (row = zbx_db_fetch(result)))

@@ -889,7 +889,20 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		id = row_id;
 
 		if (0 == strcmp(outcome, "old_snapshot"))
+		{
 			device_id = stored->device_id;	/* 2.128 (7.2): keeps the Device of its last verdict (NULL when it never had one) */
+
+			/* D235: and its Ports: a gone row can make a faded link */
+			if (0 != stored->local_port_id)
+			{
+				local_port_id = stored->local_port_id;
+				remote_attrs = stored->remote_attrs;
+				zbx_free(attrs_json);
+				zbx_free(esc_attrs);
+				attrs_json = zbx_jv_dump(remote_attrs);
+				esc_attrs = zbx_topology_esc(run->db, attrs_json);
+			}
+		}
 
 		same = topology_attrs_equal(stored->remote_attrs, remote_attrs) && 0 == strcmp(stored->outcome, outcome) &&
 				stored->local_port_id == local_port_id && stored->edge_id == edge_id &&
@@ -915,7 +928,12 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 			}
 			else
 			{
-				zbx_jv_free(stored->remote_attrs);
+				{
+					zbx_jv_t	*copy = zbx_jv_clone(remote_attrs);	/* may be the stored one */
+
+					zbx_jv_free(stored->remote_attrs);
+					stored->remote_attrs = copy;
+				}
 				zbx_free(stored->outcome);
 				zbx_free(stored->precision);
 				zbx_free(stored->reason);
@@ -924,7 +942,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 				stored->local_port_ref = zbx_strdup(NULL, local_port_ref);
 				stored->remote_key = zbx_strdup(NULL, remote_key);
 				stored->claim_row_id = claim_row_id;
-				stored->remote_attrs = zbx_jv_clone(remote_attrs);
 				stored->outcome = zbx_strdup(NULL, outcome);
 				stored->precision = NULL != precision ? zbx_strdup(NULL, precision) : NULL;
 				stored->reason = NULL != far_port_reason ? zbx_strdup(NULL, far_port_reason) : NULL;
@@ -1103,61 +1120,6 @@ zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run
 	zbx_jv_free(attrs);
 
 	return id;
-}
-
-/* IngestStore::confirmLower */
-int	zbx_topology_store_confirm_lower(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t reporter_port_id,
-		int seen_at)
-{
-	zbx_db_result_t	result;
-	zbx_db_row_t	row;
-	zbx_jv_t	*before, *attrs;
-	zbx_uint64_t	src;
-	const char	*side;
-	zbx_int64_t	cur, seen_src, seen_dst;
-	int		ret = SUCCEED;
-
-	if (NULL == (result = zbx_dbconn_select(run->db, "select src_id,dst_id,attrs from topo_edges where id="
-			ZBX_FS_UI64, edge_id)))
-		return FAIL;
-
-	if (NULL == (row = zbx_db_fetch(result)))
-	{
-		zbx_db_free_result(result);
-		return SUCCEED;
-	}
-
-	ZBX_STR2UINT64(src, row[0]);
-	before = zbx_jv_parse_obj(row[2]);
-	zbx_db_free_result(result);
-
-	attrs = zbx_jv_clone(before);
-	if (0 == zbx_jv_has(attrs, "last_seen_port"))
-		zbx_jv_set(attrs, "last_seen_port", zbx_jv_int(zbx_jv_get_int(attrs, "last_seen", 0)));
-
-	side = reporter_port_id == src ? "last_seen_src" : "last_seen_dst";
-	cur = zbx_jv_get_int(attrs, side, 0);
-	zbx_jv_set(attrs, side, zbx_jv_int(cur > seen_at ? cur : seen_at));
-
-	seen_src = zbx_jv_get_int(attrs, "last_seen_src", 0);
-	seen_dst = zbx_jv_get_int(attrs, "last_seen_dst", 0);
-	zbx_jv_set(attrs, "last_seen", zbx_jv_int(seen_src > seen_dst ? seen_src : seen_dst));
-
-	if (0 == zbx_jv_equal(attrs, before))
-	{
-		char	*json = zbx_jv_dump(attrs), *escaped = zbx_topology_esc(run->db, json);
-
-		if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "update topo_edges set attrs='%s' where id=" ZBX_FS_UI64,
-				escaped, edge_id))
-			ret = FAIL;
-		zbx_free(escaped);
-		zbx_free(json);
-	}
-
-	zbx_jv_free(attrs);
-	zbx_jv_free(before);
-
-	return ret;
 }
 
 /* IngestStore::validateEdge; the texts of the errors are those of the PHP exceptions */

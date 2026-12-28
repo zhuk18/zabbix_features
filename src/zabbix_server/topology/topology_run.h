@@ -157,8 +157,6 @@ int		zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id,
 /* IngestStore::findOrCreateHostNode: returns the Host node id, 0 on failure */
 zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run, zbx_uint64_t hostid);
 /* IngestStore::confirmLower */
-int		zbx_topology_store_confirm_lower(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t reporter_port_id,
-		int seen_at);
 /* IngestStore::validateEdge: SUCCEED, or FAIL with *error set (allocated) when the ends are of a wrong type */
 int		zbx_topology_store_validate_edge(zbx_topology_run_t *run, const char *type, zbx_uint64_t src_id,
 		zbx_uint64_t dst_id, const zbx_jv_t *attrs, char **error);
@@ -313,7 +311,7 @@ int		zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t 
 /* ===================== topology_links.c : IngestLinks (Resolve) + manual links ===================== */
 int		zbx_topology_links_link_reporter_self(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t hostid,
 		const char *host_label);
-int		zbx_topology_links_resolve(zbx_topology_run_t *run, int full_run, const zbx_vector_uint64_t *frozen_edges);
+int		zbx_topology_links_resolve(zbx_topology_run_t *run, const zbx_vector_uint64_t *frozen_edges);
 int		zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run);
 
 /* ===================== topology_close.c : the closing work ===================== */

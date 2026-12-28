@@ -115,12 +115,11 @@ class CTopologyPrototype {
 		return $warnings;
 	}
 
-	// The physical_link staleness indicator (topology-1-model.md "Disappearance and staleness"). Computed server-side, so the client only ever
-	// sees the already-derived boolean.
+	// The staleness indicator of a link. D235 (trial): the run writes "faded" into a link that no current row makes; the age of the link says nothing.
 	// A superseded link (topology-1-model.md "Replacement of discovered links", superseded state) lost its port to a newer one: it is stale
 	// whatever its last_seen says.
-	public static function isLinkStale(?int $last_seen, ?int $superseded_at = null): bool {
-		return $superseded_at !== null || $last_seen === null || (time() - $last_seen) > CTopologyFreshness::FRESH_DEFAULT;
+	public static function isLinkStale(?int $last_seen, ?int $superseded_at = null, bool $faded = false): bool {
+		return $faded || $superseded_at !== null || $last_seen === null;
 	}
 
 	private static function supersededAt(array $link_attrs): ?int {
@@ -713,7 +712,7 @@ class CTopologyPrototype {
 						? ['lldp' => (string) ($link_attrs['ports_differ']['lldp'] ?? ''), 'cdp' => (string) ($link_attrs['ports_differ']['cdp'] ?? '')] : null,
 					// staleness indicator (topology-1-model.md "Disappearance and staleness"): rides along with whichever row won the discovered_via
 					// collapse above, same precedent — not a separate merge policy of its own.
-					'stale' => self::isLinkStale($last_seen, $superseded_at),
+					'stale' => self::isLinkStale($last_seen, $superseded_at, !empty($link_attrs['faded'])),
 					// D187: the link panel always says when the link was last confirmed
 					'last_seen' => $last_seen,
 					'superseded_at' => $superseded_at, 'replaced_by_device' => $replaced_by,
@@ -811,7 +810,7 @@ class CTopologyPrototype {
 				'discovered_via' => $discovery_source === 'manual' ? 'manual' : 'lldp',
 				'discovery_source' => $discovery_source,
 				'last_seen' => $last_seen,
-				'stale' => self::isLinkStale($last_seen, $superseded_at),
+				'stale' => self::isLinkStale($last_seen, $superseded_at, !empty($link_attrs['faded'])),
 				'superseded_at' => $superseded_at
 			];
 		}
@@ -1885,7 +1884,7 @@ class CTopologyPrototype {
 		$candidates = DBselect(
 			'SELECT lr.itemid,o.local_port_id FROM topo_link_state o'.
 			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
-			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['port_limit'], true).
+			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['port_limit', 'old_snapshot'], true).
 			' GROUP BY lr.itemid,o.local_port_id HAVING COUNT(DISTINCT o.device_id)>1'
 		);
 		$port_ids = [];
@@ -1907,7 +1906,7 @@ class CTopologyPrototype {
 		$rows = DBfetchArray(DBselect(
 			'SELECT lr.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_link_state o'.
 			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
-			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit'], true)
+			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit', 'old_snapshot'], true)
 		));
 		// an active manual link on the Port suppresses the projection (§12.6); a superseded one does not
 		$suppressed = [];
@@ -2206,7 +2205,7 @@ class CTopologyPrototype {
 			$neighbor['represented_hostid'] = $representing_hostids[$id] ?? null;
 			$neighbor['discovered_via'] = $discovered_via[$id];
 			$neighbor['discovery_source'] = $discovery_source[$id];
-			$neighbor['stale'] = self::isLinkStale($last_seen[$id] ?? null, $superseded_at[$id] ?? null);
+			$neighbor['stale'] = self::isLinkStale($last_seen[$id] ?? null, $superseded_at[$id] ?? null, !empty($shown[$id]['attrs']['faded']));
 			$neighbor['superseded_at'] = $superseded_at[$id] ?? null;
 			// The rest of the per-link fields (topology-1-model.md "API"), all from the stored link that is shown.
 			$link = $shown[$id];
@@ -2488,7 +2487,7 @@ class CTopologyPrototype {
 					'reason' => (string) ($link_attrs['far_port_reason'] ?? ''),
 					'device' => self::nodeLabel('device', null, ...array_map(static fn (string $key): ?string =>
 						json_decode($link['device_attrs'], true)[$key] ?? null, ['sysname', 'chassis_id', 'mgmt_ip'])),
-					'device_id' => (string) $link['dst_id'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null
+					'device_id' => (string) $link['dst_id'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null, 'faded' => !empty($link_attrs['faded'])
 				];
 			}
 		}
@@ -2562,7 +2561,8 @@ class CTopologyPrototype {
 				'remote_lag' => $row['linkid'] !== null ? ($far_details[$row['linked_port_id']]['lag_name'] ?? null) : null,
 				'remote_device_id' => $row['linkid'] !== null ? ($far_devices[$row['linked_port_id']] ?? null) : ($device_link['device_id'] ?? null),
 				'last_seen' => $row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($device_link['last_seen'] ?? null),
-				'stale' => self::isLinkStale($row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($device_link['last_seen'] ?? null)),
+				'stale' => self::isLinkStale($row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($device_link['last_seen'] ?? null), null,
+					$row['linkid'] !== null ? !empty($link_attrs_of_row['faded']) : !empty($device_link['faded'])),
 				'speed' => self::speedBps($attrs['speed'] ?? null),
 				// 2.100: the port alias (ifAlias) of this port and of the far port, shown only; the mark "speed mismatch" of a port-level link whose ends are up reporter ports with different speeds (V-25)
 				'alias' => ($attrs['alias'] ?? '') !== '' ? (string) $attrs['alias'] : null,

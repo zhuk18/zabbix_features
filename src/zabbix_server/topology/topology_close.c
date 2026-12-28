@@ -760,7 +760,9 @@ int	zbx_topology_close_clean_stale_observations(zbx_topology_run_t *run, const z
 		zbx_vector_uint64_append_array(&usable, usable_itemids->values, usable_itemids->values_num);
 	zbx_vector_uint64_sort(&usable, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,r.itemid from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id")))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,r.itemid from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+			/* D235: the result of a gone row stays as long as the row */
+			" where r.disabled=1")))
 		goto out;
 
 	while (NULL != (row = zbx_db_fetch(result)))
