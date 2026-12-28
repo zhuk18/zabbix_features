@@ -16,7 +16,7 @@
 
 /**
  * Topology prototypes (task 250, D209): at most one per discovery rule or discovery rule prototype. A rule with one is a topology
- * rule: the prototype takes the device and port rows, and with "links" the neighbor rows. The one of a discovered rule is made by LLD
+ * rule: the prototype takes the device and port rows, and with "neighbors" the neighbor rows. The one of a discovered rule is made by LLD
  * from its rule prototype: read-only. The model of the API and of the inheritance is the item prototype.
  */
 class CTopologyRulePrototype extends CApiService {
@@ -32,10 +32,10 @@ class CTopologyRulePrototype extends CApiService {
 	protected $tableAlias = 'tp';
 	protected $sortColumns = ['topology_prototypeid', 'itemid'];
 
-	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'links', 'uuid', 'description'];
+	public const OUTPUT_FIELDS = ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'neighbors', 'uuid', 'description'];
 
-	public const LINKS_OFF = 0;
-	public const LINKS_ON = 1;
+	public const NEIGHBORS_OFF = 0;
+	public const NEIGHBORS_ON = 1;
 
 	public const DISCOVER = 0;
 	public const NO_DISCOVER = 1;
@@ -43,8 +43,8 @@ class CTopologyRulePrototype extends CApiService {
 	/**
 	 * What the prototype takes from its rule, for lists.
 	 */
-	public static function getLinksLabel(int $links): string {
-		return $links == self::LINKS_ON ? _('Device, links') : _('Device');
+	public static function getNeighborsLabel(int $neighbors): string {
+		return $neighbors == self::NEIGHBORS_ON ? _('Device, neighbors') : _('Device');
 	}
 
 	/**
@@ -61,7 +61,7 @@ class CTopologyRulePrototype extends CApiService {
 			'discoveryids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'hostids' =>				['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'inherited' =>				['type' => API_BOOLEAN, 'flags' => API_ALLOW_NULL, 'default' => null],
-			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'links']],
+			'filter' =>					['type' => API_FILTER, 'flags' => API_ALLOW_NULL, 'default' => null, 'fields' => ['topology_prototypeid', 'itemid', 'templateid', 'discover', 'neighbors']],
 			// output
 			'output' =>					['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'countOutput' =>			['type' => API_FLAG, 'default' => false],
@@ -112,7 +112,7 @@ class CTopologyRulePrototype extends CApiService {
 		}
 
 		$result = DBfetchArray(DBselect(
-			'SELECT tp.topology_prototypeid,tp.itemid,tp.templateid,tp.discover,tp.links,tp.uuid,tp.description FROM '.$from.
+			'SELECT tp.topology_prototypeid,tp.itemid,tp.templateid,tp.discover,tp.neighbors,tp.uuid,tp.description FROM '.$from.
 				($where ? ' WHERE '.implode(' AND ', $where) : '')
 		));
 		$result = array_column($result, null, 'topology_prototypeid');
@@ -147,7 +147,7 @@ class CTopologyRulePrototype extends CApiService {
 			$result = $this->addRelatedObjects($options, $result);
 
 			if ($options['output'] !== API_OUTPUT_EXTEND) {
-				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'discover', 'links', 'uuid', 'description'], $options['output']);
+				$result = $this->unsetExtraFields($result, ['itemid', 'templateid', 'discover', 'neighbors', 'uuid', 'description'], $options['output']);
 			}
 		}
 
@@ -214,7 +214,7 @@ class CTopologyRulePrototype extends CApiService {
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['itemid']], 'fields' => [
 			'itemid' =>			['type' => API_ID, 'flags' => API_REQUIRED],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER]), 'default' => self::DISCOVER],
-			'links' =>			['type' => API_INT32, 'in' => implode(',', [self::LINKS_OFF, self::LINKS_ON]), 'default' => self::LINKS_ON],
+			'neighbors' =>			['type' => API_INT32, 'in' => implode(',', [self::NEIGHBORS_OFF, self::NEIGHBORS_ON]), 'default' => self::NEIGHBORS_ON],
 			'uuid' =>			['type' => API_UUID],
 			'description' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'description'), 'default' => '']
 		]];
@@ -298,7 +298,7 @@ class CTopologyRulePrototype extends CApiService {
 			$db = $db_topology_prototypes[$tp['topology_prototypeid']];
 			$values = [];
 
-			foreach (['discover', 'links', 'description'] as $field) {
+			foreach (['discover', 'neighbors', 'description'] as $field) {
 				if ((string) $tp[$field] !== (string) $db[$field]) {
 					$values[$field] = $tp[$field];
 				}
@@ -336,7 +336,7 @@ class CTopologyRulePrototype extends CApiService {
 		$api_input_rules = ['type' => API_OBJECTS, 'flags' => API_NOT_EMPTY, 'uniq' => [['topology_prototypeid']], 'fields' => [
 			'topology_prototypeid' => ['type' => API_ID, 'flags' => API_REQUIRED],
 			'discover' =>		['type' => API_INT32, 'in' => implode(',', [self::DISCOVER, self::NO_DISCOVER])],
-			'links' =>			['type' => API_INT32, 'in' => implode(',', [self::LINKS_OFF, self::LINKS_ON])],
+			'neighbors' =>			['type' => API_INT32, 'in' => implode(',', [self::NEIGHBORS_OFF, self::NEIGHBORS_ON])],
 			'description' =>	['type' => API_STRING_UTF8, 'length' => DB::getFieldLength('topology_prototype', 'description')]
 		]];
 
@@ -369,11 +369,11 @@ class CTopologyRulePrototype extends CApiService {
 			if (bccomp((string) $db['templateid'], '0') != 0 && array_key_exists('description', $tp)
 					&& $tp['description'] !== $db['description']) {
 				self::exception(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/'.($i + 1),
-					_('cannot update a prototype inherited from a template, except "discover" and "links"')
+					_('cannot update a prototype inherited from a template, except "discover" and "neighbors"')
 				));
 			}
 
-			$tp += array_intersect_key($db, array_flip(['itemid', 'discover', 'links', 'description']));
+			$tp += array_intersect_key($db, array_flip(['itemid', 'discover', 'neighbors', 'description']));
 		}
 		unset($tp);
 	}
@@ -494,7 +494,7 @@ class CTopologyRulePrototype extends CApiService {
 
 		foreach ($children as $row) {
 			foreach ($by_rule[$row['parent_itemid']] as $parentid => $parent) {
-				$values = ['templateid' => $parentid, 'discover' => $parent['discover'], 'links' => $parent['links'],
+				$values = ['templateid' => $parentid, 'discover' => $parent['discover'], 'neighbors' => $parent['neighbors'],
 					'description' => $parent['description']
 				];
 				$child = $existing[$row['itemid']] ?? null;

@@ -36,7 +36,7 @@
  *
  * A discovery rule with a topology prototype (table topology_prototype) writes the rows that survived the LLD filter into topo_lld_row
  * (the header of the rule in topo_lld_snapshot), as objects with normalized field names. Each row has a type, device, port or neighbor
- * (model 5.1, D189). The topology prototype makes the device and port rows, and with "links" on the neighbor rows (D209); a row that no
+ * (model 5.1, D189). The topology prototype makes the device and port rows, and with "neighbors" on the neighbor rows (D209); a row that no
  * prototype takes, or whose prototype has "Discover" off, is not used.
  *
  * The contract table below MUST be kept in sync with ui/include/classes/topology/CTopologySection.php (macros,
@@ -1088,7 +1088,7 @@ int	lld_topology_changed_take(void)
  * Parameters: itemid - [IN] discovery rule                                   *
  *             types  - [OUT] bit (1 << section) for each row type that the   *
  *                            prototype gives: with "Discover" on the device  *
- *                            and port rows, and with "links" on the          *
+ *                            and port rows, and with "neighbors" on the          *
  *                            neighbor rows                                   *
  *                                                                            *
  * Return value: the number of topology prototypes of the rule (0 or 1)       *
@@ -1102,7 +1102,7 @@ static int	lld_topology_prototype_types(zbx_uint64_t itemid, int *types)
 
 	*types = 0;
 
-	result = zbx_db_select("select discover,links from topology_prototype where itemid=" ZBX_FS_UI64, itemid);
+	result = zbx_db_select("select discover,neighbors from topology_prototype where itemid=" ZBX_FS_UI64, itemid);
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -1792,7 +1792,7 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 
 		if (ZBX_TOPOLOGY_SECTION_NEIGHBOR == section)
 		{
-			/* a prototype with "Discover" on gives the device rows; "Links to neighbors" is where a neighbor row */
+			/* a prototype with "Discover" on gives the device rows; "Neighbors" is where a neighbor row */
 			/* starts, an override that matches the row replaces it (D216) */
 			if (0 == (row_types & (1 << ZBX_TOPOLOGY_SECTION_DEVICE)) ||
 					SUCCEED != lld_override_topology(&lld_rows->values[i]->overrides,

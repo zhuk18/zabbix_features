@@ -52,7 +52,7 @@ class CTopologyPrototype {
 
 		$names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
 		$rules = [];
-		$result = DBselect('SELECT s.itemid,s.clock,s.rows_total,s.rows_valid,so.source,so.mib_state,r.error,tp.discover,tp.links FROM topo_lld_snapshot s'.
+		$result = DBselect('SELECT s.itemid,s.clock,s.rows_total,s.rows_valid,so.source,so.mib_state,r.error,tp.discover,tp.neighbors FROM topo_lld_snapshot s'.
 			' LEFT JOIN topo_lld_source so ON so.itemid=s.itemid LEFT JOIN item_rtdata r ON r.itemid=s.itemid'.
 			' LEFT JOIN topology_prototype tp ON tp.itemid=s.itemid WHERE '.dbConditionId('s.itemid', $itemids)
 		);
@@ -60,7 +60,7 @@ class CTopologyPrototype {
 		while ($row = DBfetch($result, false)) {
 			$rules[$row['itemid']] ??= ['clock' => (int) $row['clock'], 'skipped' => (int) $row['rows_valid'] < (int) $row['rows_total'],
 				'error' => (string) $row['error'], 'sources' => [],
-				'neighbors' => $row['links'] !== null && $row['links'] == CTopologyRulePrototype::LINKS_ON
+				'neighbors' => $row['neighbors'] !== null && $row['neighbors'] == CTopologyRulePrototype::NEIGHBORS_ON
 					&& $row['discover'] == CTopologyRulePrototype::DISCOVER
 			];
 
@@ -1020,7 +1020,7 @@ class CTopologyPrototype {
 			$no_mib = (int) DBfetch(DBselect('SELECT COUNT(DISTINCT i.hostid) AS c'.$rules.
 				' AND '.sprintf($source_state('s', self::MIB_STATE_NOT_FOUND), 'i.itemid').
 				// D211: only a rule that takes the neighbor rows, as in Info of the rule
-				' AND EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.links='.CTopologyRulePrototype::LINKS_ON.
+				' AND EXISTS (SELECT NULL FROM topology_prototype tp WHERE tp.itemid=i.itemid AND tp.neighbors='.CTopologyRulePrototype::NEIGHBORS_ON.
 				' AND tp.discover='.CTopologyRulePrototype::DISCOVER.')'.
 				' AND NOT EXISTS (SELECT NULL FROM items i2 WHERE i2.hostid=i.hostid AND i2.status='.ITEM_STATUS_ACTIVE.
 				' AND '.dbConditionInt('i2.flags', [ZBX_FLAG_DISCOVERY_RULE, ZBX_FLAG_DISCOVERY_RULE_CREATED]).

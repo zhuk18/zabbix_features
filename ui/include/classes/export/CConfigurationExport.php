@@ -1218,7 +1218,7 @@ class CConfigurationExport {
 		// gather topology prototypes of the rules or rule prototypes
 		$options = [
 			'discoveryids' => array_keys($items),
-			'output' => ['itemid', 'links', 'uuid', 'discover', 'description'],
+			'output' => ['itemid', 'neighbors', 'uuid', 'discover', 'description'],
 			'sortfield' => ['topology_prototypeid']
 		];
 

@@ -1427,7 +1427,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 							]],
 							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
 								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
-									'links' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::LINKS_ON, 'in' => [CTopologyRulePrototype::LINKS_OFF => CXmlConstantName::NO, CTopologyRulePrototype::LINKS_ON => CXmlConstantName::YES]],
+									'neighbors' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::NEIGHBORS_ON, 'in' => [CTopologyRulePrototype::NEIGHBORS_OFF => CXmlConstantName::NO, CTopologyRulePrototype::NEIGHBORS_ON => CXmlConstantName::YES]],
 									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
 									'description' =>			['type' => XML_STRING, 'default' => '']
 								]]
@@ -2716,7 +2716,7 @@ class C82ImportValidator extends CImportValidatorGeneral {
 							'topology_prototypes' =>	['type' => XML_INDEXED_ARRAY, 'prefix' => 'topology_prototype', 'rules' => [
 								'topology_prototype' =>		['type' => XML_ARRAY, 'rules' => [
 									'uuid' =>					['type' => XML_STRING, 'flags' => CImportDataNormalizer::LOWERCASE],
-									'links' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::LINKS_ON, 'in' => [CTopologyRulePrototype::LINKS_OFF => CXmlConstantName::NO, CTopologyRulePrototype::LINKS_ON => CXmlConstantName::YES]],
+									'neighbors' =>					['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::NEIGHBORS_ON, 'in' => [CTopologyRulePrototype::NEIGHBORS_OFF => CXmlConstantName::NO, CTopologyRulePrototype::NEIGHBORS_ON => CXmlConstantName::YES]],
 									'discover' =>				['type' => XML_STRING, 'default' => (string) CTopologyRulePrototype::DISCOVER, 'in' => [CTopologyRulePrototype::DISCOVER => CXmlConstantName::DISCOVER, CTopologyRulePrototype::NO_DISCOVER => CXmlConstantName::NO_DISCOVER]],
 									'description' =>			['type' => XML_STRING, 'default' => '']
 								]]

@@ -11394,7 +11394,7 @@ return [
 				'length' => 65535,
 				'default' => ''
 			],
-			'links' => [
+			'neighbors' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_INT,
 				'length' => 10,

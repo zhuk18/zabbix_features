@@ -61,7 +61,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 
 		if ($this->hasInput('topology_prototypeid')) {
 			$prototype = API::TopologyPrototype()->get([
-				'output' => ['topology_prototypeid', 'templateid', 'discover', 'links', 'description'],
+				'output' => ['topology_prototypeid', 'templateid', 'discover', 'neighbors', 'description'],
 				'topology_prototypeids' => $this->getInput('topology_prototypeid'),
 				'discoveryids' => $parent['itemid'],
 				'editable' => true
@@ -79,7 +79,7 @@ class CControllerTopologyPrototypeEdit extends CController {
 
 	protected function doAction(): void {
 		$p = $this->prototype + ['topology_prototypeid' => '0', 'templateid' => '0', 'discover' => CTopologyRulePrototype::DISCOVER,
-			'links' => CTopologyRulePrototype::LINKS_ON, 'description' => ''
+			'neighbors' => CTopologyRulePrototype::NEIGHBORS_ON, 'description' => ''
 		];
 
 		$this->setResponse(new CControllerResponseData([

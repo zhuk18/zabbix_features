@@ -1031,7 +1031,7 @@ class CConfigurationExportBuilder {
 
 		foreach ($topology_prototypes as $tp) {
 			$result[] = ($tp['uuid'] !== '' ? ['uuid' => $tp['uuid']] : []) + [
-				'links' => $tp['links'],
+				'neighbors' => $tp['neighbors'],
 				'discover' => $tp['discover'],
 				'description' => $tp['description']
 			];

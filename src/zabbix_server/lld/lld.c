@@ -949,7 +949,7 @@ void	lld_override_graph(const zbx_vector_lld_override_ptr_t *overrides, const ch
  *                                                                            *
  * Parameters: overrides - [IN] the overrides that match the row, up to the   *
  *                              first one with "Stop processing"              *
- *             discover  - [IN] without an override: "Links to neighbors" of  *
+ *             discover  - [IN] without an override: "Neighbors" of  *
  *                              the topology prototype                        *
  *                                                                            *
  * Return value: SUCCEED - the row is taken                                   *

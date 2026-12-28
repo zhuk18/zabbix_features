@@ -93,10 +93,7 @@ $operations_popup_form_list = (new CFormList())
 			->addValue(_('Yes'), ZBX_PROTOTYPE_DISCOVER)
 			->addValue(_('No'), ZBX_PROTOTYPE_NO_DISCOVER)
 			->setModern(true)
-			->setReadonly($options['readonly']),
-			(new CSpan(makeHelpIcon(
-				_('Applies to neighbors only. The device and its ports are always discovered.')
-			)))->setId('topology_discover_hint')
+			->setReadonly($options['readonly'])
 		],
 		'opdiscover_row'
 	);

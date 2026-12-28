@@ -231,7 +231,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			" then 2 else 0 end)"
 			"+(case when exists (select null from topology_prototype tp where tp.itemid=s.itemid and tp.discover=0"
 			" and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2 and x.status=0)"
-			" or (tp.links<>0 and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2)"
+			" or (tp.neighbors<>0 and (exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=2)"
 			" or exists (select null from topo_lld_source q where q.itemid=s.itemid and q.source in ('lldp','cdp','mndp'))))))"
 			" then 4 else 0 end)"
 			"+(case when exists (select null from topo_lld_row x where x.itemid=s.itemid and x.section=3)"

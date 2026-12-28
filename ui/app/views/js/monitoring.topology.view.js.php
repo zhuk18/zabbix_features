@@ -2013,8 +2013,12 @@ const view = new class {
 		const at = items.findIndex(item => item.label === <?= json_encode(_('Delete Device')) ?>);
 		const extra = form.existing.length
 			? {label: <?= json_encode(_('Associate with %1$s')) ?>.replace('%1$s', form.existing[0].name), clickCallback: () => this.guard(() => this.associateHost(device, form.existing[0].hostid))}
-			: {label: <?= json_encode(_('Create host')) ?>, clickCallback: () => this.guard(() => this.createHost(device, line, addresses))};
-		items.splice(at < 0 ? items.length : at, 0, extra);
+			// a possible duplicate is merged first: neither the panel nor the menu offers a new host (D230)
+			: (device.duplicates?.length ? null
+				: {label: <?= json_encode(_('Create host')) ?>, clickCallback: () => this.guard(() => this.createHost(device, line, addresses))});
+		if (extra !== null) {
+			items.splice(at < 0 ? items.length : at, 0, extra);
+		}
 		return items;
 	}
 

@@ -1096,7 +1096,6 @@
 				const topology = this.value === '<?= OPERATION_OBJECT_TOPOLOGY_PROTOTYPE ?>';
 
 				jQuery('#condition_row', that.$form).toggle(!topology);
-				jQuery('#topology_discover_hint', that.$form).toggle(topology);
 
 				window.lldoverrides.actions.forEach(function(action) {
 					if (available_actions[this.value].indexOf(action) !== -1) {

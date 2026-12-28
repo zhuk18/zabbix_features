@@ -28,7 +28,7 @@ class CControllerTopologyPrototypeSave extends CController {
 			'context' =>				'required|in host,template',
 			'parent_discoveryid' =>		'required|db items.itemid',
 			'topology_prototypeid' =>	'db topology_prototype.topology_prototypeid',
-			'links' =>					'in '.CTopologyRulePrototype::LINKS_OFF.','.CTopologyRulePrototype::LINKS_ON,
+			'neighbors' =>					'in '.CTopologyRulePrototype::NEIGHBORS_OFF.','.CTopologyRulePrototype::NEIGHBORS_ON,
 			'discover' =>				'in '.CTopologyRulePrototype::DISCOVER.','.CTopologyRulePrototype::NO_DISCOVER,
 			'description' =>			'db topology_prototype.description'
 		]);
@@ -51,9 +51,9 @@ class CControllerTopologyPrototypeSave extends CController {
 	}
 
 	protected function doAction(): void {
-		// the window sends the boxes "Links to neighbors" and "Discover" only when they are ticked
+		// the window sends the boxes "Neighbors" and "Discover" only when they are ticked
 		$tp = [
-			'links' => (int) $this->getInput('links', CTopologyRulePrototype::LINKS_OFF),
+			'neighbors' => (int) $this->getInput('neighbors', CTopologyRulePrototype::NEIGHBORS_OFF),
 			'discover' => (int) $this->getInput('discover', CTopologyRulePrototype::NO_DISCOVER)
 		];
 

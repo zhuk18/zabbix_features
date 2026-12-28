@@ -77,8 +77,8 @@ $sorting = static fn (string $label, string $field) => make_sorting_header($labe
 $table = (new CTableInfo())
 	->setHeader([
 		(new CColHeader((new CCheckBox('all_rows'))->onClick("checkAll('topology_neighbors', 'all_rows', 'rowids');")))->addClass(ZBX_STYLE_CELL_WIDTH),
-		$sorting(_('Host'), 'host'), $sorting(_('Discovery rule'), 'rule'), _('Local port'), _('Protocol'), _('Neighbor'),
-		$sorting(_('Last seen'), 'last_seen'), _('State'), _('Info')
+		$data['show_host'] ? $sorting(_('Host'), 'host') : null, $sorting(_('Neighbor'), 'neighbor'), _('Neighbor port'), _('Local port'), _('Protocol'),
+		$sorting(_('Discovery rule'), 'rule'), $sorting(_('Last seen'), 'last_seen'), _('State'), _('Info')
 	])
 	->setPageNavigation($data['paging']);
 
@@ -90,27 +90,12 @@ foreach ($data['rows'] as $row) {
 	// all of these values came from the network: the tags escape them
 	$local_port = (string) ($observation['local_port']['name'] ?? $values['loc_port_desc'] ?? $values['loc_port_id'] ?? '');
 	$protocol = $protocol_names[$values['source'] ?? ''] ?? '';
-	$attrs = $observation['remote_attrs'] ?? $values;
-	$neighbor_name = (string) ($observation['remote_device']['name'] ?? '');
+	$neighbor_port = (string) (($values['rem_port'] ?? '') !== '' ? $values['rem_port'] : ($values['rem_port_desc'] ?? ''));
 
-	if ($neighbor_name === '') {
-		$neighbor_name = implode(' ', array_filter([
-			$attrs['rem_sysname'] ?? null, $attrs['rem_chassis'] ?? null, $attrs['rem_mgmt_ip'] ?? null
-		], static fn ($part): bool => $part !== null && $part !== ''));
-	}
-
-	if ($neighbor_name === '') {
-		$neighbor_name = CTopologyNeighborText::portMac($attrs);
-	}
-
-	// the Device as a link when the user may see it (the API leaves its id out otherwise): the list filtered by it
-	$deviceid = $row['result']['device_id'] ?? '';
-	$neighbor = $deviceid !== '' && $row['neighbor_filter'] !== ''
-		? new CLink($neighbor_name !== '' ? $neighbor_name : '#'.$deviceid, (new CUrl('zabbix.php'))
-			->setArgument('action', 'topologyneighbor.list')
-			->setArgument('filter_set', 1)
-			->setArgument('filter_neighbor', $row['neighbor_filter']))
-		: $neighbor_name;
+	// the host menu when the neighbor has a host that the user can read, as in the column "Host"; else plain text (D234)
+	$neighbor = $row['neighbor_hostid'] !== '' && $row['neighbor'] !== ''
+		? (new CLinkAction($row['neighbor']))->setMenuPopup(CMenuPopupHelper::getHost($row['neighbor_hostid']))
+		: $row['neighbor'];
 
 	// Info (D210): empty for a row that is current and used; else why it is not used, or that it is not discovered any more
 	$info_icons = [];
@@ -127,7 +112,7 @@ foreach ($data['rows'] as $row) {
 	elseif (!empty($row['result'])) {
 		$outcome = $row['result']['outcome'];
 		// the reason is what restrict() left of it: what the user may not see is not in the hint
-		$reason = $observation !== null ? CTopologyNeighborText::reason($observation + ['itemid' => $row['itemid']], $neighbor_name) : '';
+		$reason = $observation !== null ? CTopologyNeighborText::reason($observation + ['itemid' => $row['itemid']], $row['neighbor_name']) : '';
 
 		if ($outcome === 'applied') {
 			if ($reason !== '') {
@@ -153,11 +138,12 @@ foreach ($data['rows'] as $row) {
 
 	$table->addRow([
 		new CCheckBox('rowids['.$row['topo_lld_rowid'].']', $row['topo_lld_rowid']),
-		(new CLinkAction($row['host']))->setMenuPopup(CMenuPopupHelper::getHost($row['hostid'])),
-		$row['rule'],
+		$data['show_host'] ? (new CLinkAction($row['host']))->setMenuPopup(CMenuPopupHelper::getHost($row['hostid'])) : null,
+		$neighbor,
+		$neighbor_port,
 		$local_port,
 		$protocol,
-		$neighbor,
+		$row['rule'],
 		$row['last_seen'] > 0 ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, (int) $row['last_seen']) : '',
 		$row['disabled'] == 1 ? (new CSpan(_('Disabled')))->addClass(ZBX_STYLE_RED) : (new CSpan(_('Enabled')))->addClass(ZBX_STYLE_GREEN),
 		makeInformationList($info_icons)

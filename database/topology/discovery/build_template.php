@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
  * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with two preprocessing steps (LLD spec §4, D221): "SNMP walk to JSON", one column of the walk for each line, and JavaScript, which makes
- * the rows of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no LAG); no LLD macro paths, and a topology prototype with links to neighbors (D209).
+ * the rows of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no LAG); no LLD macro paths, and a topology prototype with neighbors (D209).
  *
  * The script is topology_rows.js beside this file: its only source. The columns that it reads are listed below.
  *

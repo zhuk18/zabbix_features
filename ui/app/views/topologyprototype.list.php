@@ -34,7 +34,7 @@ $table = (new CTableInfo())
 	]);
 
 foreach ($data['topology_prototypes'] as $p) {
-	$link = new CLink(CTopologyRulePrototype::getLinksLabel((int) $p['links']),
+	$link = new CLink(CTopologyRulePrototype::getNeighborsLabel((int) $p['neighbors']),
 		(new CUrl('zabbix.php'))
 			->setArgument('action', 'popup')
 			->setArgument('popup', 'topologyprototype.edit')
@@ -59,28 +59,17 @@ foreach ($data['topology_prototypes'] as $p) {
 	]);
 }
 
-$buttons = [];
+// a rule has at most one prototype: no mass action for "Discover", the value in its column changes it (D229)
+$delete = (new CSimpleButton(_('Delete')))
+	->addClass(ZBX_STYLE_BTN_ALT)
+	->addClass('js-no-chkbxrange')
+	->addClass('js-massdelete');
 
-foreach ([
-	'topologyprototype.massdiscover' => [_('Discover'), CTopologyRulePrototype::DISCOVER],
-	'topologyprototype.massnodiscover' => [_('Do not discover'), CTopologyRulePrototype::NO_DISCOVER],
-	'topologyprototype.massdelete' => [_('Delete'), null]
-] as $name => [$label, $value]) {
-	$button = (new CSimpleButton($label))
-		->addClass(ZBX_STYLE_BTN_ALT)
-		->addClass('js-no-chkbxrange')
-		->addClass($value === null ? 'js-massdelete' : 'js-massdiscover');
-
-	if ($value !== null) {
-		$button->setAttribute('data-discover', $value);
-	}
-
-	if ($data['read_only']) {
-		$button->setEnabled(false)->setAttribute('data-disabled', true);
-	}
-
-	$buttons[$name] = ['content' => $button];
+if ($data['read_only']) {
+	$delete->setEnabled(false)->setAttribute('data-disabled', true);
 }
+
+$buttons = ['topologyprototype.massdelete' => ['content' => $delete]];
 
 $form->addItem([
 	$table,

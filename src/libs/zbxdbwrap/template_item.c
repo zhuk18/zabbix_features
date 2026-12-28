@@ -3353,10 +3353,10 @@ void	zbx_db_copy_topology_prototypes(zbx_uint64_t src_itemid, zbx_uint64_t dst_i
 	zbx_uint64_t	sourceid, prototypeid = 0, parentid = 0;
 	char		*description_esc;
 
-	result = zbx_db_select("select topology_prototypeid,discover,description,links from topology_prototype"
+	result = zbx_db_select("select topology_prototypeid,discover,description,neighbors from topology_prototype"
 			" where itemid=" ZBX_FS_UI64, src_itemid);
 
-	result_dst = zbx_db_select("select topology_prototypeid,templateid,discover,description,links from"
+	result_dst = zbx_db_select("select topology_prototypeid,templateid,discover,description,neighbors from"
 			" topology_prototype where itemid=" ZBX_FS_UI64, dst_itemid);
 
 	row = zbx_db_fetch(result);
@@ -3383,7 +3383,7 @@ void	zbx_db_copy_topology_prototypes(zbx_uint64_t src_itemid, zbx_uint64_t dst_i
 		if (0 == prototypeid)
 		{
 			zbx_db_execute("insert into topology_prototype (topology_prototypeid,itemid,templateid,"
-					"discover,uuid,description,links) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
+					"discover,uuid,description,neighbors) values (" ZBX_FS_UI64 "," ZBX_FS_UI64
 					",%s,%s,'','%s',%s)", zbx_db_get_maxid("topology_prototype"),
 					dst_itemid, zbx_db_sql_id_ins(0 != inherit ? sourceid : 0),
 					row[1], description_esc, row[3]);
@@ -3392,7 +3392,7 @@ void	zbx_db_copy_topology_prototypes(zbx_uint64_t src_itemid, zbx_uint64_t dst_i
 				(parentid != (0 != inherit ? sourceid : 0) || 0 != strcmp(row[1], row_dst[2]) ||
 				0 != strcmp(row[2], row_dst[3]) || 0 != strcmp(row[3], row_dst[4])))
 		{
-			zbx_db_execute("update topology_prototype set templateid=%s,discover=%s,description='%s',links=%s"
+			zbx_db_execute("update topology_prototype set templateid=%s,discover=%s,description='%s',neighbors=%s"
 					" where topology_prototypeid=" ZBX_FS_UI64,
 					zbx_db_sql_id_ins(0 != inherit ? sourceid : 0), row[1], description_esc, row[3],
 					prototypeid);

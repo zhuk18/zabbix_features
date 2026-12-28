@@ -1297,7 +1297,7 @@ class CConfigurationImport {
 				continue;
 			}
 
-			$values = ['discover' => (int) $tp['discover'], 'links' => (int) $tp['links'],
+			$values = ['discover' => (int) $tp['discover'], 'neighbors' => (int) $tp['neighbors'],
 				'description' => $tp['description'] ?? ''
 			];
 

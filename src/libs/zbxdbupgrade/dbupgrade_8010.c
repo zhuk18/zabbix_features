@@ -915,10 +915,10 @@ static int	DBpatch_8010088(void)
 	return DBdrop_table("topo_observations");
 }
 
-/* task 250 (trial, D209): one topology prototype for a rule, with the setting "links" in place of the type */
+/* task 250 (trial, D209): one topology prototype for a rule, with the setting "neighbors" in place of the type */
 static int	DBpatch_8010089(void)
 {
-	const zbx_db_field_t	field = {"links", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
+	const zbx_db_field_t	field = {"neighbors", "1", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
 
 	return DBadd_field("topology_prototype", &field);
 }
@@ -946,17 +946,17 @@ static int	DBpatch_8010090(void)
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		zbx_uint64_t	itemid, keepid, extraid;
-		int		device, link, links;
+		int		device, link, neighbors;
 
 		ZBX_STR2UINT64(itemid, row[0]);
 		device = SUCCEED != zbx_db_is_null(row[1]);
 		link = SUCCEED != zbx_db_is_null(row[4]);
 		ZBX_STR2UINT64(keepid, row[0 != device ? 1 : 4]);
-		/* links is on when the link prototype exists and discovers; a link prototype alone keeps its "discover" */
-		links = (0 != link && (0 == device || ZBX_PROTOTYPE_DISCOVER == atoi(row[7])));
+		/* neighbors is on when the link prototype exists and discovers; a link prototype alone keeps its "discover" */
+		neighbors = (0 != link && (0 == device || ZBX_PROTOTYPE_DISCOVER == atoi(row[7])));
 
-		if (ZBX_DB_OK > zbx_db_execute("update topology_prototype set links=%d where topology_prototypeid="
-				ZBX_FS_UI64, links, keepid))
+		if (ZBX_DB_OK > zbx_db_execute("update topology_prototype set neighbors=%d where topology_prototypeid="
+				ZBX_FS_UI64, neighbors, keepid))
 		{
 			goto out;
 		}

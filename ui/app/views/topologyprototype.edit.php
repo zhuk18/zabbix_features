@@ -39,9 +39,9 @@ $form->addItem((new CFormGrid())
 	->addItem([
 		new CLabel(_('Topology')),
 		new CFormField([
-			(new CCheckBox('links', CTopologyRulePrototype::LINKS_ON))
-				->setLabel(_('Links to neighbors'))
-				->setChecked($p['links'] == CTopologyRulePrototype::LINKS_ON)
+			(new CCheckBox('neighbors', CTopologyRulePrototype::NEIGHBORS_ON))
+				->setLabel(_('Neighbors'))
+				->setChecked($p['neighbors'] == CTopologyRulePrototype::NEIGHBORS_ON)
 				->setEnabled(!$data['discovered']),
 			makeHelpIcon(_('The device and its ports are always discovered.'))
 		])

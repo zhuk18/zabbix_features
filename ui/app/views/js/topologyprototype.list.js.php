@@ -35,10 +35,6 @@
 					this.#post(e.target, 'topologyprototype.updatediscover', [e.target.dataset.id],
 						{discover: e.target.dataset.discover});
 				}
-				else if (e.target.classList.contains('js-massdiscover')) {
-					this.#post(e.target, 'topologyprototype.updatediscover', Object.keys(chkbxRange.getSelectedIds()),
-						{discover: e.target.dataset.discover});
-				}
 				else if (e.target.classList.contains('js-massdelete')) {
 					const ids = Object.keys(chkbxRange.getSelectedIds());
 

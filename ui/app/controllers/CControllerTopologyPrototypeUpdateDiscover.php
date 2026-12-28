@@ -15,7 +15,7 @@
 
 
 /**
- * "Discover" of topology prototypes: the link in the list and the mass actions.
+ * "Discover" of topology prototypes: the link in the list.
  */
 class CControllerTopologyPrototypeUpdateDiscover extends CController {
 

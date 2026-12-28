@@ -193,7 +193,7 @@ class CLldRuleHelper extends CItemGeneralHelper {
 	 */
 	public static function copyTopologyPrototypes(array $src_itemids, array $dst_itemids, array $dst_hosts): bool {
 		$src_topology_prototypes = API::TopologyPrototype()->get([
-			'output' => ['itemid', 'discover', 'links', 'description'],
+			'output' => ['itemid', 'discover', 'neighbors', 'description'],
 			'discoveryids' => $src_itemids
 		]);
 		$dst_topology_prototypes = [];

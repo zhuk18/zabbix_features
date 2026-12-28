@@ -2,7 +2,7 @@
 """Task 245 part 1: `topologyneighbor.get` with groupids, outcomes, deviceids and portids (API 0.57 §5.8), the rights in the query, and countOutput.
 
 Uses two lab switches that have rows (SW12 and SW13). Makes a host group with SW13, a user group that reads only that group, a user and a token; removes them at the end.
-The last part (task 248) logs into the frontend as a Super admin and as that user and reads the list page with the filter.
+The last part (tasks 248 and 261) logs into the frontend as a Super admin and as that user and reads the list page: the columns, the neighbor, the filter.
 Writes no topology data, except that it puts an address into one row for the search check and puts the row back. Needs ZBX_TOKEN (Super admin) in the environment, and php.
 
     python test_observation_rows_api.py
@@ -62,6 +62,62 @@ def listed(browser, **filters):
     return sorted(int(rowid) for rowid in re.findall(r'name="rowids\[(\d+)\]"', html))
 
 
+def page(browser, **query):
+    """The list page of the user: its HTML and, by row id, the cells of the row."""
+    query = [('action', 'topologyneighbor.list')] + [(name.replace('__', '[]'), value) for name, value in query.items()]
+    html = browser.open(PAGE + 'zabbix.php?' + urllib.parse.urlencode(query)).read().decode()
+    assert 'name="filter_neighbor"' in html, 'not the list page'
+    table = {}
+    for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.S):
+        rowid = re.search(r'name="rowids\[(\d+)\]"', tr)
+        if rowid:
+            table[int(rowid.group(1))] = re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)
+    return html, table
+
+
+def check_columns(admin, user, hostid):
+    """Task 261 items 6 and 7 (D233, D234): the columns, the sort with one host, and the neighbor of a host that the user can't read."""
+    print('=== task 261: the columns and the neighbor ===')
+    titles = lambda html: [re.sub(r'<[^>]+>', '', th).strip() for th in re.findall(r'<th[^>]*>(.*?)</th>', re.search(r'<thead>(.*?)</thead>', html, re.S).group(1), re.S)][1:]
+    every = ['Host', 'Neighbor', 'Neighbor port', 'Local port', 'Protocol', 'Discovery rule', 'Last seen', 'State', 'Info']
+    html, table = page(admin, filter_set=1, sort='host', sortorder='ASC')
+    check(titles(html) == every, 'the columns without a host filter', titles(html))
+    # "host" is now the kept sort
+    html, table = page(admin, filter_set=1, filter_hostids__=hostid)
+    check(titles(html) == every[1:], 'no column Host with exactly one host', titles(html))
+    names = [re.sub(r'<[^>]+>', '', cells[1]) for cells in table.values()]
+    natural = lambda text: [int(part) if part.isdigit() else part for part in re.split(r'(\d+)', text.lower())]
+    check(len(names) > 1 and names == sorted(names, key=natural), 'with one host and a kept sort by Host: sorted by Neighbor', names)
+    html, table = page(admin, sort='neighbor', sortorder='DESC')
+    names = [re.sub(r'<[^>]+>', '', cells[1]) for cells in table.values()]
+    check(names == sorted(names, key=natural, reverse=True), 'sort by Neighbor, descending', names)
+    page(admin, sortorder='ASC')
+
+    rowid, other = sql('SELECT w.topo_lld_rowid,h.host_ref FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=w.itemid '
+                       'JOIN topo_nodes d ON d.id=o.device_id JOIN topo_nodes h ON h.id=d.represented_by_node_id '
+                       'WHERE i.hostid=%s AND h.host_ref IS NOT NULL AND h.host_ref<>%s ORDER BY w.topo_lld_rowid LIMIT 1' % (hostid, hostid))[0]
+    rowid = int(rowid)
+    html, table = page(admin, filter_set=1, filter_hostids__=hostid)
+    cell = table[rowid][1]
+    check('data-menu-popup' in cell and '&quot;%s&quot;' % other in cell and 'filter_neighbor=' not in cell, 'a neighbor with a host: the host menu, no filter link', cell)
+    html, table = page(user, filter_set=1, filter_hostids__=hostid)
+    cell = table[rowid][1]
+    check(cell != '' and '<' not in cell, 'a user who can\'t read that host: plain text', cell)
+    check(not re.search(r'(?<![0-9])%s(?![0-9])' % other, html), 'and no id of that host in the page')
+
+    old = sql('SELECT HEX(row_json) FROM topo_lld_row WHERE topo_lld_rowid=%s' % rowid)[0][0]
+    try:
+        sql("""UPDATE topo_lld_row SET row_json=JSON_SET(row_json,'$.rem_port','<b>p&1</b>') WHERE topo_lld_rowid=%s""" % rowid)
+        html, table = page(admin, filter_set=1, filter_hostids__=hostid)
+        check(table[rowid][2] == '&lt;b&gt;p&amp;1&lt;/b&gt;', 'Neighbor port is rem_port, escaped', table[rowid][2])
+        sql("""UPDATE topo_lld_row SET row_json=JSON_SET(JSON_REMOVE(row_json,'$.rem_port'),'$.rem_port_desc','desc 7') WHERE topo_lld_rowid=%s""" % rowid)
+        html, table = page(admin, filter_set=1, filter_hostids__=hostid)
+        check(table[rowid][2] == 'desc 7', 'without rem_port: rem_port_desc', table[rowid][2])
+    finally:
+        sql("UPDATE topo_lld_row SET row_json=UNHEX('%s') WHERE topo_lld_rowid=%s" % (old, rowid))
+    page(admin, filter_rst=1)
+
+
 def check_filter(api, made, username, password):
     """Task 248 part 1 (D204): "Neighbor" finds by the Device too, "Local port" by the exact name; through the page, as a Super admin and as the user who reads one host."""
     admin_password = 'Aa1!' + os.urandom(12).hex()
@@ -70,6 +126,7 @@ def check_filter(api, made, username, password):
                                               'usrgrps': [{'usrgrpid': made['usrgrp']}]})['userids'][0]
     admin, user = login(NAME + '-admin', admin_password), login(username, password)
     devices = dict((d['deviceid'], d) for d in api.call('topologydevice.get', {'output': ['deviceid', 'name', 'chassis_id']}))
+    check_columns(admin, user, made['hostid'])
 
     print('=== task 248 part 1: the filter of the page ===')
     # a Device that LLDP and CDP report, where the CDP row has a MAC and no name
@@ -139,9 +196,9 @@ def main():
             got = ids(rows(api, hostids=[a, b], outcomes=[outcome]))
             check(got == truth(both + " AND o.outcome='%s'" % name), 'outcomes [%d]: the rows with the result %s (%d)' % (outcome, name, len(got)))
         got = ids(rows(api, hostids=[a, b], outcomes=['none']))
-        check(got == truth(both + ' AND r.section=2 AND o.id IS NULL'), 'outcomes ["none"]: the Neighbor rows without a result (%d)' % len(got))
+        check(got == truth(both + ' AND r.section=2 AND o.row_id IS NULL'), 'outcomes ["none"]: the Neighbor rows without a result (%d)' % len(got))
         got = ids(rows(api, hostids=[a, b], outcomes=[0, 'none']))
-        check(got == truth(both + " AND (o.outcome='applied' OR o.id IS NULL AND r.section=2)"), 'outcomes [0, "none"]: either')
+        check(got == truth(both + " AND (o.outcome='applied' OR o.row_id IS NULL AND r.section=2)"), 'outcomes [0, "none"]: either')
 
         device, port, rowid = sql('SELECT o.device_id,o.local_port_id,o.row_id FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=w.itemid '
                                   'WHERE i.hostid=%s AND o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL LIMIT 1' % b)[0]
@@ -199,6 +256,7 @@ def main():
             check(found('77.1.2') == [], 'the middle of an address does not')
         finally:
             sql("UPDATE topo_lld_row SET row_json=UNHEX('%s') WHERE topo_lld_rowid=%s" % (old, rowid))
+        made['hostid'] = b
         check_filter(api, made, NAME, password)
     finally:
         for method, key in [('token.delete', 'token'), ('user.delete', 'admin'), ('user.delete', 'user'), ('usergroup.delete', 'usrgrp'), ('hostgroup.delete', 'group')]:

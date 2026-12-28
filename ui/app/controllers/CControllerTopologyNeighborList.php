@@ -44,7 +44,7 @@ class CControllerTopologyNeighborList extends CController {
 				CTopologyRunSummary::SHOW_LOST
 			]),
 			'filter_disabled' =>	'in -1,0,1',
-			'sort' =>				'in host,rule,last_seen',
+			'sort' =>				'in host,neighbor,rule,last_seen',
 			'sortorder' =>			'in '.ZBX_SORT_DOWN.','.ZBX_SORT_UP,
 			'page' =>				'ge 1'
 		]);
@@ -62,13 +62,23 @@ class CControllerTopologyNeighborList extends CController {
 	}
 
 	protected function doAction(): void {
-		$sort = $this->getInput('sort', CProfile::get(self::PROFILE.'sort', 'host'));
-		$sortorder = $this->getInput('sortorder', CProfile::get(self::PROFILE.'sortorder', ZBX_SORT_UP));
-		$sort = in_array($sort, ['host', 'rule', 'last_seen']) ? $sort : 'host';
-		CProfile::update(self::PROFILE.'sort', $sort, PROFILE_TYPE_STR);
-		CProfile::update(self::PROFILE.'sortorder', $sortorder, PROFILE_TYPE_STR);
-
 		$filter = $this->readFilter();
+		// with exactly one host in the filter there is no column "Host" (D233)
+		$one_host = count($filter['hostids']) == 1;
+
+		// only a sort that the user chose is kept; a kept sort by "Host" does nothing without this column
+		if ($this->hasInput('sort')) {
+			CProfile::update(self::PROFILE.'sort', $this->getInput('sort'), PROFILE_TYPE_STR);
+		}
+
+		$sort = $this->getInput('sort', CProfile::get(self::PROFILE.'sort', ''));
+
+		if (!in_array($sort, ['host', 'neighbor', 'rule', 'last_seen']) || ($one_host && $sort === 'host')) {
+			$sort = $one_host ? 'neighbor' : 'host';
+		}
+
+		$sortorder = $this->getInput('sortorder', CProfile::get(self::PROFILE.'sortorder', ZBX_SORT_UP));
+		CProfile::update(self::PROFILE.'sortorder', $sortorder, PROFILE_TYPE_STR);
 
 		$limit = CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT) + 1;
 		$rows = $this->getRows($filter, $sort, $sortorder, $limit);
@@ -88,7 +98,12 @@ class CControllerTopologyNeighborList extends CController {
 		}
 		unset($row);
 
-		if ($sort === 'host' || $sort === 'rule') {
+		// the name that the column "Neighbor" shows comes from the details: to sort by it, all rows need them
+		if ($sort === 'neighbor') {
+			$this->addDetails($rows);
+		}
+
+		if ($sort !== 'last_seen') {
 			order_result($rows, $sort, $sortorder);
 		}
 
@@ -98,7 +113,11 @@ class CControllerTopologyNeighborList extends CController {
 		CPagerHelper::savePage($this->getAction(), $page);
 		$paging = CPagerHelper::paginate($page, $rows, $sortorder, $url);
 
-		$this->addDetails($rows);
+		if ($sort !== 'neighbor') {
+			$this->addDetails($rows);
+		}
+
+		$this->addNeighborHosts($rows);
 
 		$response = new CControllerResponseData([
 			'filter' => $filter,
@@ -110,6 +129,7 @@ class CControllerTopologyNeighborList extends CController {
 			]), ['hostid' => 'id']) : [],
 			'active_tab' => CProfile::get(self::PROFILE.'filter.active', 1),
 			'rows' => $rows,
+			'show_host' => !$one_host,
 			'sort' => $sort,
 			'sortorder' => $sortorder,
 			'paging' => $paging,
@@ -276,7 +296,7 @@ class CControllerTopologyNeighborList extends CController {
 	}
 
 	/**
-	 * For the rows of the page: the values of the row, the observation with its reason, and the name of the row that holds a duplicate claim.
+	 * For the given rows: the values of the row, the observation with its reason, the name of the neighbor, and the name of the row that holds a duplicate claim.
 	 */
 	private function addDetails(array &$rows): void {
 		if (!$rows) {
@@ -299,10 +319,9 @@ class CControllerTopologyNeighborList extends CController {
 			$observations[$observation['row_id']] = $observation;
 		}
 
-		// what the link in the column "Neighbor" filters by: the hardware ID of the Device, else its name
 		$deviceids = array_filter(array_map(static fn (array $row): string => (string) ($row['result']['device_id'] ?? ''), $rows), static fn (string $id): bool => $id !== '');
 		$devices = $deviceids ? API::TopologyDevice()->get([
-			'output' => ['name', 'chassis_id', 'chassis_text'], 'deviceids' => array_values(array_unique($deviceids)), 'preservekeys' => true
+			'output' => ['hostid'], 'deviceids' => array_values(array_unique($deviceids)), 'preservekeys' => true
 		]) : [];
 		$holders = [];
 
@@ -319,10 +338,43 @@ class CControllerTopologyNeighborList extends CController {
 		foreach ($rows as &$row) {
 			$row['values'] = $values[$row['topo_lld_rowid']] ?? [];
 			$row['observation'] = $observations[$row['topo_lld_rowid']] ?? null;
-			$device = $devices[$row['result']['device_id'] ?? ''] ?? null;
-			$row['neighbor_filter'] = $device === null ? '' : ($device['chassis_id'] ?: $device['chassis_text'] ?: $device['name']);
+			$deviceid = (string) ($row['result']['device_id'] ?? '');
+			$row['neighbor_hostid'] = (string) ($devices[$deviceid]['hostid'] ?? '');
+
+			// all of these values came from the network: the view escapes them
+			$attrs = $row['observation']['remote_attrs'] ?? $row['values'];
+			$name = (string) ($row['observation']['remote_device']['name'] ?? '');
+
+			if ($name === '') {
+				$name = implode(' ', array_filter([
+					$attrs['rem_sysname'] ?? null, $attrs['rem_chassis'] ?? null, $attrs['rem_mgmt_ip'] ?? null
+				], static fn ($part): bool => $part !== null && $part !== ''));
+			}
+
+			if ($name === '') {
+				$name = CTopologyNeighborText::portMac($attrs);
+			}
+
+			$row['neighbor_name'] = $name;
+			// a Device that the user sees and that has no name is shown by its ID
+			$row['neighbor'] = $name === '' && array_key_exists($deviceid, $devices) ? '#'.$deviceid : $name;
 			$holder = $row['result']['claim_row_id'] ?? '';
 			$row['claim_name'] = $holder !== '' ? ($holder_names[$holder] ?? '#'.$holder) : '';
+		}
+		unset($row);
+	}
+
+	/**
+	 * The host of a neighbor stays on a row only when the user can read it: it is what the host menu of the column "Neighbor" is for (D234).
+	 */
+	private function addNeighborHosts(array &$rows): void {
+		$hostids = array_values(array_unique(array_filter(array_column($rows, 'neighbor_hostid'))));
+		$hosts = $hostids ? API::Host()->get(['output' => [], 'hostids' => $hostids, 'preservekeys' => true]) : [];
+
+		foreach ($rows as &$row) {
+			if (!array_key_exists($row['neighbor_hostid'], $hosts)) {
+				$row['neighbor_hostid'] = '';
+			}
 		}
 		unset($row);
 	}
