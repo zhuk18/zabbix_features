@@ -33,7 +33,7 @@ try {
 		$attrs = json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR);
 		$last_seen = isset($attrs['last_seen']) ? (int) $attrs['last_seen'] : null;
 		$superseded_at = isset($attrs['superseded_at']) ? (int) $attrs['superseded_at'] : null;
-		$links[] = ['edge_id' => (string) $row['id'], 'stale' => CTopologyPrototype::isLinkStale($last_seen, $superseded_at),
+		$links[] = ['edge_id' => (string) $row['id'], 'stale' => CTopologyPrototype::isLinkStale($last_seen, $superseded_at, !empty($attrs['faded'])),
 			'superseded_at' => $superseded_at];
 	}
 
