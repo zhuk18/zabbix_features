@@ -1309,6 +1309,8 @@ typedef struct
 	zbx_uint64_t		rport;
 	int			junction;
 	zbx_vector_ptr_t	rows;
+	zbx_int64_t		clock;		/* of the newest row */
+	int			overruled;	/* a newer report of the far end names this Port; its own names another one */
 }
 tlr_port_t;
 
@@ -1476,6 +1478,8 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 					zbx_vector_ptr_remove(&ps->rows, i);
 			}
 		}
+		for (int i = 0; i < ps->rows.values_num; i++)
+			ps->clock = tl_max(ps->clock, ((tlr_row_t *)ps->rows.values[i])->clock);
 		zbx_vector_uint64_clear(&devices);
 		zbx_vector_uint64_create(&rports);
 		for (int i = 0; i < ps->rows.values_num; i++)
@@ -1500,6 +1504,25 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 			pmap_put(&claimants, ps->rport, NULL)->i++;
 		if (0 == gone)
 			pmap_put(&rs->taken, ps->port, NULL);
+	}
+
+	/* Two Ports of two Devices: P names R, and R names the Device of P but another Port Q. The rows alone don't say */
+	/* which is right (a cable that was moved, and only one end polled since): the newer report does                  */
+	for (int p = 0; p < ids.values_num; p++)
+	{
+		tlr_port_t	*ps = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p, *other;
+		pent_t		*oe;
+
+		if (0 != ps->junction || 0 == ps->rport || NULL == (oe = pmap_get(&ports, ps->rport)))
+			continue;
+		other = (tlr_port_t *)oe->p;
+		if (0 == other->junction && 0 != other->rport && other->rport != ps->port && ps->clock > other->clock &&
+				other->dev == tl_device_of(&ctx->t, ps->port) &&
+				ps->dev == tl_device_of(&ctx->t, other->port) && 0 == other->overruled)
+		{
+			other->overruled = 1;
+			pmap_put(&claimants, other->rport, NULL)->i--;
+		}
 	}
 
 	/* 2 and 3. the two ends: port-level claims first, so that a claim without a far Port can join the link */
@@ -1573,6 +1596,11 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 
 			if (NULL != shadow)
 				outcome = "shadowed";
+			else if (0 != ps->overruled)
+			{
+				outcome = "conflict";
+				blocker = ps->rport;
+			}
 			else if (0 != ps->rport)
 			{
 				pent_t	*oe = pmap_get(&ports, ps->rport);
@@ -1585,12 +1613,14 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 					if (0 != other->junction)
 						outcome = "ambiguous";
 					else if (other->dev != tl_device_of(&ctx->t, ps->port) ||
-							(0 != other->rport && other->rport != ps->port))
+							(0 != other->rport && other->rport != ps->port &&
+							0 == other->overruled))
 					{
 						outcome = "conflict";
 						blocker = ps->rport;
 					}
-					else if (0 == other->rport && 2 <= pmap_get(&claimants, ps->rport)->i)
+					else if ((0 == other->rport || 0 != other->overruled) &&
+							2 <= pmap_get(&claimants, ps->rport)->i)
 						outcome = "ambiguous";
 				}
 				else if (2 <= pmap_get(&claimants, ps->rport)->i)
@@ -1725,6 +1755,12 @@ static zbx_jv_t	*tlr_attrs(tl_resolve_t *ctx, const tlr_link_t *l)
 			dst = tl_max(dst, r->clock);
 		if (0 == r->lower)
 			port_seen = tl_max(port_seen, r->clock);
+		/* LLDP and CDP of one end name different far Ports, the other end names the Port: the link says so */
+		else if (NULL != r->hint && 0 != r->reason && 0 == strcmp(r->reason, "lldp_cdp_ports_differ") &&
+				NULL == zbx_jv_get(attrs, "ports_differ"))
+		{
+			zbx_jv_set(attrs, "ports_differ", zbx_jv_clone(r->hint));
+		}
 		if (0 != l->device_level && NULL == reason)
 		{
 			reason = r->reason;
