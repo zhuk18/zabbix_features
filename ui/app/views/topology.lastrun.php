@@ -27,9 +27,9 @@ $result = $data['result'];
 
 $time = static fn (?int $clock): string => $clock ? zbx_date2str(DATE_TIME_FORMAT_SECONDS, $clock) : '–';
 
-// the list Discovered links with the filter that a number of the window stands for; `filter_set=1` sets the filter of the list, so what is not named is not restricted
+// the list Neighbors with the filter that a number of the window stands for; `filter_set=1` sets the filter of the list, so what is not named is not restricted
 $list_url = static function (array $filter = []): CUrl {
-	$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologydiscoveredlink.list')->setArgument('filter_set', 1);
+	$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyneighbor.list')->setArgument('filter_set', 1);
 
 	foreach ($filter as $name => $value) {
 		$url->setArgument($name, $value);
@@ -72,19 +72,22 @@ if ($summary !== null) {
 		))->setId('topology-lastrun-duplicates')
 	]]);
 
-	// the outcomes of a run in the two groups that the filter "Show" of the list has (D218)
-	$counts = [];
+	// a run from before the key `neighbors` (D228) has no such line
+	if (isset($summary['neighbors'])) {
+		// the outcomes of a run in the two groups that the filter "Show" of the list has (D218)
+		$counts = [];
 
-	foreach (['used' => [CTopologyRunSummary::OUTCOMES_USED, CTopologyRunSummary::SHOW_USED],
-			'not-used' => [CTopologyRunSummary::OUTCOMES_NOT_USED, CTopologyRunSummary::SHOW_NOT_USED]] as $id => [$outcomes, $show]) {
-		$count = array_sum(array_intersect_key($summary['observations'] ?? [], array_flip($outcomes)));
-		$counts[$id] = (new CLink((string) $count, $list_url(['filter_show' => $show])))->setId('topology-lastrun-'.$id);
+		foreach (['used' => [CTopologyRunSummary::OUTCOMES_USED, CTopologyRunSummary::SHOW_USED],
+				'not-used' => [CTopologyRunSummary::OUTCOMES_NOT_USED, CTopologyRunSummary::SHOW_NOT_USED]] as $id => [$outcomes, $show]) {
+			$count = array_sum(array_intersect_key($summary['neighbors'], array_flip($outcomes)));
+			$counts[$id] = (new CLink((string) $count, $list_url(['filter_show' => $show])))->setId('topology-lastrun-'.$id);
+		}
+
+		$summary_table->addRow([_('Neighbors'), [
+			$counts['used'], ' '._('used').', ', $counts['not-used'], ' '._('not used'), NBSP(), NBSP(),
+			new CLink(_('All neighbors'), $list_url())
+		]]);
 	}
-
-	$summary_table->addRow([_('Discovered links'), [
-		$counts['used'], ' '._('used').', ', $counts['not-used'], ' '._('not used'), NBSP(), NBSP(),
-		new CLink(_('All discovered links'), $list_url())
-	]]);
 }
 
 $body = [

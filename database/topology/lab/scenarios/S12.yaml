@@ -103,7 +103,7 @@ steps:
         outcome: applied
         precision_lower: false
       - status: {field: ports_ambiguous, equals: 0}
-      - status: {field: observations.ambiguous, equals: 0}
+      - status: {field: neighbors.ambiguous, equals: 0}
   - id: 2
     note: the interface discovery rule is polled
     poll_all: true

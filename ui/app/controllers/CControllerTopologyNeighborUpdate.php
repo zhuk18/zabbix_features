@@ -15,9 +15,9 @@
 
 
 /**
- * Disable or enable discovered links (task 213): a disabled one is ignored by the run.
+ * Disable or enable neighbors (task 213): a disabled one is ignored by the run.
  */
-class CControllerTopologyDiscoveredLinkUpdate extends CController {
+class CControllerTopologyNeighborUpdate extends CController {
 
 	protected function checkInput(): bool {
 		$ret = $this->validateInput([
@@ -36,22 +36,22 @@ class CControllerTopologyDiscoveredLinkUpdate extends CController {
 	}
 
 	protected function doAction(): void {
-		// two actions, one controller: topologydiscoveredlink.disable and topologydiscoveredlink.enable
-		$disabled = $this->getAction() === 'topologydiscoveredlink.disable' ? 1 : 0;
-		$result = API::TopologyDiscoveredLink()->update(array_map(
+		// two actions, one controller: topologyneighbor.disable and topologyneighbor.enable
+		$disabled = $this->getAction() === 'topologyneighbor.disable' ? 1 : 0;
+		$result = API::TopologyNeighbor()->update(array_map(
 			static fn(string $id): array => ['topo_lld_rowid' => $id, 'disabled' => $disabled], array_values($this->getInput('rowids'))
 		));
 
 		// the filter of the list is in the profile
-		$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologydiscoveredlink.list');
+		$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyneighbor.list');
 
 		$response = new CControllerResponseRedirect($url);
 
 		if ($result) {
-			CMessageHelper::setSuccessTitle($disabled ? _('Discovered links disabled') : _('Discovered links enabled'));
+			CMessageHelper::setSuccessTitle($disabled ? _('Neighbors disabled') : _('Neighbors enabled'));
 		}
 		else {
-			CMessageHelper::setErrorTitle($disabled ? _('Cannot disable discovered links') : _('Cannot enable discovered links'));
+			CMessageHelper::setErrorTitle($disabled ? _('Cannot disable neighbors') : _('Cannot enable neighbors'));
 		}
 
 		$this->setResponse($response);

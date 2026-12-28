@@ -524,10 +524,10 @@ class API {
 	}
 
 	/**
-	 * @return CTopologyDiscoveredLink
+	 * @return CTopologyNeighbor
 	 */
-	public static function TopologyDiscoveredLink() {
-		return self::getApi('topologydiscoveredlink');
+	public static function TopologyNeighbor() {
+		return self::getApi('topologyneighbor');
 	}
 
 	/**

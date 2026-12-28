@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Task 217 (D111): the order of the locks of `topologydiscoveredlink.update`; who requests a run after a crash, and who sees its reporter.
+"""Task 217 (D111): the order of the locks of `topologyneighbor.update`; who requests a run after a crash, and who sees its reporter.
 
     python3 test_d111.py          needs ZBX_TOKEN (a Super admin), the server, bin/zabbix_sender and, for part 2, R1 loaded; makes its own host, users and tokens and removes them, puts the run row back.
 The page checks log in over HTTP: ZBX_UI_USER and ZBX_UI_PASSWORD (a Super admin; skipped without them) and temporary users with random passwords that are kept in memory only.
@@ -10,6 +10,7 @@ The automatic runs are stopped while it runs, so the requests that it causes wai
 import http.cookiejar
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -241,7 +242,8 @@ class CrashReporter(RunRow):
         page = temp_page(type(self), self.username)     # the window itself: an Admin has no access to the graph page
         html = json.loads(page.opener.open(page.base + 'zabbix.php?action=topology.lastrun', timeout=120).read())['body']
         self.assertIn('topology-lastrun-summary', html)
-        self.assertNotIn(self.hidden['host'], html.replace('Zabbix server (', ''))     # "Started by" names the server so
+        shown = re.sub(r'<td>Zabbix server( \([a-z]+\))?</td>', '', html)       # "Started by" names the server so, with or without a reason
+        self.assertNotIn(self.hidden['host'], shown)
         self.assertNotIn('The run stopped', html)
 
     def test_a_super_admin_sees_all(self):
@@ -285,7 +287,7 @@ class HeaderLock(unittest.TestCase):
         execute(self.conn, 'UPDATE topo_run SET %s WHERE id = 1' % ', '.join('%s = %%s' % k for k in RUN_FIELDS), tuple(self.saved[k] for k in RUN_FIELDS))
 
     def disable(self, value):
-        return api.call('topologydiscoveredlink.update', [{'topo_lld_rowid': str(self.rowid), 'disabled': value}])
+        return api.call('topologyneighbor.update', [{'topo_lld_rowid': str(self.rowid), 'disabled': value}])
 
     def state(self):
         self.conn.commit()

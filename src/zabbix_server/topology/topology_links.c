@@ -2739,7 +2739,7 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 			continue;
 		}
 		zbx_vector_uint64_append(pmap_vec(&ctx->touched, c->itemid), oid);
-		zbx_jv_inc(zbx_jv_obj_at(ctx->t.summary, "observations"), outcome, 1);
+		zbx_jv_inc(zbx_jv_obj_at(ctx->t.summary, "neighbors"), outcome, 1);
 	}
 	if (0 != full_run && NULL != run->neighbor_snapshots)
 	{

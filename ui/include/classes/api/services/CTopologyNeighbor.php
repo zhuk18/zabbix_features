@@ -15,14 +15,14 @@
 
 
 /**
- * The discovered links of a host (task 213, D218): the neighbor rows that the topology rules (a rule with a topology prototype) create, one per row, with a status (current, or
+ * The neighbors of a host (task 213, D218): the neighbor rows that the topology rules (a rule with a topology prototype) create, one per row, with a status (current, or
  * lost until its lifetime ends) as the discovered items of a host. LLD writes them (topo_lld_row); this API reads them with the result that the run wrote next to each
- * (topo_link_state) and sets the flag "disabled" (a disabled discovered link is ignored by the run). The port and device rows of the same table are not objects of this API.
+ * (topo_link_state) and sets the flag "disabled" (a disabled neighbor is ignored by the run). The port and device rows of the same table are not objects of this API.
  *
  * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"). The result shows the outcome, the precision and the reason;
  * the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
  */
-class CTopologyDiscoveredLink extends CApiService {
+class CTopologyNeighbor extends CApiService {
 
 	public const ACCESS_RULES = [
 		'get' => ['min_user_type' => USER_TYPE_ZABBIX_USER],
@@ -294,7 +294,7 @@ class CTopologyDiscoveredLink extends CApiService {
 	}
 
 	/**
-	 * Disable or enable discovered links: [{"topo_lld_rowid": "1", "disabled": 1}, ...]. A disabled one stays as it is for the user and is ignored by the run (the next run drops its result).
+	 * Disable or enable neighbors: [{"topo_lld_rowid": "1", "disabled": 1}, ...]. A disabled one stays as it is for the user and is ignored by the run (the next run drops its result).
 	 * The run is asked for (reason "user") so that the change reaches the graph.
 	 *
 	 * @return array  ['topo_lld_rowids' => [...]]
@@ -341,14 +341,14 @@ class CTopologyDiscoveredLink extends CApiService {
 				DB::update('topo_lld_row', ['values' => ['disabled' => (int) $row['disabled']], 'where' => ['topo_lld_rowid' => $id]]);
 				$itemids[$db[$id]['itemid']] = true;
 
-				// the audit record of a change (task 214 part 5): the resource "Discovered link", the id and the name of the row, the old and the new value of `disabled`
+				// the audit record of a change (task 214 part 5): the resource "Topology neighbor", the id and the name of the row, the old and the new value of `disabled`
 				$audit_old[$id] = ['topo_lld_rowid' => $id, 'name' => $db[$id]['name'], 'disabled' => (string) (int) $db[$id]['disabled']];
 				$audit_new[$id] = ['topo_lld_rowid' => $id, 'name' => $db[$id]['name'], 'disabled' => (string) (int) $row['disabled']];
 			}
 		}
 
 		if ($audit_new) {
-			self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_DISCOVERED_LINK, $audit_new, $audit_old);
+			self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_NEIGHBOR, $audit_new, $audit_old);
 		}
 
 		// the header of the rules: a value of the same data must not hide the change from the manager (the mark of a run compares rows_hash); the next value of the rule writes it again

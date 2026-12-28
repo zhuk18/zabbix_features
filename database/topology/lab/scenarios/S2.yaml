@@ -39,7 +39,7 @@ steps:
         state: absent
       - link: [Switch1:Gi0/5, PC2]
         state: absent
-      - status: {field: observations.ambiguous, equals: 2}
+      - status: {field: neighbors.ambiguous, equals: 2}
   - id: 2
     note: PC2 removed; PC1 is the only neighbor on Switch1:Gi0/5
     deviations: {disable: [unmanaged-switch-sw1-gi05]}
@@ -53,4 +53,4 @@ steps:
         outcome: applied
       - link: [Switch1:Gi0/5, PC2]
         state: absent
-      - status: {field: observations.ambiguous, equals: 0}
+      - status: {field: neighbors.ambiguous, equals: 0}

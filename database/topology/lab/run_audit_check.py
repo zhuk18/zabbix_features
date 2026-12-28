@@ -163,8 +163,8 @@ row = server_run('data')
 remove_trigger()
 summary = json.loads(row[5])
 check(row[1] == 'error', 'a run whose resolve stage fails ends with error', row[:2])
-check(not any(summary.get(k) for k in ('links_created', 'links_superseded', 'links_revived')) and not any((summary.get('observations') or {}).values()),
-      'the counts of the stage that was rolled back are 0', {k: summary.get(k) for k in ('devices_created', 'links_created', 'observations')})
+check(not any(summary.get(k) for k in ('links_created', 'links_superseded', 'links_revived')) and not any((summary.get('neighbors') or {}).values()),
+      'the counts of the stage that was rolled back are 0', {k: summary.get(k) for k in ('devices_created', 'links_created', 'neighbors')})
 found = records(row[0])
 check(len(found) == 1 and json.loads(found[0][5])['topologyrun.status'][1] == 'failed', 'and it is recorded as failed', found)
 

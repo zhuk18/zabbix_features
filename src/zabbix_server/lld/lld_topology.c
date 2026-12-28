@@ -659,7 +659,7 @@ static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, con
 static const char	*topo_outcomes[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
 		"local_port_unresolved", "old_snapshot", "port_limit", "shadowed"};
 
-/* the same outcomes as the third parameter of zabbix[topology,discovered_links] names them (D220) */
+/* the same outcomes as the third parameter of zabbix[topology,neighbors] names them (D220) */
 static const char	*topo_outcome_params[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
 		"local_port_unresolved", "old_data", "port_limit", "shadowed"};
 
@@ -784,7 +784,7 @@ void	zbx_topology_run_read(void)
 				run.reporters_skipped = topology_summary_sum(&jp, "reporters_skipped");
 
 				/* the observations of the run per outcome (model 7.2); an outcome that the summary lacks is 0 */
-				if (SUCCEED == zbx_json_brackets_by_name(&jp, "observations", &jp_obs))
+				if (SUCCEED == zbx_json_brackets_by_name(&jp, "neighbors", &jp_obs))
 				{
 					for (int i = 0; i < ZBX_DC_TOPO_OUTCOMES_NUM; i++)
 						run.observations[i] = topology_summary_number(&jp_obs, topo_outcomes[i]);
@@ -808,9 +808,9 @@ out:
  * Parameters: mode    - [IN] request_wait (default, empty), status, lastrun, *
  *                            executor_lastaccess, devices_created,           *
  *                            links_superseded, links_created,                *
- *                            reporters_skipped, discovered_links, stopped    *
+ *                            reporters_skipped, neighbors, stopped    *
  *             outcome - [IN] an outcome of model 7.2, only with the mode     *
- *                            discovered_links (D88); empty: all of them      *
+ *                            neighbors (D88); empty: all of them      *
  *             value   - [OUT] the value                                      *
  *             error - [OUT] the message when the item is not supported       *
  *                                                                            *
@@ -833,18 +833,18 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
 			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded") &&
 			0 != strcmp(mode, "links_created") && 0 != strcmp(mode, "reporters_skipped") &&
-			0 != strcmp(mode, "discovered_links") && 0 != strcmp(mode, "stopped"))
+			0 != strcmp(mode, "neighbors") && 0 != strcmp(mode, "stopped"))
 	{
 		*error = zbx_strdup(NULL, "Invalid second parameter.");
 		return FAIL;
 	}
 
-	/* D88: the third parameter is an outcome of model 7.2 and is accepted only with the mode discovered_links; empty is all of them */
+	/* D88: the third parameter is an outcome of model 7.2 and is accepted only with the mode neighbors; empty is all of them */
 	if ('\0' != *outcome)
 	{
-		if (0 != strcmp(mode, "discovered_links"))
+		if (0 != strcmp(mode, "neighbors"))
 		{
-			*error = zbx_strdup(NULL, "Invalid third parameter: the outcome is accepted only with the mode \"discovered_links\".");
+			*error = zbx_strdup(NULL, "Invalid third parameter: the outcome is accepted only with the mode \"neighbors\".");
 			return FAIL;
 		}
 
@@ -899,7 +899,7 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 		*value = run.links_created;
 	else if (0 == strcmp(mode, "reporters_skipped"))
 		*value = run.reporters_skipped;
-	else if (0 == strcmp(mode, "discovered_links"))
+	else if (0 == strcmp(mode, "neighbors"))
 	{
 		if (ZBX_DC_TOPO_OUTCOMES_NUM != outcome_index)
 		{

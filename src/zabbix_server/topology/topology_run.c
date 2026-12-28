@@ -86,7 +86,7 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(o, "snapshot_bytes", zbx_jv_int(0));
 
 	zbx_jv_set(s, "fresh_seconds", zbx_jv_int(ZBX_TOPO_LINK_STALE_PERIOD));
-	zbx_jv_set(s, "observations", topology_zero_obj(observations));
+	zbx_jv_set(s, "neighbors", topology_zero_obj(observations));
 
 	zbx_jv_set(s, "links_superseded", zbx_jv_int(0));
 	zbx_jv_set(s, "links_revived", zbx_jv_int(0));

@@ -25,7 +25,7 @@ steps:
         state: active
       - observation: {reporter: Switch2, port: Gi0/4}
         outcome: applied
-      - status: {field: observations.old_snapshot, equals: 0}
+      - status: {field: neighbors.old_snapshot, equals: 0}
   - id: 1
     note: Switch2 unreachable; the others polled after 75 s; its snapshot is older than the threshold
     faults: {Switch2: unreachable}

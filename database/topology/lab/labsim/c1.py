@@ -81,7 +81,7 @@ def one(path, settings, api, conn, timeout, log):
                   for k, r in sorted(rules.items())},      # task 174: the result of the collection is recorded, not compared with the baseline (it has none)
         'lldp_rows': (lldp or {}).get('rows_total'), 'lldp_valid': (lldp or {}).get('rows_valid'), 'cdp_rows': (cdp or {}).get('rows_total'),
         'own_identity': sorted({key_kind(k) for k in res.get('own_keys') or []}),
-        'observations': {k: v for k, v in (rs.get('observations') or {}).items() if v},
+        'observations': {k: v for k, v in (rs.get('neighbors') or {}).items() if v},
         'unresolved': unresolved.get('count', 0), 'unresolved_by_reason': {k: v for k, v in (unresolved.get('by_reason') or {}).items() if v},
         'no_identity': (rs.get('rows_no_identity') or {}).get('count', 0), 'identity_invalid': sum((rs.get('rows_identity_invalid') or {}).values()) if isinstance(rs.get('rows_identity_invalid'), dict) else 0,
         'duplicate_claim': (rs.get('rows_duplicate_claim') or {}).get('count', 0),

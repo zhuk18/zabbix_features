@@ -2113,7 +2113,7 @@ const view = new class {
 			? `filter_hostids%5B%5D=${encodeURIComponent(node.hostid)}`
 			: (neighbor ? `filter_neighbor=${encodeURIComponent(neighbor)}` : null);
 		if (observations !== null) {
-			item(<?= json_encode(_('Discovered links')) ?>, () => this.openDiscoveredLinks(observations));
+			item(<?= json_encode(_('Neighbors')) ?>, () => this.openNeighbors(observations));
 		}
 		const group = (this.leaf_groups ?? []).find(candidate => String(candidate.parent) === String(node.id));
 		if (group) {
@@ -2168,19 +2168,19 @@ const view = new class {
 		return items;
 	}
 
-	openDiscoveredLinks(filter) {
-		window.location.href = `zabbix.php?action=topologydiscoveredlink.list&filter_set=1&${filter}`;
+	openNeighbors(filter) {
+		window.location.href = `zabbix.php?action=topologyneighbor.list&filter_set=1&${filter}`;
 	}
 
 	// D204: the rows of a port are those of the host that reports it, by the name of the port; a port of a Device without a host reports nothing and has no item
-	portDiscoveredLinksItem(item, place, hostid, port_name) {
+	portNeighborsItem(item, place, hostid, port_name) {
 		if (hostid && port_name) {
-			item(<?= json_encode(_('Discovered links')) ?> + ` (${place})`, () => this.openDiscoveredLinks(
+			item(<?= json_encode(_('Neighbors')) ?> + ` (${place})`, () => this.openNeighbors(
 				`filter_hostids%5B%5D=${encodeURIComponent(hostid)}&filter_port=${encodeURIComponent(port_name)}`));
 		}
 	}
 
-	// The menu of a line (§12.3): Link details (the link panel, as a click opened it before), Discovered links of the port, Unlink (a manual link, with the confirmation). A LAG bundle: Link details
+	// The menu of a line (§12.3): Link details (the link panel, as a click opened it before), Neighbors of the port, Unlink (a manual link, with the confirmation). A LAG bundle: Link details
 	// (the bundle panel); Unlink is in its members. A ghost line (a manual link that discovery contradicts): Open link, Keep manual, Accept discovery.
 	lineMenuItems(entry) {
 		const items = [];
@@ -2188,7 +2188,7 @@ const view = new class {
 		const link = entry.link ?? null;
 		if (entry.junction_node) {
 			// a line of a Junction projection (2026-12-18): the menu of a line, as a link has. "Junction details" is the panel that a click opened before; "Device details" the panel of the Device at
-			// the end of a member line; "Discovered links" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
+			// the end of a member line; "Neighbors" the rows of the Port that the projection is anchored at. Nothing here is stored: no Unlink, no Delete link.
 			const junction = entry.junction_node.junction;
 			item(<?= json_encode(_('Junction details')) ?>, () => entry.open());
 			if (entry.member) {
@@ -2202,7 +2202,7 @@ const view = new class {
 			(merged_parts ?? (junction.port_id ? [junction] : [])).forEach(part => {
 				const place = merged_parts ? `${this.nodes.get(String(part.device_id))?.label ?? part.device_name ?? ''} ${part.port_name ?? ''}`.trim() : this.junctionPlace(entry.junction_node);
 				const reporter = this.nodes.get(String(part.device_id));
-				this.portDiscoveredLinksItem(item, place, reporter?.hostid ?? reporter?.represented_hostid, part.port_name);
+				this.portNeighborsItem(item, place, reporter?.hostid ?? reporter?.represented_hostid, part.port_name);
 			});
 			return items;
 		}
@@ -2210,7 +2210,7 @@ const view = new class {
 			item(<?= json_encode(_('Link details')) ?>, () => entry.open());
 			// the rows of the port that reports the other neighbor (§12.11)
 			const shadow = entry.ghost.shadow;
-			this.portDiscoveredLinksItem(item, `${shadow.reporter.name} ${shadow.local_port}`, shadow.reporter.hostid, shadow.local_port);
+			this.portNeighborsItem(item, `${shadow.reporter.name} ${shadow.local_port}`, shadow.reporter.hostid, shadow.local_port);
 			if (entry.ghost.entry.accepted_at !== null && entry.ghost.entry.accepted_at !== undefined) {
 				return items;      // 2.145: an accepted manual link has no Accept discovery and no Keep manual
 			}
@@ -2223,7 +2223,7 @@ const view = new class {
 		item(<?= json_encode(_('Link details')) ?>, () => entry.open());
 		if (link && link.type !== 'lag_bundle') {
 			[[link.source, link.source_port], [link.target, link.target_port]].forEach(([end, port]) => {
-				this.portDiscoveredLinksItem(item, `${end?.name ?? '?'} ${port}`, end?.hostid ?? end?.represented_hostid, port);
+				this.portNeighborsItem(item, `${end?.name ?? '?'} ${port}`, end?.hostid ?? end?.represented_hostid, port);
 			});
 			// "Delete link" below a separator (UI spec 0.8 §12.10 item 10; FR-D O-2): a discovered link too, as the button of the link panel
 			if (link.type === 'device_link' && link.edge_id !== null && link.edge_id !== undefined) {

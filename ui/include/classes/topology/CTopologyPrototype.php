@@ -956,7 +956,7 @@ class CTopologyPrototype {
 		return self::markHostRows($view) + ['view_state' => ['state' => 'ok']];
 	}
 
-	/** A host node with rows of a topology rule gets `has_rows`: its menu has the item "Discovered links" (D197). One query for all the hosts of the view. */
+	/** A host node with rows of a topology rule gets `has_rows`: its menu has the item "Neighbors" (D197). One query for all the hosts of the view. */
 	private static function markHostRows(array $view): array {
 		$hostids = [];
 
@@ -5705,7 +5705,7 @@ class CTopologyPrototype {
 			}
 			elseif ($row['outcome'] === 'ambiguous') {
 				$row['reason'] = ['type' => 'other_neighbors',
-					'neighbors' => CTopologyDiscoveredLinkText::neighborNames($others[$row['local_port']['id']] ?? [],
+					'neighbors' => CTopologyNeighborText::neighborNames($others[$row['local_port']['id']] ?? [],
 						(string) $row['id']
 					)
 				];

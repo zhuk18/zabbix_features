@@ -15,15 +15,15 @@
 
 
 /**
- * The discovered links of the hosts that the user can read (UI spec §12.11, D197): the neighbor rows that the topology rules create, with their
+ * The neighbors of the hosts that the user can read (UI spec §12.11, D197): the neighbor rows that the topology rules create, with their
  * results (task 249: no other rows are shown).
  *
  * The filter is kept in the profile; `filter_set=1` in a URL sets it, as in the other lists. "Neighbor" also finds the rows whose result is a Device with the text in its name or hardware
  * ID, "Local port" the rows whose result has a local port of exactly this name (D204).
  */
-class CControllerTopologyDiscoveredLinkList extends CController {
+class CControllerTopologyNeighborList extends CController {
 
-	private const PROFILE = 'web.topology.discoveredlinks.';
+	private const PROFILE = 'web.topology.neighbors.';
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -114,10 +114,10 @@ class CControllerTopologyDiscoveredLinkList extends CController {
 			'sortorder' => $sortorder,
 			'paging' => $paging,
 			'can_update' => $this->getUserType() >= USER_TYPE_ZABBIX_ADMIN && $this->checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS),
-			'csrf_token' => CCsrfTokenHelper::get('topologydiscoveredlink'),
+			'csrf_token' => CCsrfTokenHelper::get('topologyneighbor'),
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]);
-		$response->setTitle(_('Discovered links'));
+		$response->setTitle(_('Neighbors'));
 		$this->setResponse($response);
 	}
 
@@ -204,13 +204,13 @@ class CControllerTopologyDiscoveredLinkList extends CController {
 		}
 
 		if ($filter['show'] == CTopologyRunSummary::SHOW_LOST) {
-			$options['status'] = CTopologyDiscoveredLink::STATUS_LOST;
+			$options['status'] = CTopologyNeighbor::STATUS_LOST;
 		}
 		elseif ($filter['show'] != CTopologyRunSummary::SHOW_ALL) {
 			$group = $filter['show'] == CTopologyRunSummary::SHOW_USED
 				? CTopologyRunSummary::OUTCOMES_USED
 				: CTopologyRunSummary::OUTCOMES_NOT_USED;
-			$options['status'] = CTopologyDiscoveredLink::STATUS_CURRENT;
+			$options['status'] = CTopologyNeighbor::STATUS_CURRENT;
 			$options['outcomes'] = array_values(array_intersect_key(CTopologyGets::OBSERVATION_OUTCOMES, array_flip($group)));
 		}
 
@@ -232,7 +232,7 @@ class CControllerTopologyDiscoveredLinkList extends CController {
 			return $this->getRowsOfNeighbor($filter['neighbor'], $options);
 		}
 
-		return API::TopologyDiscoveredLink()->get($options);
+		return API::TopologyNeighbor()->get($options);
 	}
 
 	/**
@@ -261,17 +261,17 @@ class CControllerTopologyDiscoveredLinkList extends CController {
 		]);
 
 		if (!$devices) {
-			return API::TopologyDiscoveredLink()->get($options + ['search' => $text]);
+			return API::TopologyNeighbor()->get($options + ['search' => $text]);
 		}
 
 		$ids_only = ['output' => ['topo_lld_rowid'], 'selectResult' => null] + $options;
 		$rowids = array_merge(
-			array_column(API::TopologyDiscoveredLink()->get($ids_only + ['search' => $text]), 'topo_lld_rowid'),
-			array_column(API::TopologyDiscoveredLink()->get($ids_only + ['deviceids' => array_keys($devices)]), 'topo_lld_rowid')
+			array_column(API::TopologyNeighbor()->get($ids_only + ['search' => $text]), 'topo_lld_rowid'),
+			array_column(API::TopologyNeighbor()->get($ids_only + ['deviceids' => array_keys($devices)]), 'topo_lld_rowid')
 		);
 
 		return $rowids
-			? API::TopologyDiscoveredLink()->get(['topo_lld_rowids' => array_values(array_unique($rowids))] + $options)
+			? API::TopologyNeighbor()->get(['topo_lld_rowids' => array_values(array_unique($rowids))] + $options)
 			: [];
 	}
 
@@ -295,7 +295,7 @@ class CControllerTopologyDiscoveredLinkList extends CController {
 
 		$found = CTopologyPrototype::getObservations(CTopologyPrototype::OBSERVATION_OUTCOMES, null, count($rowids), false, null, null, null, $rowids);
 
-		foreach (CTopologyDiscoveredLinkText::restrict($found, CWebUser::$data) as $observation) {
+		foreach (CTopologyNeighborText::restrict($found, CWebUser::$data) as $observation) {
 			$observations[$observation['row_id']] = $observation;
 		}
 
@@ -312,7 +312,7 @@ class CControllerTopologyDiscoveredLinkList extends CController {
 			}
 		}
 
-		$holder_names = $holders ? array_column(API::TopologyDiscoveredLink()->get([
+		$holder_names = $holders ? array_column(API::TopologyNeighbor()->get([
 			'output' => ['topo_lld_rowid', 'name'], 'topo_lld_rowids' => $holders
 		]), 'name', 'topo_lld_rowid') : [];
 

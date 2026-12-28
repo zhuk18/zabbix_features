@@ -535,24 +535,24 @@ function getHostNavigation(string $current_element, $hostid, $lld_ruleid = 0): ?
 		}
 		$content_menu->addItem($http_tests);
 
-		// discovered links (task 249): the neighbor rows of the topology rules of the host. The count comes from the API, with its rights of the host (task 214 part 7);
+		// neighbors (task 249): the neighbor rows of the topology rules of the host. The count comes from the API, with its rights of the host (task 214 part 7);
 		// a user for whom the API gives nothing (no right to read the host) gets no tab
 		if (!$is_template) {
-			$discovered_links_num = API::TopologyDiscoveredLink()->get(['hostids' => [$db_host['hostid']],
+			$neighbors_num = API::TopologyNeighbor()->get(['hostids' => [$db_host['hostid']],
 				'countOutput' => true
 			]);
 
-			if ($discovered_links_num !== false && ($discovered_links_num > 0 || $current_element === 'topology_discoveredlinks')) {
+			if ($neighbors_num !== false && ($neighbors_num > 0 || $current_element === 'topology_neighbors')) {
 				$observations = new CSpan([
-					new CLink(_('Discovered links'),
+					new CLink(_('Neighbors'),
 						(new CUrl('zabbix.php'))
-							->setArgument('action', 'topologydiscoveredlink.list')
+							->setArgument('action', 'topologyneighbor.list')
 							->setArgument('filter_set', '1')
 							->setArgument('filter_hostids', [$db_host['hostid']])
 					),
-					CViewHelper::showNum((int) $discovered_links_num)
+					CViewHelper::showNum((int) $neighbors_num)
 				]);
-				if ($current_element === 'topology_discoveredlinks') {
+				if ($current_element === 'topology_neighbors') {
 					$observations->addClass(ZBX_STYLE_SELECTED);
 				}
 				$content_menu->addItem($observations);

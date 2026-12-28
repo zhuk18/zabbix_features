@@ -302,7 +302,7 @@ def one_run(settings, name):
     wall = time.time() - t0
     summary = st.get('summary') or {}
     keep = ('devices_created', 'devices_updated', 'ports_created', 'links_created', 'links_superseded', 'links_revived', 'ports_ambiguous', 'links_ports_differ', 'links_device_level',
-            'reporters_processed', 'rows_duplicate_claim', 'rows_no_identity', 'rows_local_port_unresolved', 'observations', 'snapshots_old', 'identity_keys_shared')
+            'reporters_processed', 'rows_duplicate_claim', 'rows_no_identity', 'rows_local_port_unresolved', 'neighbors', 'snapshots_old', 'identity_keys_shared')
     out = {'step': name, 'wall_seconds': round(wall, 2), 'status': st.get('status'), 'stats': summary.get('stats'), 'summary': {k: summary.get(k) for k in keep}}
     out['summary']['rows_local_port_unresolved'] = (summary.get('rows_local_port_unresolved') or {}).get('count')
     out['summary']['rows_no_identity'] = (summary.get('rows_no_identity') or {}).get('count')

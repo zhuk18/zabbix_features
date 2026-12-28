@@ -44,7 +44,7 @@ check(js("(() => { const t = document.querySelector('#topology-canvas g.topology
       'the label of a node is a link: a pointer cursor')
 text = P.node_menu(js, 'SW12-10-CORE-6000-48G', node_type='host')
 check(all(word in text for word in ('Latest data', 'Problems', 'Inventory')) and 'Topology' in text, 'the host menu (Latest data, Problems, Inventory ...) and the section Topology', text)
-check('Focus' in text and 'Discovered links' in text, 'the section Topology has "Focus" and "Discovered links"', text)
+check('Focus' in text and 'Neighbors' in text, 'the section Topology has "Focus" and "Neighbors"', text)
 check('Unfold 5 devices' in text, 'Unfold: the 5 end devices of SW12 that are known by the MAC of their port are folded (D200)', text)
 check(js("document.querySelectorAll('#topology-details .topology-host-name').length") == 0, 'a click on the label opens a menu and does not open the panel', js("document.getElementById('topology-details').textContent.slice(0, 60)"))
 close_menu(js)
@@ -56,7 +56,7 @@ panel = js("""(() => { const d = document.getElementById('topology-details'); re
     actions: d.querySelectorAll('.topology-node-actions, .topology-focus-button, .topology-menu-button, .topology-node-reports, .topology-menu-list').length, problems_section: !!d.querySelector('details.topology-problems'),
     neighbors: d.querySelectorAll('a.topology-neighbor[data-node]').length, summary: (d.querySelector('.topology-node-summary') || {}).textContent}; })()""")
 check(panel['title'] == 'SW12-10-CORE-6000-48G' and panel['plain_name'], 'a click on the icon selects the node and opens its panel; the name is plain text', panel)
-check(panel['actions'] == 0, 'the panel has no action buttons and no menu: no Focus, no "Discovered links", no "⋯"', panel)
+check(panel['actions'] == 0, 'the panel has no action buttons and no menu: no Focus, no "Neighbors", no "⋯"', panel)
 check(not panel['problems_section'], 'the panel has no Problems section', panel)
 check(panel['neighbors'] > 0, 'the neighbor names in Links are links that select the neighbor', panel)
 name = js("document.querySelector('#topology-details a.topology-neighbor[data-node]').textContent")
@@ -81,14 +81,14 @@ check('Unfold' in text, 'SW15 has folded neighbors: "Unfold <N> devices"', text)
 js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim().startsWith('Unfold')).click()")
 P.until(js, "view.unfolded.has(String(Array.from(view.nodes.values()).find(n => n.label === 'SW15-10-POE-6000-24G' && n.type === 'host').id)) && view.idle", 'the group of SW15 is unfolded by the menu')
 text = P.node_menu(js, 'NA12501003431', node_type='device')
-check('Topology' in text and 'Discovered links' in text and 'Latest data' not in text and 'Inventory' not in text, 'a Device without a host: the section Topology, no host items', text)
+check('Topology' in text and 'Neighbors' in text and 'Latest data' not in text and 'Inventory' not in text, 'a Device without a host: the section Topology, no host items', text)
 check('Associate' in text and 'Delete Device' in text, 'it has "Associate" and "Delete Device"', text)
 close_menu(js)
 
 print('=== the label of a Proxy: the section Topology only (a node made for the check) ===')
 proxy = js("""(() => { const items = view.nodeMenuItems({type: 'proxy', id: 'proxy:1', name: 'P', label: 'P', device: {id: '99', name: 'P', represented: true, duplicates: [], dismissed: []}});
     return items.map(i => i.label); })()""")
-check(proxy == ['Discovered links', 'Remove association'], 'a Proxy: only topology actions that apply (no Focus: it is not a host)', proxy)
+check(proxy == ['Neighbors', 'Remove association'], 'a Proxy: only topology actions that apply (no Focus: it is not a host)', proxy)
 
 print('=== the problem counters of the summary line ===')
 counters = js("""(() => { const node = {type: 'host', hostid: '10084'}; const problems = [{severity: 4, severity_name: 'High'}, {severity: 4, severity_name: 'High'}, {severity: 2, severity_name: 'Warning'}];
@@ -105,7 +105,7 @@ js("view.unfolded.clear(); view.render()")
 P.idle(js)
 LINK = "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.menu)"
 text = P.line_menu(js, LINK)
-check('Link details' in text and 'Discovered links' in text, 'a click on a link line: "Link details" and "Discovered links" of the port', text)
+check('Link details' in text and 'Neighbors' in text, 'a click on a link line: "Link details" and "Neighbors" of the port', text)
 js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim() === 'Link details').click()")
 P.idle(js)
 check('↔' in js("(document.querySelector('#topology-details .topology-node-title') || {textContent: ''}).textContent") and js("!!document.querySelector('#topology-details details.topology-link-details-section')"), '"Link details" opens the link panel: the header "A ↔ B" and the section Link details (UI spec 0.8 §12.10 item 10)')
@@ -119,7 +119,7 @@ if P.BUNDLE:
 else:
     P.skip_bundle('the menu of a bundle line and "Link details" of a bundle')
 ghost = js("""(() => view.lineMenuItems({ghost: {entry: {edge_id: 7}, shadow: {hidden_device_id: 5, local_port: 'p1', reporter: {hostid: '1', name: 'H'}}}, open() {}}).map(i => i.label))()""")
-check(ghost == ['Link details', 'Discovered links (H p1)', 'Keep manual', 'Accept discovery'], 'a ghost line (a manual link that discovery contradicts): Link details, Discovered links of the reporting port, Keep manual, Accept discovery', ghost)
+check(ghost == ['Link details', 'Neighbors (H p1)', 'Keep manual', 'Accept discovery'], 'a ghost line (a manual link that discovery contradicts): Link details, Neighbors of the reporting port, Keep manual, Accept discovery', ghost)
 manual = js("""(() => view.lineMenuItems({link: {type: 'device_link', edge_id: 9, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}, source_port_id: null, target_port_id: null}, open() {}}).map(i => i.separator ? '---' : i.label))()""")
 check(manual == ['Link details', '---', 'Delete link'], 'a manual device link: Link details, a separator and Delete link (with the confirmation)', manual)
 print('=== the panel: the Zabbix font, no kind badge, the class icon (task 117 section 8; UI spec 0.8 item 9) ===')

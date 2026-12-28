@@ -23,10 +23,10 @@ $this->addJsFile('multiselect.js');
 
 $filter = $data['filter'];
 
-$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologydiscoveredlink.list');
+$url = (new CUrl('zabbix.php'))->setArgument('action', 'topologyneighbor.list');
 
 $protocol_names = ['lldp' => 'LLDP', 'cdp' => 'CDP', 'mndp' => 'MNDP'];
-$outcome_names = CTopologyDiscoveredLinkText::outcomes();
+$outcome_names = CTopologyNeighborText::outcomes();
 
 $check_options = static fn (array $labels, array $checked): array => array_map(static fn ($value, string $label): array => [
 	'label' => $label, 'value' => (string) $value, 'checked' => in_array((string) $value, array_map('strval', $checked), true)
@@ -62,13 +62,13 @@ $right = (new CFormGrid())
 
 $filter_form = (new CFilter())
 	->setResetUrl($url)
-	->setProfile('web.topology.discoveredlinks.filter')
+	->setProfile('web.topology.neighbors.filter')
 	->setActiveTab($data['active_tab'])
-	->addFormItem((new CVar('action', 'topologydiscoveredlink.list'))->removeId())
+	->addFormItem((new CVar('action', 'topologyneighbor.list'))->removeId())
 	->addFilterTab(_('Filter'), [$left, $right]);
 
 $form = (new CForm())
-	->setName('topology_discoveredlinks')
+	->setName('topology_neighbors')
 	->setAction((clone $url)->getUrl())
 	->addItem((new CVar(CSRF_TOKEN_NAME, $data['csrf_token']))->removeId());
 
@@ -76,14 +76,14 @@ $sorting = static fn (string $label, string $field) => make_sorting_header($labe
 
 $table = (new CTableInfo())
 	->setHeader([
-		(new CColHeader((new CCheckBox('all_rows'))->onClick("checkAll('topology_discoveredlinks', 'all_rows', 'rowids');")))->addClass(ZBX_STYLE_CELL_WIDTH),
+		(new CColHeader((new CCheckBox('all_rows'))->onClick("checkAll('topology_neighbors', 'all_rows', 'rowids');")))->addClass(ZBX_STYLE_CELL_WIDTH),
 		$sorting(_('Host'), 'host'), $sorting(_('Discovery rule'), 'rule'), _('Local port'), _('Protocol'), _('Neighbor'),
 		$sorting(_('Last seen'), 'last_seen'), _('State'), _('Info')
 	])
 	->setPageNavigation($data['paging']);
 
 foreach ($data['rows'] as $row) {
-	$lost = $row['status'] == CTopologyDiscoveredLink::STATUS_LOST;
+	$lost = $row['status'] == CTopologyNeighbor::STATUS_LOST;
 	$values = $row['values'];
 	$observation = $row['observation'];
 
@@ -100,14 +100,14 @@ foreach ($data['rows'] as $row) {
 	}
 
 	if ($neighbor_name === '') {
-		$neighbor_name = CTopologyDiscoveredLinkText::portMac($attrs);
+		$neighbor_name = CTopologyNeighborText::portMac($attrs);
 	}
 
 	// the Device as a link when the user may see it (the API leaves its id out otherwise): the list filtered by it
 	$deviceid = $row['result']['device_id'] ?? '';
 	$neighbor = $deviceid !== '' && $row['neighbor_filter'] !== ''
 		? new CLink($neighbor_name !== '' ? $neighbor_name : '#'.$deviceid, (new CUrl('zabbix.php'))
-			->setArgument('action', 'topologydiscoveredlink.list')
+			->setArgument('action', 'topologyneighbor.list')
 			->setArgument('filter_set', 1)
 			->setArgument('filter_neighbor', $row['neighbor_filter']))
 		: $neighbor_name;
@@ -127,7 +127,7 @@ foreach ($data['rows'] as $row) {
 	elseif (!empty($row['result'])) {
 		$outcome = $row['result']['outcome'];
 		// the reason is what restrict() left of it: what the user may not see is not in the hint
-		$reason = $observation !== null ? CTopologyDiscoveredLinkText::reason($observation + ['itemid' => $row['itemid']], $neighbor_name) : '';
+		$reason = $observation !== null ? CTopologyNeighborText::reason($observation + ['itemid' => $row['itemid']], $neighbor_name) : '';
 
 		if ($outcome === 'applied') {
 			if ($reason !== '') {
@@ -167,19 +167,19 @@ foreach ($data['rows'] as $row) {
 if ($data['can_update']) {
 	$confirm = _('The next run will ignore the selected rows. Existing links stay; to remove a link, use Delete link on the topology page.');
 	$form->addItem([$table, new CActionButtonList('action', 'rowids', [
-		'topologydiscoveredlink.disable' => ['name' => _('Disable'), 'confirm_singular' => $confirm, 'confirm_plural' => $confirm, 'csrf_token' => $data['csrf_token']],
-		'topologydiscoveredlink.enable' => ['name' => _('Enable'), 'csrf_token' => $data['csrf_token']]
-	], 'topology_discoveredlinks')]);
+		'topologyneighbor.disable' => ['name' => _('Disable'), 'confirm_singular' => $confirm, 'confirm_plural' => $confirm, 'csrf_token' => $data['csrf_token']],
+		'topologyneighbor.enable' => ['name' => _('Enable'), 'csrf_token' => $data['csrf_token']]
+	], 'topology_neighbors')]);
 }
 else {
 	$form->addItem($table);
 }
 
-$page = (new CHtmlPage())->setTitle(_('Discovered links'));
+$page = (new CHtmlPage())->setTitle(_('Neighbors'));
 
 // with exactly one host in the filter, the host navigation, as the list of items
 if (count($filter['hostids']) == 1) {
-	$page->setNavigation(getHostNavigation('topology_discoveredlinks', $filter['hostids'][0]));
+	$page->setNavigation(getHostNavigation('topology_neighbors', $filter['hostids'][0]));
 }
 
 $page

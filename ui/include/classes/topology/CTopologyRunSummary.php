@@ -19,11 +19,11 @@ class CTopologyRunSummary {
 
 	public const OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
 
-	/** The two groups of the outcomes (D218): the filter "Show" of "Discovered links", Last run and the icon in the column "Info" follow them. */
+	/** The two groups of the outcomes (D218): the filter "Show" of "Neighbors", Last run and the icon in the column "Info" follow them. */
 	public const OUTCOMES_USED = ['applied', 'device_only', 'shadowed', 'duplicate_claim'];
 	public const OUTCOMES_NOT_USED = ['conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
 
-	/** The values of the filter "Show" of "Discovered links". */
+	/** The values of the filter "Show" of "Neighbors". */
 	public const SHOW_ALL = 0;
 	public const SHOW_USED = 1;
 	public const SHOW_NOT_USED = 2;
@@ -168,11 +168,13 @@ class CTopologyRunSummary {
 				', links superseded '.($summary['links_superseded'] ?? 0).', links revived '.($summary['links_revived'] ?? 0).
 				', new duplicate candidates '.($summary['duplicate_candidates']['new'] ?? 0).
 				(($summary['links_ports_differ'] ?? 0) > 0 ? ', links with different LLDP and CDP ports '.$summary['links_ports_differ'] : '');
-			$outcomes = [];
-			foreach (self::OUTCOMES as $outcome) {
-				$outcomes[] = $outcome.' '.($summary['observations'][$outcome] ?? 0);
+			if (isset($summary['neighbors'])) {
+				$outcomes = [];
+				foreach (self::OUTCOMES as $outcome) {
+					$outcomes[] = $outcome.' '.($summary['neighbors'][$outcome] ?? 0);
+				}
+				$lines[] = '  neighbors: '.implode(', ', $outcomes);
 			}
-			$lines[] = '  discovered links: '.implode(', ', $outcomes);
 			if (isset($summary['stats']['heartbeat_gap_max_seconds'])) {
 				$lines[] = '  heartbeat gap: '.$summary['stats']['heartbeat_gap_max_seconds'].' s'.(($summary['stats']['heartbeat_gap_step'] ?? '') !== '' ? ' (closed in: '.$summary['stats']['heartbeat_gap_step'].')' : '');
 			}
