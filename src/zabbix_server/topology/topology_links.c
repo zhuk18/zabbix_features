@@ -2129,7 +2129,8 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 			TL_TICK();
 			ZBX_STR2UINT64(itemid, zbx_jv_key_at(run->neighbor_snapshots, k));
 			if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
-					" where r.itemid=" ZBX_FS_UI64 " and r.status=0 order by o.row_id", itemid)))
+					" where r.itemid=" ZBX_FS_UI64 " and (r.status=0 or o.device_id is null"
+					" or o.local_port_id is null) order by o.row_id", itemid)))
 				return 0;
 			zbx_vector_uint64_create(&stale);
 			tv = pmap_vec_get(&ctx->touched, itemid);
