@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * test_junction.php — task 104, topology-1-model.md §12.6 (2.88: not implemented) "Junction projection": computed on read from the observations of the latest snapshots, nothing stored.
  *   two rows of one rule that resolve to two Devices → a projection anchored at the reporter Port; two rows of one Device → none; rows of two different rules → none;
- *   an active manual link on the Port → none (a superseded one does not suppress); a snapshot without the rows → none; `old_snapshot` rows → none; access: fewer than two visible
+ *   a manual link on the Port → none; a snapshot without the rows → none; `old_snapshot` rows → none; access: fewer than two visible
  *   Devices → none; the view (getView) carries the projections and the Devices behind them; `neighbors` carries the projections of its Device.
  *
  * Usage: test_junction.php <PDO DSN> <database user> [password]
@@ -254,16 +254,12 @@ echo "a link on the Port\n";
 observation($pdo, $rule_a, $p4, $pc1);
 observation($pdo, $rule_a, $p4, $pc2);
 check(isset(members(junctions())[(string) $p4]), 'before the link: a projection');
-$superseded = edge($pdo, $p4, $pc1_eth, ['discovered_via' => 'lldp', 'superseded_at' => 5]);
-check(isset(members(junctions())[(string) $p4]), 'a superseded link does not suppress it');
-$found = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p4))[0];
-check($found['links'] === [(string) $pc1 => [(string) $superseded]], 'the link of the Port to a member is listed (it is drawn from the projection)', $found['links']);
-$pdo->exec("UPDATE topo_edges SET attrs='".json_encode(['discovered_via' => 'lldp'])."' WHERE id={$superseded}");
+$linked = edge($pdo, $p4, $pc1_eth, ['discovered_via' => 'lldp']);
 check(isset(members(junctions())[(string) $p4]), 'an active discovered link does not suppress it');
-$pdo->exec("UPDATE topo_edges SET attrs='".json_encode(['discovered_via' => 'manual'])."' WHERE id={$superseded}");
-check(!isset(members(junctions())[(string) $p4]), 'an active manual link suppresses it');
-$pdo->exec("UPDATE topo_edges SET attrs='".json_encode(['discovered_via' => 'manual', 'superseded_at' => 9])."' WHERE id={$superseded}");
-check(isset(members(junctions())[(string) $p4]), 'a superseded manual link does not');
+$found = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p4))[0];
+check($found['links'] === [(string) $pc1 => [(string) $linked]], 'the link of the Port to a member is listed (it is drawn from the projection)', $found['links']);
+$pdo->exec("UPDATE topo_edges SET attrs='".json_encode(['discovered_via' => 'manual'])."' WHERE id={$linked}");
+check(!isset(members(junctions())[(string) $p4]), 'a manual link suppresses it');
 
 echo "a snapshot without the rows\n";
 $pdo->exec("DELETE FROM topo_link_state WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
@@ -276,8 +272,7 @@ echo "rows of an old snapshot (2.128: they count with the Device their observati
 check(members(junctions())[(string) $p16] !== null && junctions()[0]['stale'] === false, 'current rows: the projection is not stale');
 $pdo->exec("UPDATE topo_link_state SET outcome='old_snapshot' WHERE local_port_id={$p16} AND device_id IN ({$pc2},{$prn})");
 $j16 = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0] ?? null;
-check($j16 !== null && array_column($j16['devices'], 'id') === array_map('strval', [$pc1, $pc2, $prn]) && $j16['stale'] === false,
-	'two of three rows are old (cannot happen for one snapshot; a rule is old as a whole): the projection is there and not stale', $j16);
+check($j16 === null, 'two of three rows are old: a port with a current row takes nothing from gone rows, one Device is left, no projection (§8.4)', $j16);
 $pdo->exec("UPDATE topo_link_state SET outcome='old_snapshot' WHERE local_port_id={$p16}");
 $j16 = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p16))[0] ?? null;
 check($j16 !== null && array_column($j16['devices'], 'id') === array_map('strval', [$pc1, $pc2, $prn]) && $j16['stale'] === true,

@@ -20,6 +20,8 @@ SOURCES = ['topology_targets_read.c', 'topology_targets_filter.c', 'topology_jv.
 def build(exe, test_c='targets_db_test.c', extra=()):
     # every static library of the tree in one group (which of them the sources need differs between builds) and the database library of the build's own Makefile (MySQL or MariaDB)
     libs = sorted(glob.glob(os.path.join(ROOT, 'src/libs/*/lib*.a')))
+    # the age of a snapshot that the targets read asks for (model 8.7) is in the run modules: the rest of them from the built library of the manager
+    libs += sorted(glob.glob(os.path.join(TOPO, 'libzbx_topology.a')))
     makefile = os.path.join(ROOT, 'Makefile')
     if shutil.which('gcc') is None or not libs or not os.path.exists(makefile):
         pytest.skip('the tree is not built')
@@ -60,8 +62,8 @@ class Fixture:
         cap = more.get('cap', 'bridge')
         rowid = self.spare.pop()[0]
         self.sql("INSERT INTO topo_link_state (row_id, local_port_ref, remote_key, remote_attrs, outcome, device_id, first_seen, last_seen)"
-                                          " VALUES (%s, 'num:1', %s, %s, 'applied', %s, %s, %s)",
-                 (rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), nodeid, self.now, self.now))
+                                          " VALUES (%s, 'num:1', %s, %s, %s, %s, %s, %s)",
+                 (rowid, 'd115-%d' % octet, json.dumps({'rem_sys_cap': cap}), more.get('outcome', 'applied'), nodeid, self.now, self.now))
         self.observations.append(rowid)
         return nodeid
 
@@ -147,7 +149,7 @@ def test_crawl_target_table(tmp_path):
         want[f.device(7, 'd055-outside', [(mac % 7, 0)], attrs={'mgmt_ip': '10.216.0.7'})] = ('outside', '10.216.0.7')
         f.sql("INSERT INTO interface (interfaceid, hostid, main, type, useip, ip) VALUES (%s, %s, 0, 1, 1, '10.215.0.8')", (ifaceid, hostid))
         want[f.device(8, 'd055-inuse', [(mac % 8, 0)])] = ('in_use', '10.215.0.8')
-        want[f.device(9, 'd055-stale', [(mac % 9, 0)], attrs={'last_seen': 1000})] = ('other', '10.215.0.9')
+        want[f.device(9, 'd055-stale', [(mac % 9, 0)], outcome='old_snapshot')] = ('other', '10.215.0.9')      # no current row names it (model 8.7)
         want[f.device(10, 'd055-nocap', [(mac % 10, 0)], cap='station')] = ('other', '10.215.0.10')
         want[f.device(11, 'd055-twin', [(mac % 11, 0)], attrs={'mgmt_ip': '10.215.0.1'})] = ('other', '10.215.0.1')      # the address is taken by the Device before it
         env = dict(os.environ, TARGETS_DB_PASSWORD=str(settings.get('db_password', '')), TARGETS_RECORD_DRULE=str(druleid))

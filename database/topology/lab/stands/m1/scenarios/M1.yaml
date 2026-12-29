@@ -27,6 +27,6 @@ steps:
     assert:
       - device_count: {key: {chassis: "00:11:22:33:4a:81"}, equals: 1, represented_by: SA}   # no new Device: the row of SB:Gi0/3 finds the Device of SA (FR-A R-8 row 2)
       - device_count: {key: B2, equals: 1}
-      - {link: [SB:Gi0/3, B2:eth0], state: superseded, type: physical_link}                # the link to the Device of B2 is superseded (model §8.4)
+      - {link: [SB:Gi0/3, B2:eth0], state: absent, type: physical_link}                    # the row names another Device now: nothing names the link to B2 (model §8)
       - {link: [SB:Gi0/3, SA], state: active, type: device_link, far_port_reason: port_unmatched}   # a link from SB:Gi0/3 goes to the Device of SA: a device link, the far port eth0 is no port of SA (no pseudo port, no physical link)
       - pending: "SB is an evidence reporter of the Device of SA (access control spec §3.2): checked through the API as user B (lab/api_stage3_check.py, part 4)"

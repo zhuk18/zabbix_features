@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * test_leaf_groups.php — task 090, topology-1-model.md §12.8 (2.70), FR-C V-22: leaf groups. A leaf is a Device without association with exactly one link that is not superseded,
+ * test_leaf_groups.php — task 090, topology-1-model.md §12.8 (2.70), FR-C V-22: leaf groups. A leaf is a Device without association with exactly one link,
  * counted in the whole topology; a leaf in a group has a discovered, not stale link without a severity colour and no badge; a node with 4 or more leaves in a group gets a group;
  * no groups with "Possible duplicates only". No database: the pure class CTopologyLeafGroups.
  */
@@ -27,7 +27,7 @@ function view(int $n, array $leaf_links = [], array $device_overrides = []): arr
 	for ($i = 0; $i < $n; $i++) {
 		$id = (string) (11 + $i);
 		$devices[] = array_merge(['id' => $id, 'type' => 'device', 'represented' => false, 'duplicates' => []], $device_overrides[$id] ?? []);
-		$relations[] = array_merge(['type' => 'physical_link', 'source' => '1', 'target' => $id, 'discovered_via' => 'lldp', 'stale' => false, 'superseded_at' => null, 'severity' => null], $leaf_links[$id] ?? []);
+		$relations[] = array_merge(['type' => 'physical_link', 'source' => '1', 'target' => $id, 'discovered_via' => 'lldp', 'stale' => false, 'severity' => null], $leaf_links[$id] ?? []);
 		$totals[$id] = 1;
 	}
 
@@ -61,11 +61,6 @@ echo "\n=== a leaf is counted by the whole topology ===\n";
 [$devices, $relations, $totals] = view(4);
 $totals['11'] = 2;      // a second link of the Device that is outside the view: it is at the edge of the view, not a leaf
 check(groups([$devices, $relations, $totals]) === [], 'a Device at the edge of the view with a link outside the view: not a leaf (3 leaves, no group)');
-$relations[1]['superseded_at'] = 1700000000;
-[$devices2, $relations2, $totals2] = view(4);
-$relations2[1]['superseded_at'] = 1700000000;
-$totals2['11'] = 1;
-check(groups([$devices2, $relations2, $totals2]) === [], 'a link that is superseded does not make a leaf (the view shows no live link of the Device)');
 [$devices3, $relations3, $totals3] = view(4);
 $devices3[2]['represented'] = true;
 check(groups([$devices3, $relations3, $totals3]) === [], 'a Device with an association is not a leaf of a group (it is drawn as its Host)');

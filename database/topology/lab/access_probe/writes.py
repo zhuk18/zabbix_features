@@ -88,25 +88,10 @@ def run(hostids):
             results.append({'action': 'remove manual link %s-%s' % (c1, c2), 'user': 'lab-a', 'fn': 'removeLink', 'ok': r['ok'], 'detail': (r.get('error') or '')[:120], 'note': ''})
             restore(dump)
             probe('linkPorts', [str(port(c1, 0)), str(port(c2, 1 if c1 == c2 else 0)), '1'], 's')
-            link = EV.sql("select id, src_id, dst_id from topo_edges order by id desc limit 1")[0]
-            mid = dict(zip(('id', 'src', 'dst'), link))
-            r = probe('unlinkPorts', [mid['src'], mid['dst']], user)
-            results.append({'action': 'unlink the ports of a manual link %s-%s' % (c1, c2), 'user': 'lab-a', 'fn': 'unlinkPorts', 'ok': r['ok'], 'detail': (r.get('error') or '')[:120], 'note': ''})
-            restore(dump)
-            probe('linkPorts', [str(port(c1, 0)), str(port(c2, 1 if c1 == c2 else 0)), '1'], 's')
             link = EV.sql("select id from topo_edges order by id desc limit 1")[0]
             r = probe('convertManualLink', [link[0], None, str(mid['src'])], user)
             results.append({'action': 'convert manual link %s-%s' % (c1, c2), 'user': 'lab-a', 'fn': 'convertManualLink', 'ok': r['ok'], 'detail': (r.get('error') or '')[:120], 'note': ''})
             restore(dump)
-    # unlink a DISCOVERED link
-    for (c1, c2) in [('A', 'A'), ('A', 'core'), ('B', 'B'), ('nobody', 'nobody')]:
-        rows = EV.sql("select e.src_id, e.dst_id, s.device_id, d.device_id from topo_edges e join topo_nodes s on s.id=e.src_id join topo_nodes d on d.id=e.dst_id where e.type='physical_link' "
-                      "and " + tj.text('e.attrs', '$.discovered_via') + " <> 'manual'")
-        sel = [r for r in rows if {cls.get(r[2]), cls.get(r[3])} == {c1, c2}]
-        if sel:
-            case('unlink a discovered link %s-%s' % (c1, c2), 'unlinkPorts', [sel[0][0], sel[0][1]])
-        else:
-            results.append({'action': 'unlink a discovered link %s-%s' % (c1, c2), 'user': 'lab-a', 'fn': 'unlinkPorts', 'ok': None, 'detail': 'no such link in R1', 'note': ''})
     # association
     for c in ('A', 'B', 'nobody'):
         if repd[c]:

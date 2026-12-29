@@ -359,40 +359,14 @@ try:
             sqlx("delete from topo_lld_row where raw_key like 'lab234:%'")
             sqlx("update topo_run set requested_at = 0 where id = 1")
 
-    print('=== Unlink with an active and a superseded link between the same Ports (task 235 part 1) ===')
-    ud1, up1 = manual_device('lab234-u1', ['u1'])
-    ud2, up2 = manual_device('lab234-u2', ['u2'])
-    r = call(None, 'topologylink.create', [{'src_portid': up1['u1'], 'dst_portid': up2['u2']}])
-    active = r[1]['linkids'][0]
-    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"lldp\",\"superseded_at\":1700000000}', 1)" % (up2['u2'], up1['u1']))
-    old = sql('select max(id) from topo_edges')[0][0]
-    got = call(None, 'topologylink.get', {'portids': [up1['u1'], up2['u2']], 'active': True, 'output': ['linkid', 'type', 'src_portid', 'dst_portid']})
-    ids = [x['linkid'] for x in got[1] if sorted([x['src_portid'], x['dst_portid']]) == sorted([up1['u1'], up2['u2']])] if got[0] else []
-    check(ids == [active], 'topologylink.get with both portids and active returns only the active link (what the controller deletes)', got)
-    pg = call(None, 'topologylink.delete', ids)
-    check(edge(active) is None and edge(old) is not None, 'Unlink deletes only the active link; the superseded link stays', [pg, edge(active), edge(old)])
-
-    print('=== the audit of a supersession (task 235 part 2) ===')
+    print('=== a manual link takes the place of the discovered one (model §9.1) ===')
     sd1, sp1 = manual_device('lab234-s1', ['s1'])
     sd2, sp2 = manual_device('lab234-s2', ['s2'])
     sd5, sp5 = manual_device('lab234-s5', ['s5'])
     sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"lldp\"}', 1)" % (sp1['s1'], sp5['s5']))
     disc = sql('select max(id) from topo_edges')[0][0]
-    since = audit_ids(61)
     r = call(None, 'topologylink.create', [{'src_portid': sp1['s1'], 'dst_portid': sp2['s2']}])
-    new = audit_new(61, since)
-    details = [n.get('details', '') for n in new]
-    st = sql('select json_extract(attrs, "$.superseded_at") from topo_edges where id = %s' % disc)[0][0]
-    if st not in ('NULL', ''):
-        check(r[0] and any('superseded_linkids' in str(d) and disc in str(d) for d in details), 'the record of the create lists the superseded discovered link (superseded_linkids)', [r, details])
-    else:
-        check(False, 'the manual create on a Port with a discovered link supersedes it', [r, st])
-    since = audit_ids(61)
-    sd3, sp3 = manual_device('lab234-s3', ['s3'])
-    sd4, sp4 = manual_device('lab234-s4', ['s4'])
-    r = call(None, 'topologylink.create', [{'src_portid': sp3['s3'], 'dst_portid': sp4['s4']}])
-    new = audit_new(61, since)
-    check(r[0] and new and all('superseded_linkids' not in str(n.get('details', '')) for n in new), 'a create that supersedes nothing has no superseded_linkids', new[:1])
+    check(r[0] and edge(disc) is None, 'the manual create on a Port with a discovered link deletes that link', r)
 
     print('=== the audit records write the enums as the integers of API §4 (task 239 part 3) ===')
     td1, tp1 = manual_device('lab234-t1', ['t1'])

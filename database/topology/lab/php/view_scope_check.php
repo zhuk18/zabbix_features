@@ -84,6 +84,7 @@ function show(string $title, array $d): void {
 
 $sw13 = hostid('SW13-');
 $sw12 = hostid('SW12-');
+$sw15 = hostid('SW15-');
 
 // Device neighbors of a Device node (physical_link or device_link), from the tables, for the expected sets
 function neighbor_devices(string $device_id): array {
@@ -205,18 +206,6 @@ if ($bare) {
 	check(is_array(CTopologyPrototype::getProblems('host:'.$bare['hostid'])), 'topology.problems.get takes the transient id (the problems of the live host)');
 	check(CTopologyPrototype::getProblems('host:x') === [], 'a malformed transient id gives no problems');
 }
-
-// task 150 part 1 (model 2.138 §12.1, §12.3; FR-C V-5): on R1 the old NA12501003431 (R1 step 3: the box came back with a new chassis MAC; the link of its old Device on SW15 1/1/1 is superseded) is not
-// drawn with the default filter of SW15, and no superseded link is in the graph data
-$sw15 = hostid('SW15');
-$graph = CTopologyPrototype::getGraph([], $sw15, 1);
-$na = array_values(array_filter($graph['devices'], static fn (array $node): bool => $node['type'] === 'device' && ($node['label'] ?? '') === 'NA12501003431'));
-check(count($na) === 1, 'SW15, depth 1: one NA12501003431 (the one that the active link names), the old Device is not in the view', json_encode(array_column($na, 'id')));
-check(array_filter($graph['relations'], static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null) === [], 'SW15, depth 1: no superseded link in the graph data');
-$all = CTopologyPrototype::getGraph([], $sw15, null);
-check(array_filter($all['relations'], static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null) === [], 'SW15, no depth limit: no superseded link either');
-$context = CTopologyPrototype::getRelations(null, true);
-check(count(array_filter($context, static fn (array $relation): bool => ($relation['superseded_at'] ?? null) !== null)) >= 1, 'the superseded links of R1 can be read for the context of a selected node (at least the one of the old NA12501003431)');
 
 // 2026-12-18: a Device behind a Junction projection that has a Host is drawn as that Host (§12.1: the two ends of an association are in a view together). The Devices of a projection were added to the
 // scope without their Host, so the page had no node to draw them as and showed a Device that the operator had just associated. In a transaction that is rolled back: two other observations of the rule

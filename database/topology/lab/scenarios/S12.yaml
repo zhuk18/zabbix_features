@@ -98,10 +98,8 @@ steps:
       - edge_id_same_as: {step: 0, link: [R:Gi0/3, N:eth0]}
       - observation: {reporter: A, port: Gi0/1, remote: R}
         outcome: applied
-        precision_lower: false
       - observation: {reporter: R, port: Gi0/1, remote: A}
         outcome: applied
-        precision_lower: false
       - status: {field: ports_ambiguous, equals: 0}
       - status: {field: neighbors.ambiguous, equals: 0}
   - id: 2
@@ -119,7 +117,6 @@ steps:
       - edge_id_same_as: {step: 0, link: [R:Gi0/2, B:Gi0/1]}
       - observation: {reporter: A, port: Gi0/1, remote: R}
         outcome: applied
-        precision_lower: false
       - status: {field: ports_ambiguous, equals: 0}
   - id: 3
     note: R:Gi0/1 and R:Gi0/2 exchange their indexes (Gi0/1 2, Gi0/2 11); the interface discovery rule is not polled
@@ -141,10 +138,8 @@ steps:
       - edge_id_same_as: {step: 0, link: [R:Gi0/2, B:Gi0/1]}
       - observation: {reporter: A, port: Gi0/1, remote: R}
         outcome: applied
-        precision_lower: false
       - observation: {reporter: B, port: Gi0/1, remote: R}
         outcome: applied
-        precision_lower: false
       - status: {field: ports_ambiguous, equals: 0}
   - id: 4
     note: the interface discovery rule is polled

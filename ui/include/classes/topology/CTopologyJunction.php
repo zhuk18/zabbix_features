@@ -23,10 +23,27 @@ class CTopologyJunction {
 	 * @return array  list of ['port_id' => P, 'device_ids' => [the Devices, sorted by id], 'stale' => bool: every rule of it has an old snapshot], sorted by Port id
 	 */
 	public static function project(array $rows, array $suppressed, ?array $visible, array $reporters = []): array {
+		// model §8.4: gone rows (outcome old_snapshot) make a junction only on a port without a current row, and only those with the newest last_seen of the port
+		$current = [];
+		$newest_gone = [];
+		foreach ($rows as $row) {
+			$port = (string) $row['port_id'];
+			if (($row['outcome'] ?? '') !== 'old_snapshot') {
+				$current[$port] = true;
+			}
+			else {
+				$newest_gone[$port] = max($newest_gone[$port] ?? 0, (int) ($row['last_seen'] ?? 0));
+			}
+		}
+
 		$by_rule = [];
 		$old_rule = [];
 		foreach ($rows as $row) {
 			$port = (string) $row['port_id'];
+			if (($row['device_id'] ?? null) === null || (($row['outcome'] ?? '') === 'old_snapshot'
+					&& (isset($current[$port]) || (int) ($row['last_seen'] ?? 0) < $newest_gone[$port]))) {
+				continue;
+			}
 			$device = (string) $row['device_id'];
 			$reporter = $reporters[$port] ?? null;
 			if (isset($suppressed[$port]) || ($visible !== null && (!isset($visible[$device]) || ($reporter !== null && !isset($visible[$reporter]))))

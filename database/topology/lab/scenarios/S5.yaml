@@ -35,7 +35,6 @@ steps:
         state: active
       - observation: {reporter: Switch1, port: Gi0/6, remote: AP1}
         outcome: applied
-        precision_lower: false
   - id: 1
     note: AP1 advertises its port as local, the number is the ifIndex
     devices:
@@ -47,7 +46,6 @@ steps:
         state: active
       - observation: {reporter: Switch1, port: Gi0/6, remote: AP1}
         outcome: applied
-        precision_lower: false
   - id: 2
     note: the local number is not an ifIndex (offset 1000); only CDP identifies the port
     devices:
@@ -60,29 +58,24 @@ steps:
         state: active
       - observation: {reporter: Switch1, port: Gi0/6, remote: AP1}
         outcome: applied
-        precision_lower: false
   - id: 3
     note: as step 2, CDP off on AP1
     devices:
       AP1: {cdp: false}
-    # model §8.3: nothing identifies the port any more: the link stays a physical_link (same edge id), precision_lower
+    # model §8.3 (D236): nothing identifies the port any more and there is no history: the link is device-level
     assert:
-      - edge_id_same_as: {step: 0, link: [Switch1:Gi0/6, AP1:eth0]}
-      - link: [Switch1:Gi0/6, AP1:eth0]
-        type: physical_link
+      - link: [Switch1:Gi0/6, AP1]
+        type: device_link
         state: active
       - observation: {reporter: Switch1, port: Gi0/6, remote: AP1}
         outcome: applied
-        precision_lower: true
   - id: 4
     note: back to step 0
     devices:
       AP1: {lldp_local_port_subtype: interfaceName, lldp_loc_port_num: ifindex, cdp: true}
     assert:
-      - edge_id_same_as: {step: 0, link: [Switch1:Gi0/6, AP1:eth0]}
       - link: [Switch1:Gi0/6, AP1:eth0]
         type: physical_link
         state: active
       - observation: {reporter: Switch1, port: Gi0/6, remote: AP1}
         outcome: applied
-        precision_lower: false

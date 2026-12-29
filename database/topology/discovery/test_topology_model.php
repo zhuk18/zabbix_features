@@ -370,12 +370,12 @@ $from_a = CTopologyPrototype::getNeighbors((string) $A);
 check(count($from_a) === 1 && $from_a[0]['link_type'] === 'physical_link' && (int) $from_a[0]['remote_port_id'] === $Bp,
 	'a neighbor reached both ways is reported once, at port level');
 
-// a superseded device_link is stale and gives way to nothing active
+// a faded device_link (only lost or old rows make it) is stale
 $pdo->exec('DELETE FROM topo_edges WHERE id = '.$link_b);
 $pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')->execute([json_encode(['discovered_via' => 'lldp',
-	'far_port_reason' => 'port_unmatched', 'last_seen' => time(), 'superseded_at' => time() - 5]), $link]);
+	'far_port_reason' => 'port_unmatched', 'last_seen' => time(), 'faded' => true]), $link]);
 $from_a = CTopologyPrototype::getNeighbors((string) $A);
-check(count($from_a) === 1 && $from_a[0]['stale'] === true && $from_a[0]['superseded_at'] !== null, 'a superseded device_link is shown as stale');
+check(count($from_a) === 1 && $from_a[0]['stale'] === true, 'a faded device_link is shown as stale');
 
 $method = new ReflectionMethod(CTopologyPrototype::class, 'getLinkedDeviceName');
 $method->setAccessible(true);
@@ -417,18 +417,18 @@ check(failed(call($class, ['port_id' => '999999', 'device_id' => (string) $B])),
 check(failed(call($class, ['port_id' => (string) $Ap2, 'device_id' => (string) $A])), 'a port cannot be linked to its own device');
 
 // topology-1-model.md "Manual links": a port with an active DISCOVERED link takes the manual link and the discovered
-// one is superseded at once; only an active MANUAL link rejects (test_manual_link_busy_port.php covers this in depth,
+// one is deleted at once; only an active MANUAL link rejects (test_manual_link_busy_port.php covers this in depth,
 // including a discovered link to the same Device, which the call leaves alone).
 $disc = edge($pdo, 'physical_link', min($Ap2, $Cp1), max($Ap2, $Cp1), ['discovered_via' => 'lldp', 'last_seen' => time()]);
 $r = call($class, ['port_id' => (string) $Ap2, 'device_id' => (string) $B]);
 check(!failed($r) && isset($r['edge_id']), 'the port has an active discovered physical_link: the call succeeds');
-check(isset(edge_row($pdo, $disc)['superseded_at']), 'and the discovered link is superseded');
+check($pdo->query('SELECT COUNT(*) FROM topo_edges WHERE id = '.$disc)->fetchColumn() == 0, 'and the discovered link is deleted');
 check(failed(call($class, ['port_id' => (string) $Ap2, 'device_id' => (string) $B])), 'the port now has an active manual link: rejected');
 $pdo->prepare('DELETE FROM topo_edges WHERE id = ?')->execute([(int) $r['edge_id']]);
-check(!failed(call($class, ['port_id' => (string) $Ap2, 'device_id' => (string) $B])), 'a superseded link does not occupy the port');
+check(!failed(call($class, ['port_id' => (string) $Ap2, 'device_id' => (string) $B])), 'with the manual link deleted the port is free');
 $disc3 = edge($pdo, 'physical_link', min($Cp2, $Bp1), max($Cp2, $Bp1), ['discovered_via' => 'lldp', 'last_seen' => time()]);
 $r = call($class, ['port_id' => (string) $Bp1, 'device_id' => (string) $A]);
-check(!failed($r) && isset(edge_row($pdo, $disc3)['superseded_at']), 'the far end of an active discovered physical_link counts too: superseded');
+check(!failed($r) && $pdo->query('SELECT COUNT(*) FROM topo_edges WHERE id = '.$disc3)->fetchColumn() == 0, 'the far end of an active discovered physical_link counts too: deleted');
 
 login(true);
 $before = edge_count($pdo);
@@ -456,11 +456,10 @@ check(edge_row($pdo, (int) $r['edge_id'])['discovered_via'] === 'manual', 'it is
 $disc = edge($pdo, 'physical_link', min($Ap2, $Bp2), max($Ap2, $Bp2), ['discovered_via' => 'lldp', 'last_seen' => time()]);
 $edges = edge_count($pdo);
 $r = call($class, ['id' => (string) $Ap2, 'dst_id' => (string) $Bp2]);
-check(!failed($r) && (int) ($r['edge_id'] ?? 0) === $disc, 'same ends as a discovered link: its id comes back');
-check(edge_count($pdo) === $edges && !isset(edge_row($pdo, $disc)['superseded_at']) && edge_row($pdo, $disc)['discovered_via'] === 'lldp',
-	'and nothing changed');
-$r = call(CControllerTopologyDeviceLinkCreate::class, ['port_id' => (string) $Ap2, 'device_id' => (string) $B]);
-check(!failed($r) && (int) ($r['edge_id'] ?? 0) === $disc, 'the device-link endpoint returns the discovered physical_link to that Device too');
+check(!failed($r) && isset($r['edge_id']) && (int) $r['edge_id'] !== $disc, 'same ends as a discovered link: the manual link takes its place (§9.1)');
+check(edge_count($pdo) === $edges && edge_row($pdo, (int) $r['edge_id'])['discovered_via'] === 'manual'
+	&& $pdo->query('SELECT COUNT(*) FROM topo_edges WHERE id = '.$disc)->fetchColumn() == 0, 'the discovered link is deleted');
+check(failed(call(CControllerTopologyDeviceLinkCreate::class, ['port_id' => (string) $Ap2, 'device_id' => (string) $B])), 'the device-link endpoint is refused on the port of a manual link');
 check(failed(call($class, ['id' => (string) $Ap1, 'dst_id' => (string) $Bp2])), 'a busy port still fails, with no edge_id');
 
 // ============================================================================================================
@@ -480,8 +479,8 @@ $physical = edge($pdo, 'physical_link', min($Bp1, $Bp2), max($Bp1, $Bp2), ['disc
 $r = call($class, ['id' => (string) $manual]);
 check(!failed($r) && edge_row($pdo, $manual) === null, 'success: a manual device_link is removed');
 $r = call($class, ['id' => (string) $discovered]);
-check(!failed($r) && edge_row($pdo, $discovered) === null, 'success: a discovered device_link is removed too');
-check(!failed(call($class, ['id' => (string) $physical])) && edge_row($pdo, $physical) === null, 'success: a physical_link is removed');
+check(failed($r) && edge_row($pdo, $discovered) !== null, 'a discovered device_link cannot be deleted (§9.1)');
+check(failed(call($class, ['id' => (string) $physical])) && edge_row($pdo, $physical) !== null, 'a discovered physical_link cannot be deleted');
 check(failed(call($class, ['id' => (string) $manual])), 'removing it again: no such link');
 check(failed(call($class, ['id' => (string) $A])), 'wrong node type: a device id is not a link');
 check(failed(call($class, ['id' => (string) $Ap1])), 'wrong node type: a port id is not a link');
@@ -533,8 +532,8 @@ check(edge_row($pdo, $dl2)['type'] === 'device_link' && edge_row($pdo, $pl)['typ
 $busy = edge($pdo, 'physical_link', min($Bp2, $Ep1), max($Bp2, $Ep1), ['discovered_via' => 'lldp', 'last_seen' => time()]);
 check(failed(call($class, ['id' => (string) $dl2, 'far_port_id' => (string) $Bp2])), 'the far port has an active physical_link: rejected');
 check(edge_row($pdo, $dl2)['type'] === 'device_link', 'and the link stays a device_link');
-$pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?')->execute([json_encode(['discovered_via' => 'lldp', 'superseded_at' => time()]), $busy]);
-check(!failed(call($class, ['id' => (string) $dl2, 'far_port_id' => (string) $Bp2])), 'a superseded link does not occupy it');
+$pdo->exec('DELETE FROM topo_edges WHERE id = '.$busy);
+check(!failed(call($class, ['id' => (string) $dl2, 'far_port_id' => (string) $Bp2])), 'with that link gone the far port is free');
 $dl3 = edge($pdo, 'device_link', $Ap1, $B, ['discovered_via' => 'manual', 'far_port_reason' => 'manual']);
 
 // a discovered link is never converted by hand
@@ -568,10 +567,8 @@ foreach ([[101, 'Router1', 1002], [103, 'Switch2', 3002]] as [$hostid, $hostname
 }
 API::$visible = [101, 103];
 // M = Router1:Gi0/1 <-> UPS1:eth0 (manual). Router1 sees the printer on Gi0/1; Switch2 (not an end of M) sees UPS1:eth0 on
-// its own Gi0/1. Both discovered links are superseded by M; UPS1 does not report (no LLDP).
+// its own Gi0/1. The discovered links do not exist (M took their place); UPS1 does not report (no LLDP).
 $M = edge($pdo, 'physical_link', min($Rp, $Up), max($Rp, $Up), ['discovered_via' => 'manual', 'last_seen' => time()]);
-$e_rp = edge($pdo, 'physical_link', min($Rp, $Pp), max($Rp, $Pp), ['discovered_via' => 'lldp', 'last_seen' => time() - 100, 'superseded_at' => time() - 50]);
-$e_su = edge($pdo, 'physical_link', min($Sp, $Up), max($Sp, $Up), ['discovered_via' => 'lldp', 'last_seen' => time() - 100, 'superseded_at' => time() - 50]);
 $observe = $pdo->prepare("INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen)".
 	" VALUES (?, 'ifindex:1', ?, ?, ?, 'shadowed', ?, ?, 1, 1)");
 $observe->execute([standin_row_id($pdo, 1002, 'p1'), $Rp, 'chassis:-:Printer1', '{"rem_port":"Gi0/1"}', $M, $Pd]);
@@ -594,24 +591,6 @@ check($near['third_party'] === false && (int) $near['hidden_device_id'] === $Pd 
 check(!in_array((string) $Ud, array_map(static fn (array $x): string => (string) $x['hidden_device_id'], $c[0]['shadows']), true),
 	'UPS1 is not a hidden neighbor');
 
-echo "\n  -- the superseded edges under the ghost lines are not drawn\n";
-// 2.138: the graph data has no superseded link at all; `$context` reads them as the context of a selected node does (the ghost rule below still hides the ones under an unacknowledged ghost line)
-$drawn = static function (bool $context = false) use ($e_rp, $e_su): array {
-	$ids = [];
-	foreach (CTopologyPrototype::getRelations(null, $context) as $relation) {
-		if (($relation['type'] ?? '') === 'physical_link') {
-			$ids[(int) $relation['edge_id']] = true;
-		}
-	}
-	return $ids;
-};
-$ids = $drawn();
-check(isset($ids[$M]) && !isset($ids[$e_rp]) && !isset($ids[$e_su]), 'M is drawn; neither superseded edge is');
-$ids = $drawn(true);
-check(isset($ids[$M]) && !isset($ids[$e_rp]) && !isset($ids[$e_su]), 'in the context of a selected node neither superseded edge is read either while the ghost line is unacknowledged (the ghost rule does not change)');
-$neighbors = CTopologyPrototype::getNeighbors((string) $Ud);
-check(neighbor($neighbors, $Sd) === null, 'the neighbor expansion of UPS1 does not list Switch2 through the hidden superseded edge');
-
 echo "\n  -- keep manual for Switch2 only\n";
 CTopologyPrototype::keepManual((string) $M, (string) $Sd, 'Admin');
 $ack = json_decode((string) $pdo->query("SELECT attrs FROM topo_edges WHERE id={$M}")->fetchColumn(), true)['shadow_ack'];
@@ -619,11 +598,6 @@ check(count($ack) === 1 && (int) $ack[0]['device_id'] === $Sd && $ack[0]['remote
 	'one acknowledgment, keyed by the reporter Device, remote_key = the reporter\'s port');
 $c = CTopologyPrototype::getContradictions();
 check($c[0]['contradicted'] === true, 'M is still contradicted (Printer1 is not acknowledged)');
-$ids = $drawn();
-check(!isset($ids[$e_su]) && !isset($ids[$e_rp]), '2.138: neither superseded edge is in the graph data, acknowledged or not');
-$ids = $drawn(true);
-check(isset($ids[$e_su]) && !isset($ids[$e_rp]), 'in the context of a selected node the Switch2 - UPS1 edge is read again; the Router1 - Printer1 one stays hidden');
-check(neighbor(CTopologyPrototype::getNeighbors((string) $Ud), $Sd) !== null, 'and UPS1\'s neighbor expansion lists Switch2 again');
 $rows = CTopologyPrototype::getObservations(['shadowed']);
 $ack_by_reporter = [];
 foreach ($rows as $row) {
@@ -637,10 +611,6 @@ check(count($contradicted_rows) === 1 && $contradicted_rows[0]['reporter']['name
 echo "\n  -- keep manual for Printer1 too\n";
 CTopologyPrototype::keepManual((string) $M, (string) $Pd, 'Admin');
 check(CTopologyPrototype::getContradictions()[0]['contradicted'] === false, 'no longer contradicted');
-$ids = $drawn();
-check(!isset($ids[$e_su]) && !isset($ids[$e_rp]), '2.138: the graph data has neither superseded edge');
-$ids = $drawn(true);
-check(isset($ids[$e_su]) && isset($ids[$e_rp]), 'both superseded edges are read in the context of a selected node (no ghost line hides them any more)');
 
 echo "\n  -- a far end of M seen at another precision is not a hidden neighbor\n";
 $pdo->exec('DELETE FROM topo_link_state');
@@ -672,14 +642,13 @@ $now = time();
 // M: manual Gi0/1 <-> UPS1:eth0, shadowed by Printer1; Gi0/2 <-> Printer1 discovered, seen at device level only by one
 // observation; Gi0/3 -> AP1 a device_link with a reason and a hint.
 $M = edge($pdo, 'physical_link', min($Rp1, $Up), max($Rp1, $Up), ['discovered_via' => 'manual', 'last_seen' => $now]);
-$L = edge($pdo, 'physical_link', min($Rp2, $Pp), max($Rp2, $Pp), ['discovered_via' => 'lldp', 'last_seen' => $now - 10,
-	'last_seen_port' => $now - 500]);
+$L = edge($pdo, 'physical_link', min($Rp2, $Pp), max($Rp2, $Pp), ['discovered_via' => 'lldp', 'last_seen' => $now - 10]);
 $D = edge($pdo, 'device_link', $Rp3, $Ad, ['discovered_via' => 'lldp', 'far_port_reason' => 'port_unmatched',
 	'far_port_hint' => ['kind' => 'port_id', 'value' => 'eth0'], 'last_seen' => $now - 20]);
-$observe = $pdo->prepare("INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen, precision_lower)".
-	" VALUES (?, 'ifindex:1', ?, ?, '{}', ?, ?, ?, 1, 1, ?)");
-$observe->execute([standin_row_id($pdo, 1002, 'q1'), $Rp1, 'chassis:-:Printer1', 'shadowed', $M, $Pd, 0]);
-$observe->execute([standin_row_id($pdo, 1002, 'q2'), $Rp2, 'chassis:-:Printer1b', 'applied', $L, $Pd, 1]);
+$observe = $pdo->prepare("INSERT INTO topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen)".
+	" VALUES (?, 'ifindex:1', ?, ?, '{}', ?, ?, ?, 1, 1)");
+$observe->execute([standin_row_id($pdo, 1002, 'q1'), $Rp1, 'chassis:-:Printer1', 'shadowed', $M, $Pd]);
+$observe->execute([standin_row_id($pdo, 1002, 'q2'), $Rp2, 'chassis:-:Printer1b', 'applied', $L, $Pd]);
 
 $n = CTopologyPrototype::getNeighbors((string) $Rd);
 $u = neighbor($n, $Ud);
@@ -688,34 +657,16 @@ $a = neighbor($n, $Ad);
 check(count($n) === 3 && $u !== null && $p !== null && $a !== null, 'Router1 has three neighbors');
 check((int) $u['edge_id'] === $M && $u['contradiction'] === 'contradicted', 'the manual link to UPS1 is contradicted');
 check($p['contradiction'] === null && $a['contradiction'] === null, 'a discovered link has no contradiction state');
-check($u['precision_lower'] === false && $p['precision_lower'] === true, 'precision_lower comes from the observations of the shown link');
-check($p['last_seen'] === $now - 10 && $p['last_seen_port'] === $now - 500, 'last_seen and last_seen_port are the link\'s own');
-check($u['last_seen_port'] === $now && $u['far_port_reason'] === null && $u['far_port_hint'] === null,
-	'last_seen_port falls back to last_seen; a physical_link has no far_port_reason or hint');
+check($p['last_seen'] === $now - 10, 'last_seen is the link\'s own');
+check($u['far_port_reason'] === null && $u['far_port_hint'] === null, 'a physical_link has no far_port_reason or hint');
 check($a['link_type'] === 'device_link' && $a['far_port_reason'] === 'port_unmatched' && json_same($a['far_port_hint'], ['kind' => 'port_id', 'value' => 'eth0']),
 	'a device_link neighbor carries far_port_reason and the hint');
-check(array_key_exists('superseded_at', $u) && $u['superseded_at'] === null, 'superseded_at is present (null while active)');
 CTopologyPrototype::keepManual((string) $M, (string) $Pd, 'Admin');
 $u = neighbor(CTopologyPrototype::getNeighbors((string) $Rd), $Ud);
 check($u['contradiction'] === 'acknowledged', 'after Keep manual the state is acknowledged');
 CTopologyPrototype::revokeAcknowledgment((string) $M, (string) $Pd);
 $u = neighbor(CTopologyPrototype::getNeighbors((string) $Rd), $Ud);
 check($u['contradiction'] === 'contradicted', 'after Revoke it is contradicted again');
-
-// ============================================================================================================
-echo "\n=== step 8: a link is stale after 7 days (topology-1-model.md \"Freshness threshold\") ===\n";
-reset_topology($pdo);
-$A = device($pdo, 'Switch A');
-$B = device($pdo, 'Switch B');
-$Ap = port($pdo, $A, 1, 'Gi0/1');
-$Bp = port($pdo, $B, 1, 'Gi0/1');
-edge($pdo, 'physical_link', min($Ap, $Bp), max($Ap, $Bp), ['discovered_via' => 'lldp', 'last_seen' => time() - 100]);
-$stale = static function () use ($A, $B): bool {
-	return neighbor(CTopologyPrototype::getNeighbors((string) $A), $B)['stale'];
-};
-check($stale() === false, 'a link seen 100 s ago is fresh');
-$pdo->exec('UPDATE topo_edges SET attrs=JSON_SET(attrs, \'$.last_seen\', '.(time() - 8 * 86400).')');
-check($stale() === true, 'a link seen 8 days ago is stale');
 
 // ============================================================================================================
 echo "\n=== step 9: /neighbors carries the link severity (topology-1-model.md \"Link severity (derived)\"), batched ===\n";
@@ -835,12 +786,10 @@ $mk = static function (PDO $pdo, int $device, int $if, string $name, array $item
 };
 $pa = $mk($pdo, $Dl, 1, 'Gi0/1', [1001, 1002, 1003]);      // a link
 $pb = $mk($pdo, $Dl, 2, 'Gi0/2', [2001, 2002, 2003]);      // no link
-$pc = $mk($pdo, $Dl, 3, 'Gi0/3', [3001, 3002, 3003]);      // a superseded link only
+$pc = $mk($pdo, $Dl, 3, 'Gi0/3', [3001, 3002, 3003]);      // no link
 $pd = $mk($pdo, $Dl, 4, 'Gi0/4', [4001, 4002, 4003]);      // a device-level link
 $pm1 = $mk($pdo, $Dm, 1, 'Gi0/1', []);
-$pm3 = $mk($pdo, $Dm, 3, 'Gi0/3', []);
 edge($pdo, 'physical_link', $pa, $pm1, ['discovered_via' => 'lldp', 'last_seen' => time()]);
-edge($pdo, 'physical_link', $pc, $pm3, ['discovered_via' => 'lldp', 'last_seen' => time(), 'superseded_at' => time() - 10]);
 edge($pdo, 'device_link', $pd, $Dm, ['discovered_via' => 'lldp', 'last_seen' => time(), 'far_port_reason' => 'port_unmatched']);
 API::$items = [];
 foreach ([1001 => ['net.if.in[ifHCInOctets.1]', 1000], 1002 => ['net.if.out[ifHCOutOctets.1]', 2000], 1003 => ['net.if.speed[ifHighSpeed.1]', 10000],
@@ -860,7 +809,7 @@ check(isset($by_name['Gi0/1']['load']) && $by_name['Gi0/1']['load']['in'] === 10
 	'a port of a link has its load fields', $by_name['Gi0/1']['load'] ?? null);
 check(isset($by_name['Gi0/4']['load']) && $by_name['Gi0/4']['load']['in'] === 7.0, 'a port of a device-level link has its load fields');
 check(!array_key_exists('load', $by_name['Gi0/2']), 'a port without a link has no load field');
-check(!array_key_exists('load', $by_name['Gi0/3']), 'a port that has only a superseded link has no load field');
+check(!array_key_exists('load', $by_name['Gi0/3']), 'another port without a link has no load field');
 $asked = array_merge(...API::$item_ids_asked);
 sort($asked);
 check($asked === ['1001', '1002', '1003', '4001', '4002', '4003'], 'the items of the ports of links are the only ones that are read (item.get is not asked for the other ports)', $asked);
@@ -959,13 +908,11 @@ $p = static function (int $if, string $name, string $type, array $extra = []) us
 	return node($pdo, 'port', array_merge(['if_index' => $if, 'name' => $name, 'pseudo' => false, 'oper_status' => 'up', 'admin_status' => 'up', 'if_type' => $type], $extra), $D);
 };
 $connected = $p(1, 'Gi0/1', 'physical');
-edge($pdo, 'physical_link', min($connected, $far1), max($connected, $far1), ['discovered_via' => 'lldp', 'last_seen' => 1]);       // stale (old last_seen): still Connected
+edge($pdo, 'physical_link', min($connected, $far1), max($connected, $far1), ['discovered_via' => 'lldp', 'last_seen' => 1, 'faded' => true]);       // faded: still Connected
 $mgmt_linked = $p(2, 'mgmt0', 'mgmt');
 edge($pdo, 'physical_link', min($mgmt_linked, $far2), max($mgmt_linked, $far2), ['discovered_via' => 'lldp', 'last_seen' => time()]);
 $virtual_linked = $p(3, 'Vlan10', 'virtual');
 edge($pdo, 'device_link', $virtual_linked, $F, ['discovered_via' => 'lldp', 'far_port_reason' => 'port_unmatched', 'last_seen' => time()]);
-$superseded = $p(4, 'Gi0/4', 'physical');
-edge($pdo, 'physical_link', min($superseded, $far3), max($superseded, $far3), ['discovered_via' => 'lldp', 'last_seen' => time(), 'superseded_at' => time()]);
 $lag = $p(5, 'Po1', 'lag');
 $member = $p(6, 'Gi0/6', 'physical');
 $pdo->prepare('UPDATE topo_nodes SET lag_id = ? WHERE id = ?')->execute([$lag, $member]);
@@ -987,9 +934,8 @@ foreach ($groups as $group => $ports) {
 }
 echo '  groups: '.json_encode(array_map(static fn (array $ports): array => array_column($ports, 'port'), $groups))."\n";
 check(array_keys($groups) === ['connected', 'lag', 'mgmt', 'virtual', 'mac_only', 'no_neighbor'], 'the groups in the order of the rules');
-check($where['Gi0/1'] === 'connected', 'rule 1: a port with a link that is not superseded (a stale one counts) is Connected');
+check($where['Gi0/1'] === 'connected', 'rule 1: a port with a link (a faded one counts) is Connected');
 check($where['mgmt0'] === 'connected' && $where['Vlan10'] === 'connected', 'a management port with a link and a virtual port with a device-level link are Connected');
-check($where['Gi0/4'] === 'no_neighbor', 'a port with a superseded link only is not Connected (No neighbor)');
 check($where['Po1'] === 'lag', 'rule 2: Port-channel');
 check($where['mgmt1'] === 'mgmt', 'rule 3: Management (down, still Management: the status is a column)');
 check($where['Loopback0'] === 'virtual', 'rule 4: Virtual');
@@ -1009,7 +955,7 @@ check($by_name['Gi0/9']['source'] === 'FDB' && $by_name['Gi0/1']['source'] === '
 // task 094 (§12.5 "Links"): the fields of the Links section
 check($by_name['Gi0/1']['remote_port'] === 'f1' && $by_name['Gi0/1']['remote_device_id'] === (string) $F && $by_name['Gi0/1']['edge_id'] !== null,
 	'a connected port gives its link id, the far port name and the far Device: '.json_encode([$by_name['Gi0/1']['remote_port'], $by_name['Gi0/1']['remote_device_id']]));
-check($by_name['Gi0/1']['stale'] === true && $by_name['mgmt0']['stale'] === false && $by_name['Gi0/1']['last_seen'] === 1, 'stale and the time of the last confirmation: the old last_seen is stale, the new one is not');
+check($by_name['Gi0/1']['stale'] === true && $by_name['mgmt0']['stale'] === false && $by_name['Gi0/1']['last_seen'] === 1, 'stale and the time of the last confirmation: the faded link is stale, the other is not');
 check($by_name['Vlan10']['remote_port'] === null && $by_name['Vlan10']['remote_device_id'] === (string) $F && $by_name['Vlan10']['edge_id'] !== null, 'a device-level link: no far port, the far Device and the link id: '.json_encode([$by_name['Vlan10']['remote_port'], $by_name['Vlan10']['remote_device_id'], $by_name['Vlan10']['edge_id'], (string) $F]));
 check($by_name['Gi0/11']['edge_id'] === null && $by_name['Gi0/11']['remote_port'] === null && !array_key_exists('load', $by_name['Gi0/11']), 'a port without a link has no link fields and no load field');
 check($by_name['Gi0/6']['lag_id'] === (string) $lag && $by_name['Gi0/1']['lag_id'] === null, 'the LAG id of a member port');

@@ -2,13 +2,13 @@
 """Task 181 (D88; requirements FR-C O-18; reconciliation service 0.5 §2 "Internal item"; model §6.11, §7.2): the numbers of each run as modes of zabbix[topology,<mode>,<outcome>], on R1, by API token.
 
 Modes `links_created`, `reporters_skipped`, `neighbors` (with an optional third parameter `<outcome>`: applied | device_only | conflict | ambiguous | local_port_unresolved | old_snapshot |
-port_limit | shadowed; without it, all neighbors), from the summary of the last run that ended done, as `devices_created` and `links_superseded` (task 176); the copy that timer #1 keeps holds them.
+port_limit | shadowed; without it, all neighbors), from the summary of the last run that ended done, as `devices_created` and `links_removed` (task 176); the copy that timer #1 keeps holds them.
   1. the real last run (R1): each mode gives the number of the summary that topologyrun.get (selectSummary) gives, and the old modes give theirs; with --cold-run a cold full run is made first
      (the topology tables are emptied, the snapshots stay; a run of the server), so that links_created and the outcomes are not all zero; R1 is restored with --reset afterwards;
   2. the numbers of a summary set in the run row: each outcome, all neighbors (the sum), `reporters_skipped` (the sum over its reasons; [] is 0), keys that the summary lacks are 0;
   3. a run that ends with an error does not change them (the numbers of the last run done stay), a run that works neither; the next run done replaces them;
   4. the key: an outcome with another mode, an unknown outcome and a fourth parameter are not supported with an error that names the parameter; an empty third parameter is all neighbors; the old modes
-     (request_wait, status, lastrun, executor_lastaccess, devices_created, links_superseded) give what they gave.
+     (request_wait, status, lastrun, executor_lastaccess, devices_created, links_removed) give what they gave.
 Needs ZBX_TOKEN and R1 up. Makes a host with items (interval 5 s) and removes it; puts the run row back. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,7 +73,7 @@ try:
     group = api.call('hostgroup.get', {'output': ['groupid'], 'filter': {'name': 'Test'}})[0]['groupid']
     hostid = api.call('host.create', {'host': 'lab181-srv', 'groups': [{'groupid': group}]})['hostids'][0]
     keys = {'links_created': 'zabbix[topology,links_created]', 'reporters_skipped': 'zabbix[topology,reporters_skipped]', 'neighbors': 'zabbix[topology,neighbors]',
-            'devices_created': 'zabbix[topology,devices_created]', 'links_superseded': 'zabbix[topology,links_superseded]', 'status': 'zabbix[topology,status]',
+            'devices_created': 'zabbix[topology,devices_created]', 'links_removed': 'zabbix[topology,links_removed]', 'status': 'zabbix[topology,status]',
             'request_wait': 'zabbix[topology,request_wait]', 'lastrun': 'zabbix[topology,lastrun]', 'executor_lastaccess': 'zabbix[topology,executor_lastaccess]',
             'neighbors_empty': 'zabbix[topology,neighbors,]'}
     for o in OUTCOMES:
@@ -95,7 +95,7 @@ try:
     check(run['status'] == '3' and isinstance(s, dict), 'the last run is done and has a summary (API: status %s)' % run['status'], run['status'])
     skipped = s['reporters_skipped']
     want = {'links_created': s['links_created'], 'reporters_skipped': sum(skipped.values()) if isinstance(skipped, dict) else 0, 'neighbors': sum(s['neighbors'].values()),
-            'devices_created': s['devices_created'], 'links_superseded': s['links_superseded']}
+            'devices_created': s['devices_created'], 'links_removed': s['links_removed']}
     for o in OUTCOMES:
         want['obs_' + o] = s['neighbors'].get(o, 0)
     want['neighbors_empty'] = want['neighbors']
@@ -108,10 +108,10 @@ try:
         check(want['links_created'] > 0 and want['neighbors'] > 0 and want['obs_applied'] > 0, 'the cold run has links created and applied neighbors (not all zero)', want)
 
     print('=== 2. the numbers of a summary set in the run row ===')
-    summary = {'devices_created': 7, 'links_superseded': 3, 'links_created': 9, 'reporters_skipped': {'no_snapshot': 2, 'error': 1},
+    summary = {'devices_created': 7, 'links_removed': 3, 'links_created': 9, 'reporters_skipped': {'no_snapshot': 2, 'error': 1},
                'neighbors': {'applied': 40, 'device_only': 1, 'shadowed': 2, 'conflict': 3, 'ambiguous': 4, 'old_snapshot': 5, 'port_limit': 6, 'local_port_unresolved': 7}}
     run_row('done', 'lab181a', summary)
-    expect = {'links_created': 9, 'reporters_skipped': 3, 'neighbors': 68, 'devices_created': 7, 'links_superseded': 3, 'obs_applied': 40, 'obs_device_only': 1, 'obs_shadowed': 2,
+    expect = {'links_created': 9, 'reporters_skipped': 3, 'neighbors': 68, 'devices_created': 7, 'links_removed': 3, 'obs_applied': 40, 'obs_device_only': 1, 'obs_shadowed': 2,
               'obs_conflict': 3, 'obs_ambiguous': 4, 'obs_old_snapshot': 5, 'obs_port_limit': 6, 'obs_local_port_unresolved': 7, 'neighbors_empty': 68}
     for name, number in expect.items():
         r = last(items[name], want=str(number))
@@ -149,7 +149,7 @@ try:
     check('applied' in r['error'] and 'shadowed' in r['error'], 'the error of an unknown outcome lists the outcomes', r)
     r = unsupported(items['fourth'])
     check(r['state'] == '1' and 'number of parameters' in r['error'].lower(), '%s: Invalid number of parameters' % bad['fourth'], r)
-    old = {'status': '2', 'devices_created': None, 'links_superseded': None}
+    old = {'status': '2', 'devices_created': None, 'links_removed': None}
     r = last(items['status'], want='2')
     check(r['lastvalue'] == '2', 'the old modes give what they gave: status of a run done is 2', r)
     r = last(items['lastrun'])

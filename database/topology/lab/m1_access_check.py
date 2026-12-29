@@ -69,11 +69,11 @@ def view(token, every):
 
 
 def pairs(links, names, every_device):
-    """The links as sorted pairs of Device names, with the state (superseded or not)."""
+    """The links as sorted pairs of Device names, with the state (faded or not)."""
     out = set()
     for l in links:
         a, b = every_device.get(l['src_deviceid'], '?'), every_device.get(l['dst_deviceid'], '?')
-        out.add((tuple(sorted((a, b))), 'superseded' if l['superseded_at'] != '0' else 'active'))
+        out.add((tuple(sorted((a, b))), 'faded' if l['stale'] == '1' else 'active'))
     return out
 
 
@@ -124,7 +124,7 @@ def main():
         devices = api.call('topologydevice.get', {'output': ['deviceid', 'name']})
         every = {d['deviceid']: d['name'] for d in devices}
         e1 = {'a': e0['a'],
-              'b': {'devices': {'SB', 'K', 'B1', 'B2', 'SA'}, 'links': {(('K', 'SB'), 'active'), (('B1', 'SB'), 'active'), (('B2', 'SB'), 'superseded'), (('SA', 'SB'), 'active')}}}
+              'b': {'devices': {'SB', 'K', 'B1', 'B2', 'SA'}, 'links': {(('K', 'SB'), 'active'), (('B1', 'SB'), 'active'), (('SA', 'SB'), 'active')}}}
         seen = check_step(1, users, every, e1)
         # question 5 (0.27): B reads the Device of SA, with the name and the addresses that its own reporter heard
         b_sa = seen['b'][0].get('SA')

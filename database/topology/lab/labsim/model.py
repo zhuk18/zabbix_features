@@ -382,7 +382,7 @@ def validate_wait(scenario_id, i, wait):
 # keys of the form's own mapping, or None when its value is a plain scalar). snapshot_unchanged is an extension.
 ASSERTION_FORMS = {
     'link': ({'state', 'stale', 'type', 'discovered_via', 'far_port_reason', 'speed_mismatch', 'ports_differ'}, None),
-    'observation': ({'outcome', 'precision_lower'}, {'reporter', 'port', 'remote'}),
+    'observation': ({'outcome'}, {'reporter', 'port', 'remote'}),
     'edge_id_same_as': (set(), {'step', 'link'}),
     'link_attr': (set(), {'link', 'attr', 'vs_step', 'is'}),
     'snapshot_unchanged': (set(), {'host', 'since_step'}),
@@ -399,7 +399,6 @@ ASSERTION_FORMS = {
     'device_keys': (set(), {'device', 'equals'}),         # 2.34: the identity keys of a Device (S13), as stored: chassis:mac:..., cdp:<segment>:<name key>
     'device_class': (set(), {'device', 'equals', 'bits'}),   # 2.36: the class (and the bits) that the view shows for a Device (model 12.2: own capabilities of a reporter, else the neighbors')
     'candidate': (set(), {'key', 'reason', 'pairs'}),
-    'replaced': (set(), {'link', 'type', 'by', 'reporter', 'run', 'cleared'}),   # task 176: the cause of the last replacement of a link (model §4.2 2.159)
     'matches_reference': (set(), None),
     'pending': (set(), None),
 }

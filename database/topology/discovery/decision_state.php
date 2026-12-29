@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * decision_state.php — the state that the rebuild property compares (topology-1-model.md §6.7.8 "Rebuild property", task 129): the Devices by natural key (their keys, chassis, replaced chassis,
- * representation, duplicate candidates, dismissed pairs) and the active links. `nodeid`, `last_seen*`, superseded links and observations are not in it. Read from the tables (it checks storage).
+ * representation, duplicate candidates, dismissed pairs) and the active links. `nodeid`, `last_seen*`, observations are not in it. Read from the tables (it checks storage).
  * Used by test_decisions.php and by lab/php/rebuild_view.php.
  */
 
@@ -68,9 +68,6 @@ function state_view(PDO $pdo): array {
 		$view['devices'][$nk] = ['keys' => $ks, 'chassis' => $n['a']['chassis_id'] ?? null, 'replaced_chassis' => $rc, 'represented_by' => $rep, 'candidates' => $cand, 'dismissed' => $dis];
 	}
 	foreach ($pdo->query("SELECT id, type, src_id, dst_id, attrs FROM topo_edges WHERE type IN ('physical_link', 'device_link')")->fetchAll(PDO::FETCH_ASSOC) as $e) {
-		if (isset((json_decode($e['attrs'], true) ?: [])['superseded_at'])) {
-			continue;
-		}
 		$end = static function (int $port_id) use ($nodes, $natural): string {
 			$p = $nodes[$port_id] ?? null;
 			return $p ? ($natural[(int) $p['device_id']] ?? '?').'/'.($p['a']['name'] ?? '?') : '?';

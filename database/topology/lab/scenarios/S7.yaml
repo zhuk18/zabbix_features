@@ -52,10 +52,11 @@ steps:
         state: active
   - id: 1
     note: case A - Switch1 shows PC1 (LLDP) and PC2 (CDP) on Gi0/2, none of them Switch2; Switch2 still reports L
+    # model §8.3 (D236, D237): the port that Switch2 claims shows several neighbors and none of them is Switch2, so there is no link; L is deleted
     deviations: {enable: [switch1-silent-on-l, pc1-in-lldp-on-gi02, pc2-in-cdp-on-gi02]}
     assert:
       - link: [Switch1:Gi0/2, Switch2:Gi0/24]
-        state: active
+        state: absent
       - observation: {reporter: Switch1, port: Gi0/2, remote: PC1}
         outcome: ambiguous
       - observation: {reporter: Switch1, port: Gi0/2, remote: PC2}
@@ -66,11 +67,11 @@ steps:
         state: absent
       - status: {field: links_created, equals: 0}
   - id: 2
-    note: "case B - Switch2 no longer reports L (no LLDP); L is superseded, nothing replaces it"
+    note: "case B - Switch2 no longer reports L (no LLDP); there is still no link: a port with a current row gets none from lost rows (§8.4)"
     deviations: {enable: [switch2-no-lldp]}
     assert:
       - link: [Switch1:Gi0/2, Switch2:Gi0/24]
-        state: superseded
+        state: absent
       - observation: {reporter: Switch1, port: Gi0/2, remote: PC1}
         outcome: ambiguous
       - observation: {reporter: Switch1, port: Gi0/2, remote: PC2}
@@ -79,18 +80,17 @@ steps:
         state: absent
       - link: [Switch1:Gi0/2, PC2]
         state: absent
-      - status: {field: links_superseded, equals: 1}
+      - status: {field: links_removed, equals: 0}
       - status: {field: links_created, equals: 0}
   - id: 3
     note: the same data again - nothing changes (R-3)
     assert:
       - link: [Switch1:Gi0/2, Switch2:Gi0/24]
-        state: superseded
-      - edge_id_same_as: {step: 2, link: [Switch1:Gi0/2, Switch2:Gi0/24]}
+        state: absent
       - observation: {reporter: Switch1, port: Gi0/2, remote: PC1}
         outcome: ambiguous
       - observation: {reporter: Switch1, port: Gi0/2, remote: PC2}
         outcome: ambiguous
-      - status: {field: links_superseded, equals: 0}
+      - status: {field: links_removed, equals: 0}
       - status: {field: links_created, equals: 0}
       - status: {field: devices_created, equals: 0}

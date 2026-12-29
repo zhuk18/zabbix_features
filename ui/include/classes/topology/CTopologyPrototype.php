@@ -1717,7 +1717,7 @@ class CTopologyPrototype {
 		$candidates = DBselect(
 			'SELECT lr.itemid,o.local_port_id FROM topo_link_state o'.
 			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
-			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['port_limit', 'old_snapshot'], true).
+			' WHERE o.device_id IS NOT NULL AND o.local_port_id IS NOT NULL AND '.dbConditionString('o.outcome', ['port_limit'], true).
 			' GROUP BY lr.itemid,o.local_port_id HAVING COUNT(DISTINCT o.device_id)>1'
 		);
 		$port_ids = [];
@@ -1737,9 +1737,9 @@ class CTopologyPrototype {
 		$wanted = $reporter_ids === null ? null : array_flip(array_map('strval', $reporter_ids));
 
 		$rows = DBfetchArray(DBselect(
-			'SELECT lr.itemid,o.local_port_id AS port_id,o.device_id,o.outcome FROM topo_link_state o'.
+			'SELECT lr.itemid,o.local_port_id AS port_id,o.device_id,o.outcome,o.last_seen FROM topo_link_state o'.
 			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
-			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit', 'old_snapshot'], true)
+			' WHERE '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit'], true)
 		));
 		// a manual link on the Port suppresses the projection (§12.6)
 		$suppressed = [];
@@ -2007,8 +2007,6 @@ class CTopologyPrototype {
 			// 2.93 (FR-C V-12 item 4): why the far side has no data
 			$neighbor['load_reason'] = ['remote' => isset($port_loads[$link_ports[$id]['remote']]) ? null : ($items_of_port[(string) $link_ports[$id]['remote']]['reason'] ?? null)];
 			$neighbor['last_seen'] = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
-			$neighbor['last_seen_port'] = isset($link_attrs['last_seen_port']) ? (int) $link_attrs['last_seen_port']
-				: $neighbor['last_seen'];
 			// 2.104 (V-13): the mark of a port-level link whose far Device the LLDP and the CDP rows name at different ports
 			$neighbor['ports_differ'] = $neighbor['link_type'] === 'physical_link' && is_array($link_attrs['ports_differ'] ?? null)
 				? ['lldp' => (string) ($link_attrs['ports_differ']['lldp'] ?? ''), 'cdp' => (string) ($link_attrs['ports_differ']['cdp'] ?? '')] : null;

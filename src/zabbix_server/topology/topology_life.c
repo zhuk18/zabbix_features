@@ -16,8 +16,8 @@
  * How long things live (model 8.7, D236): at its end, in the transaction of the links, a run deletes the Ports and
  * Devices that have no reason to exist. The links are already those of the rows (topology_links.c).
  *
- * A Port stays while a link touches it, a neighbor row has its result on it, it is bound, or: a Port of a reporter
- * while its row exists, a pseudo Port while a row of another reporter names it.
+ * A Port stays while a link touches it, a neighbor row has its result on it, it is bound, it was made by the operator
+ * (model 9.7), or: a Port of a reporter while its row exists, a pseudo Port while a row of another reporter names it.
  * A Device stays while it has a host or a proxy, a link touches it or its Ports, a row that is not disabled has a
  * result that names it, an operator decision names it, or it is a manual Device.
  *
@@ -305,7 +305,9 @@ static int	tlife_ports(zbx_topology_run_t *run, zbx_dbconn_t *db)
 		tlife_port_t	*port;
 		const char	*mac;
 
-		if (NULL != zbx_jv_get(attrs, "bind_if_index") || NULL != zbx_jv_get(attrs, "interface_name"))
+		/* model 9.7: the run never deletes a manual Port; one that a PORTS row takes becomes a reported one */
+		if (NULL != zbx_jv_get(attrs, "bind_if_index") || NULL != zbx_jv_get(attrs, "interface_name") ||
+				0 == strcmp(zbx_jv_get_str(attrs, "source", ""), "manual"))
 		{
 			zbx_jv_free(attrs);
 			continue;

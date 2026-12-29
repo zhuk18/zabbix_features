@@ -4,10 +4,10 @@ base: lab.yaml
 # topology-1-model.md §6.2, §7.2, §8.8 (2.59, 2.60), task 078 §1. The threshold is a constant of 7 days (D195): at step 1 the runner makes what step 0 stored older by 7 days
 # minus 60 s (server/060). `poll_all` polls every monitored device in a step, so that only the faulted device (Switch2, not polled again: its snapshot keeps the clock of step 0) is older than the
 # threshold; `delay` waits before the polls of the step, so that the snapshot of Switch2 is surely older than 60 s when the others are polled.
-#   step 1: Switch2 is unreachable, no other neighbor on its ports: the link Switch2:Gi0/4 - AP1, which only Switch2 reports, stays active (not superseded, not deleted);
+#   step 1: Switch2 is unreachable, no other neighbor on its ports: the link Switch2:Gi0/4 - AP1, which only Switch2 reports, is faded (model §8.4: only old rows make it);
 #           the rows of the old snapshot are observations `old_snapshot`.
 #   step 2: the same again: the ingest over the same old snapshot changes nothing (G-8).
-#   step 3: the cable of AP1 moves to Switch1:Gi0/4 while Switch2 is still old: Switch2's evidence is no support, the old link is superseded and Switch1:Gi0/4 - AP1 is made.
+#   step 3: the cable of AP1 moves to Switch1:Gi0/4 while Switch2 is still old: the current row of Switch1 beats the old one of Switch2: the old link is deleted and Switch1:Gi0/4 - AP1 is made.
 settings: {freshness_seconds: 60}
 patch:
   devices:
@@ -35,7 +35,7 @@ steps:
       - observation: {reporter: Switch2, port: Gi0/4}
         outcome: old_snapshot
       - link: [Switch2:Gi0/4, AP1:wlan0]
-        state: active
+        state: faded
       - link: [Switch1:Gi0/2, Switch2:Gi0/24]
         state: active
       - status: {field: devices_created, equals: 0}
@@ -58,6 +58,6 @@ steps:
       - link: [Switch1:Gi0/4, AP1:wlan0]
         state: active
       - link: [Switch2:Gi0/4, AP1:wlan0]
-        state: superseded
+        state: absent
       - observation: {reporter: Switch1, port: Gi0/4}
         outcome: applied

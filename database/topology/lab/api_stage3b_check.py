@@ -306,7 +306,7 @@ def section_load():
         check(got[p4[0]] is not None and got[p4[0]]['bits_in'] == '0' and got[p4[0]]['bits_out'] == '0' and got[p4[0]]['utilization'] == '0', 'a value that is known and 0 stays "0"', got[p4[0]])
         check(got[p5[0]] is not None and got[p5[0]]['bits_in'] == '3000' and got[p5[0]]['bits_out'] is None, 'one direction known, the other not: the known value is given, the other is null', got[p5[0]])
         # a link whose two sides differ: the link of P1 (a linked Port with values): the Port at its other end gets no value in the window
-        link = api.call('topologylink.get', {'portids': [p1[0]], 'active': True, 'output': ['linkid', 'src_portid', 'dst_portid']})[0]
+        link = api.call('topologylink.get', {'portids': [p1[0]], 'output': ['linkid', 'src_portid', 'dst_portid']})[0]
         far_port = link['dst_portid'] if link['src_portid'] == p1[0] else link['src_portid']
         far_items = {i['key_'].split('[')[0]: i['itemid'] for i in api.call('topologyport.get', {'portids': [far_port], 'selectItems': 'extend', 'output': ['portid']})[0]['items']}
         for kind in ('net.if.in', 'net.if.out', 'net.if.speed'):
@@ -532,7 +532,7 @@ def section_links():
     check(len(lb2) == 1 and lb2[0]['contradiction'] == '0' and lb2[0]['hiddenneighbors'] == [], 'B: with the shadow of B\'s reporter gone, the only contradicting neighbor is A\'s switch, which B can not see: M is a plain manual link (no badge, no hidden neighbor, access spec §3.8)', lb2)
     check(api.call('topologylink.get', opts, token=ta)[0]['contradiction'] == '1', 'A still sees M contradicted by A\'s own switch')
     # severity: a trigger on an item of an end Port of a link of A's switch; a user who sees the problem and a user whose tag filter hides it
-    link = api.call('topologylink.get', {'deviceids': [s_a], 'active': True, 'limit': 1, 'output': ['linkid', 'src_portid', 'dst_portid', 'src_deviceid']}, token=ta)[0]
+    link = api.call('topologylink.get', {'deviceids': [s_a], 'limit': 1, 'output': ['linkid', 'src_portid', 'dst_portid', 'src_deviceid']}, token=ta)[0]
     port = link['src_portid'] if link['src_deviceid'] == s_a else link['dst_portid']
     items = api.call('topologyport.get', {'portids': [port], 'selectItems': 'extend', 'output': ['portid']}, token=ta)[0]['items']
     item = next(i for i in items if i['key_'].startswith('net.if.in['))
@@ -556,17 +556,14 @@ def section_links():
             check(sev(tagged['token']) is None, 'selectSeverity: the user whose tag filter hides the problem gets no severity (access spec §3.5)', sev(tagged['token']))
             check(sev(api.call.__self__.token) == '4', 'selectSeverity: a Super admin sees it')
             check(api.call('problem.get', {'output': ['eventid'], 'objectids': [tid]}, token=tagged['token']) == [], 'problem.get of the tagged user gives no problem (the rule that the topology follows)')
-        far = api.call('topologylink.get', {'deviceids': [s_b], 'active': True, 'limit': 1, 'selectSeverity': True, 'output': ['linkid']}, token=ta)
+        far = api.call('topologylink.get', {'deviceids': [s_b], 'limit': 1, 'selectSeverity': True, 'output': ['linkid']}, token=ta)
         check(far == [], 'a link of the other tenant: nothing for A')
-        core_link = api.call('topologylink.get', {'deviceids': [sw12], 'selectSeverity': True, 'selectLoad': 'extend', 'limit': 1, 'active': True, 'output': ['linkid']}, token=ta)
+        core_link = api.call('topologylink.get', {'deviceids': [sw12], 'selectSeverity': True, 'selectLoad': 'extend', 'limit': 1, 'output': ['linkid']}, token=ta)
         check(core_link and core_link[0]['severity'] in ('-1',) or core_link and core_link[0]['severity'] is None, 'selectSeverity of a link whose far end is the core: the near side only (the core\'s items are not visible to A)', core_link)
         near_load = core_link[0]['load'] if core_link else None
         check(near_load is not None and (near_load['src'] is None or near_load['dst'] is None), 'selectLoad: the side of the core has no load for A (§3.12), the side of A\'s switch has', near_load)
     finally:
         api.try_call('trigger.delete', [tid])
-    # replaced links: a superseded link and the active link on the same Port
-    sup_links = api.call('topologylink.get', {'selectReplacedBy': ['linkid', 'superseded_at'], 'output': ['linkid', 'superseded_at']})
-    check(isinstance(sup_links, list), 'selectReplacedBy is accepted')
 
 
 def section_others():

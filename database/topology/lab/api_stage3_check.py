@@ -340,11 +340,12 @@ try:
     api_links = api.call('topologylink.get', {'output': ['linkid', 'type']})
     print('  page: %d Device nodes, %d physical links; API: %d Devices, %d links' % (len(page_devices), len(page_links), len(api_devices), len(api_links)))
     check(page_devices <= api_devices, 'every Device node of the page is a Device of the API')
-    active = api.call('topologylink.get', {'active': True, 'output': ['linkid', 'src_deviceid', 'dst_deviceid']})
-    check(len(active) == len(page_links), 'topologylink.get active: the %d active links are the %d physical links that the page draws (the API also gives the superseded links, with superseded_at)' % (len(active), len(page_links)))
+    active = api.call('topologylink.get', {'output': ['linkid', 'type', 'src_deviceid', 'dst_deviceid']})
+    physical = [l for l in active if l['type'] == '0']
+    check(len(physical) == len(page_links), 'topologylink.get: the %d physical links of the API are the %d that the page draws' % (len(physical), len(page_links)))
     linked_active = {l['src_deviceid'] for l in active} | {l['dst_deviceid'] for l in active}
     undrawn = api_devices - page_devices
-    check(all(d not in linked_active for d in undrawn), 'the %d Devices that the page does not draw have no active link (only a superseded one: the page draws active links)' % len(undrawn), sorted(undrawn))
+    check(all(d not in linked_active for d in undrawn), 'the %d Devices that the page does not draw have no link' % len(undrawn), sorted(undrawn))
 finally:
     for g in api.call('usergroup.get', {'output': ['usrgrpid'], 'search': {'name': PREFIX}, 'startSearch': True}):
         pass

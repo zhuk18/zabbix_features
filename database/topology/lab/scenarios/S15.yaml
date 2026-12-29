@@ -102,6 +102,6 @@ steps:
       - device_count: {key: {chassis: "02:00:00:18:00:04"}, equals: 1}
       - device_count: {key: {chassis: "02:00:00:18:00:03"}, equals: 1}
       # the claims of step 0 are applied again: T1's claim on ether2 finds the Device of T2 (row 1), T2's claim on ether1 the Device of T1, and they make no Device: only the two claims of the loop do,
-      # and the Device of step 1 stays, one
+      # and nothing names the Device of step 1 any more: the run deletes it (model §8.7)
       - status: {field: devices_created, equals: 2}
-      - device_count: {key: {chassis: "02:00:00:19:00:01"}, equals: 1}
+      - device_count: {key: {chassis: "02:00:00:19:00:01"}, equals: 0}

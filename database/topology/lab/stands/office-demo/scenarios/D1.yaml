@@ -57,7 +57,7 @@ steps:
     poll_all: true
     assert:
       - {link: [SW15-10-POE-6000-24G:1/1/1, {device: {chassis: "3a:5c:91:e2:07:4b"}, port: "eth0"}], state: active, type: physical_link}
-      - {link: [SW15-10-POE-6000-24G:1/1/1, {device: {chassis: "12:bf:b8:b9:6a:f5"}, port: "eth0"}], state: superseded}
+      - {link: [SW15-10-POE-6000-24G:1/1/1, {device: {chassis: "12:bf:b8:b9:6a:f5"}, port: "eth0"}], state: absent}
       - status: {field: devices_created, equals: 1}
   - id: 5
     note: a switch stops answering (SW21)

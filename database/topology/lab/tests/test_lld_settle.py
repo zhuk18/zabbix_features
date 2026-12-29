@@ -56,4 +56,4 @@ def test_settle_limits(tmp_path):
         run = subprocess.run([SERVER, '-T', '-c', str(conf)], capture_output=True, text=True, timeout=30)
         assert (run.returncode == 0) == ok, (lines, run.stdout + run.stderr)
         if not ok:
-            assert 'TopologySettle' in run.stdout + run.stderr, (lines, run.stdout + run.stderr)
+            assert 'TopologyUpdate' in run.stdout + run.stderr, (lines, run.stdout + run.stderr)

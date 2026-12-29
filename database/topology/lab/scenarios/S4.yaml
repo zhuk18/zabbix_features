@@ -27,13 +27,10 @@ steps:
     cables:
       remove: [[Switch1:Gi0/4, Printer1:Gi0/1]]
     wait: {seconds: 90}
-    # topology-1-model.md "Disappearance and staleness": the link stays (nothing contradicts it), nobody confirms it, and after the
-    # threshold it is stale; it is not deleted
+    # model §8.4: only the lost row names the link now, so the link is faded (`stale`); it stays as long as that row is kept (§8.7)
     assert:
       - link: [Switch1:Gi0/4, Printer1]
         state: stale
-      - link: [Switch1:Gi0/4, Printer1]
-        state: active
   - id: 2
     note: Printer1 back on Switch1:Gi0/4
     cables:

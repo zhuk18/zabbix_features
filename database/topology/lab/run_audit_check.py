@@ -17,8 +17,8 @@ sys.path.insert(0, HERE)
 from labsim import db, model, runner, zbx   # noqa: E402
 
 RUN_RESOURCE = 62       # CAudit::RESOURCE_TOPOLOGY_RUN
-FIELDS = ['id', 'name', 'status', 'requested_by', 'requested_reason', 'started_at', 'finished_at', 'devices_created', 'links_created', 'links_superseded',
-          'links_revived', 'duplicate_candidates_new']
+FIELDS = ['id', 'name', 'status', 'requested_by', 'requested_reason', 'started_at', 'finished_at', 'devices_created', 'links_created', 'links_removed',
+          'duplicate_candidates_new']
 TRIGGER = 'topology_audit_check'
 failed = 0
 
@@ -101,7 +101,7 @@ if found:
 # 2. a timer run that changes nothing
 row = server_run('timer')
 summary = json.loads(row[5])
-check(row[1] == 'done' and not summary.get('attention') and not any(summary.get(k) for k in ('devices_created', 'links_created', 'links_superseded', 'links_revived')),
+check(row[1] == 'done' and not summary.get('attention') and not any(summary.get(k) for k in ('devices_created', 'links_created', 'links_removed')),
       'a timer run of the unchanged stand is done and changes nothing', [row[1], summary])
 check(records(row[0]) == [], 'a timer run that changes nothing writes no record', records(row[0]))
 
@@ -112,11 +112,7 @@ def delete_a_device():
     device = sql("""select d.id from topo_nodes d where d.type = 'device' and d.represented_by_node_id is null and d.host_ref is null
         and not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and e.type <> 'physical_link')
         and exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id)
-        and not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) join topo_edges o on p.id in (o.src_id, o.dst_id)
-            or o.src_id in (select q.id from topo_nodes q where q.device_id = p.device_id) or o.dst_id in (select q.id from topo_nodes q where q.device_id = p.device_id)
-            where p.device_id = d.id and json_extract(o.attrs, '$.superseded_at') is not null)
-        and not exists (select 1 from topo_edges s join topo_edges t on t.id = json_value(s.attrs, '$.superseded_by') join topo_nodes p on p.id in (t.src_id, t.dst_id)
-            where p.device_id = d.id) order by d.id desc limit 1""")      # not the far end of a link that replaced one: the run makes it with a new id and the cause would name no link
+        order by d.id desc limit 1""")
     if not device:
         raise model.LabError('the stand has no discovered Device that can be deleted')
     wait_idle()
@@ -163,7 +159,7 @@ row = server_run('data')
 remove_trigger()
 summary = json.loads(row[5])
 check(row[1] == 'error', 'a run whose resolve stage fails ends with error', row[:2])
-check(not any(summary.get(k) for k in ('links_created', 'links_superseded', 'links_revived')) and not any((summary.get('neighbors') or {}).values()),
+check(not any(summary.get(k) for k in ('links_created', 'links_removed')) and not any((summary.get('neighbors') or {}).values()),
       'the counts of the stage that was rolled back are 0', {k: summary.get(k) for k in ('devices_created', 'links_created', 'neighbors')})
 found = records(row[0])
 check(len(found) == 1 and json.loads(found[0][5])['topologyrun.status'][1] == 'failed', 'and it is recorded as failed', found)

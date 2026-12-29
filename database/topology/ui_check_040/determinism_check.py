@@ -53,7 +53,7 @@ def load(width, height, menu):
         P.next_frames(js)      # the resize is handled in the page's next frames; the layout is one synchronous pass
         P.settled(ws, js)
         positions = js("Object.fromEntries(view.drawn_nodes.map(n => [String(n.id), [n.x, n.y]]))")
-        positions['_data'] = js("JSON.stringify([Array.from(view.nodes.keys()), view.links.map(l => [l.source, l.target, l.type, l.edge_id, l.stale, l.superseded_at])])")
+        positions['_data'] = js("JSON.stringify([Array.from(view.nodes.keys()), view.links.map(l => [l.source, l.target, l.type, l.edge_id, l.stale])])")
         positions['_size'] = js("[Math.round(view.view_size.width), Math.round(view.view_size.height), document.getElementById('topology-canvas').getBoundingClientRect().width]")
         result = js(P.CHECKS['overlap'])
         return positions, result

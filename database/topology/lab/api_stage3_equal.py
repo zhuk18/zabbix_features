@@ -28,11 +28,11 @@ t = time.time()
 devices = api.call('topologydevice.get', {'output': ['deviceid', 'natural_key']})
 t_dev = time.time() - t
 ports = int(api.call('topologyport.get', {'countOutput': True}))
-links = api.call('topologylink.get', {'output': ['linkid', 'type', 'superseded_at']})
+links = api.call('topologylink.get', {'output': ['linkid', 'type']})
 db_dev = {r[0] for r in sql("select id from topo_nodes where type = 'device'")}
 db_ports = int(sql("select count(*) from topo_nodes where type = 'port'")[0][0])
 db_links = {r[0] for r in sql("select id from topo_edges where type in ('physical_link', 'device_link')")}
-print('API: %d Devices, %d Ports, %d links (%d active); tables: %d, %d, %d; topologydevice.get of all Devices %.2f s' % (len(devices), ports, len(links), len([l for l in links if l['superseded_at'] == '0']), len(db_dev), db_ports, len(db_links), t_dev))
+print('API: %d Devices, %d Ports, %d links; tables: %d, %d, %d; topologydevice.get of all Devices %.2f s' % (len(devices), ports, len(links), len(db_dev), db_ports, len(db_links), t_dev))
 check({d['deviceid'] for d in devices} == db_dev, 'the Devices of the API are the Devices of the tables')
 check(ports == db_ports, 'the Ports of the API are the Ports of the tables')
 check({l['linkid'] for l in links} == db_links, 'the links of the API are the links of the tables')
@@ -48,10 +48,10 @@ if '--page' in args:
         page = Session('lab165-eq', password).json('topology.devices.get', **{'groupids[]': gid})
         pd = {d['id'] for d in page['devices'] if d['type'] == 'device'}
         pl = [r for r in page['relations'] if r['type'] == 'physical_link']
-        active = [l for l in links if l['superseded_at'] == '0' and l['type'] == '0']
-        print('page: %d Device nodes, %d physical links; API: %d active physical links' % (len(pd), len(pl), len(active)))
+        active = [l for l in links if l['type'] == '0']
+        print('page: %d Device nodes, %d physical links; API: %d physical links' % (len(pd), len(pl), len(active)))
         check(pd <= {d['deviceid'] for d in devices}, 'every Device node of the page is a Device of the API')
-        check(len(pl) == len(active), 'the physical links that the page draws are the active physical links of the API', [len(pl), len(active)])
+        check(len(pl) == len(active), 'the physical links that the page draws are the physical links of the API', [len(pl), len(active)])
         print('  not drawn by the page: %d Devices' % len({d['deviceid'] for d in devices} - pd))
     finally:
         api.try_call('user.delete', [uid])

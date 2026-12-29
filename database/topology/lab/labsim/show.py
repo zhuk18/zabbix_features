@@ -31,7 +31,7 @@ def summary(conn, ingest, settings):
     lines = ['Devices: %d, Ports: %d' % (len(state['devices']), ports),
              'links: ' + (', '.join('%s %d' % (k, v) for k, v in sorted(links.items())) or 'none'),
              'observations: ' + (', '.join('%s %d' % (k, v) for k, v in sorted(outcomes.items())) or 'none'),
-             'ingest: %s, %s' % (ingest.get('status'), ', '.join('%s %s' % (k, (ingest.get('summary') or {}).get(k)) for k in ('reporters_processed', 'devices_created', 'links_created', 'links_superseded', 'observations_ambiguous')
+             'ingest: %s, %s' % (ingest.get('status'), ', '.join('%s %s' % (k, (ingest.get('summary') or {}).get(k)) for k in ('reporters_processed', 'devices_created', 'links_created', 'links_removed', 'observations_ambiguous')
                                                               if k in (ingest.get('summary') or {}))),
              'topology view: ' + topology_url(settings)]
     return lines

@@ -98,7 +98,7 @@ class ScenarioFormat(unittest.TestCase):
     def test_assertion_keys(self):
         import yaml
         ok = [{'badge': {'node': 'UPS1', 'present': False}}, {'link': ['A:p', 'B'], 'state': 'stale'}, {'pending': 'x'},
-              {'observation': {'reporter': 'A', 'port': 'p'}, 'outcome': 'applied', 'precision_lower': True}]
+              {'observation': {'reporter': 'A', 'port': 'p'}, 'outcome': 'applied'}]
         scenario(steps=[{'id': 0, 'assert': ok}])
         # the YAML 1.1 surprise: an unquoted `on` key is the boolean True
         surprise = yaml.safe_load('badge: {on: UPS1, present: false}')
@@ -130,12 +130,9 @@ def devices_of(links):
     return [{'id': n, 'sysname': n, 'chassis_id': None, 'mac': None} for n in names]
 
 
-STATE = {'links': [link(1, ['Switch1:Gi0/4', 'Printer1:Gi0/1']), link(2, ['Router1:Gi0/1', 'UPS1:eth0']),
-                   link(3, ['Switch1:Gi0/5', 'Printer1:Gi0/1'], 'superseded')], 'observations': []}
+STATE = {'links': [link(1, ['Switch1:Gi0/4', 'Printer1:Gi0/1'], 'faded'), link(2, ['Router1:Gi0/1', 'UPS1:eth0'])], 'observations': []}
 STATE['device_nodes'] = devices_of(STATE['links'])
-DERIVED = {'links': [{'edge_id': '1', 'stale': True, 'superseded_at': None}, {'edge_id': '2', 'stale': False, 'superseded_at': None},
-                     {'edge_id': '3', 'stale': True, 'superseded_at': 5}],
-           'contradictions': [{'edge_id': '2', 'contradicted': True, 'hidden_neighbors': ['Printer1', 'Switch2'],
+DERIVED = {'contradictions': [{'edge_id': '2', 'contradicted': True, 'hidden_neighbors': ['Printer1', 'Switch2'],
                                'acknowledged_neighbors': []}],
            'badges': {'Printer1': ['2'], 'Switch2': ['2']}}
 
@@ -146,14 +143,17 @@ def ev(a, derived=DERIVED):
 
 class DerivedAssertions(unittest.TestCase):
     def test_stale(self):
+        # `stale` is the faded link of the state (model 8.4)
         self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'state': 'stale'}).status, 'pass')
         self.assertEqual(ev({'link': ['Router1:Gi0/1', 'UPS1'], 'state': 'stale'}).status, 'fail')
-        self.assertEqual(ev({'link': ['Switch1:Gi0/5', 'Printer1'], 'state': 'stale'}).status, 'fail', 'a superseded link is not "stale"')
+        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'state': 'faded'}).status, 'pass')
+        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1']}).status, 'fail', 'a faded link is not active')
+        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'state': 'absent'}).status, 'fail', 'a faded link is there')
 
     def test_stale_flag_with_a_state(self):
         self.assertEqual(ev({'link': ['Router1:Gi0/1', 'UPS1'], 'state': 'active', 'stale': False}).status, 'pass')
-        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'state': 'active', 'stale': False}).status, 'fail')
-        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'state': 'active', 'stale': True}).status, 'pass')
+        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'stale': False}).status, 'fail')
+        self.assertEqual(ev({'link': ['Switch1:Gi0/4', 'Printer1'], 'stale': True}).status, 'pass')
 
     def test_the_helper_is_not_called_without_need(self):
         def boom():

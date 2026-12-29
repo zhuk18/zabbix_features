@@ -193,7 +193,7 @@ def node_menu(js, label, choose=None, node_type=None, dialog='primary'):
 def line_menu(js, entry_js, choose=None, dialog='primary'):
     """A click on a line of the graph (`entry_js`: an expression for its line entry, view.line_entries[...]) opens the menu of the line. The page takes the line NEAREST to the click (§12.3 "Hit area of a
     line"), so where another line passes nearer, the click opens that one: the check clicks the point of the line (the middle, else another) where no other line is within 14 px (task 151: after the
-    superseded links left the graph the layout is another and a line of another pair can cross the middle of the line)."""
+    links left the graph the layout was another and a line of another pair can cross the middle of the line)."""
     js("""(() => { const e = %s; const own = e.link ? String(e.link.edge_id) : null; const dist = (entry, x, y) => { const m = entry.hit.getScreenCTM(); const len = entry.hit.getTotalLength(); let best = 1e9;
             for (let at = 0; at <= len; at += 3) { const p = entry.hit.getPointAtLength(at); best = Math.min(best, Math.hypot(p.x * m.a + p.y * m.c + m.e - x, p.x * m.b + p.y * m.d + m.f - y)); } return best; };
         let pick = 0.5;
@@ -517,7 +517,7 @@ CHECKS = {
     })()''',
     # model §12.1 / FR-C V-1 (task 090): the switch "Show devices without links" is part of the filter: the MikroTik Devices of SW18 (no link) are drawn only with the switch on
     'unlinked': '''(async () => {
-        // the Devices drawn with no line at all (a Device in a Junction projection has a line to it, §12.6: it is not "without a link"); 2.138: the old NA device that R1 step 3 replaced is not drawn (a superseded link is not drawn: it was the ghost of this count)
+        // the Devices drawn with no line at all (a Device in a Junction projection has a line to it, §12.6: it is not "without a link")
         // task 151: the view has a scope now (the empty start, 2.117): a Device with no link at all is never in a scope (the hops walk links), so the nodes that the switch brings are the Hosts of the filter
         // that have no link (hosts of the group with no neighbor reported); a Device is counted as before
         const drawn = (type = null) => view.drawn_nodes.filter(n => (type === null ? (n.type === 'device' || n.type === 'host') : n.type === type) && !view.drawn_links.some(l => l.source === n || l.target === n)).length;
@@ -697,7 +697,7 @@ CHECKS = {
         const div = document.createElement('div');
         // 2.75: the cells of a row of the Links section (the neighbor and the ports come from the network) and the Copy of the identity stay text
         div.innerHTML = '<table><tbody>' + view.linkEntryHtml({port_id: '1', edge_id: '9', port: '<i>p</i>', remote_port: '<b>q</b>', remote_device_id: null, connected_to: evil, status: 'up', source: 'LLDP', source_text: 'LLDP',
-            load: null, stale: true, last_seen: 5, superseded_at: null, lag_id: null, lag: null, remote_lag_id: null, remote_lag: null, device_link_id: null, linked_port_id: '2'}) + '</tbody></table>';
+            load: null, stale: true, last_seen: 5, lag_id: null, lag: null, remote_lag_id: null, remote_lag: null, device_link_id: null, linked_port_id: '2'}) + '</tbody></table>';
         const cell = div.querySelector('.topology-link-name span.topology-neighbor, .topology-link-name a.topology-neighbor');
         const r = {node_title_is_text: title.textContent === evil && !title.querySelector('img, b, i'), img_in_svg: document.querySelectorAll('#topology-canvas img').length,
             script_ran: window.__xss === 1, cell_title: cell.getAttribute('title'), img_in_table: !!div.querySelector('img, b, i'),

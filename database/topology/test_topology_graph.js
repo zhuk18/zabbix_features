@@ -109,8 +109,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(G.isDrawn({type: 'host', device: null}, {...none, show_unlinked: true}) === true, 'a Host without a Device and without a link: drawn with the switch');
 	ok(G.isDrawn({type: 'host', device: null}, {...none, is_focus: true}) === true, 'a Host without a Device and without a link: drawn as the focus host');
 	ok(G.isDrawn({type: 'host', device: null}, {...none, only_duplicates: true}) === true, 'a node without a link: drawn with "Possible duplicates only"');
-	ok(G.isDrawn({type: 'device', context: true}, none) === false, 'D135 item 4: the graph has no context nodes any more: a node that only a superseded link reaches is not drawn, also when its link is selected');
-	ok(G.isDrawn({type: 'device'}, none) === false, '2.138: a Device with no drawn link (only a superseded one) is not drawn');
+	ok(G.isDrawn({type: 'device'}, none) === false, '2.138: a Device with no drawn link is not drawn');
 	ok(G.isDrawn({type: 'host', device: {}}, none) === false && G.isDrawn({type: 'device'}, none) === false, 'a Host with a Device and a Device without a drawn link: not drawn');
 	ok(G.isDrawn({type: 'device', manual: true}, none) === true && G.isDrawn({type: 'device', manual: false}, none) === false, 'a manual Device is drawn without a link (§12.1, 2.80); a discovered one is not');
 	ok(G.isDrawn({type: 'host'}, {...none, has_link: true}) === true && G.isDrawn({type: 'device'}, {...none, has_link: true}) === true, 'a node with a drawn link: drawn');
@@ -119,7 +118,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 // ---- LAG bundle (§12.3, 2.72) ----
 {
 	const link = (id, extra = {}) => ({type: 'physical_link', edge_id: id, source: 'A', target: 'B', source_lag_id: null, source_lag: null, target_lag_id: '9', target_lag: 'Trk1',
-		discovered_via: 'lldp', stale: false, superseded_at: null, severity: null, color: null, ...extra});
+		discovered_via: 'lldp', stale: false, severity: null, color: null, ...extra});
 	const kinds = lines => lines.map(l => l.type === 'lag_bundle' ? 'bundle×' + l.count : 'link');
 	let lines = G.bundleLinks([link(1), link(2)]);
 	ok(kinds(lines).join() === 'bundle×2' && lines[0].label === 'Trk1 ×2' && lines[0].members.length === 2, '2 members with the same channels: one line "Trk1 ×2"', lines.map(l => l.label));
@@ -261,8 +260,8 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(lines[1] === 'a ↔ b · Up / DOWN · in 2 Mbps / out 0.5 Mbps of 1 Gbps', 'the two sides differ: both states', lines[1]);
 	lines = G.bundleTooltip({...bundle, source: {name: '<img src=x>'}, members: [member('<b>', 'x')]}, words).split('\n');
 	ok(lines[0].includes('<img src=x>') && lines[1].startsWith('<b> ↔ x'), 'HTML in a name stays text (the page writes the tooltip with text(), §13)');
-	const named = G.bundleLinks([{type: 'physical_link', edge_id: 1, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false, superseded_at: null},
-		{type: 'physical_link', edge_id: 2, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false, superseded_at: null}]);
+	const named = G.bundleLinks([{type: 'physical_link', edge_id: 1, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false},
+		{type: 'physical_link', edge_id: 2, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false}]);
 	ok(named[0].lag_name === 'lag16 ↔ Trk1', 'the bundle carries the LAG name for the tooltip', named[0].lag_name);
 }
 // ---- the size of the arc (2.74, task 093) ----
@@ -349,7 +348,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(G.problemSummary([]).total === 0 && G.problemSummary([]).newest.length === 0, 'no problems: nothing');
 	// Links rows
 	const entry = (port, extra = {}) => ({port_id: port, edge_id: port, port, remote_port: '9', remote_device_id: '77', connected_to: 'SW18', status: 'up', source: 'LLDP', load: null, stale: false, last_seen: 100,
-		superseded_at: null, lag_id: null, lag: null, remote_lag_id: null, remote_lag: null, device_link_id: null, ...extra});
+		lag_id: null, lag: null, remote_lag_id: null, remote_lag: null, device_link_id: null, ...extra});
 	let rows = G.linkRows([entry('1/1/10'), entry('1/1/2'), entry('1/1/1', {remote_device_id: '88', connected_to: 'SW20'})]);
 	ok(rows.map(r => r.entry.port).join() === '1/1/1,1/1/2,1/1/10', 'rows in the natural order of the local port (1/1/2 before 1/1/10)', rows.map(r => r.entry.port));
 	rows = G.linkRows([entry('1/1/43', {remote_lag_id: '5', remote_lag: 'Trk1'}), entry('1/1/44', {remote_lag_id: '5', remote_lag: 'Trk1'}), entry('1/1/1')]);
@@ -358,8 +357,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(rows.length === 2 && rows.every(r => r.type === 'link'), 'a stale member is its own row (as in the graph)');
 	rows = G.linkRows([entry('1/1/1', {device_link_id: '5', remote_port: null, remote_device_id: '77'}), entry('1/1/2', {device_link_id: '6', remote_port: null, remote_device_id: '77'})]);
 	ok(rows.length === 2 && rows.every(r => r.type === 'link'), 'device-level links are not bundled');
-	rows = G.linkRows([entry('1/1/5', {superseded_at: 123})]);
-	ok(rows.length === 1 && rows[0].entry.superseded_at === 123, 'a superseded link has its row');
 }
 // ---- the tooltip of a link (2.77, task 095) ----
 {
@@ -373,8 +370,6 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(lines.length === 2, 'no load: no load lines', lines);
 	lines = G.linkTooltip(link({stale: true, marks: ['Not recently reconfirmed.', 'The remote port 5 hasn\'t been confirmed since x.']}), words).split('\n');
 	ok(lines.length === 6 && lines[4] === 'Not recently reconfirmed.' && lines[5].startsWith('The remote port'), 'stale and the other marks: each on its own line', lines);
-	lines = G.linkTooltip(link({superseded_at: 5, marks: ['Replaced on 1/1/2026 by a link to SW20.']}), words).split('\n');
-	ok(lines[lines.length - 1] === 'Replaced on 1/1/2026 by a link to SW20.', 'superseded: the replaced note is the last line');
 	lines = G.linkTooltip(link({source_status: 'down', target_status: null, source_text: 'manual', source_load: null, target_load: null}), words).split('\n');
 	ok(lines[1] === 'manual · DOWN', 'one side has no status: only the known one', lines[1]);
 	lines = G.linkTooltip(link({source: {name: '<img src=x>'}, source_port: '<b>1</b>'}), words).split('\n');
@@ -477,7 +472,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 // ---- the warning mark of a speed mismatch (§12.3, 2.101; task 120) ----
 {
 	const link = (id, extra = {}) => ({type: 'physical_link', edge_id: id, source: 'A', target: 'B', source_lag_id: '3', source_lag: 'lag3', target_lag_id: '9', target_lag: 'Trk1',
-		discovered_via: 'lldp', stale: false, superseded_at: null, severity: null, color: null, speed_mismatch: null, ...extra});
+		discovered_via: 'lldp', stale: false, severity: null, color: null, speed_mismatch: null, ...extra});
 	const bad = {source: 1000000000, target: 100000000};
 	let lines = G.bundleLinks([link(1), link(2, {speed_mismatch: bad})]);
 	ok(lines.length === 1 && lines[0].type === 'lag_bundle', 'a member with a mismatch stays in its bundle (the mismatch is no channel)');

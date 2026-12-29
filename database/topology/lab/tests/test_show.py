@@ -276,7 +276,7 @@ class ShowSteps(unittest.TestCase):
     def test_the_summary_lines(self):
         class Conn:
             pass
-        state = {'links': [{'type': 'physical_link', 'state': 'active'}] * 3 + [{'type': 'physical_link', 'state': 'superseded'}], 'observations': [{'outcome': 'applied'}, {'outcome': 'ambiguous'}, {'outcome': 'ambiguous'}],
+        state = {'links': [{'type': 'physical_link', 'state': 'active'}] * 3 + [{'type': 'physical_link', 'state': 'faded'}], 'observations': [{'outcome': 'applied'}, {'outcome': 'ambiguous'}, {'outcome': 'ambiguous'}],
                  'devices': ['A', 'B'], 'ports': {'A': ['1', '2'], 'B': ['1']}}
         with mock.patch.object(show.db, 'natural_state', return_value=state):
             lines = show.summary(Conn(), {'status': 'done', 'summary': {'devices_created': 2, 'links_created': 3}}, {'zabbix': {'url': 'http://h/zabbix/ui/api_jsonrpc.php'}})

@@ -159,8 +159,8 @@ def natural_state(conn):
         # task 120: both ends are ports that are up with known, different speeds (model 2.100 §12.3 "Speed mismatch"; the page marks it, CTopologySpeed::mismatch)
         ends_up = [nodes[x]['a'] for x in (e['src_id'], e['dst_id']) if nodes[x]['type'] == 'port' and nodes[x]['a'].get('oper_status') == 'up']
         speeds = [int(p['speed']) for p in ends_up if str(p.get('speed', '')).lstrip('-').isdigit() and int(p['speed']) > 0]
-        links.append({'id': e['id'], 'type': e['type'], 'ends': ends, 'discovered_via': a.get('discovered_via'), 'speed_mismatch': len(speeds) == 2 and speeds[0] != speeds[1], 'ports_differ': bool(a.get('ports_differ')) and not a.get('superseded_at'),
-                      'state': 'superseded' if a.get('superseded_at') else 'active',
+        links.append({'id': e['id'], 'type': e['type'], 'ends': ends, 'discovered_via': a.get('discovered_via'), 'speed_mismatch': len(speeds) == 2 and speeds[0] != speeds[1], 'ports_differ': bool(a.get('ports_differ')),
+                      'state': 'faded' if a.get('faded') else 'active',      # model §8.4: only lost or old rows make a faded link
                       'far_port_reason': a.get('far_port_reason'), 'attrs': a,
                       'end_devices': [x[1] for x in parts], 'end_ports': [x[2] for x in parts]})
     links.sort(key=lambda l: (l['type'], l['ends']))
@@ -170,7 +170,7 @@ def natural_state(conn):
                         'JOIN items i ON i.itemid=w.itemid JOIN hosts h ON h.hostid=i.hostid ORDER BY o.row_id'):
         obs.append({'id': o['id'], 'reporter': o['reporter'], 'port': port_label(o['local_port_id']).split(':', 1)[1] if o['local_port_id'] is not None else None,      # None: an `old_snapshot` row whose port is not resolved (2.60)
                     'remote_key': o['remote_key'], 'outcome': o['outcome'], 'edge_id': o['edge_id'],
-                    'link_precision': o['link_precision'], 'precision_lower': bool(o['precision_lower']),
+                    'link_precision': o['link_precision'],
                     'device': dev_name(nodes[o['device_id']]) if o['device_id'] in nodes else None, 'device_id': o['device_id']})
     port_nodes = [{'device': dev_name(nodes[n['device_id']]), 'name': n['a'].get('name'), 'id': n['id'], 'if_index': n['a'].get('if_index'),
                    'itemids': [], 'pseudo': bool(n['a'].get('pseudo'))}
@@ -226,7 +226,7 @@ DISCARD_UNCHANGED_HEARTBEAT = 20       # item_preproc.type "Discard unchanged wi
 
 STALE_AFTER = 604800      # "Link is stale after", a constant of the product (D195)
 # the times that say when a link or a Device was seen, inside topo_edges.attrs and topo_nodes.attrs
-SEEN_KEYS = ('last_seen', 'last_seen_src', 'last_seen_dst', 'last_seen_port')
+SEEN_KEYS = ('last_seen',)
 
 
 def age_topo(conn, stale_after):

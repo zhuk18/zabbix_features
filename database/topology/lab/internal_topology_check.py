@@ -4,7 +4,7 @@ not supported; the three triggers fire and resolve (the third: the mode stopped,
 monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, needs the server started with TopologyUpdateFrequency=300 and the worker stopped): with all topology rules disabled the
 timer makes no `timer` request for two periods; with one rule enabled again the next period makes a request.
 Task 176 (D59, D60; model 2.159, 2.160 §6.1): the item reads the copy of the run row that timer #1 keeps in the configuration cache every 5 seconds, and opens no database connection (part A
-counts the connections of the database while the items are checked every 5 s and the check makes no call); the modes devices_created and links_superseded give the numbers of the summary of the last
+counts the connections of the database while the items are checked every 5 s and the check makes no call); the modes devices_created and links_removed give the numbers of the summary of the last
 run that ended done (0 before the first; kept while a run works and after a run that failed; the next run done replaces them).
 Needs ZBX_TOKEN. Makes a host, items, a proxy and triggers and removes them; puts the rules and the run row back. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
@@ -69,7 +69,7 @@ try:
     hostid = api.call('host.create', {'host': 'lab173-srv', 'groups': [{'groupid': group}]})['hostids'][0]
     if '--only-timer' not in sys.argv:
         items = {}
-        for mode in ('request_wait', 'status', 'lastrun', 'executor_lastaccess', 'devices_created', 'links_superseded', 'stopped', ''):
+        for mode in ('request_wait', 'status', 'lastrun', 'executor_lastaccess', 'devices_created', 'links_removed', 'stopped', ''):
             key = 'zabbix[topology,%s]' % mode if mode else 'zabbix[topology]'
             items[mode or 'default'] = api.call('item.create', {'name': 'lab173 ' + (mode or 'default'), 'key_': key, 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
         items['wrong'] = api.call('item.create', {'name': 'lab173 wrong', 'key_': 'zabbix[topology,nonsense]', 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
@@ -109,25 +109,25 @@ try:
         def run_row(status, run_id, summary):
             sqlx("update topo_run set status = '%s', heartbeat = unix_timestamp(), run_id = '%s', summary = %s where id = 1" % (status, run_id, 'NULL' if summary is None else "'%s'" % json.dumps(summary)))
         # task 181 (D88): the summary also has the numbers of the new modes (links_created, reporters_skipped as a map by reason, the observations per outcome): the old modes give what they gave
-        run_row('done', 'lab176a', {'devices_created': 7, 'links_superseded': 3, 'links_created': 9, 'reporters_skipped': {'error': 1}, 'neighbors': {'applied': 40, 'conflict': 2}})
-        r1, r2 = last(items['devices_created'], want='7'), last(items['links_superseded'], want='3')
-        check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'a run that ended done: devices_created 7, links_superseded 3 from its summary', [r1, r2])
+        run_row('done', 'lab176a', {'devices_created': 7, 'links_removed': 3, 'links_created': 9, 'reporters_skipped': {'error': 1}, 'neighbors': {'applied': 40, 'conflict': 2}})
+        r1, r2 = last(items['devices_created'], want='7'), last(items['links_removed'], want='3')
+        check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'a run that ended done: devices_created 7, links_removed 3 from its summary', [r1, r2])
         run_row('running', 'lab176b', None)
         r = last(items['status'], want='1')
         time.sleep(12)
-        r1, r2 = last(items['devices_created']), last(items['links_superseded'])
+        r1, r2 = last(items['devices_created']), last(items['links_removed'])
         check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'while the next run works (no summary in the row): the numbers of the run before stay', [r1, r2])
-        run_row('error', 'lab176b', {'devices_created': 1, 'links_superseded': 0, 'links_created': 5, 'reporters_skipped': {'error': 9}, 'neighbors': {'applied': 1}})
+        run_row('error', 'lab176b', {'devices_created': 1, 'links_removed': 0, 'links_created': 5, 'reporters_skipped': {'error': 9}, 'neighbors': {'applied': 1}})
         r = last(items['status'], want='3')
         time.sleep(12)
-        r1, r2 = last(items['devices_created']), last(items['links_superseded'])
+        r1, r2 = last(items['devices_created']), last(items['links_removed'])
         check(r1['lastvalue'] == '7' and r2['lastvalue'] == '3', 'a run that ended with an error does not change them: the numbers of the last run done stay (Dima, answer 2 of report 176)', [r1, r2])
         run_row('done', 'lab176c', {'links_created': 2})
-        r1, r2 = last(items['devices_created'], want='0'), last(items['links_superseded'], want='0')
+        r1, r2 = last(items['devices_created'], want='0'), last(items['links_removed'], want='0')
         check(r1['lastvalue'] == '0' and r2['lastvalue'] == '0', 'a summary without the keys: 0', [r1, r2])
-        run_row('done', 'lab176d', {'devices_created': 2, 'links_superseded': 5})
+        run_row('done', 'lab176d', {'devices_created': 2, 'links_removed': 5})
         changed = time.time()
-        r = last(items['links_superseded'], want='5', wait=30)
+        r = last(items['links_removed'], want='5', wait=30)
         check(r['lastvalue'] == '5' and int(r['lastclock']) - changed <= 5 + 5 + 3, 'the copy follows the row within the 5 s of timer #1 and the 5 s of the item (%.0f s)' % (int(r['lastclock']) - changed), r)
 
         print('=== no database connection at the check (D60 item 2) ===')

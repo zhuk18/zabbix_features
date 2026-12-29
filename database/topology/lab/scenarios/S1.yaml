@@ -23,29 +23,26 @@ steps:
     cables:
       remove: [[Switch1:Gi0/4, Printer1:Gi0/1]]
       add:    [[Switch1:Gi0/5, Printer1:Gi0/1]]
-    # topology-1-model.md "Replacement of discovered links" (rule, far-end occupancy): nothing else supports the old link -> superseded; the new one is created
+    # model §8 "Links from the neighbor rows" (D236): a current row names the port of Printer1, so the lost row of Gi0/4 makes no link; the old link is deleted, the new one is made
     assert:
       - link: [Switch1:Gi0/4, Printer1]
-        state: superseded
+        state: absent
       - link: [Switch1:Gi0/5, Printer1]
         state: active
       - observation: {reporter: Switch1, port: Gi0/5, remote: Printer1}
         outcome: applied
-      - status: {field: links_superseded, equals: 1}
-      # model §4.2, §8.4 2.159 (task 176, C-301): the cause of the replacement: the new link, the reporter Switch1 whose data replaced it, this run
-      - replaced: {link: [Switch1:Gi0/4, Printer1], by: [Switch1:Gi0/5, Printer1], reporter: Switch1, run: true}
+      - status: {field: links_removed, equals: 1}
   - id: 2
     note: Printer1 absent from LLDP for one poll
     cables:
       remove: [[Switch1:Gi0/5, Printer1:Gi0/1]]
-    # no contradiction, so nothing is superseded; a link is never deleted when its neighbor disappears (topology-1-model.md "Replacement of discovered links", superseded state;
-    # topology-1-model.md "Disappearance and staleness"); the observation mirrors the latest snapshot and goes away (topology-1-model.md "Observations")
+    # model §8.4: only lost rows name the link now, so it is faded (the newest lost claim: Gi0/5, not Gi0/4); nothing is removed
     assert:
       - link: [Switch1:Gi0/5, Printer1]
-        state: active
+        state: faded
       - link: [Switch1:Gi0/4, Printer1]
-        state: superseded
-      - status: {field: links_superseded, equals: 0}
+        state: absent
+      - status: {field: links_removed, equals: 0}
   - id: 3
     note: Printer1 back on Switch1:Gi0/5
     cables:
@@ -55,7 +52,7 @@ steps:
       - link: [Switch1:Gi0/5, Printer1]
         state: active
       - link: [Switch1:Gi0/4, Printer1]
-        state: superseded
+        state: absent
       - observation: {reporter: Switch1, port: Gi0/5, remote: Printer1}
         outcome: applied
   - id: 4
@@ -63,14 +60,10 @@ steps:
     cables:
       remove: [[Switch1:Gi0/5, Printer1:Gi0/1]]
       add:    [[Switch1:Gi0/4, Printer1:Gi0/1]]
-    # topology-1-model.md "Replacement of discovered links" (revival): the holder (Gi0/5 link) has no support -> superseded, the old link revived
+    # no history (model 8): the link on Gi0/4 is made again from its current row, with a new id; the link on Gi0/5 goes
     assert:
-      - edge_id_same_as: {step: 0, link: [Switch1:Gi0/4, Printer1]}
       - link: [Switch1:Gi0/4, Printer1]
         state: active
       - link: [Switch1:Gi0/5, Printer1]
-        state: superseded
-      - status: {field: links_revived, equals: 1}
-      # 2.159: the revival clears the cause of the old link; the link that held the port says it was replaced by the revived one, from the data of Switch1
-      - replaced: {link: [Switch1:Gi0/4, Printer1], cleared: true}
-      - replaced: {link: [Switch1:Gi0/5, Printer1], by: [Switch1:Gi0/4, Printer1], reporter: Switch1, run: true}
+        state: absent
+      - status: {field: links_removed, equals: 1}

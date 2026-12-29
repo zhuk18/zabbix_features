@@ -68,7 +68,7 @@ areas_of() {
 		*step_golden*|*test_dialog_value*|*lld_js*|*test_push*|*device_rows_check*|*test_snapshot_clock*|*test_snapshot_result*|*test_template_built*|*c_unit_check*) a="native" ;;
 		lab/*|corpus/*) a="lab" ;;
 		ui/tests/*) a="api" ;;
-		*offline_context_check*|*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*|*test_agent_interface_keys*|*test_panel_title*) a="view" ;;
+		*test_topology_graph.js*|*test_find_device*|*test_speed_mismatch*|*test_node_label*|*test_leaf_groups*|*test_hop_scope*|*test_freshness*|*test_lazy_host_nodes*|*test_agent_interface_keys*|*test_panel_title*) a="view" ;;
 		page*|*page_shot*|*_check.py*|*nolink_host*) a="page" ;;
 		*) a="other" ;;
 	esac
@@ -115,7 +115,7 @@ restore_kept_filter() {
 	rm -f "$kept_filter_file"; kept_filter_file=""
 }
 # task 233 (D134): the harness changes the data of the stand; with the automatic runs on (server/033: the settle time asks for a run after a change of data) a run in the middle of it changes the stored
-# topology and the last run, and a check that reads them (superseded_context_check, unresolved_check) fails by the order of the tests. The automatic runs are stopped for the harness and put back as they were.
+# topology and the last run, and a check that reads them (unresolved_check) fails by the order of the tests. The automatic runs are stopped for the harness and put back as they were.
 auto_stopped_saved=$(mysql -N -u"$user" zabbix -e "SELECT automatic_runs_stopped FROM topo_run WHERE id = 1" 2>/dev/null)
 restore_automatic_runs() {
 	[ -z "$auto_stopped_saved" ] || mysql -u"$user" zabbix -e "UPDATE topo_run SET automatic_runs_stopped = $auto_stopped_saved WHERE id = 1" 2>/dev/null
@@ -378,20 +378,6 @@ if [ "${EXPECTED_STANDS:-}" = 1 ]; then
 	fi
 fi
 
-# task 150: the view script on the real answers of R1 (the superseded links of the selected SW15), in headless Chrome, no login (the harness of ui_check_037)
-if [ -z "$r1_dirty" ] && command -v google-chrome >/dev/null; then
-	s=$(date +%s)
-	python3 "$here/ui_check_150/offline_context_check.py" SW15 >/tmp/topo_t_offline_context.log 2>&1
-	rc=$?
-	if grep -q 'no result from the page\|Trying to access array offset on false' /tmp/topo_t_offline_context.log; then
-		skip ui_check_150/offline_context_check.py "the office stand hosts are not provisioned in the lab, or the page did not run"
-	else
-		record ui_check_150/offline_context_check.py $([ $rc = 0 ] && echo PASS || echo FAIL) $(( $(date +%s) - s )) /tmp/topo_t_offline_context.log
-	fi
-else
-	skip ui_check_150/offline_context_check.py "no google-chrome, or R1 has manual data that no check made"
-fi
-
 # ---- 6. API tests of the frontend against the lab Zabbix (they create and remove their own hosts) ----
 if [ -f "$phpunit" ] && [ -f "$repo/ui/tests/bootstrap.php" ]; then
 	for t in testTopologyBySnmpTemplate testSettings; do
@@ -493,8 +479,6 @@ else
 		# the Fold / Unfold toggle in the group and parent panels, Back in a panel opened from another panel (098)
 		# task 175 part 7: the bundle parts (release 3, D6) are skipped by default in the check itself (TOPOLOGY_BUNDLE=1 turns them on)
 		page_test "page: Fold / Unfold toggle and Back in the panel" /tmp/topo_t_stack.log python3 "$here/ui_check_040/stack_check.py"
-		# task 238 part 1: a real click on Delete link of two Ports with an active and a superseded link: only the active link goes (API 0.43 §6.3, model §9.1 F-3)
-		page_test "page: Delete link of two Ports with an active and a superseded link (only the active goes; task 238)" /tmp/topo_t_unlink_superseded.log python3 "$here/ui_check_040/unlink_superseded_check.py"
 		# the Junction projection (§12.6, 104): one node on the anchor Port, lines to the Devices behind it, its read-only panel, Back, the selection ring
 		page_test "page: Junction projection (node, lines, panel, Back)" /tmp/topo_t_junction_page.log python3 "$here/ui_check_040/junction_check.py"
 		# Convert to device on a Junction (FR-C O-20, D161): the button, the form, the question about a name that exists, Convert, the new Device drawn and selected; the Device is removed after it
@@ -519,9 +503,8 @@ else
 		page_test "page: Bind to interface by name (a host of the agent template: no index, load, refusal, Unbind)" /tmp/topo_t_bind_name_page.log python3 "$here/ui_check_040/bind_check.py" --by-name
 		# task 231 part 4 (D128, D131 item 3): the row menu of a pseudo port (Bind to interface / Unbind, no Rename or Delete), a reporter's pseudo port, the no_binding text of the link panel; own data
 		page_test "page: Bind to interface of a pseudo port (row menu, a reporter's pseudo port, the text of no_binding)" /tmp/topo_t_pseudo_menu_page.log python3 "$here/ui_check_040/pseudo_bind_menu_check.py"
-	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule, the superseded links of a selected node)
+	# task 151: the checks of tasks 149 and 150 on the real page (the kept filter, a rule that is not supported, the link of a rule)
 	page_test "page: the kept filter (Reset, Apply, the menu, a link with another filter; the UI user keeps no filter)" /tmp/topo_t_kept_filter.log python3 "$here/ui_check_040/kept_filter_check.py"
-	page_test "page: superseded links in the context of a selected node, Replaced links, the legend" /tmp/topo_t_superseded_context.log python3 "$here/ui_check_040/superseded_context_check.py"
 	# the load of the side that has items, "no data" and the reason for the side that has none (110, FR-C V-12)
 	page_test "page: a link to an end device: the load of one side, no data on the other (real mouse events)" /tmp/topo_t_nodata.log python3 "$here/ui_check_040/no_data_check.py"
 		# the first layout is the same at every load: 10 loads at each size, positions equal within 1 px, the overlap check passes every time (101)

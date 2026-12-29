@@ -86,9 +86,9 @@ def summary_keys():
 
 
 def link_set():
-    """The physical links that are not superseded, by the names of the two Devices (a Port is named by its Device), as a set; Devices with a MAC chassis only (the others are keyed by segment)."""
+    """The physical links, by the names of the two Devices (a Port is named by its Device), as a set; Devices with a MAC chassis only (the others are keyed by segment)."""
     rows = sql("select concat(least(da.id, db.id), '-', greatest(da.id, db.id)) from topo_edges e join topo_nodes a on a.id = e.src_id join topo_nodes b on b.id = e.dst_id "
-               "join topo_nodes da on da.id = a.device_id join topo_nodes db on db.id = b.device_id where e.type = 'physical_link' and "+tj.missing('e.attrs', '$.superseded_at'))
+               "join topo_nodes da on da.id = a.device_id join topo_nodes db on db.id = b.device_id where e.type = 'physical_link'")
     return {r[0] for r in rows}
 
 

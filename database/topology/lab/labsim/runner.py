@@ -359,9 +359,6 @@ def read_fresh_counters(api, conn, itemids, log=print, sleep=time.sleep, now=tim
     raise LabError('no fresh counter pair')
 
 
-CAUSE = ('superseded_by', 'superseded_run', 'superseded_reporter', 'superseded_user')      # model §4.2 2.159: the cause of the last replacement of a link
-
-
 def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
     """One assertion. Returns Result. Forms: topology-4-lab-simulator.md "Assertions" plus snapshot_unchanged (an extension).
 
@@ -380,23 +377,17 @@ def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
             ls = [l for l in ls if l['speed_mismatch'] == bool(a['speed_mismatch'])]
         if 'ports_differ' in a:      # task 130 (lab 2.41, model §8.5): attrs.ports_differ of a port-level link (the LLDP and the CDP rows name different remote ports)
             ls = [l for l in ls if l['ports_differ'] == bool(a['ports_differ'])]
-        want = a.get('state', 'active')
-        if want == 'stale' or 'stale' in a:
-            by_edge = {l['edge_id']: l for l in derived()['links']}
-            ls = [dict(l, stale=by_edge.get(str(l['id']), {}).get('stale')) for l in ls]
-        if want == 'stale':
-            hit = [l for l in ls if l['state'] == 'active' and l['stale']]
-            return Result('link', a, 'pass' if hit else 'fail',
-                          '' if hit else 'no stale active link %s - %s (found: %s)' % (x, y, [(l['ends'], l['state'], l['stale']) for l in ls]))
+        # `stale` and the state `stale` mean the faded link of the page: `faded`
         if 'stale' in a:
-            ls = [l for l in ls if l['stale'] == a['stale']]
+            ls = [l for l in ls if (l['state'] == 'faded') == bool(a['stale'])]
+        want = a.get('state') or (None if 'stale' in a else 'active')
+        want = 'faded' if want == 'stale' else want
         if want == 'absent':
-            active = [l for l in ls if l['state'] == 'active']
-            return Result('link', a, 'fail' if active else 'pass',
-                          'unexpected active link: %s' % [(l['ends'], l['type'], l['discovered_via']) for l in active] if active else '')
-        ok = any(l['state'] == want for l in ls)
+            return Result('link', a, 'fail' if ls else 'pass',
+                          'unexpected link: %s' % [(l['ends'], l['type'], l['discovered_via'], l['state']) for l in ls] if ls else '')
+        ok = any(want is None or l['state'] == want for l in ls)
         return Result('link', a, 'pass' if ok else 'fail',
-                      '' if ok else 'no %s link %s - %s (found: %s)' % (want, x, y, [(l['ends'], l['type'], l['discovered_via'], l['state']) for l in ls]))
+                      '' if ok else 'no %s link %s - %s (found: %s)' % (want or 'such', x, y, [(l['ends'], l['type'], l['discovered_via'], l['state']) for l in ls]))
     if 'observation_count' in a:
         r = a['observation_count']
         if 'edge' in r:
@@ -470,14 +461,12 @@ def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
         remote = set(resolve_device(state, o['remote'] if isinstance(o['remote'], dict) else str(o['remote']))) if o.get('remote') else None      # the whole value is a Device key (it may contain ':'), also the explicit form
         hits = [x for x in state['observations'] if x['reporter'] == o['reporter'] and x['port'] == o['port']
                 and (remote is None or x['device_id'] in remote)]
-        ok = any(x['outcome'] == a['outcome'] and ('precision_lower' not in a or x['precision_lower'] == a['precision_lower'])
-                 for x in hits)
+        ok = any(x['outcome'] == a['outcome'] for x in hits)
         return Result('observation', a, 'pass' if ok else 'fail',
-                      '' if ok else 'outcome %s (precision_lower %s) not found; observations: %s' % (
-                          a['outcome'], a.get('precision_lower', 'any'), [(x['device'], x['outcome'], x['precision_lower']) for x in hits]))
+                      '' if ok else 'outcome %s not found; observations: %s' % (a['outcome'], [(x['device'], x['outcome']) for x in hits]))
     if 'link_attr' in a:
-        # link_attr: {link: [a, b], attr: last_seen_port, vs_step: N, is: gt|eq} - an attribute of the link now, against
-        # the same link at step N (e.g. "last_seen_port advanced since step 3", "did not advance")
+        # link_attr: {link: [a, b], attr: last_seen, vs_step: N, is: gt|eq} - an attribute of the link now, against
+        # the same link at step N (e.g. "last_seen advanced since step 3", "did not advance")
         r = a['link_attr']
         prev = history.get(r['vs_step'])
         was = find_links(prev, *r['link']) if prev else []
@@ -570,39 +559,6 @@ def evaluate(a, state, ingest, history, clocks_hist, step, derived=None):
         n = candidate_pairs(state, ids, r['reason'])
         return Result('candidate', a, 'pass' if n == r['pairs'] else 'fail',
                       '' if n == r['pairs'] else '%d %s pair(s) among the %d Device(s) of the key %s, expected %s' % (n, r['reason'], len(ids), r['key'], r['pairs']))
-    if 'replaced' in a:
-        # task 176 (model §4.2, §8.4 2.159; C-301): the cause on a superseded link: `by` the link that took the port (null: none), `reporter` the host whose data replaced it (null: none),
-        # `run: true` this run's run_id; `cleared: true` an active link (a revival) that has no cause any more
-        r = a['replaced']
-        x, y = r['link']
-        ls = link_candidates(state, x, y, r.get('type'))
-        problems = []
-        if r.get('cleared'):
-            active = [l for l in ls if l['state'] == 'active']
-            left = [l for l in active if any(k in l['attrs'] for k in CAUSE)]
-            if not active or left:
-                problems.append('no active link %s - %s without a cause (found: %s)' % (x, y, [(l['ends'], l['state'], {k: l['attrs'].get(k) for k in CAUSE}) for l in ls]))
-            return Result('replaced', a, 'fail' if problems else 'pass', '; '.join(problems))
-        sup = [l for l in ls if l['state'] == 'superseded']
-        if len(sup) != 1:
-            return Result('replaced', a, 'fail', 'not one superseded link %s - %s (found: %s)' % (x, y, [(l['ends'], l['state']) for l in ls]))
-        got = sup[0]['attrs']
-        if r.get('by') is None:
-            if 'superseded_by' in got:
-                problems.append('superseded_by %s, expected none' % got['superseded_by'])
-        else:
-            by = [l['id'] for l in link_candidates(state, r['by'][0], r['by'][1]) if l['state'] == 'active']
-            if got.get('superseded_by') not in by:
-                problems.append('superseded_by %s, expected the active link %s - %s %s' % (got.get('superseded_by'), r['by'][0], r['by'][1], by))
-        want_host = r.get('reporter')
-        host = state['hostnames'].get(got['superseded_reporter']) if 'superseded_reporter' in got else None
-        if host != want_host:
-            problems.append('superseded_reporter %s (%s), expected %s' % (got.get('superseded_reporter'), host, want_host))
-        if r.get('run') and (not got.get('superseded_run') or got.get('superseded_run') != ingest.get('run_id')):
-            problems.append('superseded_run %r, expected the run %r' % (got.get('superseded_run'), ingest.get('run_id')))
-        if 'superseded_user' in got:
-            problems.append('superseded_user %s on a link that a run superseded' % got['superseded_user'])
-        return Result('replaced', a, 'fail' if problems else 'pass', '; '.join(problems))
     if 'status' in a:
         f = a['status']
         v = ingest['summary']

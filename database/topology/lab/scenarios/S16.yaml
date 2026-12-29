@@ -1,0 +1,212 @@
+id: S16
+title: "Links from the neighbor rows (D236): a port taken over, a faulty switch that names an old port, a PC that names no port"
+base: lab.yaml
+patch:
+  devices:
+    Switch1:
+      add_ports:
+        - {ifindex: 4, name: Gi0/4}
+        - {ifindex: 5, name: Gi0/5}
+  cables:
+    remove: [[Router1:Gi0/1, Printer1:Gi0/1], [Switch2:Gi0/2, UPS2:Gi0/1]]   # UPS2 has been nowhere before step 1
+    add:    [[Switch1:Gi0/4, Printer1:Gi0/1]]
+  deviations:
+    # Switch2 is faulty: it keeps naming the port where the cable was
+    - {id: sw2-not-new, reason: task 263, type: one_sided_cable, cable: [Switch1:Gi0/5, Switch2:Gi0/24], writes: Switch1:Gi0/5}
+    - {id: sw2-old-port, reason: task 263, type: extra_lldp_neighbor, port: Switch2:Gi0/24, neighbors: [Switch1:Gi0/2]}
+    - {id: nop4-id, reason: task 263 - the PC names no port, type: override_oid, device: Switch1, oid: lldpRemPortId, row: Gi0/4, value: ""}
+    - {id: nop4-sc, reason: task 263 - the PC names no port, type: override_oid, device: Switch1, oid: lldpRemPortDesc, row: Gi0/4, value: ""}
+    - {id: nop5-id, reason: task 263 - the PC names no port, type: override_oid, device: Switch1, oid: lldpRemPortId, row: Gi0/5, value: ""}
+    - {id: nop5-sc, reason: task 263 - the PC names no port, type: override_oid, device: Switch1, oid: lldpRemPortDesc, row: Gi0/5, value: ""}
+steps:
+  - id: 0
+    note: baseline - Printer1 on Switch1:Gi0/4
+    assert:
+      - link: [Switch1:Gi0/4, Printer1]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: active
+  - id: 1
+    note: UPS2 takes the port of Printer1
+    cables:
+      remove: [[Switch1:Gi0/4, Printer1:Gi0/1]]
+      add:    [[Switch1:Gi0/4, UPS2:Gi0/1]]
+    assert:
+      - link: [Switch1:Gi0/4, UPS2]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/4, Printer1]
+        state: absent
+  - id: 2
+    note: nothing on the port - one faded link, to the second device
+    cables:
+      remove: [[Switch1:Gi0/4, UPS2:Gi0/1]]
+    assert:
+      - link: [Switch1:Gi0/4, UPS2]
+        state: stale
+      - link: [Switch1:Gi0/4, Printer1]
+        state: absent
+  - id: 3
+    note: the cable to Switch2 moves from Switch1 Gi0/2 to Gi0/5, only Switch1 is polled
+    cables:
+      remove: [[Switch1:Gi0/2, Switch2:Gi0/24]]
+      add:    [[Switch1:Gi0/5, Switch2:Gi0/24]]
+    faults: {Switch2: unreachable}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 4
+    note: Switch2 does not answer and its snapshot gets old
+    freshness_seconds: 60
+    delay: 75
+    poll_all: true
+    faults: {Switch2: unreachable}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch2:Gi0/3, AccessSwitch1:Gi0/1]
+        state: active
+        stale: false
+      - link: [Switch2:Gi0/1, UPS1:eth0]
+        state: active
+        stale: false
+      - link: [Switch2:Gi0/4, AP1]
+        state: stale
+  - id: 5
+    note: 'round 1, only the faulty Switch2 is polled: it names the old port'
+    poll_all: true
+    faults: {Switch1: unreachable, Switch2: none}
+    deviations: {enable: [sw2-not-new, sw2-old-port]}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 6
+    note: 'round 1, only Switch1 is polled'
+    poll_all: true
+    faults: {Switch1: none, Switch2: unreachable}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 7
+    note: 'round 2, only the faulty Switch2 is polled: it names the old port'
+    poll_all: true
+    faults: {Switch1: unreachable, Switch2: none}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 8
+    note: 'round 2, only Switch1 is polled'
+    poll_all: true
+    faults: {Switch1: none, Switch2: unreachable}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 9
+    note: 'round 3, only the faulty Switch2 is polled: it names the old port'
+    poll_all: true
+    faults: {Switch1: unreachable, Switch2: none}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 10
+    note: 'round 3, only Switch1 is polled'
+    poll_all: true
+    faults: {Switch1: none, Switch2: unreachable}
+    assert:
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: absent
+  - id: 11
+    note: 'the cable goes back to Gi0/2, both ends are polled and both are right'
+    poll_all: true
+    faults: {Switch1: none, Switch2: none}
+    deviations: {disable: [sw2-not-new, sw2-old-port]}
+    cables:
+      remove: [[Switch1:Gi0/5, Switch2:Gi0/24]]
+      add:    [[Switch1:Gi0/2, Switch2:Gi0/24]]
+    assert:
+      - link: [Switch1:Gi0/2, Switch2:Gi0/24]
+        state: active
+        stale: false
+      - link: [Switch1:Gi0/5, Switch2:Gi0/24]
+        state: absent
+  - id: 12
+    note: the PC is back on Switch1:Gi0/4 and names no port
+    deviations: {enable: [nop4-id, nop4-sc]}
+    cables:
+      add: [[Switch1:Gi0/4, Printer1:Gi0/1]]
+    assert:
+      - link: [Switch1:Gi0/4, Printer1]
+        state: active
+        type: device_link
+  - id: 13
+    note: the PC moves from Switch1:Gi0/4 to Switch1:Gi0/5
+    deviations: {disable: [nop4-id, nop4-sc], enable: [nop5-id, nop5-sc]}
+    cables:
+      remove: [[Switch1:Gi0/4, Printer1:Gi0/1]]
+      add:    [[Switch1:Gi0/5, Printer1:Gi0/1]]
+    # model §8.4: the current row of Gi0/5 is newer than the lost row of Gi0/4, so nothing is left on the old port
+    assert:
+      - link: [Switch1:Gi0/4, Printer1]
+        state: absent
+      - link: [Switch1:Gi0/5, Printer1]
+        state: active
+      - observation: {reporter: Switch1, port: Gi0/5, remote: Printer1}
+        outcome: applied
+      - status: {field: links_removed, equals: 1}
+  - id: 14
+    note: the PC is absent from LLDP for one poll
+    deviations: {disable: [nop5-id, nop5-sc]}
+    cables:
+      remove: [[Switch1:Gi0/5, Printer1:Gi0/1]]
+    assert:
+      - link: [Switch1:Gi0/5, Printer1]
+        state: faded
+      - link: [Switch1:Gi0/4, Printer1]
+        state: absent
+      - status: {field: links_removed, equals: 0}
+  - id: 15
+    note: the PC is back on Switch1:Gi0/5
+    deviations: {enable: [nop5-id, nop5-sc]}
+    cables:
+      add: [[Switch1:Gi0/5, Printer1:Gi0/1]]
+    assert:
+      - edge_id_same_as: {step: 13, link: [Switch1:Gi0/5, Printer1]}
+      - link: [Switch1:Gi0/5, Printer1]
+        state: active
+      - link: [Switch1:Gi0/4, Printer1]
+        state: absent
+  - id: 16
+    note: the PC is back on Switch1:Gi0/4
+    deviations: {disable: [nop5-id, nop5-sc], enable: [nop4-id, nop4-sc]}
+    cables:
+      remove: [[Switch1:Gi0/5, Printer1:Gi0/1]]
+      add:    [[Switch1:Gi0/4, Printer1:Gi0/1]]
+    assert:
+      - link: [Switch1:Gi0/4, Printer1]
+        state: active
+      - link: [Switch1:Gi0/5, Printer1]
+        state: absent
+      - status: {field: links_removed, equals: 1}

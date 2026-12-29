@@ -2775,7 +2775,7 @@
   },
   {
    "name": "manual_link_keeps_its_port_and_device",
-   "note": "a Device and a pseudo Port with a manual link stay when their rows go (8.7); a pseudo Port that a row names stays without a link",
+   "note": "a Device and a pseudo Port with a manual link stay when their rows go (8.7); a pseudo Port that a row names stays without a link; a Port that the operator made stays without a link and without a row (9.7)",
    "steps": [
     {
      "fingerprint": false,
@@ -3000,6 +3000,45 @@
        {
         "device": "chassis:mac:c0:00:00:00:00:0a",
         "port": "x1"
+       }
+      ]
+     }
+    },
+    {
+     "fingerprint": false,
+     "load": {},
+     "runs": 2,
+     "api": [
+      {
+       "method": "topologydevice.create",
+       "params": [
+        {
+         "sysname": "manual-router",
+         "device_class": "1",
+         "chassis_id": "c0:00:00:00:00:99",
+         "ports": [
+          {
+           "name": "wan0"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "expect": {
+      "quiet": true,
+      "devices": {
+       "present": [
+        "chassis:mac:c0:00:00:00:00:99"
+       ]
+      },
+      "ports": [
+       {
+        "device": "chassis:mac:c0:00:00:00:00:99",
+        "port": "wan0",
+        "has": {
+         "source": "manual"
+        }
        }
       ]
      }

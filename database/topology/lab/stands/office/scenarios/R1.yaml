@@ -312,15 +312,15 @@ steps:
     deviations: {enable: [na-reboot-sw15-1-1-1], disable: []}
     assert:
       - {link: [SW15-10-POE-6000-24G:1/1/1, {device: {chassis: "3a:5c:91:e2:07:4b"}, port: "eth0"}], state: active, type: physical_link}
-      - {link: [SW15-10-POE-6000-24G:1/1/1, {device: {chassis: "12:bf:b8:b9:6a:f5"}, port: "eth0"}], state: superseded}   # no other rule supports it (§8.4)
+      - {link: [SW15-10-POE-6000-24G:1/1/1, {device: {chassis: "12:bf:b8:b9:6a:f5"}, port: "eth0"}], state: absent}   # a current row names the port now (model §8.4)
       - {observation: {reporter: SW15-10-POE-6000-24G, port: "1/1/1", remote: {chassis: "3a:5c:91:e2:07:4b"}}, outcome: applied}
       - status: {field: links_created, equals: 1}
-      - status: {field: links_superseded, equals: 1}
+      - status: {field: links_removed, equals: 1}
       - status: {field: devices_created, equals: 1}
-      - pending: "the old Device (chassis 12:bf:…) stays without an active link: a ghost after each restart (model §6.7.1: ingest never deletes Devices)"
+      - pending: "the old Device (chassis 12:bf:…) has no link; it stays while the lost row of its neighbor names it (model §8.7)"
   - id: 4
     note: no change; poll and ingest again on the same data (task 034 found 26 new Devices per run)
     assert:
       - status: {field: devices_created, equals: 0}
       - status: {field: links_created, equals: 0}
-      - status: {field: links_superseded, equals: 0}
+      - status: {field: links_removed, equals: 0}

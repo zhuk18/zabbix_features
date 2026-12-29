@@ -8,8 +8,7 @@ declare(strict_types=1);
  *
  * Loads CTopologyPrototype against the real `zabbix` database (bootstrap.php) and prints, as one JSON line, the state
  * the UI derives at read time and the lab assertions `stale`, `contradiction` and `badge` check:
- *   links:          every stored link, by edge id: `stale` (CTopologyPrototype::isLinkStale(), the UI's own function and
- *                   the freshness macro) and `superseded_at`
+ *   links:          every stored link, by edge id: `stale` (faded, model §8.4)
  *   contradictions: every manual link with shadowing observations or acknowledgments: `contradicted` and the
  *                   unacknowledged / acknowledged hidden neighbors by Device name
  *   junctions:      the Junction projections (model §12.6): the reporter Device, its Port and the Devices behind it
@@ -31,10 +30,7 @@ try {
 	$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')');
 	while ($row = DBfetch($result, false)) {
 		$attrs = json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR);
-		$last_seen = isset($attrs['last_seen']) ? (int) $attrs['last_seen'] : null;
-		$superseded_at = isset($attrs['superseded_at']) ? (int) $attrs['superseded_at'] : null;
-		$links[] = ['edge_id' => (string) $row['id'], 'stale' => CTopologyPrototype::isLinkStale($last_seen, $superseded_at, !empty($attrs['faded'])),
-			'superseded_at' => $superseded_at];
+		$links[] = ['edge_id' => (string) $row['id'], 'stale' => !empty($attrs['faded'])];
 	}
 
 	$pick = static fn (?array $side): ?array => $side === null ? null : ['in' => $side['in'] ?? null, 'out' => $side['out'] ?? null, 'speed' => $side['speed'] ?? null, 'percent' => $side['percent'] ?? null];

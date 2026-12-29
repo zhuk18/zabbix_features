@@ -27,8 +27,8 @@ def link(id_, a, b):
 
 
 STATE = {'device_nodes': DEVICES, 'observations': [
-    {'reporter': 'SW1', 'port': '1/1/1', 'device': 'NA1', 'device_id': 5, 'outcome': 'applied', 'precision_lower': False, 'remote_key': 'chassis:mac:3a:5c:91:e2:07:4b'},
-    {'reporter': 'SW1', 'port': '1/1/2', 'device': 'FAP', 'device_id': 3, 'outcome': 'applied', 'precision_lower': False, 'remote_key': 'x'}],
+    {'reporter': 'SW1', 'port': '1/1/1', 'device': 'NA1', 'device_id': 5, 'outcome': 'applied', 'remote_key': 'chassis:mac:3a:5c:91:e2:07:4b'},
+    {'reporter': 'SW1', 'port': '1/1/2', 'device': 'FAP', 'device_id': 3, 'outcome': 'applied', 'remote_key': 'x'}],
     'links': [link(1, (1, '1/1/1'), (5, 'eth0')), link(2, (1, '1/1/2'), (3, 'eth0')), link(3, (1, '1/1/3'), (2, '18:60:24:b2:bd:06')),
               link(4, (1, '1/1/4'), (4, 'eth0'))]}
 
