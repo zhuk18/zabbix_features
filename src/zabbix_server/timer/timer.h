@@ -20,7 +20,7 @@
 typedef struct
 {
 	zbx_get_config_forks_f	get_process_forks_cb_arg;
-	int			topology_run_period;	/* seconds between the requests of a topology run, 300 to a week (TopologyRunPeriod) */
+	int			topology_update_frequency;	/* seconds between the requests of a topology run, 300 to a week (TopologyUpdateFrequency) */
 }
 zbx_thread_timer_args;
 

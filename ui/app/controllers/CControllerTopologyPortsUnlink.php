@@ -10,12 +10,12 @@ class CControllerTopologyPortsUnlink extends CController {
 	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
 	protected function doAction() {
 		try {
-			// task 235 (API §6.3, model §9.1 F-3): the active link with both Ports as its ends, by `topologylink.get`; a superseded link stays
+			// API §6.3, model §9.1: the manual link with both Ports as its ends, by `topologylink.get`; a discovered link is not deleted
 			$a = (string) $this->getInput('id');
 			$b = (string) $this->getInput('dst_id');
 			$ids = [];
 
-			foreach (API::TopologyLink()->get(['portids' => [$a, $b], 'active' => true, 'output' => ['linkid', 'src_portid', 'dst_portid']]) as $link) {
+			foreach (API::TopologyLink()->get(['portids' => [$a, $b], 'manual' => true, 'output' => ['linkid', 'src_portid', 'dst_portid']]) as $link) {
 				$ends = [(string) $link['src_portid'], (string) $link['dst_portid']];
 				sort($ends);
 				$want = [$a, $b];

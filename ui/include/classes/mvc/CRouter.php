@@ -469,7 +469,6 @@ final class CRouter {
 		'topology.lastrun'							=> [CControllerTopologyLastRun::class,							ZBX_LAYOUT_JSON,		'topology.lastrun'],
 		'topology.legend.state'					=> [CControllerTopologyLegendState::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.filter.state'					=> [CControllerTopologyFilterState::class,						ZBX_LAYOUT_JSON,		null],
-		'topology.links.superseded'				=> [CControllerTopologySupersededGet::class,					ZBX_LAYOUT_JSON,		null],
 		'toptriggers.list'							=> [CControllerTopTriggersList::class,							ZBX_LAYOUT_HTMLPAGE,	'reports.toptriggers.list'],
 		'trigdisplay.edit'							=> [CControllerTrigDisplayEdit::class,							ZBX_LAYOUT_HTMLPAGE,	'administration.trigdisplay.edit'],
 		'trigdisplay.update'						=> [CControllerTrigDisplayUpdate::class, 						ZBX_LAYOUT_JSON,		null],

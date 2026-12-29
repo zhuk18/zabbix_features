@@ -3,7 +3,7 @@
 /**
  * Leaf groups (topology-1-model.md §12.8, FR-C V-22, task 090): a UI-only projection, not stored. Pure: no database, no framework calls, so that a unit test can run it.
  *
- * A leaf is a Device without association that has exactly one link that is not superseded, counted in the whole topology (not only in the view). A leaf in a group is a leaf whose link is
+ * A leaf is a Device without association that has exactly one link, counted in the whole topology (not only in the view). A leaf in a group is a leaf whose link is
  * discovered (not manual), not stale and has no severity colour, and that has no badge (§12.2). A node of the view with LEAF_GROUP_MIN or more leaves in a group gets a group: the
  * leaves are not drawn, one group node is. With "Possible duplicates only" there are no groups. A Device in a Junction projection (§12.6) is in no group.
  */
@@ -14,8 +14,8 @@ class CTopologyLeafGroups {
 
 	/**
 	 * @param array $devices           the Devices and Hosts of the view as getDevices() gives them: id, type, represented (bool), duplicates
-	 * @param array $relations         the relations of the view as getRelations() gives them: type, source, target, discovered_via, stale, superseded_at, severity
-	 * @param array $topology_links    Device id => the number of links that are not superseded in the whole topology
+	 * @param array $relations         the relations of the view as getRelations() gives them: type, source, target, discovered_via, stale, severity
+	 * @param array $topology_links    Device id => the number of links in the whole topology
 	 * @param array $badge_device_ids  Device ids that carry a badge other than "possible duplicate" (an unacknowledged hidden neighbor of a contradicted manual link)
 	 * @param bool  $only_duplicates   the filter "Possible duplicates only": no groups
 	 * @param array $visible           Device ids the user can see; null = every Device (access control of a Device without association is not implemented yet: the caller passes null)
@@ -39,9 +39,9 @@ class CTopologyLeafGroups {
 			}
 		}
 		$badges = array_flip(array_map('strval', $badge_device_ids));
-		$links_of = [];     // Device id => the drawn links that are not superseded
+		$links_of = [];     // Device id => the drawn links
 		foreach ($relations as $relation) {
-			if (!in_array($relation['type'], ['physical_link', 'device_link'], true) || ($relation['superseded_at'] ?? null) !== null) {
+			if (!in_array($relation['type'], ['physical_link', 'device_link'], true)) {
 				continue;
 			}
 			$links_of[(string) $relation['source']][] = $relation;
@@ -59,7 +59,7 @@ class CTopologyLeafGroups {
 			if (isset($in_junction[$id])) {
 				continue;       // a Device in a Junction projection is in no group (§12.8)
 			}
-			// a leaf: one link not superseded in the whole topology, and that link is in the view
+			// a leaf: one link in the whole topology, and that link is in the view
 			if (($topology_links[$id] ?? 0) !== 1 || count($links_of[$id] ?? []) !== 1) {
 				continue;
 			}

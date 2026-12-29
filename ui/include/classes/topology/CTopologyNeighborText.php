@@ -62,7 +62,7 @@ final class CTopologyNeighborText {
 			}
 		}
 
-		$links = $edge_ids ? $reader->linkObjects(array_values(array_unique($edge_ids)), null, null, null, false) : [];
+		$links = $edge_ids ? $reader->linkObjects(array_values(array_unique($edge_ids))) : [];
 
 		foreach ($links as $link) {
 			$device_ids[] = $link['src_deviceid'];

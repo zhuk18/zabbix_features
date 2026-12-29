@@ -365,7 +365,7 @@ class CTopologyReader {
 		$ids = [];
 
 		foreach ($nodes as $node) {
-			foreach (['created_by', 'updated_by', 'superseded_user'] as $field) {
+			foreach (['created_by', 'updated_by'] as $field) {
 				if (($node['attrs_decoded'][$field] ?? '') !== '') {
 					$ids[(string) $node['attrs_decoded'][$field]] = true;
 				}
@@ -390,16 +390,15 @@ class CTopologyReader {
 	}
 
 	/**
-	 * The links of §4.3 that the user sees. A discovered link: both ends visible and a readable reporter confirmed it (access spec §3.4); a manual link: both ends visible.
+	 * The links of §4.3 that the user sees. A discovered link: both ends visible, and a neighbor row that makes it is of a readable host (access spec §3.4); a manual link: both ends visible.
 	 *
 	 * @param array|null $link_ids    only these links
 	 * @param array|null $device_ids  only the links with an end on these Devices (the other end must be visible too)
 	 * @param array|null $port_ids    only the links with an end on these Ports
-	 * @param bool       $cause       the cause of the replacement of a superseded link (API §4.3 0.24; access §3.4): false for the inner read of the links that replaced them
 	 *
 	 * @return array  linkid => object (the keys `_src_port`, `_dst_port` are Port ids; `_src_device`, `_dst_device` the Device ids)
 	 */
-	public function linkObjects(?array $link_ids = null, ?array $device_ids = null, ?array $port_ids = null, ?array $visible_devices = null, bool $cause = true): array {
+	public function linkObjects(?array $link_ids = null, ?array $device_ids = null, ?array $port_ids = null, ?array $visible_devices = null): array {
 		$where = [];
 
 		if ($link_ids !== null) {
@@ -442,21 +441,17 @@ class CTopologyReader {
 
 		$visible = $visible_devices ?? $this->visibility->devices(count($ends) > 1000 ? null : array_keys($ends));
 		$super = $this->visibility->isSuper();
-		$readable_reporters = [];
+		$reporters = $readable = [];
 
 		if (!$super) {
-			$reporters = $this->visibility->reportersOf(count($ends) > 1000 ? null : array_keys($ends));
+			$reporters = $this->visibility->linkReporters(count($rows) > 1000 ? null : array_keys($rows));
 			$all_hosts = [];
 
 			foreach ($reporters as $set) {
-				$all_hosts = array_merge($all_hosts, array_keys($set));
+				$all_hosts += $set;
 			}
 
-			$readable = $this->visibility->readableHosts($all_hosts);
-
-			foreach ($reporters as $id => $set) {
-				$readable_reporters[(string) $id] = (bool) array_intersect_key($set, $readable);
-			}
+			$readable = $this->visibility->readableHosts(array_keys($all_hosts));
 		}
 
 		$users = $this->visibleUsers(array_map(static fn (array $row): array => ['attrs_decoded' => $row['attrs_decoded']], $rows));
@@ -473,18 +468,11 @@ class CTopologyReader {
 			$attrs = $row['attrs_decoded'];
 			$manual = ($attrs['discovered_via'] ?? '') === 'manual';
 
-			if (!$super && !$manual) {
-				$confirmed = (($attrs['last_seen_src'] ?? null) !== null && ($readable_reporters[$d1] ?? false))
-					|| (($attrs['last_seen_dst'] ?? null) !== null && ($readable_reporters[$d2] ?? false));
-
-				if (!$confirmed) {
-					continue;
-				}
+			if (!$super && !$manual && !array_intersect_key($reporters[$id] ?? [], $readable)) {
+				continue;
 			}
 
 			$device_link = $row['type'] === 'device_link';
-			$superseded = (int) ($attrs['superseded_at'] ?? 0);
-			$last_seen = isset($attrs['last_seen']) ? (int) $attrs['last_seen'] : null;
 			$hint = $device_link && is_array($attrs['far_port_hint'] ?? null) ? $attrs['far_port_hint'] : null;
 			$result[$id] = [
 				'linkid' => (string) $id,
@@ -497,21 +485,11 @@ class CTopologyReader {
 				'far_port_reason' => $device_link ? (self::FAR_PORT_REASONS[(string) ($attrs['far_port_reason'] ?? '')] ?? '0') : '0',
 				'far_port_hint' => $hint === null ? null : ['port_id' => (string) ($hint['port_id'] ?? ''), 'port_desc' => (string) ($hint['port_desc'] ?? ''), 'port_subtype' => (string) ($hint['port_subtype'] ?? '')],
 				'last_seen' => (string) (int) ($attrs['last_seen'] ?? 0),
-				'last_seen_src' => (string) (int) ($attrs['last_seen_src'] ?? 0),
-				'last_seen_dst' => (string) (int) ($attrs['last_seen_dst'] ?? 0),
-				'last_seen_port' => (string) (int) ($attrs['last_seen_port'] ?? 0),
-				'superseded_at' => (string) $superseded,
-				'stale' => CTopologyPrototype::isLinkStale($last_seen, $superseded > 0 ? $superseded : null, !empty($attrs['faded'])) ? '1' : '0',
-				'ports_differ' => $superseded === 0 && is_array($attrs['ports_differ'] ?? null) ? '1' : '0',
+				'stale' => !empty($attrs['faded']) ? '1' : '0',
+				'ports_differ' => is_array($attrs['ports_differ'] ?? null) ? '1' : '0',
 				'created_at' => $manual ? (string) (int) ($attrs['created_at'] ?? $row['created_at']) : '0',
 				'created_by' => $manual ? $this->userOrZero((string) ($attrs['created_by'] ?? '0'), $users) : '0',
-				// API §4.3 0.24 (model §4.2 2.159): the cause of the last replacement; the link and the host by access §3.4 below (fillCause), the user by §3.11
-				'superseded_by' => $superseded > 0 ? (string) (int) ($attrs['superseded_by'] ?? 0) : '0',
-				'superseded_reporter' => $superseded > 0 ? (string) (int) ($attrs['superseded_reporter'] ?? 0) : '0',
-				'superseded_run' => $superseded > 0 ? (string) ($attrs['superseded_run'] ?? '') : '',
-				'superseded_userid' => $superseded > 0 ? $this->userOrZero((string) ($attrs['superseded_user'] ?? ''), $users) : '0',
 				'contradiction' => '0',
-				'_cause' => $superseded > 0 && array_intersect_key($attrs, array_flip(CTopologyReplacement::FIELDS)) !== [],
 				'_manual' => $manual,
 				'_visible_devices' => [$d1, $d2],
 				'_hidden_neighbors' => [],
@@ -519,53 +497,7 @@ class CTopologyReader {
 			];
 		}
 
-		$result = $cause ? $this->fillCause($result) : $result;
-
 		return $this->fillContradictions($result);
-	}
-
-	/**
-	 * Access spec §3.4 (0.24, D59): of the cause of a replacement the user gets the link that replaced it only when that link is visible by the rules of a link (both ends visible; a discovered
-	 * one confirmed by a readable reporter), and the reporter only when the user can read that host (and it still exists); else 0, with no placeholder (§2.4).
-	 */
-	private function fillCause(array $links): array {
-		$by = [];
-		$hosts = [];
-
-		foreach ($links as $link) {
-			if ($link['superseded_by'] !== '0') {
-				$by[$link['superseded_by']] = true;
-			}
-
-			if ($link['superseded_reporter'] !== '0') {
-				$hosts[$link['superseded_reporter']] = true;
-			}
-		}
-
-		$visible_by = $by ? $this->linkObjects(array_keys($by), null, null, null, false) : [];
-		$readable = [];
-
-		if ($hosts) {
-			$result_set = DBselect('SELECT hostid FROM hosts WHERE '.dbConditionInt('hostid', array_keys($hosts)));
-
-			while ($row = DBfetch($result_set)) {
-				$readable[(string) $row['hostid']] = true;
-			}
-
-			$readable = array_intersect_key($readable, $this->visibility->readableHosts(array_keys($readable)));
-		}
-
-		foreach ($links as $id => $link) {
-			if (!isset($visible_by[$link['superseded_by']])) {
-				$links[$id]['superseded_by'] = '0';
-			}
-
-			if (!isset($readable[$link['superseded_reporter']])) {
-				$links[$id]['superseded_reporter'] = '0';
-			}
-		}
-
-		return $links;
 	}
 
 	private ?array $contradictions = null;
@@ -690,18 +622,6 @@ class CTopologyReader {
 			}
 		}
 
-		$active_ports = [];
-
-		foreach ($visible_links as $link) {
-			if ($link['superseded_at'] === '0') {
-				$active_ports[$link['src_portid']] = true;
-
-				if ($link['dst_portid'] !== '0') {
-					$active_ports[$link['dst_portid']] = true;
-				}
-			}
-		}
-
 		$where = $port_ids === null ? '' : ' AND '.dbConditionInt('p.id', array_map('strval', $port_ids));
 		$result = [];
 		$in_sql = count($ids) > 1000 ? '1=1' : dbConditionInt('p.device_id', $ids);      // a long list of ids is a query that the frontend keeps in memory: filtered here instead
@@ -752,7 +672,7 @@ class CTopologyReader {
 				'source' => $manual ? '2' : ($pseudo ? '1' : '0'),
 				'learned_mac_count' => '0',
 				'binding' => $binding,
-				'has_link' => isset($active_ports[$id]) ? '1' : '0'
+				'has_link' => isset($link_ports[$id]) ? '1' : '0'
 			];
 		}
 

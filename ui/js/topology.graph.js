@@ -280,13 +280,12 @@
 
 	/**
 	 * The members of a leaf group in the order of the parent's local port (§12.8), natural: 1/1/2 before 1/1/10; one without a port last, then by id. `links` are the links of the view
-	 * (a member has one that is not superseded). The frame of the tree and the table of the panel use this order. Returns [{id, local, remote}].
+	 * (a member has one). The frame of the tree and the table of the panel use this order. Returns [{id, local, remote}].
 	 */
 	function groupOrder(member_ids, links) {
 		const natural = (a, b) => String(a).localeCompare(String(b), undefined, {numeric: true});
 		const rows = member_ids.map(String).map(id => {
-			const link = links.find(candidate => ['physical_link', 'device_link'].includes(candidate.type) && !candidate.superseded_at
-				&& (String(candidate.source) === id || String(candidate.target) === id));
+			const link = links.find(candidate => ['physical_link', 'device_link'].includes(candidate.type) && (String(candidate.source) === id || String(candidate.target) === id));
 			const leaf_is_source = link && String(link.source) === id;
 			return {id, local: (link ? (leaf_is_source ? link.target_port : link.source_port) : null) ?? null,
 				remote: (link ? (leaf_is_source ? link.source_port : link.target_port) : null) ?? null};
@@ -1317,7 +1316,7 @@
 	}
 
 	// ---- LAG bundle (§12.3, 2.72; FR-C V-6) ----
-	const channelsOf = link => [link.discovered_via === 'manual' ? 'manual' : 'discovered', link.stale || link.superseded_at ? 'faded' : 'solid',
+	const channelsOf = link => [link.discovered_via === 'manual' ? 'manual' : 'discovered', link.stale ? 'faded' : 'solid',
 		link.severity !== null && link.severity !== undefined ? 'severity:' + String(link.color ?? link.severity) : 'none'].join('|');
 
 	/**
@@ -1440,7 +1439,7 @@
 	 * marks, each on its own line. Text only (§13). `link` has source/target (nodes with name), source_port/target_port, source_status/target_status, source_load/target_load, source_text, `marks` (the
 	 * caller's texts). `words`: {in, out, of, status: {up, down, disabled}, speed: bps -> text}.
 	 */
-	// The parts of the tooltip of a link (task 117 section 7): the ports, the status of both ends, the source, the load of each end, the notes (stale, superseded, lost precision).
+	// The parts of the tooltip of a link (task 117 section 7): the ports, the status of both ends, the source, the load of each end, the notes (faded, confirmed by discovery, speeds, severity).
 	function linkHintParts(link, words) {
 		// 2.100 (§12.5): the port alias (ifAlias) follows the port name: "Gi0/5 · uplink to core"
 		const side = (node, port, alias) => `${node?.name ?? '?'} ${port ?? '?'}${alias ? ` · ${alias}` : ''}`;
@@ -1537,8 +1536,8 @@
 
 	/**
 	 * The rows of the Links section: one row for each link of the Device and one row for each LAG bundle (the same rule as the graph, `bundleLinks`: the same neighbor, the same LAG on the side
-	 * where it is known, the same channels). `ports` = the entries of the Connected ports of /ports plus the links that /ports does not give (a superseded link), each
-	 * {port_id, edge_id, port, remote_port, remote_device_id, connected_to, status, source, load, stale, last_seen, superseded_at, lag_id, lag, remote_lag_id, remote_lag, device_link_id}.
+	 * where it is known, the same channels). `ports` = the entries of the Connected ports of /ports, each
+	 * {port_id, edge_id, port, remote_port, remote_device_id, connected_to, status, source, load, stale, last_seen, lag_id, lag, remote_lag_id, remote_lag, device_link_id}.
 	 * Order: the natural order of the local port (the first member of a bundle).
 	 *
 	 * @return array  [{type: 'link', entry} | {type: 'bundle', label, lag_name, members: [entry], count}]
@@ -1547,7 +1546,7 @@
 		const links = entries.map((entry, i) => ({
 			type: entry.device_link_id ? 'device_link' : 'physical_link', edge_id: i, source: 'near', target: String(entry.remote_device_id ?? entry.connected_to ?? '?'),
 			source_lag_id: entry.lag_id ?? null, source_lag: entry.lag ?? null, target_lag_id: entry.remote_lag_id ?? null, target_lag: entry.remote_lag ?? null,
-			discovered_via: entry.source === 'Manual' ? 'manual' : 'lldp', stale: Boolean(entry.stale), superseded_at: entry.superseded_at ?? null, severity: entry.severity ?? null, color: entry.color ?? null, entry
+			discovered_via: entry.source === 'Manual' ? 'manual' : 'lldp', stale: Boolean(entry.stale), severity: entry.severity ?? null, color: entry.color ?? null, entry
 		}));
 		const rows = bundleLinks(links).map(line => (line.type === 'lag_bundle'
 			? {type: 'bundle', label: line.label, lag_name: line.lag_name, members: line.members.map(member => member.entry), count: line.members.length}

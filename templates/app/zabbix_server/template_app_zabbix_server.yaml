@@ -5341,11 +5341,11 @@ zabbix_export:
             - tag: component
               value: system
         - uuid: 5cc8f6211cac43bbaa21d96ea541df62
-          name: 'Topology: links replaced by the last run'
+          name: 'Topology: links removed by the last run'
           type: INTERNAL
-          key: 'zabbix[topology,links_superseded]'
+          key: 'zabbix[topology,links_removed]'
           delay: 1m
-          description: 'The number of links that the last topology run that ended done superseded (another link took the port, or nothing reports the link any more; a run that failed does not change it). 0 before the first run. Put a trigger on it to be told of a large change.'
+          description: 'The number of links that the last topology run that ended done removed (no neighbor row makes them any more; a run that failed does not change it). 0 before the first run. Put a trigger on it to be told of a large change.'
           tags:
             - tag: component
               value: system

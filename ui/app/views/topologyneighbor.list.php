@@ -107,7 +107,7 @@ foreach ($data['rows'] as $row) {
 			: (time() < $row['ts_delete']
 				? _s('will be deleted in %1$s', zbx_date2age(time(), (int) $row['ts_delete']))
 				: _('will be deleted the next time discovery rule is processed'));
-		$info_icons[] = makeWarningIcon(_s('The %1$s is not discovered anymore and %2$s.', _('link'), $delete_msg));
+		$info_icons[] = makeWarningIcon(_s('The %1$s is not discovered anymore and %2$s.', _('neighbor'), $delete_msg));
 	}
 	elseif (!empty($row['result'])) {
 		$outcome = $row['result']['outcome'];
@@ -151,7 +151,7 @@ foreach ($data['rows'] as $row) {
 }
 
 if ($data['can_update']) {
-	$confirm = _('The next run will ignore the selected rows. Existing links stay; to remove a link, use Delete link on the topology page.');
+	$confirm = _('The next run makes no link from the selected neighbors.');
 	$form->addItem([$table, new CActionButtonList('action', 'rowids', [
 		'topologyneighbor.disable' => ['name' => _('Disable'), 'confirm_singular' => $confirm, 'confirm_plural' => $confirm, 'csrf_token' => $data['csrf_token']],
 		'topologyneighbor.enable' => ['name' => _('Enable'), 'csrf_token' => $data['csrf_token']]

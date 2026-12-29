@@ -732,10 +732,10 @@ ZBX_THREAD_ENTRY(lld_manager_thread, args)
 			zbx_ipc_client_release(client);
 
 		{
-			const char	*cause = zbx_lld_settle_reason(&settle, (int)time(NULL), args_in->topology_settle_max);
+			const char	*cause = zbx_lld_settle_reason(&settle, (int)time(NULL), args_in->topology_update_max_delay);
 
-			if (SUCCEED == zbx_lld_settle_due(&settle, (int)time(NULL), args_in->topology_settle_time,
-					args_in->topology_settle_max))
+			if (SUCCEED == zbx_lld_settle_due(&settle, (int)time(NULL), args_in->topology_update_delay,
+					args_in->topology_update_max_delay))
 			{
 				zbx_topology_run_request_data(cause);
 			}

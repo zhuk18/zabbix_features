@@ -803,22 +803,16 @@ const view = new class {
 			ports_differ: relation.ports_differ ?? null,
 			// the LAG of each end (2.72, §12.3 "LAG bundle"): the id and the name, when known
 			source_lag_id: relation.source_lag_id ?? null, source_lag: relation.source_lag ?? null, target_lag_id: relation.target_lag_id ?? null, target_lag: relation.target_lag ?? null,
-			stale: relation.stale, superseded_at: relation.superseded_at ?? null, last_seen: relation.last_seen ?? null,
+			stale: relation.stale, last_seen: relation.last_seen ?? null,
 			// 2.145 (D42): a manual link that Accept discovery marked: drawn as accepted ("Replaced at the next run"); without this key the page dropped the mark and drew a plain manual link
 			accepted_at: relation.accepted_at ?? null,
 			// colour of the line (§12.3): severity of the problems on the items of the end ports
 			severity: relation.severity ?? null, severity_name: relation.severity_name ?? null, color: relation.color ?? null,
-			replaced_by_device: relation.replaced_by_device ?? null, edge_id: relation.edge_id ?? null,
-			// 2.159: who replaced a superseded link (the host name of the reporter, or the user of a manual link)
-			replaced_reporter: relation.replaced_reporter ?? null, replaced_user: relation.replaced_user ?? null,
-			// physical_link only (topology-1-model.md "Lost precision"): sides that see only the far Device.
-			lost_precision: relation.lost_precision ?? null, last_seen_port: relation.last_seen_port ?? null,
+			edge_id: relation.edge_id ?? null,
 			// device_link only (topology-1-model.md "Link channels"): the bundled links between the two Devices.
 			discovery_source: relation.discovery_source, count: relation.count ?? null, links: relation.links ?? null
 		};
 	}
-
-	// D135: the graph never draws a superseded link, also not for a selected node; the panel lists it in Replaced links (§12.5).
 
 	// A reload after an action (model 2.96 §12.1 "Reload after an action"): the open panel reads its object again; an object that is gone (merged, deleted, an unlinked link) or not in the view
 	// any more closes the panel and clears the selection.
@@ -1284,7 +1278,6 @@ const view = new class {
 			device ? this.mergeNeighbors(device) : null
 		]);
 		const groups = ports_answer?.groups ?? null;
-		const replaced = ports_answer?.replaced ?? [];      // 2.138: the Replaced links of the panel (§12.5)
 		// the near side of the load of the links comes from ports.get, the far side from neighbors.get (§4.8, 2.88)
 		if (device && groups) {
 			TopologyGraph.applyNearLoads(this.links, Object.values(groups).flat(), device.id);
@@ -1296,7 +1289,7 @@ const view = new class {
 			return;
 		}
 		this.selected_node = node;
-		this.showNodePanel(node, {device, problems, groups, addresses, replaced});
+		this.showNodePanel(node, {device, problems, groups, addresses});
 		this.registerPanel('node:' + node.id, node.label ?? node.name, () => this.selectNode(this.nodes.get(String(node.id)) ?? node), {kind: 'node', id: String(node.id)});
 	}
 
@@ -1311,10 +1304,6 @@ const view = new class {
 		const {neighbors} = await this.request(`topology.neighbors.get&id=${encodeURIComponent(device.id)}`);
 		neighbors.forEach(neighbor => {
 			if (!this.nodes.has(String(neighbor.id))) {
-				return;
-			}
-			// D135: a superseded link is not drawn and does not change the facts of the active link between the same two nodes
-			if (neighbor.superseded_at) {
 				return;
 			}
 			// A neighbor reached only through a device-level link: the node is all that is missing, the line comes
@@ -1341,7 +1330,6 @@ const view = new class {
 			link.discovered_via = neighbor.discovered_via;
 			link.stale = neighbor.stale;
 			link.last_seen = neighbor.last_seen ?? null;
-			link.superseded_at = neighbor.superseded_at ?? null;
 			link.severity = neighbor.severity ?? null;
 			link.severity_name = neighbor.severity_name ?? null;
 			link.color = neighbor.color ?? null;
@@ -1411,9 +1399,12 @@ const view = new class {
 				link.discovered_via === 'manual'
 					? <?= json_encode(_('Manual')) ?>
 					: this.escape((link.discovery_source || 'lldp').toUpperCase())]);
-			// D187: when data confirmed the link last; a manual link that no data confirms has no such row
-			if (link.discovered_via !== 'manual' && link.last_seen) {
+			// D187: when data confirmed the link last; a faded link and a manual link have a note instead (§12.3)
+			if (link.discovered_via !== 'manual' && !link.stale && link.last_seen) {
 				rows.push([<?= json_encode(_('Last seen')) ?>, this.formatDate(link.last_seen)]);
+			}
+			if (this.linkNote(link) !== null) {
+				rows.push([<?= json_encode(_('Note')) ?>, this.linkNote(link)]);
 			}
 			if (link.source_status) {
 				rows.push([`${this.escape(link.source.label ?? link.source.name)} ${<?= json_encode(_('status')) ?>}`,
@@ -1455,10 +1446,6 @@ const view = new class {
 					rows.push([`${this.escape(node.name)} ${<?= json_encode(_('load')) ?>}`, `<span class="topology-wrap">${this.escape(this.noDataText(reason))}</span>`, true]);
 				}
 			});
-			if (link.superseded_at) {
-				rows.push([<?= json_encode(_('Replaced')) ?>, this.replacedNote(link)]);
-			}
-			this.lostPrecisionNotes(link).forEach(note => rows.push([<?= json_encode(_('Not confirmed')) ?>, note]));
 		}
 		let device_link_actions = '';
 		if (link.type === 'device_link') {
@@ -1478,7 +1465,7 @@ const view = new class {
 		// monitored_by is a synthesized line, not a stored row at all (topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored"): it's resolved live
 		// from Zabbix host config on every load, so there's nothing to "delete" there — reassigning
 		// the host to a different proxy in Zabbix is what changes it, not this UI.
-		const delete_button = link.type === 'physical_link' && link.source_port_id && link.target_port_id
+		const delete_button = link.type === 'physical_link' && link.discovered_via === 'manual' && link.source_port_id && link.target_port_id
 			? `<div class="topology-promote"><button type="button" class="btn-alt topology-delete-link-button">` +
 				`${this.escape(<?= json_encode(_('Delete link')) ?>)}</button></div>`
 			: '';
@@ -1587,7 +1574,8 @@ const view = new class {
 			const far = this.nodeName(item.far_device);
 			const ports = (link.links ?? []).filter(other => String(other.near_device) === String(item.near_device))
 				.map(other => other.near_port).filter(Boolean).join(', ');
-			return `${near} ${item.near_port ?? '?'} → ${far}: ${<?= json_encode(_('Remote port not known')) ?>}. ${this.farPortReasonText(item, near, far, ports)}`;
+			return `${near} ${item.near_port ?? '?'} → ${far}: ${<?= json_encode(_('Remote port not known')) ?>}. ${this.farPortReasonText(item, near, far, ports)}` +
+				(this.linkNote(item) !== null ? ` ${this.linkNote(item)}.` : '');
 		}).join('\n');
 	}
 
@@ -1609,8 +1597,11 @@ const view = new class {
 			}
 			rows.push([<?= json_encode(_('Discovered via')) ?>, item.discovered_via === 'manual'
 				? <?= json_encode(_('Manual')) ?> : (item.discovery_source || 'lldp').toUpperCase()]);
-			if (item.discovered_via !== 'manual' && item.last_seen) {
+			if (item.discovered_via !== 'manual' && !item.stale && item.last_seen) {
 				rows.push([<?= json_encode(_('Last seen')) ?>, this.formatDate(item.last_seen)]);
+			}
+			if (this.linkNote(item) !== null) {
+				rows.push([<?= json_encode(_('Note')) ?>, this.linkNote(item)]);
 			}
 		});
 		return rows;
@@ -1623,9 +1614,11 @@ const view = new class {
 				? `<button type="button" class="btn-alt" data-topology-device-link="convert" data-edge="${this.escape(item.edge_id)}" ` +
 					`data-far="${this.escape(item.far_device)}">${this.escape(<?= json_encode(_('Set the far port')) ?>)}</button> `
 				: '';
-			return `<div class="topology-promote"><span>${this.escape(label)}</span> ${convert}` +
-				`<button type="button" class="btn-alt" data-topology-device-link="remove" data-edge="${this.escape(item.edge_id)}">` +
-				`${this.escape(<?= json_encode(_('Delete link')) ?>)}</button></div>`;
+			const remove = item.discovered_via === 'manual'
+				? `<button type="button" class="btn-alt" data-topology-device-link="remove" data-edge="${this.escape(item.edge_id)}">` +
+					`${this.escape(<?= json_encode(_('Delete link')) ?>)}</button>`
+				: '';
+			return convert + remove === '' ? '' : `<div class="topology-promote"><span>${this.escape(label)}</span> ${convert}${remove}</div>`;
 		}).join('');
 	}
 
@@ -1661,43 +1654,18 @@ const view = new class {
 		});
 	}
 
-	// Lost precision (topology-1-model.md "Lost precision"): "The remote port <Q> hasn't been confirmed since <date>; <D> is still
-	// seen on this port." One note per side that sees only the far Device. Plain text: the caller escapes it.
 	// 2.104 (§8.5, FR-C V-13): the mark of a port-level link. Plain text: callers escape it (the port names come from the network).
 	portsDifferText(ports) {
 		return <?= json_encode(_('LLDP and CDP report different remote ports')) ?> + `: ${ports.lldp ?? '?'} ` + <?= json_encode(_('and')) ?> + ` ${ports.cdp ?? '?'}.`;
 	}
 
-	lostPrecisionNotes(link) {
-		const since = link.last_seen_port ? this.formatDate(link.last_seen_port) : '?';
-
-		return (link.lost_precision ?? []).map(side => <?= json_encode(_('The remote port')) ?> +
-			` ${side.remote_port ?? '?'} ` + <?= json_encode(_('hasn\'t been confirmed since')) ?> + ` ${since}; ` +
-			`${this.nodeName(side.remote_device)} ` + <?= json_encode(_('is still seen on this port.')) ?>);
-	}
-
-	// "Replaced at <time>" (the tooltip of a superseded line in the context of a selected node, 2.138), the neighbor that took the port when the payload says which one it is, and who replaced
-	// it (2.159, FR-C V-5): "reported by <host>", or the user of the manual link that took the port; a part that the user can't see is not in the payload and is left out.
-	replacedNote(link) {
-		const date = new Date(link.superseded_at * 1000).toLocaleString();
-		const node = link.replaced_by_device !== null && link.replaced_by_device !== undefined
-			? this.nodes.get(String(link.replaced_by_device))
-			: null;
-
-		return <?= json_encode(_('Replaced at')) ?> + ' ' + date + (node
-			? ' ' + <?= json_encode(_('by a link to')) ?> + ' ' + (node.name ?? node.sysname ?? '')
-			: '') + this.replacedWho(link.replaced_reporter, link.replaced_user) + '.';
-	}
-
-	// 2.159 (§12.5, FR-C V-5): ", reported by <host>" or ", by <user>" ("another user" when the user can't see that user, access spec §3.11); empty when neither is known or visible
-	replacedWho(reporter, user) {
-		if (reporter !== null && reporter !== undefined) {
-			return ', ' + <?= json_encode(_('reported by')) ?> + ' ' + reporter;
+	// The note of a link about its neighbor rows (§12.3): a faded link (only lost or old rows make it), or a manual link that discovery reports. Plain text: callers escape it.
+	linkNote(link) {
+		if (link.discovered_via === 'manual') {
+			return link.last_seen ? <?= json_encode(_('Confirmed by discovery')) ?> : null;
 		}
-		if (user !== null && user !== undefined) {
-			return ', ' + <?= json_encode(_('by')) ?> + ' ' + (user.name ?? <?= json_encode(_('another user')) ?>);
-		}
-		return '';
+
+		return link.stale ? <?= json_encode(_('Not discovered since %1$s')) ?>.replace('%1$s', () => link.last_seen ? this.formatDate(link.last_seen) : '?') : null;
 	}
 
 	// Same colored-dot convention showPorts() already uses for a port's own oper_status.
@@ -2229,12 +2197,9 @@ const view = new class {
 			[[link.source, link.source_port], [link.target, link.target_port]].forEach(([end, port]) => {
 				this.portNeighborsItem(item, `${end?.name ?? '?'} ${port}`, end?.hostid ?? end?.represented_hostid, port);
 			});
-			// "Delete link" below a separator (UI spec 0.8 §12.10 item 10; FR-D O-2): a discovered link too, as the button of the link panel
-			if (link.type === 'device_link' && link.edge_id !== null && link.edge_id !== undefined) {
-				items.push({separator: true});
-				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.deleteLink(link)));
-			}
-			else if (link.type === 'physical_link' && link.source_port_id && link.target_port_id) {
+			// "Delete link" below a separator (UI spec 0.8 §12.10 item 10): a manual link only, a discovered one goes with its neighbor rows (§12.3)
+			if (link.discovered_via === 'manual' && (link.type === 'device_link' ? link.edge_id !== null && link.edge_id !== undefined
+					: link.type === 'physical_link' && link.source_port_id && link.target_port_id)) {
 				items.push({separator: true});
 				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.deleteLink(link)));
 			}
@@ -2299,17 +2264,12 @@ const view = new class {
 		});
 	}
 
-	// "Delete link" (FR-D O-2) of a discovered or a manual link, from the menu of the line and from the link panel: the dialog first, then the request
+	// "Delete link" (FR-D O-2) of a manual link, from the menu of the line and from the link panel: the dialog first, then the request
 	async deleteLink(link) {
 		const end = (node, port) => `${node?.label ?? node?.name ?? '?'}${port ? ' ' + port : ''}`;
-		const manual = link.discovered_via === 'manual';
 		const near = end(link.source, link.source_port), far = end(link.target, link.target_port);
-		const confirmed = manual
-			? await this.confirmAction(<?= json_encode(_('Delete the manual link %1$s ↔ %2$s?')) ?>.replace('%1$s', () => near).replace('%2$s', () => far),
-				<?= json_encode(_('Discovery may add its own link on this port at the next run.')) ?>, <?= json_encode(_('Delete link')) ?>)
-			: await this.confirmAction(<?= json_encode(_('Delete the link %1$s ↔ %2$s?')) ?>.replace('%1$s', () => near).replace('%2$s', () => far),
-				<?= json_encode(_('It comes back if %1$s or %2$s reports it again.')) ?>.replace('%1$s', () => link.source?.label ?? link.source?.name ?? '?').replace('%2$s', () => link.target?.label ?? link.target?.name ?? '?'),
-				<?= json_encode(_('Delete link')) ?>);
+		const confirmed = await this.confirmAction(<?= json_encode(_('Delete the manual link %1$s ↔ %2$s?')) ?>.replace('%1$s', () => near).replace('%2$s', () => far),
+			<?= json_encode(_('Discovery may add its own link on this port at the next run.')) ?>, <?= json_encode(_('Delete link')) ?>);
 		if (!confirmed) {
 			return;
 		}
@@ -2373,7 +2333,7 @@ const view = new class {
 		return {lldp: 'LLDP', cdp: 'CDP', push: 'push', manual: <?= json_encode(_('manual')) ?>}[key] ?? key;
 	}
 
-	// The Links of a Device as entries (the Connected ports of /ports, with the graph's data of the same link when it has it) plus the superseded links that /ports does not give.
+	// The Links of a Device as entries (the Connected ports of /ports, with the graph's data of the same link when it has it).
 	linkEntries(device, groups) {
 		const own = String(device.id);
 		const by_edge = new Map();
@@ -2387,14 +2347,12 @@ const view = new class {
 			return {
 				port_id: port.id, edge_id: port.edge_id, port: port.port, remote_port: port.remote_port ?? null, remote_device_id: port.remote_device_id ?? null, connected_to: port.connected_to ?? null,
 				status: port.status, source: port.source === 'Manual' ? 'Manual' : 'LLDP', source_text: this.sourceText(port.source === 'Manual' ? 'manual' : relation?.discovery_source ?? 'lldp'),
-				load: port.load ?? null, stale: Boolean(port.stale), last_seen: port.last_seen ?? null, superseded_at: null, lag_id: port.lag_id ?? null, lag: port.lag ?? null,
+				load: port.load ?? null, stale: Boolean(port.stale), last_seen: port.last_seen ?? null, lag_id: port.lag_id ?? null, lag: port.lag ?? null,
 				remote_lag_id: port.remote_lag_id ?? null, remote_lag: port.remote_lag ?? null, device_link_id: port.device_link_id ?? null, linked_port_id: port.linked_port_id ?? null,
 				severity: relation?.severity ?? null, color: relation?.color ?? null, manual: Boolean(port.manual), binding: port.binding ?? null,
 				alias: port.alias ?? null, remote_alias: port.remote_alias ?? null, speed_mismatch: port.speed_mismatch ?? null
 			};
 		});
-		// 2.138 (§12.5): a superseded link has no row here; it is in the folded group Replaced links (buildReplacedSection)
-
 		return entries;
 	}
 
@@ -2432,11 +2390,8 @@ const view = new class {
 		const status = entry.status ?? '';
 		const load = TopologyGraph.loadText(entry.load, {in: <?= json_encode(_('in')) ?>, out: <?= json_encode(_('out')) ?>});
 		const marks = [];
-		if (entry.superseded_at) {
-			marks.push(<?= json_encode(_('superseded')) ?>);
-		}
-		else if (entry.stale) {
-			marks.push(entry.last_seen ? <?= json_encode(_('not confirmed since %1$s')) ?>.replace('%1$s', this.formatDate(entry.last_seen)) : <?= json_encode(_('not confirmed recently')) ?>);
+		if (entry.stale) {
+			marks.push(entry.last_seen ? <?= json_encode(_('not discovered since %1$s')) ?>.replace('%1$s', this.formatDate(entry.last_seen)) : <?= json_encode(_('not discovered anymore')) ?>);
 		}
 		// 2.101 (§12.3): the row has the short mark; both speeds are in its hint box
 		const mismatch_hint = entry.speed_mismatch ? this.speedMismatchText(entry.speed_mismatch.local, entry.speed_mismatch.remote) : null;
@@ -2488,27 +2443,6 @@ const view = new class {
 			? `<table class="topology-links-table"><tbody>${rows.map((row, i) => (row.type === 'bundle' ? this.linkBundleHtml(row, i) : this.linkEntryHtml(row.entry))).join('')}</tbody></table>`
 			: `<div class="topology-empty">${esc(<?= json_encode(_('No links')) ?>)}</div>`;
 		return `<details class="topology-section topology-links" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Links')) ?>)} (${count})</summary>${body}</details>`;
-	}
-
-	// 2.138 (§12.5 "Replaced links"; FR-C V-14): below the port groups, folded; one row for each superseded link of the Device: the old neighbor, both ports, "replaced at <time>" and the link that
-	// replaced it on the port. Not shown when empty. The neighbor is selected on the graph when it is in the view (the context of the node brings it).
-	buildReplacedSection(rows) {
-		if (!rows || !rows.length) {
-			return '';
-		}
-		const esc = value => this.escape(value);
-		const body = rows.map(row => {
-			const node = this.nodeOfDevice(row.neighbor_id);
-			const ports = `${esc(row.port ?? '?')} ↔ ${esc(row.remote_port ?? '?')}`;
-			const when = `${<?= json_encode(_('replaced at')) ?>} ${new Date(Number(row.superseded_at) * 1000).toLocaleString()}`;
-			const who = this.replacedWho(row.reporter, row.user).replace(/^, /, '');
-			const by = row.replaced_by
-				? `${<?= json_encode(_('by a link to')) ?>} ${row.replaced_by.neighbor ?? '?'}${row.replaced_by.port ? ' (' + row.replaced_by.port + ')' : ''}${who !== '' ? ', ' + who : ''}`
-				: (who !== '' ? who : null);
-			return this.linkRowHtml({edges: String(row.edge_id), cls: 'topology-replaced-row', neighbor_text: row.neighbor, neighbor_node_id: node?.id ?? null,
-				line2: [`<span class="topology-link-ports">${ports}</span>`, `<span class="topology-link-mark">${esc(when)}</span>`, by !== null ? `<span class="topology-link-source">${esc(by)}</span>` : null]});
-		}).join('');
-		return `<details class="topology-section topology-replaced"><summary>${esc(<?= json_encode(_('Replaced links')) ?>)} (${rows.length})</summary><table class="topology-links-table"><tbody>${body}</tbody></table></details>`;
 	}
 
 	buildIdentitySection(node, device, addresses, open) {
@@ -2577,9 +2511,8 @@ const view = new class {
 		let summary = '';
 		if (groups) {
 			const all_ports = Object.values(groups).flat();
-			const live = entries.filter(entry => !entry.superseded_at);
-			const neighbors = new Set(live.map(entry => String(entry.remote_device_id ?? entry.connected_to)));
-			summary = G.summaryLine({links: live.length, neighbors: neighbors.size, ports: all_ports.length, up: all_ports.filter(port => port.status === 'up').length},
+			const neighbors = new Set(entries.map(entry => String(entry.remote_device_id ?? entry.connected_to)));
+			summary = G.summaryLine({links: entries.length, neighbors: neighbors.size, ports: all_ports.length, up: all_ports.filter(port => port.status === 'up').length},
 				{link: <?= json_encode(_('%1$s link')) ?>, links: <?= json_encode(_('%1$s links')) ?>, neighbor: <?= json_encode(_('%1$s neighbor')) ?>, neighbors: <?= json_encode(_('%1$s neighbors')) ?>,
 					to: <?= json_encode(_('%1$s to %2$s')) ?>, port: <?= json_encode(_('%1$s port')) ?>, ports: <?= json_encode(_('%1$s ports')) ?>, up: <?= json_encode(_('%1$s up')) ?>});
 		}
@@ -2613,7 +2546,7 @@ const view = new class {
 		return `<details class="topology-section topology-problems" open><summary>${this.escape(<?= json_encode(_('Problems')) ?>)} (${problems.length})</summary>${rows}</details>`;
 	}
 
-	showNodePanel(node, {device, problems, groups, addresses, replaced = []}) {
+	showNodePanel(node, {device, problems, groups, addresses}) {
 		const G = TopologyGraph;
 		this.hideDetailsTitle();
 		this.panel_addresses = addresses;
@@ -2625,7 +2558,7 @@ const view = new class {
 				return this.buildLinksSection(rows, section.open);
 			}
 			if (section.id === 'ports') {
-				return this.buildPortGroups(groups ?? {}, section.open) + this.buildReplacedSection(replaced);
+				return this.buildPortGroups(groups ?? {}, section.open);
 			}
 			return this.buildIdentitySection(node, device, addresses, section.open);
 		}).join('');
@@ -3796,7 +3729,7 @@ const view = new class {
 			.filter(link => rendered_ids.has(link.source) && rendered_ids.has(link.target));
 
 		// Junction projections (§12.6): one small node on the anchor Port, a line from the reporter to it and a line from it to each Device; the direct lines of the Ports to those Devices are not
-		// drawn, the line of the projection to the Device takes their channels (severity, stale, superseded, manual). Only Devices that are in the view are members; fewer than two: no projection.
+		// drawn, the line of the projection to the Device takes their channels (severity, stale, manual). Only Devices that are in the view are members; fewer than two: no projection.
 		const junction_nodes = [];
 		const junction_lines = [];
 		(this.junctions ?? []).forEach(junction => {
@@ -3835,7 +3768,7 @@ const view = new class {
 				return false;
 			});
 			members.forEach(member => {
-				const own = (carried.get(member) ?? []).find(link => !link.superseded_at) ?? (carried.get(member) ?? [])[0] ?? {};
+				const own = (carried.get(member) ?? [])[0] ?? {};
 				// the line to an anchor Device takes the state of its own part; the line to another Device is stale when every part that lists it is (2.128, §12.6: a junction of old data is drawn stale, as a stale link)
 				const anchor = part_of_device.get(member);
 				const listing = parts.filter(part => part.device_ids.map(id => resolve_display_id(String(id))).includes(member));
@@ -4445,7 +4378,7 @@ const view = new class {
 			.style('fill', 'none').style('stroke', '#c4ccd6').style('stroke-width', 1).style('pointer-events', 'none');
 
 		// Two independent visual channels on physical_link: dash pattern = provenance (dashed = manual), color + stroke-width = severity of the problems on the port items
-		// (§12.3); opacity = stale or superseded. A bundle of device-level links is one line. Parallel links are separate curved lines (§12.3, 2.70).
+		// (§12.3); opacity = faded (stale). A bundle of device-level links is one line. Parallel links are separate curved lines (§12.3, 2.70).
 		const link_style = {
 			stroke: link => {
 				if (link.type === 'monitored_by') {
@@ -4484,7 +4417,7 @@ const view = new class {
 				return (['physical_link', 'lag_bundle', 'device_link', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
 			})
 			// staleness (§12.3): a third independent channel; never collapse it into the dash pattern or the colour
-			.style('opacity', link => (['physical_link', 'lag_bundle', 'device_link', 'junction_member', 'junction_link'].includes(link.type) && (link.stale || link.superseded_at)) ? 0.45 : 1);
+			.style('opacity', link => (['physical_link', 'lag_bundle', 'device_link', 'junction_member', 'junction_link'].includes(link.type) && link.stale) ? 0.45 : 1);
 		const link_tooltip = link => {
 			if (link.type === 'lag_bundle') {
 				// 2.73: "LAG <name> ×<N>: <A> ↔ <B>", then a line per member: its two ports, its status and the load of side A (§4.8); the link panel has both sides
@@ -4494,10 +4427,9 @@ const view = new class {
 			}
 			if (link.type === 'physical_link') {
 				const marks = [];
-				if (link.stale) {
-					marks.push(<?= json_encode(_('Not recently reconfirmed.')) ?>);
+				if (this.linkNote(link) !== null) {
+					marks.push(this.linkNote(link) + '.');
 				}
-				marks.push(...this.lostPrecisionNotes(link));
 				if (link.speed_mismatch) {
 					marks.push(this.speedMismatchText(link.speed_mismatch.source, link.speed_mismatch.target));
 				}
@@ -5164,7 +5096,7 @@ const view = new class {
 	}
 
 	// A link: three kinds of rows, not columns (§12.3, task 117 section 7): the ports; in grey, in the order of the Links row (§12.5), the status of both ends · the source · the load; the load of each
-	// end; then the notes (stale, superseded, lost precision), which wrap. The box keeps the standard maximum width of the hint box.
+	// end; then the notes, which wrap. The box keeps the standard maximum width of the hint box.
 	linkHintHtml(parts, load) {
 		const esc = value => this.escape(value);
 		const meta = [parts.statuses, parts.source, load].filter(Boolean).join(' · ');

@@ -275,7 +275,7 @@ class CTopologyNeighbor extends CApiService {
 
 		$reader = new CTopologyReader(new CTopologyVisibility(self::$userData));
 		$visible_devices = $reader->visibleDevices($device_ids ? array_map('strval', array_keys($device_ids)) : []);
-		$visible_links = $link_ids ? $reader->linkObjects(array_map('strval', array_keys($link_ids)), null, null, null, false) : [];
+		$visible_links = $link_ids ? $reader->linkObjects(array_map('strval', array_keys($link_ids))) : [];
 
 		foreach ($rows as &$row) {
 			if (!array_key_exists('result', $row) || !$row['result']) {

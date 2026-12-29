@@ -286,31 +286,23 @@ class CTopologyVisibility {
 		return $ids === null ? '1=1' : dbConditionInt($column, $ids);
 	}
 
-	/** The hosts that report on the Devices (they are the "reporter" of a side value): the host that the Device represents and the host of every observation that is made on a port of the Device. */
-	public function reportersOf(?array $device_ids): array {
-		$device_ids = $device_ids === null ? null : array_values(array_unique(array_map('strval', $device_ids)));
+	/** Access spec §3.4: link id => the hosts of the rules of the neighbor rows that make the link. */
+	public function linkReporters(?array $link_ids): array {
 		$result = [];
 
-		if ($device_ids !== null && !$device_ids) {
+		if ($link_ids !== null && !$link_ids) {
 			return $result;
 		}
 
+		// a row makes its link when its result is this link: applied, at device level, or a lost or old row of a faded link; a conflict names the link that blocks it
 		$result_set = DBselect(
-			'SELECT d.id,h.host_ref FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id'.
-			' WHERE d.type='.zbx_dbstr('device').' AND h.type='.zbx_dbstr('host').' AND '.self::in('d.id', $device_ids)
+			'SELECT DISTINCT o.edge_id,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid'.
+			' WHERE o.edge_id IS NOT NULL AND '.dbConditionString('o.outcome', ['applied', 'device_only', 'old_snapshot']).
+			($link_ids === null ? '' : ' AND '.dbConditionInt('o.edge_id', array_map('strval', $link_ids)))
 		);
 
 		while ($row = DBfetch($result_set)) {
-			$result[(string) $row['id']][(string) $row['host_ref']] = true;
-		}
-
-		$result_set = DBselect(
-			'SELECT DISTINCT p.device_id,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid JOIN topo_nodes p ON p.id=o.local_port_id'.
-			' WHERE '.self::in('p.device_id', $device_ids)
-		);
-
-		while ($row = DBfetch($result_set)) {
-			$result[(string) $row['device_id']][(string) $row['hostid']] = true;
+			$result[(string) $row['edge_id']][(string) $row['hostid']] = true;
 		}
 
 		return $result;
@@ -437,48 +429,6 @@ class CTopologyVisibility {
 
 		while ($row = DBfetch($result_set)) {
 			$ev[(string) $row['device_id']][(string) $row['hostid']] = true;
-		}
-
-		$end_sql = 'CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END';
-		$result_set = DBselect(
-			'SELECT e.attrs,sp.device_id AS d1,'.$end_sql.' AS d2'.
-			' FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id LEFT JOIN topo_nodes dp ON dp.id=e.dst_id'.
-			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')'.
-			($ids === null ? '' : ' AND ('.dbConditionInt('sp.device_id', $ids).' OR '.dbConditionInt($end_sql, $ids).')')
-		);
-		$links = [];
-
-		while ($row = DBfetch($result_set)) {
-			$attrs = json_decode((string) $row['attrs'], true) ?: [];
-
-			if ($row['d1'] !== null && $row['d2'] !== null && ($attrs['discovered_via'] ?? '') !== 'manual') {
-				$links[] = [(string) $row['d1'], (string) $row['d2'], ($attrs['last_seen_src'] ?? null) !== null, ($attrs['last_seen_dst'] ?? null) !== null];
-			}
-		}
-
-		$reporters = null;
-
-		if ($ids === null) {
-			$reporters = $this->reportersOf(null);
-		}
-		else {
-			$ends = [];
-
-			foreach ($links as [$d1, $d2]) {
-				$ends[$d1] = $ends[$d2] = true;
-			}
-
-			$reporters = $this->reportersOf(array_keys($ends));
-		}
-
-		foreach ($links as [$d1, $d2, $src, $dst]) {
-			if ($src && isset($ev[$d2])) {
-				$ev[$d2] += $reporters[$d1] ?? [];
-			}
-
-			if ($dst && isset($ev[$d1])) {
-				$ev[$d1] += $reporters[$d2] ?? [];
-			}
 		}
 
 		return $ev;

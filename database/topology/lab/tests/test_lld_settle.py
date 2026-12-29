@@ -1,5 +1,5 @@
 """The settle timer of the topology data in the LLD manager (server/033, D112 item 5): the timer (src/zabbix_server/lld/lld_settle.c, compiled with the C test and run) and the limits of
-TopologySettleTime and TopologySettleMax (`zabbix_server -T`). Skipped where the tree is not built. "The same data gives no request" is in lab/run_request_check.py (it needs a server)."""
+TopologyUpdateDelay and TopologyUpdateMaxDelay (`zabbix_server -T`). Skipped where the tree is not built. "The same data gives no request" is in lab/run_request_check.py (it needs a server)."""
 import os
 import shutil
 import subprocess
@@ -42,13 +42,13 @@ def test_settle_limits(tmp_path):
         pytest.skip('the server is not built')
     cases = [
         ([], True),
-        (['TopologySettleTime=5', 'TopologySettleMax=5'], True),
-        (['TopologySettleTime=3600', 'TopologySettleMax=3600'], True),
-        (['TopologySettleTime=4'], False),
-        (['TopologySettleTime=3601'], False),
-        (['TopologySettleMax=3601'], False),
-        (['TopologySettleTime=60', 'TopologySettleMax=59'], False),
-        (['TopologySettleTime=301'], False),        # above the default of TopologySettleMax
+        (['TopologyUpdateDelay=5', 'TopologyUpdateMaxDelay=5'], True),
+        (['TopologyUpdateDelay=3600', 'TopologyUpdateMaxDelay=3600'], True),
+        (['TopologyUpdateDelay=4'], False),
+        (['TopologyUpdateDelay=3601'], False),
+        (['TopologyUpdateMaxDelay=3601'], False),
+        (['TopologyUpdateDelay=60', 'TopologyUpdateMaxDelay=59'], False),
+        (['TopologyUpdateDelay=301'], False),        # above the default of TopologyUpdateMaxDelay
     ]
     conf = tmp_path / 'zabbix_server.conf'
     for lines, ok in cases:

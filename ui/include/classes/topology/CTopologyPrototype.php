@@ -115,17 +115,6 @@ class CTopologyPrototype {
 		return $warnings;
 	}
 
-	// The staleness indicator of a link. D235 (trial): the run writes "faded" into a link that no current row makes; the age of the link says nothing.
-	// A superseded link (topology-1-model.md "Replacement of discovered links", superseded state) lost its port to a newer one: it is stale
-	// whatever its last_seen says.
-	public static function isLinkStale(?int $last_seen, ?int $superseded_at = null, bool $faded = false): bool {
-		return $faded || $superseded_at !== null || $last_seen === null;
-	}
-
-	private static function supersededAt(array $link_attrs): ?int {
-		return isset($link_attrs['superseded_at']) ? (int) $link_attrs['superseded_at'] : null;
-	}
-
 	/**
 	 * Every hostid the CURRENTLY LOGGED-IN user has read access to. Not a filter someone chose —
 	 * a floor that always applies, the same way every other Zabbix page (Problems, Latest data,
@@ -560,11 +549,9 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * @param array|null $node_ids           restrict to relations where BOTH ends are in this set; null = unrestricted, today's default behavior.
-	 * @param bool       $include_superseded 2.138 (§12.3 "Superseded links"; FR-C V-5): the graph data has no superseded link, so the default is none; true reads them too (the context of a selected
-	 *                                       node, the panel's "Replaced links", and the tests of what a replaced link was)
+	 * @param array|null $node_ids  restrict to relations where BOTH ends are in this set; null = unrestricted, today's default behavior.
 	 */
-	public static function getRelations(?array $node_ids = null, bool $include_superseded = false): array {
+	public static function getRelations(?array $node_ids = null): array {
 		$relations = [];
 		// Permission floor, always applied: represented_by (device->host, resolved below straight off
 		// the Device row — topology-1-model.md "Nodes: Storage", no topo_edges row for this anymore) is the only relationship here
@@ -596,7 +583,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').($include_superseded ? '' : ' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at'));
+			' WHERE link.type='.zbx_dbstr('physical_link');
 		if ($node_ids !== null) {
 			$link_sql .= $node_ids
 				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('dst_port.device_id', $node_ids)
@@ -604,18 +591,6 @@ class CTopologyPrototype {
 		}
 		$rows = DBfetchArray(DBselect($link_sql));
 		$port_details = self::getPortDetails(array_merge(array_column($rows, 'port_a'), array_column($rows, 'port_b')));
-
-		// Lost precision (topology-1-model.md "Lost precision"): a port-level link that some latest snapshot
-		// confirms only at device level. The reporting side is the observation's local port; the remote port is the
-		// link's other end.
-		$lower_from = [];
-		if ($rows) {
-			$cursor = DBselect('SELECT edge_id,local_port_id FROM topo_link_state WHERE precision_lower=1 AND '.
-				dbConditionId('edge_id', array_column($rows, 'link_id')));
-			while ($observation = DBfetch($cursor, false)) {
-				$lower_from[$observation['edge_id']][$observation['local_port_id']] = true;
-			}
-		}
 
 		// A device pair can be reached by more than one physical_link (redundant cabling, or one
 		// manual + one LLDP-discovered link between the same two devices) — collapse to a single
@@ -626,71 +601,20 @@ class CTopologyPrototype {
 		// badge and its details are reachable even when the same two devices are also linked another way.
 		$contradictions = self::getContradictions();
 		$own_line = array_column($contradictions, 'edge_id', 'edge_id');
-		// Superseded edges that sit under a ghost line are not drawn while it is unacknowledged.
-		$hidden_edges = self::getEdgesHiddenByGhosts($contradictions);
-		// Active discovered links by port, to say which link replaced a superseded one ("Replaced on ...") when the link has no cause (superseded before 2.159).
-		$active_by_port = [];
-		$superseded_attrs = [];
 		foreach ($rows as $row) {
-			$row_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
-			if (self::supersededAt($row_attrs) === null) {
-				$active_by_port[$row['port_a']][] = $row;
-				$active_by_port[$row['port_b']][] = $row;
-			}
-			else {
-				$superseded_attrs[$row['link_id']] = $row_attrs;
-			}
-		}
-		// 2.159 (§12.5, FR-C V-5): the cause of the replacement; the link of superseded_by by its ends (any state: it can be superseded since)
-		$causes = $superseded_attrs ? self::replacementCauses($superseded_attrs) : [];
-		$by_ids = array_values(array_unique(array_filter(array_column($causes, 'by'))));
-		$by_links = [];
-		if ($by_ids) {
-			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,src_port.device_id AS device_a,CASE WHEN link.type='.zbx_dbstr('device_link').' THEN link.dst_id ELSE dst_port.device_id END AS device_b'.
-				' FROM topo_edges link JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id WHERE '.dbConditionId('link.id', $by_ids));
-			while ($by = DBfetch($cursor, false)) {
-				$by_links[(string) $by['id']] = $by;
-			}
-		}
-		foreach ($rows as $row) {
-			if (isset($hidden_edges[$row['link_id']])) {
-				continue;
-			}
 			$pair = [$row['device_a'], $row['device_b']];
 			sort($pair);
 			// 2.70 (§12.3 "Parallel links"): every drawn link is its own relation, with its own channels; the graph draws links between the same two nodes as separate curved
 			// lines (device-level links are still bundled, below)
 			$key = implode('-', $pair).'#'.$row['link_id'];
 			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
-			$superseded_at = self::supersededAt($link_attrs);
 			// Any source other than 'manual' (lldp, cdp, ...) is a discovered link. 'lldp' stays the normalized
 			// "discovered" value the frontend filter and styling already key on; the raw source rides along in
 			// discovery_source for labels.
 			$discovery_source = (string) ($link_attrs['discovered_via'] ?? 'lldp');
 			$discovered_via = $discovery_source === 'manual' ? 'manual' : 'lldp';
-			// An active link between the pair wins over a superseded one; among equals a discovered link wins.
-			$replace = !isset($device_links[$key])
-				|| ($device_links[$key]['superseded_at'] !== null && $superseded_at === null)
-				|| (($device_links[$key]['superseded_at'] === null) === ($superseded_at === null)
-					&& $discovered_via === 'lldp');
-			if ($replace) {
-				$replaced_by = null;
-				$cause = $causes[$row['link_id']] ?? null;
-				if ($superseded_at !== null && $cause !== null && $cause['known']) {
-					// the far Device of the link that took the port, seen from the port that the two links share
-					$by = $cause['by'] !== null ? ($by_links[$cause['by']] ?? null) : null;
-					if ($by !== null) {
-						$replaced_by = in_array((string) $by['src_id'], [(string) $row['port_a'], (string) $row['port_b']], true) ? $by['device_b'] : $by['device_a'];
-					}
-				}
-				elseif ($superseded_at !== null) {
-					foreach ([$row['port_a'], $row['port_b']] as $port_id) {
-						foreach ($active_by_port[$port_id] ?? [] as $active) {
-							$replaced_by = $active['port_a'] === $port_id ? $active['device_b'] : $active['device_a'];
-							break 2;
-						}
-					}
-				}
+			// among the links between the pair a discovered one wins
+			if (!isset($device_links[$key]) || $discovered_via === 'lldp') {
 				$port_a = $port_details[$row['port_a']] ?? [];
 				$port_b = $port_details[$row['port_b']] ?? [];
 				$last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
@@ -705,30 +629,15 @@ class CTopologyPrototype {
 					'target_lag_id' => $port_b['lag_id'] ?? null, 'target_lag' => $port_b['lag_name'] ?? null,
 					'source_speed' => $port_a['speed'] ?? null, 'target_speed' => $port_b['speed'] ?? null,
 					'source_alias' => $port_a['alias'] ?? null, 'target_alias' => $port_b['alias'] ?? null,
-					// 2.100 (§12.3, V-25): both ends are up reporter ports with different speeds (bps), not for a superseded link; computed here, never stored
-					'speed_mismatch' => $superseded_at === null ? (($m = CTopologySpeed::mismatch($port_a, $port_b)) === null ? null : ['source' => $m['a'], 'target' => $m['b']]) : null,
+					// 2.100 (§12.3, V-25): both ends are up reporter ports with different speeds (bps); computed here, never stored
+					'speed_mismatch' => ($m = CTopologySpeed::mismatch($port_a, $port_b)) === null ? null : ['source' => $m['a'], 'target' => $m['b']],
 					// 2.104 (§8.5, V-13): the LLDP and the CDP rows of the port name different remote ports of the far Device: the two port names (untrusted text, escaped on render)
-					'ports_differ' => $superseded_at === null && is_array($link_attrs['ports_differ'] ?? null)
+					'ports_differ' => is_array($link_attrs['ports_differ'] ?? null)
 						? ['lldp' => (string) ($link_attrs['ports_differ']['lldp'] ?? ''), 'cdp' => (string) ($link_attrs['ports_differ']['cdp'] ?? '')] : null,
-					// staleness indicator (topology-1-model.md "Disappearance and staleness"): rides along with whichever row won the discovered_via
-					// collapse above, same precedent — not a separate merge policy of its own.
-					'stale' => self::isLinkStale($last_seen, $superseded_at, !empty($link_attrs['faded'])),
+					// a faded link (model §8.4): only gone rows make it
+					'stale' => !empty($link_attrs['faded']),
 					// D187: the link panel always says when the link was last confirmed
 					'last_seen' => $last_seen,
-					'superseded_at' => $superseded_at, 'replaced_by_device' => $replaced_by,
-					// 2.159: who replaced it (the host name of the reporter or the name of the user; left out when the user can't see it)
-					'replaced_reporter' => $superseded_at !== null ? ($cause['reporter'] ?? null) : null,
-					'replaced_user' => $superseded_at !== null && ($cause['user'] ?? false) ? ['name' => $cause['user_name']] : null,
-					// topology-1-model.md "Lost precision" flag: one entry per side that sees only the far Device ("The remote port <Q> hasn't been
-					// confirmed since <last_seen_port>; <D> is still seen on this port."). last_seen_port is for display
-					// only; a row without it counts as last_seen.
-					'lost_precision' => array_values(array_filter([
-						isset($lower_from[$row['link_id']][$row['port_a']]) ? ['remote_port' => $port_b['name'] ?? null,
-							'remote_device' => $row['device_b']] : null,
-						isset($lower_from[$row['link_id']][$row['port_b']]) ? ['remote_port' => $port_a['name'] ?? null,
-							'remote_device' => $row['device_a']] : null
-					])),
-					'last_seen_port' => isset($link_attrs['last_seen_port']) ? (int) $link_attrs['last_seen_port'] : $last_seen,
 					// The stored link, so the manual-contradiction panel (topology-1-model.md "Contradiction")
 					// can tell which drawn line is which topo_edges row.
 					'edge_id' => $row['link_id'],
@@ -747,7 +656,7 @@ class CTopologyPrototype {
 		foreach ($device_links as $key => $relation) {
 			$relations[] = $relation + self::describeSeverity($severity_by_link[$key] ?? null);
 		}
-		foreach (self::getDeviceLevelRelations($node_ids, $own_line, $hidden_edges, $include_superseded) as $relation) {
+		foreach (self::getDeviceLevelRelations($node_ids, $own_line) as $relation) {
 			$relations[] = $relation;
 		}
 
@@ -764,13 +673,13 @@ class CTopologyPrototype {
 	 * @param array|null $node_ids  restrict to relations where BOTH Devices are in this set; null = unrestricted
 	 * @param array      $own_line  edge ids that keep a line of their own (contradicted / acknowledged manual links)
 	 */
-	private static function getDeviceLevelRelations(?array $node_ids, array $own_line, array $hidden_edges = [], bool $include_superseded = false): array {
+	private static function getDeviceLevelRelations(?array $node_ids, array $own_line): array {
 		$sql = 'SELECT link.id AS link_id,link.src_id AS port_id,link.dst_id AS far_device,'.
 				'src_port.device_id AS near_device,link.attrs AS link_attrs,link.created_at AS link_created_at'.
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_device ON dst_device.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('device_link').($include_superseded ? '' : ' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at'));
+			' WHERE link.type='.zbx_dbstr('device_link');
 		if ($node_ids !== null) {
 			$sql .= $node_ids
 				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('link.dst_id', $node_ids)
@@ -784,16 +693,12 @@ class CTopologyPrototype {
 
 		$bundles = [];
 		foreach ($rows as $row) {
-			if (isset($hidden_edges[$row['link_id']])) {
-				continue;
-			}
 			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
 			$pair = [$row['near_device'], $row['far_device']];
 			sort($pair);
 			$key = implode('-', $pair).(isset($own_line[$row['link_id']]) ? '#'.$row['link_id'] : '');
 			$discovery_source = (string) ($link_attrs['discovered_via'] ?? 'lldp');
 			$last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
-			$superseded_at = self::supersededAt($link_attrs);
 			$bundles[$key][] = [
 				'edge_id' => $row['link_id'],
 				'accepted_at' => isset($link_attrs['accepted_at']) ? (int) $link_attrs['accepted_at'] : null,
@@ -810,16 +715,12 @@ class CTopologyPrototype {
 				'discovered_via' => $discovery_source === 'manual' ? 'manual' : 'lldp',
 				'discovery_source' => $discovery_source,
 				'last_seen' => $last_seen,
-				'stale' => self::isLinkStale($last_seen, $superseded_at, !empty($link_attrs['faded'])),
-				'superseded_at' => $superseded_at
+				'stale' => !empty($link_attrs['faded'])
 			];
 		}
 
 		$relations = [];
-		foreach ($bundles as $links) {
-			// Like physical links: an active link between the pair wins over a superseded one.
-			$active = array_values(array_filter($links, static fn (array $l): bool => $l['superseded_at'] === null));
-			$shown = $active ?: $links;
+		foreach ($bundles as $shown) {
 			usort($shown, static fn (array $a, array $b): int => (int) $a['edge_id'] <=> (int) $b['edge_id']);
 			$first = $shown[0];
 			$manual = !array_filter($shown, static fn (array $l): bool => $l['discovered_via'] !== 'manual');
@@ -829,7 +730,6 @@ class CTopologyPrototype {
 				'discovery_source' => $manual ? 'manual' : $first['discovery_source'],
 				'count' => count($shown), 'links' => $shown,
 				'stale' => !array_filter($shown, static fn (array $l): bool => !$l['stale']),
-				'superseded_at' => $active ? null : max(array_column($shown, 'superseded_at')),
 				// Same contract as physical links: the stored link, for the manual-contradiction panel.
 				'edge_id' => $first['edge_id'],
 				'accepted_at' => $first['accepted_at'] ?? null
@@ -889,7 +789,7 @@ class CTopologyPrototype {
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
 			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at')      // 2.138: a superseded link is no hop
+			' WHERE link.type='.zbx_dbstr('physical_link')
 		);
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];
@@ -900,7 +800,7 @@ class CTopologyPrototype {
 			'SELECT src_port.device_id AS device_a,link.dst_id AS device_b'.
 			' FROM topo_edges link'.
 			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' WHERE link.type='.zbx_dbstr('device_link').' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at')
+			' WHERE link.type='.zbx_dbstr('device_link')
 		);
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];
@@ -1033,8 +933,8 @@ class CTopologyPrototype {
 		if (!$run || (int) $run['finished_at'] === 0) {
 			return $why('never_ran', '');
 		}
-		// 4. the last full run left a Device with a link that is not superseded
-		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']).' AND '.CTopologyJson::missing('attrs', '$.superseded_at'), 1), false)) {
+		// 4. the last full run left a Device with a link
+		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']), 1), false)) {
 			return $why('no_links', '');
 		}
 
@@ -1055,67 +955,6 @@ class CTopologyPrototype {
 		}
 
 		return false;
-	}
-
-	/**
-	 * The superseded links of a selected node and the nodes at their other ends (model 2.138 §12.3 "Superseded links"; FR-C V-5 item 2): the context of a selection. The graph data has no superseded
-	 * link (§12.1), so the page reads them when a node is selected and draws them faded, with the node at the other end when it is not drawn, and removes them when the selection ends.
-	 *
-	 * @param string $node_id  a Device, a Host or a Proxy (for a Host or a Proxy: the Devices that it represents)
-	 *
-	 * @return array  ['relations' => the superseded physical and device-level links of the node, plus the represented_by relations of the nodes at the other ends, 'devices' => those nodes as getDevices()]
-	 */
-	public static function getSupersededContext(string $node_id): array {
-		$none = ['relations' => [], 'devices' => []];
-		$own = [];
-		$result = DBselect('SELECT id,type FROM topo_nodes WHERE id='.zbx_dbstr($node_id));
-		if (!($node = DBfetch($result, false))) {
-			return $none;
-		}
-		if ($node['type'] === 'device') {
-			$own[] = (string) $node['id'];
-		}
-		elseif (in_array($node['type'], ['host', 'proxy'], true)) {
-			$result = DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id='.zbx_dbstr($node['id']));
-			while ($row = DBfetch($result, false)) {
-				$own[] = (string) $row['id'];
-			}
-		}
-		if (!$own) {
-			return $none;
-		}
-		// the other ends of the superseded links of these Devices
-		$others = [];
-		$result = DBselect('SELECT src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').' AND '.CTopologyJson::exists('link.attrs', '$.superseded_at').
-			' AND ('.dbConditionId('src_port.device_id', $own).' OR '.dbConditionId('dst_port.device_id', $own).')');
-		while ($row = DBfetch($result, false)) {
-			$others[] = (string) (in_array((string) $row['device_a'], $own, true) ? $row['device_b'] : $row['device_a']);
-		}
-		$result = DBselect('SELECT src_port.device_id AS device_a,link.dst_id AS device_b FROM topo_edges link JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' WHERE link.type='.zbx_dbstr('device_link').' AND '.CTopologyJson::exists('link.attrs', '$.superseded_at').
-			' AND ('.dbConditionId('src_port.device_id', $own).' OR '.dbConditionId('link.dst_id', $own).')');
-		while ($row = DBfetch($result, false)) {
-			$others[] = (string) (in_array((string) $row['device_a'], $own, true) ? $row['device_b'] : $row['device_a']);
-		}
-		$others = array_values(array_unique(array_diff($others, $own)));
-		if (!$others) {
-			return $none;
-		}
-		$scope = array_merge($own, $others);
-		// the Host or Proxy of each Device is drawn instead of it (§12.1): it is in the answer too
-		$result = DBselect('SELECT represented_by_node_id FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND represented_by_node_id IS NOT NULL AND '.dbConditionId('id', $scope));
-		while ($row = DBfetch($result, false)) {
-			$scope[] = (string) $row['represented_by_node_id'];
-		}
-		$scope = array_values(array_unique($scope));
-		$relations = array_values(array_filter(self::getRelations($scope, true), static fn (array $relation): bool => $relation['type'] === 'represented_by'
-			|| (in_array($relation['type'], ['physical_link', 'device_link'], true) && ($relation['superseded_at'] ?? null) !== null
-				&& (in_array((string) $relation['source'], $own, true) || in_array((string) $relation['target'], $own, true)))));
-		$shown = array_diff($scope, $own);      // the nodes of the selection are drawn already
-
-		return ['relations' => $relations, 'devices' => self::getDevices(array_values($shown), [])];
 	}
 
 	private static function emptyGraph(array $state): array {
@@ -1176,7 +1015,7 @@ class CTopologyPrototype {
 		if ($count <= self::VIEW_NODE_LIMIT || !$unrepresented) {
 			return $count;
 		}
-		// the groups of leaves: a Device without association with one link that is not superseded in the whole topology, discovered, at a node of the view
+		// the groups of leaves: a Device without association with one link in the whole topology, discovered, at a node of the view
 		$in_junction = array_flip(array_map('strval', self::junctionDeviceIds($junctions)));
 		$links = [];      // Device id => [number of links, the other end Device id or null, manual]
 		$cursor = DBselect('SELECT link.type,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS port_device_b,link.dst_id AS dst_id FROM topo_edges link'.
@@ -1184,9 +1023,6 @@ class CTopologyPrototype {
 			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']));
 		while ($row = DBfetch($cursor, false)) {
 			$attrs = self::attrs($row);
-			if (self::supersededAt($attrs) !== null) {
-				continue;
-			}
 			$a = (string) $row['device_a'];
 			$b = (string) ($row['type'] === 'physical_link' ? $row['port_device_b'] : $row['dst_id']);
 			if ($a === '' || $b === '' || $a === $b) {
@@ -1345,11 +1181,11 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * Device id => the number of links that are not superseded in the WHOLE topology (physical and device-level; §12.8: a leaf is counted by the whole topology, not by the view).
+	 * Device id => the number of links in the WHOLE topology (physical and device-level; §12.8: a leaf is counted by the whole topology, not by the view).
 	 */
 	/**
-	 * The manual Devices (model §9.7) that have no active link and no Host, and that the user may see (access spec §3.2): such a Device has no evidence host, so it is visible to a Super admin and
-	 * to the user who created it (`created_by`). A link that is superseded is no link (as in getTopologyLinkCounts()). D147.
+	 * The manual Devices (model §9.7) that have no link and no Host, and that the user may see (access spec §3.2): such a Device has no evidence host, so it is visible to a Super admin and
+	 * to the user who created it (`created_by`). D147.
 	 *
 	 * @return string[]  topo_nodes.id values
 	 */
@@ -1411,9 +1247,6 @@ class CTopologyPrototype {
 			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link'])
 		);
 		while ($row = DBfetch($cursor, false)) {
-			if (self::supersededAt(self::attrs($row)) !== null) {
-				continue;
-			}
 			$a = (string) $row['device_a'];
 			$b = (string) ($row['type'] === 'physical_link' ? $row['port_device_b'] : $row['dst_id']);
 			if ($a === '' || $b === '' || $a === $b) {
@@ -1908,17 +1741,16 @@ class CTopologyPrototype {
 			' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
 			' WHERE o.device_id IS NOT NULL AND '.dbConditionId('o.local_port_id', $port_ids).' AND '.dbConditionString('o.outcome', ['port_limit', 'old_snapshot'], true)
 		));
-		// an active manual link on the Port suppresses the projection (§12.6); a superseded one does not
+		// a manual link on the Port suppresses the projection (§12.6)
 		$suppressed = [];
 		$links_on_port = [];
 		$cursor = DBselect('SELECT id,src_id,dst_id,attrs FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
 			' AND ('.dbConditionId('src_id', $port_ids).' OR '.dbConditionId('dst_id', $port_ids).')');
 		while ($row = DBfetch($cursor, false)) {
 			$attrs = self::attrs($row);
-			$active = self::supersededAt($attrs) === null;
 			foreach ([(string) $row['src_id'], (string) $row['dst_id']] as $end) {
 				if (isset($reporters[$end])) {
-					if ($active && ($attrs['discovered_via'] ?? null) === 'manual') {
+					if (($attrs['discovered_via'] ?? null) === 'manual') {
 						$suppressed[$end] = true;
 					}
 					$links_on_port[$end][] = ['id' => (string) $row['id'], 'far' => (string) ($end === (string) $row['src_id'] ? $row['dst_id'] : $row['src_id'])];
@@ -2031,9 +1863,7 @@ class CTopologyPrototype {
 		// No DISTINCT here (unlike before the severity field existed): a neighbor reached via more than one
 		// physical_link (e.g. redundant cabling) needs every one of those links' port pairs collected so the
 		// severity aggregation below sees every relevant port, not just whichever row happened to come first.
-		// Superseded edges under an unacknowledged ghost line are not drawn (topology-1-model.md "Contradicted manual links").
 		$contradictions = self::getContradictions();
-		$hidden_edges = self::getEdgesHiddenByGhosts($contradictions);
 		$result = DBselect(
 			'SELECT device.id,device.type,device.attrs,link.attrs AS link_attrs,link.id AS link_id,local_port.id AS local_port_id,'.
 				'remote_port.id AS remote_port_id'.
@@ -2058,9 +1888,6 @@ class CTopologyPrototype {
 		// staleness indicator (topology-1-model.md "Disappearance and staleness"): last_seen of whichever physical_link row is currently "the" one
 		// shown for this neighbor — updated in lockstep with $link_ports below (same row wins both).
 		$last_seen = [];
-		// topology-1-model.md "Replacement of discovered links": a superseded link is stale; an active link to the same neighbor
-		// takes precedence over it, the same way an LLDP-confirmed one does over a manual one.
-		$superseded_at = [];
 		// Which specific port pair to LABEL the link with, for the "Link details" panel — a
 		// neighbor reached via more than one physical_link (redundant cabling) still only shows
 		// one pair, upgraded to an LLDP-confirmed pair the same moment $discovered_via upgrades
@@ -2070,9 +1897,6 @@ class CTopologyPrototype {
 		// are read from it, so they describe the same link as the port pair does.
 		$shown = [];
 		while ($row = DBfetch($result)) {
-			if (isset($hidden_edges[$row['link_id']])) {
-				continue;
-			}
 			if (!array_key_exists($row['id'], $neighbors)) {
 				$attrs = self::attrs($row);
 				$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => $attrs['sysname'],
@@ -2088,19 +1912,6 @@ class CTopologyPrototype {
 			// throughout this class: if any one of them is LLDP-confirmed, render the neighbor link as such.
 			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
 			$row_last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
-			$row_superseded = self::supersededAt($link_attrs);
-			if ($row_superseded !== null && array_key_exists($row['id'], $superseded_at)
-					&& $superseded_at[$row['id']] === null) {
-				continue; // an active link to this neighbor is already the one shown
-			}
-			if ($row_superseded === null && ($superseded_at[$row['id']] ?? null) !== null) {
-				// the first row seen was a superseded link: this active one replaces it as "the" link
-				$discovered_via[$row['id']] = 'manual';
-				$link_ports[$row['id']] = ['local' => $row['local_port_id'], 'remote' => $row['remote_port_id']];
-				$shown[$row['id']] = ['edge_id' => $row['link_id'], 'attrs' => $link_attrs];
-				unset($last_seen[$row['id']]);
-			}
-			$superseded_at[$row['id']] = $row_superseded;
 			if (($link_attrs['discovered_via'] ?? 'lldp') !== 'manual') {
 				if ($discovered_via[$row['id']] !== 'lldp') {
 					$link_ports[$row['id']] = ['local' => $row['local_port_id'], 'remote' => $row['remote_port_id']];
@@ -2136,43 +1947,23 @@ class CTopologyPrototype {
 			' WHERE link.type='.zbx_dbstr('device_link').' AND link.dst_id='.zbx_dbstr($deviceid)
 		);
 		while ($row = DBfetch($device_level, false)) {
-			if ((string) $row['id'] === $deviceid || isset($hidden_edges[$row['link_id']])) {
+			// Already reached by a physical_link (port-level precision wins) or by another device-level link.
+			if ((string) $row['id'] === $deviceid || array_key_exists($row['id'], $neighbors)) {
 				continue;
 			}
 			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
-			$row_superseded = self::supersededAt($link_attrs);
 			$row_last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
 			$source = (string) ($link_attrs['discovered_via'] ?? 'lldp');
-			if (array_key_exists($row['id'], $neighbors)) {
-				// Already reached by a physical_link: port-level precision wins. Already reached by another device-level
-				// link: an active one only replaces a superseded one.
-				if (!isset($link_types[$row['id']])
-						|| !($row_superseded === null && ($superseded_at[$row['id']] ?? null) !== null)) {
-					continue;
-				}
-			}
-			else {
-				$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => self::attrs($row)['sysname'] ?? null,
-					'monitoring_state' => null];
-				$link_types[$row['id']] = 'device_link';
-			}
+			$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => self::attrs($row)['sysname'] ?? null,
+				'monitoring_state' => null];
+			$link_types[$row['id']] = 'device_link';
 			$link_ports[$row['id']] = ['local' => $row['local_port_id'], 'remote' => $row['remote_port_id']];
 			$shown[$row['id']] = ['edge_id' => $row['link_id'], 'attrs' => $link_attrs];
 			$discovered_via[$row['id']] = $source === 'manual' ? 'manual' : 'lldp';
 			$discovery_source[$row['id']] = $source;
 			$last_seen[$row['id']] = $row_last_seen;
-			$superseded_at[$row['id']] = $row_superseded;
 		}
 
-		// Lost precision (topology-1-model.md "Lost precision"): some latest snapshot confirms the shown link only at device level.
-		$precision_lower = [];
-		if ($shown) {
-			$cursor = DBselect('SELECT DISTINCT edge_id FROM topo_link_state WHERE precision_lower=1 AND '.
-				dbConditionId('edge_id', array_column($shown, 'edge_id')));
-			while ($observation = DBfetch($cursor, false)) {
-				$precision_lower[$observation['edge_id']] = true;
-			}
-		}
 		$contradiction_by_edge = array_column($contradictions, null, 'edge_id');
 
 		$represented_ids = self::getRepresentedIds(array_keys($neighbors));
@@ -2205,8 +1996,8 @@ class CTopologyPrototype {
 			$neighbor['represented_hostid'] = $representing_hostids[$id] ?? null;
 			$neighbor['discovered_via'] = $discovered_via[$id];
 			$neighbor['discovery_source'] = $discovery_source[$id];
-			$neighbor['stale'] = self::isLinkStale($last_seen[$id] ?? null, $superseded_at[$id] ?? null, !empty($shown[$id]['attrs']['faded']));
-			$neighbor['superseded_at'] = $superseded_at[$id] ?? null;
+			// faded: only lost or old neighbor rows make the link (model §8.4)
+			$neighbor['stale'] = !empty($shown[$id]['attrs']['faded']);
 			// The rest of the per-link fields (topology-1-model.md "API"), all from the stored link that is shown.
 			$link = $shown[$id];
 			$link_attrs = $link['attrs'];
@@ -2218,9 +2009,8 @@ class CTopologyPrototype {
 			$neighbor['last_seen'] = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
 			$neighbor['last_seen_port'] = isset($link_attrs['last_seen_port']) ? (int) $link_attrs['last_seen_port']
 				: $neighbor['last_seen'];
-			$neighbor['precision_lower'] = isset($precision_lower[$link['edge_id']]);
 			// 2.104 (V-13): the mark of a port-level link whose far Device the LLDP and the CDP rows name at different ports
-			$neighbor['ports_differ'] = $neighbor['link_type'] === 'physical_link' && self::supersededAt($link_attrs) === null && is_array($link_attrs['ports_differ'] ?? null)
+			$neighbor['ports_differ'] = $neighbor['link_type'] === 'physical_link' && is_array($link_attrs['ports_differ'] ?? null)
 				? ['lldp' => (string) ($link_attrs['ports_differ']['lldp'] ?? ''), 'cdp' => (string) ($link_attrs['ports_differ']['cdp'] ?? '')] : null;
 			// far_port_reason and the hint exist on device_links only; the hint is untrusted text, escaped on render.
 			$neighbor['far_port_reason'] = $neighbor['link_type'] === 'device_link'
@@ -2291,116 +2081,8 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * The Replaced links of a node panel (model 2.138 §12.5; FR-C V-5 item 3, V-14): one row for each superseded link of the Device, newest first: the old neighbor, both ports, `superseded_at` and the
-	 * link that replaced it on the port (the active link of the same local port: its neighbor and port), null when nothing did. Read with the ports of the panel, as the Links section.
-	 *
-	 * @return array  list of ['edge_id', 'neighbor_id', 'neighbor' (label), 'port', 'remote_port' (null at device level), 'superseded_at', 'discovered_via', 'replaced_by' => [...]|null]
-	 */
-	public static function getReplacedLinks(string $deviceid): array {
-		$rows = [];
-		$result = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.CTopologyJson::exists('link.attrs', '$.superseded_at').
-			' AND (src_port.device_id='.zbx_dbstr($deviceid).' OR dst_port.device_id='.zbx_dbstr($deviceid).' OR (link.type='.zbx_dbstr('device_link').' AND link.dst_id='.zbx_dbstr($deviceid).'))');
-		while ($row = DBfetch($result, false)) {
-			$rows[] = $row;
-		}
-		if (!$rows) {
-			return [];
-		}
-		// the near and the far end of each link, from the Device of the panel
-		$ends = [];
-		foreach ($rows as $row) {
-			$near_is_src = (string) $row['device_a'] === $deviceid;
-			$ends[$row['id']] = [
-				'near_port' => $near_is_src ? (string) $row['src_id'] : ($row['type'] === 'physical_link' ? (string) $row['dst_id'] : null),
-				'far_port' => $row['type'] === 'physical_link' ? ($near_is_src ? (string) $row['dst_id'] : (string) $row['src_id']) : null,
-				'far_device' => $row['type'] === 'physical_link' ? (string) ($near_is_src ? $row['device_b'] : $row['device_a']) : (string) ($near_is_src ? $row['dst_id'] : $row['device_a'])
-			];
-		}
-		// the active links on the same local ports: what replaced the superseded ones
-		$near_ports = array_values(array_filter(array_column($ends, 'near_port')));
-		$active = [];      // local port id => ['edge_id', 'far_port', 'far_device']
-		if ($near_ports) {
-			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
-				' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-				' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']).' AND '.CTopologyJson::missing('link.attrs', '$.superseded_at').
-				' AND ('.dbConditionId('link.src_id', $near_ports).' OR (link.type='.zbx_dbstr('physical_link').' AND '.dbConditionId('link.dst_id', $near_ports).'))');
-			while ($link = DBfetch($cursor, false)) {
-				$near = in_array((string) $link['src_id'], $near_ports, true) ? (string) $link['src_id'] : (string) $link['dst_id'];
-				$far_is_dst = $near === (string) $link['src_id'];
-				$active[$near] ??= ['edge_id' => (string) $link['id'], 'far_port' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['dst_id'] : $link['src_id']) : null,
-					'far_device' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['device_b'] : $link['device_a']) : (string) $link['dst_id']];
-			}
-		}
-		// 2.159: the cause of each replacement; the link of superseded_by from the shared port: its far port and far Device (any state: it can be superseded since)
-		$causes = self::replacementCauses(array_combine(array_map('strval', array_column($rows, 'id')), array_map(static fn (array $row): array => self::attrs($row), $rows)));
-		$by_links = [];      // the edge id of the link that took the port => [superseded edge id => ['edge_id', 'far_port', 'far_device']]
-		$by_ids = array_values(array_unique(array_filter(array_column($causes, 'by'))));
-		if ($by_ids) {
-			$cursor = DBselect('SELECT link.id,link.type,link.src_id,link.dst_id,src_port.device_id AS device_a,dst_port.device_id AS device_b FROM topo_edges link'.
-				' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-				' WHERE '.dbConditionId('link.id', $by_ids));
-			$by_rows = [];
-			while ($link = DBfetch($cursor, false)) {
-				$by_rows[(string) $link['id']] = $link;
-			}
-			foreach ($rows as $row) {
-				$link = $by_rows[$causes[(string) $row['id']]['by'] ?? ''] ?? null;
-				if ($link === null) {
-					continue;
-				}
-				// a row is the link that replaced the old one on the port of the panel (§12.5): only a link that took the near port of this Device; a link that took the port at the
-				// other end (seen from the old neighbor) replaced nothing on this port, as before (the reporter is still said)
-				$shared = $ends[$row['id']]['near_port'];
-				if ($shared === null || ((string) $link['src_id'] !== $shared && !($link['type'] === 'physical_link' && (string) $link['dst_id'] === $shared))) {
-					continue;
-				}
-				$far_is_dst = $shared === (string) $link['src_id'];
-				$by_links[(string) $link['id']][(string) $row['id']] = ['edge_id' => (string) $link['id'],
-					'far_port' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['dst_id'] : $link['src_id']) : null,
-					'far_device' => $link['type'] === 'physical_link' ? (string) ($far_is_dst ? $link['device_b'] : $link['device_a']) : (string) $link['dst_id']];
-			}
-		}
-		$by_ends = array_merge([], ...array_values(array_map('array_values', $by_links)));
-		$port_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'near_port'), array_column($ends, 'far_port'), array_column($active, 'far_port'),
-			array_column($by_ends, 'far_port')))));
-		$ports = $port_ids ? self::getPortDetails($port_ids) : [];
-		$device_ids = array_values(array_unique(array_filter(array_merge(array_column($ends, 'far_device'), array_column($active, 'far_device'), array_column($by_ends, 'far_device')))));
-		$labels = [];
-		if ($device_ids) {
-			$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE type='.zbx_dbstr('device').' AND '.dbConditionId('id', $device_ids));
-			while ($device = DBfetch($cursor, false)) {
-				$attrs = self::attrs($device);
-				$labels[(string) $device['id']] = self::nodeLabel('device', null, $attrs['sysname'] ?? null, $attrs['chassis_id'] ?? null, $attrs['mgmt_ip'] ?? null);
-			}
-		}
-		$out = [];
-		foreach ($rows as $row) {
-			$end = $ends[$row['id']];
-			$link_attrs = self::attrs($row);
-			$cause = $causes[(string) $row['id']];
-			// 2.159: the link of superseded_by when the cause is known (null when no link took the port); else the active link of the same local port, as before
-			$replacement = $cause['known'] ? ($cause['by'] !== null ? ($by_links[$cause['by']][(string) $row['id']] ?? null) : null)
-				: ($end['near_port'] !== null ? ($active[$end['near_port']] ?? null) : null);
-			$out[] = ['edge_id' => (string) $row['id'], 'neighbor_id' => $end['far_device'], 'neighbor' => $labels[$end['far_device']] ?? '?',
-				'port' => $end['near_port'] !== null ? ($ports[$end['near_port']]['name'] ?? null) : null,
-				'remote_port' => $end['far_port'] !== null ? ($ports[$end['far_port']]['name'] ?? null) : null,
-				'superseded_at' => (int) self::supersededAt($link_attrs), 'discovered_via' => ($link_attrs['discovered_via'] ?? 'lldp') === 'manual' ? 'manual' : 'lldp',
-				'replaced_by' => $replacement === null ? null : ['edge_id' => $replacement['edge_id'], 'neighbor_id' => $replacement['far_device'], 'neighbor' => $labels[$replacement['far_device']] ?? '?',
-					'port' => $replacement['far_port'] !== null ? ($ports[$replacement['far_port']]['name'] ?? null) : null],
-				// 2.159 (§12.5, FR-C V-5): reported by <host>, or the user of the manual link that took the port; left out when the user can't see it (access spec §3.4, §3.11)
-				'reporter' => $cause['reporter'], 'user' => $cause['user'] ? ['name' => $cause['user_name']] : null];
-		}
-		usort($out, static fn (array $a, array $b): int => $b['superseded_at'] <=> $a['superseded_at'] ?: (int) $b['edge_id'] <=> (int) $a['edge_id']);
-
-		return $out;
-	}
-
-	/**
 	 * The port table of a Device (topology-1-model.md §11 /ports, §12.5 "Port table groups"): each port in exactly one group, by the first rule that is true:
-	 * connected (an end of a physical_link or device_link that is not superseded; stale counts), lag, mgmt, virtual (by if_type), mac_only (learned_macs not
+	 * connected (an end of a physical_link or device_link; faded counts), lag, mgmt, virtual (by if_type), mac_only (learned_macs not
 	 * empty or learned_mac_count set), no_neighbor (all other ports). oper_status / admin_status are columns, not groups. Groups in this order; an empty
 	 * group is left out. Each port carries its group id.
 	 */
@@ -2425,24 +2107,7 @@ class CTopologyPrototype {
 		// DB round trip and dozens, on a device with many connected ports.
 		$rows = [];
 		$connected_port_ids = [];
-		$seen_ports = [];
 		while ($row = DBfetch($result, false)) {
-			// A superseded link (topology-1-model.md "Replacement of discovered links", superseded state) is not active: it neither connects the
-			// port nor gives it a second row next to the link that replaced it.
-			if ($row['linkid'] !== null
-					&& self::supersededAt(json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR)) !== null) {
-				if (isset($seen_ports[$row['id']])) {
-					continue;
-				}
-				$row['linkid'] = null;
-				$row['link_attrs'] = null;
-				$row['linked_port_id'] = null;
-			}
-			elseif ($row['linkid'] !== null && isset($seen_ports[$row['id']])) {
-				// an active link after a superseded placeholder for the same port: it takes the port's row
-				$rows = array_values(array_filter($rows, static fn (array $r): bool => $r['id'] !== $row['id']));
-			}
-			$seen_ports[$row['id']] = true;
 			$rows[] = $row;
 			if ($row['linkid'] !== null) {
 				$connected_port_ids[] = $row['id'];
@@ -2470,7 +2135,7 @@ class CTopologyPrototype {
 		}
 
 		// Device-level links (device-level-edge spec): a port whose link ends at a Device is connected too, to a Device
-		// whose port is not known. An active one only; the port keeps its row either way.
+		// whose port is not known.
 		$device_level = [];
 		$cursor = DBselect(
 			'SELECT link.id,link.src_id,link.dst_id,link.attrs,device.attrs AS device_attrs'.
@@ -2481,18 +2146,16 @@ class CTopologyPrototype {
 		);
 		while ($link = DBfetch($cursor)) {
 			$link_attrs = json_decode($link['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
-			if (self::supersededAt($link_attrs) === null) {
-				$device_level[$link['src_id']] = [
-					'id' => $link['id'], 'discovered_via' => (string) ($link_attrs['discovered_via'] ?? 'lldp'),
-					'reason' => (string) ($link_attrs['far_port_reason'] ?? ''),
-					'device' => self::nodeLabel('device', null, ...array_map(static fn (string $key): ?string =>
-						json_decode($link['device_attrs'], true)[$key] ?? null, ['sysname', 'chassis_id', 'mgmt_ip'])),
-					'device_id' => (string) $link['dst_id'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null, 'faded' => !empty($link_attrs['faded'])
-				];
-			}
+			$device_level[$link['src_id']] = [
+				'id' => $link['id'], 'discovered_via' => (string) ($link_attrs['discovered_via'] ?? 'lldp'),
+				'reason' => (string) ($link_attrs['far_port_reason'] ?? ''),
+				'device' => self::nodeLabel('device', null, ...array_map(static fn (string $key): ?string =>
+					json_decode($link['device_attrs'], true)[$key] ?? null, ['sysname', 'chassis_id', 'mgmt_ip'])),
+				'device_id' => (string) $link['dst_id'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null, 'faded' => !empty($link_attrs['faded'])
+			];
 		}
 
-		// 2.87 (§11, task 102): the load (§4.8) is read only for the ports of the Links section, an end of a link that is not superseded (the rows of a superseded link have no linkid here) or of a
+		// 2.87 (§11, task 102): the load (§4.8) is read only for the ports of the Links section, an end of a link or of a
 		// device-level link; the other ports have no load fields. The read of the last values of the items of a port (two values of each item, one query for each item) was the time of the call.
 		// 2.93 (§3.2): the items of the ports are found now (one lookup); a bound manual port whose interface is not found shows "interface not found" (§9.7)
 		$wanted = [];
@@ -2561,13 +2224,12 @@ class CTopologyPrototype {
 				'remote_lag' => $row['linkid'] !== null ? ($far_details[$row['linked_port_id']]['lag_name'] ?? null) : null,
 				'remote_device_id' => $row['linkid'] !== null ? ($far_devices[$row['linked_port_id']] ?? null) : ($device_link['device_id'] ?? null),
 				'last_seen' => $row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($device_link['last_seen'] ?? null),
-				'stale' => self::isLinkStale($row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($device_link['last_seen'] ?? null), null,
-					$row['linkid'] !== null ? !empty($link_attrs_of_row['faded']) : !empty($device_link['faded'])),
+				'stale' => $row['linkid'] !== null ? !empty($link_attrs_of_row['faded']) : !empty($device_link['faded']),
 				'speed' => self::speedBps($attrs['speed'] ?? null),
 				// 2.100: the port alias (ifAlias) of this port and of the far port, shown only; the mark "speed mismatch" of a port-level link whose ends are up reporter ports with different speeds (V-25)
 				'alias' => ($attrs['alias'] ?? '') !== '' ? (string) $attrs['alias'] : null,
 				'remote_alias' => $row['linkid'] !== null ? ($far_details[$row['linked_port_id']]['alias'] ?? null) : null,
-				'speed_mismatch' => $row['linkid'] !== null && self::supersededAt($link_attrs_of_row) === null
+				'speed_mismatch' => $row['linkid'] !== null
 					&& ($m = CTopologySpeed::mismatch(self::portFacts($attrs) + ['oper_status' => $attrs['oper_status'] ?? null], $far_details[$row['linked_port_id']] ?? [])) !== null
 					? ['local' => $m['a'], 'remote' => $m['b']] : null,
 				// (no `load` key on a port that is not in the Links section, set below)
@@ -2756,9 +2418,7 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * A manual physical_link between two ports. When the active discovered link on the port already joins these two
-	 * ports, nothing changes and that link is returned (topology-1-model.md "Manual links": creation, "Same ends already
-	 * discovered").
+	 * A manual physical_link between two ports. It takes the place of the discovered links on them, also of one with the same ends (topology-1-model.md §9.1).
 	 *
 	 * @return string  the edge id
 	 */
@@ -2769,61 +2429,20 @@ class CTopologyPrototype {
 
 		self::assertPortOnDevice($src_port_id);
 		self::assertPortOnDevice($dst_port_id);
+		self::claimPortsForManualLink([$src_port_id, $dst_port_id]);
 
-		foreach (self::getActiveLinksOnPort($src_port_id) as $link) {
-			if ($link['type'] === 'physical_link' && self::isDiscovered($link)
-					&& self::farPortOf($link, $src_port_id) === $dst_port_id) {
-				return (string) $link['id'];
-			}
-		}
-
-		$superseded = self::claimPortsForManualLink([$src_port_id, $dst_port_id], $userid);
-		self::upsertPhysicalLink($src_port_id, $dst_port_id, 'manual', $userid);
-
+		// the direction is canonical (the numerically smaller port id is src_id), so A-B and B-A are one row
 		[$low, $high] = (int) $src_port_id < (int) $dst_port_id ? [$src_port_id, $dst_port_id] : [$dst_port_id, $src_port_id];
 
-		$id = (string) DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
-			' AND src_id='.zbx_dbstr($low).' AND dst_id='.zbx_dbstr($high), 1))['id'];
-		self::setReplacedBy($superseded, $id);
-
-		return $id;
+		return self::insertManualLink('physical_link', $low, $high, $userid === null ? [] : ['created_by' => $userid, 'created_at' => time()]);
 	}
 
-	/**
-	 * The cause of the last replacement of superseded links, as the page shows it (model §12.5 "Replaced links", FR-C V-5; 2.159): "replaced at <time> by <link>, reported by <host>", or by the user
-	 * of a manual link that took the port. A part the user can't see is left out (access spec §3.4): the host only when the user can read it (host.get with the user's rights), the user by §3.11
-	 * (userName(): null is "another user"). `known` is false for a link superseded before the cause was written: then the caller falls back to the active link of the port, as before.
-	 *
-	 * @param array $attrs_by_edge  edge id => the attrs of a superseded link
-	 *
-	 * @return array  edge id => ['known' => bool, 'by' => the edge id of the link that took the port|null, 'reporter' => host name|null, 'user' => true|false (a user took it), 'user_name' => name|null]
-	 */
-	public static function replacementCauses(array $attrs_by_edge): array {
-		$hostids = [];
-		foreach ($attrs_by_edge as $attrs) {
-			if (isset($attrs['superseded_reporter'])) {
-				$hostids[(string) $attrs['superseded_reporter']] = true;
-			}
-		}
-		$host_names = [];
-		if ($hostids) {
-			foreach (API::Host()->get(['output' => ['hostid', 'name'], 'hostids' => array_keys($hostids)]) as $host) {
-				$host_names[(string) $host['hostid']] = (string) $host['name'];
-			}
-		}
-		$out = [];
-		foreach ($attrs_by_edge as $id => $attrs) {
-			$user = isset($attrs['superseded_user']) && (string) $attrs['superseded_user'] !== '';
-			$out[(string) $id] = [
-				'known' => array_intersect_key($attrs, array_flip(CTopologyReplacement::FIELDS)) !== [],
-				'by' => isset($attrs['superseded_by']) ? (string) $attrs['superseded_by'] : null,
-				'reporter' => isset($attrs['superseded_reporter']) ? ($host_names[(string) $attrs['superseded_reporter']] ?? null) : null,
-				'user' => $user,
-				'user_name' => $user ? self::userName($attrs['superseded_user']) : null
-			];
-		}
+	private static function insertManualLink(string $type, string $src_id, string $dst_id, array $attrs): string {
+		$id = DB::reserveIds('topo_edges', 1);
+		DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES ('.zbx_dbstr($id).','.zbx_dbstr($type).','.zbx_dbstr($src_id).','.zbx_dbstr($dst_id).','.
+			zbx_dbstr(json_encode(['discovered_via' => 'manual'] + $attrs)).','.time().')');
 
-		return $out;
+		return (string) $id;
 	}
 
 	/**
@@ -2859,21 +2478,14 @@ class CTopologyPrototype {
 
 	// ---- Manual device-level links (topology-1-model.md "Manual links": creation) ----
 
-	/**
-	 * The active (not superseded) links on a port, either type and either end of a physical_link. A device_link
-	 * occupies only its local port (topology-1-model.md "Port uniqueness"), so it is looked up by src_id. Normally at
-	 * most one; older data can hold more (topology-1-model.md "Legacy cleanup").
-	 */
-	private static function getActiveLinksOnPort(string $port_id, ?string $except_edge_id = null): array {
+	/** The links on a port, either type and either end of a physical_link. A device_link occupies only its local port (model "Port uniqueness"). */
+	private static function getLinksOnPort(string $port_id, ?string $except_edge_id = null): array {
 		$links = [];
 		$result = DBselect('SELECT id,type,src_id,dst_id,attrs FROM topo_edges WHERE ('.
 			'(type='.zbx_dbstr('physical_link').' AND (src_id='.zbx_dbstr($port_id).' OR dst_id='.zbx_dbstr($port_id).'))'.
 			' OR (type='.zbx_dbstr('device_link').' AND src_id='.zbx_dbstr($port_id).'))');
 		while ($row = DBfetch($result, false)) {
-			if ($except_edge_id !== null && (string) $row['id'] === $except_edge_id) {
-				continue;
-			}
-			if (self::supersededAt(self::attrs($row)) === null) {
+			if ($except_edge_id === null || (string) $row['id'] !== $except_edge_id) {
 				$links[] = $row;
 			}
 		}
@@ -2881,63 +2493,32 @@ class CTopologyPrototype {
 		return $links;
 	}
 
-	private static function getActiveLinkOnPort(string $port_id, ?string $except_edge_id = null): ?array {
-		return self::getActiveLinksOnPort($port_id, $except_edge_id)[0] ?? null;
-	}
-
 	/**
-	 * Make the ports free for a new manual link (topology-1-model.md "Manual links": creation and "Manual wins"): reject
-	 * if any of them already has an active MANUAL link, otherwise supersede the active discovered links on them at
-	 * once (superseded_at = now; "Accept discovery" or a later ingest can revive them with the same edge id). Nothing is
-	 * written when it rejects.
+	 * Make the ports free for a new manual link (topology-1-model.md §9.1): refused when one of them already has a manual link, else the discovered links on them are deleted. Nothing is written
+	 * when it refuses.
 	 *
-	 * 2.159 (§9.1, D59 item 2): the cause is written with superseded_at: superseded_user = $userid (when known) here, superseded_by = the manual link by setReplacedBy()
-	 * once its id is known; no run, no reporter (an operator action).
-	 *
-	 * @param string[]    $port_ids
-	 * @param string|null $userid    the operator
-	 *
-	 * @return array  the superseded links (the rows), for setReplacedBy()
+	 * @param string[] $port_ids
 	 */
-	private static function claimPortsForManualLink(array $port_ids, ?string $userid = null): array {
+	private static function claimPortsForManualLink(array $port_ids): void {
 		$discovered = [];
 		foreach ($port_ids as $port_id) {
-			foreach (self::getActiveLinksOnPort($port_id) as $link) {
-				if ((self::attrs($link)['discovered_via'] ?? null) === 'manual') {
+			foreach (self::getLinksOnPort($port_id) as $link) {
+				if (!self::isDiscovered($link)) {
 					throw new Exception('Port '.$port_id.' already has a manual link.');
 				}
-				$discovered[(string) $link['id']] = $link;
+				$discovered[(string) $link['id']] = true;
 			}
 		}
 
-		$now = time();
-		foreach ($discovered as $id => $link) {
-			$attrs = CTopologyReplacement::supersede(self::attrs($link), $now, null, null, null, $userid);
-			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($id));
-			$discovered[$id]['attrs'] = json_encode($attrs);
-		}
-
-		return $discovered;
-	}
-
-	/**
-	 * superseded_by = the manual link on the links that claimPortsForManualLink() superseded for it (model §9.1, 2.159).
-	 *
-	 * @param array  $superseded  the rows that claimPortsForManualLink() gave
-	 * @param string $edge_id     the manual link
-	 */
-	private static function setReplacedBy(array $superseded, string $edge_id): void {
-		foreach ($superseded as $id => $link) {
-			$attrs = self::attrs($link);
-			$attrs = CTopologyReplacement::supersede($attrs, (int) $attrs['superseded_at'], (int) $edge_id, null, null, $attrs['superseded_user'] ?? null);
-			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($id));
+		if ($discovered) {
+			DBexecute('DELETE FROM topo_edges WHERE '.dbConditionInt('id', array_keys($discovered)));
 		}
 	}
 
 	/**
 	 * A manual device_link from a local Port to a Device whose port is not chosen. Same permission and entry point as
-	 * a manual physical_link; far_port_reason = manual, no hint. An existing link on that pair is left alone (never
-	 * downgraded), except a superseded one, which the operator declaring it again makes a manual link.
+	 * a manual physical_link; far_port_reason = manual, no hint. It takes the place of a
+	 * discovered link on the port (model §9.1).
 	 *
 	 * @return string  the edge id
 	 */
@@ -2954,60 +2535,22 @@ class CTopologyPrototype {
 			throw new Exception('A port cannot be linked to its own device.');
 		}
 
-		// The active discovered link on the port already reaches this Device (a device_link to it, or a physical_link
-		// to one of its ports): nothing changes, that link is returned ("Same ends already discovered"). A manual one
-		// falls through to the rejection below.
-		foreach (self::getActiveLinksOnPort($port_id) as $link) {
-			if (!self::isDiscovered($link)) {
-				continue;
-			}
-			if ($link['type'] === 'device_link' && (string) $link['dst_id'] === $device_id) {
-				return (string) $link['id'];
-			}
-			if ($link['type'] === 'physical_link' && DBfetch(DBselect('SELECT id FROM topo_nodes WHERE id='.
-					zbx_dbstr(self::farPortOf($link, $port_id)).' AND device_id='.zbx_dbstr($device_id), 1))) {
-				return (string) $link['id'];
-			}
-		}
+		self::claimPortsForManualLink([$port_id]);
 
-		// At most one active link per port (topology-1-model.md "Port uniqueness"), both types counted: an active manual
-		// link rejects, an active discovered one is superseded.
-		$superseded = self::claimPortsForManualLink([$port_id], $userid);
-
-		$existing = DBfetch(DBselect('SELECT id,attrs FROM topo_edges WHERE type='.zbx_dbstr('device_link').
-			' AND src_id='.zbx_dbstr($port_id).' AND dst_id='.zbx_dbstr($device_id), 1));
-		if ($existing) {
-			$attrs = self::attrs($existing);
-			if (self::supersededAt($attrs) !== null) {
-				$attrs = ['discovered_via' => 'manual', 'far_port_reason' => 'manual', 'last_seen' => time(),
-					'created_by' => $userid, 'created_at' => time()];
-				DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($existing['id']));
-			}
-			self::setReplacedBy($superseded, (string) $existing['id']);
-
-			return (string) $existing['id'];
-		}
-
-		$id = DB::reserveIds('topo_edges', 1);
-		DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES ('.zbx_dbstr($id).','.
-			zbx_dbstr('device_link').','.zbx_dbstr($port_id).','.zbx_dbstr($device_id).','.
-			zbx_dbstr(json_encode(['discovered_via' => 'manual', 'far_port_reason' => 'manual', 'last_seen' => time(),
-				'created_by' => $userid, 'created_at' => time()])).','.time().')');
-
-		self::setReplacedBy($superseded, $id);
-
-		return $id;
+		return self::insertManualLink('device_link', $port_id, $device_id, ['far_port_reason' => 'manual', 'created_by' => $userid, 'created_at' => time()]);
 	}
 
 	/**
-	 * Remove a link by id, either type and either provenance (a discovered one is re-created if it is reported again,
-	 * FR Lifecycle 5c).
+	 * Delete a manual link, either type. A discovered link is not deleted: its neighbor is disabled (model §9.1).
 	 */
 	public static function removeLink(string $edge_id): void {
-		$link = DBfetch(DBselect('SELECT id FROM topo_edges WHERE id='.zbx_dbstr($edge_id).' AND '.
+		$link = DBfetch(DBselect('SELECT id,attrs FROM topo_edges WHERE id='.zbx_dbstr($edge_id).' AND '.
 			dbConditionString('type', self::LINK_TYPES), 1));
 		if (!$link) {
 			throw new Exception('Link '.$edge_id.' does not exist.');
+		}
+		if (self::isDiscovered($link)) {
+			throw new Exception(_('Cannot delete a discovered link: disable its neighbor.'));
 		}
 		DBexecute('DELETE FROM topo_edges WHERE id='.zbx_dbstr($edge_id).' AND '.dbConditionString('type', self::LINK_TYPES));
 	}
@@ -3033,7 +2576,7 @@ class CTopologyPrototype {
 			if (!$far) {
 				throw new Exception('That port does not belong to the linked device.');
 			}
-			if (self::getActiveLinkOnPort($far_port_id, $edge_id) !== null) {
+			if (self::getLinksOnPort($far_port_id, $edge_id)) {
 				throw new Exception('Port '.$far_port_id.' already has a link.');
 			}
 			[$src, $dst] = (int) $row['src_id'] < (int) $far_port_id ? [$row['src_id'], $far_port_id]
@@ -3043,7 +2586,7 @@ class CTopologyPrototype {
 			if ($taken) {
 				throw new Exception('These two ports are already linked.');
 			}
-			unset($attrs['far_port_reason'], $attrs['far_port_hint'], $attrs['last_seen_src'], $attrs['last_seen_dst']);
+			unset($attrs['far_port_reason'], $attrs['far_port_hint']);
 			DBexecute('UPDATE topo_edges SET type='.zbx_dbstr('physical_link').',src_id='.zbx_dbstr($src).
 				',dst_id='.zbx_dbstr($dst).',attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
 
@@ -3068,12 +2611,6 @@ class CTopologyPrototype {
 		DBexecute('UPDATE topo_edges SET type='.zbx_dbstr('device_link').',src_id='.zbx_dbstr($keep_port_id).
 			',dst_id='.zbx_dbstr($device['device_id']).',attrs='.zbx_dbstr(json_encode($attrs)).
 			' WHERE id='.zbx_dbstr($edge_id));
-	}
-
-	public static function unlinkPorts(string $src_port_id, string $dst_port_id): void {
-		DBexecute('DELETE FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
-			' AND ((src_id='.zbx_dbstr($src_port_id).' AND dst_id='.zbx_dbstr($dst_port_id).
-			') OR (src_id='.zbx_dbstr($dst_port_id).' AND dst_id='.zbx_dbstr($src_port_id).'))');
 	}
 
 	// topology-1-model.md "`represented_by` (Device → Host or Proxy)": represented_by is 1:1 on both ends, stored as three columns on the Device's own row
@@ -3199,58 +2736,6 @@ class CTopologyPrototype {
 		if (!$port) {
 			throw new Exception('Port '.$port_id.' does not exist or is not attached to a device.');
 		}
-	}
-
-	// Shared by the manual /link endpoint (discovered_via='manual') and by discovery/seed reconciliation
-	// (discovered_via='lldp') so the same two ports never end up with two physical_link edges between them.
-	// linkPorts() has already rejected an active manual link on either port and superseded the active discovered
-	// ones, so a 'manual' call finds only a superseded edge for the pair (it revives it as manual); only 'lldp' is allowed
-	// to upgrade a prior 'manual' edge, and discovery must never delete a manual link on its own (topology-1-model.md "Manual wins"); the DELETE endpoint
-	// (unlinkPorts) is the only thing that removes a link, of either provenance.
-	//
-	// This method is only ever called with discovered_via='manual' (the manual /link endpoint above) —
-	// discovery's own lldp-confirmed path lives in the run, which additionally
-	// tracks attrs.last_seen_src/last_seen_dst per reporter side (topology-1-model.md "`physical_link` (Port ↔ Port)"). There's no reporter to attribute a
-	// side to here, so per spec those two fields are deliberately left unset for manual links, never
-	// zero-initialized or defaulted — only attrs.last_seen (kept for the staleness indicator, topology-1-model.md "Disappearance and staleness") is stamped.
-	private static function upsertPhysicalLink(string $port_a, string $port_b, string $discovered_via, ?string $userid = null): void {
-		// topology-1-model.md "`physical_link` (Port ↔ Port)": canonicalize direction (numerically smaller port id always src_id) so A→B and B→A collapse to
-		// the same row — both for the lookup below and for the DB-level unique index on (src_id, dst_id)
-		// (topo_edges_1 of create/src/schema.tmpl), which only catches duplicates that agree
-		// on direction.
-		if ((int) $port_a > (int) $port_b) {
-			[$port_a, $port_b] = [$port_b, $port_a];
-		}
-
-		$existing = DBfetch(DBselect('SELECT id,attrs FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
-			' AND src_id='.zbx_dbstr($port_a).' AND dst_id='.zbx_dbstr($port_b), 1));
-
-		if ($existing) {
-			$attrs = self::attrs($existing);
-			if ($discovered_via === 'manual' && self::supersededAt($attrs) !== null) {
-				// The user declares the pair again: it is a manual link now, and manual links are never superseded.
-				$attrs['discovered_via'] = 'manual';
-				$attrs['last_seen'] = time();
-				if ($userid !== null) {
-					$attrs['created_by'] = $userid;
-					$attrs['created_at'] = time();
-				}
-				$attrs = CTopologyReplacement::clear($attrs);      // 2.159: the cause goes with superseded_at
-				DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($existing['id']));
-				return;
-			}
-			if ($discovered_via === 'lldp' && ($attrs['discovered_via'] ?? null) !== 'lldp') {
-				$attrs['discovered_via'] = 'lldp';
-				$attrs['last_seen'] = time();
-				DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($existing['id']));
-			}
-			return;
-		}
-
-		DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES ('.zbx_dbstr(DB::reserveIds('topo_edges', 1)).','.
-			zbx_dbstr('physical_link').','.zbx_dbstr($port_a).','.zbx_dbstr($port_b).','.
-			zbx_dbstr(json_encode(['discovered_via' => $discovered_via, 'last_seen' => time()]
-				+ ($discovered_via === 'manual' && $userid !== null ? ['created_by' => $userid, 'created_at' => time()] : []))).','.time().')');
 	}
 
 	private static function upsertPointerNode(string $type, string $ref_column, string $ref_value): string {
@@ -3451,41 +2936,6 @@ class CTopologyPrototype {
 		}
 
 		return $result;
-	}
-
-	/**
-	 * Superseded edges that are not drawn while a manual link is contradicted (topology-1-model.md "Contradicted manual
-	 * links"): for every unacknowledged shadowing observation, the ghost line is drawn from the reporter's Device to the
-	 * Device it saw, and a superseded edge for the same port pair is not drawn next to it (one line, not two). Once the
-	 * hidden neighbor is acknowledged the ghost goes and the superseded edge renders as usual.
-	 *
-	 * @param array $contradictions  the result of getContradictions()
-	 *
-	 * @return array  edge id => true
-	 */
-	private static function getEdgesHiddenByGhosts(array $contradictions): array {
-		$hidden = [];
-		foreach ($contradictions as $entry) {
-			foreach ($entry['shadows'] as $shadow) {
-				if ($shadow['acknowledged'] || $shadow['local_port_id'] === null || $shadow['remote_device_id'] === null) {
-					continue;
-				}
-				$local = zbx_dbstr($shadow['local_port_id']);
-				$remote_device = zbx_dbstr($shadow['remote_device_id']);
-				$remote_ports = 'SELECT id FROM topo_nodes WHERE device_id='.$remote_device.' AND type='.zbx_dbstr('port');
-				$cursor = DBselect('SELECT id,attrs FROM topo_edges WHERE ('.
-					'type='.zbx_dbstr('physical_link').' AND ((src_id='.$local.' AND dst_id IN ('.$remote_ports.'))'.
-						' OR (dst_id='.$local.' AND src_id IN ('.$remote_ports.'))))'.
-					' OR (type='.zbx_dbstr('device_link').' AND src_id='.$local.' AND dst_id='.$remote_device.')');
-				while ($row = DBfetch($cursor, false)) {
-					if (self::supersededAt(self::attrs($row)) !== null) {
-						$hidden[$row['id']] = true;
-					}
-				}
-			}
-		}
-
-		return $hidden;
 	}
 
 	private static function getManualLink(string $edge_id): array {
@@ -5470,7 +4920,7 @@ class CTopologyPrototype {
 		}
 
 		$sql = 'SELECT o.row_id AS id,o.row_id,lr.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,'.
-				'o.link_precision,o.far_port_reason,o.precision_lower,o.first_seen,o.last_seen,i.name AS rule_name,h.hostid,h.name AS host_name,port.attrs AS port_attrs,'.
+				'o.link_precision,o.far_port_reason,o.first_seen,o.last_seen,i.name AS rule_name,h.hostid,h.name AS host_name,port.attrs AS port_attrs,'.
 				'port.device_id AS local_device_id,'.
 				'remote.attrs AS device_attrs'.
 			' FROM topo_link_state o'.
@@ -5585,11 +5035,9 @@ class CTopologyPrototype {
 				// The link that blocked this observation (shadowed/conflict) or that it confirmed (applied).
 				'edge_id' => $row['edge_id'],
 				// How precisely the far end was identified: 'port', or 'device' (the far Device is known, its port is not)
-				// with the reason why; null when the observation made no link. precision_lower: it confirms a
-				// port-level link only at device level.
+				// with the reason why; null when the observation made no link.
 				'precision' => $row['link_precision'],
 				'far_port_reason' => $row['far_port_reason'],
-				'precision_lower' => (bool) $row['precision_lower'],
 				'first_seen' => (int) $row['first_seen'],
 				'last_seen' => (int) $row['last_seen'],
 				// How long the observation has been continuously present: a `conflict` younger than the

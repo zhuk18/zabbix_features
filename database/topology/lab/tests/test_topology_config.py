@@ -14,7 +14,7 @@ def test_conf_keeps_the_default():
     conf = read('conf', 'zabbix_server.conf')
     assert re.search(r'^# StartTopologyManagers=0$', conf, re.M)
     assert not re.search(r'^\s*StartTopologyManagers\s*=', conf, re.M)
-    options = conf[conf.index('### Option: TopologyRunPeriod'):conf.index('### Option: MaxHousekeeperDelete')]
+    options = conf[conf.index('### Option: TopologyUpdateFrequency'):conf.index('### Option: MaxHousekeeperDelete')]
     options += conf[conf.index('### Option: StartTopologyManagers'):conf.index('### Option: HistoryCacheSize')]
     assert not re.search(r'model \d|section \d|prototype', options)
     assert 'The topology needs 1' in options

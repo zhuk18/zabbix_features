@@ -1,8 +1,8 @@
 <?php
 
 /**
- * POST topology.link.remove — remove a link by id, either type and either provenance. A discovered link is re-created
- * if it is reported again (FR Lifecycle 5c).
+ * POST topology.link.remove — remove a manual link by id, either type. A discovered link is not deleted: its neighbor is
+ * disabled (model §9.1, §9.3).
  */
 class CControllerTopologyLinkRemove extends CController {
 	use CTopologyJsonInput;

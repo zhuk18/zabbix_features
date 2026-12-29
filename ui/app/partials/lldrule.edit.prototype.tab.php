@@ -1027,7 +1027,7 @@ $formgrid
 	])
 	->addItem(
 		new CFormField([
-			(new CDiv(_('Lost neighbors are kept for this time. Links are kept by the topology run, not by this setting.')))
+			(new CDiv(_('Lost neighbors and their links are kept for this time.')))
 				->addClass('js-topology-lifetime-note')
 				->addClass(ZBX_STYLE_DISPLAY_NONE)
 				// a topology rule is a stored rule with a topology prototype

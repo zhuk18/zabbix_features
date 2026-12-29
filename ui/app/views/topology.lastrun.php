@@ -60,8 +60,7 @@ if ($summary !== null) {
 	$summary_table->addRow([_('Changes'), implode(', ', [
 		_s('Devices created: %1$s', $summary['devices_created'] ?? 0),
 		_s('links created: %1$s', $summary['links_created'] ?? 0),
-		_s('links superseded: %1$s', $summary['links_superseded'] ?? 0),
-		_s('links revived: %1$s', $summary['links_revived'] ?? 0)
+		_s('links removed: %1$s', $summary['links_removed'] ?? 0)
 	])]);
 
 	$duplicates = $summary['duplicate_candidates'] ?? [];

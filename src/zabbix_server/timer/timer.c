@@ -805,7 +805,7 @@ ZBX_THREAD_ENTRY(timer_thread, args)
 			/* every run period the server asks for a topology run, also without new data (data gets old, */
 			/* model 6.2); timer #1 holds it: it exists once, and the server processes run on the active   */
 			/* HA node only (server.c: server_startup() after ZBX_NODE_STATUS_ACTIVE)                      */
-			if (0 < args_in->topology_run_period && args_in->topology_run_period <= sec - (double)topology_request_time)
+			if (0 < args_in->topology_update_frequency && args_in->topology_update_frequency <= sec - (double)topology_request_time)
 			{
 				topology_request_time = (time_t)sec;
 

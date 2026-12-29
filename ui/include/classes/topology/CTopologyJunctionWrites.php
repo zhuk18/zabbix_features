@@ -123,7 +123,7 @@ class CTopologyJunctionWrites {
 				'ports' => array_map(static fn (int $n): array => ['name' => 'port '.$n], range(1, count($parts) + count($silent)))], $userid);
 			$device_id = (string) $created['id'];
 			$new_ports = array_column($created['ports'], 'id');
-			// the links through the same method as topologylink.create: its rights, its refusals and its audit object (type, dst_deviceid, superseded_linkids) (D161 item 1)
+			// the links through the same method as topologylink.create: its rights, its refusals and its audit object (type, dst_deviceid) (D161 item 1)
 			$rows = [];
 			$n = 0;
 

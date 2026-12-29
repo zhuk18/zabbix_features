@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Task 159 parts 2 and 3 (model 2.146 §6.1 "Requests and the executor"; D44): the server asks for a run. On the lab, with the server built from the tree and started with a short TopologyRunPeriod
+"""Task 159 parts 2 and 3 (model 2.146 §6.1 "Requests and the executor"; D44): the server asks for a run. On the lab, with the server built from the tree and started with a short TopologyUpdateFrequency
 (300 s in the check below; the default is 3600), through the API of Zabbix (ZBX_TOKEN), `zabbix_sender` and the table `topo_run` only:
   1. a new snapshot (a trapper rule with its first value) sets the request with the reason `data`;
   2. the same rows again (a later clock, the same rows_hash) set nothing (§5.5 rule 5);
   3. other rows set `data` again;
   4. a change of the topology type of the rule deletes the snapshot (§5.5 rule 6): the frontend's API code sets `data` (the server does not write that one);
   5. the timer: a request that waits with the reason `data` becomes `timer` within one period, its time stays (a stronger reason replaces a weaker one), and with no request one is made.
-The check makes a host RUNREQ-CHECK with one rule and removes it in a `finally`; the run row is put back as it was. Needs ZBX_TOKEN, bin/zabbix_sender and the server with TopologyRunPeriod=300.
+The check makes a host RUNREQ-CHECK with one rule and removes it in a `finally`; the run row is put back as it was. Needs ZBX_TOKEN, bin/zabbix_sender and the server with TopologyUpdateFrequency=300.
 Exit code 1 when a check fails.
-Since server/033 a `data` request is written by the LLD manager after TopologySettleTime of quiet and the topology manager takes it at once, so the check keeps the automatic runs
-stopped (`automatic_runs_stopped`, put back at the end) and waits longer than TopologySettleTime (TOPOLOGY_SETTLE_TIME, default 30) before it says that there is no request."""
+Since server/033 a `data` request is written by the LLD manager after TopologyUpdateDelay of quiet and the topology manager takes it at once, so the check keeps the automatic runs
+stopped (`automatic_runs_stopped`, put back at the end) and waits longer than TopologyUpdateDelay (TOPOLOGY_SETTLE_TIME, default 30) before it says that there is no request."""
 import json, os, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import topo_prototype   # noqa: E402
@@ -92,7 +92,7 @@ saved = sql("SELECT requested_at, requested_by, requested_reason FROM topo_run W
 
 
 def server_run_period():
-    """TopologyRunPeriod of the running zabbix_server: its config file is the -c of its command line (ZBX_SERVER_CONF names it when there is none); the default is 3600. None: no server or no file."""
+    """TopologyUpdateFrequency of the running zabbix_server: its config file is the -c of its command line (ZBX_SERVER_CONF names it when there is none); the default is 3600. None: no server or no file."""
     conf = os.environ.get('ZBX_SERVER_CONF')
     if not conf:
         for pid in os.listdir('/proc'):
@@ -109,13 +109,13 @@ def server_run_period():
         return None
     period = 3600
     for line in open(conf):
-        if line.strip().startswith('TopologyRunPeriod='):
+        if line.strip().startswith('TopologyUpdateFrequency='):
             period = int(line.split('=', 1)[1].strip())
     return period
 
 
 if server_run_period() not in (None, PERIOD):
-    print('the server runs with TopologyRunPeriod=%s; this check needs TopologyRunPeriod=%d (part 5 waits for the timer): set it in the server config, restart the server, run again' % (server_run_period(), PERIOD))
+    print('the server runs with TopologyUpdateFrequency=%s; this check needs TopologyUpdateFrequency=%d (part 5 waits for the timer): set it in the server config, restart the server, run again' % (server_run_period(), PERIOD))
     sys.exit(2)
 group_id = host_id = rule_id = None
 stopped = sql('SELECT automatic_runs_stopped FROM topo_run WHERE id = 1')
@@ -144,7 +144,7 @@ try:
     before = generations()
     check(send(now + 20, row_json('runreq-a')), 'the same rows, a later clock, are sent')
     time.sleep(SETTLE + 12)
-    # task 176: with TopologyRunPeriod=300 a tick of the timer can fall in this section and make a `timer` request: only a `data` request would come from the rows
+    # task 176: with TopologyUpdateFrequency=300 a tick of the timer can fall in this section and make a `timer` request: only a `data` request would come from the rows
     after = generations()
     others = [i for i in after if i != rule_id and before.get(i) != after[i]]      # a running stand can store other rows of its own meanwhile
     check(after[rule_id] == before[rule_id] and (request_row()['reason'] != 'data' or others),
@@ -170,7 +170,7 @@ try:
     check(row['at'] > 0 and row['reason'] == 'data', 'the request is set with the reason `data` by the API call', row)
     check(sql("SELECT COUNT(*) FROM topo_lld_snapshot WHERE itemid = %s" % rule_id) == '1', 'and the snapshot of the rule stays')
 
-    print('=== 5. the timer (TopologyRunPeriod=%d s): a waiting `data` request becomes `timer`, its time stays ===' % PERIOD)
+    print('=== 5. the timer (TopologyUpdateFrequency=%d s): a waiting `data` request becomes `timer`, its time stays ===' % PERIOD)
     clear()
     sql("UPDATE topo_run SET requested_at = %d, requested_reason = 'data' WHERE id = 1" % int(time.time()))
     waiting = request_row()

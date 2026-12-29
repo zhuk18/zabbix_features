@@ -69,7 +69,7 @@ class CTopologyLinkWrites {
 				// API §4.3 (the values `topologylink.get` returns, task 239 part 3): type is the integer 0 physical_link, 1 device_link; dst_portid is 0 for a device_link; dst_deviceid is the Device of dst_portid
 				'dst_portid' => $device_link ? '0' : (string) $row['dst_id'], 'dst_deviceid' => $device_link ? (string) $row['dst_id'] : (string) ($row['dst_device'] ?? ''),
 				'discovered_via' => (string) ($attrs['discovered_via'] ?? 'manual'), 'accepted' => isset($attrs['accepted_at']) ? '1' : '0', 'acks' => implode(',', $acks),
-				'superseded' => isset($attrs['superseded_at']) ? '1' : '0', 'devices' => array_values(array_unique($devices))
+				'devices' => array_values(array_unique($devices))
 			];
 		}
 
@@ -255,33 +255,9 @@ class CTopologyLinkWrites {
 		$changed = [];
 		$old = [];
 
-		// task 235 (D141 item 5, API §9): the discovered links that were active before and are superseded now are listed in the record of the link that took their Port
-		$after_known = self::facts($known);
-		$superseded = [];
-
-		foreach ($before as $id => $link) {
-			if ($link['superseded'] === '0' && $link['discovered_via'] !== 'manual' && isset($after_known[$id]) && $after_known[$id]['superseded'] === '1') {
-				$superseded[$id] = $link;
-			}
-		}
-
 		foreach (self::facts($ids) as $id => $link) {
 			if (!isset($before[$id])) {
 				$added[$id] = self::auditObject($link);
-				$taken = [];
-
-				foreach ($superseded as $old_id => $old_link) {
-					$ends = array_filter([$old_link['src_portid'], $old_link['dst_portid']], static fn (string $port): bool => $port !== '' && $port !== '0');
-					$mine = array_filter([$link['src_portid'], $link['dst_portid']], static fn (string $port): bool => $port !== '' && $port !== '0');
-
-					if (array_intersect($ends, $mine) !== []) {
-						$taken[] = (string) $old_id;
-					}
-				}
-
-				if ($taken) {
-					$added[$id]['superseded_linkids'] = implode(',', $taken);
-				}
 			}
 			elseif (self::auditObject($before[$id]) !== self::auditObject($link)) {
 				$changed[$id] = self::auditObject($link);
