@@ -1292,6 +1292,7 @@ typedef struct
 	const char	*reason;	/* why there is no far Port */
 	const zbx_jv_t	*hint;
 	zbx_int64_t	clock;
+	zbx_int64_t	appeared;	/* first_seen of the row: a poll does not change it */
 	int		cand;		/* -1 for a row that is only in the stored results */
 	int		limit;		/* a row over the port limit: a neighbor without a Device */
 	const char	*outcome;
@@ -1309,8 +1310,8 @@ typedef struct
 	zbx_uint64_t		rport;
 	int			junction;
 	zbx_vector_ptr_t	rows;
-	zbx_int64_t		clock;		/* of the newest row */
-	int			overruled;	/* a newer report of the far end names this Port; its own names another one */
+	zbx_int64_t		appeared;	/* of the row that appeared last among those that name rport */
+	int			overruled;	/* the far end named this Port later; its own row names another one */
 }
 tlr_port_t;
 
@@ -1426,18 +1427,41 @@ static void	tlr_want(tlr_t *rs, tlr_row_t *r, zbx_uint64_t rport, int faded)
 	zbx_free(key);
 }
 
+static void	tlr_newest(pmap_t *m, zbx_uint64_t key, zbx_int64_t clock)
+{
+	int	created;
+	pent_t	*e = pmap_put(m, key, &created);
+
+	if (1 == created || e->i < clock)
+		e->i = clock;
+}
+
 /* rules 1 to 3 of D235 over one set of rows: the current ones, or the gone ones */
 static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *rows, int gone)
 {
-	pmap_t			ports, claimants;
+	pmap_t			ports, claimants, newest_local, newest_far;
 	zbx_vector_uint64_t	ids, devices;
 	pent_t			*e;
 	int			ret = 0;
 
 	pmap_create(&ports, tlr_port_free);
 	pmap_create(&claimants, NULL);
+	pmap_create(&newest_local, NULL);
+	pmap_create(&newest_far, NULL);
 	zbx_vector_uint64_create(&ids);
 	zbx_vector_uint64_create(&devices);
+
+	/* of the gone rows of one local Port only those with the newest last_seen count, and likewise of the gone rows   */
+	/* that name one remote Port (or, without a far Port, one Device)                                                */
+	for (int i = 0; 0 != gone && i < rows->values_num; i++)
+	{
+		const tlr_row_t	*r = (const tlr_row_t *)rows->values[i];
+
+		if (0 == r->port)
+			continue;
+		tlr_newest(&newest_local, r->port, r->clock);
+		tlr_newest(&newest_far, 0 != r->rport ? r->rport : r->dev, r->clock);
+	}
 
 	for (int i = 0; i < rows->values_num; i++)
 	{
@@ -1447,6 +1471,11 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 
 		if (0 == r->port || (0 != gone && NULL != pmap_get(&rs->taken, r->port)))
 			continue;
+		if (0 != gone && (r->clock != pmap_get(&newest_local, r->port)->i ||
+				r->clock != pmap_get(&newest_far, 0 != r->rport ? r->rport : r->dev)->i))
+		{
+			continue;
+		}
 		e = pmap_put(&ports, r->port, &created);
 		if (1 == created)
 		{
@@ -1463,23 +1492,10 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 	for (int p = 0; p < ids.values_num; p++)
 	{
 		tlr_port_t		*ps = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
-		zbx_int64_t		newest = 0;
 		int			limited = 0;
 		zbx_vector_uint64_t	rports;
 
 		TL_TICK();
-		if (0 != gone)	/* only the rows with the newest last_seen count */
-		{
-			for (int i = 0; i < ps->rows.values_num; i++)
-				newest = tl_max(newest, ((tlr_row_t *)ps->rows.values[i])->clock);
-			for (int i = ps->rows.values_num - 1; 0 <= i; i--)
-			{
-				if (((tlr_row_t *)ps->rows.values[i])->clock != newest)
-					zbx_vector_ptr_remove(&ps->rows, i);
-			}
-		}
-		for (int i = 0; i < ps->rows.values_num; i++)
-			ps->clock = tl_max(ps->clock, ((tlr_row_t *)ps->rows.values[i])->clock);
 		zbx_vector_uint64_clear(&devices);
 		zbx_vector_uint64_create(&rports);
 		for (int i = 0; i < ps->rows.values_num; i++)
@@ -1500,6 +1516,13 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 		ps->dev = 1 == devices.values_num ? devices.values[0] : 0;
 		ps->rport = 1 == rports.values_num ? rports.values[0] : 0;
 		zbx_vector_uint64_destroy(&rports);
+		for (int i = 0; 0 != ps->rport && i < ps->rows.values_num; i++)
+		{
+			const tlr_row_t	*r = (const tlr_row_t *)ps->rows.values[i];
+
+			if (r->rport == ps->rport)
+				ps->appeared = tl_max(ps->appeared, r->appeared);
+		}
 		if (0 == ps->junction && 0 != ps->rport)
 			pmap_put(&claimants, ps->rport, NULL)->i++;
 		if (0 == gone)
@@ -1507,7 +1530,8 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 	}
 
 	/* Two Ports of two Devices: P names R, and R names the Device of P but another Port Q. The rows alone don't say */
-	/* which is right (a cable that was moved, and only one end polled since): the newer report does                  */
+	/* which is right (a cable that was moved, and only one end polled since): the row that appeared last does; if    */
+	/* both appeared at once, a Port knows its own neighbor best                                                     */
 	for (int p = 0; p < ids.values_num; p++)
 	{
 		tlr_port_t	*ps = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p, *other;
@@ -1516,7 +1540,7 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 		if (0 != ps->junction || 0 == ps->rport || NULL == (oe = pmap_get(&ports, ps->rport)))
 			continue;
 		other = (tlr_port_t *)oe->p;
-		if (0 == other->junction && 0 != other->rport && other->rport != ps->port && ps->clock > other->clock &&
+		if (0 == other->junction && 0 != other->rport && other->rport != ps->port && ps->appeared > other->appeared &&
 				other->dev == tl_device_of(&ctx->t, ps->port) &&
 				ps->dev == tl_device_of(&ctx->t, other->port) && 0 == other->overruled)
 		{
@@ -1670,6 +1694,8 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 
 	pmap_clear(&ports);
 	pmap_clear(&claimants);
+	pmap_clear(&newest_local);
+	pmap_clear(&newest_far);
 	zbx_vector_uint64_destroy(&ids);
 	zbx_vector_uint64_destroy(&devices);
 	return ret;
@@ -1681,7 +1707,7 @@ static int	tlr_load_gone(tl_resolve_t *ctx, tlr_t *rs, const pmap_t *current)
 	zbx_topology_run_t	*run = ctx->run;
 
 	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select o.row_id,o.local_port_id,o.device_id,o.remote_attrs,"
-			"o.far_port_reason,o.last_seen,r.row_json,r.itemid,i.hostid from topo_link_state o"
+			"o.far_port_reason,o.last_seen,r.row_json,r.itemid,i.hostid,r.first_seen from topo_link_state o"
 			" join topo_lld_row r on r.topo_lld_rowid=o.row_id join items i on i.itemid=r.itemid"
 			" where r.disabled=0 and o.local_port_id is not null and o.device_id is not null order by o.row_id")))
 		return 0;
@@ -1705,6 +1731,7 @@ static int	tlr_load_gone(tl_resolve_t *ctx, tlr_t *rs, const pmap_t *current)
 		ZBX_STR2UINT64(r->dev, ctx->row[2]);
 		ZBX_STR2UINT64(r->hostid, ctx->row[8]);
 		r->clock = atoi(ctx->row[5]);
+		r->appeared = atoi(ctx->row[9]);
 		attrs = zbx_jv_parse_obj(ctx->row[3]);
 		json = zbx_jv_parse_obj(ctx->row[6]);
 		rport = (zbx_uint64_t)zbx_jv_get_int(attrs, "_rport", 0);
@@ -1940,10 +1967,28 @@ static int	tlr_write_gone(tl_resolve_t *ctx, const tlr_t *rs)
 	return 1;
 }
 
+/* first_seen of the rows of the candidates */
+static int	tlr_load_appeared(tl_resolve_t *ctx, pmap_t *appeared)
+{
+	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select topo_lld_rowid,first_seen from topo_lld_row"
+			" where disabled=0")))
+		return 0;
+
+	while (NULL != (ctx->row = zbx_db_fetch(ctx->result)))
+	{
+		zbx_uint64_t	row_id;
+
+		ZBX_STR2UINT64(row_id, ctx->row[0]);
+		pmap_put(appeared, row_id, NULL)->i = atoi(ctx->row[1]);
+	}
+	zbx_db_free_result(ctx->result);
+	return 1;
+}
+
 static int	tl_resolve_links(tl_resolve_t *ctx)
 {
 	tlr_t		rs;
-	pmap_t		current;
+	pmap_t		current, appeared;
 	zbx_vector_ptr_t	now;
 	int		ret = 0;
 
@@ -1956,6 +2001,9 @@ static int	tl_resolve_links(tl_resolve_t *ctx)
 	pmap_create(&rs.link_of_port, NULL);
 	pmap_create(&rs.taken, NULL);
 	pmap_create(&current, NULL);
+	pmap_create(&appeared, NULL);
+	if (0 == tlr_load_appeared(ctx, &appeared))
+		goto out;
 
 	for (int i = 0; i < ctx->n; i++)
 	{
@@ -1982,6 +2030,8 @@ static int	tl_resolve_links(tl_resolve_t *ctx)
 		r->reason = 0 != c->device_level ? c->far_port_reason : NULL;
 		r->hint = c->hint;
 		r->clock = c->clock;
+		if (NULL != pmap_get(&appeared, c->row_id))
+			r->appeared = pmap_get(&appeared, c->row_id)->i;
 		r->cand = i;
 		r->limit = limit;
 		r->link = -1;
@@ -2071,6 +2121,7 @@ out:
 	pmap_clear(&rs.link_of_port);
 	pmap_clear(&rs.taken);
 	pmap_clear(&current);
+	pmap_clear(&appeared);
 	return ret;
 }
 
