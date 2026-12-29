@@ -212,7 +212,11 @@ def api_steps(step, conn, api, hostids, label):
         if 'interfaces' in entry:
             make_interfaces(api, conn, hostids, entry['interfaces'])
             continue
-        params = resolve(entry.get('params', {}), conn, hostids)
+        try:
+            params = resolve(entry.get('params', {}), conn, hostids)
+        except RuntimeError as e:      # an earlier call of the step did not make what this one names
+            problems.append('%s: %s: %s' % (label, entry.get('method') or entry.get('call'), e))
+            continue
         error = None
         if 'method' in entry:
             try:
@@ -234,7 +238,7 @@ def port_attrs_problems(conn, expect, label):
     """expect.ports: [{"device": key, "port": name, "has": {attr: value}, "lacks": [attr], "absent": true}]: the attributes of a stored Port (absent: the Port is not there)."""
     problems = []
     for want in expect:
-        found = port_id_of(conn, want['device'], want['port'])
+        found = None if device_id_of(conn, want['device']) is None else port_id_of(conn, want['device'], want['port'])
         if want.get('absent'):
             if found is not None:
                 problems.append('%s: the Port %s of %s is there, expected none' % (label, want['port'], want['device']))
@@ -321,6 +325,14 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
         problems += port_attrs_problems(conn, expect.get('ports', []), label)
         if 'links' in expect:
             problems += links_problems(conn, expect['links'], label)
+        for state, keys in expect.get('devices', {}).items():
+            for key in keys:
+                if (device_id_of(conn, key) is None) != (state == 'absent'):
+                    problems.append('%s: the Device %s is %sthere' % (label, key, '' if state == 'absent' else 'not '))
+        if expect.get('quiet'):     # a run that finds what the run before found makes and removes nothing
+            for count in ('devices_created', 'ports_created', 'links_created', 'links_removed'):
+                if ingest.get('summary', {}).get(count) != 0:
+                    problems.append('%s: the last run: %s = %r, expected 0' % (label, count, ingest.get('summary', {}).get(count)))
         if expect.get('observations_stable') and observation_state(conn) != after_first:
             problems.append('%s: the observation rows changed between the runs of the step (ids, references, first_seen)' % label)
         keep = expect.get('observations_keep_ids_of_step')
@@ -329,6 +341,9 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             after = {r[0]: (r[2], r[6]) for r in after_first}
             if before.keys() != after.keys() or any(before[i] != after[i] for i in before):
                 problems.append('%s: the observation ids / references / first_seen differ from step %d' % (label, keep))
+        for p in problems:
+            if p.startswith(label):
+                print('  ' + p, flush=True)
         print('%s: %s' % (label, 'written' if write else ('ok' if not any(p.startswith(label) for p in problems) else 'DIFFERENT')), flush=True)
     return problems
 

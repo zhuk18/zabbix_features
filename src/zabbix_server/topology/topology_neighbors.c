@@ -30,7 +30,7 @@
 #define NB_TYPE_NEIGHBORS	2
 
 #define NB_AGE_INTERVALS	3
-#define NB_AGE_MIN		600
+#define NB_AGE_MIN		ZBX_TOPO_SNAPSHOT_AGE_MIN
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* row access: PHP `$row[key] ?? ''` and `?? null`                                                              */

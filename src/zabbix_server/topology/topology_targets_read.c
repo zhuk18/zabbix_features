@@ -28,6 +28,8 @@
 #include "zbxnum.h"
 #include "zbxstr.h"
 #include "zbxtime.h"
+#include "zbx_item_constants.h"
+#include "zbx_host_constants.h"
 
 static void	topology_targets_cand_free(zbx_topo_target_cand_t *c)
 {
@@ -262,6 +264,104 @@ static int	topology_targets_cand_compare(const void *d1, const void *d2)
  * The Devices with their addresses, in the order of their ids; without `with_hosts` only those without a host. FAIL
  * when the database cannot be read.
  */
+/* the candidate of a Device; NULL when the Device is none. The candidates are sorted by Device. */
+static zbx_topo_target_cand_t	*topology_targets_cand(zbx_vector_ptr_t *cands, const char *deviceid)
+{
+	zbx_topo_target_cand_t	key, *keyp = &key;
+	int			i;
+
+	ZBX_STR2UINT64(key.deviceid, deviceid);
+	i = zbx_vector_ptr_bsearch(cands, keyp, topology_targets_cand_compare);
+
+	return FAIL == i ? NULL : (zbx_topo_target_cand_t *)cands->values[i];
+}
+
+/* model 8.7: a Device is not seen (`stale`) when no current row names it and its own snapshot is not current */
+static int	topology_targets_mark_stale(zbx_vector_ptr_t *cands, int with_hosts, int now)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_dbconn_t		*db = NULL;
+	zbx_topology_run_t	run;
+	int			ret = SUCCEED;
+
+	for (int i = 0; i < cands->values_num; i++)
+		((zbx_topo_target_cand_t *)cands->values[i])->stale = 1;
+
+	if (NULL == (result = zbx_db_select("select distinct o.device_id from topo_link_state o"
+			" join topo_lld_row r on r.topo_lld_rowid=o.row_id join items i on i.itemid=r.itemid"
+			" join hosts h on h.hostid=i.hostid where o.device_id is not null and o.outcome<>'old_snapshot'"
+			" and r.status=0 and r.disabled=0 and i.status=%d and h.status=%d", ITEM_STATUS_ACTIVE,
+			HOST_STATUS_MONITORED)))
+		return FAIL;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_topo_target_cand_t	*c;
+
+		if (NULL != (c = topology_targets_cand(cands, row[0])))
+			c->stale = 0;
+	}
+	zbx_db_free_result(result);
+
+	if (0 == with_hosts)	/* a Device without a host gives no data itself */
+		return SUCCEED;
+
+	if (NULL == (result = zbx_db_select("select d.id,s.itemid,s.clock from topo_nodes d"
+			" join topo_nodes n on n.id=d.represented_by_node_id and n.type='host'"
+			" join topo_lld_snapshot s on s.hostid=n.host_ref join items i on i.itemid=s.itemid"
+			" join hosts h on h.hostid=i.hostid where d.type='device' and i.status=%d and h.status=%d"
+			" order by d.id,s.clock desc", ITEM_STATUS_ACTIVE, HOST_STATUS_MONITORED)))
+		return FAIL;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_topo_target_cand_t	*c;
+		zbx_uint64_t		itemid;
+		int			age = now - atoi(row[2]);
+
+		if (NULL == (c = topology_targets_cand(cands, row[0])) || 0 == c->stale)
+			continue;
+
+		/* no rule allows less than the minimum: the rule is read only for an older snapshot */
+		if (age <= ZBX_TOPO_SNAPSHOT_AGE_MIN)
+		{
+			c->stale = 0;
+			continue;
+		}
+
+		if (NULL == db)
+		{
+			db = zbx_dbconn_create();
+
+			if (ZBX_DB_OK != zbx_dbconn_open(db))
+			{
+				zbx_dbconn_free(db);
+				db = NULL;
+				ret = FAIL;
+				break;
+			}
+
+			zbx_topology_run_init(&run, db, now, NULL, NULL);
+		}
+
+		ZBX_STR2UINT64(itemid, row[1]);
+
+		if (age <= zbx_topology_neighbors_allowed_age(&run, itemid))
+			c->stale = 0;
+	}
+	zbx_db_free_result(result);
+
+	if (NULL != db)
+	{
+		zbx_topology_run_clear(&run);
+		zbx_dbconn_close(db);
+		zbx_dbconn_free(db);
+	}
+
+	return ret;
+}
+
 static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int now)
 {
 	zbx_db_result_t	result;
@@ -284,9 +384,6 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int no
 
 		if (NULL != (attrs = zbx_jv_parse_obj(row[1])))
 		{
-			zbx_int64_t	last_seen = zbx_jv_get_int(attrs, "last_seen", 0);
-
-			c->stale = last_seen < (zbx_int64_t)now - ZBX_TOPO_LINK_STALE_PERIOD;
 			dups = zbx_jv_get(attrs, "duplicate_candidates");
 			c->duplicate = NULL != dups && 0 < zbx_jv_len(dups);
 			/* the management address of the Device goes first */
@@ -298,6 +395,9 @@ static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int no
 	}
 
 	zbx_db_free_result(result);
+
+	if (SUCCEED != topology_targets_mark_stale(cands, with_hosts, now))
+		return FAIL;
 
 	if (NULL != (result = zbx_db_select("select o.device_id,o.remote_attrs from topo_link_state o join topo_nodes d"
 			" on d.id=o.device_id join topo_lld_row r on r.topo_lld_rowid=o.row_id and r.status=0%s order by o.row_id",

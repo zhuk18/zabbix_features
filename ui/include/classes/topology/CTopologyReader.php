@@ -33,6 +33,62 @@ class CTopologyReader {
 	}
 
 	/**
+	 * The Devices that are seen (model 8.7): a current neighbor row names the Device, or its own snapshot is current (§6.2). A Device that is not seen is `stale`.
+	 *
+	 * @param array $devices  deviceid => hostid of the Device, null when it has none
+	 *
+	 * @return array  deviceid => true
+	 */
+	private static function seenDevices(array $devices): array {
+		$enabled = ' AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED;
+		$seen = [];
+		$result_set = DBselect(
+			'SELECT DISTINCT o.device_id FROM topo_link_state o JOIN topo_lld_row r ON r.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=r.itemid JOIN hosts h ON h.hostid=i.hostid'.
+			' WHERE o.outcome<>'.zbx_dbstr('old_snapshot').' AND r.status=0 AND r.disabled=0'.$enabled.' AND '.dbConditionInt('o.device_id', array_keys($devices))
+		);
+
+		while ($row = DBfetch($result_set)) {
+			$seen[(string) $row['device_id']] = true;
+		}
+
+		$hosts = [];
+
+		foreach ($devices as $id => $hostid) {
+			if ($hostid !== null && !isset($seen[$id])) {
+				$hosts[$hostid][] = (string) $id;
+			}
+		}
+
+		if (!$hosts) {
+			return $seen;
+		}
+
+		$select = static fn (string $sql): array => DBfetchArray(DBselect($sql));
+		$now = time();
+		$result_set = DBselect(
+			'SELECT s.hostid,s.itemid,s.clock FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid JOIN hosts h ON h.hostid=i.hostid'.
+			' WHERE '.dbConditionInt('s.hostid', array_keys($hosts)).$enabled.' ORDER BY s.clock DESC'
+		);
+
+		while ($row = DBfetch($result_set)) {
+			$ids = $hosts[$row['hostid']];
+			$age = $now - (int) $row['clock'];
+
+			// no rule allows less than the minimum: the rule is read only for an older snapshot
+			if (isset($seen[$ids[0]]) || ($age > CTopologyFreshness::AGE_MIN
+					&& $age > CTopologyFreshness::allowedAge(CTopologyFreshness::ruleBase($select, (int) $row['itemid']), CTopologyFreshness::FRESH_DEFAULT))) {
+				continue;
+			}
+
+			foreach ($ids as $id) {
+				$seen[$id] = true;
+			}
+		}
+
+		return $seen;
+	}
+
+	/**
 	 * The objects of §4.1 of the visible Devices.
 	 *
 	 * @param array $visible  deviceid => the flags of CTopologyVisibility::devices
@@ -112,6 +168,7 @@ class CTopologyReader {
 			}
 		}
 
+		$seen = self::seenDevices(array_map(static fn (array $device): ?string => $device['represented_hostid'] === null ? null : (string) $device['represented_hostid'], $visible));
 		$users = $this->visibleUsers($nodes);
 		$proxies = $this->visibility->readableProxies(array_filter(array_column($visible, 'represented_proxyid')));
 		$result = [];
@@ -199,7 +256,7 @@ class CTopologyReader {
 					? (self::ASSOCIATION_TYPES[(string) $nodes[$id]['represented_by_matched_by']] ?? '0') : '0',
 				'associated_at' => (string) (int) $nodes[$id]['represented_by_at'],
 				'last_seen' => (string) $last_seen,
-				'stale' => $last_seen <= 0 || time() - $last_seen > CTopologyFreshness::FRESH_DEFAULT ? '1' : '0',
+				'stale' => isset($seen[$id]) || $manual ? '0' : '1',
 				'created_at' => (string) (int) $nodes[$id]['created_at'],
 				'created_by' => $manual ? $this->userOrZero((string) ($attrs['created_by'] ?? '0'), $users) : '0',
 				'updated_by' => $manual ? $this->userOrZero((string) ($attrs['updated_by'] ?? '0'), $users) : '0',

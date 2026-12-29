@@ -45,10 +45,6 @@ const view = new class {
 			document.getElementById('hk_services').disabled = !e.target.checked;
 		});
 
-		document.getElementById('hk_topology_mode').addEventListener('change', (e) => {
-			document.getElementById('hk_topology').disabled = !e.target.checked;
-		});
-
 		document.getElementById('hk_sessions_mode').addEventListener('change', (e) => {
 			document.getElementById('hk_sessions').disabled = !e.target.checked;
 		});

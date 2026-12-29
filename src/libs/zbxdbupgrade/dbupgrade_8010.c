@@ -409,7 +409,6 @@ static int	DBpatch_8010041(void)
 					{"device_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"link_precision", NULL, NULL, NULL, 8, ZBX_TYPE_CHAR, 0, 0},
 					{"far_port_reason", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, 0, 0},
-					{"precision_lower", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{"first_seen", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{"last_seen", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{0}
@@ -629,26 +628,6 @@ static int	DBpatch_8010065(void)
 	return SUCCEED;
 }
 
-static int	DBpatch_8010066(void)
-{
-	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
-		return SUCCEED;
-
-	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str,value_int)"
-			" values ('hk_topology_mode',%d,'',1)", ZBX_SETTING_TYPE_INT))
-	{
-		return FAIL;
-	}
-
-	if (ZBX_DB_OK > zbx_db_execute("insert into settings (name,type,value_str) values ('hk_topology',%d,'31d')",
-			ZBX_SETTING_TYPE_STR))
-	{
-		return FAIL;
-	}
-
-	return SUCCEED;
-}
-
 static int	DBpatch_8010067(void)
 {
 	zbx_db_result_t	result;
@@ -827,7 +806,6 @@ static int	DBpatch_8010076(void)
 					{"device_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"link_precision", NULL, NULL, NULL, 8, ZBX_TYPE_CHAR, 0, 0},
 					{"far_port_reason", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, 0, 0},
-					{"precision_lower", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{"first_seen", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{"last_seen", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
 					{0}
@@ -841,8 +819,8 @@ static int	DBpatch_8010076(void)
 static int	DBpatch_8010077(void)
 {
 	if (ZBX_DB_OK > zbx_db_execute("insert into topo_link_state (%s)"
-			" select %s from topo_observations", "row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen",
-			"row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,first_seen,last_seen"))
+			" select %s from topo_observations", "row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,first_seen,last_seen",
+			"row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,first_seen,last_seen"))
 	{
 		return FAIL;
 	}
@@ -1163,7 +1141,6 @@ DBPATCH_ADD(8010062, 0, 1)
 DBPATCH_ADD(8010063, 0, 1)
 DBPATCH_ADD(8010064, 0, 1)
 DBPATCH_ADD(8010065, 0, 1)
-DBPATCH_ADD(8010066, 0, 1)
 DBPATCH_ADD(8010067, 0, 1)
 DBPATCH_ADD(8010068, 0, 1)
 DBPATCH_ADD(8010069, 0, 1)

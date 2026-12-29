@@ -193,6 +193,7 @@ int		zbx_topology_addr_counts_as_identity(const char *address);
 /* claimAddresses($attrs): `attrs` is an object with rem_mgmt_ip / rem_man_addrs (or the claim attrs); out gets the
  * sorted unique addresses */
 void		zbx_topology_addr_claim_addresses(const zbx_jv_t *attrs, zbx_vector_str_t *out);
+int		zbx_topology_life_apply(zbx_topology_run_t *run, zbx_dbconn_t *db);
 char		*zbx_topology_addr_name_key(const char *name);
 /* scopePorts($attrs): the scope_ports of a Device (also converts the old scope_port) */
 void		zbx_topology_addr_scope_ports(const zbx_jv_t *attrs, zbx_vector_uint64_t *out);
@@ -307,6 +308,7 @@ const char	*zbx_topology_neighbors_local_port(const zbx_jv_t *row, const zbx_vec
 
 /* IngestSelf::allowedAge: the allowed age in seconds of a snapshot of a rule (model 6.2, 2.96); the normalize stage
  * needs it for the flag "old" and summary.snapshots_old. Cached per run. */
+#define ZBX_TOPO_SNAPSHOT_AGE_MIN	600	/* model 6.2: no rule allows a snapshot less than this */
 int		zbx_topology_neighbors_allowed_age(zbx_topology_run_t *run, zbx_uint64_t itemid);
 int		zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *model,
 		zbx_topology_model_reporter_t *reporter, zbx_uint64_t device_id,

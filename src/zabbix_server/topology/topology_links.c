@@ -898,6 +898,7 @@ typedef struct
 	zbx_int64_t	appeared;	/* first_seen of the row: a poll does not change it */
 	int		cand;
 	int		unknown;	/* a row over the port limit, or with a key on several Devices: one more Device (model 8) */
+	int		held;		/* it names an end of a manual link from a third party: a neighbor of its Port, never a claim (8.5) */
 	int		gone;
 	const char	*outcome;
 	zbx_uint64_t	edge_id;
@@ -1050,7 +1051,8 @@ static void	tlr_manual_rows(tl_t *t, tlr_t *rs, const zbx_vector_ptr_t *rows, zb
 		else if (0 != r->port && NULL != (l = tlr_holder(t, r->rport, 1)))
 		{
 			tlr_set(r, "shadowed", l->id);	/* a third party names an end of the manual link (9.4) */
-			pmap_put(&rs->taken, r->port, NULL);
+			r->held = (int)1;
+			zbx_vector_ptr_append(rest, r);
 		}
 		else
 			zbx_vector_ptr_append(rest, r);
@@ -1099,7 +1101,7 @@ static void	tlr_want(tlr_t *rs, tlr_row_t *r, zbx_uint64_t rport)
 /* 8.3: the row of the junction Q that names the Port of P */
 static int	tlr_names_port(const tlr_row_t *r, const tlr_port_t *p)
 {
-	return 0 == r->unknown && r->dev == p->device && (0 == r->rport || r->rport == p->port);
+	return 0 == r->unknown && 0 == r->held && r->dev == p->device && (0 == r->rport || r->rport == p->port);
 }
 
 /* 8.3 "A forwarding neighbor" (D237): a junction Q and the one Port P that shows only the Device of Q */
@@ -1129,7 +1131,7 @@ static void	tlr_forwarding(pmap_t *ports, const zbx_vector_uint64_t *ids)
 			{
 				const tlr_row_t	*r = (const tlr_row_t *)q->rows.values[k];
 
-				if (0 != r->unknown)
+				if (0 != r->unknown || 0 != r->held)
 					continue;
 				zbx_vector_ptr_clear(&fit);
 				for (int p = 0; p < ids->values_num; p++)
@@ -1282,7 +1284,7 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 	for (int p = 0; p < ids.values_num; p++)
 	{
 		tlr_port_t	*ps = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
-		int		unknown = 0;
+		int		unknown = 0, held = 0;
 
 		TL_TICK();
 		zbx_vector_uint64_clear(&devices);
@@ -1298,14 +1300,32 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 				continue;
 			}
 			vec_add_unique(&devices, r->dev);
+			if (0 != r->held)
+			{
+				held = 1;
+				continue;
+			}
 			if (0 != r->rport && r->rport != r->port)
 				vec_add_unique(&rports, r->rport);
 		}
 		/* a Port that shows only unknown Devices has several neighbors too (model 8 "Terms") */
 		ps->junction = 2 <= devices.values_num + unknown || 2 <= rports.values_num ||
 				(0 == devices.values_num && 0 != unknown);
-		ps->dev = 1 == devices.values_num ? devices.values[0] : 0;
-		ps->rport = 0 == ps->junction && 1 == rports.values_num ? rports.values[0] : 0;
+		ps->dev = 1 == devices.values_num && 0 == held ? devices.values[0] : 0;
+		ps->rport = 0 == ps->junction && 0 == held && 1 == rports.values_num ? rports.values[0] : 0;
+		/* one Device, named there by a third party's end of a manual link: its other rows of the Port go with it */
+		for (int i = 0; 0 == gone && 0 != held && 0 == ps->junction && i < ps->rows.values_num; i++)
+		{
+			tlr_row_t	*r = (tlr_row_t *)ps->rows.values[i];
+
+			for (int k = 0; 0 == r->held && k < ps->rows.values_num; k++)
+			{
+				const tlr_row_t	*h = (const tlr_row_t *)ps->rows.values[k];
+
+				if (0 != h->held)
+					tlr_set(r, "shadowed", h->edge_id);
+			}
+		}
 		if (0 == gone)
 			pmap_put(&rs->taken, ps->port, NULL);
 	}
@@ -1343,7 +1363,8 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 					tlr_row_t	*r = (tlr_row_t *)ps->rows.values[i];
 
 					/* the row that names the forwarding neighbor gets the link from that end */
-					if (0 == r->unknown && (NULL == ps->forward || 0 == tlr_names_port(r, ps->forward)))
+					if (0 == r->unknown && 0 == r->held &&
+							(NULL == ps->forward || 0 == tlr_names_port(r, ps->forward)))
 						tlr_set(r, "ambiguous", 0);
 				}
 				continue;
@@ -1903,6 +1924,10 @@ int	zbx_topology_links_resolve(zbx_topology_run_t *run, const zbx_vector_uint64_
 		goto out;
 
 	if (0 == tl_resolve_observations(ctx))
+		goto out;
+
+	/* 8.7: what no row names any more goes, in the transaction of the links */
+	if (0 == run->stopped && SUCCEED != zbx_topology_life_apply(run, ctx->t.db))
 		goto out;
 
 	if (0 == tl_resolve_diagnostics(ctx))
