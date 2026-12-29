@@ -85,6 +85,9 @@ def load_rule(conn, itemid, hostid, section, load, now, stale_after=None):
     ids = iter(reserve_ids(conn, len(new)) if new else [])
     for r in rows:
         row_json = json.dumps(r['row_json'], sort_keys=True, separators=(',', ':'))
+        if r.get('lost'):       # the row is not in the latest value: it stays as the last load left it
+            cur.execute('UPDATE topo_lld_row SET status = 1 WHERE topo_lld_rowid = %s', (have[r['raw_key']],))
+            continue
         if r['raw_key'] in have:
             cur.execute('UPDATE topo_lld_row SET section = %s, name = %s, row_json = %s, if_index = %s, status = 0, last_seen = %s WHERE topo_lld_rowid = %s',
                         (r.get('section', section), r.get('name', ''), row_json, r.get('if_index', 0), clock, have[r['raw_key']]))
@@ -249,6 +252,33 @@ def port_attrs_problems(conn, expect, label):
     return problems
 
 
+def discovered_links(conn):
+    """The stored links, each as (end, end, faded); an end is (identity key or sysname of the Device, Port name or None)."""
+    cur = conn.cursor()
+    cur.execute('SELECT id, type, device_id, attrs FROM topo_nodes')
+    nodes = {i: (t, d, json.loads(a) if a else {}) for i, t, d, a in cur.fetchall()}
+    cur.execute('SELECT device_id, key_ FROM topo_identity_keys ORDER BY replaced, key_')
+    keys = {}
+    for d, k in cur.fetchall():
+        keys.setdefault(d, k)
+
+    def end(node):
+        t, device, attrs = nodes[node]
+        if t == 'port':
+            return (keys.get(device) or nodes[device][2].get('sysname'), attrs.get('name'))
+        return (keys.get(node) or attrs.get('sysname'), None)
+
+    cur.execute("SELECT src_id, dst_id, attrs FROM topo_edges WHERE type IN ('physical_link', 'device_link')")
+    return sorted((tuple(sorted((end(s), end(d)), key=str)) + (bool(json.loads(a or '{}').get('faded')),) for s, d, a in cur.fetchall()), key=str)
+
+
+def links_problems(conn, want, label):
+    """expect.links: [[key, port|null, key, port|null, "faded"?], ...]: exactly these links are stored."""
+    wanted = sorted((tuple(sorted(((w[0], w[1]), (w[2], w[3])), key=str)) + (w[4:] == ['faded'],) for w in want), key=str)
+    have = discovered_links(conn)
+    return [] if have == wanted else ['%s: links %s, expected %s' % (label, have, wanted)]
+
+
 def dotted(value, path):
     for part in path.split('.'):
         value = value.get(part) if isinstance(value, dict) else None
@@ -289,6 +319,8 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             if got != want:
                 problems.append('%s: summary %s = %r, expected %r' % (label, path_, got, want))
         problems += port_attrs_problems(conn, expect.get('ports', []), label)
+        if 'links' in expect:
+            problems += links_problems(conn, expect['links'], label)
         if expect.get('observations_stable') and observation_state(conn) != after_first:
             problems.append('%s: the observation rows changed between the runs of the step (ids, references, first_seen)' % label)
         keep = expect.get('observations_keep_ids_of_step')

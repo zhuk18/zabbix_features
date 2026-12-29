@@ -1233,7 +1233,7 @@ typedef struct
 	unsigned char	automatic_runs_stopped;	/* 1: the automatic runs are stopped (an error ended a run) */
 	char		run_id[33];		/* topo_run.run_id of the run whose summary gave the counters */
 	zbx_uint64_t	devices_created;	/* the summary of the last run that ended done, 0 before the first (2.159) */
-	zbx_uint64_t	links_superseded;
+	zbx_uint64_t	links_removed;
 	zbx_uint64_t	links_created;		/* 0.5, D88: the same summary: links created, */
 	zbx_uint64_t	reporters_skipped;	/* the reporters skipped (the sum over the reasons), */
 	zbx_uint64_t	observations[ZBX_DC_TOPO_OUTCOMES_NUM];	/* and the observations per outcome, in the order of topo_outcomes[] of lld_topology.c */

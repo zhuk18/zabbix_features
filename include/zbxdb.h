@@ -355,6 +355,7 @@ int	zbx_dbconn_vexecute(zbx_dbconn_t *db, const char *fmt, va_list args);
 
 zbx_db_result_t	zbx_dbconn_vselect(zbx_dbconn_t *db, const char *fmt, va_list args);
 zbx_db_result_t	zbx_dbconn_select(zbx_dbconn_t *db, const char *fmt, ...);
+zbx_uint64_t	zbx_db_statements(void);	/* the statements that this process has sent to the database */
 zbx_db_result_t	zbx_dbconn_select_n(zbx_dbconn_t *db, const char *query, int n);
 
 zbx_db_row_t	zbx_db_fetch(zbx_db_result_t result);

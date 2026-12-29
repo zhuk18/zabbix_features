@@ -1048,3 +1048,22 @@ out:
 
 	return result;
 }
+
+/* model 8.4: the Device of a gone row: the one that holds the key, nothing is made or changed; 0 = none, or several (*shared) */
+zbx_uint64_t	zbx_topology_identify_lookup(zbx_topology_run_t *run, const char *key, const char *raw, int *shared,
+		int *failed)
+{
+	resolve_t	match;
+	zbx_uint64_t	device_id = 0;
+
+	*failed = 0;
+	memset(&match, 0, sizeof(match));
+	if (SUCCEED != resolve_device(run, key, raw, "chassis_id", 0, NULL, &match))
+		*failed = 1;
+	else if (RESOLVE_FOUND == match.kind)
+		device_id = match.device_id;
+	else if (RESOLVE_SHARED == match.kind)
+		*shared = 1;
+	zbx_vector_uint64_destroy(&match.ids);
+	return device_id;
+}

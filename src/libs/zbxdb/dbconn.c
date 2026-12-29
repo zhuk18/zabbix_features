@@ -853,6 +853,14 @@ int	dbconn_is_escape_sequence(const zbx_dbconn_t *db, char c)
  *               or number of rows affected (on success)                      *
  *                                                                            *
  ******************************************************************************/
+/* the statements of this process, for the counts of a topology run */
+static zbx_uint64_t	dbconn_statements;
+
+zbx_uint64_t	zbx_db_statements(void)
+{
+	return dbconn_statements;
+}
+
 static int	dbconn_vexecute(zbx_dbconn_t *db, const char *fmt, va_list args)
 {
 	char		*sql = NULL, *sql_printable = NULL;
@@ -868,6 +876,8 @@ static int	dbconn_vexecute(zbx_dbconn_t *db, const char *fmt, va_list args)
 #endif
 	if (DBCONN_MODE_DEFERRED_BEGIN == db->mode && 0 == db->txn_level)
 		zbx_dbconn_begin(db);
+
+	dbconn_statements++;
 
 	if (0 != db->config->log_slow_queries)
 		sec = zbx_time();
@@ -1222,6 +1232,8 @@ static zbx_db_result_t	dbconn_vselect(zbx_dbconn_t *db, const char *fmt, va_list
 #endif
 	if (DBCONN_MODE_DEFERRED_BEGIN == db->mode && 0 == db->txn_level)
 		zbx_dbconn_begin(db);
+
+	dbconn_statements++;
 
 	if (0 != db->config->log_slow_queries)
 		sec = zbx_time();

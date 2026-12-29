@@ -50,6 +50,7 @@ static zbx_jv_t	*topology_count_map(const char *name)
 zbx_jv_t	*zbx_topology_summary_new(void)
 {
 	static const char *const	first[] = {"devices_created", "devices_updated", "ports_created", "links_created",
+			"links_removed", "links_faded",
 			"pseudo_ports_converted", "pseudo_ports_ambiguous", "pseudo_ports_move_failed",
 			"pseudo_ports_kept_manual", "pseudo_ports_removed", NULL};
 	static const char *const	observations[] = {"applied", "device_only", "shadowed", "conflict", "ambiguous",
@@ -85,11 +86,8 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(o, "snapshot_rows", zbx_jv_int(0));
 	zbx_jv_set(o, "snapshot_bytes", zbx_jv_int(0));
 
-	zbx_jv_set(s, "fresh_seconds", zbx_jv_int(ZBX_TOPO_LINK_STALE_PERIOD));
 	zbx_jv_set(s, "neighbors", topology_zero_obj(observations));
 
-	zbx_jv_set(s, "links_superseded", zbx_jv_int(0));
-	zbx_jv_set(s, "links_revived", zbx_jv_int(0));
 	zbx_jv_set(s, "ports_ambiguous", zbx_jv_int(0));
 	zbx_jv_set(s, "links_ports_differ", zbx_jv_int(0));
 	zbx_jv_set(s, "manual_links_contradicted", zbx_jv_int(0));
@@ -112,7 +110,6 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(s, "hosts_associated_by_mac", topology_count_list());
 	zbx_jv_set(s, "hosts_dissociated_by_mac", topology_count_list());
 	zbx_jv_set(s, "hosts_duplicate_transport", zbx_jv_arr());
-	zbx_jv_set(s, "links_refined", zbx_jv_int(0));
 	zbx_jv_set(s, "device_level_reasons", zbx_jv_obj());	/* reason => count */
 
 	return s;
@@ -125,7 +122,7 @@ void	zbx_topology_run_init(zbx_topology_run_t *run, zbx_dbconn_t *db, int now, z
 
 	run->db = db;
 	run->now = now;
-	run->fresh_seconds = ZBX_TOPO_LINK_STALE_PERIOD;
+	run->max_age_seconds = ZBX_TOPO_LINK_STALE_PERIOD;
 	run->port_neighbors_max = ZBX_TOPO_PORT_NEIGHBORS_MAX;
 	run->tick = tick;
 	run->tick_data = tick_data;

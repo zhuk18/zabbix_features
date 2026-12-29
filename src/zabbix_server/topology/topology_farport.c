@@ -466,10 +466,9 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 	{
 		fp_edge_t	*edge = (fp_edge_t *)edges.values[i];
 		zbx_uint64_t	other_id, new_src, new_dst;
-		int		pseudo_was_src, real_is_src, exists, occupied = 0, update_ret;
+		int		exists, occupied = 0, update_ret;
 		zbx_jv_t	*attrs;
 		zbx_db_result_t	result;
-		zbx_db_row_t	row;
 
 		other_id = edge->src_id == pseudo_port_id ? edge->dst_id : edge->src_id;
 		if (other_id == real_port_id)
@@ -481,7 +480,6 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 			continue;
 		}
 
-		pseudo_was_src = edge->src_id == pseudo_port_id;
 		if (other_id < real_port_id)
 		{
 			new_src = other_id;
@@ -492,22 +490,8 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 			new_src = real_port_id;
 			new_dst = other_id;
 		}
-		real_is_src = new_src == real_port_id;
 
 		attrs = zbx_jv_parse_obj(edge->attrs);
-		if (pseudo_was_src != real_is_src && (zbx_jv_has(attrs, "last_seen_src") ||
-				zbx_jv_has(attrs, "last_seen_dst")))
-		{
-			zbx_jv_t	*src = zbx_jv_has(attrs, "last_seen_src") ?
-					zbx_jv_clone(zbx_jv_get(attrs, "last_seen_src")) : zbx_jv_null();
-			zbx_jv_t	*dst = zbx_jv_has(attrs, "last_seen_dst") ?
-					zbx_jv_clone(zbx_jv_get(attrs, "last_seen_dst")) : zbx_jv_null();
-
-			/* [src, dst] = [dst ?? null, src ?? null]; a null value reads as ?? null */
-			zbx_jv_set(attrs, "last_seen_src", dst);
-			zbx_jv_set(attrs, "last_seen_dst", src);
-		}
-
 		/* the other side's merge may have made this edge redundant */
 		if (SUCCEED != zbx_topology_exists(run, &exists, "select id from topo_edges where type='physical_link'"
 				" and src_id=" ZBX_FS_UI64 " and dst_id=" ZBX_FS_UI64 " and id<>" ZBX_FS_UI64, new_src,
@@ -534,13 +518,8 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 			zbx_jv_free(attrs);
 			goto out_edges;
 		}
-		while (NULL != (row = zbx_db_fetch(result)))
-		{
-			zbx_jv_t	*other_attrs = zbx_jv_parse_obj(row[1]);
-
-			occupied = occupied || zbx_jv_is_null(zbx_jv_get(other_attrs, "superseded_at"));
-			zbx_jv_free(other_attrs);
-		}
+		if (NULL != zbx_db_fetch(result))
+			occupied = 1;
 		zbx_db_free_result(result);
 
 		if (0 != occupied)
@@ -909,7 +888,6 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 			zbx_jv_t	*attrs, *hint = NULL, *new_attrs, *via;
 			zbx_uint64_t	other;
 			int		pseudo_is_src, exists, update_ret;
-			zbx_int64_t	other_side, pseudo_side, last_seen;
 			zbx_db_result_t	result;
 			zbx_db_row_t	row;
 			char		*error = NULL;
@@ -975,25 +953,11 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 				zbx_jv_set(hint, "rem_port_desc", zbx_jv_str(name));
 			}
 
-			/* last_seen_src / last_seen_dst follow the canonical position of the physical_link */
-			other_side = zbx_jv_get_int(attrs, 0 != pseudo_is_src ? "last_seen_dst" : "last_seen_src", 0);
-			pseudo_side = zbx_jv_get_int(attrs, 0 != pseudo_is_src ? "last_seen_src" : "last_seen_dst", 0);
-
 			new_attrs = zbx_jv_obj();
 			zbx_jv_set(new_attrs, "discovered_via", NULL != via ? zbx_jv_clone(via) : zbx_jv_null());
 			zbx_jv_set(new_attrs, "far_port_reason", zbx_jv_str("port_unmatched"));
 			zbx_jv_set(new_attrs, "far_port_hint", hint);
-			if (0 < other_side)
-				zbx_jv_set(new_attrs, "last_seen_src", zbx_jv_int(other_side));
-			if (0 < pseudo_side)
-				zbx_jv_set(new_attrs, "last_seen_dst", zbx_jv_int(pseudo_side));
-			last_seen = zbx_jv_get_int(attrs, "last_seen", 0);
-			if (other_side > last_seen)
-				last_seen = other_side;
-			if (pseudo_side > last_seen)
-				last_seen = pseudo_side;
-			zbx_jv_set(new_attrs, "last_seen", zbx_jv_int(last_seen));
-			zbx_topology_replacement_carry(attrs, new_attrs);	/* superseded_at and its cause (2.159) */
+			zbx_jv_set(new_attrs, "last_seen", zbx_jv_int(zbx_jv_get_int(attrs, "last_seen", 0)));
 
 			if (SUCCEED != zbx_topology_store_validate_edge(run, "device_link", other, device_id, new_attrs,
 					&error))
@@ -1410,6 +1374,8 @@ int	zbx_topology_farport_classify_candidates(zbx_topology_run_t *run, zbx_jv_t *
 			ret = SUCCEED;
 			goto out;
 		}
+		if (zbx_jv_has(candidate, "gone"))
+			continue;	/* resolved by zbx_topology_farport_find() in the pass of the gone rows */
 		fp_set_str(candidate, "level", "port");
 		zbx_jv_set(candidate, "far_port_reason", zbx_jv_null());
 		zbx_jv_set(candidate, "remote_port_id", zbx_jv_null());
@@ -1595,4 +1561,80 @@ out:
 	zbx_jv_free(by_id);
 	zbx_jv_free(by_device);
 	return ret;
+}
+
+/* model 8.4: a gone row is resolved like a current one, but it makes no Port. Sets "level", "far_port_reason" and    */
+/* "remote_port_id" of the candidate of a gone row whose Device is known.                                             */
+int	zbx_topology_farport_find(zbx_topology_run_t *run, zbx_jv_t *candidate, const zbx_jv_t *row)
+{
+	zbx_uint64_t		device_id = (zbx_uint64_t)zbx_jv_get_int(candidate, "remote_device_id", 0), port = 0;
+	const char		*reason = "port_unmatched", *rem_port = zbx_jv_get_str(row, "rem_port", "");
+	zbx_vector_ptr_t	ports;
+	int			shared = 0;
+
+	if ('\0' == *rem_port && '\0' == *zbx_jv_get_str(row, "rem_port_desc", ""))
+		reason = "port_not_advertised";
+	else if (0 != device_id)
+	{
+		if (SUCCEED != fp_ports_load(run, device_id, &ports))
+		{
+			fp_ports_free(&ports);
+			return FAIL;
+		}
+		if (0 != fp_has_real_port(&ports))
+		{
+			zbx_vector_str_t	bridge_keys;
+
+			zbx_vector_str_create(&bridge_keys);
+			if (NULL != strchr(rem_port, '/'))
+				fp_bridge_keys(run, device_id, &bridge_keys);
+			port = fp_identify_far_port(&ports, row, 0 != bridge_keys.values_num ? &bridge_keys : NULL,
+					&shared);
+			zbx_vector_str_clear_ext(&bridge_keys, zbx_str_free);
+			zbx_vector_str_destroy(&bridge_keys);
+			if (0 != shared)
+				reason = "port_shared_id";
+		}
+		else
+		{
+			/* a Device without its own ports: the pseudo Port that a current row made, if it is still there */
+			char	*label = zbx_topology_farport_far_pseudo_name(row), key[1024];
+			int	index;
+
+			zbx_topology_farport_normalize_port_name(label, key, sizeof(key));
+			zbx_free(label);
+			if (SUCCEED == zbx_topology_farport_pseudo_local_if_index(zbx_jv_get_str(row, "rem_port", NULL),
+					zbx_jv_get_str(row, "rem_port_type", NULL), &index))
+			{
+				port = zbx_topology_store_find_port(run, device_id, index);
+			}
+			for (int i = 0; 0 == port && i < ports.values_num; i++)
+			{
+				const fp_port_t	*p = (const fp_port_t *)ports.values[i];
+				char		*name;
+
+				if (0 == p->pseudo)
+					continue;
+				name = fp_name_key(p->name);
+				if (0 == strcmp(name, key))
+					port = p->id;
+				zbx_free(name);
+			}
+		}
+		fp_ports_free(&ports);
+	}
+
+	if (0 != port)
+	{
+		fp_set_str(candidate, "level", "port");
+		zbx_jv_set(candidate, "far_port_reason", zbx_jv_null());
+		zbx_jv_set(candidate, "remote_port_id", zbx_jv_int((zbx_int64_t)port));
+	}
+	else
+	{
+		fp_set_str(candidate, "level", "device");
+		fp_set_str(candidate, "far_port_reason", reason);
+		zbx_jv_set(candidate, "remote_port_id", zbx_jv_null());
+	}
+	return SUCCEED;
 }

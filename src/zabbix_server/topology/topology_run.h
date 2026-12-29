@@ -43,7 +43,7 @@ typedef struct
 {
 	zbx_dbconn_t	*db;			/* the work connection; the caller owns begin/commit/rollback */
 	int		now;			/* the clock of the run (run->now in PHP), fixed at the start */
-	int		fresh_seconds;		/* ZBX_TOPO_LINK_STALE_PERIOD */
+	int		max_age_seconds;	/* model 8.8: the longest allowed age of a snapshot */
 	int		port_neighbors_max;	/* ZBX_TOPO_PORT_NEIGHBORS_MAX */
 
 	zbx_topology_run_tick_f	tick;
@@ -147,7 +147,7 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
 		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
-		const char *far_port_reason, int precision_lower, zbx_uint64_t row_id, zbx_uint64_t claim_row_id);
+		const char *far_port_reason, zbx_uint64_t row_id, zbx_uint64_t claim_row_id);
 /* "Remove association": SUCCEED or FAIL */
 int		zbx_topology_store_depromote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid);
 
@@ -231,8 +231,6 @@ typedef struct
 }
 zbx_topology_dismissed_t;
 
-/* CTopologyReplacement::carry: superseded_at and its cause from `from` into `to` (a link that changes form) */
-void		zbx_topology_replacement_carry(const zbx_jv_t *from, zbx_jv_t *to);
 
 void		zbx_topology_decisions_dismissed_pairs(zbx_topology_run_t *run, zbx_vector_ptr_t *out);
 
@@ -279,6 +277,12 @@ int		zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run,
 const char	*zbx_topology_farport_if_type(const char *value, const char *name);
 const char	*zbx_topology_farport_status(const char *value);
 int		zbx_topology_farport_reindex_pseudo_ports(zbx_topology_run_t *run);
+/* model 8.4: the gone rows as candidates of run->link_candidates; after pass B of every reporter */
+int		zbx_topology_pass_gone(zbx_topology_run_t *run, zbx_topology_model_t *model);
+int		zbx_topology_farport_find(zbx_topology_run_t *run, zbx_jv_t *candidate, const zbx_jv_t *row);
+zbx_uint64_t	zbx_topology_identify_lookup(zbx_topology_run_t *run, const char *key, const char *raw, int *shared,
+		int *failed);
+
 /* classifyCandidates: works on run->link_candidates in place */
 int		zbx_topology_farport_classify_candidates(zbx_topology_run_t *run, zbx_jv_t *candidates);
 

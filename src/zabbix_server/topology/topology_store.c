@@ -721,7 +721,7 @@ typedef struct
 	zbx_jv_t	*remote_attrs;
 	char		*outcome, *precision, *reason;		/* precision and reason: NULL = NULL */
 	char		*local_port_ref, *remote_key;		/* the claim of the row: no key of the table, it changes with the row */
-	int		lower, last_seen;
+	int		last_seen;
 }
 store_obs_t;
 
@@ -812,7 +812,7 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		return SUCCEED;
 
 	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,o.local_port_ref,o.remote_key,o.local_port_id,"
-			"o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,o.precision_lower,"
+			"o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,"
 			"o.last_seen,o.row_id,o.claim_row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
 			" where r.itemid=" ZBX_FS_UI64, itemid)))
 	{
@@ -823,7 +823,7 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 	{
 		store_obs_t	local;
 
-		local.key = store_obs_key(store_obs_id(row[12]));
+		local.key = store_obs_key(store_obs_id(row[11]));
 		local.local_port_id = store_obs_id(row[3]);
 		local.remote_attrs = zbx_jv_parse_obj(row[4]);
 		local.outcome = zbx_strdup(NULL, row[5]);
@@ -831,10 +831,9 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		local.device_id = store_obs_id(row[7]);
 		local.precision = NULL != row[8] ? zbx_strdup(NULL, row[8]) : NULL;
 		local.reason = NULL != row[9] ? zbx_strdup(NULL, row[9]) : NULL;
-		local.lower = atoi(row[10]);
-		local.last_seen = atoi(row[11]);
-		local.row_id = store_obs_id(row[12]);
-		local.claim_row_id = store_obs_id(row[13]);
+		local.last_seen = atoi(row[10]);
+		local.row_id = store_obs_id(row[11]);
+		local.claim_row_id = store_obs_id(row[12]);
 		local.local_port_ref = zbx_strdup(NULL, row[1]);
 		local.remote_key = zbx_strdup(NULL, row[2]);
 		store_obs_put(run, &local);
@@ -850,12 +849,12 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
 		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
-		const char *far_port_reason, int precision_lower, zbx_uint64_t row_id, zbx_uint64_t claim_row_id)
+		const char *far_port_reason, zbx_uint64_t row_id, zbx_uint64_t claim_row_id)
 {
 	zbx_uint64_t	id = 0;
 	char		*attrs_json, *esc_ref, *esc_key, *esc_attrs, *esc_outcome, *sql_prec, *sql_reason;
 	char		b_port[32], b_edge[32], b_dev[32], b_row[32], b_claim[32];
-	int		lower = 0 != precision_lower ? 1 : 0, ret;
+	int		ret;
 	zbx_jv_t	*empty = NULL;
 	store_obs_t	probe, *stored;
 
@@ -890,24 +889,17 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 
 		if (0 == strcmp(outcome, "old_snapshot"))
 		{
-			device_id = stored->device_id;	/* 2.128 (7.2): keeps the Device of its last verdict (NULL when it never had one) */
-
-			/* D235: and its Ports: a gone row can make a faded link */
-			if (0 != stored->local_port_id)
-			{
+			/* 2.128 (7.2): the Device that was found, else that of the last verdict */
+			if (0 == device_id)
+				device_id = stored->device_id;
+			if (0 == local_port_id)
 				local_port_id = stored->local_port_id;
-				remote_attrs = stored->remote_attrs;
-				zbx_free(attrs_json);
-				zbx_free(esc_attrs);
-				attrs_json = zbx_jv_dump(remote_attrs);
-				esc_attrs = zbx_topology_esc(run->db, attrs_json);
-			}
 		}
 
 		same = topology_attrs_equal(stored->remote_attrs, remote_attrs) && 0 == strcmp(stored->outcome, outcome) &&
 				stored->local_port_id == local_port_id && stored->edge_id == edge_id &&
 				stored->device_id == device_id && topology_text_equal(stored->precision, precision) &&
-				topology_text_equal(stored->reason, far_port_reason) && lower == stored->lower &&
+				topology_text_equal(stored->reason, far_port_reason) &&
 				seen_at == stored->last_seen && row_id == stored->row_id && claim_row_id == stored->claim_row_id &&
 				0 == strcmp(stored->local_port_ref, local_port_ref) && 0 == strcmp(stored->remote_key, remote_key);
 
@@ -916,11 +908,11 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 			ret = zbx_dbconn_execute(run->db, "update topo_link_state set claim_row_id=%s,local_port_ref='%s',remote_key='%s',"
 					"local_port_id=%s,remote_attrs='%s',"
 					"outcome='%s',edge_id=%s,device_id=%s,link_precision=%s,far_port_reason=%s,"
-					"precision_lower=%d,last_seen=%d where row_id=" ZBX_FS_UI64,
+					"last_seen=%d where row_id=" ZBX_FS_UI64,
 					topology_sql_id(b_claim, sizeof(b_claim), claim_row_id), esc_ref, esc_key,
 					topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_attrs, esc_outcome,
 					topology_sql_id(b_edge, sizeof(b_edge), edge_id),
-					topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower,
+					topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason,
 					seen_at, row_id);
 			if (ZBX_DB_OK > ret)
 			{
@@ -948,7 +940,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 				stored->local_port_id = local_port_id;
 				stored->edge_id = edge_id;
 				stored->device_id = device_id;
-				stored->lower = lower;
 				stored->last_seen = seen_at;
 				stored->row_id = row_id;
 			}
@@ -958,12 +949,12 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 
 	/* one statement per row: a value that does not fit the table (far_port_reason) fails the step at this row, as in PHP */
 	ret = zbx_dbconn_execute(run->db, "insert into topo_link_state (row_id,claim_row_id,local_port_ref,local_port_id,"
-			"remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,precision_lower,"
-			"first_seen,last_seen) values (%s,%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d,%d)",
+			"remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,"
+			"first_seen,last_seen) values (%s,%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d)",
 			topology_sql_id(b_row, sizeof(b_row), row_id),
 			topology_sql_id(b_claim, sizeof(b_claim), claim_row_id), esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key,
 			esc_attrs, esc_outcome, topology_sql_id(b_edge, sizeof(b_edge), edge_id),
-			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, lower, seen_at, seen_at);
+			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, seen_at, seen_at);
 	if (ZBX_DB_OK > ret)
 		goto out;
 
@@ -986,7 +977,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		added.outcome = zbx_strdup(NULL, outcome);
 		added.precision = NULL != precision ? zbx_strdup(NULL, precision) : NULL;
 		added.reason = NULL != far_port_reason ? zbx_strdup(NULL, far_port_reason) : NULL;
-		added.lower = lower;
 		added.last_seen = seen_at;
 		store_obs_put(run, &added);
 	}

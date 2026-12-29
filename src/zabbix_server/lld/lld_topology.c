@@ -636,7 +636,7 @@ void	zbx_topology_run_request_data(const char *cause)
  * Purpose: one number of the top level of the run summary                    *
  *                                                                            *
  * Parameters: jp   - [IN] the summary (JSON object)                          *
- *             name - [IN] the key: devices_created, links_superseded         *
+ *             name - [IN] the key: devices_created, links_removed         *
  *                                                                            *
  * Return value: the number; 0 when the key is not there or not a number     *
  *                                                                            *
@@ -705,7 +705,7 @@ static zbx_uint64_t	topology_summary_sum(const struct zbx_json_parse *jp, const 
  *           connection. One row by primary key, without the summary; the     *
  *           summary is read only when a run has ended done since the last    *
  *           read (status done with another run_id): devices_created and      *
- *           links_superseded of the last run that ended done (2.159; Dima,   *
+ *           links_removed of the last run that ended done (2.159; Dima,   *
  *           answer 2 of report 176), and (0.5, D88) links_created, the sum   *
  *           of reporters_skipped and the observations per outcome; 0 before  *
  *           the first run, 0 for a key that the summary lacks. A run that    *
@@ -762,7 +762,7 @@ void	zbx_topology_run_read(void)
 
 		zbx_strlcpy(run.run_id, row[5], sizeof(run.run_id));
 		run.devices_created = 0;
-		run.links_superseded = 0;
+		run.links_removed = 0;
 		run.links_created = 0;
 		run.reporters_skipped = 0;
 		memset(run.observations, 0, sizeof(run.observations));
@@ -779,7 +779,7 @@ void	zbx_topology_run_read(void)
 				struct zbx_json_parse	jp_obs;
 
 				run.devices_created = topology_summary_number(&jp, "devices_created");
-				run.links_superseded = topology_summary_number(&jp, "links_superseded");
+				run.links_removed = topology_summary_number(&jp, "links_removed");
 				run.links_created = topology_summary_number(&jp, "links_created");
 				run.reporters_skipped = topology_summary_sum(&jp, "reporters_skipped");
 
@@ -807,7 +807,7 @@ out:
  *                                                                            *
  * Parameters: mode    - [IN] request_wait (default, empty), status, lastrun, *
  *                            executor_lastaccess, devices_created,           *
- *                            links_superseded, links_created,                *
+ *                            links_removed, links_created,                *
  *                            reporters_skipped, neighbors, stopped    *
  *             outcome - [IN] an outcome of model 7.2, only with the mode     *
  *                            neighbors (D88); empty: all of them      *
@@ -831,7 +831,7 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 
 	if ('\0' != *mode && 0 != strcmp(mode, "request_wait") && 0 != strcmp(mode, "status") &&
 			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
-			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_superseded") &&
+			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_removed") &&
 			0 != strcmp(mode, "links_created") && 0 != strcmp(mode, "reporters_skipped") &&
 			0 != strcmp(mode, "neighbors") && 0 != strcmp(mode, "stopped"))
 	{
@@ -914,7 +914,7 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 		}
 	}
 	else
-		*value = run.links_superseded;
+		*value = run.links_removed;
 #undef ZBX_TOPO_RUN_LOCK_TIMEOUT
 
 	return SUCCEED;

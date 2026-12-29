@@ -89,6 +89,7 @@ static const char *const	tm_stage_names[TM_STAGES] = {"normalize", "self", "obse
 static struct
 {
 	double	at, seconds[TM_STAGES];
+	zbx_uint64_t	queries_at, queries[TM_STAGES];
 	int	stage, gap_max;
 	char	where[64], gap_step[64];
 }
@@ -98,6 +99,7 @@ static void	topology_manager_clock_start(void)
 {
 	memset(&tm_clock, 0, sizeof(tm_clock));
 	tm_clock.at = zbx_time();
+	tm_clock.queries_at = zbx_db_statements();
 }
 
 /* the clock moves to the stage `to`; the time since the last move goes to the stage it was in */
@@ -106,6 +108,8 @@ static void	topology_manager_stage(int to)
 	double	now = zbx_time();
 
 	tm_clock.seconds[tm_clock.stage] += now - tm_clock.at;
+	tm_clock.queries[tm_clock.stage] += zbx_db_statements() - tm_clock.queries_at;
+	tm_clock.queries_at = zbx_db_statements();
 	tm_clock.stage = to;
 	tm_clock.at = now;
 }
@@ -136,6 +140,18 @@ static void	topology_manager_stats(zbx_topology_run_t *run, int last_heartbeat)
 		zbx_jv_set(stages, tm_stage_names[i], zbx_jv_dbl(floor(tm_clock.seconds[i] * 100 + 0.5) / 100));
 
 	zbx_jv_set(stats, "stages", stages);
+	{
+		zbx_jv_t	*queries = zbx_jv_obj();
+		zbx_uint64_t	total = 0;
+
+		for (int i = 0; i < TM_STAGES; i++)
+		{
+			zbx_jv_set(queries, tm_stage_names[i], zbx_jv_int((zbx_int64_t)tm_clock.queries[i]));
+			total += tm_clock.queries[i];
+		}
+		zbx_jv_set(stats, "stage_queries", queries);
+		zbx_jv_set(stats, "sql_queries", zbx_jv_int((zbx_int64_t)total));
+	}
 	zbx_jv_set(stats, "heartbeat_gap_max_seconds", zbx_jv_int(tm_clock.gap_max));
 	zbx_jv_set(stats, "heartbeat_gap_step", zbx_jv_str(tm_clock.gap_step));
 }
@@ -726,8 +742,8 @@ static void	topology_manager_audit_field(zbx_jv_t *details, const char *name, co
  ******************************************************************************/
 static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const zbx_jv_t *summary)
 {
-	static const char *const	counts[] = {"devices_created", "links_created", "links_superseded",
-			"links_revived"};
+	static const char *const	counts[] = {"devices_created", "links_created", "links_removed",
+			"links_faded"};
 	const char	*result_name;
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -1163,7 +1179,8 @@ static int	topology_manager_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 
 /* Resolve: the operator records, then Phase 2 (links and observations) in one transaction (the PHP run) */
 static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
-		zbx_topology_run_t *run, int *last_heartbeat)
+		zbx_topology_run_t *run, int *last_heartbeat,
+		zbx_topology_model_t *model)
 {
 	zbx_vector_uint64_t	frozen_edges;
 	zbx_jv_t		*stored;
@@ -1187,8 +1204,9 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 	}
 	if (SUCCEED != topology_manager_commit(work_db))
 		return FAIL;
-	if (0 == zbx_jv_len(run->link_candidates) && 0 == zbx_jv_len(run->neighbor_snapshots))
-		return SUCCEED;
+	/* model 8.4: the gone rows are resolved after every reporter has made its Devices; the pass writes nothing */
+	if (SUCCEED != zbx_topology_pass_gone(run, model))
+		return FAIL;
 	zbx_vector_uint64_create(&frozen_edges);
 	if (SUCCEED != zbx_topology_begin(run))
 	{
@@ -1377,7 +1395,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	if (SUCCEED == status)
 	{
 		(void)topology_manager_debug_crash("global:resolve");
-		status = topology_manager_resolve(work_db, coord_db, owner, &run, &last_heartbeat);
+		status = topology_manager_resolve(work_db, coord_db, owner, &run, &last_heartbeat, &model);
 	}
 	if (SUCCEED == status && 1 != topology_manager_tick(coord_db, owner, &last_heartbeat))
 		status = FAIL;

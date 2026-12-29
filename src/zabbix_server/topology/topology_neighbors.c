@@ -21,6 +21,7 @@
 
 #include "topology_normalize.h"
 #include "topology_run.h"
+#include "topology_self.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -435,21 +436,21 @@ int	zbx_topology_neighbors_allowed_age(zbx_topology_run_t *run, zbx_uint64_t ite
 	}
 	zbx_snprintf(key, sizeof(key), ZBX_FS_UI64, itemid);
 	if (zbx_jv_has(ages, key))
-		return (int)zbx_jv_get_int(ages, key, run->fresh_seconds);
+		return (int)zbx_jv_get_int(ages, key, run->max_age_seconds);
 
 	/* a failed statement is the same as "a database that is only a stand-in": no base (PHP catches Throwable) */
 	base = nb_rule_base(run, itemid, &failed);
 	if (0 != failed || 0 >= base)
 	{
-		age = run->fresh_seconds;
+		age = run->max_age_seconds;
 	}
 	else
 	{
 		age = NB_AGE_INTERVALS * base;
 		if (NB_AGE_MIN > age)
 			age = NB_AGE_MIN;
-		if (age > run->fresh_seconds)
-			age = run->fresh_seconds;
+		if (age > run->max_age_seconds)
+			age = run->max_age_seconds;
 	}
 	zbx_jv_set(ages, key, zbx_jv_int(age));
 	return (int)age;
@@ -955,7 +956,6 @@ typedef struct
 	zbx_uint64_t	itemid;
 	int		clock;
 	zbx_jv_t	*row;
-	int		is_old;
 	char		*port_ref;
 	int		is_limited;
 	int		rank;
@@ -1206,7 +1206,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			char		*port_ref = nb_local_port_ref(row);
 			const char	*reason;
 			zbx_int64_t	resolved = 0;
-			int		is_old, is_limited;
+			int		is_limited;
 			char		pk[32];
 			nb_sorted_t	*item;
 
@@ -1216,31 +1216,13 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				ret = SUCCEED;
 				goto out;
 			}
-			reason = zbx_topology_neighbors_local_port(row, &ports, &resolved);
-
-			if (NULL != reason && 0 != snapshot->old)
+			if (0 != snapshot->old)	/* model 8.4: a gone row: zbx_topology_pass_gone() */
 			{
-				/* 2.60 (7.2): an old row whose local port does not resolve is still an observation
-				 * `old_snapshot`, with no Port (not counted as unresolved) */
-				if (0 >= group)
-				{
-					item = (nb_sorted_t *)zbx_calloc(NULL, 1, sizeof(*item));
-					item->if_index = 0;
-					item->remote_key = nb_remote_key(row, segment);
-					item->itemid = snapshot->itemid;
-					item->clock = snapshot->clock;
-					item->row = zbx_jv_clone(row);	/* the group writes into its own copy */
-					zbx_jv_set(item->row, "if_index", zbx_jv_null());
-					item->is_old = 1;
-					item->port_ref = port_ref;
-					item->rank = 0 == strncmp(item->remote_key, "chassis:", 8) ? 0 : 1;
-					item->seq = seq++;
-					zbx_vector_ptr_append(&sorted, item);
-				}
-				else
-					zbx_free(port_ref);
+				zbx_free(port_ref);
 				continue;
 			}
+			reason = zbx_topology_neighbors_local_port(row, &ports, &resolved);
+
 			if (NULL != reason)
 			{
 				if (0 >= group)
@@ -1296,12 +1278,10 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				continue;
 			}
 
-			/* 2.56: part 0 = the claims with a chassis; parts 1 and 2 = the others. 2.60: the rows of an old
-			 * snapshot are all in part 0 */
-			is_old = snapshot->old;
+			/* 2.56: part 0 = the claims with a chassis; parts 1 and 2 = the others */
 			zbx_snprintf(pk, sizeof(pk), ZBX_FS_I64, resolved);
 			/* 2.65 (6.7.7): a row of a limited port creates no Device; it looks for one in part 3 */
-			is_limited = 0 == is_old && zbx_jv_has(limited, pk);
+			is_limited = zbx_jv_has(limited, pk);
 
 			item = (nb_sorted_t *)zbx_calloc(NULL, 1, sizeof(*item));
 			item->remote_key = nb_remote_key(row, segment);
@@ -1314,8 +1294,6 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 					skip = 3 != group;
 				else if (3 == group)
 					skip = 1;
-				else if (0 != is_old)
-					skip = 0 != group;
 				else
 					skip = chassis != (0 == group);
 				if (0 != skip)
@@ -1331,7 +1309,6 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			item->clock = snapshot->clock;
 			item->row = zbx_jv_clone(row);	/* the group writes into its own copy */
 			zbx_jv_set(item->row, "if_index", zbx_jv_int(resolved));
-			item->is_old = is_old;
 			item->port_ref = port_ref;
 			item->is_limited = is_limited;
 			item->rank = 0 == strncmp(item->remote_key, "chassis:", 8) ? 0 : 1;
@@ -1360,15 +1337,6 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			goto out;
 		}
 
-		if (0 != item->is_old)
-		{
-			if (!zbx_jv_is_null(zbx_jv_get(row, "if_index")))
-			{
-				local_port_id = zbx_topology_store_find_port(run, device_id,
-						zbx_jv_get_int(row, "if_index", 0));
-			}
-		}
-		else
 		{
 			zbx_jv_t	*overlay = zbx_jv_obj(), *soft = zbx_jv_obj();
 
@@ -1409,22 +1377,6 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		zbx_jv_set(claims_seen, claim_key, zbx_jv_int(zbx_jv_get_int(row, "_row", 0)));
 
 		source = nb_source(row);
-
-		if (0 != item->is_old)
-		{
-			/* 2.60 (6.2, 7.2): every row of an old snapshot is an observation `old_snapshot`, checked before
-			 * any other outcome */
-			zbx_jv_t	*c;
-
-			zbx_jv_set(done, claim_key, zbx_jv_int(group));
-			c = nb_candidate_head(hostid, item->itemid, item->clock, source, item->port_ref, local_port_id, 0,
-					item->remote_key, nb_pick(row, nb_claim_keys));
-			nb_candidate_row(c, row);
-			nb_candidate_tail_plain(c, "old_snapshot", NULL);
-			zbx_jv_push(candidates, c);
-			zbx_free(claim_key);
-			continue;
-		}
 
 		if (!nb_empty(row, "rem_chassis"))
 			chassis_id = zbx_strdup(NULL, nb_s(row, "rem_chassis"));
@@ -1724,5 +1676,296 @@ out:
 	nb_free_snapshots(&neighbors);
 	zbx_jv_free(unresolved_seen);
 	zbx_jv_free(claims_seen);
+	return ret;
+}
+
+/* ------------------------------------------------------------------------------------------------------------ */
+/* the gone rows (model 8.4): lost, of an old snapshot, or of a disabled host or rule                           */
+/* ------------------------------------------------------------------------------------------------------------ */
+
+/* the Device of a gone row of a reporter; it makes nothing */
+static zbx_uint64_t	nb_gone_device(zbx_topology_run_t *run, const zbx_jv_t *row, zbx_uint64_t hostid,
+		const char *segment, zbx_uint64_t local_port_id, const char *source, int *shared, int *failed)
+{
+	char			*chassis_id = NULL, *key, *cdp_key = NULL;
+	const char		*sysname = nb_s(row, "rem_sysname");
+	zbx_uint64_t		device_id = 0;
+	zbx_jv_t		*remote_attrs;
+	zbx_vector_str_t	addrs;
+
+	*failed = 0;
+	if (!nb_empty(row, "rem_chassis"))
+		chassis_id = zbx_strdup(NULL, nb_s(row, "rem_chassis"));
+	if (NULL != chassis_id && 0 != nb_type_is_mac_or_none(row) &&
+			0 != zbx_topology_normalize_is_placeholder_mac(chassis_id))
+	{
+		zbx_free(chassis_id);
+	}
+	if (NULL != (key = zbx_topology_keys_chassis_key(chassis_id, nb_sn(row, "rem_chassis_type"), segment)))
+	{
+		if (0 == (device_id = zbx_topology_identify_port_mac_device(run, key, hostid, failed)) && 0 == *failed)
+			device_id = zbx_topology_identify_lookup(run, key, chassis_id, shared, failed);
+		zbx_free(key);
+		zbx_free(chassis_id);
+		return device_id;
+	}
+	zbx_free(chassis_id);
+
+	remote_attrs = nb_pick(row, nb_claim_keys);
+	zbx_vector_str_create(&addrs);
+	zbx_topology_addr_claim_addresses(remote_attrs, &addrs);
+	if (0 == strcmp(source, "cdp") && '\0' != *sysname)
+	{
+		char	*kind = NULL, *cdp = zbx_topology_normalize_cdp_device_id(sysname, &kind);
+
+		if (NULL != kind && 0 == strcmp(kind, "key") && NULL != cdp)
+			cdp_key = nb_substr(zbx_dsprintf(NULL, "cdp:%s:%s", segment, cdp), 300);
+		zbx_free(kind);
+		zbx_free(cdp);
+	}
+	if (0 != addrs.values_num || '\0' != *sysname)
+	{
+		zbx_jv_t		*claim = zbx_jv_obj(), *list = zbx_jv_arr();
+		zbx_uint64_t		found = 0;
+		int			by_class = 0;
+
+		for (int a = 0; a < addrs.values_num; a++)
+			zbx_jv_push(list, zbx_jv_str(addrs.values[a]));
+		zbx_jv_set(claim, "addrs", list);
+		zbx_jv_set(claim, "name", zbx_jv_str(sysname));
+		zbx_jv_set(claim, "cdp_key", nb_jstr_or_null(cdp_key));
+		if (ZBX_TOPOLOGY_FOUND == zbx_topology_identify_find_chassisless(run, hostid, segment, local_port_id,
+				claim, 1, &found, &by_class, failed))
+		{
+			device_id = found;
+		}
+		zbx_jv_free(claim);
+	}
+	zbx_vector_str_clear_ext(&addrs, zbx_str_free);
+	zbx_vector_str_destroy(&addrs);
+	zbx_jv_free(remote_attrs);
+	zbx_free(cdp_key);
+	return device_id;
+}
+
+/* one gone row: its candidate. `stored_port` and `stored_device` come from its result; they stand for a reporter that */
+/* the run does not read (a disabled host or rule), and for a local port that the Ports of now do not give            */
+static int	nb_gone_row(zbx_topology_run_t *run, const zbx_jv_t *row, zbx_uint64_t hostid, zbx_uint64_t itemid,
+		int clock, const zbx_vector_ptr_t *ports, const char *segment, zbx_uint64_t device_id,
+		zbx_uint64_t stored_port, zbx_uint64_t stored_device)
+{
+	char		*port_ref = nb_local_port_ref(row), *remote_key = nb_remote_key(row, segment);
+	const char	*source = nb_source(row);
+	zbx_uint64_t	local_port_id = 0, remote_device_id = 0;
+	zbx_int64_t	if_index = 0;
+	zbx_jv_t	*c;
+	int		failed = 0, shared = 0, ret = FAIL;
+
+	if (NULL != ports)
+	{
+		if (NULL == zbx_topology_neighbors_local_port(row, ports, &if_index))
+			local_port_id = zbx_topology_store_find_port(run, device_id, if_index);
+		if (0 == local_port_id)
+			local_port_id = stored_port;
+		if (0 != local_port_id)
+		{
+			remote_device_id = nb_gone_device(run, row, hostid, segment, local_port_id, source, &shared, &failed);
+			if (0 != failed)
+				goto out;
+			/* a claim that the keys of now do not find (a claim without a chassis ID) keeps its Device */
+			if (0 == remote_device_id && 0 == shared)
+				remote_device_id = stored_device;
+		}
+	}
+	else
+	{
+		local_port_id = stored_port;
+		remote_device_id = stored_device;
+	}
+
+	c = nb_candidate_head(hostid, itemid, clock, source, port_ref, local_port_id, remote_device_id, remote_key,
+			nb_pick(row, nb_claim_keys));
+	nb_candidate_row(c, row);
+	nb_candidate_tail_plain(c, "old_snapshot", NULL);
+	zbx_jv_set(c, "gone", zbx_jv_bool(1));
+	if (0 != shared)	/* model 8 "Terms": a Device that is not known */
+		zbx_jv_set(c, "unknown", zbx_jv_bool(1));
+	zbx_jv_set(c, "rem_port", zbx_jv_str(nb_s(row, "rem_port")));
+	zbx_jv_set(c, "rem_port_desc", zbx_jv_str(nb_s(row, "rem_port_desc")));
+	zbx_jv_set(c, "far_port_hint", nb_pick(row, nb_hint_keys));
+	ret = 0 == remote_device_id ? SUCCEED : zbx_topology_farport_find(run, c, row);
+	zbx_jv_push(nb_ensure(&run->link_candidates, 1), c);
+out:
+	zbx_free(port_ref);
+	zbx_free(remote_key);
+	return ret;
+}
+
+/* "port" or "device" of the result of the row; 0 = none */
+static zbx_uint64_t	nb_stored(const zbx_jv_t *stored, const zbx_jv_t *row, const char *what)
+{
+	char		key[32];
+	const zbx_jv_t	*e;
+
+	zbx_snprintf(key, sizeof(key), ZBX_FS_I64, zbx_jv_get_int(row, "_row", 0));
+	e = zbx_jv_get(stored, key);
+	return NULL == e ? 0 : strtoull(zbx_jv_get_str(e, what, "0"), NULL, 10);
+}
+
+int	zbx_topology_pass_gone(zbx_topology_run_t *run, zbx_topology_model_t *model)
+{
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_jv_t	*lost = zbx_jv_obj();	/* itemid => rows that are not in the value of a rule that the run reads */
+	zbx_jv_t	*stored = zbx_jv_obj();	/* row => the Port and the Device of its result */
+	int		ret = FAIL;
+
+	/* the lost rows of every rule, and the current rows of a disabled host or rule */
+	if (NULL == (result = zbx_dbconn_select(run->db, "select r.topo_lld_rowid,r.itemid,r.row_json,r.status,r.last_seen,"
+			"s.clock,i.hostid,i.status,h.status from topo_lld_row r"
+			" join items i on i.itemid=r.itemid join hosts h on h.hostid=i.hostid"
+			" left join topo_lld_snapshot s on s.itemid=r.itemid"
+			" where r.section=2 and r.disabled=0 and (r.status<>0 or i.status<>0 or h.status<>0)"
+			" and exists (select null from topology_prototype tp where tp.itemid=r.itemid)"
+			" order by r.itemid,r.topo_lld_rowid")))
+		goto out;
+
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_jv_t	*e = zbx_jv_obj();
+
+		zbx_jv_set(e, "row_id", zbx_jv_str(row[0]));
+		zbx_jv_set(e, "json", zbx_jv_str(row[2]));
+		/* a lost row has the clock of the value that had it last; a row of a disabled host or rule that of its value */
+		zbx_jv_set(e, "clock", zbx_jv_int(atoi(0 != atoi(row[3]) || SUCCEED == zbx_db_is_null(row[5]) ? row[4] :
+				row[5])));
+		zbx_jv_set(e, "hostid", zbx_jv_str(row[6]));
+		zbx_jv_set(e, "enabled", zbx_jv_bool(0 == atoi(row[7]) && 0 == atoi(row[8])));
+		zbx_jv_push(zbx_jv_arr_at(lost, row[1]), e);
+	}
+	zbx_db_free_result(result);
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,o.local_port_id,o.device_id from topo_link_state o"
+			" join topo_lld_row r on r.topo_lld_rowid=o.row_id where r.section=2")))
+		goto out;
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_jv_t	*e = zbx_jv_obj_at(stored, row[0]);
+
+		zbx_jv_set(e, "port", zbx_jv_str(SUCCEED == zbx_db_is_null(row[1]) ? "0" : row[1]));
+		zbx_jv_set(e, "device", zbx_jv_str(SUCCEED == zbx_db_is_null(row[2]) ? "0" : row[2]));
+	}
+	zbx_db_free_result(result);
+
+	for (int i = 0; i < model->reporters.values_num; i++)
+	{
+		zbx_topology_model_reporter_t	*reporter = (zbx_topology_model_reporter_t *)model->reporters.values[i];
+		zbx_vector_ptr_t		port_snapshots, neighbors, ports;
+		zbx_uint64_t			device_id = 0;
+		const char			*segment;
+		int				ok = SUCCEED;
+
+		if (0 != reporter->failed || SUCCEED != zbx_topology_self_device_of(reporter, &device_id))
+			continue;	/* a failed reporter keeps what it has; a skipped one has no results */
+		segment = ZBX_NULL2EMPTY_STR(zbx_topology_self_segment(run, reporter));
+
+		nb_snapshots_of(run, reporter, NB_TYPE_PORTS, &port_snapshots);
+		nb_snapshots_of(run, reporter, NB_TYPE_NEIGHBORS, &neighbors);
+		zbx_vector_ptr_create(&ports);
+		for (int s = 0; s < port_snapshots.values_num; s++)
+		{
+			const nb_snapshot_t	*snapshot = (const nb_snapshot_t *)port_snapshots.values[s];
+
+			for (int r = 0; r < snapshot->rows.values_num; r++)
+				zbx_topology_neighbors_port_add(&ports, (const zbx_jv_t *)snapshot->rows.values[r]);
+		}
+
+		for (int s = 0; SUCCEED == ok && s < neighbors.values_num; s++)
+		{
+			const nb_snapshot_t	*snapshot = (const nb_snapshot_t *)neighbors.values[s];
+			char			key[32];
+			zbx_jv_t		*list;
+
+			zbx_snprintf(key, sizeof(key), ZBX_FS_UI64, snapshot->itemid);
+			list = zbx_jv_get(lost, key);
+
+			for (int r = 0; SUCCEED == ok && 0 != snapshot->old && r < snapshot->rows.values_num; r++)
+			{
+				const zbx_jv_t	*json = (const zbx_jv_t *)snapshot->rows.values[r];
+
+				if (1 != zbx_topology_run_tick(run))
+					goto next;
+				ok = nb_gone_row(run, json, reporter->hostid, snapshot->itemid, snapshot->clock, &ports,
+						segment, device_id, nb_stored(stored, json, "port"),
+						nb_stored(stored, json, "device"));
+			}
+			for (int k = 0; SUCCEED == ok && NULL != list && k < zbx_jv_len(list); k++)
+			{
+				const zbx_jv_t	*e = zbx_jv_val_at(list, k);
+				char		*problem = NULL, *normalized;
+				zbx_jv_t	*json;
+
+				if (1 != zbx_topology_run_tick(run))
+					goto next;
+				normalized = zbx_topology_normalize_row_json(zbx_jv_get_str(e, "json", ""), &problem);
+				zbx_free(problem);
+				if (NULL == normalized)
+					continue;
+				json = zbx_jv_parse(normalized);
+				zbx_free(normalized);
+				if (NULL != json && ZBX_JV_OBJ == zbx_jv_type(json))
+				{
+					zbx_jv_set(json, "_row", zbx_jv_int((zbx_int64_t)strtoull(
+							zbx_jv_get_str(e, "row_id", "0"), NULL, 10)));
+					ok = nb_gone_row(run, json, reporter->hostid, snapshot->itemid,
+							(int)zbx_jv_get_int(e, "clock", 0), &ports, segment, device_id,
+							nb_stored(stored, json, "port"), nb_stored(stored, json, "device"));
+				}
+				zbx_jv_free(json);
+			}
+		}
+next:
+		nb_free_ports(&ports);
+		nb_free_snapshots(&port_snapshots);
+		nb_free_snapshots(&neighbors);
+		if (SUCCEED != ok)
+			goto out;
+	}
+
+	/* the rows of the hosts and rules that are disabled: their results say what they are */
+	for (int g = 0; g < zbx_jv_len(lost); g++)
+	{
+		const zbx_jv_t	*list = zbx_jv_val_at(lost, g);
+
+		for (int k = 0; k < zbx_jv_len(list); k++)
+		{
+			const zbx_jv_t	*e = zbx_jv_val_at(list, k);
+			zbx_uint64_t	port;
+			zbx_jv_t	*json;
+
+			if (0 != zbx_jv_as_bool(zbx_jv_get(e, "enabled"), 0))
+				continue;
+			json = zbx_jv_parse(zbx_jv_get_str(e, "json", ""));
+			if (NULL != json && ZBX_JV_OBJ == zbx_jv_type(json))
+			{
+				zbx_jv_set(json, "_row", zbx_jv_int((zbx_int64_t)strtoull(zbx_jv_get_str(e, "row_id",
+						"0"), NULL, 10)));
+				if (0 != (port = nb_stored(stored, json, "port")) && SUCCEED != nb_gone_row(run, json,
+						strtoull(zbx_jv_get_str(e, "hostid", "0"), NULL, 10),
+						strtoull(zbx_jv_key_at(lost, g), NULL, 10),
+						(int)zbx_jv_get_int(e, "clock", 0), NULL, "", 0, port,
+						nb_stored(stored, json, "device")))
+				{
+					zbx_jv_free(json);
+					goto out;
+				}
+			}
+			zbx_jv_free(json);
+		}
+	}
+	ret = SUCCEED;
+out:
+	zbx_jv_free(lost);
+	zbx_jv_free(stored);
 	return ret;
 }
