@@ -4,7 +4,8 @@ base: lab.yaml
 # LLD spec 2.17 (task 082): a device that leaves the TimeMark out of lldpRemTable (TP-Link JetStream T2600G HW v4) has the index LocalPortNum.RemIndex. Three reporters, each with two
 # neighbors: T3 the usual index (the control), T2 the 2-part index, TB the 2-part and the 3-part row of every neighbor (a device that lists a neighbor twice). Addresses 192.0.2.170-.172.
 #   - T2 gives the same Devices and links as T3 (same ports, same kind of links).
-#   - TB: one Device for a neighbor listed twice and one link; the second row has the same claim key and is counted in rows_duplicate_claim (model §7.1), no `ambiguous` outcome (vendor-quirks F18 q.2).
+#   - TB: one Device for a neighbor listed twice and one link, no `ambiguous` outcome (vendor-quirks F18 q.2). The two rows have one raw key, so the server stores the first one only and says
+#     so in the info of the discovery rule (LLD spec, "rows with a key that another row has"; task 241): nothing reaches rows_duplicate_claim.
 patch:
   settings: {emit_subtypes: true, emit_loc_port_table: true}
   devices:
@@ -97,7 +98,7 @@ steps:
         outcome: applied
       - observation: {reporter: TB, port: Gi0/1}
         outcome: applied
-      - status: {field: rows_duplicate_claim.count, equals: 2}
+      - status: {field: rows_duplicate_claim.count, equals: 0}
   - id: 1
     note: no change
     poll_all: true
