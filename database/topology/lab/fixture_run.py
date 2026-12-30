@@ -325,6 +325,12 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
         problems += port_attrs_problems(conn, expect.get('ports', []), label)
         if 'links' in expect:
             problems += links_problems(conn, expect['links'], label)
+        if 'faded_link_rows' in expect:      # the lost rows that carry a link: access to a link is read from its rows, so both ends' rows must have it
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*) FROM topo_link_state WHERE outcome = 'old_snapshot' AND edge_id IS NOT NULL")
+            have = cur.fetchone()[0]
+            if have != expect['faded_link_rows']:
+                problems.append('%s: %d lost rows with a link, expected %d' % (label, have, expect['faded_link_rows']))
         for state, keys in expect.get('devices', {}).items():
             for key in keys:
                 if (device_id_of(conn, key) is None) != (state == 'absent'):

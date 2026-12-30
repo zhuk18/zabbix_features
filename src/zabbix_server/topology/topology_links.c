@@ -1380,8 +1380,20 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 			else if (0 != ps->rport)
 			{
 				q = NULL == (oe = pmap_get(&ports, ps->rport)) ? NULL : (tlr_port_t *)oe->p;
+				/* a taken far Port makes no faded link, but the other end of the same one adds its rows */
 				if (0 != gone && NULL != pmap_get(&rs->taken, ps->rport))
-					continue;
+				{
+					const tlr_link_t	*l = NULL;
+
+					if (NULL != (oe = pmap_get(&rs->link_of_port, ps->port)))
+						l = (const tlr_link_t *)rs->links.values[oe->i - 1];
+
+					if (NULL == l || 0 == l->faded || 0 != l->device_level ||
+							(l->a != ps->rport && l->b != ps->rport))
+					{
+						continue;
+					}
+				}
 				if (NULL != q && 0 != q->junction)
 				{
 					if (q->forward != ps)
