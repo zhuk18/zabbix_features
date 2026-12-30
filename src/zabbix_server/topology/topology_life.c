@@ -104,6 +104,42 @@ static int	tlife_same_name(const char *normalized, const char *name)
 	return ret;
 }
 
+/* The indexes of the Ports: the rows are compared with the Ports of their host or Device only. At the target size   */
+/* (50 000 Ports) a loop over all Ports for each row would be billions of steps in the transaction of the links     */
+static int	tlife_port_host_cmp(const void *a, const void *b)
+{
+	const tlife_port_t	*x = *(const tlife_port_t * const *)a, *y = *(const tlife_port_t * const *)b;
+
+	ZBX_RETURN_IF_NOT_EQUAL(x->hostid, y->hostid);
+	return 0;
+}
+
+static int	tlife_port_device_cmp(const void *a, const void *b)
+{
+	const tlife_port_t	*x = *(const tlife_port_t * const *)a, *y = *(const tlife_port_t * const *)b;
+
+	ZBX_RETURN_IF_NOT_EQUAL(x->device_id, y->device_id);
+	return 0;
+}
+
+/* the first Port of a sorted index that is not before `key` */
+static int	tlife_first(const zbx_vector_ptr_t *index, const tlife_port_t *key, int (*cmp)(const void *, const void *))
+{
+	int	low = 0, high = index->values_num;
+
+	while (low < high)
+	{
+		int	mid = low + (high - low) / 2;
+
+		if (0 > cmp(&index->values[mid], &key))
+			low = mid + 1;
+		else
+			high = mid;
+	}
+
+	return low;
+}
+
 /* "<sql><column> in (ids)", in as many statements as needed, is what zbx_db_add_condition_alloc() writes */
 static zbx_db_result_t	tlife_select_in(zbx_dbconn_t *db, const char *head, const char *column,
 		const zbx_vector_uint64_t *ids)
@@ -144,8 +180,9 @@ static int	tlife_delete(zbx_topology_run_t *run, zbx_dbconn_t *db, const char *t
 }
 
 /* the Ports of the reporters that have a row of a PORTS rule stay */
-static int	tlife_ports_with_rows(zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
+static int	tlife_ports_with_rows(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
 {
+	zbx_vector_ptr_t	index;
 	zbx_vector_uint64_t	hostids;
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
@@ -176,40 +213,56 @@ static int	tlife_ports_with_rows(zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
 		return FAIL;
 	}
 
-	while (NULL != (row = zbx_db_fetch(result)))
+	zbx_vector_ptr_create(&index);
+	for (int i = 0; i < ports->values_num; i++)
 	{
-		zbx_uint64_t	hostid;
+		const tlife_port_t	*port = (const tlife_port_t *)ports->values[i];
+
+		if (0 != port->hostid && 0 == port->pseudo)
+			zbx_vector_ptr_append(&index, ports->values[i]);
+	}
+	zbx_vector_ptr_sort(&index, tlife_port_host_cmp);
+
+	while (1 == zbx_topology_run_tick(run) && NULL != (row = zbx_db_fetch(result)))
+	{
+		tlife_port_t	key;
 		zbx_int64_t	if_index = atoll(row[1]);
 		zbx_jv_t	*json = zbx_jv_parse_obj(row[3]);
+		char		*name = tlife_normalized(row[2]),
+				*json_name = tlife_normalized(zbx_jv_get_str(json, "name", ""));
 
-		ZBX_STR2UINT64(hostid, row[0]);
+		ZBX_STR2UINT64(key.hostid, row[0]);
 
-		for (int i = 0; i < ports->values_num; i++)
+		for (int i = tlife_first(&index, &key, tlife_port_host_cmp); i < index.values_num; i++)
 		{
-			tlife_port_t	*port = (tlife_port_t *)ports->values[i];
+			tlife_port_t	*port = (tlife_port_t *)index.values[i];
 
-			if (port->hostid != hostid || 0 != port->keep || 0 != port->pseudo)
-				continue;
+			if (port->hostid != key.hostid)
+				break;
 
-			if ((0 != if_index && if_index == port->if_index) ||
-					SUCCEED == tlife_same_name(port->name, row[2]) ||
-					SUCCEED == tlife_same_name(port->name, zbx_jv_get_str(json, "name", "")))
+			if (0 == port->keep && ((0 != if_index && if_index == port->if_index) ||
+					(NULL != port->name && NULL != name && 0 == strcmp(port->name, name)) ||
+					(NULL != port->name && NULL != json_name && 0 == strcmp(port->name, json_name))))
 			{
 				port->keep = 1;
 			}
 		}
 
+		zbx_free(name);
+		zbx_free(json_name);
 		zbx_jv_free(json);
 	}
 	zbx_db_free_result(result);
+	zbx_vector_ptr_destroy(&index);
 	zbx_vector_uint64_destroy(&hostids);
 
 	return SUCCEED;
 }
 
 /* a pseudo Port, or a Port of a Device without a host, stays while a row names it */
-static int	tlife_ports_named(zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
+static int	tlife_ports_named(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
 {
+	zbx_vector_ptr_t	index;
 	zbx_vector_uint64_t	deviceids;
 	zbx_db_result_t		result;
 	zbx_db_row_t		row;
@@ -241,9 +294,19 @@ static int	tlife_ports_named(zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
 		return FAIL;
 	}
 
-	while (NULL != (row = zbx_db_fetch(result)))
+	zbx_vector_ptr_create(&index);
+	for (int i = 0; i < ports->values_num; i++)
 	{
-		zbx_uint64_t	device_id;
+		const tlife_port_t	*port = (const tlife_port_t *)ports->values[i];
+
+		if (0 == port->keep && (0 == port->hostid || 0 != port->pseudo))
+			zbx_vector_ptr_append(&index, ports->values[i]);
+	}
+	zbx_vector_ptr_sort(&index, tlife_port_device_cmp);
+
+	while (1 == zbx_topology_run_tick(run) && NULL != (row = zbx_db_fetch(result)))
+	{
+		tlife_port_t	key;
 		zbx_jv_t	*attrs = zbx_jv_parse_obj(row[1]);
 		char		*label = zbx_topology_farport_far_pseudo_name(attrs);
 		const char	*rem_port = zbx_jv_get_str(attrs, "rem_port", "");
@@ -251,13 +314,16 @@ static int	tlife_ports_named(zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
 
 		numbered = SUCCEED == zbx_topology_farport_pseudo_local_if_index(rem_port,
 				zbx_jv_get_str(attrs, "rem_port_type", ""), &local_if_index);
-		ZBX_STR2UINT64(device_id, row[0]);
+		ZBX_STR2UINT64(key.device_id, row[0]);
 
-		for (int i = 0; i < ports->values_num; i++)
+		for (int i = tlife_first(&index, &key, tlife_port_device_cmp); i < index.values_num; i++)
 		{
-			tlife_port_t	*port = (tlife_port_t *)ports->values[i];
+			tlife_port_t	*port = (tlife_port_t *)index.values[i];
 
-			if (port->device_id != device_id || 0 != port->keep || (0 != port->hostid && 0 == port->pseudo))
+			if (port->device_id != key.device_id)
+				break;
+
+			if (0 != port->keep)
 				continue;
 
 			if (SUCCEED == tlife_same_name(port->name, label) ||
@@ -274,6 +340,7 @@ static int	tlife_ports_named(zbx_dbconn_t *db, zbx_vector_ptr_t *ports)
 		zbx_jv_free(attrs);
 	}
 	zbx_db_free_result(result);
+	zbx_vector_ptr_destroy(&index);
 	zbx_vector_uint64_destroy(&deviceids);
 
 	return SUCCEED;
@@ -331,8 +398,15 @@ static int	tlife_ports(zbx_topology_run_t *run, zbx_dbconn_t *db)
 	}
 	zbx_db_free_result(result);
 
-	if (SUCCEED != tlife_ports_with_rows(db, &ports) || SUCCEED != tlife_ports_named(db, &ports))
+	if (SUCCEED != tlife_ports_with_rows(run, db, &ports) || SUCCEED != tlife_ports_named(run, db, &ports))
 		goto out;
+
+	/* a stopped run: the Ports that stay are not all marked, so nothing is deleted */
+	if (0 != run->stopped)
+	{
+		ret = SUCCEED;
+		goto out;
+	}
 
 	for (int i = 0; i < ports.values_num; i++)
 	{
@@ -389,7 +463,7 @@ static int	tlife_decision_keys(zbx_dbconn_t *db, zbx_vector_str_t *keys)
 
 /* A `port:` key "port:<reporter hostid>:<port name key>:<name key>" finds the Devices without an identity key that */
 /* have the name and were seen at that port of the reporter (6.7.8): their ids are appended to `kept`.             */
-static int	tlife_port_key_devices(zbx_dbconn_t *db, const zbx_vector_str_t *keys, zbx_vector_uint64_t *kept)
+static int	tlife_port_key_devices(zbx_topology_run_t *run, zbx_dbconn_t *db, const zbx_vector_str_t *keys, zbx_vector_uint64_t *kept)
 {
 	zbx_vector_ptr_t	ports;
 	zbx_db_result_t		result;
@@ -427,7 +501,7 @@ static int	tlife_port_key_devices(zbx_dbconn_t *db, const zbx_vector_str_t *keys
 			" and not exists (select null from topo_identity_keys k where k.device_id=d.id)")))
 		goto out;
 
-	while (NULL != (row = zbx_db_fetch(result)))
+	while (1 == zbx_topology_run_tick(run) && NULL != (row = zbx_db_fetch(result)))
 	{
 		zbx_jv_t		*attrs = zbx_jv_parse_obj(row[1]);
 		char			*name_key = zbx_topology_addr_name_key(zbx_jv_get_str(attrs, "sysname", ""));
@@ -442,11 +516,22 @@ static int	tlife_port_key_devices(zbx_dbconn_t *db, const zbx_vector_str_t *keys
 		{
 			const tlife_scope_port_t	*port = NULL;
 			char				*key;
+			int				low = 0, high = ports.values_num;
 
-			for (int p = 0; p < ports.values_num && NULL == port; p++)
+			while (low < high)	/* the Ports are ordered by id */
 			{
-				if (((tlife_scope_port_t *)ports.values[p])->id == seen.values[i])
-					port = (const tlife_scope_port_t *)ports.values[p];
+				int			mid = low + (high - low) / 2;
+				const tlife_scope_port_t	*at = (const tlife_scope_port_t *)ports.values[mid];
+
+				if (at->id == seen.values[i])
+				{
+					port = at;
+					break;
+				}
+				if (at->id < seen.values[i])
+					low = mid + 1;
+				else
+					high = mid;
 			}
 
 			if (NULL == port || NULL == port->name_key || '\0' == *port->name_key)
@@ -546,9 +631,15 @@ static int	tlife_devices(zbx_topology_run_t *run, zbx_dbconn_t *db)
 		goto out;
 	}
 
-	if (SUCCEED != tlife_decision_keys(db, &keys) || SUCCEED != tlife_port_key_devices(db, &keys, &kept) ||
+	if (SUCCEED != tlife_decision_keys(db, &keys) || SUCCEED != tlife_port_key_devices(run, db, &keys, &kept) ||
 			SUCCEED != tlife_acknowledged_devices(db, &kept))
 		goto out;
+
+	if (0 != run->stopped)
+	{
+		ret = SUCCEED;
+		goto out;
+	}
 
 	/* a manual Device, or one of whose keys a decision names */
 	if (NULL == (result = tlife_select_in(db, "select device_id,key_,kind from topo_identity_keys where",

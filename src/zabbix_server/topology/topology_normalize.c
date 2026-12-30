@@ -347,7 +347,7 @@ int	zbx_topology_normalize_numeric_id(const char *value, int *number)
 			goto out;
 		if (INT_MAX / 10 < result || (INT_MAX / 10 == result && INT_MAX % 10 < clean[i] - '0'))
 			goto out;
-		result = result * 10 + clean[i] - '0';
+		result = result * 10 + (clean[i] - '0');
 	}
 	if (0 == result)
 		goto out;

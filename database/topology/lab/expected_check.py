@@ -190,6 +190,9 @@ def decision_fingerprints():
     labsim(None, 'down', check=False)
     with runs_stopped():
         labsim(None, 'show', 'D1', '--step', '3', '--reset')
+        # model 8.3: of two claims the one of the row that appeared last wins, in whole seconds. Two cases have such claims, so the second in which the hosts' rows were first stored
+        # would decide the result: give all rows one `first_seen`, then the port's own row wins every time (task 263 part 2 item 6)
+        dc.ex('UPDATE topo_lld_row SET first_seen=(SELECT m FROM (SELECT MIN(first_seen) AS m FROM topo_lld_row) x)')
         try:
             with tempfile.TemporaryDirectory() as tmp:
                 cf.OUT = tmp

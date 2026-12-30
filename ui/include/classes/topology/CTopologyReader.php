@@ -14,7 +14,7 @@ class CTopologyReader {
 	private const ASSOCIATION_TYPES = ['mac' => '1', 'reporter_self' => '2', 'manual' => '3', 'fdb' => '4'];
 	private const PORT_TYPES = ['physical' => '0', 'lag' => '1', 'mgmt' => '2', 'virtual' => '3'];
 	private const STATUSES = ['up' => '1', 'down' => '2', 'testing' => '3'];
-	private const FAR_PORT_REASONS = ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6', 'port_not_advertised' => '7'];
+	private const FAR_PORT_REASONS = ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6', 'port_not_advertised' => '7', 'several_far_ports' => '8'];
 
 	private CTopologyVisibility $visibility;
 	private array $devices_cache = [];
@@ -483,7 +483,7 @@ class CTopologyReader {
 				'src_deviceid' => $d1,
 				'discovered_via' => (string) ($attrs['discovered_via'] ?? ''),
 				'far_port_reason' => $device_link ? (self::FAR_PORT_REASONS[(string) ($attrs['far_port_reason'] ?? '')] ?? '0') : '0',
-				'far_port_hint' => $hint === null ? null : ['port_id' => (string) ($hint['port_id'] ?? ''), 'port_desc' => (string) ($hint['port_desc'] ?? ''), 'port_subtype' => (string) ($hint['port_subtype'] ?? '')],
+				'far_port_hint' => $hint === null ? null : ['port_id' => (string) ($hint['rem_port'] ?? ''), 'port_desc' => (string) ($hint['rem_port_desc'] ?? ''), 'port_subtype' => (string) ($hint['rem_port_type'] ?? '')],
 				'last_seen' => (string) (int) ($attrs['last_seen'] ?? 0),
 				'stale' => !empty($attrs['faded']) ? '1' : '0',
 				'ports_differ' => is_array($attrs['ports_differ'] ?? null) ? '1' : '0',

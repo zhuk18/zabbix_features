@@ -914,6 +914,7 @@ typedef struct tlr_port_s
 	zbx_uint64_t		rport;
 	zbx_uint64_t		device;		/* of the Port itself */
 	int			junction;
+	int			several;	/* 8.2 (D239): one Device with several far Ports, no far Port is claimed */
 	int			fits;		/* 8.3: the junctions that this Port fits as their forwarding neighbor */
 	int			stands;		/* both ends name the link */
 	int			lost;		/* the ends disagree and the other claim won */
@@ -1138,7 +1139,8 @@ static void	tlr_forwarding(pmap_t *ports, const zbx_vector_uint64_t *ids)
 				{
 					tlr_port_t	*ps = (tlr_port_t *)pmap_get(ports, ids->values[p])->p;
 
-					if (0 == ps->junction && ps->dev == q->device && (0 == ps->rport || ps->rport == q->port) &&
+					if (0 == ps->junction && 0 == ps->several && ps->dev == q->device &&
+							(0 == ps->rport || ps->rport == q->port) &&
 							0 != tlr_names_port(r, ps))
 					{
 						zbx_vector_ptr_append(&fit, ps);
@@ -1216,6 +1218,55 @@ static void	tlr_disagree(pmap_t *ports, const zbx_vector_uint64_t *ids)
 			ps->lost = 1;
 	}
 	zbx_vector_ptr_destroy(&claims);
+}
+
+/* model 8.1 (D239): the rows of one Port name several Ports of one Device: a link to the Device, the names of the  */
+/* Ports, sorted, in far_port_hint                                                                                  */
+static int	tlr_several_far_ports(tl_resolve_t *ctx, const tlr_port_t *ps, const zbx_vector_uint64_t *rports)
+{
+	zbx_vector_str_t	names;
+	zbx_jv_t		*hint;
+	char			*list = NULL;
+	size_t			list_alloc = 0, list_offset = 0;
+	int			ret = 0;
+
+	zbx_vector_str_create(&names);
+	for (int i = 0; i < rports->values_num; i++)
+	{
+		char	*name = NULL;
+
+		if (SUCCEED != tl_port_name(&ctx->t, rports->values[i], &name))
+		{
+			zbx_free(name);
+			goto out;
+		}
+		zbx_vector_str_append(&names, name);
+	}
+	zbx_vector_str_sort(&names, ZBX_DEFAULT_STR_COMPARE_FUNC);
+	for (int i = 0; i < names.values_num; i++)
+		zbx_snprintf_alloc(&list, &list_alloc, &list_offset, "%s%s", 0 == i ? "" : ", ", names.values[i]);
+	hint = zbx_jv_obj();
+	zbx_jv_set(hint, "rem_port", zbx_jv_str(ZBX_NULL2EMPTY_STR(list)));
+	zbx_vector_ptr_append(&ctx->t.hints, hint);
+
+	for (int i = 0; i < ps->rows.values_num; i++)
+	{
+		tlr_row_t	*r = (tlr_row_t *)ps->rows.values[i];
+
+		r->reason = "several_far_ports";
+		r->hint = hint;
+		if (0 == r->gone)	/* the result of the row says the same */
+		{
+			ctx->t.cands[r->cand].device_level = 1;
+			ctx->t.cands[r->cand].far_port_reason = "several_far_ports";
+		}
+	}
+	ret = 1;
+out:
+	zbx_free(list);
+	zbx_vector_str_clear_ext(&names, zbx_str_free);
+	zbx_vector_str_destroy(&names);
+	return ret;
 }
 
 /* 8.2 to 8.4 over one set of rows: the current ones, or the gone ones */
@@ -1309,10 +1360,12 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 				vec_add_unique(&rports, r->rport);
 		}
 		/* a Port that shows only unknown Devices has several neighbors too (model 8 "Terms") */
-		ps->junction = 2 <= devices.values_num + unknown || 2 <= rports.values_num ||
-				(0 == devices.values_num && 0 != unknown);
+		ps->junction = 2 <= devices.values_num + unknown || (0 == devices.values_num && 0 != unknown);
 		ps->dev = 1 == devices.values_num && 0 == held ? devices.values[0] : 0;
 		ps->rport = 0 == ps->junction && 0 == held && 1 == rports.values_num ? rports.values[0] : 0;
+		ps->several = 0 == ps->junction && 0 == held && 2 <= rports.values_num;
+		if (0 != ps->several && 0 == tlr_several_far_ports(ctx, ps, &rports))
+			goto out;
 		/* one Device, named there by a third party's end of a manual link: its other rows of the Port go with it */
 		for (int i = 0; 0 == gone && 0 != held && 0 == ps->junction && i < ps->rows.values_num; i++)
 		{
@@ -1394,7 +1447,12 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 						continue;
 					}
 				}
-				if (NULL != q && 0 != q->junction)
+				/* 8.2 (D239): a Port that the far Port names among several makes no second link */
+				if (NULL != q && 0 != q->several && ps->device == q->dev && ps->dev == q->device)
+				{
+					outcome = "ambiguous";
+				}
+				else if (NULL != q && 0 != q->junction)
 				{
 					if (q->forward != ps)
 						outcome = "ambiguous";
@@ -1466,7 +1524,7 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 		}
 	}
 	ret = 1;
-
+out:
 	pmap_clear(&ports);
 	pmap_clear(&claimants);
 	pmap_clear(&newest_local);
@@ -1843,6 +1901,47 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 		}
 		zbx_db_free_result(ctx->result);
 	}
+	/* model 7.3, 8.7: a reporter that is skipped by its identity has no results; its rows are not read, so none   */
+	/* was touched                                                                                                  */
+	zbx_vector_uint64_clear(&itemids);
+	{
+		const zbx_jv_t	*skipped = zbx_jv_get(ctx->t.summary, "reporters_skipped_list");
+
+		for (int k = 0; NULL != skipped && k < zbx_jv_len(skipped); k++)
+		{
+			const zbx_jv_t	*entry = zbx_jv_val_at(skipped, k);
+			const char	*why = zbx_jv_get_str(entry, "reason", "");
+
+			if (0 == strcmp(why, "identity_ambiguous") || 0 == strcmp(why, "identity_missing"))
+				zbx_vector_uint64_append(&itemids, (zbx_uint64_t)zbx_jv_get_int(entry, "hostid", 0));
+		}
+	}
+	zbx_vector_uint64_sort(&itemids, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+	if (0 != itemids.values_num)	/* host IDs here */
+	{
+		char	*sql = NULL;
+		size_t	sql_alloc = 0, sql_offset = 0;
+
+		zbx_strcpy_alloc(&sql, &sql_alloc, &sql_offset, "select o.row_id from topo_link_state o"
+				" join topo_lld_row r on r.topo_lld_rowid=o.row_id join items i on i.itemid=r.itemid"
+				" where");
+		zbx_db_add_condition_alloc(&sql, &sql_alloc, &sql_offset, "i.hostid", itemids.values,
+				itemids.values_num);
+		ctx->result = zbx_dbconn_select(ctx->t.db, "%s order by o.row_id", sql);
+		zbx_free(sql);
+		if (NULL == ctx->result)
+			goto fail2;
+		while (NULL != (ctx->row = zbx_db_fetch(ctx->result)))
+		{
+			zbx_uint64_t	oid;
+
+			ZBX_STR2UINT64(oid, ctx->row[0]);
+			zbx_vector_uint64_append(&stale, oid);
+		}
+		zbx_db_free_result(ctx->result);
+	}
+	zbx_vector_uint64_sort(&stale, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
+	zbx_vector_uint64_uniq(&stale, ZBX_DEFAULT_UINT64_COMPARE_FUNC);
 	for (int s = 0; s < stale.values_num; s += 500)
 	{
 		char	*sql = NULL;

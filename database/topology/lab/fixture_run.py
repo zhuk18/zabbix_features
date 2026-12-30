@@ -268,8 +268,10 @@ def discovered_links(conn):
 
     def end(node):
         t, device, attrs = nodes[node]
+        if t == 'port' and device is None:
+            print('port without a Device:', node, attrs)
         if t == 'port':
-            return (keys.get(device) or nodes[device][2].get('sysname'), attrs.get('name'))
+            return (keys.get(device) or (nodes[device][2] if device in nodes else {}).get('sysname'), attrs.get('name'))
         return (keys.get(node) or attrs.get('sysname'), None)
 
     cur.execute("SELECT src_id, dst_id, attrs FROM topo_edges WHERE type IN ('physical_link', 'device_link')")
@@ -292,6 +294,7 @@ def dotted(value, path):
 def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
     problems = []
     states = []
+    first_ids = {}
     for n, step in enumerate(case['steps']):
         for rule, load in step.get('load', {}).items():
             host, name = rule.split('/')
@@ -331,6 +334,21 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             have = cur.fetchone()[0]
             if have != expect['faded_link_rows']:
                 problems.append('%s: %d lost rows with a link, expected %d' % (label, have, expect['faded_link_rows']))
+        if 'device_link_hints' in expect:      # far_port_hint.rem_port of the device links, sorted
+            cur = conn.cursor()
+            cur.execute("SELECT attrs FROM topo_edges WHERE type = 'device_link'")
+            hints = sorted((json.loads(a).get('far_port_hint') or {}).get('rem_port', '') for (a,) in cur.fetchall())
+            if hints != expect['device_link_hints']:
+                problems.append('%s: far port hints %s, expected %s' % (label, hints, expect['device_link_hints']))
+        if 'link_state_rows' in expect:
+            have = one(conn, 'SELECT COUNT(*) FROM topo_link_state')
+            if have != expect['link_state_rows']:
+                problems.append('%s: %d row results, expected %d' % (label, have, expect['link_state_rows']))
+        for key, port in expect.get('same_ids', []):      # the Device (port null) or the Port has the id of the step that listed it first
+            have = device_id_of(conn, key) if port is None else port_id_of(conn, key, port)
+            first = first_ids.setdefault((key, port), have)
+            if have is None or have != first:
+                problems.append('%s: the id of %s %s is %s, was %s' % (label, key, port or '', have, first))
         for state, keys in expect.get('devices', {}).items():
             for key in keys:
                 if (device_id_of(conn, key) is None) != (state == 'absent'):

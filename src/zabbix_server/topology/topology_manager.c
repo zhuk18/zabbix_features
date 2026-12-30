@@ -1027,9 +1027,14 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 
 				zbx_uint64_t	device_id = 0;
 
-				(void)zbx_topology_self_device_of(reporter, &device_id);
-				ret = zbx_topology_pass_b_reporter(run, model, reporter, device_id,
-						ZBX_NULL2EMPTY_STR(segment), group);
+				/* model 6.4: a skipped reporter has no Device: its neighbor rows are not read */
+				if (SUCCEED != zbx_topology_self_device_of(reporter, &device_id))
+					ret = SUCCEED;
+				else
+				{
+					ret = zbx_topology_pass_b_reporter(run, model, reporter, device_id,
+							ZBX_NULL2EMPTY_STR(segment), group);
+				}
 				if (SUCCEED == ret && 0 == group)
 				{
 					zbx_snprintf(failpoint, sizeof(failpoint), "reporter:" ZBX_FS_UI64 ":passB", hostid);

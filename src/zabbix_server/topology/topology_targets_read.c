@@ -260,10 +260,6 @@ static int	topology_targets_cand_compare(const void *d1, const void *d2)
 	return 0;
 }
 
-/*
- * The Devices with their addresses, in the order of their ids; without `with_hosts` only those without a host. FAIL
- * when the database cannot be read.
- */
 /* the candidate of a Device; NULL when the Device is none. The candidates are sorted by Device. */
 static zbx_topo_target_cand_t	*topology_targets_cand(zbx_vector_ptr_t *cands, const char *deviceid)
 {
@@ -362,6 +358,10 @@ static int	topology_targets_mark_stale(zbx_vector_ptr_t *cands, int with_hosts, 
 	return ret;
 }
 
+/*
+ * The Devices with their addresses, in the order of their ids; without `with_hosts` only those without a host. FAIL
+ * when the database cannot be read.
+ */
 static int	topology_targets_load(zbx_vector_ptr_t *cands, int with_hosts, int now)
 {
 	zbx_db_result_t	result;

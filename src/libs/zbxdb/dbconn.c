@@ -845,14 +845,6 @@ int	dbconn_is_escape_sequence(const zbx_dbconn_t *db, char c)
 	return FAIL;
 }
 
-/******************************************************************************
- *                                                                            *
- * Purpose: Execute SQL statement. For non-select statements only.            *
- *                                                                            *
- * Return value: ZBX_DB_FAIL (on error) or ZBX_DB_DOWN (on recoverable error) *
- *               or number of rows affected (on success)                      *
- *                                                                            *
- ******************************************************************************/
 /* the statements of this process, for the counts of a topology run */
 static zbx_uint64_t	dbconn_statements;
 
@@ -861,6 +853,14 @@ zbx_uint64_t	zbx_db_statements(void)
 	return dbconn_statements;
 }
 
+/******************************************************************************
+ *                                                                            *
+ * Purpose: Execute SQL statement. For non-select statements only.            *
+ *                                                                            *
+ * Return value: ZBX_DB_FAIL (on error) or ZBX_DB_DOWN (on recoverable error) *
+ *               or number of rows affected (on success)                      *
+ *                                                                            *
+ ******************************************************************************/
 static int	dbconn_vexecute(zbx_dbconn_t *db, const char *fmt, va_list args)
 {
 	char		*sql = NULL, *sql_printable = NULL;
