@@ -120,9 +120,7 @@ foreach ($data['rows'] as $row) {
 			}
 		}
 		else {
-			$label = $outcome === 'duplicate_claim' && $row['claim_name'] !== ''
-				? _s('Duplicate of %1$s', $row['claim_name'])
-				: ($outcome_names[$outcome] ?? $outcome);
+			$label = $outcome_names[$outcome] ?? $outcome;
 			$text = $reason !== '' ? $label."\n".$reason : $label;
 
 			$info_icons[] = in_array($outcome, CTopologyRunSummary::OUTCOMES_USED)

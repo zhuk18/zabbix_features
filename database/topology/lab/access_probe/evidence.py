@@ -25,17 +25,15 @@ def evidence():
         reporters.setdefault(dev, set()).add(host)
     for dev, host in repr_host.items():
         reporters.setdefault(dev, set()).add(host)
-    rows = sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, "
-               "(" + tj.number('e.attrs', '$.last_seen_src') + " IS NOT NULL), (" + tj.number('e.attrs', '$.last_seen_dst') + " IS NOT NULL) "
-               "from topo_edges e join topo_nodes s on s.id=e.src_id left join topo_nodes d on d.id=e.dst_id where e.type in ('physical_link','device_link')")
-    for _, t, d1, d2, src, dst in rows:
-        if d1 == 'NULL' or d2 == 'NULL' or d1 not in ev or d2 not in ev:
-            continue
-        if src == '1':
-            ev[d2] |= reporters.get(d1, set())
-        if dst == '1':
-            ev[d1] |= reporters.get(d2, set())
     return ev, repr_host, reporters
+
+
+def link_reporters():
+    """Access spec §3.4 (D236): a discovered link is reported by the hosts of the rows that make it (topo_link_state.edge_id)."""
+    makers = {}
+    for edge, host in sql("select distinct o.edge_id, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid where o.edge_id is not null"):
+        makers.setdefault(edge, set()).add(host)
+    return makers
 
 
 def visible(ev, repr_host, readable, denied=()):

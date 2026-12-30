@@ -84,7 +84,6 @@ def one(path, settings, api, conn, timeout, log):
         'observations': {k: v for k, v in (rs.get('neighbors') or {}).items() if v},
         'unresolved': unresolved.get('count', 0), 'unresolved_by_reason': {k: v for k, v in (unresolved.get('by_reason') or {}).items() if v},
         'no_identity': (rs.get('rows_no_identity') or {}).get('count', 0), 'identity_invalid': sum((rs.get('rows_identity_invalid') or {}).values()) if isinstance(rs.get('rows_identity_invalid'), dict) else 0,
-        'duplicate_claim': (rs.get('rows_duplicate_claim') or {}).get('count', 0),
         'chassis_invalid': sum((rs.get('rows_chassis_invalid') or {}).values()) if isinstance(rs.get('rows_chassis_invalid'), dict) else 0,      # 2.112 (F20): kept rows with a macAddress chassis id that is not a MAC
         'devices_created': rs.get('devices_created'), 'ports_created': rs.get('ports_created'), 'links_created': rs.get('links_created'),
         'template_oid_missing': [x['rule'] for x in res.get('template_oid_missing', [])],
@@ -115,7 +114,7 @@ def run(settings, api, conn, files=None, timeout=150, out=RESULT, log=print):
     return report
 
 
-COMPARE_FIELDS = ('status', 'rules', 'own_identity', 'observations', 'unresolved', 'unresolved_by_reason', 'no_identity', 'identity_invalid', 'chassis_invalid', 'duplicate_claim', 'devices_created', 'ports_created', 'links_created')
+COMPARE_FIELDS = ('status', 'rules', 'own_identity', 'observations', 'unresolved', 'unresolved_by_reason', 'no_identity', 'identity_invalid', 'chassis_invalid', 'devices_created', 'ports_created', 'links_created')
 
 
 def stable(rec):

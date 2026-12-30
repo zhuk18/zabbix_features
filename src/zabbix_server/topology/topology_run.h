@@ -147,7 +147,7 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
 		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
-		const char *far_port_reason, zbx_uint64_t row_id, zbx_uint64_t claim_row_id);
+		const char *far_port_reason, zbx_uint64_t row_id);
 /* "Remove association": SUCCEED or FAIL */
 int		zbx_topology_store_depromote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid);
 

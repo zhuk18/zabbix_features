@@ -98,7 +98,6 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(s, "rows_identity_invalid", zbx_jv_obj());	/* itemid => count */
 	zbx_jv_set(s, "rows_chassis_invalid", zbx_jv_obj());	/* itemid => count */
 	zbx_jv_set(s, "rows_no_identity", topology_count_map("by_rule"));
-	zbx_jv_set(s, "rows_duplicate_claim", topology_count_map("by_rule"));
 
 	o = zbx_jv_set(s, "rows_local_port_unresolved", zbx_jv_obj());
 	zbx_jv_set(o, "count", zbx_jv_int(0));

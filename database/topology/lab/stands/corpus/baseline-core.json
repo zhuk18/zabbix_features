@@ -4,7 +4,6 @@
  "walks": {
   "aos": {
    "devices_created": 14,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 13,
    "no_identity": 0,
@@ -51,7 +50,6 @@
   },
   "aos6": {
    "devices_created": 4,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -99,7 +97,6 @@
   },
   "aos7": {
    "devices_created": 63,
-   "duplicate_claim": 68,
    "identity_invalid": 0,
    "links_created": 33,
    "no_identity": 0,
@@ -150,7 +147,6 @@
   },
   "arista_eos": {
    "devices_created": 7,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 6,
    "no_identity": 0,
@@ -197,7 +193,6 @@
   },
   "arubaos-cx_10.07": {
    "devices_created": 35,
-   "duplicate_claim": 35,
    "identity_invalid": 0,
    "links_created": 34,
    "no_identity": 1,
@@ -244,7 +239,6 @@
   },
   "boss_ers4950": {
    "devices_created": 4,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 3,
    "no_identity": 0,
@@ -291,7 +285,6 @@
   },
   "bti800": {
    "devices_created": 3,
-   "duplicate_claim": 1,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -338,7 +331,6 @@
   },
   "ciena-sds": {
    "devices_created": 20,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 17,
    "no_identity": 0,
@@ -387,7 +379,6 @@
   "ciena-waveserver": {
    "chassis_invalid": 3,
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -437,7 +428,6 @@
   },
   "ciscome1200": {
    "devices_created": 2,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 1,
    "no_identity": 0,
@@ -484,7 +474,6 @@
   },
   "ciscosb_sg550x-8f8t": {
    "devices_created": 13,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 12,
    "no_identity": 0,
@@ -531,7 +520,6 @@
   },
   "ciscowlc_cbw240ac": {
    "devices_created": 2,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 1,
    "no_identity": 0,
@@ -578,7 +566,6 @@
   },
   "cumulus_bgp-vx": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 6,
    "no_identity": 0,
@@ -627,7 +614,6 @@
   },
   "dell-os10": {
    "devices_created": 5,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 5,
    "no_identity": 0,
@@ -674,7 +660,6 @@
   },
   "dell-sonic": {
    "devices_created": 24,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 23,
    "no_identity": 0,
@@ -721,7 +706,6 @@
   },
   "dlink_dgs-3627g": {
    "devices_created": 18,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 17,
    "no_identity": 0,
@@ -768,7 +752,6 @@
   },
   "dnos": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 4,
    "no_identity": 0,
@@ -815,7 +798,6 @@
   },
   "edgecos_dcs203": {
    "devices_created": 19,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 18,
    "no_identity": 0,
@@ -862,7 +844,6 @@
   },
   "edgeswitch_es-24-250w": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -909,7 +890,6 @@
   },
   "eltex-mes21xx_mes2124m": {
    "devices_created": 2,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 1,
    "no_identity": 0,
@@ -956,7 +936,6 @@
   },
   "eltex-mes23xx_mes2324fb": {
    "devices_created": 25,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 24,
    "no_identity": 0,
@@ -1003,7 +982,6 @@
   },
   "eltex-mes23xx_mes2324fbac": {
    "devices_created": 34,
-   "duplicate_claim": 3,
    "identity_invalid": 0,
    "links_created": 34,
    "no_identity": 0,
@@ -1050,7 +1028,6 @@
   },
   "eltex-mes24xx_mes2424bac": {
    "devices_created": 4,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 3,
    "no_identity": 0,
@@ -1097,7 +1074,6 @@
   },
   "fortigate_60fospfv3": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -1144,7 +1120,6 @@
   },
   "fortiswitch_148f-fpoe": {
    "devices_created": 8,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 5,
    "no_identity": 0,
@@ -1192,7 +1167,6 @@
   },
   "fs-centec_s5850-48s2q4c": {
    "devices_created": 17,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 16,
    "no_identity": 0,
@@ -1239,7 +1213,6 @@
   },
   "fs-switch_s3900": {
    "devices_created": 8,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 5,
    "no_identity": 0,
@@ -1287,7 +1260,6 @@
   },
   "gam": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -1336,7 +1308,6 @@
   },
   "ios_2960x": {
    "devices_created": 7,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 7,
    "no_identity": 0,
@@ -1383,7 +1354,6 @@
   },
   "iosxe_c9600-svl": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 23,
    "no_identity": 0,
@@ -1430,7 +1400,6 @@
   },
   "iosxr_ncs55a2": {
    "devices_created": 6,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 5,
    "no_identity": 0,
@@ -1477,7 +1446,6 @@
   },
   "jetstream_vlans": {
    "devices_created": 1,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 0,
    "no_identity": 0,
@@ -1526,7 +1494,6 @@
   },
   "junos_mx5t-isis": {
    "devices_created": 4,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 4,
    "no_identity": 0,
@@ -1573,7 +1540,6 @@
   },
   "linksys-ss_lgs318p": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -1620,7 +1586,6 @@
   },
   "moxa-awk_4131a": {
    "devices_created": 2,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 1,
    "no_identity": 0,
@@ -1667,7 +1632,6 @@
   },
   "moxa-etherdevice_edsg516e": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 0,
    "no_identity": 0,
@@ -1714,7 +1678,6 @@
   },
   "mypoweros": {
    "devices_created": 2,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 1,
    "no_identity": 0,
@@ -1761,7 +1724,6 @@
   },
   "nxos_n3k-3064pq": {
    "devices_created": 2,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -1808,7 +1770,6 @@
   },
   "procurve": {
    "devices_created": 8,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 7,
    "no_identity": 0,
@@ -1855,7 +1816,6 @@
   },
   "raisecom-ros": {
    "devices_created": 3,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 2,
    "no_identity": 0,
@@ -1902,7 +1862,6 @@
   },
   "routeros_rb760igs": {
    "devices_created": 1,
-   "duplicate_claim": 2,
    "identity_invalid": 0,
    "links_created": 0,
    "no_identity": 0,
@@ -1951,7 +1910,6 @@
   },
   "ruijie": {
    "devices_created": 1,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 0,
    "no_identity": 0,
@@ -1996,7 +1954,6 @@
   },
   "scalance_sc646": {
    "devices_created": 6,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 5,
    "no_identity": 0,
@@ -2043,7 +2000,6 @@
   },
   "slxos_slx9150": {
    "devices_created": 2,
-   "duplicate_claim": 9,
    "identity_invalid": 0,
    "links_created": 4,
    "no_identity": 0,
@@ -2094,7 +2050,6 @@
   },
   "smartax": {
    "devices_created": 1,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 0,
    "no_identity": 0,
@@ -2143,7 +2098,6 @@
   },
   "voss_8608": {
    "devices_created": 13,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 14,
    "no_identity": 0,
@@ -2190,7 +2144,6 @@
   },
   "vrp_5720": {
    "devices_created": 5,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 5,
    "no_identity": 0,
@@ -2237,7 +2190,6 @@
   },
   "zynos_gs1900-fdb": {
    "devices_created": 9,
-   "duplicate_claim": 0,
    "identity_invalid": 0,
    "links_created": 8,
    "no_identity": 0,

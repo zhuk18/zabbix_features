@@ -2,15 +2,15 @@ id: S11
 title: lldpRemTable index without the TimeMark
 base: lab.yaml
 # LLD spec 2.17 (task 082): a device that leaves the TimeMark out of lldpRemTable (TP-Link JetStream T2600G HW v4) has the index LocalPortNum.RemIndex. Three reporters, each with two
-# neighbors: T3 the usual index (the control), T2 the 2-part index, TB the 2-part and the 3-part row of every neighbor (a device that lists a neighbor twice). Addresses 192.0.2.170-.172.
+# neighbors: T3 the usual index (the control), T2 the 2-part index, TB the 2-part and the 3-part row of every neighbor (a device that lists a neighbor twice). Addresses 192.0.2.185-.187, used by no other scenario.
 #   - T2 gives the same Devices and links as T3 (same ports, same kind of links).
 #   - TB: one Device for a neighbor listed twice and one link, no `ambiguous` outcome (vendor-quirks F18 q.2). The two rows have one raw key, so the server stores the first one only and says
-#     so in the info of the discovery rule (LLD spec, "rows with a key that another row has"; task 241): nothing reaches rows_duplicate_claim.
+#     so in the info of the discovery rule (LLD spec, "rows with a key that another row has"; task 241).
 patch:
   settings: {emit_subtypes: true, emit_loc_port_table: true}
   devices:
     T3:
-      ip: 192.0.2.170
+      ip: 192.0.2.185
       chassis: {subtype: mac, value: "00:11:22:33:44:d0"}
       port_mac_prefix: "02:00:00:0d"
       lldp_index: three_part
@@ -21,7 +21,7 @@ patch:
         - {ifindex: 4, name: Gi0/4}
       zabbix: {monitored: true, transport: lld, proxy: null}
     T2:
-      ip: 192.0.2.171
+      ip: 192.0.2.186
       chassis: {subtype: mac, value: "00:11:22:33:44:d1"}
       port_mac_prefix: "02:00:00:0e"
       lldp_index: two_part
@@ -32,7 +32,7 @@ patch:
         - {ifindex: 4, name: Gi0/4}
       zabbix: {monitored: true, transport: lld, proxy: null}
     TB:
-      ip: 192.0.2.172
+      ip: 192.0.2.187
       chassis: {subtype: mac, value: "00:11:22:33:44:d2"}
       port_mac_prefix: "02:00:00:0f"
       lldp_index: both
@@ -98,7 +98,6 @@ steps:
         outcome: applied
       - observation: {reporter: TB, port: Gi0/1}
         outcome: applied
-      - status: {field: rows_duplicate_claim.count, equals: 0}
   - id: 1
     note: no change
     poll_all: true

@@ -717,7 +717,7 @@ static int	topology_attrs_equal(const zbx_jv_t *a, const zbx_jv_t *b)
 typedef struct
 {
 	char		*key;		/* "<row_id>" */
-	zbx_uint64_t	local_port_id, edge_id, device_id, row_id, claim_row_id;	/* 0 = NULL */
+	zbx_uint64_t	local_port_id, edge_id, device_id, row_id;	/* 0 = NULL */
 	zbx_jv_t	*remote_attrs;
 	char		*outcome, *precision, *reason;		/* precision and reason: NULL = NULL */
 	char		*local_port_ref, *remote_key;		/* the claim of the row: no key of the table, it changes with the row */
@@ -813,7 +813,7 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 
 	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,o.local_port_ref,o.remote_key,o.local_port_id,"
 			"o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,"
-			"o.last_seen,o.row_id,o.claim_row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
+			"o.last_seen,o.row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
 			" where r.itemid=" ZBX_FS_UI64, itemid)))
 	{
 		return FAIL;
@@ -833,7 +833,6 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		local.reason = NULL != row[9] ? zbx_strdup(NULL, row[9]) : NULL;
 		local.last_seen = atoi(row[10]);
 		local.row_id = store_obs_id(row[11]);
-		local.claim_row_id = store_obs_id(row[12]);
 		local.local_port_ref = zbx_strdup(NULL, row[1]);
 		local.remote_key = zbx_strdup(NULL, row[2]);
 		store_obs_put(run, &local);
@@ -845,15 +844,15 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 }
 
 /* IngestStore::observation: the result of a row (task 214: the identity of a result is its row, not its claim) is inserted, or updated when something differs; the results of an item
- * are read once (store_obs_read_item) and kept equal to the table. claim_row_id: the row that holds the claim when this one is a duplicate of it (outcome duplicate_claim), else 0 */
+ * are read once (store_obs_read_item) and kept equal to the table */
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
 		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
-		const char *far_port_reason, zbx_uint64_t row_id, zbx_uint64_t claim_row_id)
+		const char *far_port_reason, zbx_uint64_t row_id)
 {
 	zbx_uint64_t	id = 0;
 	char		*attrs_json, *esc_ref, *esc_key, *esc_attrs, *esc_outcome, *sql_prec, *sql_reason;
-	char		b_port[32], b_edge[32], b_dev[32], b_row[32], b_claim[32];
+	char		b_port[32], b_edge[32], b_dev[32], b_row[32];
 	int		ret;
 	zbx_jv_t	*empty = NULL;
 	store_obs_t	probe, *stored;
@@ -900,16 +899,16 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 				stored->local_port_id == local_port_id && stored->edge_id == edge_id &&
 				stored->device_id == device_id && topology_text_equal(stored->precision, precision) &&
 				topology_text_equal(stored->reason, far_port_reason) &&
-				seen_at == stored->last_seen && row_id == stored->row_id && claim_row_id == stored->claim_row_id &&
+				seen_at == stored->last_seen && row_id == stored->row_id &&
 				0 == strcmp(stored->local_port_ref, local_port_ref) && 0 == strcmp(stored->remote_key, remote_key);
 
 		if (0 == same)
 		{
-			ret = zbx_dbconn_execute(run->db, "update topo_link_state set claim_row_id=%s,local_port_ref='%s',remote_key='%s',"
+			ret = zbx_dbconn_execute(run->db, "update topo_link_state set local_port_ref='%s',remote_key='%s',"
 					"local_port_id=%s,remote_attrs='%s',"
 					"outcome='%s',edge_id=%s,device_id=%s,link_precision=%s,far_port_reason=%s,"
 					"last_seen=%d where row_id=" ZBX_FS_UI64,
-					topology_sql_id(b_claim, sizeof(b_claim), claim_row_id), esc_ref, esc_key,
+					esc_ref, esc_key,
 					topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_attrs, esc_outcome,
 					topology_sql_id(b_edge, sizeof(b_edge), edge_id),
 					topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason,
@@ -933,7 +932,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 				zbx_free(stored->remote_key);
 				stored->local_port_ref = zbx_strdup(NULL, local_port_ref);
 				stored->remote_key = zbx_strdup(NULL, remote_key);
-				stored->claim_row_id = claim_row_id;
 				stored->outcome = zbx_strdup(NULL, outcome);
 				stored->precision = NULL != precision ? zbx_strdup(NULL, precision) : NULL;
 				stored->reason = NULL != far_port_reason ? zbx_strdup(NULL, far_port_reason) : NULL;
@@ -948,11 +946,11 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 	}
 
 	/* one statement per row: a value that does not fit the table (far_port_reason) fails the step at this row, as in PHP */
-	ret = zbx_dbconn_execute(run->db, "insert into topo_link_state (row_id,claim_row_id,local_port_ref,local_port_id,"
+	ret = zbx_dbconn_execute(run->db, "insert into topo_link_state (row_id,local_port_ref,local_port_id,"
 			"remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,"
-			"first_seen,last_seen) values (%s,%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d)",
+			"first_seen,last_seen) values (%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d)",
 			topology_sql_id(b_row, sizeof(b_row), row_id),
-			topology_sql_id(b_claim, sizeof(b_claim), claim_row_id), esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key,
+			esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key,
 			esc_attrs, esc_outcome, topology_sql_id(b_edge, sizeof(b_edge), edge_id),
 			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, seen_at, seen_at);
 	if (ZBX_DB_OK > ret)
@@ -970,7 +968,6 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		added.edge_id = edge_id;
 		added.device_id = device_id;
 		added.row_id = row_id;
-		added.claim_row_id = claim_row_id;
 		added.local_port_ref = zbx_strdup(NULL, local_port_ref);
 		added.remote_key = zbx_strdup(NULL, remote_key);
 		added.remote_attrs = zbx_jv_clone(remote_attrs);

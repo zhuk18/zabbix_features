@@ -28,7 +28,7 @@ final class CTopologyNeighborText {
 	public static function outcomes(): array {
 		return [
 			'applied' => _('Applied'), 'device_only' => _('Device only'), 'shadowed' => _('Blocked by a manual link'), 'conflict' => _('Conflict'), 'ambiguous' => _('Ambiguous'), 'old_snapshot' => _('Old data'),
-			'port_limit' => _('Too many neighbors'), 'local_port_unresolved' => _('Local port unresolved'), 'duplicate_claim' => _('Duplicate claim')
+			'port_limit' => _('Too many neighbors'), 'local_port_unresolved' => _('Local port unresolved')
 		];
 	}
 

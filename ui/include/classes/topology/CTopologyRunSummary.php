@@ -17,10 +17,10 @@ class CTopologyRunSummary {
 	public const EXIT_FAILED = 1;
 	public const EXIT_WARNINGS = 3;
 
-	public const OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved', 'duplicate_claim'];
+	public const OUTCOMES = ['applied', 'device_only', 'shadowed', 'conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
 
 	/** The two groups of the outcomes (D218): the filter "Show" of "Neighbors", Last run and the icon in the column "Info" follow them. */
-	public const OUTCOMES_USED = ['applied', 'device_only', 'shadowed', 'duplicate_claim'];
+	public const OUTCOMES_USED = ['applied', 'device_only', 'shadowed'];
 	public const OUTCOMES_NOT_USED = ['conflict', 'ambiguous', 'old_snapshot', 'port_limit', 'local_port_unresolved'];
 
 	/** The values of the filter "Show" of "Neighbors". */

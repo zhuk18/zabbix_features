@@ -1043,12 +1043,6 @@ static void	nb_candidate_row(zbx_jv_t *c, const zbx_jv_t *row)
 }
 
 /* the tail of a candidate that has no far port work: level port, no reason, no remote port, empty hint */
-/* task 214: a row with the claim of an earlier row of the rule (the same local port and remote key) has a result of its own: `duplicate_claim`, with the row that holds the claim */
-static void	nb_candidate_duplicate(zbx_jv_t *c, zbx_int64_t claim_row_id)
-{
-	zbx_jv_set(c, "claim_row_id", 0 != claim_row_id ? zbx_jv_int(claim_row_id) : zbx_jv_null());
-}
-
 static void	nb_candidate_tail_plain(zbx_jv_t *c, const char *pre_outcome, const char *unresolved_reason)
 {
 	zbx_jv_set(c, "pre_outcome", zbx_jv_str(pre_outcome));
@@ -1151,7 +1145,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		zbx_topology_model_reporter_t *reporter, zbx_uint64_t device_id, const char *segment, int group)
 {
 	zbx_vector_ptr_t	port_snapshots, neighbors, ports, sorted;
-	zbx_jv_t		*unresolved_seen, *claims_seen, *candidates, *done;
+	zbx_jv_t		*candidates, *done;
 	const zbx_jv_t		*limited;
 	int			ret = FAIL, seq = 0;
 	zbx_uint64_t		hostid = reporter->hostid;
@@ -1160,8 +1154,6 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		nb_build_port_macs(run, model);
 
 	zbx_vector_ptr_create(&sorted);
-	unresolved_seen = zbx_jv_obj();
-	claims_seen = zbx_jv_obj();
 	candidates = nb_ensure(&run->link_candidates, 1);
 	done = nb_ensure(&run->pass_b_done, 0);
 	nb_ensure(&run->neighbor_snapshots, 0);
@@ -1244,33 +1236,14 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 					if (!nb_empty(row, "rem_chassis") || !nb_empty(row, "rem_mgmt_ip") ||
 							!nb_empty(row, "rem_man_addrs") || !nb_empty(row, "rem_sysname"))
 					{
-						char		*unresolved_key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s|%s|%s",
-								snapshot->itemid, nb_source(row), port_ref, remote_key);
-						zbx_jv_t	*c;
+						zbx_jv_t	*c = nb_candidate_head(hostid, snapshot->itemid, snapshot->clock,
+								nb_source(row), port_ref, 0, 0, remote_key,
+								nb_pick(row, nb_claim_keys));
 
-						if (zbx_jv_has(unresolved_seen, unresolved_key))
-						{
-							nb_summary_rule(run, "rows_duplicate_claim", snapshot->itemid);
-							c = nb_candidate_head(hostid, snapshot->itemid, snapshot->clock,
-									nb_source(row), port_ref, 0, 0, remote_key,
-									nb_pick(row, nb_claim_keys));
-							nb_candidate_row(c, row);
-							nb_candidate_tail_plain(c, "duplicate_claim", NULL);
-							nb_candidate_duplicate(c, zbx_jv_get_int(unresolved_seen, unresolved_key, 0));
-							zbx_jv_push(candidates, c);
-						}
-						else
-						{
-							zbx_jv_set(unresolved_seen, unresolved_key, zbx_jv_int(zbx_jv_get_int(row, "_row", 0)));
-							c = nb_candidate_head(hostid, snapshot->itemid, snapshot->clock,
-									nb_source(row), port_ref, 0, 0, remote_key,
-									nb_pick(row, nb_claim_keys));
-							nb_candidate_row(c, row);
-							/* hostid, itemid, clock: PHP (int) casts; source: (string) ?: 'lldp' */
-							nb_candidate_tail_plain(c, "local_port_unresolved", reason);
-							zbx_jv_push(candidates, c);
-						}
-						zbx_free(unresolved_key);
+						nb_candidate_row(c, row);
+						/* hostid, itemid, clock: PHP (int) casts; source: (string) ?: 'lldp' */
+						nb_candidate_tail_plain(c, "local_port_unresolved", reason);
+						zbx_jv_push(candidates, c);
 					}
 					zbx_free(remote_key);
 				}
@@ -1326,7 +1299,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		zbx_jv_t		*row = item->row, *remote_attrs, *incoming, *candidate;
 		zbx_uint64_t		local_port_id = 0, remote_device_id = 0;
 		const char		*source, *sysname;
-		char			*claim_key, *chassis_id = NULL, *chassis_text = NULL, *row_chassis_key,
+		char			row_key[32], *chassis_id = NULL, *chassis_text = NULL, *row_chassis_key,
 					*cdp_key = NULL, *mac = NULL;
 		zbx_vector_str_t	claim_addrs;
 		int			looks_like_mac, port_limit_row = 0, has_remote_port, failed = 0;
@@ -1351,30 +1324,10 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 				goto out;
 		}
 
-		/* rows of one snapshot with the same claim key (rule, source, local port, remote key): the first row makes the
-		 * observation, the others are counted per rule (7.1) */
-		claim_key = zbx_dsprintf(NULL, ZBX_FS_UI64 "|%s|%s|%s", item->itemid, nb_source(row), item->port_ref,
-				item->remote_key);
-		if (zbx_jv_has(done, claim_key) && zbx_jv_get_int(done, claim_key, 0) != group)
-		{
-			zbx_free(claim_key);
-			continue;	/* decided in an earlier part */
-		}
-		if (zbx_jv_has(claims_seen, claim_key))
-		{
-			zbx_jv_t	*c;
-
-			nb_summary_rule(run, "rows_duplicate_claim", item->itemid);
-			c = nb_candidate_head(hostid, item->itemid, item->clock, nb_source(row), item->port_ref, local_port_id, 0,
-					item->remote_key, nb_pick(row, nb_claim_keys));
-			nb_candidate_row(c, row);
-			nb_candidate_tail_plain(c, "duplicate_claim", NULL);
-			nb_candidate_duplicate(c, zbx_jv_get_int(claims_seen, claim_key, 0));
-			zbx_jv_push(candidates, c);
-			zbx_free(claim_key);
+		/* each row is decided on its own (model 7.1); `done` holds the rows that an earlier part decided */
+		zbx_snprintf(row_key, sizeof(row_key), ZBX_FS_I64, zbx_jv_get_int(row, "_row", 0));
+		if (zbx_jv_has(done, row_key) && zbx_jv_get_int(done, row_key, 0) != group)
 			continue;
-		}
-		zbx_jv_set(claims_seen, claim_key, zbx_jv_int(zbx_jv_get_int(row, "_row", 0)));
 
 		source = nb_source(row);
 
@@ -1415,7 +1368,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		if (NULL == row_chassis_key && 0 == claim_addrs.values_num && '\0' == *sysname)
 		{
 			nb_summary_rule(run, "rows_no_identity", item->itemid);
-			zbx_jv_set(done, claim_key, zbx_jv_int(group));
+			zbx_jv_set(done, row_key, zbx_jv_int(group));
 			goto row_next;
 		}
 
@@ -1478,11 +1431,10 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 			}
 			if (ZBX_TOPOLOGY_SKIP == found)
 			{
-				zbx_jv_del(claims_seen, claim_key);	/* part 2 decides it */
-				zbx_jv_free(incoming);
+				zbx_jv_free(incoming);	/* part 2 decides it */
 				goto row_next;
 			}
-			zbx_jv_set(done, claim_key, zbx_jv_int(group));
+			zbx_jv_set(done, row_key, zbx_jv_int(group));
 			if (ZBX_TOPOLOGY_AMBIGUOUS == found)
 			{
 				remote_device_id = 0;	/* several Devices of the port match: `ambiguous` */
@@ -1538,7 +1490,7 @@ int	zbx_topology_pass_b_reporter(zbx_topology_run_t *run, zbx_topology_model_t *
 		{
 			int	no_create_hit = 0;
 
-			zbx_jv_set(done, claim_key, zbx_jv_int(group));
+			zbx_jv_set(done, row_key, zbx_jv_int(group));
 			/* 2.65 (6.7.7): on a limited port the call only looks for a Device */
 			if (0 != item->is_limited)
 				zbx_jv_set(incoming, "no_create", zbx_jv_bool(1));
@@ -1653,7 +1605,6 @@ row_next:
 		zbx_free(chassis_text);
 		zbx_free(cdp_key);
 		zbx_free(mac);
-		zbx_free(claim_key);
 		continue;
 row_fail:
 		zbx_jv_free(remote_attrs);
@@ -1664,7 +1615,6 @@ row_fail:
 		zbx_free(chassis_text);
 		zbx_free(cdp_key);
 		zbx_free(mac);
-		zbx_free(claim_key);
 		goto out;
 	}
 	ret = SUCCEED;
@@ -1674,8 +1624,6 @@ out:
 	nb_free_ports(&ports);
 	nb_free_snapshots(&port_snapshots);
 	nb_free_snapshots(&neighbors);
-	zbx_jv_free(unresolved_seen);
-	zbx_jv_free(claims_seen);
 	return ret;
 }
 

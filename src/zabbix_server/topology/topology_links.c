@@ -278,7 +278,6 @@ typedef struct
 	const char	*source;
 	const char	*local_port_ref;
 	zbx_uint64_t	row_id;		/* task 213: the observation row (topo_lld_row); 0 = none */
-	zbx_uint64_t	claim_row_id;	/* task 214: the row that holds the claim when this row is a duplicate of it (pre_outcome duplicate_claim); 0 = none */
 	zbx_uint64_t	local_port_id;
 	zbx_uint64_t	remote_device_id;
 	const char	*remote_key;
@@ -714,7 +713,6 @@ static int	tl_resolve_classify(tl_resolve_t *ctx)
 		c->source = zbx_jv_get_str(jv, "source", "");
 		c->local_port_ref = zbx_jv_get_str(jv, "local_port_ref", "");
 		c->row_id = (zbx_uint64_t)zbx_jv_get_int(jv, "row_id", 0);
-		c->claim_row_id = (zbx_uint64_t)zbx_jv_get_int(jv, "claim_row_id", 0);
 		c->local_port_id = (zbx_uint64_t)zbx_jv_get_int(jv, "local_port_id", 0);
 		c->remote_device_id = (zbx_uint64_t)zbx_jv_get_int(jv, "remote_device_id", 0);
 		c->remote_key = zbx_jv_get_str(jv, "remote_key", "");
@@ -915,6 +913,7 @@ typedef struct tlr_port_s
 	zbx_uint64_t		device;		/* of the Port itself */
 	int			junction;
 	int			several;	/* 8.2 (D239): one Device with several far Ports, no far Port is claimed */
+	int			namers;		/* Ports of that Device that name this one */
 	int			fits;		/* 8.3: the junctions that this Port fits as their forwarding neighbor */
 	int			stands;		/* both ends name the link */
 	int			lost;		/* the ends disagree and the other claim won */
@@ -1364,8 +1363,6 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 		ps->dev = 1 == devices.values_num && 0 == held ? devices.values[0] : 0;
 		ps->rport = 0 == ps->junction && 0 == held && 1 == rports.values_num ? rports.values[0] : 0;
 		ps->several = 0 == ps->junction && 0 == held && 2 <= rports.values_num;
-		if (0 != ps->several && 0 == tlr_several_far_ports(ctx, ps, &rports))
-			goto out;
 		/* one Device, named there by a third party's end of a manual link: its other rows of the Port go with it */
 		for (int i = 0; 0 == gone && 0 != held && 0 == ps->junction && i < ps->rows.values_num; i++)
 		{
@@ -1381,6 +1378,46 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 		}
 		if (0 == gone)
 			pmap_put(&rs->taken, ps->port, NULL);
+	}
+
+	/* 8.2: the Ports of the far Device that name a Port with several far Ports: when exactly one does, it is the far */
+	/* Port (8.1); else the link is to the Device                                                                  */
+	for (int p = 0; p < ids.values_num; p++)
+	{
+		const tlr_port_t	*x = (const tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
+		const pent_t		*oe;
+
+		TL_TICK();
+		if (0 != x->rport && NULL != (oe = pmap_get(&ports, x->rport)))
+		{
+			tlr_port_t	*t = (tlr_port_t *)oe->p;
+
+			if (0 != t->several && x->device == t->dev)
+				t->namers++;
+		}
+	}
+	for (int p = 0; p < ids.values_num; p++)
+	{
+		tlr_port_t	*ps = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
+
+		TL_TICK();
+		if (0 == ps->several)
+			continue;
+		if (1 == ps->namers)
+		{
+			ps->several = 0;
+			continue;
+		}
+		zbx_vector_uint64_clear(&rports);
+		for (int i = 0; i < ps->rows.values_num; i++)
+		{
+			const tlr_row_t	*r = (const tlr_row_t *)ps->rows.values[i];
+
+			if (0 == r->unknown && 0 != r->rport && r->rport != r->port)
+				vec_add_unique(&rports, r->rport);
+		}
+		if (0 == tlr_several_far_ports(ctx, ps, &rports))
+			goto out;
 	}
 
 	tlr_forwarding(&ports, &ids);
@@ -1845,7 +1882,7 @@ static int	tl_resolve_observations(tl_resolve_t *ctx)
 			reason = 0 != c->device_level ? c->far_port_reason : NULL;
 		oid = zbx_topology_store_observation(run, c->itemid, c->local_port_ref, c->local_port_id,
 				c->remote_key, c->remote_attrs, outcome, ctx->t.res[i].edge_id, c->remote_device_id,
-				(int)c->clock, precision, reason, c->row_id, c->claim_row_id);
+				(int)c->clock, precision, reason, c->row_id);
 		if (0 == oid)
 		{
 			/* task 160 (D45 item 2): the rule was deleted in Zabbix while the run worked */

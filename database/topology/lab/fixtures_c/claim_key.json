@@ -102,9 +102,6 @@
      },
      "runs": 3,
      "expect": {
-      "summary": {
-       "rows_duplicate_claim.count": 0
-      },
       "observations_stable": true
      }
     }
@@ -112,7 +109,7 @@
   },
   {
    "name": "same_reference_twice",
-   "note": "test_claim_key.php case 1, second half: two rows with one claim key (the same local_port_ref): a result for each row, the second one duplicate_claim, counted in rows_duplicate_claim",
+   "note": "test_claim_key.php case 1, second half: two rows with one claim key (the same local_port_ref): each row is decided on its own (D252)",
    "steps": [
     {
      "load": {
@@ -200,7 +197,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "rows_duplicate_claim.count": 1
+       "neighbors.applied": 2
       }
      }
     }

@@ -17,10 +17,8 @@ def readable_hosts(state, key):
 
 
 def link_rows():
-    rows = EV.sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, " + tj.text('e.attrs', '$.discovered_via') + ", "
-                  "(" + tj.number('e.attrs', '$.last_seen_src') + " IS NOT NULL), (" + tj.number('e.attrs', '$.last_seen_dst') + " IS NOT NULL) from topo_edges e join topo_nodes s on s.id=e.src_id "
-                  "left join topo_nodes d on d.id=e.dst_id where e.type in ('physical_link','device_link')")
-    return rows
+    return EV.sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, " + tj.text('e.attrs', '$.discovered_via') +
+                  " from topo_edges e join topo_nodes s on s.id=e.src_id left join topo_nodes d on d.id=e.dst_id where e.type in ('physical_link','device_link')")
 
 
 def expected(state, key, ev, rh, rep):
@@ -31,18 +29,11 @@ def expected(state, key, ev, rh, rep):
         return vis, links
     vis = EV.visible(ev, rh, readable)
     links = set()
-    for lid, t, d1, d2, via, src, dst in link_rows():
+    makers = EV.link_reporters()
+    for lid, t, d1, d2, via in link_rows():
         if d1 not in vis or d2 not in vis:
             continue
-        if via == 'manual':
-            links.add(lid)
-            continue
-        ok = False
-        if src == '1' and set(rep.get(d1, set())) & set(readable):
-            ok = True
-        if dst == '1' and set(rep.get(d2, set())) & set(readable):
-            ok = True
-        if ok:
+        if via == 'manual' or makers.get(lid, set()) & set(readable):
             links.add(lid)
     return vis, links
 

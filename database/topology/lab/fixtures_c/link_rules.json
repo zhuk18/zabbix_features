@@ -3275,8 +3275,8 @@
    ]
   },
   {
-   "name": "one_port_names_two_ports_of_a_device",
-   "note": "D239: one Device with two far ports from one source: a link to the Device, several_far_ports; the far port that names this port makes no second link (two LLDP rows of one rule have one claim key, model 7.1, so the second row is of a second rule)",
+   "name": "two_far_ports_of_one_rule",
+   "note": "D252: two LLDP rows of one rule name two ports of one Device: each row has its result, a link to the Device, several_far_ports",
    "steps": [
     {
      "fingerprint": false,
@@ -3367,6 +3367,462 @@
           "rem_port": "Gi0/1",
           "rem_port_type": "interfaceName"
          }
+        },
+        {
+         "raw_key": "n2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/2",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      },
+      "R102/lldp": {
+       "clock": "now-200",
+       "rows": []
+      },
+      "R103/lldp": {
+       "clock": "now-200",
+       "rows": []
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "observations_stable": true,
+      "quiet": true,
+      "links": [
+       [
+        "chassis:mac:a0:00:00:00:00:01",
+        "Gi0/1",
+        "chassis:mac:a0:00:00:00:00:02",
+        null
+       ]
+      ],
+      "device_link_hints": [
+       "Gi0/1, Gi0/2"
+      ],
+      "link_state_rows": 2,
+      "summary": {
+       "links_device_level": 1,
+       "device_level_reasons.several_far_ports": 1,
+       "neighbors.applied": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "same_far_port_twice",
+   "note": "D252: the same far port twice is one neighbor on one port",
+   "steps": [
+    {
+     "fingerprint": false,
+     "load": {
+      "R101/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R102/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-200",
+       "rows": [
+        {
+         "raw_key": "n1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "n2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      },
+      "R102/lldp": {
+       "clock": "now-200",
+       "rows": []
+      },
+      "R103/lldp": {
+       "clock": "now-200",
+       "rows": []
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "observations_stable": true,
+      "quiet": true,
+      "links": [
+       [
+        "chassis:mac:a0:00:00:00:00:01",
+        "Gi0/1",
+        "chassis:mac:a0:00:00:00:00:02",
+        "Gi0/1"
+       ]
+      ],
+      "link_state_rows": 2,
+      "summary": {
+       "links_device_level": 0,
+       "neighbors.applied": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "two_far_ports_one_also_in_cdp",
+   "note": "two far ports in LLDP and one of them in CDP",
+   "steps": [
+    {
+     "fingerprint": false,
+     "load": {
+      "R101/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R102/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-200",
+       "rows": [
+        {
+         "raw_key": "n1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "n2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/2",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "n3",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "cdp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      },
+      "R102/lldp": {
+       "clock": "now-200",
+       "rows": []
+      },
+      "R103/lldp": {
+       "clock": "now-200",
+       "rows": []
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "observations_stable": true,
+      "quiet": true,
+      "links": [
+       [
+        "chassis:mac:a0:00:00:00:00:01",
+        "Gi0/1",
+        "chassis:mac:a0:00:00:00:00:02",
+        null
+       ]
+      ],
+      "device_link_hints": [
+       "Gi0/1, Gi0/2"
+      ],
+      "link_state_rows": 3,
+      "summary": {
+       "links_device_level": 1,
+       "device_level_reasons.several_far_ports": 1,
+       "neighbors.applied": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "one_port_of_the_far_reporter_names_the_port",
+   "note": "D252 item 4: the far Device is a reporter and exactly one of its ports names the port: it is the far port, no reason",
+   "steps": [
+    {
+     "fingerprint": false,
+     "load": {
+      "R101/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R102/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-200",
+       "rows": [
+        {
+         "raw_key": "n1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "n2",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/2",
+          "rem_port_type": "interfaceName"
+         }
         }
        ]
       },
@@ -3389,9 +3845,126 @@
         }
        ]
       },
-      "R101/extra": {
+      "R103/lldp": {
+       "clock": "now-200",
+       "rows": []
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "observations_stable": true,
+      "quiet": true,
+      "links": [
+       [
+        "chassis:mac:a0:00:00:00:00:01",
+        "Gi0/1",
+        "chassis:mac:a0:00:00:00:00:02",
+        "Gi0/1"
+       ]
+      ],
+      "link_state_rows": 3,
+      "summary": {
+       "links_device_level": 0,
+       "neighbors.applied": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "two_ports_of_the_far_reporter_name_the_port",
+   "note": "D239: two ports of the far reporter name the port: a link to the Device, their rows are ambiguous",
+   "steps": [
+    {
+     "fingerprint": false,
+     "load": {
+      "R101/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R102/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
        "clock": "now-200",
        "rows": [
+        {
+         "raw_key": "n1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        },
         {
          "raw_key": "n2",
          "name": "",
@@ -3408,6 +3981,39 @@
         }
        ]
       },
+      "R102/lldp": {
+       "clock": "now-200",
+       "rows": [
+        {
+         "raw_key": "m1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:01",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:02",
+          "source": "lldp",
+          "loc_port_num": "1",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "m2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:01",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:02",
+          "source": "lldp",
+          "loc_port_num": "2",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      },
       "R103/lldp": {
        "clock": "now-200",
        "rows": []
@@ -3415,6 +4021,8 @@
      },
      "runs": 2,
      "expect": {
+      "observations_stable": true,
+      "quiet": true,
       "links": [
        [
         "chassis:mac:a0:00:00:00:00:01",
@@ -3426,13 +4034,145 @@
       "device_link_hints": [
        "Gi0/1, Gi0/2"
       ],
-      "observations_stable": true,
-      "quiet": true,
+      "link_state_rows": 4,
       "summary": {
        "links_device_level": 1,
        "device_level_reasons.several_far_ports": 1,
        "neighbors.applied": 2,
-       "neighbors.ambiguous": 1
+       "neighbors.ambiguous": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "two_rows_on_an_unresolved_local_port",
+   "note": "D252: both rows are local_port_unresolved",
+   "steps": [
+    {
+     "fingerprint": false,
+     "load": {
+      "R101/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:01"
+         }
+        }
+       ]
+      },
+      "R102/ports": {
+       "clock": "now-300",
+       "rows": [
+        {
+         "raw_key": "r1",
+         "name": "",
+         "if_index": 1,
+         "row_json": {
+          "if_index": 1,
+          "name": "Gi0/1",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r2",
+         "name": "",
+         "if_index": 2,
+         "row_json": {
+          "if_index": 2,
+          "name": "Gi0/2",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        },
+        {
+         "raw_key": "r3",
+         "name": "",
+         "if_index": 3,
+         "row_json": {
+          "if_index": 3,
+          "name": "Gi0/3",
+          "loc_chassis": "a0:00:00:00:00:02"
+         }
+        }
+       ]
+      },
+      "R101/lldp": {
+       "clock": "now-200",
+       "rows": [
+        {
+         "raw_key": "n1",
+         "name": "",
+         "if_index": 9,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "9",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        },
+        {
+         "raw_key": "n2",
+         "name": "",
+         "if_index": 9,
+         "row_json": {
+          "rem_chassis": "a0:00:00:00:00:02",
+          "rem_chassis_type": "macAddress",
+          "loc_chassis": "a0:00:00:00:00:01",
+          "source": "lldp",
+          "loc_port_num": "9",
+          "rem_port": "Gi0/1",
+          "rem_port_type": "interfaceName"
+         }
+        }
+       ]
+      },
+      "R102/lldp": {
+       "clock": "now-200",
+       "rows": []
+      },
+      "R103/lldp": {
+       "clock": "now-200",
+       "rows": []
+      }
+     },
+     "runs": 2,
+     "expect": {
+      "observations_stable": true,
+      "quiet": true,
+      "links": [],
+      "link_state_rows": 2,
+      "summary": {
+       "rows_local_port_unresolved.count": 2,
+       "neighbors.local_port_unresolved": 2
       }
      }
     }

@@ -296,7 +296,7 @@ class CControllerTopologyNeighborList extends CController {
 	}
 
 	/**
-	 * For the given rows: the values of the row, the observation with its reason, the name of the neighbor, and the name of the row that holds a duplicate claim.
+	 * For the given rows: the values of the row, the observation with its reason, and the name of the neighbor.
 	 */
 	private function addDetails(array &$rows): void {
 		if (!$rows) {
@@ -323,17 +323,6 @@ class CControllerTopologyNeighborList extends CController {
 		$devices = $deviceids ? API::TopologyDevice()->get([
 			'output' => ['hostid'], 'deviceids' => array_values(array_unique($deviceids)), 'preservekeys' => true
 		]) : [];
-		$holders = [];
-
-		foreach ($rows as $row) {
-			if (($row['result']['claim_row_id'] ?? '') !== '') {
-				$holders[] = $row['result']['claim_row_id'];
-			}
-		}
-
-		$holder_names = $holders ? array_column(API::TopologyNeighbor()->get([
-			'output' => ['topo_lld_rowid', 'name'], 'topo_lld_rowids' => $holders
-		]), 'name', 'topo_lld_rowid') : [];
 
 		foreach ($rows as &$row) {
 			$row['values'] = $values[$row['topo_lld_rowid']] ?? [];
@@ -358,8 +347,6 @@ class CControllerTopologyNeighborList extends CController {
 			$row['neighbor_name'] = $name;
 			// a Device that the user sees and that has no name is shown by its ID
 			$row['neighbor'] = $name === '' && array_key_exists($deviceid, $devices) ? '#'.$deviceid : $name;
-			$holder = $row['result']['claim_row_id'] ?? '';
-			$row['claim_name'] = $holder !== '' ? ($holder_names[$holder] ?? '#'.$holder) : '';
 		}
 		unset($row);
 	}
