@@ -103,6 +103,10 @@ def tables():
     for _, host, local_dev in observations:
         if local_dev != 'NULL' and local_dev in reporters:
             reporters[local_dev].add(host)
+    # access spec §3.4 (D236): a discovered link is reported by the hosts of the rows that make it (topo_link_state.edge_id)
+    makers = {}
+    for edge, host in sql("select o.edge_id, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid = o.row_id join items i on i.itemid = w.itemid where o.edge_id is not null"):
+        makers.setdefault(edge, set()).add(host)
     links = []
     for lid, typ, src, dst, a in sql("select id, type, src_id, dst_id, attrs from topo_edges where type in ('physical_link', 'device_link')"):
         la = json.loads(a)
@@ -110,7 +114,7 @@ def tables():
         d2 = ports.get(dst) if typ == 'physical_link' else dst
         if d1 is None or d2 is None:
             continue
-        links.append({'id': lid, 'type': typ, 'src': src, 'dst': dst, 'd1': d1, 'd2': d2, 'src_seen': la.get('last_seen_src') is not None, 'dst_seen': la.get('last_seen_dst') is not None,
+        links.append({'id': lid, 'type': typ, 'src': src, 'dst': dst, 'd1': d1, 'd2': d2, 'hosts': makers.get(lid, set()),
                       'manual': la.get('discovered_via') == 'manual'})
     return nodes, attrs, devices, ports, represented, observations, reporters, links
 
@@ -122,13 +126,6 @@ def evidence(devices, represented, observations, reporters, links):
     for dev, host, _ in observations:
         if dev != 'NULL' and dev in ev:
             ev[dev].add(host)
-    for l in links:
-        if l['manual']:
-            continue
-        if l['src_seen']:
-            ev[l['d2']] |= reporters[l['d1']]
-        if l['dst_seen']:
-            ev[l['d1']] |= reporters[l['d2']]
     return ev
 
 
@@ -172,7 +169,7 @@ def oracle(user, readable, denied, T):
     for l in links:
         if l['d1'] not in visible or l['d2'] not in visible:
             continue
-        if not l['manual'] and not ((l['src_seen'] and reporters[l['d1']] & readable) or (l['dst_seen'] and reporters[l['d2']] & readable)):
+        if not l['manual'] and not l['hosts'] & readable:
             continue
         vlinks.append(l)
     link_ports = set()
