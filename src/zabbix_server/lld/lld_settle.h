@@ -28,6 +28,10 @@ typedef struct
 }
 zbx_lld_settle_t;
 
+/* the two times of the settle timer: constants, not parameters (D238) */
+#define ZBX_TOPOLOGY_SETTLE_TIME	30
+#define ZBX_TOPOLOGY_SETTLE_MAX		300
+
 /* The floor between `data` runs (server/035, D122 item 5; topology-10 section 2.2): the run manager takes a `data` request not sooner than this many seconds after the end of the last run */
 /* (`topo_run.finished_at`: the end of a run of any reason, as it is the end of the work that the data of the next run must not overlap and the last moment the server was busy with a run). */
 /* `timer` and `user` requests are not delayed. A constant, not a parameter. */

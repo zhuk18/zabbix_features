@@ -332,8 +332,6 @@ static char	*config_server		= NULL;		/* not used in zabbix_server, required for 
 
 static int	config_housekeeping_frequency	= 1;
 static int	config_topology_update_frequency	= SEC_PER_HOUR;	/* TopologyUpdateFrequency: the server asks for a topology run this often, 300 s to a week (model 2.148 section 6.1) */
-static int	config_topology_update_delay	= 30;	/* TopologyUpdateDelay: a run is asked for when the topology data has not changed for this long (server/033) */
-static int	config_topology_update_max_delay	= 300;	/* TopologyUpdateMaxDelay: and at the latest this long after the first change */
 static int	config_max_housekeeper_delete	= 5000;		/* applies for every separate field value */
 static int	config_confsyncer_frequency	= 10;
 
@@ -801,13 +799,6 @@ static void	zbx_validate_config(ZBX_TASK_EX *task)
 		err = 1;
 	}
 
-	if (config_topology_update_max_delay < config_topology_update_delay)
-	{
-		zabbix_log(LOG_LEVEL_CRIT, "\"TopologyUpdateMaxDelay\" configuration parameter must not be less than"
-				" \"TopologyUpdateDelay\"");
-		err = 1;
-	}
-
 	if (NULL != zbx_config_source_ip && SUCCEED != zbx_is_supported_ip(zbx_config_source_ip))
 	{
 		zabbix_log(LOG_LEVEL_CRIT, "invalid \"SourceIP\" configuration parameter: '%s'", zbx_config_source_ip);
@@ -1059,10 +1050,6 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 				ZBX_CONF_PARM_OPT,	0,			24},
 		{"TopologyUpdateFrequency",	&config_topology_update_frequency,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	5 * SEC_PER_MIN,	SEC_PER_WEEK},	/* no 0: data gets old without new snapshots and only a run shows it (D45); the lowest is 300 s (task 161, D46) */
-		{"TopologyUpdateDelay",		&config_topology_update_delay,		ZBX_CFG_TYPE_INT,
-				ZBX_CONF_PARM_OPT,	5,			SEC_PER_HOUR},
-		{"TopologyUpdateMaxDelay",	&config_topology_update_max_delay,		ZBX_CFG_TYPE_INT,
-				ZBX_CONF_PARM_OPT,	5,			SEC_PER_HOUR},	/* and not below TopologyUpdateDelay (zbx_validate_config) */
 		{"MaxHousekeeperDelete",	&config_max_housekeeper_delete,		ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1000000},
 		{"TmpDir",			&zbx_config_tmpdir,			ZBX_CFG_TYPE_STRING,
@@ -1944,9 +1931,7 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 
 	zbx_thread_lld_manager_args	lld_manager_args =
 		{
-			.get_process_forks_cb_arg = get_config_forks,
-			.topology_update_delay = config_topology_update_delay,
-			.topology_update_max_delay = config_topology_update_max_delay
+			.get_process_forks_cb_arg = get_config_forks
 		};
 
 	zbx_thread_connector_manager_args	connector_manager_args =
