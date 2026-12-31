@@ -76,7 +76,7 @@ foreach (json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON
 			case 'acceptchassis': $r = CTopologyPrototype::acceptChassis((string) $a['device'], 'Admin'); break;
 			case 'linkports': $r = CTopologyPrototype::linkPorts((string) $a['src'], (string) $a['dst'], '1'); break;
 			case 'linkporttodevice': $r = CTopologyPrototype::linkPortToDevice((string) $a['port'], (string) $a['device'], '1'); break;
-			case 'keepmanual': $r = CTopologyPrototype::keepManual((string) $a['edge'], (string) $a['device'], 'Admin'); break;
+			case 'keepmanual': $r = CTopologyPrototype::keepManual((string) $a['edge'], (string) $a['device'], '1'); break;
 			case 'acceptdiscovery': $r = CTopologyPrototype::acceptDiscovery(array_map('strval', $a['edges'])); break;
 			case 'removelink': $r = CTopologyPrototype::removeLink((string) $a['edge']); break;
 			case 'revokedismissal': $r = CTopologyPrototype::revokeDismissal((string) $a['a'], (string) $a['b']); break;

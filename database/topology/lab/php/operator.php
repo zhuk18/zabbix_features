@@ -58,7 +58,7 @@ try {
 			$result = [];
 			break;
 		case 'link':
-			$result = ['id' => CTopologyPrototype::linkPorts((string) $args['a'], (string) $args['b'], OPERATOR_USER)];
+			$result = ['id' => CTopologyPrototype::linkPorts((string) $args['a'], (string) $args['b'], '1')];
 			break;
 		default:
 			$result = CTopologyPrototype::deleteDevice((string) $args['id'], OPERATOR_USER);
