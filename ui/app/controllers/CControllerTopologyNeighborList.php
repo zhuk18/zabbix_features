@@ -124,7 +124,7 @@ class CControllerTopologyNeighborList extends CController {
 
 		foreach (CTopologyRunRow::status()['summary']['reporters_skipped_list'] ?? [] as $skipped) {
 			if (in_array($skipped['reason'], ['identity_ambiguous', 'identity_missing'])) {
-				$identity_skipped[$skipped['hostid']] = true;
+				$identity_skipped[$skipped['hostid']] = $skipped['reason'];
 			}
 		}
 

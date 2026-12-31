@@ -130,7 +130,10 @@ foreach ($data['rows'] as $row) {
 	}
 	elseif ($row['disabled'] != 1 && $row['host_status'] == HOST_STATUS_MONITORED && $row['rule_status'] == ITEM_STATUS_ACTIVE
 			&& array_key_exists($row['hostid'], $data['identity_skipped'])) {
-		$info_icons[] = makeWarningIcon(_('Not used: the identity of the host is ambiguous'));
+		$info_icons[] = makeWarningIcon($data['identity_skipped'][$row['hostid']] === 'identity_missing'
+			? _('Not used: the host has no identity')
+			: _('Not used: the identity of the host is ambiguous')
+		);
 	}
 	elseif ($row['disabled'] != 1) {
 		$info_icons[] = makeInformationIcon($row['host_status'] != HOST_STATUS_MONITORED ? _('Host disabled')

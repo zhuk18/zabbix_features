@@ -184,12 +184,17 @@ def decision_fingerprints():
     actions, a run; a second run must change nothing. Yields (case, masked fingerprint)."""
     import c_decision_compare as dc
     cf = dc.cf
-    from labsim import model, runner
+    from labsim import ctl, model, runner, zbx
     settings = model.load_lab(None).settings
     cf.run_c = lambda: runner.run_ingest(settings, keep_stopped=True)      # three cases run once between their actions
     labsim(None, 'down', check=False)
     with runs_stopped():
         labsim(None, 'show', 'D1', '--step', '3', '--reset')
+        # D255: two cases change stored rows of two hosts, and `show` leaves the intervals of the template; a poll between the two runs of a case writes the real rows back. No polls during the check.
+        with open(os.path.join(ctl.DATA_DIR, 'D1', 'manifest.json'), encoding='utf-8') as f:
+            stand = sorted(json.load(f)['devices'])
+        log = lambda *a: print(*a, file=sys.stderr, flush=True)
+        zbx.suspend_schedule(cf.api, zbx.masters(cf.api, stand), runner.SCHEDULE_FILE, log)
         # model 8.3: of two claims the one of the row that appeared last wins, in whole seconds. Two cases have such claims, so the second in which the hosts' rows were first stored
         # would decide the result: give all rows one `first_seen`, then the port's own row wins every time (task 263 part 2 item 6)
         dc.ex('UPDATE topo_lld_row SET first_seen=(SELECT m FROM (SELECT MIN(first_seen) AS m FROM topo_lld_row) x)')
@@ -215,6 +220,7 @@ def decision_fingerprints():
                     yield name, fp
         finally:
             dc.ex('DELETE FROM topo_decision')
+            zbx.restore_schedule(cf.api, runner.SCHEDULE_FILE, log)
             labsim(None, 'down', check=False)
 
 
@@ -377,6 +383,8 @@ def main(argv):
     bad, total = 0, 0
     if save:
         os.makedirs(save, exist_ok=True)
+        for old in glob.glob(os.path.join(save, '*.json')) + glob.glob(os.path.join(save, '*.json.gz')):      # a case that fails saves nothing: a file of an earlier run must not stand in for it (D255)
+            os.remove(old)
     for name, fp in results:
         total += 1
         if isinstance(fp, Failed):      # neither compared nor stored

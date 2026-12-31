@@ -42,9 +42,9 @@ class CControllerTopologyCrawlDiscover extends CController {
 		try {
 			$result = (new CTopologyCrawlSetup())->discover($this->getInputAll());
 			$body = ['success' => [
-				'title' => $result['enabled_delay'] === null
+				'title' => $result['existing_delay'] === null
 					? _('Network discovery is started.')
-					: _s('Discovery rule updated. The next scan is within %1$s.', $result['enabled_delay']),
+					: _s('Discovery rule updated. The next scan is within %1$s.', $result['existing_delay']),
 				'rule_url' => (new CUrl('zabbix.php'))
 					->setArgument('action', 'discovery.list')
 					->setArgument('filter_name', $result['name'])

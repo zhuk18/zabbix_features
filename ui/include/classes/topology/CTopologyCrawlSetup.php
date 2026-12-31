@@ -325,7 +325,7 @@ class CTopologyCrawlSetup {
 	 *
 	 * @throws Exception  the message of the first call that failed; the calls before it are undone
 	 *
-	 * @return array  name, druleid, actionid, enabled_delay: the delay of the rule when it was there and enabled already (it does not scan at once), else null
+	 * @return array  name, druleid, actionid, existing_delay: the delay of the rule when it was there, enabled or not (only a new rule is scanned at once), else null
 	 */
 	public function discover(array $input): array {
 		$iprange = trim((string) ($input['iprange'] ?? ''));
@@ -362,7 +362,7 @@ class CTopologyCrawlSetup {
 			throw new Exception(_s('Incorrect value for field "%1$s": %2$s.', _('IP range'), _('the value is too long')));
 		}
 
-		$enabled_delay = null;
+		$existing_delay = null;
 		$snmp = self::snmpFromInput($input);
 		$this->undo = [];
 
@@ -380,7 +380,7 @@ class CTopologyCrawlSetup {
 			}
 			else {
 				$druleid = (string) $rule['druleid'];
-				$enabled_delay = $rule['status'] == DRULE_STATUS_ACTIVE ? (string) $rule['delay'] : null;
+				$existing_delay = (string) $rule['delay'];
 				$before = ['druleid' => $druleid, 'status' => (string) $rule['status'], 'dchecks' => array_map(static function (array $check): array {
 					unset($check['druleid']);
 
@@ -455,6 +455,6 @@ class CTopologyCrawlSetup {
 			throw new Exception($message);
 		}
 
-		return ['name' => $name, 'druleid' => $druleid, 'actionid' => $actionid, 'enabled_delay' => $enabled_delay];
+		return ['name' => $name, 'druleid' => $druleid, 'actionid' => $actionid, 'existing_delay' => $existing_delay];
 	}
 }
