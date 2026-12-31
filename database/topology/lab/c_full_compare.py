@@ -65,9 +65,9 @@ def wipe():
     if state is None or state[1] or state[0] in ('requested', 'running'):
         raise RuntimeError(f'topo_run is not idle: {state!r}')
     cur.execute('SET FOREIGN_KEY_CHECKS=0')
-    for table in ('topo_run_input', 'topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes'):
+    for table in ('topo_run_input', 'topo_identity_keys', 'topo_link_state', 'topo_link_ack', 'topo_link', 'topo_nodes'):
         cur.execute(f'DELETE FROM {table}')
-    for table in ('topo_edges', 'topo_nodes'):
+    for table in ('topo_link', 'topo_nodes'):
         cur.execute(f'ALTER TABLE {table} AUTO_INCREMENT=1')
     cur.execute('SET FOREIGN_KEY_CHECKS=1')
     conn.commit()
@@ -158,16 +158,13 @@ def fingerprint():
     for device_id, held in keys.items():
         result['keys'][label(device_id)] = held
     edge_label = {}
-    cur.execute('SELECT id,type,src_id,dst_id FROM topo_edges')
-    for edge_id, etype, src, dst in cur.fetchall():
+    from labsim.db import link_rows
+    for edge_id, etype, src, dst, a in link_rows(cur):
         edge_label[edge_id] = f'{etype}|{label(src)}|{label(dst)}'
-    cur.execute('SELECT id,type,src_id,dst_id,attrs FROM topo_edges ORDER BY id')
-    for edge_id, etype, src, dst, attrs in cur.fetchall():
-        a = loads(attrs) or {}
         # the cause of a supersede (2.159, server/013): the link that took the port as its natural key, the run as "a run" (the run_id of each executor differs)
         result['edges'][f'{etype}|{label(src)}|{label(dst)}'] = a
     cur2 = conn.cursor()
-    cur2.execute('SELECT w.itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,o.first_seen,o.last_seen,w.raw_key FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id')
+    cur2.execute('SELECT w.itemid,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,linkid,device_id,link_precision,far_port_reason,o.first_seen,o.last_seen,w.raw_key FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id')
     for row in cur2.fetchall():
         itemid, ref, lport, rkey, rattrs, outcome, edge_id, dev, precision, reason, first, last, row_key = row
         result['observations'][f'{itemid}|{ref}|{rkey}'] = {

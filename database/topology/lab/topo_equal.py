@@ -83,9 +83,9 @@ def fingerprint(conn):
             lag = sig.get(n['lag_id'])
             ports.append(json.dumps({'sig': sig[i], 'lag': lag, 'attrs': _clean(n['attrs'], sig)}, sort_keys=True, default=str))
     devices.sort(), ports.sort()
-    cur.execute('SELECT id, type, src_id, dst_id, attrs FROM topo_edges')
+    from labsim.db import link_rows
     edges, edge_sig = [], {}
-    rows = cur.fetchall()
+    rows = link_rows(cur)
     reversed_ = set()
     for i, t, s, d, a in rows:
         ends = [str(sig.get(s, s)), str(sig.get(d, d))]
@@ -95,12 +95,12 @@ def fingerprint(conn):
             reversed_.add(i)
         edge_sig[i] = '%s(%s>%s)' % (t, ends[0], ends[1])
     for i, t, s, d, a in rows:
-        at = json.loads(a) if a else {}
+        at = a
         if i in reversed_:      # the sides follow their ends
             at = {{'last_seen_src': 'last_seen_dst', 'last_seen_dst': 'last_seen_src'}.get(k, k): v for k, v in at.items()}
         edges.append(json.dumps({'sig': edge_sig[i], 'attrs': _clean(at, sig)}, sort_keys=True, default=str))
     edges.sort()
-    cur.execute('SELECT r.itemid, o.local_port_ref, o.local_port_id, o.remote_key, o.remote_attrs, o.outcome, o.edge_id, o.device_id, o.link_precision, o.far_port_reason FROM topo_link_state o JOIN topo_lld_row r ON r.topo_lld_rowid=o.row_id')
+    cur.execute('SELECT r.itemid, o.local_port_ref, o.local_port_id, o.remote_key, o.remote_attrs, o.outcome, o.linkid, o.device_id, o.link_precision, o.far_port_reason FROM topo_link_state o JOIN topo_lld_row r ON r.topo_lld_rowid=o.row_id')
     obs = []
     by_outcome = {}
     for itemid, ref, lp, rk, ra, outcome, eid, did, prec, reason in cur.fetchall():

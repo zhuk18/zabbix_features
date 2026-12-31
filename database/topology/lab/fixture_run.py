@@ -274,8 +274,8 @@ def discovered_links(conn):
             return (keys.get(device) or (nodes[device][2] if device in nodes else {}).get('sysname'), attrs.get('name'))
         return (keys.get(node) or attrs.get('sysname'), None)
 
-    cur.execute("SELECT src_id, dst_id, attrs FROM topo_edges WHERE type IN ('physical_link', 'device_link')")
-    return sorted((tuple(sorted((end(s), end(d)), key=str)) + (bool(json.loads(a or '{}').get('faded')),) for s, d, a in cur.fetchall()), key=str)
+    from labsim.db import link_rows
+    return sorted((tuple(sorted((end(s), end(d)), key=str)) + (bool(a.get('faded')),) for _, _, s, d, a in link_rows(cur)), key=str)
 
 
 def links_problems(conn, want, label):
@@ -330,14 +330,14 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             problems += links_problems(conn, expect['links'], label)
         if 'faded_link_rows' in expect:      # the lost rows that carry a link: access to a link is read from its rows, so both ends' rows must have it
             cur = conn.cursor()
-            cur.execute("SELECT COUNT(*) FROM topo_link_state WHERE outcome = 'old_snapshot' AND edge_id IS NOT NULL")
+            cur.execute("SELECT COUNT(*) FROM topo_link_state WHERE outcome = 'old_snapshot' AND linkid IS NOT NULL")
             have = cur.fetchone()[0]
             if have != expect['faded_link_rows']:
                 problems.append('%s: %d lost rows with a link, expected %d' % (label, have, expect['faded_link_rows']))
         if 'device_link_hints' in expect:      # far_port_hint.rem_port of the device links, sorted
             cur = conn.cursor()
-            cur.execute("SELECT attrs FROM topo_edges WHERE type = 'device_link'")
-            hints = sorted((json.loads(a).get('far_port_hint') or {}).get('rem_port', '') for (a,) in cur.fetchall())
+            cur.execute('SELECT far_port FROM topo_link WHERE dst_portid IS NULL')
+            hints = sorted(a for (a,) in cur.fetchall())
             if hints != expect['device_link_hints']:
                 problems.append('%s: far port hints %s, expected %s' % (label, hints, expect['device_link_hints']))
         if 'link_state_rows' in expect:

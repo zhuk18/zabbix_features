@@ -64,6 +64,48 @@ def snapshots(conn):
     return list(out.values())
 
 
+# API §4.3: far_port_reason by its number
+FAR_PORT_REASONS = ('', 'port_unmatched', 'port_shared_id', 'lag_ambiguous', 'lldp_cdp_ports_differ', 'manual', 'fdb_mac_only', 'port_not_advertised', 'several_far_ports')
+LINK_COLUMNS = ('topo_linkid,src_portid,dst_deviceid,dst_portid,discovered_via,last_seen,faded,far_port_reason,far_port,far_port_descr,far_port_type,lldp_port,cdp_port,'
+                'accepted_at,accepted_by,created_at,created_by')
+
+
+def link_rows(cur):
+    """The links of topo_link and topo_link_ack as (id, type, src, dst, attrs), ordered by id: the form that the lab's comparisons and scenarios read since before D240. `type` is
+    'physical_link' when the far Port is known (dst: the Port) and 'device_link' when it is not (dst: the Device)."""
+    cur.execute('SELECT topo_linkid,topo_deviceid,remote_key,clock,userid FROM topo_link_ack ORDER BY topo_linkid,clock,topo_deviceid')
+    acks = {}
+    for link, device, key, clock, user in cur.fetchall():
+        acks.setdefault(link, []).append({'device_id': device, 'remote_key': key, 'at': clock, 'by': '' if user is None else str(user)})
+    cur.execute('SELECT %s FROM topo_link ORDER BY topo_linkid' % LINK_COLUMNS)
+    out = []
+    for i, src, ddev, dport, via, seen, faded, reason, far, descr, ftype, lldp, cdp, acc_at, acc_by, cr_at, cr_by in cur.fetchall():
+        manual = via == 'manual'
+        a = {'discovered_via': via}
+        hint = {k: v for k, v in (('rem_port', far), ('rem_port_desc', descr), ('rem_port_type', ftype), ('lldp', lldp), ('cdp', cdp)) if v}
+        if dport is None:
+            a['far_port_reason'] = FAR_PORT_REASONS[reason]
+            if hint:
+                a['far_port_hint'] = hint
+        elif hint:
+            a['ports_differ'] = hint
+        if not manual or seen:
+            a['last_seen'] = seen
+        if faded:
+            a['faded'] = True
+        if manual and cr_at:
+            a['created_at'] = cr_at
+            if cr_by is not None:
+                a['created_by'] = str(cr_by)
+        if acc_at:
+            a['accepted_at'] = acc_at
+            a['accepted_by'] = '' if acc_by is None else str(acc_by)
+        if i in acks:
+            a['shadow_ack'] = acks[i]
+        out.append((i, 'device_link' if dport is None else 'physical_link', src, ddev if dport is None else dport, a))
+    return out
+
+
 def _j(text):
     return json.loads(text) if text else {}
 
@@ -148,10 +190,8 @@ def natural_state(conn):
         return end_label(nid), nid, None
 
     links = []
-    for e in rows(conn, 'SELECT * FROM topo_edges ORDER BY id'):
-        if e['type'] not in ('physical_link', 'device_link'):
-            continue
-        a = _j(e['attrs'])
+    for i, t, s, t2, a in link_rows(conn.cursor()):
+        e = {'id': i, 'type': t, 'src_id': s, 'dst_id': t2}
         parts = [end_parts(e['src_id']), end_parts(e['dst_id'])]
         if e['type'] == 'physical_link':
             parts.sort(key=lambda x: x[0])
@@ -169,7 +209,7 @@ def natural_state(conn):
     for o in rows(conn, 'SELECT o.*, o.row_id AS id, h.host AS reporter FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid=o.row_id '
                         'JOIN items i ON i.itemid=w.itemid JOIN hosts h ON h.hostid=i.hostid ORDER BY o.row_id'):
         obs.append({'id': o['id'], 'reporter': o['reporter'], 'port': port_label(o['local_port_id']).split(':', 1)[1] if o['local_port_id'] is not None else None,      # None: an `old_snapshot` row whose port is not resolved (2.60)
-                    'remote_key': o['remote_key'], 'outcome': o['outcome'], 'edge_id': o['edge_id'],
+                    'remote_key': o['remote_key'], 'outcome': o['outcome'], 'edge_id': o['linkid'],
                     'link_precision': o['link_precision'],
                     'device': dev_name(nodes[o['device_id']]) if o['device_id'] in nodes else None, 'device_id': o['device_id']})
     port_nodes = [{'device': dev_name(nodes[n['device_id']]), 'name': n['a'].get('name'), 'id': n['id'], 'if_index': n['a'].get('if_index'),
@@ -216,7 +256,7 @@ def snapshot_clocks(conn):
 
 def counts(conn):
     out = {}
-    for t in ('topo_lld_snapshot', 'topo_nodes', 'topo_edges', 'topo_link_state'):
+    for t in ('topo_lld_snapshot', 'topo_nodes', 'topo_link', 'topo_link_state'):
         out[t] = rows(conn, 'SELECT COUNT(*) c FROM %s' % t)[0]['c']
     return out
 
@@ -225,7 +265,7 @@ DISCARD_UNCHANGED_HEARTBEAT = 20       # item_preproc.type "Discard unchanged wi
 
 
 STALE_AFTER = 604800      # "Link is stale after", a constant of the product (D195)
-# the times that say when a link or a Device was seen, inside topo_edges.attrs and topo_nodes.attrs
+# the times that say when a link or a Device was seen, in topo_link and inside topo_nodes.attrs
 SEEN_KEYS = ('last_seen',)
 
 
@@ -240,7 +280,9 @@ def age_topo(conn, stale_after):
     moved['snapshots'] = cur.rowcount
     cur.execute('UPDATE topo_link_state SET first_seen = first_seen - %s, last_seen = last_seen - %s', (seconds, seconds))
     moved['observations'] = cur.rowcount
-    for table, where, name in (('topo_edges', '1=1', 'links'), ('topo_nodes', "type = 'device'", 'devices')):
+    cur.execute('UPDATE topo_link SET last_seen = last_seen - %s WHERE last_seen <> 0', (seconds,))
+    moved['links'] = cur.rowcount
+    for table, where, name in (('topo_nodes', "type = 'device'", 'devices'),):
         changed = set()
         for key in SEEN_KEYS:
             path = "'$.%s'" % key
@@ -262,7 +304,7 @@ def reset_topo(conn, keep_hosts=()):
     keep their row: the snapshot of a host that the scenario does not use would be a reporter in a scenario that does not have it. No `keep_hosts`: nothing stays."""
     cur = conn.cursor()
     cur.execute('SET FOREIGN_KEY_CHECKS = 0')
-    for t in ('topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_decision'):      # a reset of the lab model also clears the operator's decisions (task 129)
+    for t in ('topo_identity_keys', 'topo_link_state', 'topo_link_ack', 'topo_link', 'topo_nodes', 'topo_decision'):      # a reset of the lab model also clears the operator's decisions (task 129)
         cur.execute('DELETE FROM %s' % t)
     keep = list(keep_hosts)
     if keep:
@@ -361,7 +403,7 @@ def crash_marked(conn):
     return bool(row and row[0]['crash_mark'])
 
 
-TOPO_TABLES = ('topo_nodes', 'topo_edges', 'topo_identity_keys', 'topo_link_state', 'topo_lld_snapshot', 'topo_decision')
+TOPO_TABLES = ('topo_nodes', 'topo_link', 'topo_link_ack', 'topo_identity_keys', 'topo_link_state', 'topo_lld_snapshot', 'topo_decision')
 
 
 def topo_counts(conn):
@@ -382,8 +424,8 @@ def port_node_id(conn, device, port):
 
 
 def edge_between(conn, port_a, port_b):
-    """The id of the physical_link between two ports (canonical direction), or None."""
-    r = rows(conn, "SELECT id FROM topo_edges WHERE type='physical_link' AND src_id=%s AND dst_id=%s ORDER BY id DESC",
+    """The id of the link between two ports (canonical direction), or None."""
+    r = rows(conn, "SELECT topo_linkid AS id FROM topo_link WHERE src_portid=%s AND dst_portid=%s ORDER BY topo_linkid DESC",
              (min(port_a, port_b), max(port_a, port_b)))
     return r[0]['id'] if r else None
 

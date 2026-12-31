@@ -11,7 +11,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import c_full_compare as cf
 
-TABLES = ['topo_nodes', 'topo_identity_keys', 'topo_edges', 'topo_link_state', 'topo_run_input', 'topo_decision']
+TABLES = ['topo_nodes', 'topo_identity_keys', 'topo_link', 'topo_link_ack', 'topo_link_state', 'topo_run_input', 'topo_decision']
 
 
 def q(sql, *params):
@@ -166,7 +166,7 @@ def case_accept_discovery_manual():
 
 def case_accept_discovery():
     """Every device link is accepted (all of them: none is picked among them)."""
-    rows = q("SELECT e.id FROM topo_edges e WHERE e.type='device_link'")
+    rows = q("SELECT topo_linkid FROM topo_link WHERE dst_portid IS NULL")
     return [], [{'op': 'acceptdiscovery', 'edges': [r[0] for r in rows]}] if rows else []
 
 
