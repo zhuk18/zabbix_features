@@ -20,7 +20,8 @@
  * call undoes the calls before it.
  *
  * The rule has two SNMP checks: sysName (unique, the name of a new host) and sysDescr, which the base action does not use: the user adds discovery actions with the condition "Received value
- * contains ..." to link templates by vendor. The names are "Topology: discover <IP range>" (rule and action). "Discover" again for the same IP range and the same server or proxy changes only the
+ * contains ..." to link templates by vendor. The names are "Topology: discover <IP range>" (rule and action), by a proxy "Topology: discover <IP range> by <proxy>" (D254): two sites can have the
+ * same network. "Discover" again for the same IP range and the same server or proxy changes only the
  * credentials of these two checks (and adds one that is missing), enables the rule and the action, and adds the host group and the template to the action when they are not there. It removes and
  * replaces nothing of the user.
  *
@@ -324,7 +325,7 @@ class CTopologyCrawlSetup {
 	 *
 	 * @throws Exception  the message of the first call that failed; the calls before it are undone
 	 *
-	 * @return array  name, druleid, actionid
+	 * @return array  name, druleid, actionid, enabled_delay: the delay of the rule when it was there and enabled already (it does not scan at once), else null
 	 */
 	public function discover(array $input): array {
 		$iprange = trim((string) ($input['iprange'] ?? ''));
@@ -345,12 +346,29 @@ class CTopologyCrawlSetup {
 
 		$templateid = (string) ($input['templateid'] ?? '');
 		$name = self::NAME_PREFIX.$iprange;
+
+		if ($proxyid !== '0') {
+			$proxies = self::api(API::Proxy()->get(['output' => ['name'], 'proxyids' => [$proxyid]]));
+
+			if (!$proxies) {
+				throw new Exception(_('No permissions to referred object or it does not exist!'));
+			}
+
+			$name .= ' by '.$proxies[0]['name'];
+		}
+
+		// the name holds the range: the text of the API would be about a field that the dialog does not have
+		if (mb_strlen($name) > min(DB::getFieldLength('drules', 'name'), DB::getFieldLength('actions', 'name'))) {
+			throw new Exception(_s('Incorrect value for field "%1$s": %2$s.', _('IP range'), _('the value is too long')));
+		}
+
+		$enabled_delay = null;
 		$snmp = self::snmpFromInput($input);
 		$this->undo = [];
 
 		try {
 			// 1. the rule; it is enabled when its action is there, so no result of a check is lost
-			$rules = self::api(API::DRule()->get(['output' => ['druleid', 'proxyid', 'status'], 'selectDChecks' => 'extend', 'filter' => ['name' => $name]]));
+			$rules = self::api(API::DRule()->get(['output' => ['druleid', 'proxyid', 'status', 'delay'], 'selectDChecks' => 'extend', 'filter' => ['name' => $name]]));
 			$rule = $rules && (string) $rules[0]['proxyid'] === $proxyid ? $rules[0] : null;
 
 			if ($rule === null) {
@@ -362,6 +380,7 @@ class CTopologyCrawlSetup {
 			}
 			else {
 				$druleid = (string) $rule['druleid'];
+				$enabled_delay = $rule['status'] == DRULE_STATUS_ACTIVE ? (string) $rule['delay'] : null;
 				$before = ['druleid' => $druleid, 'status' => (string) $rule['status'], 'dchecks' => array_map(static function (array $check): array {
 					unset($check['druleid']);
 
@@ -436,6 +455,6 @@ class CTopologyCrawlSetup {
 			throw new Exception($message);
 		}
 
-		return ['name' => $name, 'druleid' => $druleid, 'actionid' => $actionid];
+		return ['name' => $name, 'druleid' => $druleid, 'actionid' => $actionid, 'enabled_delay' => $enabled_delay];
 	}
 }

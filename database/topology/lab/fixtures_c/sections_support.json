@@ -1,6 +1,6 @@
 {
  "name": "sections_support",
- "from": "task 223 part 3 (D121, model 2.177 \u00a78.4): the unit of support is (rule, source); LLDP contradicts a link that CDP still reports -> conflict, the link stays",
+ "from": "task 223 part 3 (D121, model 2.177 \u00a78.4): the unit of support is (rule, source); LLDP and CDP name two Devices on one port: two neighbors, no link, both ambiguous (D236, D237; until D236: conflict, the link stayed)",
  "hosts": {
   "R101": {
    "ip": "10.215.9.1",

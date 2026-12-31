@@ -119,6 +119,15 @@ class CControllerTopologyNeighborList extends CController {
 
 		$this->addNeighborHosts($rows);
 
+		// UI §12.11 (D254): a host that the last run skipped by its identity has no results; the rows say why
+		$identity_skipped = [];
+
+		foreach (CTopologyRunRow::status()['summary']['reporters_skipped_list'] ?? [] as $skipped) {
+			if (in_array($skipped['reason'], ['identity_ambiguous', 'identity_missing'])) {
+				$identity_skipped[$skipped['hostid']] = true;
+			}
+		}
+
 		$response = new CControllerResponseData([
 			'filter' => $filter,
 			'filter_groups' => $filter['groupids'] ? CArrayHelper::renameObjectsKeys(API::HostGroup()->get([
@@ -129,6 +138,7 @@ class CControllerTopologyNeighborList extends CController {
 			]), ['hostid' => 'id']) : [],
 			'active_tab' => CProfile::get(self::PROFILE.'filter.active', 1),
 			'rows' => $rows,
+			'identity_skipped' => $identity_skipped,
 			'show_host' => !$one_host,
 			'sort' => $sort,
 			'sortorder' => $sortorder,

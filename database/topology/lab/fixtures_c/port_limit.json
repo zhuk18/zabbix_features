@@ -1835,8 +1835,8 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.port_limit": 0,
-       "observations.ambiguous": 128,
+       "neighbors.port_limit": 0,
+       "neighbors.ambiguous": 128,
        "devices_created": 129
       },
       "observations_stable": true
@@ -3681,8 +3681,8 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.port_limit": 129,
-       "observations.applied": 0,
+       "neighbors.port_limit": 129,
+       "neighbors.applied": 0,
        "devices_created": 1
       },
       "observations_stable": true

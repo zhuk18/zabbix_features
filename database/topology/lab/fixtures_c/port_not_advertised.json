@@ -64,8 +64,8 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.applied": 1,
-       "observations.device_only": 0,
+       "neighbors.applied": 1,
+       "neighbors.device_only": 0,
        "device_level_reasons.port_not_advertised": 1
       },
       "observations_stable": true
@@ -75,7 +75,7 @@
   },
   {
    "name": "busy_port",
-   "note": "step 0: Gi0/1 has a port-level link to neighbor A (p1). Step 1: neighbor B with a chassis only appears on the same port: B is ambiguous (8.5), the link to A stays, no device_link of B, no pseudo port",
+   "note": "step 0: Gi0/1 has a port-level link to neighbor A (p1). Step 1: neighbor B with a chassis only appears on the same port: two neighbors, no link, both ambiguous (D236, D237: no link stays because it was there first), no device_link of B, no pseudo port",
    "steps": [
     {
      "load": {
@@ -127,7 +127,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.applied": 1
+       "neighbors.applied": 1
       }
      }
     },
@@ -168,7 +168,7 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.device_only": 0,
+       "neighbors.device_only": 0,
        "links_device_level": 0
       }
      }
@@ -177,7 +177,7 @@
   },
   {
    "name": "stops_advertising",
-   "note": "8.3: a port-level link to A (p1); then A's row has no port any more: the link keeps its port (precision_lower on the observation), no device_link is made next to it",
+   "note": "a port-level link to A (p1); then A's row has no port any more: the link is to the Device, port_not_advertised (D236: no lost precision)",
    "steps": [
     {
      "load": {
@@ -229,7 +229,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.applied": 1
+       "neighbors.applied": 1
       }
      }
     },
@@ -256,8 +256,8 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.device_only": 0,
-       "links_device_level": 0
+       "neighbors.device_only": 0,
+       "links_device_level": 1
       }
      }
     }
@@ -265,7 +265,7 @@
   },
   {
    "name": "link_stays_device_precision",
-   "note": "task 230 part 1 (D131 item 6, model 8.5 first bullet): an active port-level link R101:Gi0/1 to A (step 0); then one snapshot on the port shows A at device precision (no rem_port, no rem_port_desc) and a neighbor B without a port: the row of A is applied with the link (precision device), the row of B is ambiguous, the link stays, no device_link",
+   "note": "a port-level link R101:Gi0/1 to A (step 0); then one snapshot on the port shows A without a port and a neighbor B without a port: no link, both rows ambiguous (D236, D237; until D236 the link stayed, task 230)",
    "steps": [
     {
      "load": {
@@ -317,7 +317,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.applied": 1
+       "neighbors.applied": 1
       }
      }
     },
@@ -356,9 +356,9 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.applied": 1,
-       "observations.ambiguous": 1,
-       "observations.device_only": 0,
+       "neighbors.applied": 0,
+       "neighbors.ambiguous": 2,
+       "neighbors.device_only": 0,
        "links_device_level": 0
       },
       "observations_stable": true
@@ -368,7 +368,7 @@
   },
   {
    "name": "link_stays_port_precision",
-   "note": "the same with A at port precision (rem_port p1): the row of A is applied with the link, the row of B is ambiguous, the link stays",
+   "note": "the same with A still naming its port p1: no link, both rows ambiguous (D236, D237)",
    "steps": [
     {
      "load": {
@@ -420,7 +420,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.applied": 1
+       "neighbors.applied": 1
       }
      }
     },
@@ -461,9 +461,9 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.applied": 1,
-       "observations.ambiguous": 1,
-       "observations.device_only": 0,
+       "neighbors.applied": 0,
+       "neighbors.ambiguous": 2,
+       "neighbors.device_only": 0,
        "links_device_level": 0
       },
       "observations_stable": true
@@ -535,9 +535,9 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.applied": 0,
-       "observations.ambiguous": 2,
-       "observations.device_only": 0,
+       "neighbors.applied": 0,
+       "neighbors.ambiguous": 2,
+       "neighbors.device_only": 0,
        "links_device_level": 0
       }
      }
@@ -598,7 +598,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.device_only": 1,
+       "neighbors.device_only": 1,
        "links_device_level": 0
       }
      }
@@ -659,7 +659,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "observations.applied": 1
+       "neighbors.applied": 1
       }
      }
     },
@@ -698,9 +698,9 @@
      "runs": 2,
      "expect": {
       "summary": {
-       "observations.applied": 1,
-       "observations.ambiguous": 1,
-       "observations.device_only": 0,
+       "neighbors.applied": 1,
+       "neighbors.ambiguous": 1,
+       "neighbors.device_only": 0,
        "links_device_level": 0
       },
       "observations_stable": true

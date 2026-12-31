@@ -6,11 +6,11 @@
 "ports": 2
 },
 "devices": [
-"{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": \"a0:00:00:00:00:01\", \"mgmt_ip\": \"10.227.9.1\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}"
+"{\"attrs\": {\"chassis_id\": \"a0:00:00:00:00:01\", \"last_seen\": true, \"mac\": \"a0:00:00:00:00:01\", \"mgmt_ip\": \"10.227.9.1\", \"mgmt_ip_scope\": \"server\", \"sysname\": \"R101\", \"vendor\": \"unknown\"}, \"keys\": [[\"chassis:mac:a0:00:00:00:00:01\", 0]], \"matched\": \"reporter_self\", \"rb\": \"host:#\", \"sig\": \"D[chassis:mac:a0:00:00:00:00:01]\"}"
 ],
 "edges": [],
 "observations": [
-"{\"attrs\": {\"rem_chassis\": \"a0:00:00:00:00:01\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"Gi0/1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": \"D[chassis:mac:a0:00:00:00:00:01]\", \"edge\": null, \"item\": \"#\", \"local_port\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\", \"lower\": 0, \"outcome\": \"device_only\", \"precision\": \"port\", \"reason\": null, \"ref\": \"num:1\", \"remote\": \"chassis:mac:a0:00:00:00:00:01\"}"
+"{\"attrs\": {\"rem_chassis\": \"a0:00:00:00:00:01\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"Gi0/1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": \"D[chassis:mac:a0:00:00:00:00:01]\", \"edge\": null, \"item\": \"#\", \"local_port\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\", \"outcome\": \"device_only\", \"precision\": \"port\", \"reason\": null, \"ref\": \"num:1\", \"remote\": \"chassis:mac:a0:00:00:00:00:01\"}"
 ],
 "observations_by_outcome": {
 "device_only": 1

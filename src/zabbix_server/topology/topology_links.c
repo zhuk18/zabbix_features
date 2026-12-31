@@ -914,6 +914,9 @@ typedef struct tlr_port_s
 	int			junction;
 	int			several;	/* 8.2 (D239): one Device with several far Ports, no far Port is claimed */
 	int			namers;		/* Ports of that Device that name this one */
+	zbx_uint64_t		namer;		/* one of them, the only one when namers is 1 */
+	int			namer_several;	/* it shows several far Ports itself */
+	zbx_uint64_t		crowded;	/* a Port with several namers that this one of several far Ports names */
 	int			fits;		/* 8.3: the junctions that this Port fits as their forwarding neighbor */
 	int			stands;		/* both ends name the link */
 	int			lost;		/* the ends disagree and the other claim won */
@@ -1268,6 +1271,25 @@ out:
 	return ret;
 }
 
+/* the far Ports that a Port names: its one far Port, else those of its rows when it shows several */
+static void	tlr_named_ports(const tlr_port_t *ps, zbx_vector_uint64_t *rports)
+{
+	if (0 != ps->rport)
+	{
+		vec_add_unique(rports, ps->rport);
+		return;
+	}
+	if (0 == ps->several)
+		return;
+	for (int i = 0; i < ps->rows.values_num; i++)
+	{
+		const tlr_row_t	*r = (const tlr_row_t *)ps->rows.values[i];
+
+		if (0 == r->unknown && 0 != r->rport && r->rport != r->port)
+			vec_add_unique(rports, r->rport);
+	}
+}
+
 /* 8.2 to 8.4 over one set of rows: the current ones, or the gone ones */
 static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *rows, int gone)
 {
@@ -1381,19 +1403,52 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 	}
 
 	/* 8.2: the Ports of the far Device that name a Port with several far Ports: when exactly one does, it is the far */
-	/* Port (8.1); else the link is to the Device                                                                  */
+	/* Port (8.1); else the link is to the Device. A Port names another when any of its rows does, also when it    */
+	/* shows several far Ports itself; all of them are counted before any Port is decided                          */
 	for (int p = 0; p < ids.values_num; p++)
 	{
-		const tlr_port_t	*x = (const tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
-		const pent_t		*oe;
+		tlr_port_t	*x = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
 
 		TL_TICK();
-		if (0 != x->rport && NULL != (oe = pmap_get(&ports, x->rport)))
+		zbx_vector_uint64_clear(&rports);
+		tlr_named_ports(x, &rports);
+		for (int i = 0; i < rports.values_num; i++)
 		{
-			tlr_port_t	*t = (tlr_port_t *)oe->p;
+			const pent_t	*oe = pmap_get(&ports, rports.values[i]);
+			tlr_port_t	*t;
 
+			if (NULL == oe)
+				continue;
+			t = (tlr_port_t *)oe->p;
 			if (0 != t->several && x->device == t->dev)
+			{
 				t->namers++;
+				t->namer = x->port;
+				t->namer_several = x->several;
+			}
+		}
+	}
+	/* a Port that shows several far Ports, has no single namer and names a Port that two or more name: it makes  */
+	/* no second link (its far Port is that one, and 8.3 below gives its rows ambiguous)                           */
+	for (int p = 0; p < ids.values_num; p++)
+	{
+		tlr_port_t	*ps = (tlr_port_t *)pmap_get(&ports, ids.values[p])->p;
+
+		TL_TICK();
+		if (0 == ps->several || 0 != ps->namers)
+			continue;
+		zbx_vector_uint64_clear(&rports);
+		tlr_named_ports(ps, &rports);
+		for (int i = 0; 0 == ps->crowded && i < rports.values_num; i++)
+		{
+			const pent_t		*oe = pmap_get(&ports, rports.values[i]);
+			const tlr_port_t	*q = NULL == oe ? NULL : (const tlr_port_t *)oe->p;
+
+			if (NULL != q && 0 != q->several && 2 <= q->namers && ps->device == q->dev &&
+					ps->dev == q->device)
+			{
+				ps->crowded = q->port;
+			}
 		}
 	}
 	for (int p = 0; p < ids.values_num; p++)
@@ -1403,19 +1458,19 @@ static int	tlr_resolve(tl_resolve_t *ctx, tlr_t *rs, const zbx_vector_ptr_t *row
 		TL_TICK();
 		if (0 == ps->several)
 			continue;
-		if (1 == ps->namers)
+		/* the only namer: with one far Port its own claim makes the link and this Port's rows join it; with     */
+		/* several it makes no claim by itself, so this Port names it                                            */
+		if (1 == ps->namers || 0 != ps->crowded)
 		{
 			ps->several = 0;
+			if (0 != ps->crowded)
+				ps->rport = ps->crowded;
+			else if (0 != ps->namer_several)
+				ps->rport = ps->namer;
 			continue;
 		}
 		zbx_vector_uint64_clear(&rports);
-		for (int i = 0; i < ps->rows.values_num; i++)
-		{
-			const tlr_row_t	*r = (const tlr_row_t *)ps->rows.values[i];
-
-			if (0 == r->unknown && 0 != r->rport && r->rport != r->port)
-				vec_add_unique(&rports, r->rport);
-		}
+		tlr_named_ports(ps, &rports);
 		if (0 == tlr_several_far_ports(ctx, ps, &rports))
 			goto out;
 	}
