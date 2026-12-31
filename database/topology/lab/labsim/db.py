@@ -73,7 +73,8 @@ LINK_COLUMNS = ('topo_linkid,src_portid,dst_deviceid,dst_portid,discovered_via,l
 def link_rows(cur):
     """The links of topo_link and topo_link_ack as (id, type, src, dst, attrs), ordered by id: the form that the lab's comparisons and scenarios read since before D240. `type` is
     'physical_link' when the far Port is known (dst: the Port) and 'device_link' when it is not (dst: the Device)."""
-    cur.execute('SELECT topo_linkid,topo_deviceid,remote_key,clock,userid FROM topo_link_ack ORDER BY topo_linkid,clock,topo_deviceid')
+    cur.execute('SELECT a.topo_linkid,a.topo_deviceid,a.remote_key,a.clock,u.username FROM topo_link_ack a LEFT JOIN users u ON u.userid=a.userid'
+                ' ORDER BY a.topo_linkid,a.clock,a.topo_deviceid')
     acks = {}
     for link, device, key, clock, user in cur.fetchall():
         acks.setdefault(link, []).append({'device_id': device, 'remote_key': key, 'at': clock, 'by': '' if user is None else str(user)})
