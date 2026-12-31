@@ -285,7 +285,7 @@
 	function groupOrder(member_ids, links) {
 		const natural = (a, b) => String(a).localeCompare(String(b), undefined, {numeric: true});
 		const rows = member_ids.map(String).map(id => {
-			const link = links.find(candidate => ['physical_link', 'device_link'].includes(candidate.type) && (String(candidate.source) === id || String(candidate.target) === id));
+			const link = links.find(candidate => candidate.type === 'link' && (String(candidate.source) === id || String(candidate.target) === id));
 			const leaf_is_source = link && String(link.source) === id;
 			return {id, local: (link ? (leaf_is_source ? link.target_port : link.source_port) : null) ?? null,
 				remote: (link ? (leaf_is_source ? link.source_port : link.target_port) : null) ?? null};
@@ -1177,7 +1177,7 @@
 			return member ? {mismatch: member.speed_mismatch, member} : null;
 		}
 
-		return link.type === 'physical_link' && link.speed_mismatch ? {mismatch: link.speed_mismatch, member: link} : null;
+		return link.type === 'link' && link.speed_mismatch ? {mismatch: link.speed_mismatch, member: link} : null;
 	}
 
 	/**
@@ -1329,7 +1329,7 @@
 	function bundleLinks(links, keep = () => true) {
 		const groups = new Map();
 		links.forEach((link, index) => {
-			if (link.type !== 'physical_link' || !keep(link) || (!link.source_lag_id && !link.target_lag_id)) {
+			if (link.type !== 'link' || link.links || !keep(link) || (!link.source_lag_id && !link.target_lag_id)) {
 				return;
 			}
 			const pair = [String(link.source), String(link.target)];
@@ -1491,7 +1491,7 @@
 			}
 		});
 		links.forEach(link => {
-			if (link.type !== 'physical_link' || link.edge_id === null || link.edge_id === undefined || !by_edge.has(String(link.edge_id))) {
+			if (link.type !== 'link' || link.links || link.edge_id === null || link.edge_id === undefined || !by_edge.has(String(link.edge_id))) {
 				return;
 			}
 			const [load, reason] = by_edge.get(String(link.edge_id));
@@ -1537,14 +1537,14 @@
 	/**
 	 * The rows of the Links section: one row for each link of the Device and one row for each LAG bundle (the same rule as the graph, `bundleLinks`: the same neighbor, the same LAG on the side
 	 * where it is known, the same channels). `ports` = the entries of the Connected ports of /ports, each
-	 * {port_id, edge_id, port, remote_port, remote_device_id, connected_to, status, source, load, stale, last_seen, lag_id, lag, remote_lag_id, remote_lag, device_link_id}.
+	 * {port_id, edge_id, port, remote_port, remote_device_id, connected_to, status, source, load, stale, last_seen, lag_id, lag, remote_lag_id, remote_lag, port_unknown_id}.
 	 * Order: the natural order of the local port (the first member of a bundle).
 	 *
 	 * @return array  [{type: 'link', entry} | {type: 'bundle', label, lag_name, members: [entry], count}]
 	 */
 	function linkRows(entries) {
 		const links = entries.map((entry, i) => ({
-			type: entry.device_link_id ? 'device_link' : 'physical_link', edge_id: i, source: 'near', target: String(entry.remote_device_id ?? entry.connected_to ?? '?'),
+			type: 'link', links: entry.port_unknown_id ? [entry] : null, edge_id: i, source: 'near', target: String(entry.remote_device_id ?? entry.connected_to ?? '?'),
 			source_lag_id: entry.lag_id ?? null, source_lag: entry.lag ?? null, target_lag_id: entry.remote_lag_id ?? null, target_lag: entry.remote_lag ?? null,
 			discovered_via: entry.source === 'Manual' ? 'manual' : 'lldp', stale: Boolean(entry.stale), severity: entry.severity ?? null, color: entry.color ?? null, entry
 		}));

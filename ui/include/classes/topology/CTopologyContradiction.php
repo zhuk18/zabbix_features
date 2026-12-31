@@ -32,7 +32,7 @@ final class CTopologyContradiction {
 	 * @param int      $local_port_id    the observation's local Port (a Port of the reporter)
 	 * @param int|null $local_device_id  the Device that owns that Port: the reporter's Device
 	 * @param int|null $remote_device_id the observation's `device_id`: the far Device it resolved to
-	 * @param int[]    $end_port_ids     the Ports M joins (one for a device_link, two for a physical_link)
+	 * @param int[]    $end_port_ids     the Ports M joins (two, or one when the far Port is not known)
 	 * @param int[]    $end_device_ids   the Devices M joins
 	 *
 	 * @return array{kind: string, device_id: ?int, third_party: bool}

@@ -14,7 +14,6 @@ class CTopologyReader {
 	private const ASSOCIATION_TYPES = ['mac' => '1', 'reporter_self' => '2', 'manual' => '3', 'fdb' => '4'];
 	private const PORT_TYPES = ['physical' => '0', 'lag' => '1', 'mgmt' => '2', 'virtual' => '3'];
 	private const STATUSES = ['up' => '1', 'down' => '2', 'testing' => '3'];
-	private const FAR_PORT_REASONS = ['port_unmatched' => '1', 'port_shared_id' => '2', 'lag_ambiguous' => '3', 'lldp_cdp_ports_differ' => '4', 'manual' => '5', 'fdb_mac_only' => '6', 'port_not_advertised' => '7', 'several_far_ports' => '8'];
 
 	private CTopologyVisibility $visibility;
 	private array $devices_cache = [];
@@ -402,29 +401,24 @@ class CTopologyReader {
 		$where = [];
 
 		if ($link_ids !== null) {
-			$where[] = dbConditionInt('e.id', array_map('strval', $link_ids));
+			$where[] = dbConditionInt('l.topo_linkid', array_map('strval', $link_ids));
 		}
 
 		if ($device_ids !== null) {
 			$ids = array_map('strval', $device_ids);
-			$where[] = '('.dbConditionInt('sp.device_id', $ids).' OR '.dbConditionInt('CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END', $ids).')';
+			$where[] = '('.dbConditionInt('sp.device_id', $ids).' OR '.dbConditionInt('l.dst_deviceid', $ids).')';
 		}
 
 		if ($port_ids !== null) {
 			$ids = array_map('strval', $port_ids);
-			$where[] = '('.dbConditionInt('e.src_id', $ids).' OR (e.type='.zbx_dbstr('physical_link').' AND '.dbConditionInt('e.dst_id', $ids).'))';
+			$where[] = '('.dbConditionInt('l.src_portid', $ids).' OR '.dbConditionInt('l.dst_portid', $ids).')';
 		}
 
 		$rows = [];
-		$result_set = DBselect(
-			'SELECT e.id,e.type,e.src_id,e.dst_id,e.attrs,e.created_at,sp.device_id AS d1,CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END AS d2'.
-			' FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id LEFT JOIN topo_nodes dp ON dp.id=e.dst_id'.
-			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')'.($where ? ' AND '.implode(' AND ', $where) : '')
-		);
 
-		while ($row = DBfetch($result_set)) {
-			if ($row['d1'] !== null && $row['d2'] !== null) {
-				$rows[(string) $row['id']] = $row + ['attrs_decoded' => json_decode((string) $row['attrs'], true) ?: []];
+		foreach (CTopologyLinks::find(implode(' AND ', $where)) as $id => $link) {
+			if ($link['src_device'] !== null) {
+				$rows[$id] = $link + ['d1' => $link['src_device'], 'd2' => $link['dst_device'], 'attrs_decoded' => $link['attrs']];
 			}
 		}
 
@@ -472,18 +466,18 @@ class CTopologyReader {
 				continue;
 			}
 
-			$device_link = $row['type'] === 'device_link';
-			$hint = $device_link && is_array($attrs['far_port_hint'] ?? null) ? $attrs['far_port_hint'] : null;
+			$far_known = $row['dst_id'] !== null;
+			$hint = !$far_known && is_array($attrs['far_port_hint'] ?? null) ? $attrs['far_port_hint'] : null;
 			$result[$id] = [
 				'linkid' => (string) $id,
-				'type' => $device_link ? '1' : '0',
 				'src_portid' => (string) $row['src_id'],
-				'dst_portid' => $device_link ? '0' : (string) $row['dst_id'],
+				'dst_portid' => $far_known ? (string) $row['dst_id'] : '0',
 				'dst_deviceid' => $d2,
 				'src_deviceid' => $d1,
 				'discovered_via' => (string) ($attrs['discovered_via'] ?? ''),
-				'far_port_reason' => $device_link ? (self::FAR_PORT_REASONS[(string) ($attrs['far_port_reason'] ?? '')] ?? '0') : '0',
-				'far_port_hint' => $hint === null ? null : ['port_id' => (string) ($hint['rem_port'] ?? ''), 'port_desc' => (string) ($hint['rem_port_desc'] ?? ''), 'port_subtype' => (string) ($hint['rem_port_type'] ?? '')],
+				'far_port_reason' => $far_known ? '0' : CTopologyLinks::reasonNumber((string) ($attrs['far_port_reason'] ?? '')),
+				'far_port_hint' => $hint === null ? null : ['port_id' => (string) ($hint['rem_port'] ?? ''), 'port_desc' => (string) ($hint['rem_port_desc'] ?? ''), 'port_subtype' => (string) ($hint['rem_port_type'] ?? ''),
+					'lldp_port' => (string) ($hint['lldp'] ?? ''), 'cdp_port' => (string) ($hint['cdp'] ?? '')],
 				'last_seen' => (string) (int) ($attrs['last_seen'] ?? 0),
 				'stale' => !empty($attrs['faded']) ? '1' : '0',
 				'ports_differ' => is_array($attrs['ports_differ'] ?? null) ? '1' : '0',

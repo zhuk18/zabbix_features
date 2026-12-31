@@ -63,7 +63,7 @@ class CTopologyNeighbor extends CApiService {
 			'search' =>				['type' => API_STRING_UTF8, 'flags' => API_ALLOW_NULL, 'default' => null],
 			'output' =>				['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'countOutput' =>		['type' => API_FLAG, 'default' => false],
-			'selectResult' =>		['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'outcome,link_precision,far_port_reason,device_id,edge_id,last_seen,claim_row_id', 'default' => null],
+			'selectResult' =>		['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'outcome,link_precision,far_port_reason,device_id,edge_id,last_seen', 'default' => null],
 			'sortfield' =>			['type' => API_STRINGS_UTF8, 'flags' => API_NORMALIZE, 'in' => implode(',', $this->sortColumns), 'uniq' => true, 'default' => []],
 			'sortorder' =>			['type' => API_SORTORDER, 'default' => []],
 			'limit' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '1:'.ZBX_MAX_INT32, 'default' => null],
@@ -217,9 +217,9 @@ class CTopologyNeighbor extends CApiService {
 			$results = [];
 
 			foreach (array_chunk(array_keys($rows), 1000) as $chunk) {
-				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.edge_id,o.last_seen,o.claim_row_id FROM topo_link_state o WHERE '.dbConditionId('o.row_id', $chunk));
+				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.linkid AS edge_id,o.last_seen FROM topo_link_state o WHERE '.dbConditionId('o.row_id', $chunk));
 
-				// without the conversion of NULL to "0": a value that is not set is empty in the answer (model: a result without a link, a reason, a claim row)
+				// without the conversion of NULL to "0": a value that is not set is empty in the answer (model: a result without a link or a reason)
 				while ($result = DBfetch($res, false)) {
 					$results[$result['row_id']] = $result;
 				}
@@ -229,7 +229,7 @@ class CTopologyNeighbor extends CApiService {
 				$row['result'] = [];
 
 				if (array_key_exists($id, $results)) {
-					$wanted = $options['selectResult'] === API_OUTPUT_EXTEND ? ['outcome', 'link_precision', 'far_port_reason', 'device_id', 'edge_id', 'last_seen', 'claim_row_id'] : $options['selectResult'];
+					$wanted = $options['selectResult'] === API_OUTPUT_EXTEND ? ['outcome', 'link_precision', 'far_port_reason', 'device_id', 'edge_id', 'last_seen'] : $options['selectResult'];
 					$row['result'] = array_intersect_key($results[$id], array_flip($wanted));
 					$row['result'] = array_map(static fn($v) => $v === null ? '' : $v, $row['result']);
 

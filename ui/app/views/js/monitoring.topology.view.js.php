@@ -621,7 +621,7 @@ const view = new class {
 		}));
 		this.replace_ids.clear();
 		// discovered_via/source_port/target_port/source_status/target_status/source_speed/
-		// target_speed ride along for physical_link relations (dash-pattern provenance,
+		// target_speed ride along for the relations of two ports (dash-pattern provenance,
 		// connectivity color, and the "Link details" panel — see render()/selectLink()) —
 		// represented_by/monitored_by don't carry any of it and just get undefined, which every
 		// place that reads them already guards against. All of it comes from getRelations()
@@ -694,7 +694,7 @@ const view = new class {
 			// colour of the line (§12.3): severity of the problems on the items of the end ports
 			severity: relation.severity ?? null, severity_name: relation.severity_name ?? null, color: relation.color ?? null,
 			edge_id: relation.edge_id ?? null,
-			// device_link only (topology-1-model.md "Link channels"): the bundled links between the two Devices.
+			// links with no far port only (topology-1-model.md "Link channels"): the bundled links between the two Devices.
 			discovery_source: relation.discovery_source, count: relation.count ?? null, links: relation.links ?? null
 		};
 	}
@@ -963,7 +963,7 @@ const view = new class {
 		const other = this.nodes.get(String(candidate.device_id)) ?? {id: candidate.device_id, name: candidate.name ?? candidate.device_id};
 		const columns = [device, other];
 		const kind = node => node.represented ? <?= json_encode(_('Zabbix host')) ?> : <?= json_encode(_('Device')) ?>;
-		const link_count = node => (this.links ?? []).filter(link => ['physical_link', 'device_link', 'lag_bundle'].includes(link.type)
+		const link_count = node => (this.links ?? []).filter(link => ['link', 'lag_bundle'].includes(link.type)
 			&& [link.source?.id ?? link.source, link.target?.id ?? link.target].map(String).includes(String(node.id))).length;
 		// the proposal: the Device with an association, else the older one (as before)
 		const first_kept = Boolean(device.represented) !== Boolean(other.represented) ? Boolean(device.represented) : (device.created_at ?? 0) <= (other.created_at ?? 0);
@@ -1191,25 +1191,25 @@ const view = new class {
 			if (!this.nodes.has(String(neighbor.id))) {
 				return;
 			}
-			// A neighbor reached only through a device-level link: the node is all that is missing, the line comes
-			// from the relations (they bundle device-level links) and must not become a physical_link here.
-			if (neighbor.link_type === 'device_link') {
+			// A neighbor reached only through links with no far port: the node is all that is missing, the line comes
+			// from the relations (they bundle such links) and must not become a line of two ports here.
+			if (neighbor.port_unknown) {
 				return;
 			}
 			// severity is a link-level fact (derived from both endpoint ports' triggers), not a node fact —
-			// carry it onto the physical_link edge object itself, refreshing it even if the link already
+			// carry it onto the link object itself, refreshing it even if the link already
 			// exists from a previous selection, since the underlying trigger state can have changed since.
 			// Undirected match: the edge may already be in this.links from the initial devices.get load
-			// (getRelations() now includes physical_link pairs up front) with either endpoint as "source" —
+			// (getRelations() now includes the links up front) with either endpoint as "source" —
 			// whichever device got clicked first here isn't necessarily the one that ended up as source
 			// there, and an exact-order match would wrongly add a second, reversed duplicate of the same edge.
 			const node_id = String(device.id), neighbor_id = String(neighbor.id);
 			let link = this.links.find(candidate =>
-				candidate.type === 'physical_link' &&
+				candidate.type === 'link' && !candidate.links &&
 				((candidate.source === node_id && candidate.target === neighbor_id) ||
 					(candidate.source === neighbor_id && candidate.target === node_id)));
 			if (!link) {
-				link = {source: node_id, target: neighbor_id, type: 'physical_link'};
+				link = {source: node_id, target: neighbor_id, type: 'link'};
 				this.links.push(link);
 			}
 			link.discovered_via = neighbor.discovered_via;
@@ -1260,17 +1260,12 @@ const view = new class {
 	// Device side has no on-screen position once represented, so there's nothing to click).
 	selectLink(link) {
 		this.hideDetailsTitle();      // UI spec 0.8 §12.10 item 10: the header of the link panel is its title, as the header of a node panel is
-		const type_labels = {
-			physical_link: <?= json_encode(_('Physical link (LLDP/manual)')) ?>,
-			device_link: <?= json_encode(_('Link, remote port not known')) ?>,
-			monitored_by: <?= json_encode(_('Monitored by')) ?>
-		};
 		const status_labels = {
 			up: <?= json_encode(_('Up')) ?>, down: <?= json_encode(_('Down')) ?>,
 			disabled: <?= json_encode(_('Disabled')) ?>
 		};
-		const rows = [[<?= json_encode(_('Type')) ?>, type_labels[link.type] ?? link.type]];
-		if (link.type === 'physical_link') {
+		const rows = link.type === 'monitored_by' ? [[<?= json_encode(_('Type')) ?>, <?= json_encode(_('Monitored by')) ?>]] : [];
+		if (link.type === 'link' && !link.links) {
 			// Port names/status/speed all come from getRelations()' up-front payload already (or
 			// selectNode()'s per-click refresh) — a missing value (device removed a port, or the
 			// topo_nodes attrs never had one) just skips that row rather than showing a blank.
@@ -1333,7 +1328,7 @@ const view = new class {
 			});
 		}
 		let device_link_actions = '';
-		if (link.type === 'device_link') {
+		if (link.links) {
 			// Row labels of a device-level link may carry already-escaped device names; escape() is idempotent on the
 			// plain text rows, so the names go through it once more here only if they were not escaped yet.
 			this.deviceLinkRows(link).forEach(([label, value]) => rows.push([label, value, false, true]));
@@ -1343,23 +1338,23 @@ const view = new class {
 		const table = `<section class="topology-group"><table class="topology-full-rows"><tbody>${rows.map(([label, value, raw, label_escaped]) =>
 			`<tr><th>${label_escaped ? label : this.escape(label)}</th><td>${raw ? value : this.escape(value)}</td></tr>`).join('')}</tbody></table></section>`;
 		// a manual link that discovery contradicts: its decision card comes before the table (UI spec 0.8 §12.10 item 13)
-		const decision = ['physical_link', 'device_link'].includes(link.type) && link.discovered_via === 'manual' && link.edge_id !== null && link.edge_id !== undefined
+		const decision = link.type === 'link' && link.discovered_via === 'manual' && link.edge_id !== null && link.edge_id !== undefined
 			? this.manualLinkFragment(link.edge_id) : '';
 		const contradiction = decision !== '' ? this.contradictionOf(link.edge_id) : null;
-		// Only physical_link is a real, user/LLDP-declared topo_edges row a person can remove —
+		// Only a link is a stored row that a person can remove (the links with no far port have their buttons above) —
 		// monitored_by is a synthesized line, not a stored row at all (topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored"): it's resolved live
 		// from Zabbix host config on every load, so there's nothing to "delete" there — reassigning
 		// the host to a different proxy in Zabbix is what changes it, not this UI.
-		const delete_button = link.type === 'physical_link' && link.discovered_via === 'manual' && link.source_port_id && link.target_port_id
+		const delete_button = link.type === 'link' && !link.links && link.discovered_via === 'manual' && link.edge_id
 			? `<div class="topology-promote"><button type="button" class="btn-alt topology-delete-link-button">` +
 				`${this.escape(<?= json_encode(_('Delete link')) ?>)}</button></div>`
 			: '';
-		// A manual physical_link can become a device-level one by keeping one of its ports (same edge id).
-		const to_device_buttons = link.type === 'physical_link' && link.discovered_via === 'manual' && link.edge_id
+		// The far port of a manual link can be made unknown by keeping one of its ports (same link id).
+		const to_device_buttons = link.type === 'link' && !link.links && link.discovered_via === 'manual' && link.edge_id
 			&& link.source_port_id && link.target_port_id
 			? `<div class="topology-promote">${[[link.source_port_id, link.source_port], [link.target_port_id, link.target_port]]
 				.map(([port_id, name]) => `<button type="button" class="btn-alt" data-topology-keep-port="${this.escape(port_id)}" ` +
-					`data-edge="${this.escape(link.edge_id)}">${this.escape(<?= json_encode(_('Make device-level, keep')) ?>)} ${this.escape(name ?? '?')}</button>`).join(' ')}</div>`
+					`data-edge="${this.escape(link.edge_id)}">${this.escape(<?= json_encode(_('Make far port unknown, keep')) ?>)} ${this.escape(name ?? '?')}</button>`).join(' ')}</div>`
 			: '';
 		// the header (§12.10 item 10): the line icon, "A ↔ B" and under it where the link comes from; then the problems on the ports of the link (the highest severity: the data has no list of them), then the table
 		const via = String(link.discovered_via ?? '');
@@ -1396,7 +1391,7 @@ const view = new class {
 		}
 	}
 
-	// ---- Device-level links (topology-1-model.md "`device_link` (Port → Device)", "Link channels") ----
+	// ---- Links with no far port (topology-1-model.md §4.3, "Link channels") ----
 
 	// The far end's advertisement as received (untrusted text: callers escape it).
 	hintText(hint) {
@@ -1452,7 +1447,7 @@ const view = new class {
 			.map(item => item.near_port).filter(Boolean).join(', ');
 		const first = link.links[0];
 		const left = ports_of(first.near_device) || '?';
-		const right = ports_of(first.far_device) || '?';
+		const right = ports_of(first.far_device) || <?= json_encode(_('unknown')) ?>;
 		return `${link.count} ${<?= json_encode(_('links')) ?>}: ${left} ↔ ${right}`;
 	}
 
@@ -1462,12 +1457,12 @@ const view = new class {
 			const far = this.nodeName(item.far_device);
 			const ports = (link.links ?? []).filter(other => String(other.near_device) === String(item.near_device))
 				.map(other => other.near_port).filter(Boolean).join(', ');
-			return `${near} ${item.near_port ?? '?'} → ${far}: ${<?= json_encode(_('Remote port not known')) ?>}. ${this.farPortReasonText(item, near, far, ports)}` +
+			return `${near} ${item.near_port ?? '?'} → ${far} ${<?= json_encode(_('unknown')) ?>}. ${this.farPortReasonText(item, near, far, ports)}` +
 				(this.linkNote(item) !== null ? ` ${this.linkNote(item)}.` : '');
 		}).join('\n');
 	}
 
-	// "Link details" of a device-level link (or bundle): one block per stored link, with its reason, and the actions. The row "Type" says once that the remote port is not known (D227).
+	// "Link details" of a link with no far port (or a bundle of them): one block per stored link, with its reason, and the actions.
 	deviceLinkRows(link) {
 		const rows = [];
 		(link.links ?? []).forEach((item, index) => {
@@ -1479,6 +1474,7 @@ const view = new class {
 				rows.push(['', '']);
 			}
 			rows.push([`${this.escape(near)} ${this.escape(<?= json_encode(_('port')) ?>)}`, item.near_port ?? '?']);
+			rows.push([`${this.escape(far)} ${this.escape(<?= json_encode(_('port')) ?>)}`, <?= json_encode(_('unknown')) ?>]);
 			rows.push([<?= json_encode(_('Why')) ?>, this.farPortReasonText(item, near, far, ports)]);
 			if (this.hintText(item.far_port_hint)) {
 				rows.push([<?= json_encode(_('Advertised by the far end')) ?>, this.hintText(item.far_port_hint)]);
@@ -2028,8 +2024,7 @@ const view = new class {
 				this.portNeighborsItem(item, `${end?.name ?? '?'} ${port}`, end?.hostid ?? end?.represented_hostid, port);
 			});
 			// "Delete link" below a separator (UI spec 0.8 §12.10 item 10): a manual link only, a discovered one goes with its neighbor rows (§12.3)
-			if (link.discovered_via === 'manual' && (link.type === 'device_link' ? link.edge_id !== null && link.edge_id !== undefined
-					: link.type === 'physical_link' && link.source_port_id && link.target_port_id)) {
+			if (link.discovered_via === 'manual' && link.type === 'link' && link.edge_id !== null && link.edge_id !== undefined) {
 				items.push({separator: true});
 				item(<?= json_encode(_('Delete link')) ?>, () => this.guard(() => this.deleteLink(link)));
 			}
@@ -2041,10 +2036,14 @@ const view = new class {
 	async lineMenuItemsWithBinding(entry) {
 		const items = this.lineMenuItems(entry);
 		const link = entry.link ?? null;
-		if (!link || link.type !== 'physical_link' || link.discovered_via !== 'manual') {
+		if (!link || link.type !== 'link' || link.discovered_via !== 'manual') {
 			return items;
 		}
-		for (const [end, port_id] of [[link.source, link.source_port_id], [link.target, link.target_port_id]]) {
+		// the ports of the link: both, or the near port of each link with no far port
+		const port_ends = link.links
+			? link.links.map(item => [String(link.source.device?.id ?? link.source.id) === String(item.near_device) ? link.source : link.target, item.near_port_id])
+			: [[link.source, link.source_port_id], [link.target, link.target_port_id]];
+		for (const [end, port_id] of port_ends) {
 			const device = end?.type === 'device' ? end : end?.device;
 			if (!device || !device.manual || !device.represented || !port_id) {
 				continue;
@@ -2097,18 +2096,13 @@ const view = new class {
 	// "Delete link" (FR-D O-2) of a manual link, from the menu of the line and from the link panel: the dialog first, then the request
 	async deleteLink(link) {
 		const end = (node, port) => `${node?.label ?? node?.name ?? '?'}${port ? ' ' + port : ''}`;
-		const near = end(link.source, link.source_port), far = end(link.target, link.target_port);
+		const near = end(link.source, link.links ? link.links[0].near_port : link.source_port), far = end(link.target, link.links ? <?= json_encode(_('unknown')) ?> : link.target_port);
 		const confirmed = await this.confirmAction(<?= json_encode(_('Delete the manual link %1$s ↔ %2$s?')) ?>.replace('%1$s', () => near).replace('%2$s', () => far),
 			<?= json_encode(_('Discovery may add its own link on this port at the next run.')) ?>, <?= json_encode(_('Delete link')) ?>);
 		if (!confirmed) {
 			return;
 		}
-		if (link.type === 'device_link') {
-			await this.request('topology.link.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: link.edge_id})});
-		}
-		else {
-			await this.request('topology.ports.unlink', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: link.source_port_id, dst_id: link.target_port_id})});
-		}
+		await this.request('topology.link.remove', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: link.edge_id})});
 		await this.afterLinkDeleted();
 	}
 
@@ -2178,7 +2172,7 @@ const view = new class {
 				port_id: port.id, edge_id: port.edge_id, port: port.port, remote_port: port.remote_port ?? null, remote_device_id: port.remote_device_id ?? null, connected_to: port.connected_to ?? null,
 				status: port.status, source: port.source === 'Manual' ? 'Manual' : 'LLDP', source_text: this.sourceText(port.source === 'Manual' ? 'manual' : relation?.discovery_source ?? 'lldp'),
 				load: port.load ?? null, stale: Boolean(port.stale), last_seen: port.last_seen ?? null, lag_id: port.lag_id ?? null, lag: port.lag ?? null,
-				remote_lag_id: port.remote_lag_id ?? null, remote_lag: port.remote_lag ?? null, device_link_id: port.device_link_id ?? null, linked_port_id: port.linked_port_id ?? null,
+				remote_lag_id: port.remote_lag_id ?? null, remote_lag: port.remote_lag ?? null, port_unknown_id: port.port_unknown_id ?? null, linked_port_id: port.linked_port_id ?? null,
 				severity: relation?.severity ?? null, color: relation?.color ?? null, manual: Boolean(port.manual), binding: port.binding ?? null,
 				alias: port.alias ?? null, remote_alias: port.remote_alias ?? null, speed_mismatch: port.speed_mismatch ?? null
 			};
@@ -2229,8 +2223,9 @@ const view = new class {
 			marks.push(<?= json_encode(_('speed mismatch')) ?>);
 		}
 		// the port name is never cut; the name of the interface of a bound port and the alias (model 2.100 §12.5, ifAlias) are cut and have the full text in the hint box
-		const ports_text = `${this.portSideText(entry.port ?? '?', entry.binding, entry.alias)} ↔ ${this.portSideText(entry.remote_port ?? '?', null, entry.remote_alias)}`;
-		const line2 = [`<span class="topology-link-ports" title="${esc(ports_text)}">${this.portSideHtml(entry.port ?? '?', entry.binding, entry.alias)} ↔ ${this.portSideHtml(entry.remote_port ?? '?', null, entry.remote_alias)}</span>`,
+		const far_port = entry.port_unknown_id ? <?= json_encode(_('unknown')) ?> : (entry.remote_port ?? '?');
+		const ports_text = `${this.portSideText(entry.port ?? '?', entry.binding, entry.alias)} ↔ ${this.portSideText(far_port, null, entry.remote_alias)}`;
+		const line2 = [`<span class="topology-link-ports" title="${esc(ports_text)}">${this.portSideHtml(entry.port ?? '?', entry.binding, entry.alias)} ↔ ${this.portSideHtml(far_port, null, entry.remote_alias)}</span>`,
 			// a part with no value is left out with its separator (§12.5, 2.84)
 			status !== '' ? `<span class="topology-link-status" title="${esc(status_labels[status] ?? status)}"><span class="topology-status-dot topology-status-${esc(status)}"></span></span>` : null,
 			entry.source_text ? `<span class="topology-link-source">${esc(entry.source_text)}</span>` : null, load !== '—' ? `<span class="topology-link-load">${esc(load)}</span>` : null];
@@ -3482,7 +3477,7 @@ const view = new class {
 			const carried = new Map();
 			const part_ports = new Set(parts.map(part => String(part.port_id)));
 			simulation_links = simulation_links.filter(link => {
-				if (link.type !== 'physical_link') {
+				if (link.type !== 'link' || link.links) {
 					return true;
 				}
 				const near_port = [String(link.source_port_id), String(link.target_port_id)].find(id => part_ports.has(id));
@@ -3510,7 +3505,7 @@ const view = new class {
 		// Size (§12.2): large = Host, Proxy, a Device without association with two or more links; small = a leaf, a Device without a link, a group node. The count is by the drawn
 		// links before the leaves are folded into groups, so a fold does not change the size of its parent.
 		const link_count = new Map();
-		[...simulation_links, ...junction_lines.filter(link => link.type === 'junction_member')].filter(link => ['physical_link', 'device_link', 'junction_member'].includes(link.type)).forEach(link => {
+		[...simulation_links, ...junction_lines.filter(link => link.type === 'junction_member')].filter(link => ['link', 'junction_member'].includes(link.type)).forEach(link => {
 			link_count.set(link.source, (link_count.get(link.source) ?? 0) + 1);
 			link_count.set(link.target, (link_count.get(link.target) ?? 0) + 1);
 		});
@@ -4106,7 +4101,7 @@ const view = new class {
 			.attr('x', frame => frame.x).attr('y', frame => frame.y).attr('width', frame => frame.width).attr('height', frame => frame.height).attr('rx', 8)
 			.style('fill', 'none').style('stroke', '#c4ccd6').style('stroke-width', 1).style('pointer-events', 'none');
 
-		// Two independent visual channels on physical_link: dash pattern = provenance (dashed = manual), color + stroke-width = severity of the problems on the port items
+		// Two independent visual channels on a link: dash pattern = provenance (dashed = manual), color + stroke-width = severity of the problems on the port items
 		// (§12.3); opacity = faded (stale). A bundle of device-level links is one line. Parallel links are separate curved lines (§12.3, 2.70).
 		const link_style = {
 			stroke: link => {
@@ -4116,10 +4111,10 @@ const view = new class {
 				if (link.type === 'group_link' || link.type === 'junction_link') {
 					return '#64748b';
 				}
-				return ['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.severity !== null && link.severity !== undefined ? this.cssColor(link.color) : '#64748b';
+				return ['link', 'lag_bundle', 'junction_member'].includes(link.type) && link.severity !== null && link.severity !== undefined ? this.cssColor(link.color) : '#64748b';
 			},
 			width: link => {
-				const severe = ['physical_link', 'lag_bundle', 'junction_member'].includes(link.type) && link.severity !== null && link.severity !== undefined;
+				const severe = ['link', 'lag_bundle', 'junction_member'].includes(link.type) && link.severity !== null && link.severity !== undefined;
 				return severe ? 4 : 2;
 			}
 		};
@@ -4143,10 +4138,10 @@ const view = new class {
 					return '2 2';
 				}
 				// the dash says only who made the link (§12.3, D222): a device-level link looks as every other link (D225); its tooltip and panel say that the remote port is not known
-				return (['physical_link', 'lag_bundle', 'device_link', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
+				return (['link', 'lag_bundle', 'junction_member'].includes(link.type) && link.discovered_via === 'manual') ? '5 3' : null;
 			})
 			// staleness (§12.3): a third independent channel; never collapse it into the dash pattern or the colour
-			.style('opacity', link => (['physical_link', 'lag_bundle', 'device_link', 'junction_member', 'junction_link'].includes(link.type) && link.stale) ? 0.45 : 1);
+			.style('opacity', link => (['link', 'lag_bundle', 'junction_member', 'junction_link'].includes(link.type) && link.stale) ? 0.45 : 1);
 		const link_tooltip = link => {
 			if (link.type === 'lag_bundle') {
 				// 2.73: "LAG <name> ×<N>: <A> ↔ <B>", then a line per member: its two ports, its status and the load of side A (§4.8); the link panel has both sides
@@ -4154,7 +4149,7 @@ const view = new class {
 					status: {up: <?= json_encode(_('Up')) ?>, down: <?= json_encode(_('DOWN')) ?>, disabled: <?= json_encode(_('Disabled')) ?>}, speed: bps => this.formatSpeed(bps),
 					mismatch: m => this.speedMismatchText(m.source, m.target)}))};
 			}
-			if (link.type === 'physical_link') {
+			if (link.type === 'link' && !link.links) {
 				const marks = [];
 				if (this.linkNote(link) !== null) {
 					marks.push(this.linkNote(link) + '.');
@@ -4176,13 +4171,13 @@ const view = new class {
 				return {html: this.linkHintHtml(G.linkHintParts({...link, source_text: source, marks}, {in: <?= json_encode(_('in')) ?>, out: <?= json_encode(_('out')) ?>, of: <?= json_encode(_('of')) ?>, no_data: <?= json_encode(_('no data')) ?>,
 					status: {up: <?= json_encode(_('Up')) ?>, down: <?= json_encode(_('DOWN')) ?>, disabled: <?= json_encode(_('Disabled')) ?>}, speed: bps => this.formatSpeed(bps)}), near_load !== '—' ? near_load : '')};
 			}
-			if (link.type === 'device_link') {
+			if (link.links) {
 				return this.deviceLinkTooltip(link);
 			}
 			return '';
 		};
-		// A bundle of device-level links between the same two Devices is one line labelled with the count and the known local ports on each side ("2 links: Gi0/1, Gi0/2 ↔ ?").
-		const bundle_data = simulation_links.filter(link => link.type === 'device_link' && (link.count ?? 0) > 1);
+		// A bundle of links with no far port between the same two Devices is one line labelled with the count and the known local ports on each side ("2 links: Gi0/1, Gi0/2 ↔ ?").
+		const bundle_data = simulation_links.filter(link => link.links && (link.count ?? 0) > 1);
 		const bundle_labels = scene.append('g').selectAll('text').data(bundle_data).join('text')
 			.attr('text-anchor', 'middle').style('font-size', '10px').style('fill', '#475569')
 			.style('pointer-events', 'none').text(link => this.deviceBundleLabel(link));
@@ -4243,7 +4238,7 @@ const view = new class {
 		const pair_labels = pairs.append('text').attr('text-anchor', 'middle').style('font-size', '10px')
 			.style('fill', '#b45309').style('pointer-events', 'none')
 			.style('paint-order', 'stroke').style('stroke', halo_colour).style('stroke-width', '3px').style('stroke-linejoin', 'round').text(pair => this.pairReason(pair.candidate));
-		const contradicted_links = simulation_links.filter(link => ['physical_link', 'device_link'].includes(link.type) && link.edge_id !== null
+		const contradicted_links = simulation_links.filter(link => link.type === 'link' && link.edge_id !== null
 			&& link.edge_id !== undefined && this.contradictionOf(link.edge_id)?.contradicted);
 		const link_badges = scene.append('g').selectAll('g').data(contradicted_links).join('g')
 			.attr('class', 'topology-contradiction-badge').style('cursor', 'pointer')
@@ -4283,7 +4278,7 @@ const view = new class {
 			const junction_node = ['junction_link', 'junction_member'].includes(link.type) ? (link.source.type === 'junction' ? link.source : link.target) : null;
 			line_entries.push({
 				link,
-				menu: ['physical_link', 'device_link', 'lag_bundle', 'junction_link', 'junction_member'].includes(link.type),      // a click opens the menu of the line (task 117 section 3; a Junction line too, 2026-12-18); a group line opens its panel
+				menu: ['link', 'lag_bundle', 'junction_link', 'junction_member'].includes(link.type),      // a click opens the menu of the line (task 117 section 3; a Junction line too, 2026-12-18); a group line opens its panel
 				junction_node,
 				member: junction_node && link.type === 'junction_member' ? (link.source === junction_node ? link.target : link.source) : null,
 				d: () => G.curve(link.source, link.target, link.parallel.index, link.parallel.count, 16, link.bend).d,

@@ -15,7 +15,7 @@
 
 
 /**
- * Topology API: physical_link and device_link (model §4) (`topologylink`; API spec 0.16 §3, §5.3, §6.3, §7). Task 234 (D17): the six write methods (CTopologyLinkWrites).
+ * Topology API: links (model §4) (`topologylink`; API spec 0.16 §3, §5.3, §6.3, §7). Task 234 (D17): the six write methods (CTopologyLinkWrites).
  */
 class CTopologyLink extends CTopologyApiService {
 
@@ -29,7 +29,7 @@ class CTopologyLink extends CTopologyApiService {
 		'revoke' =>	['min_user_type' => USER_TYPE_ZABBIX_ADMIN, 'action' => CRoleHelper::ACTIONS_MANAGE_TOPOLOGY]
 	];
 
-	protected $tableName = 'topo_edges';
+	protected $tableName = 'topo_link';
 	protected $tableAlias = 't';
 
 	/**

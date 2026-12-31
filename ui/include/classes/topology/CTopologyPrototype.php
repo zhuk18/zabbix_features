@@ -2,10 +2,9 @@
 
 class CTopologyPrototype {
 
-	// topology-1-model.md "`device_link` (Port → Device)": why a device_link ends at a Device and not at a Port. fdb_mac_only is
-	// reserved (accepted, never produced); manual is what an operator-made device_link carries.
+	// topology-1-model.md §4.3: why the far Port of a link is not known. fdb_mac_only is
+	// reserved (accepted, never produced); manual is what an operator-made link with no far Port carries.
 	public const FAR_PORT_REASONS = ['port_unmatched', 'port_shared_id', 'lag_ambiguous', 'manual', 'fdb_mac_only', 'lldp_cdp_ports_differ', 'port_not_advertised', 'several_far_ports'];
-	public const LINK_TYPES = ['physical_link', 'device_link'];
 
 
 	/** A load value older than this many seconds is not shown (topology-1-model.md §4.8). */
@@ -518,10 +517,10 @@ class CTopologyPrototype {
 	public static function getRelations(?array $node_ids = null): array {
 		$relations = [];
 		// Permission floor, always applied: represented_by (device->host, resolved below straight off
-		// the Device row — topology-1-model.md "Nodes: Storage", no topo_edges row for this anymore) is the only relationship here
+		// the Device row — topology-1-model.md "Nodes: Storage", no link row for this) is the only relationship here
 		// that ever touches a 'host' topo_node (monitoring assignment is resolved live from
 		// /topo/devices instead — topology-1-model.md "Monitoring assignment (`MONITORED_BY`) — live, not stored"), so excluding any row whose target is a host the caller
-		// can't see is enough — physical_link rows (added below) are device-to-device only and never
+		// can't see is enough — link rows (added below) are device-to-device only and never
 		// need this. Only the target (dst) side needs the floor: the source is always a 'device' node,
 		// which is never itself subject to this per-host visibility check. dbConditionId(..., true)
 		// already renders "exclude every host node" (1=1) when getVisibleHostIds() is empty, so no
@@ -542,25 +541,24 @@ class CTopologyPrototype {
 			$relations[] = ['source' => $row['id'], 'target' => $row['represented_by_node_id'], 'type' => 'represented_by'];
 		}
 
-		$link_sql = 'SELECT src_port.device_id AS device_a,dst_port.device_id AS device_b,'.
-				'link.id AS link_id,link.src_id AS port_a,link.dst_id AS port_b,link.attrs AS link_attrs'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link');
-		if ($node_ids !== null) {
-			$link_sql .= $node_ids
-				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('dst_port.device_id', $node_ids)
-				: ' AND 1=0';
+		$where = $node_ids === null ? '' : ($node_ids ? dbConditionId('sp.device_id', $node_ids).' AND '.dbConditionId('l.dst_deviceid', $node_ids) : '1=0');
+		$rows = $unknown = [];
+		foreach (CTopologyLinks::find($where) as $link) {
+			if ($link['dst_id'] === null) {
+				$unknown[] = $link;
+			}
+			else {
+				$rows[] = ['device_a' => $link['src_device'], 'device_b' => $link['dst_device'], 'link_id' => $link['id'], 'port_a' => $link['src_id'], 'port_b' => $link['dst_id'],
+					'link_attrs' => $link['attrs']];
+			}
 		}
-		$rows = DBfetchArray(DBselect($link_sql));
 		$port_details = self::getPortDetails(array_merge(array_column($rows, 'port_a'), array_column($rows, 'port_b')));
 
-		// A device pair can be reached by more than one physical_link (redundant cabling, or one
+		// A device pair can be reached by more than one link (redundant cabling, or one
 		// manual + one LLDP-discovered link between the same two devices) — collapse to a single
 		// edge per pair rather than stacking duplicates, same "most-confirmed wins" precedent as
 		// getNeighbors()' per-device discovered_via.
-		$device_links = [];
+		$drawn_links = [];
 		// A manual link that discovery contradicts (or that the operator acknowledged) keeps its own line, so its
 		// badge and its details are reachable even when the same two devices are also linked another way.
 		$contradictions = self::getContradictions();
@@ -571,19 +569,19 @@ class CTopologyPrototype {
 			// 2.70 (§12.3 "Parallel links"): every drawn link is its own relation, with its own channels; the graph draws links between the same two nodes as separate curved
 			// lines (device-level links are still bundled, below)
 			$key = implode('-', $pair).'#'.$row['link_id'];
-			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
+			$link_attrs = $row['link_attrs'];
 			// Any source other than 'manual' (lldp, cdp, ...) is a discovered link. 'lldp' stays the normalized
 			// "discovered" value the frontend filter and styling already key on; the raw source rides along in
 			// discovery_source for labels.
 			$discovery_source = (string) ($link_attrs['discovered_via'] ?? 'lldp');
 			$discovered_via = $discovery_source === 'manual' ? 'manual' : 'lldp';
 			// among the links between the pair a discovered one wins
-			if (!isset($device_links[$key]) || $discovered_via === 'lldp') {
+			if (!isset($drawn_links[$key]) || $discovered_via === 'lldp') {
 				$port_a = $port_details[$row['port_a']] ?? [];
 				$port_b = $port_details[$row['port_b']] ?? [];
 				$last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
-				$device_links[$key] = ['source' => $row['device_a'], 'target' => $row['device_b'],
-					'type' => 'physical_link', 'discovered_via' => $discovered_via,
+				$drawn_links[$key] = ['source' => $row['device_a'], 'target' => $row['device_b'],
+					'type' => 'link', 'discovered_via' => $discovered_via,
 					'discovery_source' => $discovery_source,
 					'source_port' => $port_a['name'] ?? null, 'target_port' => $port_b['name'] ?? null,
 					// Ids, not just labels — port_status_of()/port_speed_of() below key on these too.
@@ -603,7 +601,7 @@ class CTopologyPrototype {
 					// D187: the link panel always says when the link was last confirmed
 					'last_seen' => $last_seen,
 					// The stored link, so the manual-contradiction panel (topology-1-model.md "Contradiction")
-					// can tell which drawn line is which topo_edges row.
+					// can tell which drawn line is which stored link.
 					'edge_id' => $row['link_id'],
 					// 2.145 (D42): a manual link that Accept discovery marked is drawn as accepted ("Replaced at the next run")
 					'accepted_at' => isset($link_attrs['accepted_at']) ? (int) $link_attrs['accepted_at'] : null];
@@ -611,16 +609,16 @@ class CTopologyPrototype {
 		}
 		// Link colour = severity of the problems on the items of the end ports (§4.8, §12.3): ONE lookup for all the links
 		$itemids_by_link = [];
-		$items_of_port = self::portItems(array_merge(array_column($device_links, 'source_port_id'), array_column($device_links, 'target_port_id')));
-		foreach ($device_links as $key => $relation) {
+		$items_of_port = self::portItems(array_merge(array_column($drawn_links, 'source_port_id'), array_column($drawn_links, 'target_port_id')));
+		foreach ($drawn_links as $key => $relation) {
 			$itemids_by_link[$key] = array_merge($items_of_port[(string) $relation['source_port_id']]['itemids'] ?? [],
 				$items_of_port[(string) $relation['target_port_id']]['itemids'] ?? []);
 		}
 		$severity_by_link = self::getMaxActiveSeverityByItemIds($itemids_by_link);
-		foreach ($device_links as $key => $relation) {
+		foreach ($drawn_links as $key => $relation) {
 			$relations[] = $relation + self::describeSeverity($severity_by_link[$key] ?? null);
 		}
-		foreach (self::getDeviceLevelRelations($node_ids, $own_line) as $relation) {
+		foreach (self::getPortUnknownRelations($unknown, $own_line) as $relation) {
 			$relations[] = $relation;
 		}
 
@@ -628,36 +626,27 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * Device-level links (topology-1-model.md "Link channels") as relations: a line from a Device to the far Device's
-	 * border (the graph draws Devices, so there is no far port to end at). Links between the same two Devices, in
+	 * The links whose far Port is not known (topology-1-model.md "Link channels") as relations: a line from a Device to the far Device's
+	 * border (the graph draws Devices, so there is no far port to end at). Such links between the same two Devices, in
 	 * either direction, are bundled into one relation that carries every link: storage stays per local port.
 	 *
 	 * far_port_hint is the far end's advertisement as received: untrusted text, to be escaped on render (topology-1-model.md "Security: untrusted strings").
 	 *
-	 * @param array|null $node_ids  restrict to relations where BOTH Devices are in this set; null = unrestricted
-	 * @param array      $own_line  edge ids that keep a line of their own (contradicted / acknowledged manual links)
+	 * @param array $links     the links (CTopologyLinks) with no far Port
+	 * @param array $own_line  edge ids that keep a line of their own (contradicted / acknowledged manual links)
 	 */
-	private static function getDeviceLevelRelations(?array $node_ids, array $own_line): array {
-		$sql = 'SELECT link.id AS link_id,link.src_id AS port_id,link.dst_id AS far_device,'.
-				'src_port.device_id AS near_device,link.attrs AS link_attrs,link.created_at AS link_created_at'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' JOIN topo_nodes dst_device ON dst_device.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('device_link');
-		if ($node_ids !== null) {
-			$sql .= $node_ids
-				? ' AND '.dbConditionId('src_port.device_id', $node_ids).' AND '.dbConditionId('link.dst_id', $node_ids)
-				: ' AND 1=0';
-		}
-		$rows = DBfetchArray(DBselect($sql));
-		if (!$rows) {
+	private static function getPortUnknownRelations(array $links, array $own_line): array {
+		if (!$links) {
 			return [];
 		}
+		$rows = array_map(static fn (array $link): array => ['link_id' => $link['id'], 'port_id' => $link['src_id'], 'near_device' => $link['src_device'], 'far_device' => $link['dst_device'],
+			'link_attrs' => $link['attrs'], 'link_created_at' => $link['created_at']
+		], $links);
 		$port_details = self::getPortDetails(array_column($rows, 'port_id'));
 
 		$bundles = [];
 		foreach ($rows as $row) {
-			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
+			$link_attrs = $row['link_attrs'];
 			$pair = [$row['near_device'], $row['far_device']];
 			sort($pair);
 			$key = implode('-', $pair).(isset($own_line[$row['link_id']]) ? '#'.$row['link_id'] : '');
@@ -689,12 +678,12 @@ class CTopologyPrototype {
 			$first = $shown[0];
 			$manual = !array_filter($shown, static fn (array $l): bool => $l['discovered_via'] !== 'manual');
 			$relations[] = [
-				'source' => $first['near_device'], 'target' => $first['far_device'], 'type' => 'device_link',
+				'source' => $first['near_device'], 'target' => $first['far_device'], 'type' => 'link',
 				'discovered_via' => $manual ? 'manual' : 'lldp',
 				'discovery_source' => $manual ? 'manual' : $first['discovery_source'],
 				'count' => count($shown), 'links' => $shown,
 				'stale' => !array_filter($shown, static fn (array $l): bool => !$l['stale']),
-				// Same contract as physical links: the stored link, for the manual-contradiction panel.
+				// Same contract as a link of two Ports: the stored link, for the manual-contradiction panel.
 				'edge_id' => $first['edge_id'],
 				'accepted_at' => $first['accepted_at'] ?? null
 			];
@@ -736,9 +725,9 @@ class CTopologyPrototype {
 
 	/**
 	 * Flat undirected adjacency over topo_nodes.id, for CTopologyHopScope's BFS: every device-to-device pair
-	 * implied by a physical_link — the same port.device_id -> physical_link -> port.device_id
-	 * join chain getNeighbors() runs per-device below, but for every physical_link at once
-	 * instead of one device's ports, and every device_link. Only links count as hops (topology-1-model.md §12.1 "View scope"): a Host->Proxy
+	 * implied by a link — the same port.device_id -> link -> Device
+	 * join chain getNeighbors() runs per-device below, but for every link at once
+	 * instead of one device's ports. Only links count as hops (topology-1-model.md §12.1 "View scope"): a Host->Proxy
 	 * monitoring assignment is never a hop and is not walked at all; its line is drawn when both ends are in the scope.
 	 *
 	 * Not included: the represented_by pairs, getRepresentedPairs().
@@ -748,24 +737,7 @@ class CTopologyPrototype {
 	public static function getAdjacency(): array {
 		$pairs = [];
 
-		$result = DBselect(
-			'SELECT src_port.device_id AS device_a,dst_port.device_id AS device_b'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' JOIN topo_nodes dst_port ON dst_port.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link')
-		);
-		while ($row = DBfetch($result)) {
-			$pairs[] = [$row['device_a'], $row['device_b']];
-		}
-
-		// A device-level link (device-level-edge spec) connects its local Device to the far Device just the same.
-		$result = DBselect(
-			'SELECT src_port.device_id AS device_a,link.dst_id AS device_b'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' WHERE link.type='.zbx_dbstr('device_link')
-		);
+		$result = DBselect('SELECT sp.device_id AS device_a,l.dst_deviceid AS device_b FROM topo_link l JOIN topo_nodes sp ON sp.id=l.src_portid');
 		while ($row = DBfetch($result)) {
 			$pairs[] = [$row['device_a'], $row['device_b']];
 		}
@@ -898,7 +870,7 @@ class CTopologyPrototype {
 			return $why('never_ran', '');
 		}
 		// 4. the last full run left a Device with a link
-		if (!DBfetch(DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', ['physical_link', 'device_link']), 1), false)) {
+		if (!DBfetch(DBselect('SELECT topo_linkid FROM topo_link', 1), false)) {
 			return $why('no_links', '');
 		}
 
@@ -982,17 +954,14 @@ class CTopologyPrototype {
 		// the groups of leaves: a Device without association with one link in the whole topology, discovered, at a node of the view
 		$in_junction = array_flip(array_map('strval', self::junctionDeviceIds($junctions)));
 		$links = [];      // Device id => [number of links, the other end Device id or null, manual]
-		$cursor = DBselect('SELECT link.type,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS port_device_b,link.dst_id AS dst_id FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link']));
+		$cursor = DBselect('SELECT l.discovered_via,sp.device_id AS device_a,l.dst_deviceid AS device_b FROM topo_link l JOIN topo_nodes sp ON sp.id=l.src_portid');
 		while ($row = DBfetch($cursor, false)) {
-			$attrs = self::attrs($row);
 			$a = (string) $row['device_a'];
-			$b = (string) ($row['type'] === 'physical_link' ? $row['port_device_b'] : $row['dst_id']);
+			$b = (string) $row['device_b'];
 			if ($a === '' || $b === '' || $a === $b) {
 				continue;
 			}
-			$manual = ($attrs['discovered_via'] ?? null) === 'manual';
+			$manual = $row['discovered_via'] === 'manual';
 			foreach ([[$a, $b], [$b, $a]] as [$one, $other]) {
 				$links[$one] = [($links[$one][0] ?? 0) + 1, $other, $manual];
 			}
@@ -1203,16 +1172,10 @@ class CTopologyPrototype {
 
 	private static function getTopologyLinkCounts(): array {
 		$counts = [];
-		$cursor = DBselect(
-			'SELECT link.type,link.attrs,src_port.device_id AS device_a,dst_port.device_id AS port_device_b,link.dst_id AS dst_id'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes src_port ON src_port.id=link.src_id'.
-			' LEFT JOIN topo_nodes dst_port ON dst_port.id=link.dst_id AND dst_port.type='.zbx_dbstr('port').
-			' WHERE '.dbConditionString('link.type', ['physical_link', 'device_link'])
-		);
+		$cursor = DBselect('SELECT sp.device_id AS device_a,l.dst_deviceid AS device_b FROM topo_link l JOIN topo_nodes sp ON sp.id=l.src_portid');
 		while ($row = DBfetch($cursor, false)) {
 			$a = (string) $row['device_a'];
-			$b = (string) ($row['type'] === 'physical_link' ? $row['port_device_b'] : $row['dst_id']);
+			$b = (string) $row['device_b'];
 			if ($a === '' || $b === '' || $a === $b) {
 				continue;
 			}
@@ -1708,16 +1671,16 @@ class CTopologyPrototype {
 		// a manual link on the Port suppresses the projection (§12.6)
 		$suppressed = [];
 		$links_on_port = [];
-		$cursor = DBselect('SELECT id,src_id,dst_id,attrs FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
-			' AND ('.dbConditionId('src_id', $port_ids).' OR '.dbConditionId('dst_id', $port_ids).')');
-		while ($row = DBfetch($cursor, false)) {
-			$attrs = self::attrs($row);
-			foreach ([(string) $row['src_id'], (string) $row['dst_id']] as $end) {
+		foreach (CTopologyLinks::onPorts($port_ids) as $link) {
+			if ($link['dst_id'] === null) {
+				continue;
+			}
+			foreach ([$link['src_id'], $link['dst_id']] as $end) {
 				if (isset($reporters[$end])) {
-					if (($attrs['discovered_via'] ?? null) === 'manual') {
+					if (($link['attrs']['discovered_via'] ?? null) === 'manual') {
 						$suppressed[$end] = true;
 					}
-					$links_on_port[$end][] = ['id' => (string) $row['id'], 'far' => (string) ($end === (string) $row['src_id'] ? $row['dst_id'] : $row['src_id'])];
+					$links_on_port[$end][] = ['id' => $link['id'], 'far' => $end === $link['src_id'] ? $link['dst_id'] : $link['src_id']];
 				}
 			}
 		}
@@ -1824,21 +1787,28 @@ class CTopologyPrototype {
 	}
 
 	public static function getNeighbors(string $deviceid): array {
-		// No DISTINCT here (unlike before the severity field existed): a neighbor reached via more than one
-		// physical_link (e.g. redundant cabling) needs every one of those links' port pairs collected so the
-		// severity aggregation below sees every relevant port, not just whichever row happened to come first.
+		// A neighbor reached via more than one link (e.g. redundant cabling) needs every one of those links' port pairs collected so the
+		// severity aggregation below sees every relevant port, not just whichever link happened to come first.
 		$contradictions = self::getContradictions();
-		$result = DBselect(
-			'SELECT device.id,device.type,device.attrs,link.attrs AS link_attrs,link.id AS link_id,local_port.id AS local_port_id,'.
-				'remote_port.id AS remote_port_id'.
-			' FROM topo_nodes local_port'.
-			' JOIN topo_edges link ON link.type='.zbx_dbstr('physical_link').
-				' AND (link.src_id=local_port.id OR link.dst_id=local_port.id)'.
-			' JOIN topo_nodes remote_port ON remote_port.id='.
-				'CASE WHEN link.src_id=local_port.id THEN link.dst_id ELSE link.src_id END'.
-			' JOIN topo_nodes device ON device.id=remote_port.device_id AND device.type='.zbx_dbstr('device').
-			' WHERE local_port.device_id='.zbx_dbstr($deviceid)
-		);
+		$known = $unknown = [];      // the links of the Device: with a far Port, without one
+		foreach (CTopologyLinks::onDevices([$deviceid]) as $link) {
+			$near = $link['src_device'] === $deviceid;
+			$other = $near ? $link['dst_device'] : $link['src_device'];
+			if ($link['dst_id'] !== null) {
+				$known[] = ['id' => $other, 'link' => $link, 'local_port_id' => $near ? $link['src_id'] : $link['dst_id'], 'remote_port_id' => $near ? $link['dst_id'] : $link['src_id']];
+			}
+			else {
+				$unknown[] = ['id' => $other, 'link' => $link, 'local_port_id' => $near ? $link['src_id'] : null, 'remote_port_id' => $near ? null : $link['src_id']];
+			}
+		}
+		$names = [];
+		$ids = array_values(array_unique(array_filter(array_column(array_merge($known, $unknown), 'id'))));
+		if ($ids) {
+			$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE '.dbConditionId('id', $ids).' AND type='.zbx_dbstr('device'));
+			while ($row = DBfetch($cursor)) {
+				$names[$row['id']] = self::attrs($row)['sysname'] ?? null;
+			}
+		}
 
 		// $discovered_via buffered per neighbor during the fetch loop, same as before — what
 		// changed is that 'represented' is no longer resolved inline per row. That used to mean
@@ -1849,37 +1819,38 @@ class CTopologyPrototype {
 		$neighbors = [];
 		$discovered_via = [];
 		$discovery_source = [];
-		// staleness indicator (topology-1-model.md "Disappearance and staleness"): last_seen of whichever physical_link row is currently "the" one
+		// staleness indicator (topology-1-model.md "Disappearance and staleness"): last_seen of whichever link is currently "the" one
 		// shown for this neighbor — updated in lockstep with $link_ports below (same row wins both).
 		$last_seen = [];
 		// Which specific port pair to LABEL the link with, for the "Link details" panel — a
-		// neighbor reached via more than one physical_link (redundant cabling) still only shows
+		// neighbor reached via more than one link (redundant cabling) still only shows
 		// one pair, upgraded to an LLDP-confirmed pair the same moment $discovered_via upgrades
 		// (below), rather than tracking it completely independently.
 		$link_ports = [];
 		// The stored link that $link_ports labels, with its attrs: the per-link fields of the answer (topology-1-model.md "API")
 		// are read from it, so they describe the same link as the port pair does.
 		$shown = [];
-		while ($row = DBfetch($result)) {
+		foreach ($known as $row) {
+			if (!array_key_exists($row['id'], $names)) {
+				continue;
+			}
+			$link_attrs = $row['link']['attrs'];
 			if (!array_key_exists($row['id'], $neighbors)) {
-				$attrs = self::attrs($row);
-				$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => $attrs['sysname'],
-					'monitoring_state' => null];
+				$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => $names[$row['id']], 'monitoring_state' => null];
 				$discovered_via[$row['id']] = 'manual';
 				$discovery_source[$row['id']] = 'manual';
 				$link_ports[$row['id']] = ['local' => $row['local_port_id'], 'remote' => $row['remote_port_id']];
-				$shown[$row['id']] = ['edge_id' => $row['link_id'], 'attrs' => self::attrs(['attrs' => $row['link_attrs']])];
+				$shown[$row['id']] = ['edge_id' => $row['link']['id'], 'attrs' => $link_attrs];
 			}
 
-			// A neighbor can be reached by more than one physical_link (e.g. one manually declared, one
+			// A neighbor can be reached by more than one link (e.g. one manually declared, one
 			// LLDP-discovered via a different port pair). Same "most-confirmed wins" precedent used
 			// throughout this class: if any one of them is LLDP-confirmed, render the neighbor link as such.
-			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
 			$row_last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
 			if (($link_attrs['discovered_via'] ?? 'lldp') !== 'manual') {
 				if ($discovered_via[$row['id']] !== 'lldp') {
 					$link_ports[$row['id']] = ['local' => $row['local_port_id'], 'remote' => $row['remote_port_id']];
-					$shown[$row['id']] = ['edge_id' => $row['link_id'], 'attrs' => $link_attrs];
+					$shown[$row['id']] = ['edge_id' => $row['link']['id'], 'attrs' => $link_attrs];
 					$last_seen[$row['id']] = $row_last_seen;
 					$discovery_source[$row['id']] = (string) ($link_attrs['discovered_via'] ?? 'lldp');
 				}
@@ -1890,42 +1861,22 @@ class CTopologyPrototype {
 			}
 		}
 
-		// Device-level links (topology-1-model.md "`device_link` (Port → Device)"): a Device reached only through a link that ends at a
-		// Device is a neighbor too. Both directions: a link from one of this Device's ports to the neighbor, and a link
-		// from one of the neighbor's ports to this Device. A neighbor that is also reached by a physical_link keeps
-		// that one (port-level precision wins), as it does for several physical links.
-		$link_types = [];
-		$device_level = DBselect(
-			'SELECT device.id,device.attrs,link.attrs AS link_attrs,link.id AS link_id,local_port.id AS local_port_id,'.
-				'NULL AS remote_port_id'.
-			' FROM topo_nodes local_port'.
-			' JOIN topo_edges link ON link.type='.zbx_dbstr('device_link').' AND link.src_id=local_port.id'.
-			' JOIN topo_nodes device ON device.id=link.dst_id AND device.type='.zbx_dbstr('device').
-			' WHERE local_port.device_id='.zbx_dbstr($deviceid).
-			' UNION ALL '.
-			'SELECT device.id,device.attrs,link.attrs AS link_attrs,link.id AS link_id,NULL AS local_port_id,'.
-				'remote_port.id AS remote_port_id'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes remote_port ON remote_port.id=link.src_id'.
-			' JOIN topo_nodes device ON device.id=remote_port.device_id AND device.type='.zbx_dbstr('device').
-			' WHERE link.type='.zbx_dbstr('device_link').' AND link.dst_id='.zbx_dbstr($deviceid)
-		);
-		while ($row = DBfetch($device_level, false)) {
-			// Already reached by a physical_link (port-level precision wins) or by another device-level link.
-			if ((string) $row['id'] === $deviceid || array_key_exists($row['id'], $neighbors)) {
+		// A Device reached only through links whose far Port is not known is a neighbor too, from either side. A neighbor that is also reached by a link with both Ports keeps
+		// that one (port-level precision wins), as it does for several links.
+		$port_unknown = [];
+		foreach ($unknown as $row) {
+			if ($row['id'] === $deviceid || !array_key_exists($row['id'], $names) || array_key_exists($row['id'], $neighbors)) {
 				continue;
 			}
-			$link_attrs = json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR);
-			$row_last_seen = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
+			$link_attrs = $row['link']['attrs'];
 			$source = (string) ($link_attrs['discovered_via'] ?? 'lldp');
-			$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => self::attrs($row)['sysname'] ?? null,
-				'monitoring_state' => null];
-			$link_types[$row['id']] = 'device_link';
+			$neighbors[$row['id']] = ['id' => $row['id'], 'type' => 'device', 'name' => $names[$row['id']], 'monitoring_state' => null];
+			$port_unknown[$row['id']] = true;
 			$link_ports[$row['id']] = ['local' => $row['local_port_id'], 'remote' => $row['remote_port_id']];
-			$shown[$row['id']] = ['edge_id' => $row['link_id'], 'attrs' => $link_attrs];
+			$shown[$row['id']] = ['edge_id' => $row['link']['id'], 'attrs' => $link_attrs];
 			$discovered_via[$row['id']] = $source === 'manual' ? 'manual' : 'lldp';
 			$discovery_source[$row['id']] = $source;
-			$last_seen[$row['id']] = $row_last_seen;
+			$last_seen[$row['id']] = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
 		}
 
 		$contradiction_by_edge = array_column($contradictions, null, 'edge_id');
@@ -1953,9 +1904,8 @@ class CTopologyPrototype {
 		$port_loads = self::getPortLoads($port_itemids);
 
 		foreach ($neighbors as $id => &$neighbor) {
-			// 'physical_link', or 'device_link' for a neighbor reached only through a link that ends at a Device (its
-			// far port is unknown: no remote_port, and the frontend takes the line from the relations, not from here).
-			$neighbor['link_type'] = $link_types[$id] ?? 'physical_link';
+			// reached only through a link whose far Port is not known (no remote_port; the frontend takes the line from the relations, not from here)
+			$neighbor['port_unknown'] = isset($port_unknown[$id]);
 			$neighbor['represented'] = isset($represented_ids[$id]);
 			$neighbor['represented_hostid'] = $representing_hostids[$id] ?? null;
 			$neighbor['discovered_via'] = $discovered_via[$id];
@@ -1972,12 +1922,11 @@ class CTopologyPrototype {
 			$neighbor['load_reason'] = ['remote' => isset($port_loads[$link_ports[$id]['remote']]) ? null : ($items_of_port[(string) $link_ports[$id]['remote']]['reason'] ?? null)];
 			$neighbor['last_seen'] = isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null;
 			// 2.104 (V-13): the mark of a port-level link whose far Device the LLDP and the CDP rows name at different ports
-			$neighbor['ports_differ'] = $neighbor['link_type'] === 'physical_link' && is_array($link_attrs['ports_differ'] ?? null)
+			$neighbor['ports_differ'] = !$neighbor['port_unknown'] && is_array($link_attrs['ports_differ'] ?? null)
 				? ['lldp' => (string) ($link_attrs['ports_differ']['lldp'] ?? ''), 'cdp' => (string) ($link_attrs['ports_differ']['cdp'] ?? '')] : null;
-			// far_port_reason and the hint exist on device_links only; the hint is untrusted text, escaped on render.
-			$neighbor['far_port_reason'] = $neighbor['link_type'] === 'device_link'
-				? (string) ($link_attrs['far_port_reason'] ?? '') : null;
-			$neighbor['far_port_hint'] = $neighbor['link_type'] === 'device_link' && is_array($link_attrs['far_port_hint'] ?? null)
+			// far_port_reason and the hint exist only when the far Port is not known; the hint is untrusted text, escaped on render.
+			$neighbor['far_port_reason'] = $neighbor['port_unknown'] ? (string) ($link_attrs['far_port_reason'] ?? '') : null;
+			$neighbor['far_port_hint'] = $neighbor['port_unknown'] && is_array($link_attrs['far_port_hint'] ?? null)
 				? $link_attrs['far_port_hint'] : null;
 			// Only a manual link has one: 'contradicted' (an unacknowledged hidden neighbor), 'acknowledged' (all of them are), or null.
 			$entry = $contradiction_by_edge[$link['edge_id']] ?? null;
@@ -2044,34 +1993,40 @@ class CTopologyPrototype {
 
 	/**
 	 * The port table of a Device (topology-1-model.md §11 /ports, §12.5 "Port table groups"): each port in exactly one group, by the first rule that is true:
-	 * connected (an end of a physical_link or device_link; faded counts), lag, mgmt, virtual (by if_type), mac_only (learned_macs not
+	 * connected (an end of a link; faded counts), lag, mgmt, virtual (by if_type), mac_only (learned_macs not
 	 * empty or learned_mac_count set), no_neighbor (all other ports). oper_status / admin_status are columns, not groups. Groups in this order; an empty
 	 * group is left out. Each port carries its group id.
 	 */
 	public static function getPorts(string $deviceid): array {
 		$groups = array_fill_keys(self::PORT_GROUPS, []);
-		$result = DBselect(
-			'SELECT port.id,port.attrs,port.lag_id,link.id AS linkid,link.attrs AS link_attrs,'.
-				'CASE WHEN link.src_id=port.id THEN link.dst_id ELSE link.src_id END AS linked_port_id'.
-			' FROM topo_nodes port'.
-			' LEFT JOIN topo_edges link ON link.type='.zbx_dbstr('physical_link').
-				' AND (link.src_id=port.id OR link.dst_id=port.id)'.
-			' WHERE port.type='.zbx_dbstr('port').' AND port.device_id='.zbx_dbstr($deviceid).
-			' ORDER BY port.id'
-		);
+		$result = DBselect('SELECT port.id,port.attrs,port.lag_id FROM topo_nodes port WHERE port.type='.zbx_dbstr('port').' AND port.device_id='.zbx_dbstr($deviceid).' ORDER BY port.id');
+		$port_rows = [];
+		while ($row = DBfetch($result, false)) {
+			$port_rows[] = $row;
+		}
+		// the links of these Ports: with a far Port at either end; without one, from the near Port only
+		$links = CTopologyLinks::onPorts(array_column($port_rows, 'id'));
+		$at_port = $without_far = [];
+		foreach ($links as $link) {
+			if ($link['dst_id'] === null) {
+				$without_far[$link['src_id']] = $link;
+			}
+			else {
+				$at_port[$link['src_id']] ??= [$link, $link['dst_id']];
+				$at_port[$link['dst_id']] ??= [$link, $link['src_id']];
+			}
+		}
 
-		// DBfetch(..., false) — see GOTCHAS.md #1: with the default $convertNulls=true, a disconnected/mgmt
-		// port's unmatched linkid came back as '0' instead of null, so `linkid !== null` was always true and
-		// every port (management ports included) was misreported as LLDP-connected.
 		// Buffered into $rows first (rather than resolving 'connected_to' inline per row) so the
 		// linked-device-name lookup below can run as ONE batched query for every connected port
-		// instead of one getLinkedDeviceName() call per port — the difference between one extra
+		// instead of one call per port — the difference between one extra
 		// DB round trip and dozens, on a device with many connected ports.
 		$rows = [];
 		$connected_port_ids = [];
-		while ($row = DBfetch($result, false)) {
-			$rows[] = $row;
-			if ($row['linkid'] !== null) {
+		foreach ($port_rows as $row) {
+			[$link, $linked] = $at_port[$row['id']] ?? [null, null];
+			$rows[] = $row + ['linkid' => $link['id'] ?? null, 'link_attrs' => $link['attrs'] ?? [], 'linked_port_id' => $linked];
+			if ($link !== null) {
 				$connected_port_ids[] = $row['id'];
 			}
 		}
@@ -2096,24 +2051,22 @@ class CTopologyPrototype {
 			}
 		}
 
-		// Device-level links (device-level-edge spec): a port whose link ends at a Device is connected too, to a Device
-		// whose port is not known.
-		$device_level = [];
-		$cursor = DBselect(
-			'SELECT link.id,link.src_id,link.dst_id,link.attrs,device.attrs AS device_attrs'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes port ON port.id=link.src_id AND port.device_id='.zbx_dbstr($deviceid).
-			' JOIN topo_nodes device ON device.id=link.dst_id'.
-			' WHERE link.type='.zbx_dbstr('device_link')
-		);
-		while ($link = DBfetch($cursor)) {
-			$link_attrs = json_decode($link['attrs'], true, 512, JSON_THROW_ON_ERROR) ?: [];
-			$device_level[$link['src_id']] = [
+		// A port whose link has no far Port is connected too, to a Device whose port is not known.
+		$port_unknown = [];
+		$device_attrs = [];
+		if ($without_far) {
+			$cursor = DBselect('SELECT id,attrs FROM topo_nodes WHERE '.dbConditionId('id', array_values(array_unique(array_column($without_far, 'dst_device')))));
+			while ($device = DBfetch($cursor)) {
+				$device_attrs[$device['id']] = self::attrs($device);
+			}
+		}
+		foreach ($without_far as $port_id => $link) {
+			$link_attrs = $link['attrs'];
+			$port_unknown[$port_id] = [
 				'id' => $link['id'], 'discovered_via' => (string) ($link_attrs['discovered_via'] ?? 'lldp'),
 				'reason' => (string) ($link_attrs['far_port_reason'] ?? ''),
-				'device' => self::nodeLabel('device', null, ...array_map(static fn (string $key): ?string =>
-					json_decode($link['device_attrs'], true)[$key] ?? null, ['sysname', 'chassis_id', 'mgmt_ip'])),
-				'device_id' => (string) $link['dst_id'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null, 'faded' => !empty($link_attrs['faded'])
+				'device' => self::nodeLabel('device', null, ...array_map(static fn (string $key): ?string => $device_attrs[$link['dst_device']][$key] ?? null, ['sysname', 'chassis_id', 'mgmt_ip'])),
+				'device_id' => $link['dst_device'], 'last_seen' => isset($link_attrs['last_seen']) ? (int) $link_attrs['last_seen'] : null, 'faded' => !empty($link_attrs['faded'])
 			];
 		}
 
@@ -2123,7 +2076,7 @@ class CTopologyPrototype {
 		$wanted = [];
 		foreach ($rows as $row) {
 			$attrs = self::attrs($row);
-			if ($row['linkid'] !== null || isset($device_level[$row['id']]) || self::bindingOf($attrs) !== null) {
+			if ($row['linkid'] !== null || isset($port_unknown[$row['id']]) || self::bindingOf($attrs) !== null) {
 				$wanted[] = $row['id'];
 			}
 		}
@@ -2143,7 +2096,7 @@ class CTopologyPrototype {
 		}
 		$itemids_by_port = [];
 		foreach ($rows as $row) {
-			if ($row['linkid'] !== null || isset($device_level[$row['id']])) {
+			if ($row['linkid'] !== null || isset($port_unknown[$row['id']])) {
 				$itemids_by_port[$row['id']] = $items_of_port[(string) $row['id']]['itemids'] ?? [];
 			}
 		}
@@ -2151,15 +2104,13 @@ class CTopologyPrototype {
 
 		foreach ($rows as $row) {
 			$attrs = self::attrs($row);
-			$discovered_via = $row['linkid'] !== null
-				? (json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR)['discovered_via'] ?? 'lldp')
-				: null;
+			$discovered_via = $row['linkid'] !== null ? ($row['link_attrs']['discovered_via'] ?? 'lldp') : null;
 
-			$device_link = $row['linkid'] === null ? ($device_level[$row['id']] ?? null) : null;
-			$link_attrs_of_row = $row['linkid'] !== null ? (json_decode($row['link_attrs'], true, 512, JSON_THROW_ON_ERROR) ?: []) : [];
+			$unknown = $row['linkid'] === null ? ($port_unknown[$row['id']] ?? null) : null;
+			$link_attrs_of_row = $row['link_attrs'];
 			$learned_macs = array_values((array) ($attrs['learned_macs'] ?? []));
 			$learned_mac_count = isset($attrs['learned_mac_count']) ? (int) $attrs['learned_mac_count'] : null;
-			$group = self::portGroup($row['linkid'] !== null || $device_link !== null, (string) ($attrs['if_type'] ?? 'physical'), $learned_macs,
+			$group = self::portGroup($row['linkid'] !== null || $unknown !== null, (string) ($attrs['if_type'] ?? 'physical'), $learned_macs,
 				$learned_mac_count);
 
 			$entry = [
@@ -2176,17 +2127,17 @@ class CTopologyPrototype {
 				'status' => $attrs['oper_status'] ?? null, 'admin_status' => $attrs['admin_status'] ?? null,
 				// a LAG member shows the name of its LAG (§12.5)
 				'lag' => $row['lag_id'] !== null ? ($lag_names[$row['lag_id']] ?? null) : null,
-				'connected_to' => $linked_names[$row['id']] ?? $device_link['device'] ?? null,
+				'connected_to' => $linked_names[$row['id']] ?? $unknown['device'] ?? null,
 				'linked_port_id' => $row['linkid'] !== null ? $row['linked_port_id'] : null,
 				// 2.75 (§12.5 "Links"): the link's id, the far port and its LAG, the far Device, when the link was last confirmed, the load of this port, the LAG id of this port
-				'edge_id' => $row['linkid'] ?? $device_link['id'] ?? null,
+				'edge_id' => $row['linkid'] ?? $unknown['id'] ?? null,
 				'lag_id' => $row['lag_id'] === null || (string) $row['lag_id'] === '0' ? null : (string) $row['lag_id'],
 				'remote_port' => $row['linkid'] !== null ? ($far_details[$row['linked_port_id']]['name'] ?? null) : null,
 				'remote_lag_id' => $row['linkid'] !== null ? ($far_details[$row['linked_port_id']]['lag_id'] ?? null) : null,
 				'remote_lag' => $row['linkid'] !== null ? ($far_details[$row['linked_port_id']]['lag_name'] ?? null) : null,
-				'remote_device_id' => $row['linkid'] !== null ? ($far_devices[$row['linked_port_id']] ?? null) : ($device_link['device_id'] ?? null),
-				'last_seen' => $row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($device_link['last_seen'] ?? null),
-				'stale' => $row['linkid'] !== null ? !empty($link_attrs_of_row['faded']) : !empty($device_link['faded']),
+				'remote_device_id' => $row['linkid'] !== null ? ($far_devices[$row['linked_port_id']] ?? null) : ($unknown['device_id'] ?? null),
+				'last_seen' => $row['linkid'] !== null ? (isset($link_attrs_of_row['last_seen']) ? (int) $link_attrs_of_row['last_seen'] : null) : ($unknown['last_seen'] ?? null),
+				'stale' => $row['linkid'] !== null ? !empty($link_attrs_of_row['faded']) : !empty($unknown['faded']),
 				'speed' => self::speedBps($attrs['speed'] ?? null),
 				// 2.100: the port alias (ifAlias) of this port and of the far port, shown only; the mark "speed mismatch" of a port-level link whose ends are up reporter ports with different speeds (V-25)
 				'alias' => ($attrs['alias'] ?? '') !== '' ? (string) $attrs['alias'] : null,
@@ -2195,13 +2146,13 @@ class CTopologyPrototype {
 					&& ($m = CTopologySpeed::mismatch(self::portFacts($attrs) + ['oper_status' => $attrs['oper_status'] ?? null], $far_details[$row['linked_port_id']] ?? [])) !== null
 					? ['local' => $m['a'], 'remote' => $m['b']] : null,
 				// (no `load` key on a port that is not in the Links section, set below)
-				// A device-level link: the link's id and why its far port is unknown (null for a port-level one).
-				'device_link_id' => $device_link['id'] ?? null,
-				'far_port_reason' => $device_link['reason'] ?? null,
+				// A link with no far Port: its id and why the far Port is not known (null for a link with one).
+				'port_unknown_id' => $unknown['id'] ?? null,
+				'far_port_reason' => $unknown['reason'] ?? null,
 				// group mac_only: the MACs the switch learned on the port, or their number only above the MAC limit (§6.6)
 				'learned_macs' => $group === 'mac_only' ? $learned_macs : [],
 				'learned_mac_count' => $group === 'mac_only' ? $learned_mac_count : null,
-				'source' => $device_link !== null ? ($device_link['discovered_via'] === 'manual' ? 'Manual' : 'LLDP')
+				'source' => $unknown !== null ? ($unknown['discovered_via'] === 'manual' ? 'Manual' : 'LLDP')
 					: ($discovered_via === 'manual' ? 'Manual' : ($row['linkid'] !== null ? 'LLDP'
 					: ($group === 'mac_only' ? 'FDB' : '-')))
 			];
@@ -2380,7 +2331,7 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * A manual physical_link between two ports. It takes the place of the discovered links on them, also of one with the same ends (topology-1-model.md §9.1).
+	 * A manual link between two ports. It takes the place of the discovered links on them, also of one with the same ends (topology-1-model.md §9.1).
 	 *
 	 * @return string  the edge id
 	 */
@@ -2396,15 +2347,19 @@ class CTopologyPrototype {
 		// the direction is canonical (the numerically smaller port id is src_id), so A-B and B-A are one row
 		[$low, $high] = (int) $src_port_id < (int) $dst_port_id ? [$src_port_id, $dst_port_id] : [$dst_port_id, $src_port_id];
 
-		return self::insertManualLink('physical_link', $low, $high, $userid === null ? [] : ['created_by' => $userid, 'created_at' => time()]);
+		return self::insertManualLink($low, self::deviceOfPort($high), $high, $userid, []);
 	}
 
-	private static function insertManualLink(string $type, string $src_id, string $dst_id, array $attrs): string {
-		$id = DB::reserveIds('topo_edges', 1);
-		DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES ('.zbx_dbstr($id).','.zbx_dbstr($type).','.zbx_dbstr($src_id).','.zbx_dbstr($dst_id).','.
-			zbx_dbstr(json_encode(['discovered_via' => 'manual'] + $attrs)).','.time().')');
+	private static function deviceOfPort(string $port_id): string {
+		return (string) DBfetch(DBselect('SELECT device_id FROM topo_nodes WHERE id='.zbx_dbstr($port_id)))['device_id'];
+	}
 
-		return (string) $id;
+	private static function insertManualLink(string $src_id, string $device_id, ?string $dst_id, ?string $userid, array $values): string {
+		$now = time();
+
+		return CTopologyLinks::insert($src_id, $device_id, $dst_id, $values + ['discovered_via' => 'manual', 'created_at' => $now, 'updated_at' => $now, 'created_by' => $userid,
+			'updated_by' => $userid
+		]);
 	}
 
 	/**
@@ -2430,29 +2385,19 @@ class CTopologyPrototype {
 	}
 
 	private static function isDiscovered(array $link): bool {
-		return (self::attrs($link)['discovered_via'] ?? null) !== 'manual';
+		return ($link['attrs']['discovered_via'] ?? null) !== 'manual';
 	}
 
-	/** The port at the other end of a physical_link row (src_id, dst_id) from $port_id. */
-	private static function farPortOf(array $link, string $port_id): string {
-		return (string) $link['src_id'] === $port_id ? (string) $link['dst_id'] : (string) $link['src_id'];
-	}
+	// ---- Manual links with no far Port (topology-1-model.md "Manual links": creation) ----
 
-	// ---- Manual device-level links (topology-1-model.md "Manual links": creation) ----
-
-	/** The links on a port, either type and either end of a physical_link. A device_link occupies only its local port (model "Port uniqueness"). */
+	/** The links on a port, at either end (model "Port uniqueness"). */
 	private static function getLinksOnPort(string $port_id, ?string $except_edge_id = null): array {
-		$links = [];
-		$result = DBselect('SELECT id,type,src_id,dst_id,attrs FROM topo_edges WHERE ('.
-			'(type='.zbx_dbstr('physical_link').' AND (src_id='.zbx_dbstr($port_id).' OR dst_id='.zbx_dbstr($port_id).'))'.
-			' OR (type='.zbx_dbstr('device_link').' AND src_id='.zbx_dbstr($port_id).'))');
-		while ($row = DBfetch($result, false)) {
-			if ($except_edge_id === null || (string) $row['id'] !== $except_edge_id) {
-				$links[] = $row;
-			}
+		$links = CTopologyLinks::onPorts([$port_id]);
+		if ($except_edge_id !== null) {
+			unset($links[$except_edge_id]);
 		}
 
-		return $links;
+		return array_values($links);
 	}
 
 	/**
@@ -2472,14 +2417,12 @@ class CTopologyPrototype {
 			}
 		}
 
-		if ($discovered) {
-			DBexecute('DELETE FROM topo_edges WHERE '.dbConditionInt('id', array_keys($discovered)));
-		}
+		CTopologyLinks::delete(array_keys($discovered));
 	}
 
 	/**
-	 * A manual device_link from a local Port to a Device whose port is not chosen. Same permission and entry point as
-	 * a manual physical_link; far_port_reason = manual, no hint. It takes the place of a
+	 * A manual link from a local Port to a Device whose port is not chosen. Same permission and entry point as
+	 * a manual link of two Ports; far_port_reason = manual, no hint. It takes the place of a
 	 * discovered link on the port (model §9.1).
 	 *
 	 * @return string  the edge id
@@ -2499,84 +2442,68 @@ class CTopologyPrototype {
 
 		self::claimPortsForManualLink([$port_id]);
 
-		return self::insertManualLink('device_link', $port_id, $device_id, ['far_port_reason' => 'manual', 'created_by' => $userid, 'created_at' => time()]);
+		return self::insertManualLink($port_id, $device_id, null, $userid, ['far_port_reason' => CTopologyLinks::reasonNumber('manual')]);
 	}
 
 	/**
-	 * Delete a manual link, either type. A discovered link is not deleted: its neighbor is disabled (model §9.1).
+	 * Delete a manual link. A discovered link is not deleted: its neighbor is disabled (model §9.1).
 	 */
 	public static function removeLink(string $edge_id): void {
-		$link = DBfetch(DBselect('SELECT id,attrs FROM topo_edges WHERE id='.zbx_dbstr($edge_id).' AND '.
-			dbConditionString('type', self::LINK_TYPES), 1));
-		if (!$link) {
+		$link = CTopologyLinks::get($edge_id);
+		if ($link === null) {
 			throw new Exception('Link '.$edge_id.' does not exist.');
 		}
 		if (self::isDiscovered($link)) {
 			throw new Exception(_('Cannot delete a discovered link: disable its neighbor.'));
 		}
-		DBexecute('DELETE FROM topo_edges WHERE id='.zbx_dbstr($edge_id).' AND '.dbConditionString('type', self::LINK_TYPES));
+		CTopologyLinks::delete([$edge_id]);
 	}
 
 	/**
-	 * Convert a MANUAL link in place (same edge id): a device_link to a physical_link by choosing the far Device's
-	 * port, or a physical_link to a device_link by keeping one of its ports and dropping the other port.
-	 * Discovered links are never converted by hand: discovery owns their precision.
+	 * Change the far Port of a MANUAL link in place (same id): set it by choosing a port of the far Device, or make it not known by keeping one of the two ports and dropping the other.
+	 * Discovered links are never changed by hand: discovery owns their precision.
 	 *
-	 * @param string|null $far_port_id   device_link -> physical_link: a port of the link's far Device
-	 * @param string|null $keep_port_id  physical_link -> device_link: the port that stays the local one
+	 * @param string|null $far_port_id   the far Port is not known: a port of the link's far Device
+	 * @param string|null $keep_port_id  the far Port is known: the port that stays the local one
 	 */
 	public static function convertManualLink(string $edge_id, ?string $far_port_id, ?string $keep_port_id): void {
-		$row = self::getManualLink($edge_id);
-		$attrs = self::attrs($row);
+		$link = self::getManualLink($edge_id);
+		$no_hint = ['far_port' => '', 'far_port_descr' => '', 'far_port_type' => '', 'lldp_port' => '', 'cdp_port' => ''];
 
-		if ($row['type'] === 'device_link') {
+		if ($link['dst_id'] === null) {
 			if ($far_port_id === null) {
 				throw new Exception('Choose the far port.');
 			}
 			$far = DBfetch(DBselect('SELECT id FROM topo_nodes WHERE id='.zbx_dbstr($far_port_id).
-				' AND type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($row['dst_id']), 1));
+				' AND type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($link['dst_device']), 1));
 			if (!$far) {
 				throw new Exception('That port does not belong to the linked device.');
 			}
 			if (self::getLinksOnPort($far_port_id, $edge_id)) {
 				throw new Exception('Port '.$far_port_id.' already has a link.');
 			}
-			[$src, $dst] = (int) $row['src_id'] < (int) $far_port_id ? [$row['src_id'], $far_port_id]
-				: [$far_port_id, $row['src_id']];
-			$taken = DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('physical_link').
-				' AND src_id='.zbx_dbstr($src).' AND dst_id='.zbx_dbstr($dst), 1));
-			if ($taken) {
-				throw new Exception('These two ports are already linked.');
-			}
-			unset($attrs['far_port_reason'], $attrs['far_port_hint']);
-			DBexecute('UPDATE topo_edges SET type='.zbx_dbstr('physical_link').',src_id='.zbx_dbstr($src).
-				',dst_id='.zbx_dbstr($dst).',attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
+			[$src, $dst] = (int) $link['src_id'] < (int) $far_port_id ? [$link['src_id'], $far_port_id] : [$far_port_id, $link['src_id']];
+			CTopologyLinks::update($edge_id, ['src_portid' => $src, 'dst_portid' => $dst, 'dst_deviceid' => self::deviceOfPort($dst), 'far_port_reason' => 0] + $no_hint);
 
 			return;
 		}
 
-		if ($keep_port_id === null || !in_array((string) $keep_port_id, [(string) $row['src_id'], (string) $row['dst_id']], true)) {
+		if ($keep_port_id === null || !in_array((string) $keep_port_id, [$link['src_id'], $link['dst_id']], true)) {
 			throw new Exception('Choose which port of the link stays.');
 		}
-		$other_port = (string) $keep_port_id === (string) $row['src_id'] ? $row['dst_id'] : $row['src_id'];
+		$other_port = (string) $keep_port_id === $link['src_id'] ? $link['dst_id'] : $link['src_id'];
 		$device = DBfetch(DBselect('SELECT device_id FROM topo_nodes WHERE id='.zbx_dbstr($other_port).
 			' AND type='.zbx_dbstr('port'), 1));
 		if (!$device || $device['device_id'] === null) {
 			throw new Exception('The other port has no device.');
 		}
-		$taken = DBfetch(DBselect('SELECT id FROM topo_edges WHERE type='.zbx_dbstr('device_link').
-			' AND src_id='.zbx_dbstr($keep_port_id).' AND dst_id='.zbx_dbstr($device['device_id']), 1));
-		if ($taken) {
-			throw new Exception('That port already has a device-level link to the device.');
-		}
-		$attrs['far_port_reason'] = 'manual';
-		DBexecute('UPDATE topo_edges SET type='.zbx_dbstr('device_link').',src_id='.zbx_dbstr($keep_port_id).
-			',dst_id='.zbx_dbstr($device['device_id']).',attrs='.zbx_dbstr(json_encode($attrs)).
-			' WHERE id='.zbx_dbstr($edge_id));
+		CTopologyLinks::update($edge_id, ['src_portid' => $keep_port_id, 'dst_portid' => null, 'dst_deviceid' => $device['device_id'],
+			'far_port_reason' => CTopologyLinks::reasonNumber('manual')
+		] + $no_hint);
 	}
 
 	// topology-1-model.md "`represented_by` (Device → Host or Proxy)": represented_by is 1:1 on both ends, stored as three columns on the Device's own row
-	// (represented_by_node_id/represented_by_matched_by/represented_by_at) — not a topo_edges row.
+	// (represented_by_node_id/represented_by_matched_by/represented_by_at) — not a link row.
 	// $matched_by defaults to 'manual' for the user-triggered /promote endpoint (no MAC validation
 	// happens here, or ever — promotion is a deliberate user action per topology-1-model.md "Manual `/promote` and `/depromote`", independent of the
 	// automatic inventory MAC match, which the run does itself with 'mac'); the run also passes 'reporter_self'. matched_mac is deliberately NOT accepted/stored here
@@ -2731,15 +2658,7 @@ class CTopologyPrototype {
 	 *               'confirmed_from' => [host names], 'contradicted' => bool]
 	 */
 	public static function getContradictions(): array {
-		$manual = [];
-		$result = DBselect('SELECT id,type,src_id,dst_id,attrs,created_at FROM topo_edges WHERE '.
-			dbConditionString('type', self::LINK_TYPES));
-		while ($row = DBfetch($result, false)) {
-			$attrs = self::attrs($row);
-			if (($attrs['discovered_via'] ?? 'manual') === 'manual') {
-				$manual[$row['id']] = ['row' => $row, 'attrs' => $attrs];
-			}
-		}
+		$manual = CTopologyLinks::find('l.discovered_via='.zbx_dbstr('manual'));
 		if (!$manual) {
 			return [];
 		}
@@ -2748,14 +2667,14 @@ class CTopologyPrototype {
 		$visible_hostids = self::getVisibleHostIds();
 		if ($visible_hostids) {
 			$cursor = DBselect(
-				'SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.first_seen,'.
+				'SELECT o.row_id AS id,o.local_port_id,o.remote_key,o.remote_attrs,o.outcome,o.linkid AS edge_id,o.device_id,o.first_seen,'.
 					'h.hostid,h.name AS host_name'.
 				' FROM topo_link_state o'.
 				' JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id'.
 				' JOIN items i ON i.itemid=lr.itemid AND i.status='.ITEM_STATUS_ACTIVE.
 				' JOIN topo_lld_snapshot snapshot ON snapshot.itemid=lr.itemid AND '.CTopologyRunRow::RULE_IS_TOPOLOGY.
 				' JOIN hosts h ON h.hostid=i.hostid AND h.status='.HOST_STATUS_MONITORED.
-				' WHERE '.dbConditionId('o.edge_id', array_keys($manual)).
+				' WHERE '.dbConditionId('o.linkid', array_keys($manual)).
 					' AND '.dbConditionString('o.outcome', ['shadowed', 'applied']).
 					' AND '.dbConditionId('h.hostid', $visible_hostids).
 				' ORDER BY o.first_seen,o.row_id'
@@ -2768,13 +2687,12 @@ class CTopologyPrototype {
 		$port_ids = [];
 		$device_ids = [];
 		foreach ($manual as $id => $link) {
-			// A device_link ends at a Device (topology-1-model.md "`device_link` (Port → Device)"): dst_id is a node of type device, not a port.
-			$port_ids[] = $link['row']['src_id'];
-			if ($link['row']['type'] === 'physical_link') {
-				$port_ids[] = $link['row']['dst_id'];
+			$port_ids[] = $link['src_id'];
+			if ($link['dst_id'] !== null) {
+				$port_ids[] = $link['dst_id'];
 			}
 			else {
-				$device_ids[] = $link['row']['dst_id'];
+				$device_ids[] = $link['dst_device'];
 			}
 			foreach ($observations[$id] ?? [] as $observation) {
 				$port_ids[] = $observation['local_port_id'];
@@ -2819,14 +2737,14 @@ class CTopologyPrototype {
 			// The Ports and Devices the manual link itself joins. A neighbor that is one of those Devices is this link's own far
 			// end seen at another precision (topology-1-model.md "Confirmation by discovery"): not a hidden neighbor, so not
 			// a contradiction. The hidden neighbor itself is decided by CTopologyContradiction::hiddenNeighbor(), shared with the run.
-			$device_level = $link['row']['type'] === 'device_link';
-			$end_ports = [(int) $link['row']['src_id']];
-			if (!$device_level) {
-				$end_ports[] = (int) $link['row']['dst_id'];
+			$far_known = $link['dst_id'] !== null;
+			$end_ports = [(int) $link['src_id']];
+			if ($far_known) {
+				$end_ports[] = (int) $link['dst_id'];
 			}
 			$end_devices = array_values(array_filter([
-				(int) ($ports[$link['row']['src_id']]['device_id'] ?? 0),
-				(int) ($device_level ? $link['row']['dst_id'] : ($ports[$link['row']['dst_id']]['device_id'] ?? 0))
+				(int) ($ports[$link['src_id']]['device_id'] ?? 0),
+				(int) ($far_known ? ($ports[$link['dst_id']]['device_id'] ?? 0) : $link['dst_device'])
 			]));
 
 			$shadows = [];
@@ -2872,20 +2790,20 @@ class CTopologyPrototype {
 				continue;
 			}
 
-			$device_b = $device_level ? $link['row']['dst_id'] : ($ports[$link['row']['dst_id']]['device_id'] ?? null);
+			$device_b = $far_known ? ($ports[$link['dst_id']]['device_id'] ?? null) : $link['dst_device'];
 			$result[] = [
-				'edge_id' => $id, 'type' => $link['row']['type'],
-				'port_a' => $link['row']['src_id'], 'port_b' => $device_level ? null : $link['row']['dst_id'],
-				'port_a_name' => $ports[$link['row']['src_id']]['name'] ?? null,
-				'port_b_name' => $device_level ? null : ($ports[$link['row']['dst_id']]['name'] ?? null),
-				'device_a' => $ports[$link['row']['src_id']]['device_id'] ?? null,
+				'edge_id' => (string) $id, 'port_unknown' => !$far_known,
+				'port_a' => $link['src_id'], 'port_b' => $link['dst_id'],
+				'port_a_name' => $ports[$link['src_id']]['name'] ?? null,
+				'port_b_name' => $far_known ? ($ports[$link['dst_id']]['name'] ?? null) : null,
+				'device_a' => $ports[$link['src_id']]['device_id'] ?? null,
 				'device_b' => $device_b,
-				'device_a_name' => $devices[$ports[$link['row']['src_id']]['device_id'] ?? 0] ?? null,
+				'device_a_name' => $devices[$ports[$link['src_id']]['device_id'] ?? 0] ?? null,
 				'device_b_name' => $devices[$device_b ?? 0] ?? null,
-				'created_at' => (int) $link['row']['created_at'],
+				'created_at' => $link['created_at'],
 				// 2.145 (D42): the manual link that the operator accepted discovery for: replaced at the next run
-				'accepted_at' => isset(self::attrs($link['row'])['accepted_at']) ? (int) self::attrs($link['row'])['accepted_at'] : null,
-				'accepted_by' => isset(self::attrs($link['row'])['accepted_at']) ? (string) (self::attrs($link['row'])['accepted_by'] ?? '') : null,
+				'accepted_at' => isset($link['attrs']['accepted_at']) ? (int) $link['attrs']['accepted_at'] : null,
+				'accepted_by' => isset($link['attrs']['accepted_at']) ? (string) ($link['attrs']['accepted_by'] ?? '') : null,
 				'acks' => array_values($acks),
 				'shadows' => $shadows,
 				'confirmed_from' => array_keys($confirmed_from),
@@ -2897,13 +2815,12 @@ class CTopologyPrototype {
 	}
 
 	private static function getManualLink(string $edge_id): array {
-		$row = DBfetch(DBselect('SELECT id,type,src_id,dst_id,attrs FROM topo_edges WHERE id='.zbx_dbstr($edge_id).
-			' AND '.dbConditionString('type', self::LINK_TYPES)), false);
-		if (!$row || (self::attrs($row)['discovered_via'] ?? 'manual') !== 'manual') {
+		$link = ctype_digit($edge_id) ? CTopologyLinks::get($edge_id) : null;
+		if ($link === null || self::isDiscovered($link)) {
 			throw new Exception('Only a manual link can be resolved this way.');
 		}
 
-		return $row;
+		return $link;
 	}
 
 	private static function getContradictionOf(string $edge_id): ?array {
@@ -2917,7 +2834,7 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * Accept discovery for one or several manual links (topology-1-model.md §9.6, 2.145; D42; FR-C O-3): marks each manual link M as accepted (`accepted_at`, `accepted_by` in its attrs; ingest keeps
+	 * Accept discovery for one or several manual links (topology-1-model.md §9.6, 2.145; D42; FR-C O-3): marks each manual link M as accepted (`accepted_at`, `accepted_by`; ingest keeps
 	 * them as it keeps `shadow_ack`) and requests a full run (§6.1). Nothing else happens in the request: no link is deleted and no run is executed here. The next full run deletes every accepted
 	 * manual link at its start, before Observe, and applies the rules (topology_close.c). Until then M stays on the graph, drawn as accepted ("Replaced at the next run"), with its hidden
 	 * neighbors and ghost lines. Runs under the run lock of the caller (CTopologyRunRow::guard). Every manual link is checked before the first is marked: one that is not a manual link, is not
@@ -2927,32 +2844,27 @@ class CTopologyPrototype {
 	 *
 	 * @return array  ['linkids' => [...], 'run' => ['status' => 'requested', 'requested_at' => int]]
 	 */
-	public static function acceptDiscovery(array $edge_ids, ?string $by = null, ?int $user_type = null): array {
+	public static function acceptDiscovery(array $edge_ids, ?string $userid = null, ?int $user_type = null): array {
 		$edge_ids = array_values(array_unique(array_map('strval', $edge_ids)));
 		if (CTopologyRunRow::owner() === null) {
 			throw new Exception('Accept discovery runs under the run lock.');
 		}
 
-		$rows = [];
 		foreach ($edge_ids as $edge_id) {
-			$row = self::getManualLink($edge_id);
-			if (isset(self::attrs($row)['accepted_at'])) {
+			$link = self::getManualLink($edge_id);
+			if (isset($link['attrs']['accepted_at'])) {
 				throw new Exception('Discovery is accepted for this manual link already; it is replaced at the next run.');
 			}
 			$entry = self::getContradictionOf($edge_id);
 			if ($entry === null || !$entry['contradicted']) {
 				throw new Exception('This manual link is not contradicted by discovery.');
 			}
-			$rows[$edge_id] = $row;
 		}
 
 		$now = time();
-		$by = $by ?? (string) (CWebUser::$data['username'] ?? '');
-		foreach ($rows as $edge_id => $row) {
-			$attrs = self::attrs($row);
-			$attrs['accepted_at'] = $now;
-			$attrs['accepted_by'] = $by;
-			DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
+		$userid = $userid ?? (string) CWebUser::$data['userid'];
+		foreach ($edge_ids as $edge_id) {
+			CTopologyLinks::update($edge_id, ['accepted_at' => $now, 'accepted_by' => $userid]);
 		}
 
 		// D111 item 4: while the automatic runs are stopped after a crash, the request of a user who is not Super admin waits (reason `data`) until the stop ends
@@ -2970,9 +2882,9 @@ class CTopologyPrototype {
 	/**
 	 * Keep manual: acknowledge one hidden neighbor Device. Idempotent: the first entry for a Device is kept.
 	 */
-	public static function keepManual(string $edge_id, string $device_id, string $username): void {
-		$row = self::getManualLink($edge_id);
-		if (isset(self::attrs($row)['accepted_at'])) {
+	public static function keepManual(string $edge_id, string $device_id, ?string $userid): void {
+		$link = self::getManualLink($edge_id);
+		if (isset($link['attrs']['accepted_at'])) {
 			throw new Exception('Discovery is accepted for this manual link; it is replaced at the next run.');      // 2.145: no Keep manual on an accepted link
 		}
 		$entry = self::getContradictionOf($edge_id);
@@ -2987,33 +2899,22 @@ class CTopologyPrototype {
 			throw new Exception('That device is not hidden by this manual link.');
 		}
 
-		$attrs = self::attrs($row);
-		$acks = $attrs['shadow_ack'] ?? [];
-		foreach ($acks as $ack) {
+		foreach ($link['attrs']['shadow_ack'] ?? [] as $ack) {
 			if ((string) ($ack['device_id'] ?? '') === $device_id) {
 				return;
 			}
 		}
-		$acks[] = ['device_id' => (int) $device_id, 'remote_key' => $shadow['remote_key'], 'at' => time(), 'by' => $username];
-		$attrs['shadow_ack'] = $acks;
-		DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
+		CTopologyLinks::addAck($edge_id, $device_id, (string) $shadow['remote_key'], time(), $userid);
 	}
 
 	/**
 	 * Revoke one acknowledgment by Device; if that neighbor still shadows the link it is contradicted again at once.
 	 */
 	public static function revokeAcknowledgment(string $edge_id, string $device_id): void {
-		$row = self::getManualLink($edge_id);
-		$attrs = self::attrs($row);
-		$acks = array_values(array_filter($attrs['shadow_ack'] ?? [],
-			static fn (array $ack): bool => (string) ($ack['device_id'] ?? '') !== $device_id));
-		if ($acks) {
-			$attrs['shadow_ack'] = $acks;
+		self::getManualLink($edge_id);
+		if (ctype_digit($device_id)) {
+			CTopologyLinks::deleteAck($edge_id, $device_id);
 		}
-		else {
-			unset($attrs['shadow_ack']);
-		}
-		DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge_id));
 	}
 
 	// ---- Duplicate candidates and operator merge (topology-1-model.md "Duplicate candidates and operator merge") ----
@@ -3253,24 +3154,18 @@ class CTopologyPrototype {
 
 			self::moveDevicePorts($keep_id, $remove_id);
 
-			// device-level links that ended at R end at K; observations and shadow_ack that named R name K
-			DBexecute('UPDATE IGNORE topo_edges SET dst_id='.zbx_dbstr($keep_id).' WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
-			DBexecute('DELETE FROM topo_edges WHERE type='.zbx_dbstr('device_link').' AND dst_id='.zbx_dbstr($remove_id));
+			// the links whose far Device was R end at K; observations and acknowledgments that named R name K
+			DBexecute('UPDATE topo_link SET dst_deviceid='.zbx_dbstr($keep_id).' WHERE dst_deviceid='.zbx_dbstr($remove_id));
 			DBexecute('UPDATE topo_link_state SET device_id='.zbx_dbstr($keep_id).' WHERE device_id='.zbx_dbstr($remove_id));
-			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.CTopologyJson::exists('attrs', '$.shadow_ack'));
-			while ($edge = DBfetch($result, false)) {
-				$attrs = self::attrs($edge);
-				$changed = false;
-				foreach ($attrs['shadow_ack'] ?? [] as $n => $entry) {
-					if (isset($entry['device_id']) && (string) $entry['device_id'] === $remove_id) {
-						$attrs['shadow_ack'][$n]['device_id'] = is_int($entry['device_id']) ? (int) $keep_id : $keep_id;
-						$changed = true;
-					}
-				}
-				if ($changed) {
-					DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge['id']));
-				}
+			$acked = [];
+			$result = DBselect('SELECT topo_linkid FROM topo_link_ack WHERE topo_deviceid='.zbx_dbstr($keep_id));
+			while ($ack = DBfetch($result, false)) {
+				$acked[] = $ack['topo_linkid'];
 			}
+			if ($acked) {
+				DBexecute('DELETE FROM topo_link_ack WHERE topo_deviceid='.zbx_dbstr($remove_id).' AND '.dbConditionId('topo_linkid', $acked));
+			}
+			DBexecute('UPDATE topo_link_ack SET topo_deviceid='.zbx_dbstr($keep_id).' WHERE topo_deviceid='.zbx_dbstr($remove_id));
 
 			// §6.7.8: the keys that K takes from R are marked `attrs.merged_keys` (with the keys R had marked), so that deleting the merge record lets a run release them (separation);
 			// only when a record is written for this merge
@@ -3316,15 +3211,7 @@ class CTopologyPrototype {
 			DBexecute('UPDATE topo_nodes SET attrs='.zbx_dbstr(json_encode($k)).',updated_at='.time().' WHERE id='.zbx_dbstr($keep_id));
 
 			// a link whose two ends are both on K now is deleted
-			$result = DBselect('SELECT e.id,e.type,e.src_id,e.dst_id,s.device_id AS src_device,d.device_id AS dst_device FROM topo_edges e'.
-				' JOIN topo_nodes s ON s.id=e.src_id LEFT JOIN topo_nodes d ON d.id=e.dst_id'.
-				' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')');
-			while ($edge = DBfetch($result, false)) {
-				$dst = $edge['type'] === 'device_link' ? $edge['dst_id'] : $edge['dst_device'];
-				if ((string) $edge['src_device'] === $keep_id && (string) $dst === $keep_id) {
-					DBexecute('DELETE FROM topo_edges WHERE id='.zbx_dbstr($edge['id']));
-				}
-			}
+			CTopologyLinks::delete(array_keys(CTopologyLinks::find('sp.device_id='.zbx_dbstr($keep_id).' AND l.dst_deviceid='.zbx_dbstr($keep_id))));
 
 			self::mergeIdentityKeys($keep_id, $remove_id, $replaced, (string) ($k['chassis_id'] ?? ''));
 			DBexecute('DELETE FROM topo_nodes WHERE id='.zbx_dbstr($remove_id).' AND type='.zbx_dbstr('device'));
@@ -3476,24 +3363,43 @@ class CTopologyPrototype {
 
 	/** Everything that referred to Port $from refers to Port $to: links (a duplicate is dropped), observations, lag members. */
 	private static function repointPort(string $from, string $to): void {
-		$edges = [];
-		$result = DBselect('SELECT id,type,src_id,dst_id FROM topo_edges WHERE src_id='.zbx_dbstr($from).' OR dst_id='.zbx_dbstr($from));
-		while ($edge = DBfetch($result, false)) {
-			$edges[] = $edge;
-		}
-		foreach ($edges as $edge) {
-			$src = (string) $edge['src_id'] === $from ? $to : (string) $edge['src_id'];
-			$dst = (string) $edge['dst_id'] === $from ? $to : (string) $edge['dst_id'];
-			if ($edge['type'] === 'physical_link' && (int) $src > (int) $dst) {
+		// A Port has one link. A moved link goes to Port $to when no link is there; else a manual link wins over a discovered one, and two manual links refuse the merge.
+		// Model §8.6, because of the unique keys: every delete before the first update.
+		$delete = $update = [];
+		foreach (CTopologyLinks::onPorts([$from]) as $id => $link) {
+			$src = $link['src_id'] === $from ? $to : $link['src_id'];
+			$dst = $link['dst_id'] === $from ? $to : $link['dst_id'];
+			if ($src === $dst) {
+				$delete[$id] = true;
+				continue;
+			}
+			$blocking = CTopologyLinks::onPorts([$to]);
+			unset($blocking[$id]);
+			$blocking = array_diff_key($blocking, $delete);
+			if ($blocking) {
+				if (self::isDiscovered($link)) {
+					$delete[$id] = true;
+					continue;
+				}
+				foreach ($blocking as $other_id => $other) {
+					if (!self::isDiscovered($other)) {
+						throw new Exception('Both ports have a manual link: delete one of the links first.');
+					}
+					$delete[$other_id] = true;
+				}
+			}
+			if ($dst !== null && (int) $src > (int) $dst) {
 				[$src, $dst] = [$dst, $src];
 			}
-			$twin = DBfetch(DBselect('SELECT id FROM topo_edges WHERE src_id='.zbx_dbstr($src).' AND dst_id='.zbx_dbstr($dst)), false);
-			if ($twin || $src === $dst) {
-				DBexecute('DELETE FROM topo_edges WHERE id='.zbx_dbstr($edge['id']));
+			$values = ['src_portid' => $src, 'dst_portid' => $dst];
+			if ($dst !== null) {
+				$values['dst_deviceid'] = self::deviceOfPort($dst);
 			}
-			else {
-				DBexecute('UPDATE topo_edges SET src_id='.zbx_dbstr($src).',dst_id='.zbx_dbstr($dst).' WHERE id='.zbx_dbstr($edge['id']));
-			}
+			$update[$id] = $values;
+		}
+		CTopologyLinks::delete(array_keys($delete));
+		foreach (array_diff_key($update, $delete) as $id => $values) {
+			CTopologyLinks::update((string) $id, $values);
 		}
 		DBexecute('UPDATE IGNORE topo_link_state SET local_port_id='.zbx_dbstr($to).' WHERE local_port_id='.zbx_dbstr($from));
 		DBexecute('DELETE FROM topo_link_state WHERE local_port_id='.zbx_dbstr($from));
@@ -3697,17 +3603,10 @@ class CTopologyPrototype {
 
 	/** The manual links of a Device: on its Ports or to the Device itself. */
 	private static function manualLinkIds(string $device_id): array {
-		$ends = [$device_id];
-		$result = DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('port').' AND device_id='.zbx_dbstr($device_id));
-		while ($row = DBfetch($result, false)) {
-			$ends[] = (string) $row['id'];
-		}
 		$links = [];
-		$result = DBselect('SELECT id,type,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND ('.
-			dbConditionInt('src_id', $ends).' OR '.dbConditionInt('dst_id', $ends).')');
-		while ($edge = DBfetch($result, false)) {
-			if (!self::isDiscovered($edge)) {
-				$links[] = (string) $edge['id'];
+		foreach (CTopologyLinks::onDevices([$device_id]) as $link) {
+			if (!self::isDiscovered($link)) {
+				$links[] = $link['id'];
 			}
 		}
 
@@ -3749,17 +3648,14 @@ class CTopologyPrototype {
 			$ports[] = (string) $row['id'];
 		}
 
-		// the links of the Device: physical links on its Ports, device links on its Ports or to the Device
-		$ends = array_merge([$device_id], $ports);
+		// the links of the Device: on its Ports or to the Device
 		$links = [];
-		$result = DBselect('SELECT id,type,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND ('.
-			dbConditionInt('src_id', $ends).' OR '.dbConditionInt('dst_id', $ends).')');
-		while ($edge = DBfetch($result, false)) {
+		foreach (CTopologyLinks::onDevices([$device_id]) as $link) {
 			// a manual Device (§9.7) takes its manual links with it; the manual link of a discovered Device must be deleted first
-			if (!self::isDiscovered($edge) && !$manual) {
+			if (!self::isDiscovered($link) && !$manual) {
 				throw new Exception('The Device has a manual link: delete the link first.');
 			}
-			$links[] = (string) $edge['id'];
+			$links[] = $link['id'];
 		}
 		self::deleteDecisionsOf($device_id);
 
@@ -3798,28 +3694,10 @@ class CTopologyPrototype {
 				}
 			}
 
-			$result = DBselect('SELECT id,attrs FROM topo_edges WHERE '.CTopologyJson::exists('attrs', '$.shadow_ack'));
-			while ($edge = DBfetch($result, false)) {
-				$attrs = self::attrs($edge);
-				$kept = array_values(array_filter($attrs['shadow_ack'] ?? [],
-					static fn (array $entry): bool => (string) ($entry['device_id'] ?? '') !== $device_id));
+			DBexecute('DELETE FROM topo_link_ack WHERE topo_deviceid='.zbx_dbstr($device_id));
 
-				if (count($kept) !== count($attrs['shadow_ack'] ?? [])) {
-					if ($kept) {
-						$attrs['shadow_ack'] = $kept;
-					}
-					else {
-						unset($attrs['shadow_ack']);
-					}
-
-					DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($edge['id']));
-				}
-			}
-
-			// the discovered links, the Ports and the Device (observations: device_id and edge_id become NULL by the foreign keys)
-			if ($links) {
-				DBexecute('DELETE FROM topo_edges WHERE '.dbConditionInt('id', $links));
-			}
+			// the discovered links, the Ports and the Device (observations: device_id and linkid become NULL by the foreign keys)
+			CTopologyLinks::delete($links);
 
 			DBexecute('DELETE FROM topo_nodes WHERE id='.zbx_dbstr($device_id));
 		}
@@ -4086,8 +3964,7 @@ class CTopologyPrototype {
 			throw new Exception('A discovered port is not changed by hand.');
 		}
 		self::manualDeviceRow((string) $row['device_id']);
-		if (DBfetch(DBselect('SELECT id FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND (src_id='.zbx_dbstr($port_id).
-				' OR dst_id='.zbx_dbstr($port_id).')', 1), false)) {
+		if (CTopologyLinks::onPorts([$port_id])) {
 			throw new Exception('The port has a link: unlink the port first.');
 		}
 
@@ -4740,7 +4617,7 @@ class CTopologyPrototype {
 			return [];
 		}
 
-		$sql = 'SELECT o.row_id AS id,o.row_id,lr.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.edge_id,o.device_id,'.
+		$sql = 'SELECT o.row_id AS id,o.row_id,lr.itemid,o.local_port_id,o.local_port_ref,o.remote_key,o.remote_attrs,o.outcome,o.linkid AS edge_id,o.device_id,'.
 				'o.link_precision,o.far_port_reason,o.first_seen,o.last_seen,i.name AS rule_name,h.hostid,h.name AS host_name,port.attrs AS port_attrs,'.
 				'port.device_id AS local_device_id,'.
 				'remote.attrs AS device_attrs'.
@@ -4771,8 +4648,8 @@ class CTopologyPrototype {
 			$sql .= ' AND h.hostid='.zbx_dbstr($reporter_hostid);
 		}
 		if ($port_id !== null) {
-			$sql .= ' AND (o.local_port_id='.zbx_dbstr($port_id).' OR o.edge_id IN (SELECT e.id FROM topo_edges e WHERE e.src_id='.
-				zbx_dbstr($port_id).' OR e.dst_id='.zbx_dbstr($port_id).'))';
+			$sql .= ' AND (o.local_port_id='.zbx_dbstr($port_id).' OR o.linkid IN (SELECT e.topo_linkid FROM topo_link e WHERE e.src_portid='.
+				zbx_dbstr($port_id).' OR e.dst_portid='.zbx_dbstr($port_id).'))';
 		}
 		$sql .= ' ORDER BY o.last_seen DESC,o.row_id DESC';
 
@@ -4789,17 +4666,15 @@ class CTopologyPrototype {
 		$edge_ends = [];
 		$edge_ids = array_values(array_unique(array_filter(array_column($rows, 'edge_id'))));
 		if ($edge_ids) {
-			$edge_rows = [];
+			$edge_rows = CTopologyLinks::find(dbConditionId('l.topo_linkid', $edge_ids));
 			$end_port_ids = [];
-			$edges = DBselect('SELECT id,type,src_id,dst_id,attrs FROM topo_edges WHERE '.dbConditionId('id', $edge_ids));
-			while ($edge = DBfetch($edges, false)) {
-				$edge_rows[$edge['id']] = $edge;
+			foreach ($edge_rows as $edge_id => $edge) {
 				$end_port_ids[] = $edge['src_id'];
-				if ($edge['type'] === 'physical_link') {
+				if ($edge['dst_id'] !== null) {
 					$end_port_ids[] = $edge['dst_id'];
 				}
-				foreach (self::attrs($edge)['shadow_ack'] ?? [] as $ack) {
-					$acknowledged_devices[$edge['id']][(string) ($ack['device_id'] ?? '')] = true;
+				foreach ($edge['attrs']['shadow_ack'] ?? [] as $ack) {
+					$acknowledged_devices[$edge_id][(string) ($ack['device_id'] ?? '')] = true;
 				}
 			}
 			$port_device = [];
@@ -4812,12 +4687,12 @@ class CTopologyPrototype {
 			foreach ($edge_rows as $edge_id => $edge) {
 				$ports_of_edge = [(int) $edge['src_id']];
 				$devices_of_edge = [$port_device[$edge['src_id']] ?? 0];
-				if ($edge['type'] === 'physical_link') {
+				if ($edge['dst_id'] !== null) {
 					$ports_of_edge[] = (int) $edge['dst_id'];
 					$devices_of_edge[] = $port_device[$edge['dst_id']] ?? 0;
 				}
 				else {
-					$devices_of_edge[] = (int) $edge['dst_id'];
+					$devices_of_edge[] = (int) $edge['dst_device'];
 				}
 				$edge_ends[$edge_id] = ['ports' => $ports_of_edge, 'devices' => array_values(array_filter($devices_of_edge))];
 			}
@@ -4914,11 +4789,10 @@ class CTopologyPrototype {
 		if ($edge_ids) {
 			$edges = [];
 			$node_ids = [];
-			$cursor = DBselect('SELECT id,type,src_id,dst_id FROM topo_edges WHERE '.dbConditionId('id', array_values(array_unique($edge_ids))));
-			while ($edge = DBfetch($cursor, false)) {
-				$edges[$edge['id']] = $edge;
-				$node_ids[] = $edge['src_id'];
-				$node_ids[] = $edge['dst_id'];
+			foreach (CTopologyLinks::find(dbConditionId('l.topo_linkid', array_values(array_unique($edge_ids)))) as $id => $edge) {
+				$edges[$id] = ['src' => $edge['src_id'], 'dst' => $edge['dst_id'] ?? $edge['dst_device']];
+				$node_ids[] = $edges[$id]['src'];
+				$node_ids[] = $edges[$id]['dst'];
 			}
 			$nodes = [];
 			if ($node_ids) {
@@ -4950,7 +4824,7 @@ class CTopologyPrototype {
 				return (string) ($attrs['sysname'] ?? $attrs['chassis_id'] ?? '?');
 			};
 			foreach ($edges as $edge_id => $edge) {
-				$ends[$edge_id] = [$label($edge['src_id']), $label($edge['dst_id'])];
+				$ends[$edge_id] = [$label($edge['src']), $label($edge['dst'])];
 			}
 		}
 		$others = [];
@@ -5276,27 +5150,8 @@ class CTopologyPrototype {
 			' AND represented_by_node_id='.zbx_dbstr($target_id), 1));
 	}
 
-	private static function getLinkedDeviceName(string $portid): ?string {
-		$row = DBfetch(DBselect('SELECT device.attrs FROM topo_edges link'.
-			' JOIN topo_nodes port ON port.id=CASE WHEN link.src_id='.zbx_dbstr($portid).' THEN link.dst_id ELSE link.src_id END'.
-			' JOIN topo_nodes device ON device.id=port.device_id WHERE link.type='.zbx_dbstr('physical_link').
-			' AND (link.src_id='.zbx_dbstr($portid).' OR link.dst_id='.zbx_dbstr($portid).')', 1));
-		if ($row) {
-			return self::attrs($row)['sysname'];
-		}
-
-		// A device-level link (topology-1-model.md "`device_link` (Port → Device)") ends at the Device itself: no Port hop.
-		$row = DBfetch(DBselect('SELECT device.attrs FROM topo_edges link'.
-			' JOIN topo_nodes device ON device.id=link.dst_id AND device.type='.zbx_dbstr('device').
-			' WHERE link.type='.zbx_dbstr('device_link').' AND link.src_id='.zbx_dbstr($portid), 1));
-
-		return $row ? (self::attrs($row)['sysname'] ?? null) : null;
-	}
-
 	/**
-	 * Same result as calling getLinkedDeviceName() once per id in $portids, in one query instead
-	 * of one per port — getPorts() previously did exactly that for every connected port in a
-	 * loop, another source of the per-click delay on a device with many connected ports.
+	 * The names of the Devices at the other end of the links of these Ports, in one read for all of them (one per port was a source of the per-click delay on a device with many connected ports).
 	 *
 	 * @return array port id => linked device's sysname, only for ports that resolved to one.
 	 */
@@ -5305,26 +5160,26 @@ class CTopologyPrototype {
 			return [];
 		}
 
-		$names = [];
-		$result = DBselect(
-			'SELECT link.src_id,link.dst_id,device.attrs'.
-			' FROM topo_edges link'.
-			' JOIN topo_nodes port ON port.id=CASE WHEN '.dbConditionId('link.src_id', $portids).
-				' THEN link.dst_id ELSE link.src_id END'.
-			' JOIN topo_nodes device ON device.id=port.device_id'.
-			' WHERE link.type='.zbx_dbstr('physical_link').
-				' AND ('.dbConditionId('link.src_id', $portids).' OR '.dbConditionId('link.dst_id', $portids).')'
-		);
+		$far = [];      // Port => the Device at the other end of its link
+		foreach (CTopologyLinks::onPorts($portids) as $link) {
+			$far[$link['src_id']] = $link['dst_device'];
+			if ($link['dst_id'] !== null) {
+				$far[$link['dst_id']] = $link['src_device'];
+			}
+		}
+		$far = array_intersect_key($far, array_flip($portids));
+		if (!$far) {
+			return [];
+		}
+		$attrs = [];
+		$result = DBselect('SELECT id,attrs FROM topo_nodes WHERE '.dbConditionId('id', array_values(array_unique($far))));
 		while ($row = DBfetch($result)) {
+			$attrs[$row['id']] = self::attrs($row);
+		}
+		$names = [];
+		foreach ($far as $port => $device) {
 			// the name of the node on the graph (§12.2): a neighbor known only by a MAC has no system name (D200)
-			$attrs = self::attrs($row);
-			$name = self::nodeLabel('device', null, $attrs['sysname'] ?? null, $attrs['chassis_id'] ?? null, $attrs['mgmt_ip'] ?? null);
-			if (in_array($row['src_id'], $portids)) {
-				$names[$row['src_id']] = $name;
-			}
-			if (in_array($row['dst_id'], $portids)) {
-				$names[$row['dst_id']] = $name;
-			}
+			$names[$port] = self::nodeLabel('device', null, $attrs[$device]['sysname'] ?? null, $attrs[$device]['chassis_id'] ?? null, $attrs[$device]['mgmt_ip'] ?? null);
 		}
 
 		return $names;
@@ -5333,7 +5188,7 @@ class CTopologyPrototype {
 	/**
 	 * Port topo_nodes.id => the subset of its attrs a link needs: name (e.g.
 	 * "GigabitEthernet1/0/1", for the local/remote port labels), oper_status/admin_status (via
-	 * portStatus()) and speed — what a physical_link's "Link details" panel and its line color on
+	 * portStatus()) and speed — what a link's "Link details" panel and its line color on
 	 * the map are actually built from. One query for however many port ids are given, same
 	 * batching precedent as getLinkedDeviceNames()/getRepresentedIds().
 	 */

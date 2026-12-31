@@ -41,7 +41,7 @@ class CTopologyLeafGroups {
 		$badges = array_flip(array_map('strval', $badge_device_ids));
 		$links_of = [];     // Device id => the drawn links
 		foreach ($relations as $relation) {
-			if (!in_array($relation['type'], ['physical_link', 'device_link'], true)) {
+			if ($relation['type'] !== 'link') {
 				continue;
 			}
 			$links_of[(string) $relation['source']][] = $relation;

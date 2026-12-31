@@ -128,7 +128,7 @@ class CAudit {
 		self::RESOURCE_DEVICE => 'device',
 		self::RESOURCE_TOPOLOGY_DEVICE => 'topo_nodes',
 		self::RESOURCE_TOPOLOGY_PORT => 'topo_nodes',
-		self::RESOURCE_TOPOLOGY_LINK => 'topo_edges',
+		self::RESOURCE_TOPOLOGY_LINK => 'topo_link',
 		self::RESOURCE_TOPOLOGY_RUN => 'topo_run',
 		self::RESOURCE_TOPOLOGY_PROTOTYPE => 'topology_prototype',
 		self::RESOURCE_TOPOLOGY_NEIGHBOR => 'topo_lld_row',

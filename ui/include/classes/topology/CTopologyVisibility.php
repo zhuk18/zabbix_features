@@ -296,13 +296,13 @@ class CTopologyVisibility {
 
 		// a row makes its link when its result is this link: applied, at device level, or a lost or old row of a faded link; a conflict names the link that blocks it
 		$result_set = DBselect(
-			'SELECT DISTINCT o.edge_id,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid'.
-			' WHERE o.edge_id IS NOT NULL AND '.dbConditionString('o.outcome', ['applied', 'device_only', 'old_snapshot']).
-			($link_ids === null ? '' : ' AND '.dbConditionInt('o.edge_id', array_map('strval', $link_ids)))
+			'SELECT DISTINCT o.linkid,i.hostid FROM topo_link_state o JOIN topo_lld_row lr ON lr.topo_lld_rowid=o.row_id JOIN items i ON i.itemid=lr.itemid'.
+			' WHERE o.linkid IS NOT NULL AND '.dbConditionString('o.outcome', ['applied', 'device_only', 'old_snapshot']).
+			($link_ids === null ? '' : ' AND '.dbConditionInt('o.linkid', array_map('strval', $link_ids)))
 		);
 
 		while ($row = DBfetch($result_set)) {
-			$result[(string) $row['edge_id']][(string) $row['hostid']] = true;
+			$result[(string) $row['linkid']][(string) $row['hostid']] = true;
 		}
 
 		return $result;
@@ -326,12 +326,10 @@ class CTopologyVisibility {
 			return $ev;
 		}
 
-		// the manual links of the manual Devices (both ends are Devices: a manual link is a physical_link between Ports or a device_link)
+		// the manual links of the manual Devices (both ends are Devices, with the far Port known or not)
 		$edges = [];
 		$result_set = DBselect(
-			'SELECT sp.device_id AS d1,CASE WHEN e.type='.zbx_dbstr('device_link').' THEN e.dst_id ELSE dp.device_id END AS d2'.
-			' FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id LEFT JOIN topo_nodes dp ON dp.id=e.dst_id'.
-			' WHERE e.type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').') AND '.CTopologyJson::text('e.attrs', '$.discovered_via').'='.zbx_dbstr('manual')
+			'SELECT sp.device_id AS d1,l.dst_deviceid AS d2 FROM topo_link l JOIN topo_nodes sp ON sp.id=l.src_portid WHERE l.discovered_via='.zbx_dbstr('manual')
 		);
 
 		while ($row = DBfetch($result_set)) {

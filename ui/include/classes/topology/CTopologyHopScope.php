@@ -3,14 +3,14 @@
 /**
  * CTopologyHopScope
  *
- * Depth-limited BFS over the node graph of the topology page (topo_nodes/topo_edges) — the
+ * Depth-limited BFS over the node graph of the topology page (topo_nodes/topo_link) — the
  * server-side core of both "host group" and "single host + N hops" view scoping.
  *
  * Modeled on Modules\NetworkTopology\Topology\HopScope from the community network_topology
  * module, generalized to start from MULTIPLE seed nodes at once (needed for the group-filter
  * case: every host in the selected group(s) is a seed) rather than a single host.
  *
- * The graph is treated as undirected. Only links are hops (topology-1-model.md §12.1 "View scope"): a physical_link or device_link pair counts as one hop in
+ * The graph is treated as undirected. Only links are hops (topology-1-model.md §12.1 "View scope"): a link between two Devices counts as one hop in
  * either direction. A represented_by pair is not a hop: the Device and its Host/Proxy are one place, so a view that reaches one of them contains both, at the
  * same distance (a Device with an active association is drawn as its Host/Proxy, in every view). A Host->Proxy monitoring assignment is not walked at all.
  * Kept free of API calls and controller state itself — CTopologyPrototype::getAdjacency() and getRepresentedPairs() give the pairs; this class only walks them.

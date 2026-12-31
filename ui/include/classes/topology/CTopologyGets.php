@@ -25,13 +25,13 @@ class CTopologyGets {
 		'binding', 'has_link'
 	];
 	public const PORT_TEXT = ['name', 'description', 'alias', 'mac', 'speed', 'portid', 'deviceid'];
-	public const LINK_FIELDS = ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid', 'src_deviceid', 'discovered_via', 'far_port_reason', 'far_port_hint', 'last_seen', 'stale', 'contradiction', 'ports_differ', 'created_at',
+	public const LINK_FIELDS = ['linkid', 'src_portid', 'dst_portid', 'dst_deviceid', 'src_deviceid', 'discovered_via', 'far_port_reason', 'far_port_hint', 'last_seen', 'stale', 'contradiction', 'ports_differ', 'created_at',
 		'created_by'
 	];
-	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7', 'duplicate_claim' => '8'];
+	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7'];
 	public const DECISION_FIELDS = ['decisionid', 'kind', 'key_a', 'key_b', 'keys_b', 'hostid', 'proxyid', 'created_at', 'created_by'];
 	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3'];
-	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid', 'type'];
+	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid'];
 
 	private static function notImplemented(): void {
 		self::fail(ZBX_API_ERROR_PARAMETERS, _('Not implemented.'));
@@ -382,7 +382,7 @@ class CTopologyGets {
 	// --- topologylink.get -----------------------------------------------------------------------------------------------------------------------------------------------------------
 
 	public static function links(array $user_data, array $options) {
-		$options = CTopologyGetOptions::validate($options, ['linkids', 'deviceids', 'portids', 'hostids', 'types', 'manual', 'discovered', 'contradicted', 'selectPorts', 'selectDevices',
+		$options = CTopologyGetOptions::validate($options, ['linkids', 'deviceids', 'portids', 'hostids', 'manual', 'discovered', 'contradicted', 'selectPorts', 'selectDevices',
 			'selectSeverity', 'selectLoad', 'selectAcknowledgments', 'selectHiddenNeighbors'
 		], 'topologylink.get');
 
@@ -402,10 +402,6 @@ class CTopologyGets {
 		}
 
 		$rows = $reader->linkObjects($linkids, $deviceids, $portids);
-
-		if (($types = self::ids($options, 'types')) !== null) {
-			$rows = array_filter($rows, static fn (array $row): bool => in_array($row['type'], $types, true));
-		}
 
 		if (CTopologyGetOptions::flag($options['manual'] ?? false)) {
 			$rows = array_filter($rows, static fn (array $row): bool => $row['_manual']);

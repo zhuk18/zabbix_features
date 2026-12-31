@@ -140,7 +140,7 @@ class CTopologyJunctionWrites {
 			$n = 0;
 
 			foreach (array_keys($parts) as $anchor) {
-				self::acknowledge((string) $link_ids[$n++], $anchor, array_values(array_diff($segment, [$reporters[$anchor]])), (string) $user['username']);
+				self::acknowledge((string) $link_ids[$n++], $anchor, array_values(array_diff($segment, [$reporters[$anchor]])), (string) $user['userid']);
 			}
 
 			// "Keep manual" is a change of the new links: one record "Topology link" (update) with the acknowledgments, as topologylink.keep writes it
@@ -185,14 +185,12 @@ class CTopologyJunctionWrites {
 		self::fail(_('The Junction has changed since it was shown. Nothing was made; reload the page and try again.'));
 	}
 
-	/** The acknowledgments of "Keep manual" for each Device of the segment (the same entries as keepManual() writes: device_id, remote_key, at, by), without the check that the link hides the Device. */
-	private static function acknowledge(string $link_id, string $anchor, array $device_ids, string $username): void {
+	/** The acknowledgments of "Keep manual" for each Device of the segment (the same entries as keepManual() writes), without the check that the link hides the Device. */
+	private static function acknowledge(string $link_id, string $anchor, array $device_ids, string $userid): void {
 		if (!$device_ids) {
 			return;
 		}
 
-		$row = DBfetch(DBselect('SELECT attrs FROM topo_edges WHERE id='.zbx_dbstr($link_id)), false);
-		$attrs = json_decode((string) $row['attrs'], true, 512, JSON_THROW_ON_ERROR);
 		$keys = [];
 		$cursor = DBselect('SELECT device_id,remote_key FROM topo_link_state WHERE local_port_id='.zbx_dbstr($anchor).' AND '.dbConditionInt('device_id', $device_ids).' AND remote_key IS NOT NULL ORDER BY row_id');
 
@@ -207,12 +205,11 @@ class CTopologyJunctionWrites {
 		}
 
 		$at = time();
+		$acked = array_column(CTopologyLinks::get($link_id)['attrs']['shadow_ack'] ?? [], 'device_id');
 
-		foreach ($device_ids as $id) {
-			$attrs['shadow_ack'][] = ['device_id' => (int) $id, 'remote_key' => $keys[$id] ?? '', 'at' => $at, 'by' => $username];
+		foreach (array_diff(array_map('strval', $device_ids), $acked) as $id) {
+			CTopologyLinks::addAck($link_id, $id, $keys[$id] ?? '', $at, $userid);
 		}
-
-		DBexecute('UPDATE topo_edges SET attrs='.zbx_dbstr(json_encode($attrs)).' WHERE id='.zbx_dbstr($link_id));
 	}
 
 	/** One record for the Device and one for its Ports; the links are audited by CTopologyLinkWrites (create, then the acknowledgments as an update). */

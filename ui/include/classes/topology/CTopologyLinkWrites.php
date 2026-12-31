@@ -12,8 +12,6 @@
  */
 class CTopologyLinkWrites {
 
-	private const TYPES = ['physical_link', 'device_link'];
-
 	/** @throws APIException */
 	private static function fail(string $message, int $code = ZBX_API_ERROR_PARAMETERS): void {
 		throw new APIException($code, $message);
@@ -32,7 +30,7 @@ class CTopologyLinkWrites {
 	}
 
 	/**
-	 * The facts of the links for the rights and the audit log, read with no restriction: linkid => ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid', 'discovered_via', 'accepted', 'acks', 'devices' => [deviceid, ...]].
+	 * The facts of the links for the rights and the audit log, read with no restriction: linkid => ['linkid', 'src_portid', 'dst_portid', 'dst_deviceid', 'discovered_via', 'accepted', 'acks', 'devices' => [deviceid, ...]].
 	 */
 	private static function facts(array $ids): array {
 		$result = [];
@@ -41,34 +39,13 @@ class CTopologyLinkWrites {
 			return $result;
 		}
 
-		$cursor = DBselect(
-			'SELECT e.id,e.type,e.src_id,e.dst_id,e.attrs,ps.device_id AS src_device,pd.device_id AS dst_device'.
-			' FROM topo_edges e LEFT JOIN topo_nodes ps ON ps.id=e.src_id LEFT JOIN topo_nodes pd ON pd.id=e.dst_id'.
-			' WHERE '.dbConditionString('e.type', self::TYPES).' AND '.dbConditionInt('e.id', $ids)
-		);
-
-		while ($row = DBfetch($cursor, false)) {
-			$attrs = json_decode((string) $row['attrs'], true) ?: [];
-			$device_link = $row['type'] === 'device_link';
-			$devices = [];
-
-			foreach ([$row['src_device'], $device_link ? $row['dst_id'] : $row['dst_device']] as $device) {
-				if ($device !== null && (string) $device !== '' && (string) $device !== '0') {
-					$devices[] = (string) $device;
-				}
-			}
-
-			$acks = [];
-
-			foreach ($attrs['shadow_ack'] ?? [] as $ack) {
-				$acks[] = (string) ($ack['device_id'] ?? '');
-			}
-
+		foreach (CTopologyLinks::find(dbConditionInt('l.topo_linkid', $ids)) as $id => $link) {
+			$devices = array_values(array_filter([$link['src_device'], $link['dst_device']], static fn ($device): bool => $device !== null && $device !== '0'));
+			$acks = array_column($link['attrs']['shadow_ack'] ?? [], 'device_id');
 			sort($acks);
-			$result[(string) $row['id']] = ['linkid' => (string) $row['id'], 'type' => $device_link ? '1' : '0', 'src_portid' => (string) $row['src_id'],
-				// API §4.3 (the values `topologylink.get` returns, task 239 part 3): type is the integer 0 physical_link, 1 device_link; dst_portid is 0 for a device_link; dst_deviceid is the Device of dst_portid
-				'dst_portid' => $device_link ? '0' : (string) $row['dst_id'], 'dst_deviceid' => $device_link ? (string) $row['dst_id'] : (string) ($row['dst_device'] ?? ''),
-				'discovered_via' => (string) ($attrs['discovered_via'] ?? 'manual'), 'accepted' => isset($attrs['accepted_at']) ? '1' : '0', 'acks' => implode(',', $acks),
+			// API §4.3 (the values `topologylink.get` returns): dst_portid 0 = the far Port is not known; dst_deviceid is the far Device
+			$result[(string) $id] = ['linkid' => (string) $id, 'src_portid' => $link['src_id'], 'dst_portid' => $link['dst_id'] ?? '0', 'dst_deviceid' => $link['dst_device'],
+				'discovered_via' => (string) ($link['attrs']['discovered_via'] ?? 'manual'), 'accepted' => isset($link['attrs']['accepted_at']) ? '1' : '0', 'acks' => implode(',', $acks),
 				'devices' => array_values(array_unique($devices))
 			];
 		}
@@ -232,13 +209,7 @@ class CTopologyLinkWrites {
 			}
 		}
 
-		$known = [];
-		$cursor = DBselect('SELECT id FROM topo_edges WHERE '.dbConditionString('type', self::TYPES).' AND ('.dbConditionInt('src_id', array_unique($ports)).' OR '.dbConditionInt('dst_id', array_unique($ports)).')');
-
-		while ($edge = DBfetch($cursor, false)) {
-			$known[] = (string) $edge['id'];
-		}
-
+		$known = array_keys(CTopologyLinks::onPorts(array_values(array_unique($ports))));
 		$before = self::facts($known);
 		$ids = [];
 
@@ -271,7 +242,7 @@ class CTopologyLinkWrites {
 		return ['linkids' => $ids];
 	}
 
-	/** @param array $params  [{linkid, dst_portid} (to physical_link) or {linkid, dst_portid: 0, keep_portid?} (to device_link), ...] */
+	/** @param array $params  [{linkid, dst_portid} (sets the far Port) or {linkid, dst_portid: 0, keep_portid?} (the far Port not known), ...] */
 	public static function update(array $params, array $user): array {
 		self::requireList($params);
 		$ids = [];
@@ -386,7 +357,7 @@ class CTopologyLinkWrites {
 
 		$ids = array_values(array_unique($ids));
 		$before = self::requireLinks($ids, $user);
-		$answer = self::call(static fn () => CTopologyPrototype::acceptDiscovery($ids, (string) $user['username'], (int) $user['type']));
+		$answer = self::call(static fn () => CTopologyPrototype::acceptDiscovery($ids, (string) $user['userid'], (int) $user['type']));
 		$new = [];
 		$old = [];
 
@@ -427,7 +398,7 @@ class CTopologyLinkWrites {
 
 		foreach (array_unique(array_map('strval', $params['deviceids'])) as $device) {
 			if ($keep) {
-				self::call(static fn () => CTopologyPrototype::keepManual($id, $device, (string) $user['username']));
+				self::call(static fn () => CTopologyPrototype::keepManual($id, $device, (string) $user['userid']));
 			}
 			else {
 				self::call(static fn () => CTopologyPrototype::revokeAcknowledgment($id, $device));
