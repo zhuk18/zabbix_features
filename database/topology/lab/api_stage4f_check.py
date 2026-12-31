@@ -344,21 +344,20 @@ try:
             # the same result as the page: the page's code on the same stored state
             before = stored(m)
             pg = php_call('topology.manual.keep', {'edge_id': m, 'device_id': hd})
-            page_attrs = stored(m)
+            page_attrs = [x['device_id'] for x in acks_of(m)]
             r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
             r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd]})
-            api_attrs = stored(m)
-            strip = lambda a: [(x['device_id'], x.get('by')) for x in json.loads(a).get('shadow_ack', [])]
-            check(len(strip(page_attrs)) == len(strip(api_attrs)) == 1, 'the page and the API keep write the same entry (one ack for the Device)', [page_attrs, api_attrs])
+            api_attrs = [x['device_id'] for x in acks_of(m)]
+            check(len(page_attrs) == 1 and page_attrs == api_attrs, 'the page and the API keep write the same entry (one ack for the Device)', [page_attrs, api_attrs])
             r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
             # acceptdiscovery
             r = call(U['ad'], 'topologylink.acceptdiscovery', [m])
             check(denied(r), 'acceptdiscovery by a read-only Admin: the permission error', r)
             r = call(None, 'topologylink.acceptdiscovery', [m])
-            a = json.loads(stored(m))
+            a = sql('select accepted_at, accepted_by from topo_link where topo_linkid = %s' % m)[0]
             run = r[1].get('run', {}) if r[0] else {}
             check(r[0] and r[1].get('linkids') == [m] and run.get('status') == 'requested' and int(run.get('requested_at', 0)) > 0, 'acceptdiscovery: {linkids, run: {status: requested, requested_at}}', r)
-            check('accepted_at' in a and a.get('accepted_by'), 'acceptdiscovery marks accepted_at and accepted_by', a)
+            check(int(a[0]) > 0 and a[1] not in ('', 'NULL', None), 'acceptdiscovery marks accepted_at and accepted_by', a)
             check(sql('select requested_at from topo_run where id = 1')[0][0] not in ('', '0', 'NULL'), 'a run is requested (topo_run)', sql('select * from topo_run'))
             new = audit_new(61, since)
             check(any(n['action'] == '1' for n in new), 'the audit record: resource "Topology link", update (keep, revoke, accept)', [n['action'] for n in new])
