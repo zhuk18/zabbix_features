@@ -86,19 +86,14 @@ def fingerprint(conn):
     from labsim.db import link_rows
     edges, edge_sig = [], {}
     rows = link_rows(cur)
-    reversed_ = set()
     for i, t, s, d, a in rows:
         ends = [str(sig.get(s, s)), str(sig.get(d, d))]
         # D114 (server/028): a physical link is compared without its direction: the ends in the order of their natural keys (the stored order follows the Port ids, so the order of creation)
         if t == 'physical_link' and _order_key(ends[1]) < _order_key(ends[0]):
             ends.reverse()
-            reversed_.add(i)
         edge_sig[i] = '%s(%s>%s)' % (t, ends[0], ends[1])
     for i, t, s, d, a in rows:
-        at = a
-        if i in reversed_:      # the sides follow their ends
-            at = {{'last_seen_src': 'last_seen_dst', 'last_seen_dst': 'last_seen_src'}.get(k, k): v for k, v in at.items()}
-        edges.append(json.dumps({'sig': edge_sig[i], 'attrs': _clean(at, sig)}, sort_keys=True, default=str))
+        edges.append(json.dumps({'sig': edge_sig[i], 'attrs': _clean(a, sig)}, sort_keys=True, default=str))
     edges.sort()
     cur.execute('SELECT r.itemid, o.local_port_ref, o.local_port_id, o.remote_key, o.remote_attrs, o.outcome, o.linkid, o.device_id, o.link_precision, o.far_port_reason FROM topo_link_state o JOIN topo_lld_row r ON r.topo_lld_rowid=o.row_id')
     obs = []
