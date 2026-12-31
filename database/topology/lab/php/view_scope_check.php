@@ -163,7 +163,7 @@ $extra = array_values(array_diff($d['nodes'], $want));
 $expected = array_map('drawn_name', array_values(array_unique(array_merge([$d12], $n12, junction_members(array_merge([$d12], $n12))))));
 sort($expected);
 check($d['nodes'] === $expected, 'and the other direct neighbors of SW12 (Devices without a Host): '.json_encode($extra));
-check(in_array('physical_link Host zbx-office-gw1 — Host zbx-office-gw2', $d['links'], true), 'the gw1–gw2 link');
+check(in_array('link Host zbx-office-gw1 — Host zbx-office-gw2', $d['links'], true), 'the gw1–gw2 link');
 check(!array_filter($d['links'], static fn (string $l): bool => str_contains($l, 'missing')) && !$d['represented_devices_shown_bare'], 'links inside, no bare represented Device');
 
 // a host group as the start: every Host of the group is a start node

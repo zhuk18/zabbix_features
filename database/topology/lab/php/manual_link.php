@@ -6,7 +6,7 @@ declare(strict_types=1);
 /**
  * manual_link.php — the `zabbix_manual_link` deviation of the lab (topology-4-lab-simulator.md "Deviations").
  *
- * Creates a manual physical_link between two existing Ports through the same code path as the UI endpoint
+ * Creates a manual link between two existing Ports through the same code path as the UI endpoint
  * (topology.ports.link -> CTopologyPrototype::linkPorts(): existence checks, canonical direction). The function uses only
  * the database layer, so no browser session is needed.
  *

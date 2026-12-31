@@ -42,7 +42,7 @@ try {
 	$devices = DBselect('SELECT id FROM topo_nodes WHERE type='.zbx_dbstr('device'));
 	while ($device = DBfetch($devices, false)) {
 		foreach (CTopologyPrototype::getNeighbors((string) $device['id']) as $neighbor) {
-			if (($neighbor['link_type'] ?? '') !== 'physical_link') {
+			if ($neighbor['port_unknown'] ?? true) {
 				continue;
 			}
 			$port_load[$neighbor['remote_port_id']] = $neighbor['load']['remote'] ?? null;
