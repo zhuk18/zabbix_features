@@ -338,6 +338,11 @@ class CTopologyCrawlSetup {
 		}
 
 		$groupid = (string) ($input['groupid'] ?? '');
+
+		if ($groupid === '' || $groupid === '0') {
+			throw new Exception(_s('Incorrect value for field "%1$s": cannot be empty.', _('Host group')));
+		}
+
 		$templateid = (string) ($input['templateid'] ?? '');
 		$name = self::NAME_PREFIX.$iprange;
 		$snmp = self::snmpFromInput($input);
