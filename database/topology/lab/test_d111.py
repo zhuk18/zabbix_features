@@ -163,10 +163,10 @@ class RequestAfterCrash(RunRow):
         self.assertIn('user', (row['requested_reason'], row['started_reason']))      # the manager may have taken it already
 
     def test_accept_discovery_of_an_admin_writes_data(self):
-        busy = db.rows(self.conn, "SELECT e.src_id FROM topo_edges e JOIN topo_nodes s ON s.id = e.src_id JOIN topo_nodes d ON d.id = s.device_id"
-                                  " WHERE e.type = 'physical_link' AND d.represented_by_node_id IS NOT NULL ORDER BY e.id LIMIT 1")[0]['src_id']
+        busy = db.rows(self.conn, "SELECT l.src_portid AS src_id FROM topo_link l JOIN topo_nodes s ON s.id = l.src_portid JOIN topo_nodes d ON d.id = s.device_id"
+                                  " WHERE l.dst_portid IS NOT NULL AND d.represented_by_node_id IS NOT NULL ORDER BY l.topo_linkid LIMIT 1")[0]['src_id']
         free = db.rows(self.conn, "SELECT MIN(p.id) AS id FROM topo_nodes p WHERE p.type = 'port' AND COALESCE(JSON_EXTRACT(p.attrs, '$.pseudo'), 'false') <> 'true'"
-                                  ' AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) GROUP BY p.device_id ORDER BY p.device_id LIMIT 5')[4]['id']
+                                  ' AND NOT EXISTS (SELECT 1 FROM topo_link l WHERE l.src_portid = p.id OR l.dst_portid = p.id) GROUP BY p.device_id ORDER BY p.device_id LIMIT 5')[4]['id']
         link = str(actions([{'op': 'linkports', 'src': busy, 'dst': free}])[0]['result'])
         try:
             runner.run_ingest(settings)
@@ -176,7 +176,7 @@ class RequestAfterCrash(RunRow):
         finally:
             runner.run_ingest(settings)      # a Super admin's run deletes the accepted link (or the link stays, when the accept failed: it is removed)
             self.conn.commit()
-            if db.rows(self.conn, 'SELECT id FROM topo_edges WHERE id = %s', (link,)):
+            if db.rows(self.conn, 'SELECT topo_linkid FROM topo_link WHERE topo_linkid = %s', (link,)):
                 actions([{'op': 'removelink', 'edge': link}])
 
 

@@ -148,12 +148,12 @@ try:
 
     print('=== an error in the middle of the transaction: nothing stays ===')
     def state():
-        return sql("select (select count(*) from topo_nodes), (select count(*) from topo_edges), (select count(*) from auditlog where resourcetype in (59,60,61))")[0]
+        return sql("select (select count(*) from topo_nodes), (select count(*) from topo_link), (select count(*) from auditlog where resourcetype in (59,60,61))")[0]
     before = state()
     # the last write of the action: the acknowledgments of "Keep manual"; the Device, its Ports and the links are written before it
     # through stdin with a delimiter of its own (the body has semicolons), and an error stops the check: without the trigger it would prove nothing
-    subprocess.run(['mysql', '-uzabbix', 'zabbix'], text=True, check=True, input="delimiter //\ncreate trigger %s_fail before update on topo_edges for each row "
-                   "begin if json_contains_path(new.attrs, 'one', '$.shadow_ack') then signal sqlstate '45000' set message_text = 'forced by the check'; end if; end//\n" % PREFIX)
+    subprocess.run(['mysql', '-uzabbix', 'zabbix'], text=True, check=True, input="delimiter //\ncreate trigger %s_fail before insert on topo_link_ack for each row "
+                   "begin if 1 then signal sqlstate '45000' set message_text = 'forced by the check'; end if; end//\n" % PREFIX)
     try:
         ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
     finally:
@@ -171,16 +171,16 @@ try:
     ports = api.call('topologyport.get', {'output': 'extend', 'deviceids': r['deviceids']})
     check(len(ports) == n, 'one Port for each link', ports)
     ids = ','.join(r['linkids'])
-    rows = sql("select id, json_unquote(json_extract(attrs,'$.discovered_via')) from topo_edges where id in (%s) order by id" % ids)
+    rows = sql("select topo_linkid, discovered_via from topo_link where topo_linkid in (%s) order by topo_linkid" % ids)
     check(len(rows) == n and all(x[1] == 'manual' for x in rows), 'the links are manual', rows)
     anchor_links, silent_links = r['linkids'][:len(parts)], r['linkids'][len(parts):]
-    ends = [sql("select type, src_id, dst_id from topo_edges where id = %s" % link)[0] for link in silent_links]
-    check(ends == [['device_link', str(port), device] for port, device in zip(r['portids'][len(parts):], silent)], 'from a Port of the new Device to each Device without an anchor Port', ends)
+    ends = [sql("select src_portid, ifnull(dst_portid, 'unknown'), dst_deviceid from topo_link where topo_linkid = %s" % link)[0] for link in silent_links]
+    check(ends == [[str(port), 'unknown', device] for port, device in zip(r['portids'][len(parts):], silent)], 'from a Port of the new Device to each Device without an anchor Port', ends)
     want = {}
     for p, link in zip(parts, anchor_links):
         reporter = sql("select device_id from topo_nodes where id = %s" % p['portid'])[0][0]
         want[link] = sorted(set(segment) - {reporter})
-    got = {link: sorted(x[0] for x in sql("select jt.d from topo_edges e, json_table(e.attrs, '$.shadow_ack[*]' columns (d bigint path '$.device_id')) jt where e.id = %s" % link)) for link in anchor_links}
+    got = {link: sorted(x[0] for x in sql("select topo_deviceid from topo_link_ack where topo_linkid = %s" % link)) for link in anchor_links}
     check(got == want, 'Keep manual on each link for every Device of the segment, at once', {'got': got, 'want': want})
     view = S.json('topology.devices.get', **{'include[]': j['device_id']})
     check(not any(str(x['port_id']) in set(anchors) for x in view.get('junctions', [])), 'the Junction is gone', view.get('junctions'))
@@ -192,7 +192,7 @@ try:
     link_audit = sql("select action, details from auditlog where resourcetype = 61 and resourceid in (%s) order by clock, auditid" % ids)
     adds = [x for x in link_audit if x[0] == '0']
     check({x[0] for x in sql("select resourceid from auditlog where resourcetype = 61 and action = 0 and resourceid in (%s)" % ids)} == set(map(str, r['linkids'])), 'an add record names each link')
-    check(adds and all(('topologylink.type' in x[1] or 'dst_deviceid' in x[1]) and 'superseded_linkids' in x[1] or 'dst_deviceid' in x[1] for x in adds), 'the audit object of the links is the one of topologylink.create (type, dst_deviceid)', link_audit[:1])
+    check(adds and all('dst_deviceid' in x[1] and 'topologylink.type' not in x[1] for x in adds), 'the audit object of the links is the one of topologylink.create (dst_deviceid, no type)', link_audit[:1])
     check(any(x[0] == '1' and 'acks' in x[1] for x in link_audit), 'and the acknowledgments are one record of update', link_audit[-1:])
     ok, m = api.try_call('topologydevice.convertjunction', {'sysname': NAME, 'parts': parts})
     check(not ok and 'changed' in m and made() == 1, 'the same Junction again: refused (it is gone), nothing more made', m)
@@ -201,7 +201,7 @@ try:
     run_and_wait()
     view = S.json('topology.devices.get', **{'include[]': j['device_id']})
     check(not unacknowledged(view, r['linkids']), 'after the next run no new link is contradicted by a Device of the Junction', unacknowledged(view, r['linkids']))
-    still = sql("select count(*) from topo_edges where id in (%s) and json_length(attrs,'$.shadow_ack') > 0" % ids)[0][0]
+    still = sql("select count(distinct topo_linkid) from topo_link_ack where topo_linkid in (%s)" % ids)[0][0]
     check(int(still) == len(parts), 'the acknowledgments are still there', still)
     drawn = api.call('topologylink.get', {'output': 'extend', 'deviceids': r['deviceids']})
     check(set(silent) <= {str(l.get('dst_deviceid')) for l in drawn}, 'after the run the Devices without an anchor Port are still linked', drawn)
@@ -210,13 +210,13 @@ try:
 
     print('=== undo: one topologydevice.delete (D162), then a run ===')
     ok, m = api.try_call('topologydevice.delete', r['deviceids'], token=users['admin'].token)
-    check(not ok and made() == 1 and len(sql("select id from topo_edges where id in (%s)" % ids)) == n, 'without write evidence on the ends of the links: refused, nothing deleted', m)
+    check(not ok and made() == 1 and len(sql("select topo_linkid from topo_link where topo_linkid in (%s)" % ids)) == n, 'without write evidence on the ends of the links: refused, nothing deleted', m)
     answer = S.post('topology.devices.delete', {'id': r['deviceids'][0], 'preview': 1})
     check(answer.get('manual_links') == n and made() == 1, 'the confirmation of the page: the number of manual links, nothing deleted', answer)
     last_audit = int(sql("select count(*) from auditlog where resourcetype = 61 and action = 2")[0][0])
     device_audit = int(sql("select count(*) from auditlog where resourcetype = 59 and action = 2")[0][0])
     api.call('topologydevice.delete', r['deviceids'])
-    check(made() == 0 and not sql("select id from topo_edges where id in (%s)" % ids), 'the Device and its manual links (with their acknowledgments) are gone', sql("select id from topo_edges where id in (%s)" % ids))
+    check(made() == 0 and not sql("select topo_linkid from topo_link where topo_linkid in (%s)" % ids), 'the Device and its manual links (with their acknowledgments) are gone', sql("select topo_linkid from topo_link where topo_linkid in (%s)" % ids))
     check(int(sql("select count(*) from auditlog where resourcetype = 61 and action = 2")[0][0]) - last_audit == n
           and int(sql("select count(*) from auditlog where resourcetype = 59 and action = 2")[0][0]) - device_audit == 1, 'one delete record for each link and one for the Device')
     run_and_wait()
@@ -229,11 +229,11 @@ try:
     ok, m = api.try_call('topologydevice.delete', [a])
     check(not ok and 'manual link' in m, 'alone: refused', m)
     ok, m = api.try_call('topologydevice.delete', [b, a])
-    check(not ok and 'manual link' in m and len(sql("select id from topo_nodes where id in (%s,%s)" % (a, b))) == 2 and sql("select id from topo_edges where id = %s" % link),
+    check(not ok and 'manual link' in m and len(sql("select id from topo_nodes where id in (%s,%s)" % (a, b))) == 2 and sql("select topo_linkid from topo_link where topo_linkid = %s" % link),
           'after the manual end in one call: refused, both Devices and the link stay', m)
     sql("update topo_nodes set attrs = json_set(attrs, '$.source', 'manual') where id = %s" % a)
     ok, m = api.try_call('topologydevice.delete', [b, a])
-    check(ok and made() == 0 and not sql("select id from topo_edges where id = %s" % link), 'two manual Devices linked to each other: one call deletes both and the link', m)
+    check(ok and made() == 0 and not sql("select topo_linkid from topo_link where topo_linkid = %s" % link), 'two manual Devices linked to each other: one call deletes both and the link', m)
 
     print('=== the page: the controller calls the same method ===')
     j = junction_of(S)

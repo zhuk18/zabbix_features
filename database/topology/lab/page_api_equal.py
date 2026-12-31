@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 175 (level 2; D57; API spec §6.1): the same result as the page, for a Super admin, for each of the seven Device methods.
 
-For each method the topology tables of R1 (topo_nodes, topo_edges, topo_link_state, topo_identity_keys, topo_decision) are restored from one dump, the page's action is made through
+For each method the topology tables of R1 (topo_nodes, topo_link, topo_link_ack, topo_link_state, topo_identity_keys, topo_decision) are restored from one dump, the page's action is made through
 its endpoint (a web session of ZBX_UI_USER, the CSRF token of the page), and the stored topology is taken by natural keys (topo_equal.fingerprint) with the decision records (kind, keys,
 host, proxy; not the time and the user); then the same from the dump with the API call (ZBX_TOKEN). The two results must be equal, and so must the answers (both succeed or both refuse).
   create            topology.devices.create          topologydevice.create
@@ -63,7 +63,7 @@ def manual(name):
 
 
 DELETE = sql("select d.id from topo_nodes d where d.type = 'device' and d.represented_by_node_id is null and " +
-             "not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and " + W.tj.text('e.attrs', '$.discovered_via') + " = 'manual') order by d.id limit 1")[0][0]
+             "not exists (select 1 from topo_link l join topo_nodes p on p.id = l.src_portid where (p.device_id = d.id or l.dst_deviceid = d.id) and l.discovered_via = 'manual') order by d.id limit 1")[0][0]
 # the MikroTik Devices of R1 (task 176: the ids changed with every `--reset`; the check had them fixed): two with the same address (merge), and a third one (not the same device)
 mikrotik = sql("select id, coalesce(" + W.tj.text('attrs', '$.mgmt_ip') + ", '') from topo_nodes where type = 'device' and " + W.tj.text('attrs', '$.sysname') + " = 'MikroTik' order by id")
 by_ip = {}

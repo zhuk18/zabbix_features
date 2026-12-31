@@ -53,7 +53,7 @@ try {
 			break;
 
 		case 'topology.manual.keep':
-			CTopologyPrototype::keepManual((string) $params['edge_id'], (string) $params['device_id'], 'fixture');
+			CTopologyPrototype::keepManual((string) $params['edge_id'], (string) $params['device_id'], '1');
 			$result = [];
 			break;
 

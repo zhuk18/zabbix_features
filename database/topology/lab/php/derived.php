@@ -27,10 +27,9 @@ try {
 	DBexecute('SET SESSION TRANSACTION READ ONLY');
 
 	$links = [];
-	$result = DBselect('SELECT id,attrs FROM topo_edges WHERE type IN ('.zbx_dbstr('physical_link').','.zbx_dbstr('device_link').')');
+	$result = DBselect('SELECT topo_linkid,faded FROM topo_link');
 	while ($row = DBfetch($result, false)) {
-		$attrs = json_decode($row['attrs'], true, 512, JSON_THROW_ON_ERROR);
-		$links[] = ['edge_id' => (string) $row['id'], 'stale' => !empty($attrs['faded'])];
+		$links[] = ['edge_id' => (string) $row['topo_linkid'], 'stale' => (int) $row['faded'] !== 0];
 	}
 
 	$pick = static fn (?array $side): ?array => $side === null ? null : ['in' => $side['in'] ?? null, 'out' => $side['out'] ?? null, 'speed' => $side['speed'] ?? null, 'percent' => $side['percent'] ?? null];

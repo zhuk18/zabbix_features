@@ -46,7 +46,7 @@ foreach ($pdo->query('SELECT device_id, key_, kind, replaced FROM topo_identity_
 	}
 }
 $claims = [];
-foreach ($pdo->query('SELECT o.row_id AS id, w.itemid, o.local_port_id, o.remote_key, o.outcome, o.edge_id, o.device_id, o.remote_attrs, h.host AS reporter, h.hostid'.
+foreach ($pdo->query('SELECT o.row_id AS id, w.itemid, o.local_port_id, o.remote_key, o.outcome, o.linkid AS edge_id, o.device_id, o.remote_attrs, h.host AS reporter, h.hostid'.
 		' FROM topo_link_state o JOIN topo_lld_row w ON w.topo_lld_rowid = o.row_id JOIN items i ON i.itemid = w.itemid JOIN hosts h ON h.hostid = i.hostid ORDER BY o.row_id') as $row) {
 	$remote = json_decode((string) $row['remote_attrs'], true) ?: [];
 	$row['source'] = (string) ($remote['source'] ?? 'lldp');

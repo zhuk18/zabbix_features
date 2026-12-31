@@ -86,7 +86,7 @@ try:
 
     if COLD:
         print('=== a cold full run (the topology tables are emptied; the snapshots stay) ===')
-        sqlx("SET FOREIGN_KEY_CHECKS = 0; DELETE FROM topo_identity_keys; DELETE FROM topo_link_state; DELETE FROM topo_edges; DELETE FROM topo_nodes; SET FOREIGN_KEY_CHECKS = 1")
+        sqlx("SET FOREIGN_KEY_CHECKS = 0; DELETE FROM topo_identity_keys; DELETE FROM topo_link_state; DELETE FROM topo_link; DELETE FROM topo_nodes; SET FOREIGN_KEY_CHECKS = 1")
         runner.run_ingest(model.load_lab(None).settings)      # raises when the run does not end done
 
     print('=== 1. the real last run: each mode gives the number of its summary ===')

@@ -86,16 +86,10 @@ $sw13 = hostid('SW13-');
 $sw12 = hostid('SW12-');
 $sw15 = hostid('SW15-');
 
-// Device neighbors of a Device node (physical_link or device_link), from the tables, for the expected sets
+// Device neighbors of a Device node (topo_link), from the tables, for the expected sets
 function neighbor_devices(string $device_id): array {
 	$out = [];
-	foreach (DBfetchArray(DBselect('SELECT sp.device_id AS a,dp.device_id AS b FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id'.
-			' JOIN topo_nodes dp ON dp.id=e.dst_id WHERE e.type='.zbx_dbstr('physical_link'))) as $row) {
-		if ((string) $row['a'] === $device_id) { $out[] = (string) $row['b']; }
-		if ((string) $row['b'] === $device_id) { $out[] = (string) $row['a']; }
-	}
-	foreach (DBfetchArray(DBselect('SELECT sp.device_id AS a,e.dst_id AS b FROM topo_edges e JOIN topo_nodes sp ON sp.id=e.src_id'.
-			' WHERE e.type='.zbx_dbstr('device_link'))) as $row) {
+	foreach (DBfetchArray(DBselect('SELECT sp.device_id AS a,l.dst_deviceid AS b FROM topo_link l JOIN topo_nodes sp ON sp.id=l.src_portid')) as $row) {
 		if ((string) $row['a'] === $device_id) { $out[] = (string) $row['b']; }
 		if ((string) $row['b'] === $device_id) { $out[] = (string) $row['a']; }
 	}

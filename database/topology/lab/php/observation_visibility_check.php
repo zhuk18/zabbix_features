@@ -28,8 +28,8 @@ $seen_id = (string) array_key_first($visible);
 $hidden_id = $hidden[0];
 
 // the observations as getObservations() gives them, with a Device and a link of the hidden part
-$link = DBfetch(DBselect('SELECT e.id FROM topo_edges e JOIN topo_nodes s ON s.id=e.src_id LEFT JOIN topo_nodes d ON d.id=e.dst_id WHERE '.dbConditionInt('s.device_id', $hidden).
-	' AND (e.type='.zbx_dbstr('device_link').' AND '.dbConditionInt('e.dst_id', $hidden).' OR '.dbConditionInt('d.device_id', $hidden).')', 1));
+$link = DBfetch(DBselect('SELECT l.topo_linkid AS id FROM topo_link l JOIN topo_nodes s ON s.id=l.src_portid WHERE '.dbConditionInt('s.device_id', $hidden).
+	' AND '.dbConditionInt('l.dst_deviceid', $hidden), 1));
 $row = static fn (array $reason, ?string $device_id): array => ['id' => '0', 'outcome' => 'conflict', 'local_port' => ['id' => '0'],
 	'remote_device' => $device_id === null ? null : ['id' => $device_id, 'name' => 'the name from the table'], 'reason' => $reason
 ];

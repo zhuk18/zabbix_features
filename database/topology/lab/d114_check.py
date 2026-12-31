@@ -69,9 +69,7 @@ def run(settings):
 
 
 def links(conn):
-    cur = conn.cursor()
-    cur.execute("SELECT attrs FROM topo_edges WHERE type IN ('physical_link','device_link')")
-    return [json.loads(a) for a, in cur.fetchall()]
+    return [row[4] for row in db.link_rows(conn.cursor())]
 
 
 def ports(conn, if_index):

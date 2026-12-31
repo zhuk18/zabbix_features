@@ -47,7 +47,8 @@ try {
 	$node($M, 'device', ['sysname' => 'zz-manual-alone', 'source' => 'manual', 'created_by' => '5', 'last_seen' => $now]);
 	$node($M2, 'device', ['sysname' => 'zz-manual-linked', 'source' => 'manual', 'created_by' => '5', 'last_seen' => $now]);
 	$node($P2, 'port', ['name' => 'p1', 'pseudo' => false, 'if_type' => 'physical', 'source' => 'manual'], $M2);
-	DBexecute('INSERT INTO topo_edges (id,type,src_id,dst_id,attrs,created_at) VALUES (9100000000605,'.zbx_dbstr('device_link').','.$P2.','.$far['id'].','.zbx_dbstr(json_encode(['discovered_via' => 'manual', 'created_by' => '5'])).','.$now.')');
+	DBexecute('INSERT INTO topo_link (topo_linkid,src_portid,dst_deviceid,discovered_via,far_port_reason,created_at,created_by)'.
+		' VALUES (9100000000605,'.$P2.','.$far['id'].','.zbx_dbstr('manual').',5,'.$now.',1)');
 	$node($D, 'device', ['sysname' => 'zz-discovered-alone', 'last_seen' => $now]);
 
 	$user('5', USER_TYPE_ZABBIX_ADMIN);

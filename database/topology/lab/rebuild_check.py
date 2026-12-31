@@ -49,13 +49,12 @@ def main():
     # keep: the manual Devices, the Devices at the end of a manual link, their Ports, and what they are represented by
     cur.execute("SELECT id FROM topo_nodes WHERE type = 'device' AND " + tj.text('attrs', '$.source') + " = 'manual'")
     keep_devices = {r[0] for r in cur.fetchall()}
-    cur.execute("SELECT e.src_id, e.dst_id, e.type, s.device_id, d.device_id, d.type FROM topo_edges e JOIN topo_nodes s ON s.id = e.src_id LEFT JOIN topo_nodes d ON d.id = e.dst_id "
-                "WHERE " + tj.text('e.attrs', '$.discovered_via') + " = 'manual'")
+    cur.execute("SELECT l.src_portid, l.dst_portid, s.device_id, l.dst_deviceid FROM topo_link l JOIN topo_nodes s ON s.id = l.src_portid WHERE l.discovered_via = 'manual'")
     manual_edges = []
-    for src, dst, etype, src_device, dst_device, dst_type in cur.fetchall():
+    for src, dst, src_device, dst_device in cur.fetchall():
         manual_edges.append((src, dst))
         keep_devices.add(src_device)
-        keep_devices.add(dst if etype == 'device_link' else dst_device)
+        keep_devices.add(dst_device)
     keep_devices.discard(None)
     keep_nodes = set(keep_devices)
     if keep_devices:
@@ -69,11 +68,11 @@ def main():
     cur.execute('DELETE FROM topo_link_state')
     if keep_nodes:
         marks = ','.join(['%s'] * len(keep_nodes))
-        cur.execute("DELETE FROM topo_edges WHERE (" + tj.text('attrs', '$.discovered_via') + " IS NULL OR " + tj.text('attrs', '$.discovered_via') + " <> 'manual')")
+        cur.execute("DELETE FROM topo_link WHERE discovered_via <> 'manual'")
         cur.execute('DELETE FROM topo_identity_keys WHERE device_id NOT IN (%s)' % ','.join(['%s'] * len(keep_devices)), tuple(keep_devices)) if keep_devices else cur.execute('DELETE FROM topo_identity_keys')
         cur.execute('DELETE FROM topo_nodes WHERE id NOT IN (%s)' % marks, tuple(keep_nodes))
     else:
-        cur.execute('DELETE FROM topo_edges')
+        cur.execute('DELETE FROM topo_link')
         cur.execute('DELETE FROM topo_identity_keys')
         cur.execute('DELETE FROM topo_nodes')
     cur.execute('SET FOREIGN_KEY_CHECKS = 1')

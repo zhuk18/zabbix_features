@@ -110,8 +110,8 @@ check(records(row[0]) == [], 'a timer run that changes nothing writes no record'
 
 def delete_a_device():
     device = sql("""select d.id from topo_nodes d where d.type = 'device' and d.represented_by_node_id is null and d.host_ref is null
-        and not exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id and e.type <> 'physical_link')
-        and exists (select 1 from topo_edges e join topo_nodes p on p.id in (e.src_id, e.dst_id) where p.device_id = d.id)
+        and not exists (select 1 from topo_link l join topo_nodes p on p.id = l.src_portid where (p.device_id = d.id or l.dst_deviceid = d.id) and l.dst_portid is null)
+        and exists (select 1 from topo_link l join topo_nodes p on p.id = l.src_portid where p.device_id = d.id or l.dst_deviceid = d.id)
         order by d.id desc limit 1""")
     if not device:
         raise model.LabError('the stand has no discovered Device that can be deleted')
@@ -154,7 +154,7 @@ finally:
 
 # 6. the resolve stage fails
 delete_a_device()
-sql("create trigger %s before insert on topo_edges for each row signal sqlstate '45000' set message_text = 'audit check'" % TRIGGER)
+sql("create trigger %s before insert on topo_link for each row signal sqlstate '45000' set message_text = 'audit check'" % TRIGGER)
 row = server_run('data')
 remove_trigger()
 summary = json.loads(row[5])
