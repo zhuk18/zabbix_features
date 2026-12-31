@@ -52,7 +52,7 @@ check(writes() == 0, 'Escape sends nothing', writes())
 js("void view.guard(() => view.deleteLink(window.__link))")
 P.confirm_dialog(js, press='primary')
 P.idle(js)
-check(js('window.__writes') == ['topology.ports.unlink'], 'the primary button sends the request once', js('window.__writes'))
+check(js('window.__writes') == ['topology.link.remove'], 'the primary button sends the request once', js('window.__writes'))
 check(js("Array.from(document.querySelectorAll('.msg-good')).some(e => e.textContent.includes('Link deleted'))"), 'and the success message "Link deleted" shows')
 
 print('=== Delete a manual link ===')
