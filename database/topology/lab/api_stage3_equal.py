@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task 165: the answer of a Super admin equals the tables (and the page of the prototype) on the data that is loaded now (R1, D1, B1). Prints the counts; exit code 1 on a difference.
     ZBX_TOKEN=... python3 api_stage3_equal.py [--page GROUPNAME] [--time]
-`--page` also compares with the Device nodes and the physical links that the page draws for the group (a session of a throwaway Super admin that is deleted at the end).
+`--page` also compares with the Device nodes and the links of two Ports that the page draws for the group (a session of a throwaway Super admin that is deleted at the end).
 `--time` prints the times of topologydevice.get for all Devices and for 10 Devices by deviceids, as a Super admin and as a user who reads every second reporter of the bench (group lab-bench)."""
 import json, os, subprocess, sys, time
 
@@ -28,10 +28,10 @@ t = time.time()
 devices = api.call('topologydevice.get', {'output': ['deviceid', 'natural_key']})
 t_dev = time.time() - t
 ports = int(api.call('topologyport.get', {'countOutput': True}))
-links = api.call('topologylink.get', {'output': ['linkid', 'type']})
+links = api.call('topologylink.get', {'output': ['linkid', 'dst_portid']})
 db_dev = {r[0] for r in sql("select id from topo_nodes where type = 'device'")}
 db_ports = int(sql("select count(*) from topo_nodes where type = 'port'")[0][0])
-db_links = {r[0] for r in sql("select id from topo_edges where type in ('physical_link', 'device_link')")}
+db_links = {r[0] for r in sql('select topo_linkid from topo_link')}
 print('API: %d Devices, %d Ports, %d links; tables: %d, %d, %d; topologydevice.get of all Devices %.2f s' % (len(devices), ports, len(links), len(db_dev), db_ports, len(db_links), t_dev))
 check({d['deviceid'] for d in devices} == db_dev, 'the Devices of the API are the Devices of the tables')
 check(ports == db_ports, 'the Ports of the API are the Ports of the tables')
@@ -47,11 +47,11 @@ if '--page' in args:
         gid = sql("select groupid from hstgrp where name = '%s'" % group)[0][0]
         page = Session('lab165-eq', password).json('topology.devices.get', **{'groupids[]': gid})
         pd = {d['id'] for d in page['devices'] if d['type'] == 'device'}
-        pl = [r for r in page['relations'] if r['type'] == 'physical_link']
-        active = [l for l in links if l['type'] == '0']
-        print('page: %d Device nodes, %d physical links; API: %d physical links' % (len(pd), len(pl), len(active)))
+        pl = [r for r in page['relations'] if r['type'] == 'link' and not r.get('links')]
+        active = [l for l in links if l['dst_portid'] != '0']
+        print('page: %d Device nodes, %d links of two Ports; API: %d links of two Ports' % (len(pd), len(pl), len(active)))
         check(pd <= {d['deviceid'] for d in devices}, 'every Device node of the page is a Device of the API')
-        check(len(pl) == len(active), 'the physical links that the page draws are the physical links of the API', [len(pl), len(active)])
+        check(len(pl) == len(active), 'the links of two Ports that the page draws are the links of two Ports of the API', [len(pl), len(active)])
         print('  not drawn by the page: %d Devices' % len({d['deviceid'] for d in devices} - pd))
     finally:
         api.try_call('user.delete', [uid])

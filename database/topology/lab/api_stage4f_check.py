@@ -68,7 +68,7 @@ def cleanup():
     own_keys = [r[0] for r in sql("select k.key_ from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab234%' and k.key_ like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab234%'")]
     if ids:
-        sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (select id from topo_nodes where device_id in (%s))' % (','.join(ids), ','.join(ids)))
+        sqlx('delete from topo_link where src_portid in (select id from topo_nodes where device_id in (%s)) or dst_deviceid in (%s)' % (','.join(ids), ','.join(ids)))
         sqlx("delete from topo_nodes where type = 'port' and device_id in (%s)" % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
     if own_keys:
@@ -119,13 +119,25 @@ def manual_device(name, ports, host=None):
 
 
 def edge(link):
-    rows = sql("select type, src_id, dst_id, json_unquote(json_extract(attrs, '$.discovered_via')) from topo_edges where id = %s" % link)
+    """(far port known or not, near port, far Port or Device, source) of a stored link."""
+    rows = sql("select if(dst_portid is null, 'unknown', 'known'), src_portid, coalesce(dst_portid, dst_deviceid), discovered_via from topo_link where topo_linkid = %s" % link)
     return rows[0] if rows else None
 
 
 def edge_between(a, b):
-    rows = sql("select id from topo_edges where type = 'physical_link' and ((src_id = %s and dst_id = %s) or (src_id = %s and dst_id = %s))" % (a, b, b, a))
+    rows = sql("select topo_linkid from topo_link where (src_portid = %s and dst_portid = %s) or (src_portid = %s and dst_portid = %s)" % (a, b, b, a))
     return rows[0][0] if rows else None
+
+
+def acks_of(link):
+    return [{'device_id': int(d), 'remote_key': k, 'at': int(c), 'userid': u} for d, k, c, u in
+            sql('select topo_deviceid, remote_key, clock, userid from topo_link_ack where topo_linkid = %s order by topo_deviceid' % link)]
+
+
+def stored(link):
+    """The stored link with its acknowledgments, without the clocks: to compare what the page and the API write."""
+    return str(sql('select src_portid, dst_deviceid, dst_portid, discovered_via, faded, far_port_reason, accepted_by from topo_link where topo_linkid = %s' % link)) + str(
+        sql('select topo_deviceid, remote_key, userid from topo_link_ack where topo_linkid = %s order by topo_deviceid' % link))
 
 
 def php_call(call_name, params):
@@ -215,7 +227,7 @@ try:
     check(denied(r), 'the same for a link to a Device (dst_deviceid) with no write evidence', r)
     r = call(U['a'], 'topologylink.create', [{'src_portid': '999999999', 'dst_portid': C1}])
     check(denied(r), 'a Port that does not exist: the permission error', r)
-    check(sql("select count(*) from topo_edges where type in ('physical_link','device_link') and src_id in (%s, %s)" % (A2, C1))[0][0] == '0', 'nothing was created by the refused calls')
+    check(sql("select count(*) from topo_link where src_portid in (%s, %s)" % (A2, C1))[0][0] == '0', 'nothing was created by the refused calls')
     for text, params in (('both dst_portid and dst_deviceid', [{'src_portid': A2, 'dst_portid': C1, 'dst_deviceid': d3}]), ('neither', [{'src_portid': A2}]),
                          ('an unknown parameter', [{'src_portid': A2, 'dst_portid': C1, 'x': 1}]), ('an empty list', [])):
         r = call(U['a'], 'topologylink.create', params)
@@ -224,9 +236,9 @@ try:
     print('=== topologylink.create, update, delete: A, the audit, the texts ===')
     since = audit_ids(61)
     r = call(U['a'], 'topologylink.create', [{'src_portid': A2, 'dst_portid': C1}, {'src_portid': C2, 'dst_deviceid': d4}])
-    check(r[0] and len(r[1]['linkids']) == 2, 'A creates a physical_link and a device_link in one call: {linkids: [id, id]}', r)
+    check(r[0] and len(r[1]['linkids']) == 2, 'A creates a link with the far Port and one without in one call: {linkids: [id, id]}', r)
     l_phys, l_dev = (r[1]['linkids'] if r[0] else ['0', '0'])
-    check(edge(l_phys) is not None and edge(l_phys)[0] == 'physical_link' and edge(l_phys)[3] == 'manual' and edge(l_dev)[0] == 'device_link', 'the stored links are manual, of the two types', [edge(l_phys), edge(l_dev)])
+    check(edge(l_phys) is not None and edge(l_phys)[0] == 'known' and edge(l_phys)[3] == 'manual' and edge(l_dev)[0] == 'unknown', 'the stored links are manual, one with the far Port and one without', [edge(l_phys), edge(l_dev)])
     new = audit_new(61, since)
     check(len(new) == 2 and all(n['action'] == '0' and n['username'] == U['a']['name'] for n in new), 'the audit records: resource "Topology link", add, the user, one for each link', new[:2])
     r = call(U['a'], 'topologylink.create', [{'src_portid': E1, 'dst_portid': C1}])
@@ -242,11 +254,11 @@ try:
         check(denied(r), 'delete by %s: the permission error' % who, r)
     since = audit_ids(61)
     r = call(U['a'], 'topologylink.update', [{'linkid': l_dev, 'dst_portid': E1 if False else C1}])
-    check((not r[0]), 'a device_link converted with a far Port that has a link already: refused', r)
+    check((not r[0]), 'a link without a far Port, given a far Port that has a link already: refused', r)
     r = call(U['a'], 'topologylink.update', [{'linkid': l_phys, 'dst_portid': 0, 'keep_portid': A2}])
-    check(r[0] and r[1] == {'linkids': [l_phys]} and edge(l_phys)[0] == 'device_link', 'update to device_link with keep_portid: the same linkid, the type changed', [r, edge(l_phys)])
+    check(r[0] and r[1] == {'linkids': [l_phys]} and edge(l_phys)[0] == 'unknown', 'update to dst_portid 0 with keep_portid: the same linkid, the far Port is not known', [r, edge(l_phys)])
     r = call(U['a'], 'topologylink.update', [{'linkid': l_phys, 'dst_portid': C1}])
-    check(r[0] and edge(l_phys)[0] == 'physical_link', 'update back to physical_link with the far Port: the same linkid', [r, edge(l_phys)])
+    check(r[0] and edge(l_phys)[0] == 'known', 'update back with the far Port: the same linkid', [r, edge(l_phys)])
     new = audit_new(61, since)
     check(len(new) == 2 and all(n['action'] == '1' for n in new), 'the audit records: resource "Topology link", update, one for each conversion', new[:2])
     r = call(U['a'], 'topologylink.update', [{'linkid': l_phys}])
@@ -308,34 +320,34 @@ try:
             row_id = 9000000000 + int(time.time()) % 100000 * 10 + n
             row_ids.append(row_id)
             sqlx("insert into topo_lld_row (topo_lld_rowid, itemid, raw_key, section, name, row_json, first_seen, last_seen) values (%d, %s, 'lab234:%d', 2, 'lab234', '{}', 1, 1)" % (row_id, rule, row_id))
-            sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, 'lab234:%d', %s, 'lab234:%d', '{}', 'shadowed', %s, %s, 1, %d)" % (row_id, row_id, cp1['c1'], row_id, m, hid, int(time.time())))
+            sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, linkid, device_id, first_seen, last_seen) values (%d, 'lab234:%d', %s, 'lab234:%d', '{}', 'shadowed', %s, %s, 1, %d)" % (row_id, row_id, cp1['c1'], row_id, m, hid, int(time.time())))
         try:
             got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
             check(got[0] and [x['linkid'] for x in got[1]] == [m], 'the link M is contradicted by the observations of the rule', got)
             since = audit_ids(61)
             # keep: an ack per hidden neighbor; the same deviceid twice gives one entry
             r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd, hd]})
-            acks = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0]).get('shadow_ack', [])
+            acks = acks_of(m)
             check(r[0] and r[1] == {'linkids': [m]} and [a['device_id'] for a in acks if str(a['device_id']) == hd] == [int(hd)] if acks and isinstance(acks[0].get('device_id'), int) else r[0] and len([a for a in acks if str(a['device_id']) == hd]) == 1,
                   'keep (the same deviceid twice): one entry for the Device, {linkids}', [r, acks])
             check(len(acks) == 1, 'keep acknowledged only the Device that was given', acks)
             r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd2]})
-            acks = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0]).get('shadow_ack', [])
+            acks = acks_of(m)
             check(r[0] and len(acks) == 2, 'keep for the second hidden neighbor: two entries', [r, acks])
             got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
             check(got[0] and got[1] == [], 'every hidden neighbor kept: the link is no longer contradicted', got)
             r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
-            acks = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0]).get('shadow_ack', [])
+            acks = acks_of(m)
             got = call(None, 'topologylink.get', {'linkids': [m], 'output': ['linkid'], 'contradicted': True})
             check(r[0] and len(acks) == 1 and got[0] and [x['linkid'] for x in got[1]] == [m], 'revoke after keep: one entry left, the link is contradicted again', [r, acks, got])
             r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd2]})
             # the same result as the page: the page's code on the same stored state
-            before = sql('select attrs from topo_edges where id = %s' % m)[0][0]
+            before = stored(m)
             pg = php_call('topology.manual.keep', {'edge_id': m, 'device_id': hd})
-            page_attrs = sql('select attrs from topo_edges where id = %s' % m)[0][0]
+            page_attrs = stored(m)
             r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
             r = call(None, 'topologylink.keep', {'linkid': m, 'deviceids': [hd]})
-            api_attrs = sql('select attrs from topo_edges where id = %s' % m)[0][0]
+            api_attrs = stored(m)
             strip = lambda a: [(x['device_id'], x.get('by')) for x in json.loads(a).get('shadow_ack', [])]
             check(len(strip(page_attrs)) == len(strip(api_attrs)) == 1, 'the page and the API keep write the same entry (one ack for the Device)', [page_attrs, api_attrs])
             r = call(None, 'topologylink.revoke', {'linkid': m, 'deviceids': [hd]})
@@ -343,7 +355,7 @@ try:
             r = call(U['ad'], 'topologylink.acceptdiscovery', [m])
             check(denied(r), 'acceptdiscovery by a read-only Admin: the permission error', r)
             r = call(None, 'topologylink.acceptdiscovery', [m])
-            a = json.loads(sql('select attrs from topo_edges where id = %s' % m)[0][0])
+            a = json.loads(stored(m))
             run = r[1].get('run', {}) if r[0] else {}
             check(r[0] and r[1].get('linkids') == [m] and run.get('status') == 'requested' and int(run.get('requested_at', 0)) > 0, 'acceptdiscovery: {linkids, run: {status: requested, requested_at}}', r)
             check('accepted_at' in a and a.get('accepted_by'), 'acceptdiscovery marks accepted_at and accepted_by', a)
@@ -363,8 +375,8 @@ try:
     sd1, sp1 = manual_device('lab234-s1', ['s1'])
     sd2, sp2 = manual_device('lab234-s2', ['s2'])
     sd5, sp5 = manual_device('lab234-s5', ['s5'])
-    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"lldp\"}', 1)" % (sp1['s1'], sp5['s5']))
-    disc = sql('select max(id) from topo_edges')[0][0]
+    sqlx("insert into topo_link (src_portid, dst_portid, dst_deviceid, discovered_via) select %s, id, device_id, 'lldp' from topo_nodes where id = %s" % (sp1['s1'], sp5['s5']))
+    disc = sql('select max(topo_linkid) from topo_link')[0][0]
     r = call(None, 'topologylink.create', [{'src_portid': sp1['s1'], 'dst_portid': sp2['s2']}])
     check(r[0] and edge(disc) is None, 'the manual create on a Port with a discovered link deletes that link', r)
 
@@ -375,17 +387,17 @@ try:
     r = call(None, 'topologylink.create', [{'src_portid': tp1['t1'], 'dst_portid': tp2['t2']}])
     tl = r[1]['linkids'][0]
     new = audit_new(61, since)
-    got = call(None, 'topologylink.get', {'linkids': [tl], 'output': ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid']})[1][0]
+    got = call(None, 'topologylink.get', {'linkids': [tl], 'output': ['linkid', 'src_portid', 'dst_portid', 'dst_deviceid']})[1][0]
     det = json.loads(new[0]['details']) if new else {}
-    check(det.get('topologylink.type') == ['add', got['type']] and got['type'] == '0', 'the add record of a physical link: type is the integer get returns (0)', [det, got])
+    check(det.get('topologylink.dst_portid') == ['add', got['dst_portid']] and 'topologylink.type' not in det, 'the add record of a link: no type (D253), dst_portid as get returns it', [det, got])
     check(det.get('topologylink.dst_deviceid') == ['add', got['dst_deviceid']] and got['dst_deviceid'] == td2, 'the add record: dst_deviceid is the Device of dst_portid, as get returns it', [det, got])
     since = audit_ids(61)
     r = call(None, 'topologylink.update', [{'linkid': tl, 'dst_portid': 0, 'keep_portid': tp1['t1']}])
     new = audit_new(61, since)
-    got = call(None, 'topologylink.get', {'linkids': [tl], 'output': ['linkid', 'type', 'src_portid', 'dst_portid', 'dst_deviceid']})[1][0]
+    got = call(None, 'topologylink.get', {'linkids': [tl], 'output': ['linkid', 'src_portid', 'dst_portid', 'dst_deviceid']})[1][0]
     det = json.loads(new[0]['details']) if new else {}
-    check(r[0] and det.get('topologylink.type') == ['update', '1', '0'] and got['type'] == '1', 'the update record of the conversion to a device_link: type 0 to 1 (Zabbix order: new, old), the integers get returns', [det, got])
-    check(det.get('topologylink.dst_portid') == ['update', '0', tp2['t2']] and got['dst_portid'] == '0', 'the update record: dst_portid is 0 for a device_link, as get returns it', [det, got])
+    check(r[0] and 'topologylink.type' not in det, 'the update record of "far port unknown" has no type', [det, got])
+    check(det.get('topologylink.dst_portid') == ['update', '0', tp2['t2']] and got['dst_portid'] == '0', 'the update record: dst_portid is 0 when the far port is not known (Zabbix order: new, old), as get returns it', [det, got])
     since = audit_ids(61)
     r = call(None, 'topologylink.delete', [tl])
     new = audit_new(61, since)

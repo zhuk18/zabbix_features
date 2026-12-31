@@ -92,7 +92,7 @@ def cleanup():
     own_keys = [r[0] for r in sql("select k.key_ from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab170%' and k.key_ like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab170%'")]
     if ids:
-        sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (%s)' % (','.join(ids), ','.join(ids)))
+        sqlx('delete from topo_link where src_portid in (select id from topo_nodes where device_id in (%s)) or dst_deviceid in (%s)' % (','.join(ids), ','.join(ids)))
         sqlx("delete from topo_nodes where type = 'port' and device_id in (%s)" % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
     if own_keys:      # only the decisions on the manual keys of the check's own Devices (task 186 part 4); a manual decision of someone else stays
@@ -188,10 +188,10 @@ try:
 
     print('=== topologydevice.update: manual fields, the association (O-6), the proxy ===')
     # M1 is joined to A's switch by a manual link (a link write is the next task): so that A2, who reads the same group, sees it by the evidence of the group (C-278)
-    port_a = sql("select id from topo_nodes where type = 'port' and device_id = %s and id not in (select src_id from topo_edges union select dst_id from topo_edges) limit 1" % sw_a)[0][0]
+    port_a = sql("select id from topo_nodes where type = 'port' and device_id = %s and id not in (select src_portid from topo_link union select dst_portid from topo_link where dst_portid is not null) limit 1" % sw_a)[0][0]
     port_m1 = sql("select id from topo_nodes where type = 'port' and device_id = %s order by id limit 1" % m1)[0][0]
     lo, hi = sorted((port_a, port_m1), key=int)
-    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '%s', %d)" % (lo, hi, json.dumps({'discovered_via': 'manual', 'created_by': U['a']['userid'], 'created_at': now, 'last_seen': now}), now))
+    sqlx(topo_ids.manual_link(lo, hi, U['a']['userid'], now))
     before_audit = audit_ids(59)
     r = call(U['a2'], 'topologydevice.update', [{'deviceid': m1, 'sysname': 'lab170-m1-by-a2', 'mgmt_ip': '10.170.0.12'}])
     check(r[0], 'C-278: A2 (the same group as A) edits the manual Device of A', r)
@@ -242,14 +242,14 @@ try:
     r = call(U['u'], 'topologydevice.delete', [m1])
     check(denied(r), 'a User: refused', r)
     # D162 (model §6.7.5 2.202, API §6.1): a manual Device is deleted with its manual links; was (task 175, D57 item 4): refused while it had one
-    links_m1 = [row[0] for row in sql('select id from topo_edges where src_id = %s or dst_id = %s' % (port_m1, port_m1))]
+    links_m1 = [row[0] for row in sql('select topo_linkid from topo_link where src_portid = %s or dst_portid = %s' % (port_m1, port_m1))]
     before_audit, before_links = audit_ids(59), audit_ids(61)
     r = call(U['a'], 'topologydevice.delete', [sw_a, m1])
-    check((not r[0]) and api.call('topologydevice.get', {'deviceids': [m1]}) != [] and sql('select id from topo_edges where id in (%s)' % ','.join(links_m1))
+    check((not r[0]) and api.call('topologydevice.get', {'deviceids': [m1]}) != [] and sql('select topo_linkid from topo_link where topo_linkid in (%s)' % ','.join(links_m1))
           and audit(61, before_links, '2') == [], 'in a batch with an associated Device: nothing is deleted, the link stays, no audit record', r)
     r = call(U['a'], 'topologydevice.delete', [m1])
     check(links_m1 and r[0] and r[1]['deviceids'] == [m1] and api.call('topologydevice.get', {'deviceids': [m1]}) == []
-          and not sql('select id from topo_edges where id in (%s)' % ','.join(links_m1)), 'a manual Device with a manual link: the Device and the link are deleted (D162)', r)
+          and not sql('select topo_linkid from topo_link where topo_linkid in (%s)' % ','.join(links_m1)), 'a manual Device with a manual link: the Device and the link are deleted (D162)', r)
     new = audit(59, before_audit, '2')
     check(len(new) == 1 and new[0]['username'] == U['a']['name'], 'the audit record of the Device: delete, the user', new[:1])
     new = audit(61, before_links, '2')

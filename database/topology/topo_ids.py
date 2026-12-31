@@ -1,16 +1,17 @@
 """Ids for rows that a lab fixture or a check writes by SQL (D165 item 4).
 
-topo_nodes, topo_edges and topo_decision take their ids from the table "ids", as the server and the frontend do: a row inserted with another id could
+topo_nodes, topo_link and topo_decision take their ids from the table "ids", as the server and the frontend do: a row inserted with another id could
 later collide with one of theirs.
 """
 
 import re
 
-RESERVED = ('topo_nodes', 'topo_edges', 'topo_decision')
+RESERVED = ('topo_nodes', 'topo_link', 'topo_decision')
+_KEYS = {'topo_nodes': 'id', 'topo_link': 'topo_linkid', 'topo_decision': 'decisionid'}
 
 
 def key_column(table):
-    return 'decisionid' if table == 'topo_decision' else 'id'
+    return _KEYS[table]
 
 
 def statements(table, count=1):
@@ -37,7 +38,13 @@ def reserve_cli(db, table, count=1):
     return int(db('; '.join(statements(table, count))).split('\n')[-1])
 
 
-_INSERT = re.compile(r'^\s*insert\s+into\s+(topo_nodes|topo_edges|topo_decision)\s*\(', re.IGNORECASE)
+_INSERT = re.compile(r'^\s*insert\s+into\s+(topo_nodes|topo_link|topo_decision)\s*\(', re.IGNORECASE)
+
+
+def manual_link(src, dst, created_by=None, at=0):
+    """The insert of a manual link between two Ports (the far Device is read from the far Port)."""
+    return ("insert into topo_link (src_portid, dst_portid, dst_deviceid, discovered_via, last_seen, created_at, updated_at, created_by) select %s, id, device_id, 'manual', %d, %d, %d, %s "
+            "from topo_nodes where id = %s" % (src, at, at, at, 'NULL' if created_by is None else created_by, dst))
 
 
 def with_id(statement):

@@ -6,7 +6,7 @@ import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 import topology_json as tj      # the SQL conditions on JSON attrs (model §18)
 
-TABLES = ['topo_nodes', 'topo_edges', 'topo_link_state', 'topo_identity_keys', 'topo_decision']
+TABLES = ['topo_nodes', 'topo_link', 'topo_link_ack', 'topo_link_state', 'topo_identity_keys', 'topo_decision']
 USERS = {'a': {'userid': '9001', 'username': 'lab-a', 'type': 2}, 'b': {'userid': '9002', 'username': 'lab-b', 'type': 2}, 's': {'userid': '1', 'username': 'Admin', 'type': 3}}
 
 
@@ -45,7 +45,7 @@ def classify(ev, hosts, a_hosts, b_hosts, core_hosts):
 
 def free_ports(device):
     """The ports of a Device, free ones first (a busy port is allowed: a manual link supersedes the discovered link on it)."""
-    return [r[0] for r in EV.sql("select p.id from topo_nodes p where p.type='port' and p.device_id=%s order by (exists (select 1 from topo_edges e where e.src_id=p.id or e.dst_id=p.id)), p.id" % device)]
+    return [r[0] for r in EV.sql("select p.id from topo_nodes p where p.type='port' and p.device_id=%s order by (exists (select 1 from topo_link e where e.src_portid=p.id or e.dst_portid=p.id)), p.id" % device)]
 
 
 def run(hostids):
@@ -81,14 +81,14 @@ def run(hostids):
     # unlink / remove / convert: a manual link made by the super admin first (inside the dump window: created then removed by restore)
     for (c1, c2) in [('A', 'A'), ('B', 'B'), ('nobody', 'nobody'), ('A', 'B')]:
         probe('linkPorts', [str(port(c1, 0)), str(port(c2, 1 if c1 == c2 else 0)), '1'], 's')
-        link = EV.sql("select id, src_id, dst_id from topo_edges order by id desc limit 1")[0]
+        link = EV.sql("select topo_linkid, src_portid, coalesce(dst_portid, dst_deviceid) from topo_link order by topo_linkid desc limit 1")[0]
         mid = dict(zip(('id', 'src', 'dst'), link))
         for user in ('a',):
             r = probe('removeLink', [mid['id']], user)
             results.append({'action': 'remove manual link %s-%s' % (c1, c2), 'user': 'lab-a', 'fn': 'removeLink', 'ok': r['ok'], 'detail': (r.get('error') or '')[:120], 'note': ''})
             restore(dump)
             probe('linkPorts', [str(port(c1, 0)), str(port(c2, 1 if c1 == c2 else 0)), '1'], 's')
-            link = EV.sql("select id from topo_edges order by id desc limit 1")[0]
+            link = EV.sql("select topo_linkid from topo_link order by topo_linkid desc limit 1")[0]
             r = probe('convertManualLink', [link[0], None, str(mid['src'])], user)
             results.append({'action': 'convert manual link %s-%s' % (c1, c2), 'user': 'lab-a', 'fn': 'convertManualLink', 'ok': r['ok'], 'detail': (r.get('error') or '')[:120], 'note': ''})
             restore(dump)

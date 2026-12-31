@@ -29,9 +29,9 @@ def evidence():
 
 
 def link_reporters():
-    """Access spec §3.4 (D236): a discovered link is reported by the hosts of the rows that make it (topo_link_state.edge_id)."""
+    """Access spec §3.4 (D236): a discovered link is reported by the hosts of the rows that make it (topo_link_state.linkid)."""
     makers = {}
-    for edge, host in sql("select distinct o.edge_id, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid where o.edge_id is not null"):
+    for edge, host in sql("select distinct o.linkid, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid=o.row_id join items i on i.itemid=w.itemid where o.linkid is not null"):
         makers.setdefault(edge, set()).add(host)
     return makers
 

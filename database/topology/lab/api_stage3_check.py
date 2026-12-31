@@ -8,7 +8,7 @@
     - the links (§3.4: both ends visible and a readable reporter confirmed a discovered link);
     - an id of the other tenant gives the answer of an id that does not exist;
     - the values of the core as A sees it (§3.12): no host, no alias, only the core Port of A's link.
-  Then, as a Super admin, the answer equals the tables (the Devices, Ports and links of R1) and the page of the prototype (the Device nodes and the physical links that the page draws).
+  Then, as a Super admin, the answer equals the tables (the Devices, Ports and links of R1) and the page of the prototype (the Device nodes and the links of two Ports that the page draws).
 Needs ZBX_TOKEN (a Super admin), R1, mysql as `zabbix`. It makes host groups, user groups, users, a role-less set of tokens and three manual Devices, and removes all of them in a `finally`. Tokens and
 passwords stay in memory. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
@@ -72,7 +72,7 @@ def cleanup():
         api.try_call('hostgroup.delete', [g['groupid']])
     ids = [r[0] for r in sql("select id from topo_nodes where json_unquote(json_extract(attrs,'$.lab165')) = 'true'")]
     if ids:
-        sqlx('delete from topo_edges where src_id in (%s) or dst_id in (%s)' % (','.join(ids), ','.join(ids)))
+        sqlx('delete from topo_link where src_portid in (%s) or dst_portid in (%s) or dst_deviceid in (%s)' % ((','.join(ids),) * 3))
         sqlx('delete from topo_nodes where type = \'port\' and device_id in (%s)' % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
 
@@ -103,19 +103,18 @@ def tables():
     for _, host, local_dev in observations:
         if local_dev != 'NULL' and local_dev in reporters:
             reporters[local_dev].add(host)
-    # access spec §3.4 (D236): a discovered link is reported by the hosts of the rows that make it (topo_link_state.edge_id)
+    # access spec §3.4 (D236): a discovered link is reported by the hosts of the rows that make it (topo_link_state.linkid)
     makers = {}
-    for edge, host in sql("select o.edge_id, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid = o.row_id join items i on i.itemid = w.itemid where o.edge_id is not null"):
+    for edge, host in sql("select o.linkid, i.hostid from topo_link_state o join topo_lld_row w on w.topo_lld_rowid = o.row_id join items i on i.itemid = w.itemid where o.linkid is not null"):
         makers.setdefault(edge, set()).add(host)
     links = []
-    for lid, typ, src, dst, a in sql("select id, type, src_id, dst_id, attrs from topo_edges where type in ('physical_link', 'device_link')"):
-        la = json.loads(a)
+    for lid, src, dst, far_device, via in sql("select topo_linkid, src_portid, dst_portid, dst_deviceid, discovered_via from topo_link"):
         d1 = ports.get(src)
-        d2 = ports.get(dst) if typ == 'physical_link' else dst
+        d2 = far_device
+        dst = None if dst == 'NULL' else dst
         if d1 is None or d2 is None:
             continue
-        links.append({'id': lid, 'type': typ, 'src': src, 'dst': dst, 'd1': d1, 'd2': d2, 'hosts': makers.get(lid, set()),
-                      'manual': la.get('discovered_via') == 'manual'})
+        links.append({'id': lid, 'src': src, 'dst': dst, 'd1': d1, 'd2': d2, 'hosts': makers.get(lid, set()), 'manual': via == 'manual'})
     return nodes, attrs, devices, ports, represented, observations, reporters, links
 
 
@@ -175,7 +174,7 @@ def oracle(user, readable, denied, T):
     link_ports = set()
     for l in vlinks:
         link_ports.add(l['src'])
-        if l['type'] == 'physical_link':
+        if l['dst'] is not None:
             link_ports.add(l['dst'])
     vports = set()
     for p, d in ports.items():
@@ -208,7 +207,7 @@ def run():
     T0 = tables()
     nodes, attrs, devices, ports, represented, observations, reporters, links = T0
     sw16 = next(d for d, h in represented.items() if h == hosts[A[0]])
-    used = {l['src'] for l in links} | {l['dst'] for l in links if l['type'] == 'physical_link'}
+    used = {l['src'] for l in links} | {l['dst'] for l in links if l['dst'] is not None}
     free = next(p for p, d in ports.items() if d == sw16 and p not in used)
     now = int(time.time())
 
@@ -226,7 +225,7 @@ def run():
     m3, m3p = add_device('lab165-M3-alone', users['a']['userid'])
     for src, dst in ((free, m1p), (m1p, m2p)):
         lo, hi = sorted((src, dst), key=int)
-        sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '%s', %d)" % (lo, hi, json.dumps({'discovered_via': 'manual', 'created_by': users['a']['userid'], 'created_at': now, 'last_seen': now}), now))
+        sqlx(topo_ids.manual_link(lo, hi, users['a']['userid'], now))
     T = tables()
 
     print('=== the three reads as each user against the oracle (access spec §3) ===')
@@ -313,7 +312,7 @@ def run():
     check({d['deviceid'] for d in dev} == set(T[2]), 'Super admin: every Device of the tables (%d)' % len(T[2]))
     check(int(api.call('topologyport.get', {'countOutput': True})) == len(T[3]), 'Super admin: every Port of the tables (%d)' % len(T[3]))
     check({l['linkid'] for l in api.call('topologylink.get', {'output': ['linkid']})} == {l['id'] for l in T[7]}, 'Super admin: every link of the tables (%d)' % len(T[7]))
-    # the page: the Device nodes and the physical links of the graph of the prototype (the manual Devices of this lab are removed below, so compare after)
+    # the page: the Device nodes and the links of two Ports of the graph of the prototype (the manual Devices of this lab are removed below, so compare after)
     return users, T, (m1, m2, m3), dev
 
 
@@ -332,14 +331,14 @@ try:
     group = sql("select groupid from hstgrp where name = 'Test'")[0][0]
     page = session.json('topology.devices.get', **{'groupids[]': group})
     page_devices = {d['id'] for d in page['devices'] if d['type'] == 'device'}
-    page_links = [r for r in page['relations'] if r['type'] == 'physical_link']
+    page_links = [r for r in page['relations'] if r['type'] == 'link' and not r.get('links')]
     api_devices = {d['deviceid'] for d in api.call('topologydevice.get', {'output': ['deviceid']})}
-    api_links = api.call('topologylink.get', {'output': ['linkid', 'type']})
-    print('  page: %d Device nodes, %d physical links; API: %d Devices, %d links' % (len(page_devices), len(page_links), len(api_devices), len(api_links)))
+    api_links = api.call('topologylink.get', {'output': ['linkid']})
+    print('  page: %d Device nodes, %d links of two Ports; API: %d Devices, %d links' % (len(page_devices), len(page_links), len(api_devices), len(api_links)))
     check(page_devices <= api_devices, 'every Device node of the page is a Device of the API')
-    active = api.call('topologylink.get', {'output': ['linkid', 'type', 'src_deviceid', 'dst_deviceid']})
-    physical = [l for l in active if l['type'] == '0']
-    check(len(physical) == len(page_links), 'topologylink.get: the %d physical links of the API are the %d that the page draws' % (len(physical), len(page_links)))
+    active = api.call('topologylink.get', {'output': ['linkid', 'dst_portid', 'src_deviceid', 'dst_deviceid']})
+    physical = [l for l in active if l['dst_portid'] != '0']
+    check(len(physical) == len(page_links), 'topologylink.get: the %d links of two Ports of the API are the %d that the page draws' % (len(physical), len(page_links)))
     linked_active = {l['src_deviceid'] for l in active} | {l['dst_deviceid'] for l in active}
     undrawn = api_devices - page_devices
     check(all(d not in linked_active for d in undrawn), 'the %d Devices that the page does not draw have no link' % len(undrawn), sorted(undrawn))

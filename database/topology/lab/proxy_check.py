@@ -87,8 +87,8 @@ def summary_keys():
 
 def link_set():
     """The physical links, by the names of the two Devices (a Port is named by its Device), as a set; Devices with a MAC chassis only (the others are keyed by segment)."""
-    rows = sql("select concat(least(da.id, db.id), '-', greatest(da.id, db.id)) from topo_edges e join topo_nodes a on a.id = e.src_id join topo_nodes b on b.id = e.dst_id "
-               "join topo_nodes da on da.id = a.device_id join topo_nodes db on db.id = b.device_id where e.type = 'physical_link'")
+    rows = sql("select concat(least(da.id, db.id), '-', greatest(da.id, db.id)) from topo_link e join topo_nodes a on a.id = e.src_portid join topo_nodes b on b.id = e.dst_portid "
+               "join topo_nodes da on da.id = a.device_id join topo_nodes db on db.id = b.device_id")
     return {r[0] for r in rows}
 
 

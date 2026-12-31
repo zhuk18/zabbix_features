@@ -17,8 +17,7 @@ def readable_hosts(state, key):
 
 
 def link_rows():
-    return EV.sql("select e.id, e.type, s.device_id, case when e.type='device_link' then e.dst_id else d.device_id end, " + tj.text('e.attrs', '$.discovered_via') +
-                  " from topo_edges e join topo_nodes s on s.id=e.src_id left join topo_nodes d on d.id=e.dst_id where e.type in ('physical_link','device_link')")
+    return EV.sql("select e.topo_linkid, 'link', s.device_id, e.dst_deviceid, e.discovered_via from topo_link e join topo_nodes s on s.id=e.src_portid")
 
 
 def expected(state, key, ev, rh, rep):
@@ -52,7 +51,7 @@ def run(state):
         d = s.json('topology.devices.get&groupids[]=' + str(EV.sql("select groupid from hstgrp where name = 'Test'")[0][0]))
         got = {n['id'] for n in d.get('devices', []) if n['type'] == 'device'}
         r['devices'] = {'expected': len(vis), 'got': len(got), 'extra': len(got - vis), 'missing': len(vis - got)}
-        rel = [x for x in d.get('relations', []) if x.get('type') in ('physical_link', 'device_link')]
+        rel = [x for x in d.get('relations', []) if x.get('type') == 'link']
         got_links = {str(x.get('edge_id') or x.get('id')) for x in rel}
         r['links'] = {'expected': len(links), 'got': len(got_links), 'extra': len(got_links - links), 'sample_keys': sorted(rel[0].keys()) if rel else []}
         r['contradictions'] = len(d.get('contradictions', []))

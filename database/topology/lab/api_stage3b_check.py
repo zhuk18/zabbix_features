@@ -92,7 +92,7 @@ def cleanup():
     sqlx("delete from topo_nodes where type = 'proxy' and json_unquote(json_extract(attrs,'$.lab166')) = 'true'")
     if ids:
         sqlx('delete from topo_identity_keys where device_id in (%s)' % ','.join(ids))
-        sqlx('delete from topo_edges where src_id in (%s) or dst_id in (%s)' % (','.join(ids), ','.join(ids)))
+        sqlx('delete from topo_link where src_portid in (%s) or dst_portid in (%s) or dst_deviceid in (%s)' % ((','.join(ids),) * 3))
         sqlx("delete from topo_nodes where type = 'port' and device_id in (%s)" % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
     sqlx("delete from topo_nodes where type = 'proxy' and proxy_ref not in (select proxyid from proxy)")
@@ -221,29 +221,44 @@ def section_decision_keys():
         sqlx("insert into topo_decision (kind, key_a, key_b, created_at, created_by) values ('%s', '%s', '%s', %d, 1)" % (kind, key_a, key_b, now))
     rid = {r[1]: r[0] for r in sql("select decisionid, key_a from topo_decision where key_a in (%s)" % ','.join("'%s'" % k[1] for k in records))}
     try:
-        got = lambda tok, **p: {d['key_a']: d for d in api.call('topologydecision.get', dict({'decisionids': list(rid.values())}, **p), token=tok)} if tok else {d['key_a']: d for d in api.call('topologydecision.get', dict({'decisionids': list(rid.values())}, **p))}
+        got = lambda tok, **p: {d['key_a']: d for d in decisions(dict({'decisionids': list(rid.values())}, **p), tok)}
         sa, sb, ss = got(ta), got(tb), got(None)
         check({nk[x1], nk[x3], muuid, ''} <= set(sa) and nk[xb] not in sa, 'A gets the records that find A\'s Devices by their `port:` keys, the `manual:` key and the core-reporter key (that key is given as ""); not the record of B\'s Device', sorted(sa))
         check(nk[xb] in sb and nk[x1] not in sb and nk[x3] not in sb and muuid not in sb, 'B gets only the record of its own Device', sorted(sb))
-        check(set(ss) >= set(k[1] for k in records), 'Super admin gets every record, also the one whose key finds no Device', sorted(ss))
-        check('port:%s:zzz:never' % hosts[A[0]] not in sa and 'port:%s:zzz:never' % hosts[A[0]] in ss, 'a record whose key finds no Device is for a Super admin only', None)
+        check(set(ss) >= set(k[1] for k in records) - {'port:%s:zzz:never' % hosts[A[0]]}, 'Super admin gets every record that finds a Device', sorted(ss))
+        never = 'port:%s:zzz:never' % hosts[A[0]]
+        check(never not in sa and never not in ss and sql("select count(*) from topo_decision where key_a = '%s'" % never) == [['1']], 'a record whose key finds no Device is stored and is not in the API (D245)', None)
         check(all(d['created_by'] == '0' for d in sa.values()) and all(d['created_by'] == '1' for d in ss.values()), 'created_by of a record: the userid (1, Admin) for a Super admin, 0 for A who can not see that user (access spec §3.11)', [d['created_by'] for d in sa.values()][:3])
         # C-275: the record whose `port:` key names a reporter that the user can not read: the record is seen (its Device is visible), the key is not given
-        hidden = [d for d in api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]}, token=ta)]
+        hidden = [d for d in decisions({'decisionids': [rid[nk[xc]]]}, ta)]
         check(len(hidden) == 1 and hidden[0]['key_a'] == '' and hidden[0]['key_b'] == '', 'C-275: A sees the record of the Device made at a Port of the core, but not its key (it names a host that A can not read)', hidden)
-        check(api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]})[0]['key_a'] == nk[xc], 'C-275: a Super admin gets the key')
-        check(api.call('topologydecision.get', {'decisionids': [rid[nk[xc]]]}, token=tb) == [], 'C-275: B does not see the record (the Device is not visible to B)')
+        check(decisions({'decisionids': [rid[nk[xc]]]})[0]['key_a'] == nk[xc], 'C-275: a Super admin gets the key')
+        check(decisions({'decisionids': [rid[nk[xc]]]}, tb) == [], 'C-275: B does not see the record (the Device is not visible to B)')
         # deviceids
-        check([d['key_a'] for d in api.call('topologydecision.get', {'deviceids': [x1]}, token=ta)] == [nk[x1]] and [d['key_a'] for d in api.call('topologydecision.get', {'deviceids': [x2]}, token=ta)] == [nk[x1]], 'deviceids: the merge record finds both Devices (x1 and x2) by their port keys', None)
-        check(api.call('topologydecision.get', {'deviceids': [x1]}, token=tb) == [], 'deviceids of A\'s Device: nothing for B')
-        check([d['key_a'] for d in api.call('topologydecision.get', {'deviceids': [manual]}, token=ta)] == [muuid], 'deviceids: the manual Device is found by its `manual:` key (stored in topo_identity_keys, kind manual)')
+        check([d['key_a'] for d in decisions({'deviceids': [x1]}, ta)] == [nk[x1]] and [d['key_a'] for d in decisions({'deviceids': [x2]}, ta)] == [nk[x1]], 'deviceids: the merge record finds both Devices (x1 and x2) by their port keys', None)
+        check(decisions({'deviceids': [x1]}, tb) == [], 'deviceids of A\'s Device: nothing for B')
+        check([d['key_a'] for d in decisions({'deviceids': [manual]}, ta)] == [muuid], 'deviceids: the manual Device is found by its `manual:` key (stored in topo_identity_keys, kind manual)')
         # a key that finds several Devices: two keyless Devices with the same name and scope Port
         x5 = add_device({'sysname': 'lab167-x1', 'scope_ports': [int(pa[0][0])], 'last_seen': now})
         observe(x5, hosts[A[0]], {'rem_sysname': 'lab167', 'source': 'lldp'}, suffix=':5')
-        many = api.call('topologydecision.get', {'deviceids': [x5]}, token=ta)
+        many = decisions({'deviceids': [x5]}, ta)
         check([d['key_a'] for d in many] == [nk[x1]] and sorted(d['deviceid'] for d in api.call('topologydevice.get', {'deviceids': [x1, x5], 'output': ['deviceid']}, token=ta)) == sorted([x1, x5]), 'a key that finds several Devices: the record is given for each of them (the run does nothing and lists it in "Needs attention"); the user sees it only when every Device that it finds is visible', many)
     finally:
         sqlx("delete from topo_decision where decisionid in (%s)" % ','.join(rid.values()))
+
+
+def decisions(params=None, token=None):
+    """D245: the records by `selectDecisions` of topologydevice.get, one of each, by decisionid; `decisionids`, `kinds` and `deviceids` filter as the removed method did."""
+    params = params or {}
+    request = {'output': ['deviceid'], 'selectDecisions': 'extend'}
+    if 'deviceids' in params:
+        request['deviceids'] = params['deviceids']
+    found = {}
+    for device in api.call('topologydevice.get', request, **({'token': token} if token else {})):
+        for d in device['decisions']:
+            if ('decisionids' not in params or d['decisionid'] in [str(x) for x in params['decisionids']]) and ('kinds' not in params or int(d['kind']) in params['kinds']):
+                found[d['decisionid']] = d
+    return [found[k] for k in sorted(found, key=int)]
 
 
 def section_load():
@@ -492,7 +507,7 @@ def section_links():
     now = int(time.time())
     sw12, sw15 = device_of_host(hosts[CORE[0]]), device_of_host(hosts[CORE[1]])
     s_a, s_b = device_of_host(hosts[A[0]]), device_of_host(hosts[B[0]])
-    used = {r[0] for r in sql("select src_id from topo_edges union select dst_id from topo_edges")}
+    used = {r[0] for r in sql("select src_portid from topo_link union select dst_portid from topo_link where dst_portid is not null")}
 
     def free_port(dev):
         return next(r[0] for r in sql("select id from topo_nodes where type = 'port' and device_id = %s" % dev) if r[0] not in used)
@@ -502,18 +517,15 @@ def section_links():
     pmx = sql('select max(id) from topo_nodes')[0][0]
     p12 = free_port(sw12)
     lo, hi = sorted((p12, pmx), key=int)
-    ack_a = {'device_id': s_a, 'remote_key': 'port:chassis:-:lab166-a:1', 'at': now, 'by': 'lab166-t-a'}
-    ack_b = {'device_id': s_b, 'remote_key': 'port:chassis:-:lab166-b:1', 'at': now, 'by': 'lab166-t-b'}
-    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '%s', %d)" % (lo, hi, json.dumps({'discovered_via': 'manual', 'created_by': 1, 'created_at': now, 'last_seen': now, 'shadow_ack': [ack_b]}), now))
-    ml = sql('select max(id) from topo_edges')[0][0]
+    sqlx(topo_ids.manual_link(lo, hi, 1, now))
+    ml = sql('select max(topo_linkid) from topo_link')[0][0]
+    ack = lambda device, key: sqlx("insert into topo_link_ack (topo_linkid, topo_deviceid, remote_key, clock) values (%s, %s, '%s', %d)" % (ml, device, key, now))
+    ack(s_b, 'port:chassis:-:lab166-b:1')
     # the shadows: the reporter of A and the reporter of B each report a Port of the manual link M as its neighbor from its own Device (third party: the hidden neighbor is the reporter's Device)
     for host, dev, suffix in ((hosts[A[0]], s_a, 'a'), (hosts[B[0]], s_b, 'b')):
         item = sql("select i.itemid from items i join topo_lld_snapshot s on s.itemid = i.itemid where i.hostid = %s limit 1" % host)[0][0]
         port = sql("select p.id from topo_nodes p where p.type = 'port' and p.device_id = %s limit 1" % dev)[0][0]
-        sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, edge_id, device_id, first_seen, last_seen) values (%d, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (lld_row(item), suffix, port, suffix, ml, sw12, now))
-    sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'), json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-a:1', 'at', %d, 'by', 'lab166-t-a'))) where id = %s" % (s_b, now, s_a, now, ml))
-    # A's acknowledgment of its own reporter: removed again, so that A's contradiction is open: only B's is acknowledged
-    sqlx("update topo_edges set attrs = json_set(attrs, '$.shadow_ack', json_array(json_object('device_id', %s, 'remote_key', 'port:chassis:-:lab166-b:1', 'at', %d, 'by', 'lab166-t-b'))) where id = %s" % (s_b, now, ml))
+        sqlx("insert into topo_link_state (row_id, local_port_ref, local_port_id, remote_key, remote_attrs, outcome, linkid, device_id, first_seen, last_seen) values (%d, 'lab166:ml:%s', %s, 'lab166:ml:%s', '{}', 'shadowed', %s, %s, 1, %d)" % (lld_row(item), suffix, port, suffix, ml, sw12, now))
     opts = {'linkids': [ml], 'selectHiddenNeighbors': 'extend', 'selectAcknowledgments': 'extend', 'output': ['linkid', 'contradiction', 'discovered_via']}
     la = api.call('topologylink.get', opts, token=ta)
     lb = api.call('topologylink.get', opts, token=tb)
@@ -589,12 +601,12 @@ def section_others():
         sqlx("insert into topo_decision (kind, key_a, key_b, created_at, created_by) values ('%s', '%s', '%s', %d, 1)" % (kind, key_a, key_b, now))
     ids = [r[0] for r in sql("select decisionid from topo_decision where key_a in ('%s', '%s', 'chassis:mac:00:00:00:00:16:66')" % (ka, kb))]
     try:
-        da = {d['key_a'] for d in api.call('topologydecision.get', {'decisionids': ids}, token=ta)}
-        db = {d['key_a'] for d in api.call('topologydecision.get', {'decisionids': ids}, token=tb)}
-        ds = {d['key_a'] for d in api.call('topologydecision.get', {'decisionids': ids})}
-        check(da == {ka} and db == {kb} and ds == {ka, kb, 'chassis:mac:00:00:00:00:16:66'}, 'topologydecision.get: A gets the record that finds its switch, B the one that finds its own, a Super admin all three; the record that finds no Device is for a Super admin only', [sorted(da), sorted(db), sorted(ds)])
-        check(api.call('topologydecision.get', {'kinds': [1], 'decisionids': ids}) and not api.call('topologydecision.get', {'kinds': [1], 'decisionids': ids}, token=ta), 'the kinds filter (1 = not_same); A gets none of it')
-        check(api.call('topologydecision.get', {'deviceids': [s_a], 'decisionids': ids}, token=ta) != [] and api.call('topologydecision.get', {'deviceids': [s_b], 'decisionids': ids}, token=ta) == [], 'the deviceids filter: the records whose keys find these Devices now')
+        da = {d['key_a'] for d in decisions({'decisionids': ids}, ta)}
+        db = {d['key_a'] for d in decisions({'decisionids': ids}, tb)}
+        ds = {d['key_a'] for d in decisions({'decisionids': ids})}
+        check(da == {ka} and db == {kb} and ds == {ka, kb}, 'selectDecisions: A gets the record that finds its switch, B the one that finds its own, a Super admin both; the record that finds no Device is not in the API', [sorted(da), sorted(db), sorted(ds)])
+        check(sql("select count(*) from topo_decision where kind = 'not_same' and key_a = 'chassis:mac:00:00:00:00:16:66'") == [['1']] and not decisions({'kinds': [1], 'decisionids': ids}), 'the record without a Device (not_same) is in the table only')
+        check(decisions({'deviceids': [s_a], 'decisionids': ids}, ta) != [] and decisions({'deviceids': [s_b], 'decisionids': ids}, ta) == [], 'the deviceids filter: the records whose keys find these Devices now')
     finally:
         sqlx("delete from topo_decision where key_a in ('%s', '%s', 'chassis:mac:00:00:00:00:16:66')" % (ka, kb))
     # the run: an object, not a list; requested_by by the visibility of the user; selectSummary for a Super admin only

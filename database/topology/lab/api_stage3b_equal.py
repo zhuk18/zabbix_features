@@ -58,14 +58,18 @@ try:
             ok = ok and l is not None and l['contradiction'] == ('1' if c['contradicted'] else '2') and {h['deviceid'] for h in l['hiddenneighbors']} == hidden and {a['deviceid'] for a in l['acknowledgments']} == acks
         check(ok, 'contradictions: %d on the page; each manual link has the same state, hidden neighbors and acknowledgments in the API (%d manual links)' % (len(contradictions), len(manual)))
         check(len([l for l in manual if l['contradiction'] != '0']) == len(contradictions), 'no manual link is contradicted in the API that the page does not list', [l['linkid'] for l in manual if l['contradiction'] != '0'])
-        dec = api.call('topologydecision.get', {})
-        check(len(dec) == int(sql('select count(*) from topo_decision')[0][0]), 'decisions: the %d records of the table' % len(dec))
+        dec = {}
+        for d in api.call('topologydevice.get', {'output': ['deviceid'], 'selectDecisions': 'extend'}):
+            for r in d['decisions']:
+                dec[r['decisionid']] = r
+        dec = list(dec.values())
+        check(len(dec) <= int(sql('select count(*) from topo_decision')[0][0]), 'decisions: %d records find a Device' % len(dec))
         # task 167: the Devices that the keys of a record find (the rule of the run) against what the run says: a record that finds no Device is in `decisions_not_applied`, one that finds several in `decisions_ambiguous`
         devices_all = api.call('topologydevice.get', {'output': ['deviceid']})
-        if dec and len(devices_all) <= 600:
-            found = {r['decisionid']: set() for r in dec}
+        if found and len(devices_all) <= 600:
+            found = {r[0]: set() for r in sql('select decisionid from topo_decision')}
             for d in devices_all:
-                for r in api.call('topologydecision.get', {'deviceids': [d['deviceid']]}):
+                for r in api.call('topologydevice.get', {'deviceids': [d['deviceid']], 'selectDecisions': 'extend'})[0]['decisions']:
                     found[r['decisionid']].add(d['deviceid'])
             summary = run['summary'] or {}
             none = sorted(k for k, v in found.items() if not v)

@@ -68,7 +68,7 @@ def cleanup():
     own_keys = [r[0] for r in sql("select k.key_ from topo_identity_keys k join topo_nodes d on d.id = k.device_id where d.type = 'device' and json_unquote(json_extract(d.attrs,'$.sysname')) like 'lab232%' and k.key_ like 'manual:%'")]
     ids = [r[0] for r in sql("select id from topo_nodes where type = 'device' and json_unquote(json_extract(attrs,'$.sysname')) like 'lab232%'")]
     if ids:
-        sqlx('delete from topo_edges where src_id in (select id from topo_nodes where device_id in (%s)) or dst_id in (select id from topo_nodes where device_id in (%s))' % (','.join(ids), ','.join(ids)))
+        sqlx('delete from topo_link where src_portid in (select id from topo_nodes where device_id in (%s)) or dst_deviceid in (%s)' % (','.join(ids), ','.join(ids)))
         sqlx("delete from topo_nodes where type = 'port' and device_id in (%s)" % ','.join(ids))
         sqlx('delete from topo_nodes where id in (%s)' % ','.join(ids))
     if own_keys:
@@ -179,7 +179,7 @@ try:
     r = call(U['a'], 'topologyport.update', [{'portid': p1, 'name': 'p2'}])
     check((not r[0]) and 'used twice' in r[1], 'a name that another Port of the Device has is refused', r)
     other, other_ports = new_device('lab232-o', ports=('q1',))
-    sqlx("insert into topo_edges (type, src_id, dst_id, attrs, created_at) values ('physical_link', %s, %s, '{\"discovered_via\":\"manual\"}', %d)" % (p2, other_ports['q1'], int(time.time())))
+    sqlx(topo_ids.manual_link(p2, other_ports['q1'], None, int(time.time())))
     r = call(U['a'], 'topologyport.update', [{'portid': p2, 'name': 'p2y'}])
     check((not r[0]) and 'unlink the port first' in r[1], 'a rename of a Port with a link is refused with "unlink the port first"', r)
 

@@ -61,13 +61,13 @@ try:
     link_rule = 'Manage topology + write evidence on the Devices of both ends'
     for (c1, c2) in [('A', 'A'), ('A', 'core'), ('A', 'B'), ('B', 'B'), ('nobody', 'nobody')]:
         p1, p2 = W.free_ports(pick_any[c1][0])[0], W.free_ports(pick_any[c2][1 if c1 == c2 else 0])[0]
-        case('manual link %s port + %s port' % (c1, c2), 'topologylink.create', [{'type': 0, 'portid1': str(p1), 'portid2': str(p2)}], link_rule, None)
+        case('manual link %s port + %s port' % (c1, c2), 'topologylink.create', [{'src_portid': str(p1), 'dst_portid': str(p2)}], link_rule, None)
     for (c1, c2) in [('A', 'A'), ('A', 'core'), ('A', 'B'), ('B', 'B'), ('nobody', 'nobody')]:
-        case('manual device_link %s port -> %s Device' % (c1, c2), 'topologylink.create', [{'type': 1, 'portid1': str(W.free_ports(pick_any[c1][0])[0]), 'deviceid2': str(pick_any[c2][-1])}], link_rule, None)
+        case('manual device_link %s port -> %s Device' % (c1, c2), 'topologylink.create', [{'src_portid': str(W.free_ports(pick_any[c1][0])[0]), 'dst_deviceid': str(pick_any[c2][-1])}], link_rule, None)
     for (c1, c2) in [('A', 'A'), ('B', 'B'), ('nobody', 'nobody'), ('A', 'B')]:
         case('remove manual link %s-%s' % (c1, c2), 'topologylink.delete', ['0'], link_rule, None)
         case('unlink the ports of a manual link %s-%s' % (c1, c2), 'topologylink.delete', ['0'], link_rule, None)
-        case('convert manual link %s-%s' % (c1, c2), 'topologylink.update', [{'linkid': '0', 'type': 1}], link_rule, None)
+        case('convert manual link %s-%s' % (c1, c2), 'topologylink.update', [{'linkid': '0', 'dst_portid': '0'}], link_rule, None)
     for (c1, c2) in [('A', 'A'), ('A', 'core'), ('B', 'B'), ('nobody', 'nobody')]:
         case('unlink a discovered link %s-%s' % (c1, c2), 'topologylink.delete', ['0'], link_rule, None)
     for c in ('A', 'B', 'nobody'):
