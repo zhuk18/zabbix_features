@@ -119,7 +119,7 @@ class CTopologyGets {
 
 	public static function devices(array $user_data, array $options) {
 		$options = CTopologyGetOptions::validate($options, ['deviceids', 'hostids', 'proxyids', 'groupids', 'portids', 'natural_keys', 'neighborsof', 'with_duplicates', 'selectPorts', 'selectLinks',
-			'selectIdentityKeys', 'selectAddresses', 'selectDuplicateCandidates', 'selectDismissed'
+			'selectIdentityKeys', 'selectAddresses', 'selectDuplicateCandidates', 'selectDismissed', 'selectDecisions'
 		], 'topologydevice.get');
 
 		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
@@ -187,6 +187,7 @@ class CTopologyGets {
 		$select_addresses = self::select($options['selectAddresses'] ?? null, ['address', 'family', 'management', 'link_local', 'not_reported_now', 'sources'], 'selectAddresses');
 		$select_duplicates = self::select($options['selectDuplicateCandidates'] ?? null, ['deviceid', 'reason', 'key', 'value'], 'selectDuplicateCandidates');
 		$select_dismissed = self::select($options['selectDismissed'] ?? null, ['deviceid', 'created_at', 'created_by'], 'selectDismissed');
+		$select_decisions = self::select($options['selectDecisions'] ?? null, self::DECISION_FIELDS, 'selectDecisions');
 		$with_duplicates = CTopologyGetOptions::flag($options['with_duplicates'] ?? false);
 		$dups = [];
 
@@ -219,6 +220,7 @@ class CTopologyGets {
 			$ports = $select_ports[0] === 'none' ? [] : $reader->portObjects(array_intersect_key($visible, $rows), $links);
 		}
 
+		$decisions_of = $select_decisions[0] !== 'none' && $rows ? self::decisionsOfDevices($reader, array_keys($rows)) : [];
 		$ports_of = $links_of = [];      // grouped once: a filter of all the Ports for each Device is quadratic
 
 		foreach ($ports ?? [] as $port) {
@@ -250,6 +252,10 @@ class CTopologyGets {
 
 			if ($select_dismissed[0] !== 'none') {
 				$object['dismissed'] = self::attach($dups[(string) $id]['dismissed'] ?? [], $select_dismissed[0], $select_dismissed[1]);
+			}
+
+			if ($select_decisions[0] !== 'none') {
+				$object['decisions'] = self::attach($decisions_of[(string) $id] ?? [], $select_decisions[0], $select_decisions[1]);
 			}
 
 			if ($select_keys[0] !== 'none') {
@@ -630,31 +636,18 @@ class CTopologyGets {
 		return $object;
 	}
 
-	// --- topologydecision.get -------------------------------------------------------------------------------------------------------------------------------------------------------
+	// --- topologydevice.get, selectDecisions (D245) ---------------------------------------------------------------------------------------------------------------------------------
 
 	/**
-	 * API §5.7. A record is visible when every Device that its keys find now is visible; a record that finds no Device is for a Super admin only (no trace of a Device the user can't see). The keys
-	 * find a Device through `topo_identity_keys` (a `port:` natural key, which is no identity key, finds none here). No $tableName: the table is not in include/schema.inc.php and the read is SQL.
+	 * The decision records (API §4.7) whose keys find these Devices now (API §5.1): a record is given only when every Device that it finds is visible; a record that finds no Device is not in the API.
+	 *
+	 * @return array  deviceid => [record, ...] by decisionid
 	 */
-	public static function decisions(array $user_data, array $options) {
-		$options = CTopologyGetOptions::validate($options, ['decisionids', 'kinds', 'deviceids', 'hostids', 'proxyids'], 'topologydecision.get');
-		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
+	private static function decisionsOfDevices(CTopologyReader $reader, array $deviceids): array {
 		$visibility = $reader->visibility();
-		$where = [];
-
-		foreach (['decisionids' => 'decisionid', 'hostids' => 'hostid', 'proxyids' => 'proxyid'] as $name => $column) {
-			if (($list = self::ids($options, $name)) !== null) {
-				$where[] = $list ? dbConditionInt($column, $list) : '1=0';
-			}
-		}
-
-		if (($kinds = self::ids($options, 'kinds')) !== null) {
-			$names = array_keys(array_filter(self::DECISION_KINDS, static fn (string $number): bool => in_array($number, $kinds, true)));
-			$where[] = $names ? dbConditionString('kind', $names) : '1=0';
-		}
 
 		$records = [];
-		$result_set = DBselect('SELECT decisionid,kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by FROM topo_decision'.($where ? ' WHERE '.implode(' AND ', $where) : '').' ORDER BY decisionid');
+		$result_set = DBselect('SELECT decisionid,kind,key_a,key_b,hostid,proxyid,keys_b,created_at,created_by FROM topo_decision ORDER BY decisionid');
 
 		while ($row = DBfetch($result_set, false)) {
 			$records[(string) $row['decisionid']] = $row;
@@ -670,9 +663,9 @@ class CTopologyGets {
 		}
 
 		$visible = $visibility->isSuper() || !$device_ids ? [] : $reader->visibleDevices(count($device_ids) > 1000 ? null : array_keys($device_ids));
-		$deviceids = self::ids($options, 'deviceids');
 		$creators = $reader->seeUsers(array_filter(array_column($records, 'created_by'), static fn ($id): bool => $id !== null));
-		$objects = [];
+		$of_device = [];
+		$wanted = array_flip(array_map('strval', $deviceids));
 
 		foreach ($records as $id => $row) {
 			$record_keys = array_values(array_filter(array_merge([(string) $row['key_a'], (string) ($row['key_b'] ?? '')], json_decode((string) ($row['keys_b'] ?? ''), true) ?: []), static fn (string $k): bool => $k !== ''));
@@ -682,29 +675,26 @@ class CTopologyGets {
 				$devices += $found[$key] ?? [];
 			}
 
-			if (!$visibility->isSuper()) {
-				if (!$devices || array_diff_key($devices, $visible)) {
-					continue;
-				}
-			}
-
-			if ($deviceids !== null && !array_intersect($deviceids, array_keys($devices))) {
+			if (!array_intersect_key($devices, $wanted) || (!$visibility->isSuper() && array_diff_key($devices, $visible))) {
 				continue;
 			}
 
 			$hide = static fn (string $key): string => $reader->keyHidden($key) ? '' : $key;
 			$creator = $row['created_by'] === null ? '0' : (isset($creators[(string) $row['created_by']]) ? (string) $row['created_by'] : '0');      // access spec §3.11
 			$keys_b = array_values(array_filter(array_map($hide, json_decode((string) ($row['keys_b'] ?? ''), true) ?: []), static fn (string $k): bool => $k !== ''));
-			$objects[(string) $id] = ['decisionid' => (string) $id, 'kind' => self::DECISION_KINDS[(string) $row['kind']] ?? '0', 'key_a' => $hide((string) $row['key_a']),
+			$record = ['decisionid' => (string) $id, 'kind' => self::DECISION_KINDS[(string) $row['kind']] ?? '0', 'key_a' => $hide((string) $row['key_a']),
 				'key_b' => $hide((string) ($row['key_b'] ?? '')), 'keys_b' => $keys_b, 'hostid' => $row['hostid'] === null ? '0' : (string) $row['hostid'],
 				'proxyid' => $row['proxyid'] === null ? '0' : (string) $row['proxyid'], 'created_at' => (string) (int) $row['created_at'], 'created_by' => $creator
 			];
+
+			foreach (array_keys(array_intersect_key($devices, $wanted)) as $device) {
+				$of_device[(string) $device][] = $record;
+			}
 		}
 
-		$objects = CTopologyGetOptions::apply($objects, array_merge($options, ['preservekeys' => true]), self::DECISION_FIELDS, [], ['decisionid', 'kind', 'key_a', 'key_b', 'hostid', 'proxyid'], 'decisionid');
-
-		return is_string($objects) ? $objects : (CTopologyGetOptions::flag($options['preservekeys']) ? $objects : array_values($objects));
+		return $of_device;
 	}
+
 	/**
 	 * The Devices that the keys of the records find now, as the run finds them (`IngestDecisions::devicesOf`, model §6.7.8 "Effect in each run"):
 	 *  - a `port:<hostid>:<port name key>:<name key>` key finds the Devices with no identity key at all whose scope Port is a Port of that reporter with that port name key and whose own name key is

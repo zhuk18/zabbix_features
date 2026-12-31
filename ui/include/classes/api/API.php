@@ -496,13 +496,6 @@ class API {
 	}
 
 	/**
-	 * @return CTopologyDecision
-	 */
-	public static function TopologyDecision() {
-		return self::getApi('topologydecision');
-	}
-
-	/**
 	 * @return CTopologyDevice
 	 */
 	public static function TopologyDevice() {

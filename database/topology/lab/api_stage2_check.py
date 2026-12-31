@@ -31,7 +31,7 @@ def check(condition, text, detail=None):
 # every method of API §5 and §6 with the rule of API §7.2: (min user type: 1 User, 2 Admin, 3 Super admin; role rule or None)
 MANAGE = 'manage_topology'
 METHODS = {}
-for service in ('topologydevice', 'topologyport', 'topologylink', 'topologyrun', 'topologydecision'):
+for service in ('topologydevice', 'topologyport', 'topologylink', 'topologyrun'):
     METHODS[service + '.get'] = (1, None)
 for method in ('create', 'update', 'delete', 'merge', 'dismissduplicate', 'revokedismissal', 'acceptchassis'):
     METHODS['topologydevice.' + method] = (2, MANAGE)
