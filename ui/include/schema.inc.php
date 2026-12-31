@@ -639,12 +639,6 @@ return [
 				'type' => DB::FIELD_TYPE_CHAR,
 				'length' => 2048,
 				'default' => ''
-			],
-			'target_type' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
 			]
 		]
 	],
@@ -11817,40 +11811,6 @@ return [
 				'type' => DB::FIELD_TYPE_CHAR,
 				'length' => 190,
 				'default' => ''
-			]
-		]
-	],
-	'topo_crawl_target' => [
-		'key' => 'druleid,deviceid',
-		'fields' => [
-			'druleid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'drules',
-				'ref_field' => 'druleid'
-			],
-			'deviceid' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topo_nodes',
-				'ref_field' => 'id'
-			],
-			'address' => [
-				'null' => true,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 255
-			],
-			'reason' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 16
-			],
-			'clock' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10
 			]
 		]
 	],

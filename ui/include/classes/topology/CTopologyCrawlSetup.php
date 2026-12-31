@@ -16,62 +16,153 @@
 
 
 /**
- * "Discover network" (UI spec §12.12, FR-C O-19, D150, D224): the dialog saves the objects of the crawl in one step through the API: the start host when it is new (`host.create`), the
- * discovery rule in topology mode (`drule.create`, or `drule.update` of the rule that this dialog made before for the same allowed subnets), its action (`action.create` or `.update`) and the start
- * of the rule. An error of any call undoes the calls before it: nothing half-made stays.
+ * "Discover network" (UI spec §12.12, D250, D251): an ordinary network discovery rule with an IP range, and its action, made through the API. Nothing of the topology is in them. An error of any
+ * call undoes the calls before it.
  *
  * The rule has two SNMP checks: sysName (unique, the name of a new host) and sysDescr, which the base action does not use: the user adds discovery actions with the condition "Received value
- * contains ..." to link templates by vendor. A second "Discover" changes only the credentials of these two checks (and adds one that is missing), enables the rule and the action, and adds the
- * host group, the template and the tag to the action when they are not there. It removes and replaces nothing of the user.
+ * contains ..." to link templates by vendor. The names are "Topology: discover <IP range>" (rule and action). "Discover" again for the same IP range and the same server or proxy changes only the
+ * credentials of these two checks (and adds one that is missing), enables the rule and the action, and adds the host group and the template to the action when they are not there. It removes and
+ * replaces nothing of the user.
  *
- * The names are "Topology: discover <subnets>" (rule and action). The rule is found by that name and by the same set of subnets, so a second "Discover" updates and does not duplicate.
- * The start of the rule: a new rule is due when it is made; an old one that is disabled is enabled (the configuration cache queues it at once); an old one that runs is left to its delay and to the
- * wake of the run manager after each run (server/026), which starts it when a run brought a new target.
+ * hostValues() gives what the dialog starts with when it is opened from a host.
  */
 class CTopologyCrawlSetup {
 
 	public const NAME_PREFIX = 'Topology: discover ';
 	public const TEMPLATE_NAME = 'Topology by SNMP';
-	public const TAG = 'topology.crawl';
 	public const SNMP_KEY = '1.3.6.1.2.1.1.5.0';
 	public const SNMP_DESCR_KEY = '1.3.6.1.2.1.1.1.0';
 
 	/** The calls that undo what was done, last first */
 	private array $undo = [];
 
-	/** The name of the rule and its action: the subnets as typed, once each, separated by commas */
-	public static function name(array $subnets): string {
-		return self::NAME_PREFIX.implode(',', $subnets);
-	}
-
-	/** @return string[]  the allowed subnets of the text of the dialog (commas, spaces, new lines), each once, in the order given */
-	public static function subnets(string $text): array {
-		return array_values(array_unique(array_filter(array_map('trim', preg_split('/[\s,]+/', $text) ?: []), static fn (string $item): bool => $item !== '')));
-	}
-
-	/** The /24 of an IPv4 address, "" when it is not one (the default of "Allowed subnets") */
-	public static function defaultSubnet(string $address): string {
-		return preg_match('/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/', trim($address), $m) ? $m[1].'.'.$m[2].'.'.$m[3].'.0/24' : '';
-	}
-
 	/**
 	 * The button is shown to a user who may create discovery rules, discovery actions and hosts (in at least one host group) and has Manage topology. A Super admin may all of it.
 	 */
-	public static function mayDiscover(CController $controller): bool {
+	public static function mayDiscover(): bool {
 		if (CWebUser::isGuest()) {
 			return false;
 		}
 
 		if (CWebUser::getType() != USER_TYPE_SUPER_ADMIN) {
-			if (CWebUser::getType() < USER_TYPE_ZABBIX_ADMIN || !$controller->checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY)
-					|| !$controller->checkAccess(CRoleHelper::UI_CONFIGURATION_DISCOVERY)
-					|| !$controller->checkAccess(CRoleHelper::UI_CONFIGURATION_DISCOVERY_ACTIONS)
-					|| !$controller->checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)) {
+			if (CWebUser::getType() < USER_TYPE_ZABBIX_ADMIN || !CWebUser::checkAccess(CRoleHelper::ACTIONS_MANAGE_TOPOLOGY)
+					|| !CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_DISCOVERY)
+					|| !CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_DISCOVERY_ACTIONS)
+					|| !CWebUser::checkAccess(CRoleHelper::UI_CONFIGURATION_HOSTS)) {
 				return false;
 			}
 		}
 
 		return (bool) API::HostGroup()->get(['output' => [], 'editable' => true, 'limit' => 1]);
+	}
+
+	/** The main SNMP interface of the host when it has an IPv4 address, or null: what the host menu needs to offer "Discover network". */
+	public static function hostInterface(string $hostid): ?array {
+		$interfaces = API::HostInterface()->get(['output' => ['ip', 'details'], 'hostids' => [$hostid], 'filter' => ['type' => INTERFACE_TYPE_SNMP, 'main' => INTERFACE_PRIMARY]]);
+
+		return $interfaces && filter_var($interfaces[0]['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false ? $interfaces[0] : null;
+	}
+
+	/**
+	 * The values of the dialog for a host (D251), read through the API of the user. A value with a user macro stays only when every macro of it is global and is not defined on the host or its
+	 * templates, as a discovery rule resolves global macros only; else the field is empty and is named in "macro_fields". The value of a macro is never read.
+	 *
+	 * @throws Exception  the user cannot read the host, or it has no SNMP interface with an IPv4 address
+	 */
+	public static function hostValues(string $hostid): array {
+		$hosts = API::Host()->get(['output' => ['hostid', 'monitored_by', 'proxyid'], 'selectParentTemplates' => ['templateid'], 'hostids' => [$hostid]]);
+		$interface = $hosts ? self::hostInterface($hostid) : null;
+
+		if ($interface === null) {
+			throw new Exception($hosts ? _('The host has no SNMP interface with an IPv4 address.') : _('No permissions to referred object or it does not exist!'));
+		}
+
+		$host = $hosts[0];
+		$values = [
+			'discovery_by' => $host['monitored_by'] == ZBX_MONITORED_BY_SERVER ? ZBX_DISCOVERY_BY_SERVER : ZBX_DISCOVERY_BY_PROXY,
+			// a host of a proxy group: a rule takes one proxy, so none is chosen
+			'proxyid' => $host['monitored_by'] == ZBX_MONITORED_BY_PROXY ? $host['proxyid'] : '0',
+			'iprange' => preg_replace('/\d+$/', '0/24', $interface['ip']),
+			'groupid' => '',
+			'macro_fields' => []
+		];
+
+		$details = $interface['details'];
+		$fields = ['snmp_version' => 'version', 'snmp_community' => 'community', 'snmp_contextname' => 'contextname', 'snmp_securityname' => 'securityname',
+			'snmp_securitylevel' => 'securitylevel', 'snmp_authprotocol' => 'authprotocol', 'snmp_authpassphrase' => 'authpassphrase', 'snmp_privprotocol' => 'privprotocol',
+			'snmp_privpassphrase' => 'privpassphrase'
+		];
+		$local = null;
+
+		foreach ($fields as $field => $key) {
+			if (!array_key_exists($key, $details)) {
+				continue;
+			}
+
+			$value = (string) $details[$key];
+
+			if (preg_match_all('/\{\$([A-Z0-9_.]+)/', $value, $matches)) {
+				$local ??= self::localMacroNames($hostid, array_column($host['parentTemplates'], 'templateid'));
+				$global = self::globalMacroNames();
+
+				foreach ($matches[1] as $name) {
+					if (array_key_exists($name, $local) || !array_key_exists($name, $global)) {
+						$values['macro_fields'][] = $field;
+						$value = '';
+						break;
+					}
+				}
+			}
+
+			$values[$field] = $value;
+		}
+
+		$groups = API::HostGroup()->get(['output' => ['groupid', 'name'], 'hostids' => [$hostid], 'editable' => true]);
+
+		if ($groups) {
+			CArrayHelper::sort($groups, ['name']);
+			$values['groupid'] = reset($groups)['groupid'];
+		}
+
+		return $values;
+	}
+
+	/** The name of a user macro without its context, for each macro text */
+	private static function macroNames(array $macros): array {
+		$names = [];
+
+		foreach ($macros as $macro) {
+			if (preg_match('/^\{\$([A-Z0-9_.]+)/', $macro['macro'], $match)) {
+				$names[$match[1]] = true;
+			}
+		}
+
+		return $names;
+	}
+
+	/** The names of the macros of the host and of every template above it; names only */
+	private static function localMacroNames(string $hostid, array $templateids): array {
+		$ids = [$hostid => true];
+
+		while ($templateids) {
+			$ids += array_fill_keys($templateids, true);
+			$templates = API::Template()->get(['output' => [], 'selectParentTemplates' => ['templateid'], 'templateids' => $templateids, 'nopermissions' => true]);
+			$templateids = [];
+
+			foreach ($templates as $template) {
+				foreach ($template['parentTemplates'] as $parent) {
+					if (!array_key_exists($parent['templateid'], $ids)) {
+						$templateids[] = $parent['templateid'];
+					}
+				}
+			}
+		}
+
+		return self::macroNames(API::UserMacro()->get(['output' => ['macro'], 'hostids' => array_keys($ids), 'nopermissions' => true]));
+	}
+
+	private static function globalMacroNames(): array {
+		return self::macroNames(API::UserMacro()->get(['output' => ['macro'], 'globalmacro' => true, 'nopermissions' => true]));
 	}
 
 	/** The result of a call of the API: a refusal is an exception with the text of the API. */
@@ -83,33 +174,20 @@ class CTopologyCrawlSetup {
 		return $result;
 	}
 
-	/** The SNMP interface of a host as the details of the check of the rule: version, community, the v3 fields */
-	private static function snmpOfHost(string $hostid): array {
-		$interfaces = self::api(API::HostInterface()->get(['output' => ['details', 'ip', 'main'], 'hostids' => [$hostid], 'filter' => ['type' => INTERFACE_TYPE_SNMP]]));
-
-		if (!$interfaces) {
-			throw new Exception(_('The start host has no SNMP interface.'));
-		}
-
-		usort($interfaces, static fn (array $a, array $b): int => (int) $b['main'] <=> (int) $a['main']);      // the default interface first
-
-		return ['address' => (string) $interfaces[0]['ip'], 'details' => $interfaces[0]['details']];
-	}
-
 	/** The details of an SNMP interface from the credential fields of the dialog */
 	private static function snmpFromInput(array $input): array {
 		$version = (int) ($input['snmp_version'] ?? SNMP_V2C);
-		$snmp = ['version' => (string) $version, 'bulk' => (string) SNMP_BULK_ENABLED, 'max_repetitions' => '10'];
+		$snmp = ['version' => (string) $version];
 
 		if ($version == SNMP_V3) {
-			$snmp += ['securityname' => (string) ($input['snmp_securityname'] ?? ''), 'securitylevel' => (string) ($input['snmp_securitylevel'] ?? ITEM_SNMPV3_SECURITYLEVEL_NOAUTHNOPRIV),
-				'authprotocol' => (string) ($input['snmp_authprotocol'] ?? ITEM_SNMPV3_AUTHPROTOCOL_MD5), 'authpassphrase' => (string) ($input['snmp_authpassphrase'] ?? ''),
-				'privprotocol' => (string) ($input['snmp_privprotocol'] ?? ITEM_SNMPV3_PRIVPROTOCOL_DES), 'privpassphrase' => (string) ($input['snmp_privpassphrase'] ?? ''),
-				'contextname' => (string) ($input['snmp_contextname'] ?? '')
-			];
+			foreach (['securityname', 'securitylevel', 'authprotocol', 'authpassphrase', 'privprotocol', 'privpassphrase', 'contextname'] as $key) {
+				if (array_key_exists('snmp_'.$key, $input)) {
+					$snmp[$key] = (string) $input['snmp_'.$key];
+				}
+			}
 		}
 		else {
-			$snmp['community'] = (string) ($input['snmp_community'] ?? 'public');
+			$snmp['community'] = (string) ($input['snmp_community'] ?? '');
 		}
 
 		return $snmp;
@@ -242,120 +320,56 @@ class CTopologyCrawlSetup {
 	}
 
 	/**
-	 * The existing rule of this dialog for the same set of subnets, or null.
-	 */
-	private static function findRule(array $subnets): ?array {
-		$wanted = $subnets;
-		sort($wanted);
-
-		foreach (self::api(API::DRule()->get(['output' => ['druleid', 'name', 'iprange', 'status', 'delay'], 'selectDChecks' => 'extend'])) as $rule) {
-			if ((int) ($rule['target_type'] ?? ZBX_DRULE_TARGET_TOPOLOGY) != ZBX_DRULE_TARGET_TOPOLOGY || strpos($rule['name'], self::NAME_PREFIX) !== 0) {
-				continue;
-			}
-
-			$have = self::subnets($rule['iprange']);
-			sort($have);
-
-			if ($have === $wanted) {
-				return $rule;
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * @param array $input  start_hostid (an existing host) or start_ip with snmp_version, snmp_community and the v3 fields; subnets; groupid; templateid; with start_hostid and snmp_version the SNMP
-	 *                      fields replace the credentials of the start host
+	 * @param array $input  iprange, discovery_by, proxyid, the SNMP fields, groupid, templateid
 	 *
 	 * @throws Exception  the message of the first call that failed; the calls before it are undone
 	 *
-	 * @return array  druleid, actionid, hostid, host_created, rule_created, action_created, name
+	 * @return array  name, druleid, actionid
 	 */
 	public function discover(array $input): array {
-		$subnets = self::subnets((string) ($input['subnets'] ?? ''));
+		$iprange = trim((string) ($input['iprange'] ?? ''));
+		$proxyid = (string) ($input['proxyid'] ?? '0');
 
-		if (!$subnets) {
-			throw new Exception(_s('Incorrect value for field "%1$s": cannot be empty.', _('Allowed subnets')));
+		if (($input['discovery_by'] ?? ZBX_DISCOVERY_BY_SERVER) != ZBX_DISCOVERY_BY_PROXY) {
+			$proxyid = '0';
+		}
+		elseif ($proxyid === '' || $proxyid === '0') {
+			throw new Exception(_s('Incorrect value for field "%1$s": cannot be empty.', _('Proxy')));
 		}
 
 		$groupid = (string) ($input['groupid'] ?? '');
 		$templateid = (string) ($input['templateid'] ?? '');
-
-		if ($groupid === '' || $groupid === '0') {
-			throw new Exception(_s('Incorrect value for field "%1$s": cannot be empty.', _('Host group')));
-		}
-
-		$name = self::name($subnets);
-		$result = ['name' => $name, 'host_created' => false, 'rule_created' => false, 'action_created' => false];
+		$name = self::NAME_PREFIX.$iprange;
+		$snmp = self::snmpFromInput($input);
 		$this->undo = [];
 
 		try {
-			// 1. the start host
-			if (($input['start_hostid'] ?? '') !== '' && ($input['start_hostid'] ?? '0') !== '0') {
-				$hostid = (string) $input['start_hostid'];
-				$hosts = self::api(API::Host()->get(['output' => ['hostid'], 'hostids' => [$hostid], 'editable' => false]));
-
-				if (!$hosts) {
-					throw new Exception(_('No permissions to referred object or it does not exist!'));
-				}
-
-				// the credentials of the discovery check: those of the start host, unless the dialog gives others
-				$snmp = array_key_exists('snmp_version', $input) ? self::snmpFromInput($input) : self::snmpOfHost($hostid)['details'];
-			}
-			else {
-				$ip = trim((string) ($input['start_ip'] ?? ''));
-
-				if ($ip === '') {
-					throw new Exception(_s('Incorrect value for field "%1$s": cannot be empty.', _('Start from')));
-				}
-
-				$snmp = self::snmpFromInput($input);
-
-				$created = self::api(API::Host()->create([
-					'host' => $ip,
-					'interfaces' => [['type' => INTERFACE_TYPE_SNMP, 'main' => INTERFACE_PRIMARY, 'useip' => INTERFACE_USE_IP, 'ip' => $ip, 'dns' => '', 'port' => '161', 'details' => $snmp]],
-					'groups' => [['groupid' => $groupid]],
-					'templates' => $templateid !== '' ? [['templateid' => $templateid]] : []
-				]));
-				$hostid = (string) $created['hostids'][0];
-				$result['host_created'] = true;
-				$this->undo[] = static fn () => API::Host()->delete([$hostid]);
-			}
-
-			$result['hostid'] = $hostid;
-
-			// 2. the rule
-			$rule = self::findRule($subnets);
-			$dchecks = self::dchecks($snmp, $rule['dchecks'] ?? []);
+			// 1. the rule; it is enabled when its action is there, so no result of a check is lost
+			$rules = self::api(API::DRule()->get(['output' => ['druleid', 'proxyid', 'status'], 'selectDChecks' => 'extend', 'filter' => ['name' => $name]]));
+			$rule = $rules && (string) $rules[0]['proxyid'] === $proxyid ? $rules[0] : null;
 
 			if ($rule === null) {
-				$created = self::api(API::DRule()->create([['name' => $name, 'iprange' => implode(',', $subnets), 'delay' => '1m', 'status' => DRULE_STATUS_ACTIVE, 'target_type' => ZBX_DRULE_TARGET_TOPOLOGY,
-					'dchecks' => $dchecks
+				$created = self::api(API::DRule()->create([['name' => $name, 'iprange' => $iprange, 'proxyid' => $proxyid, 'status' => DRULE_STATUS_DISABLED,
+					'dchecks' => self::dchecks($snmp, [])
 				]]));
 				$druleid = (string) $created['druleids'][0];
-				$result['rule_created'] = true;
 				$this->undo[] = static fn () => API::DRule()->delete([$druleid]);
 			}
 			else {
 				$druleid = (string) $rule['druleid'];
-				$name = $result['name'] = (string) $rule['name'];      // the name that the dialog gave it the first time: the action is found by it
 				$before = ['druleid' => $druleid, 'status' => (string) $rule['status'], 'dchecks' => array_map(static function (array $check): array {
 					unset($check['druleid']);
 
 					return $check;
 				}, $rule['dchecks'])];
-				self::api(API::DRule()->update([['druleid' => $druleid, 'status' => DRULE_STATUS_ACTIVE, 'dchecks' => $dchecks]]));
+				self::api(API::DRule()->update([['druleid' => $druleid, 'dchecks' => self::dchecks($snmp, $rule['dchecks'])]]));
 				$this->undo[] = static fn () => API::DRule()->update([$before]);
 			}
 
-			$result['druleid'] = $druleid;
-
-			// 3. the action: this rule and status up; add the host, add it to the group, link the template, tag topology.crawl
+			// 2. the action: this rule and status up; add the host, add it to the group, link the template
 			$rule_condition = ['conditiontype' => ZBX_CONDITION_TYPE_DRULE, 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => $druleid];
 			$group_operation = ['operationtype' => OPERATION_TYPE_GROUP_ADD, 'opgroup' => [['groupid' => $groupid]]];
 			$template_operation = ['operationtype' => OPERATION_TYPE_TEMPLATE_ADD, 'optemplate' => [['templateid' => $templateid]]];
-			$tag_operation = ['operationtype' => OPERATION_TYPE_HOST_TAGS_ADD, 'optag' => [['tag' => self::TAG, 'value' => $druleid]]];
 			$actions = self::api(API::Action()->get(['output' => ['actionid', 'status'], 'filter' => ['name' => $name, 'eventsource' => EVENT_SOURCE_DISCOVERY], 'selectOperations' => 'extend',
 				'selectFilter' => 'extend'
 			]));
@@ -367,14 +381,12 @@ class CTopologyCrawlSetup {
 					$operations[] = $template_operation;
 				}
 
-				$operations[] = $tag_operation;
 				$filter = ['evaltype' => CONDITION_EVAL_TYPE_AND_OR, 'conditions' => [
 					$rule_condition,
 					['conditiontype' => ZBX_CONDITION_TYPE_DSTATUS, 'operator' => CONDITION_OPERATOR_EQUAL, 'value' => (string) DOBJECT_STATUS_UP]
 				]];
 				$created = self::api(API::Action()->create([['name' => $name, 'eventsource' => EVENT_SOURCE_DISCOVERY, 'status' => ACTION_STATUS_ENABLED, 'filter' => $filter, 'operations' => $operations]]));
 				$actionid = (string) $created['actionids'][0];
-				$result['action_created'] = true;
 				$this->undo[] = static fn () => API::Action()->delete([$actionid]);
 			}
 			else {
@@ -390,14 +402,10 @@ class CTopologyCrawlSetup {
 					$operations[] = $template_operation;
 				}
 
-				if (!self::hasOperation($operations, OPERATION_TYPE_HOST_TAGS_ADD, 'optag', ['tag' => self::TAG, 'value' => $druleid])) {
-					$operations[] = $tag_operation;
-				}
-
 				$update = ['actionid' => $actionid, 'status' => ACTION_STATUS_ENABLED, 'operations' => $operations];
 
 				// An action that is left from a deleted rule has lost its condition of the rule: enabled as it is, it would act for every rule.
-				if ($result['rule_created']) {
+				if ($rule === null) {
 					$filter = $actions[0]['filter'];
 
 					if ($filter['evaltype'] == CONDITION_EVAL_TYPE_EXPRESSION || $filter['evaltype'] == CONDITION_EVAL_TYPE_OR) {
@@ -413,7 +421,8 @@ class CTopologyCrawlSetup {
 				$this->undo[] = static fn () => API::Action()->update([$before]);
 			}
 
-			$result['actionid'] = $actionid;
+			// 3. the start
+			self::api(API::DRule()->update([['druleid' => $druleid, 'status' => DRULE_STATUS_ACTIVE]]));
 		}
 		catch (Exception $e) {
 			$message = $e->getMessage();
@@ -422,6 +431,6 @@ class CTopologyCrawlSetup {
 			throw new Exception($message);
 		}
 
-		return $result;
+		return ['name' => $name, 'druleid' => $druleid, 'actionid' => $actionid];
 	}
 }

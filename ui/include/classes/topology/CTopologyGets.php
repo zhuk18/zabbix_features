@@ -30,7 +30,7 @@ class CTopologyGets {
 	];
 	public const OBSERVATION_OUTCOMES = ['applied' => '0', 'device_only' => '1', 'shadowed' => '2', 'conflict' => '3', 'ambiguous' => '4', 'local_port_unresolved' => '5', 'old_snapshot' => '6', 'port_limit' => '7', 'duplicate_claim' => '8'];
 	public const DECISION_FIELDS = ['decisionid', 'kind', 'key_a', 'key_b', 'keys_b', 'hostid', 'proxyid', 'created_at', 'created_by'];
-	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3', 'no_host' => '4'];
+	public const DECISION_KINDS = ['merge' => '0', 'not_same' => '1', 'accept_chassis' => '2', 'associate' => '3'];
 	public const LINK_TEXT = ['discovered_via', 'linkid', 'src_portid', 'dst_portid', 'src_deviceid', 'dst_deviceid', 'type'];
 
 	private static function notImplemented(): void {
@@ -635,112 +635,6 @@ class CTopologyGets {
 	}
 
 	// --- topologydecision.get -------------------------------------------------------------------------------------------------------------------------------------------------------
-
-	/** The reasons of a row of topo_crawl_target (model §6.12 "Targets of the crawl"), in the order of the table, and `target` */
-	public const CRAWL_REASONS = ['target', 'has_host', 'no_host', 'duplicate', 'no_address', 'not_routable', 'outside', 'in_use', 'other'];
-
-	/**
-	 * topologycrawl.get (API §5.9, model §6.12): the rows of topo_crawl_target of the rules that the user may read (drule.get decides, it gives nothing to a user below Admin) and of the Devices that
-	 * the user may see (access §3.2). `countOutput` counts only those rows; with `groupCount` it gives one row {reason, rowscount} for each reason that has a row.
-	 *
-	 * @return array|string
-	 */
-	public static function crawl(array $user_data, array $options) {
-		$options = CTopologyGetOptions::validate($options, ['druleids', 'deviceids', 'reasons', 'groupCount'], 'topologycrawl.get');
-
-		if (!is_array($options['output']) && $options['output'] !== 'extend') {
-			self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": %2$s.', '/output', _('an array is expected')));
-		}
-
-		$fields = ['druleid', 'deviceid', 'address', 'reason', 'clock'];
-
-		foreach ((array) ($options['output'] === 'extend' ? [] : $options['output']) as $field) {
-			if (!in_array($field, $fields, true)) {
-				self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": value must be one of %2$s.', '/output', implode(', ', $fields)));
-			}
-		}
-
-		$where = [];
-
-		foreach (['druleids' => 'druleid', 'deviceids' => 'deviceid'] as $name => $column) {
-			if (($list = self::ids($options, $name)) !== null) {
-				$where[] = $list ? dbConditionInt($column, $list) : '1=0';
-			}
-		}
-
-		if (($reasons = $options['reasons'] ?? null) !== null) {
-			$reasons = array_map('strval', (array) $reasons);
-
-			if (array_diff($reasons, self::CRAWL_REASONS)) {
-				self::fail(ZBX_API_ERROR_PARAMETERS, _s('Invalid parameter "%1$s": value must be one of %2$s.', '/reasons', implode(', ', self::CRAWL_REASONS)));
-			}
-
-			$where[] = $reasons ? dbConditionString('reason', $reasons) : '1=0';
-		}
-
-		$count = CTopologyGetOptions::flag($options['countOutput']);
-		$group = CTopologyGetOptions::flag($options['groupCount'] ?? false);
-		$rows = [];
-		$rules = [];
-		$visible = null;
-		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
-		$sql = 'SELECT druleid,deviceid,address,reason,clock FROM topo_crawl_target'.($where ? ' WHERE '.implode(' AND ', $where) : '').' ORDER BY druleid,deviceid';
-		$result_set = DBselect($sql);
-
-		while ($row = DBfetch($result_set, false)) {
-			$rows[] = $row;
-			$rules[(string) $row['druleid']] = true;
-		}
-
-		if (!$rows) {
-			return $count && !$group ? '0' : [];
-		}
-
-		$readable = [];
-
-		foreach (API::DRule()->get(['output' => ['druleid'], 'druleids' => array_keys($rules), 'preservekeys' => true]) as $id => $rule) {
-			$readable[(string) $id] = true;
-		}
-
-		$rows = array_values(array_filter($rows, static fn (array $row): bool => isset($readable[(string) $row['druleid']])));
-		$visible = [];
-
-		foreach (array_chunk(array_values(array_unique(array_column($rows, 'deviceid'))), 1500) as $chunk) {
-			$visible += $reader->visibleDevices($chunk);
-		}
-
-		$rows = array_values(array_filter($rows, static fn (array $row): bool => isset($visible[(string) $row['deviceid']])));
-
-		if ($count) {
-			if (!$group) {
-				return (string) count($rows);
-			}
-
-			$counts = [];
-
-			foreach ($rows as $row) {
-				$counts[$row['reason']] = ($counts[$row['reason']] ?? 0) + 1;
-			}
-
-			return array_map(static fn (string $reason): array => ['reason' => $reason, 'rowscount' => (string) $counts[$reason]],
-				array_values(array_filter(self::CRAWL_REASONS, static fn (string $reason): bool => isset($counts[$reason])))
-			);
-		}
-
-		if ($options['limit'] !== null) {
-			$rows = array_slice($rows, 0, max(0, (int) $options['limit']));
-		}
-
-		$output = $options['output'] === 'extend' ? $fields : $options['output'];
-
-		return array_map(static function (array $row) use ($output): array {
-			$object = ['druleid' => (string) $row['druleid'], 'deviceid' => (string) $row['deviceid'], 'address' => $row['address'] === null ? '' : (string) $row['address'], 'reason' => (string) $row['reason'],
-				'clock' => (string) (int) $row['clock']
-			];
-
-			return array_intersect_key($object, array_flip($output));
-		}, $rows);
-	}
 
 	/**
 	 * API §5.7. A record is visible when every Device that its keys find now is visible; a record that finds no Device is for a Super admin only (no trace of a Device the user can't see). The keys

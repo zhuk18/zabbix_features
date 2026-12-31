@@ -621,6 +621,7 @@ $translate_strings = [
 		'Create dependent item' => _('Create dependent item'),
 		'Create dependent discovery rule' => _('Create dependent discovery rule'),
 		'Dashboards' => _('Dashboards'),
+		'Discover network' => _('Discover network'),
 		'Delete' => _('Delete'),
 		'Delete dashboard?' => _('Delete dashboard?'),
 		'Discovery' => _('Discovery'),

@@ -223,6 +223,10 @@ class CControllerMenuPopup extends CController {
 				$menu_data['allowed_ui_topology'] = CWebUser::getType() == USER_TYPE_SUPER_ADMIN
 					&& CWebUser::checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY)
 					&& self::isInTopology((string) $db_host['hostid']);
+				// "Discover network" (topology UI §12.12, D251): only a yes or no; the dialog reads the values of the host itself
+				$menu_data['allowed_discover_network'] = CWebUser::checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY)
+					&& CTopologyCrawlSetup::mayDiscover()
+					&& CTopologyCrawlSetup::hostInterface((string) $db_host['hostid']) !== null;
 				$menu_data['showGraphs'] = (bool) $db_host['graphs'];
 				$menu_data['showDashboards'] = (bool) $db_host['dashboards'];
 				$menu_data['showWeb'] = (bool) $db_host['httpTests'];

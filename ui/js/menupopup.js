@@ -42,6 +42,7 @@
  * @param {bool}   options['allowed_ui_problems']     Whether user has access to problems page.
  * @param {bool}   options['allowed_ui_hosts']        Whether user has access to monitoring hosts pages.
  * @param {bool}   options['allowed_ui_conf_hosts']   Whether user has access to configuration hosts page.
+ * @param {bool}   options['allowed_discover_network']  Whether "Discover network" is offered for this host.
  * @param {Node}   trigger_element                    UI element which triggered opening of overlay dialogue.
  *
  * @return array
@@ -260,6 +261,16 @@ function getMenuPopupHost(options, trigger_element) {
 				disabled: !options.isWriteable,
 				url: url.getUrl()
 			});
+
+			// topology: an ordinary discovery rule for the network of the host
+			if (options.allowed_discover_network) {
+				configuration.push({
+					label: t('Discover network'),
+					clickCallback: () => PopUp('topology.crawl.options', {hostid: options.hostid},
+						{dialogueid: 'topology.crawl.options', dialogue_class: 'modal-popup-medium'}
+					)
+				});
+			}
 
 			sections.push({
 				label: t('Configuration'),

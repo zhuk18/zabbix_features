@@ -1154,8 +1154,6 @@ define('ZBX_DISCOVERY_CHECKS_ONE',          1);
 define('ZBX_DISCOVERY_CHECKS_CUSTOM',       -1);
 define('ZBX_DISCOVERY_CHECKS_MAX',          999);
 
-define('ZBX_DRULE_TARGET_IPRANGE',	0);
-define('ZBX_DRULE_TARGET_TOPOLOGY',	1);	// iprange holds the allowed subnets; the targets come from the topology
 
 define('USER_TYPE_ZABBIX_USER',		1);
 define('USER_TYPE_ZABBIX_ADMIN',	2);
