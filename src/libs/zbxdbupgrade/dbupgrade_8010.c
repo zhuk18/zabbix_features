@@ -565,55 +565,6 @@ static int	DBpatch_8010058(void)
 	return DBcreate_table(&table);
 }
 
-static int	DBpatch_8010059(void)
-{
-	const zbx_db_table_t	table =
-			{"topo_crawl_target", "druleid,deviceid", 0,
-				{
-					{"druleid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"deviceid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"address", NULL, NULL, NULL, 255, ZBX_TYPE_CHAR, 0, 0},
-					{"reason", NULL, NULL, NULL, 16, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"clock", NULL, NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
-					{0}
-				},
-				NULL
-			};
-
-	return DBcreate_table(&table);
-}
-
-static int	DBpatch_8010060(void)
-{
-	return DBcreate_index("topo_crawl_target", "topo_crawl_target_1", "deviceid", 0);
-}
-
-static int	DBpatch_8010061(void)
-{
-	return DBcreate_index("topo_crawl_target", "topo_crawl_target_2", "druleid,reason", 0);
-}
-
-static int	DBpatch_8010062(void)
-{
-	const zbx_db_field_t	field = {"druleid", NULL, "drules", "druleid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topo_crawl_target", 1, &field);
-}
-
-static int	DBpatch_8010063(void)
-{
-	const zbx_db_field_t	field = {"deviceid", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
-
-	return DBadd_foreign_key("topo_crawl_target", 2, &field);
-}
-
-static int	DBpatch_8010064(void)
-{
-	const zbx_db_field_t	field = {"target_type", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0};
-
-	return DBadd_field("drules", &field);
-}
-
 static int	DBpatch_8010065(void)
 {
 	if (0 == (DBget_program_type() & ZBX_PROGRAM_TYPE_SERVER))
@@ -1134,12 +1085,6 @@ DBPATCH_ADD(8010055, 0, 1)
 DBPATCH_ADD(8010056, 0, 1)
 DBPATCH_ADD(8010057, 0, 1)
 DBPATCH_ADD(8010058, 0, 1)
-DBPATCH_ADD(8010059, 0, 1)
-DBPATCH_ADD(8010060, 0, 1)
-DBPATCH_ADD(8010061, 0, 1)
-DBPATCH_ADD(8010062, 0, 1)
-DBPATCH_ADD(8010063, 0, 1)
-DBPATCH_ADD(8010064, 0, 1)
 DBPATCH_ADD(8010065, 0, 1)
 DBPATCH_ADD(8010067, 0, 1)
 DBPATCH_ADD(8010068, 0, 1)

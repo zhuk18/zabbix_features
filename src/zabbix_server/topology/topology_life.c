@@ -431,13 +431,13 @@ static void	tlife_add_key(const char *key, zbx_vector_str_t *keys)
 		zbx_vector_str_append(keys, zbx_strdup(NULL, key));
 }
 
-/* the identity keys that the operator decisions name (a no_host record is none), sorted */
+/* the identity keys that the operator decisions name, sorted */
 static int	tlife_decision_keys(zbx_dbconn_t *db, zbx_vector_str_t *keys)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
-	if (NULL == (result = zbx_dbconn_select(db, "select key_a,key_b,keys_b from topo_decision where kind<>'no_host'")))
+	if (NULL == (result = zbx_dbconn_select(db, "select key_a,key_b,keys_b from topo_decision")))
 		return FAIL;
 
 	while (NULL != (row = zbx_db_fetch(result)))

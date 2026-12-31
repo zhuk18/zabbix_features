@@ -39,6 +39,10 @@
 /* returns 1 while the run may continue, 0 when it was stopped (ZBX_IS_RUNNING), -1 on lock loss, as the 009 tick */
 typedef int	(*zbx_topology_run_tick_f)(void *data);
 
+/* CTopologyFreshness::FRESH_DEFAULT (ui/include/classes/topology/CTopologyFreshness.php) */
+#define ZBX_TOPO_LINK_STALE_PERIOD	604800	/* seconds: a link is stale after 7 days */
+#define ZBX_TOPO_PORT_NEIGHBORS_MAX	128	/* neighbors on a reporter port; above it the port is limited */
+
 typedef struct
 {
 	zbx_dbconn_t	*db;			/* the work connection; the caller owns begin/commit/rollback */

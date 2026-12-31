@@ -6,7 +6,6 @@
 **/
 
 #include "topology_run.h"
-#include "topology_targets.h"
 
 #include <string.h>
 

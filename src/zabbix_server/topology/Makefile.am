@@ -27,10 +27,6 @@ libzbx_topology_a_SOURCES = \
 	topology_farport.c \
 	topology_links.c \
 	topology_close.c \
-	topology_targets.c \
-	topology_targets_read.c \
-	topology_targets.h \
-	topology_targets_filter.c \
 	topology_life.c
 
 libzbx_topology_a_CFLAGS = \
