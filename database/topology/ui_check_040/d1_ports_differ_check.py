@@ -24,7 +24,7 @@ cookie = P.login()
 host = os.popen("mysql -N -uzabbix zabbix -e \"select hostid from hosts where host='SW16-09-ACC-2530-48G'\"").read().strip()
 chrome, ws, js = P.open_page(cookie, 'd1ports', 9890, action='topology.view&hostid=%s&hops=1' % host)
 WANT = 'LLDP and CDP report different remote ports: 44 and 40.'
-LINK = "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && [e.link.source.label, e.link.target.label].every(l => l.startsWith('SW16') || l.startsWith('SW18')) && e.menu)"
+LINK = "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && [e.link.source.label, e.link.target.label].every(l => l.startsWith('SW16') || l.startsWith('SW18')) && e.menu)"
 
 
 def hover(x, y):
@@ -35,7 +35,7 @@ try:
     P.wait_state(ws, js, "Array.from(view.nodes.values()).some(n => n.label.startsWith('SW18'))", 'the neighbors are in the view')
     js("view.panToNode(String(Array.from(view.nodes.values()).find(n => n.label.startsWith('SW16')).id))")
     P.idle(js)
-    links = js("view.drawn_links.filter(l => l.type === 'physical_link' && [l.source.label, l.target.label].some(x => x.startsWith('SW18')) && [l.source.label, l.target.label].some(x => x.startsWith('SW16'))).map(l => ({ports: [l.source_port, l.target_port], differ: l.ports_differ, superseded: l.superseded_at, marks: 0}))")
+    links = js("view.drawn_links.filter(l => l.type === 'link' && l.target_port_id && [l.source.label, l.target.label].some(x => x.startsWith('SW18')) && [l.source.label, l.target.label].some(x => x.startsWith('SW16'))).map(l => ({ports: [l.source_port, l.target_port], differ: l.ports_differ, superseded: l.superseded_at, marks: 0}))")
     check(len(links) == 1 and sorted(links[0]['ports']) == ['44', '48'] and links[0]['differ'] == {'lldp': '44', 'cdp': '40'} and not links[0]['superseded'],
           'one link SW16 48 - SW18 44, active, with ports_differ {lldp: 44, cdp: 40}', links)
     check(js("document.querySelectorAll('#topology-canvas g.topology-speed-mark').length") == 0, 'no new mark on a line (the mark is in the tooltip and the panel only)')

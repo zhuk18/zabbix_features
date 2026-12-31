@@ -652,7 +652,7 @@ CHECKS = {
             const through = [];
             leaves.forEach(leaf => view.drawn_nodes.forEach(n => { if (n !== parent && n !== leaf && !leaves.includes(n)) { const r = rect(n);
                 for (let t = 0.03; t < 0.98; t += 0.02) { const x = parent.x + (leaf.x - parent.x) * t, y = parent.y + (leaf.y - parent.y) * t; if (x > r.left && x < r.right && y > r.top && y < r.bottom) { through.push([leaf.label, n.label]); break; } } } }));
-            const port = leaf => { const l = view.links.find(c => ['physical_link'].includes(c.type) && (String(c.source) === String(leaf.id) || String(c.target) === String(leaf.id))); return String(String(l.source) === String(leaf.id) ? l.target_port : l.source_port); };
+            const port = leaf => { const l = view.links.find(c => c.type === 'link' && c.target_port_id !== null && (String(c.source) === String(leaf.id) || String(c.target) === String(leaf.id))); return String(String(l.source) === String(leaf.id) ? l.target_port : l.source_port); };
             const angle = n => Math.atan2(n.y - parent.y, n.x - parent.x);
             const mean = Math.atan2(leaves.reduce((s, n) => s + Math.sin(angle(n)), 0), leaves.reduce((s, n) => s + Math.cos(angle(n)), 0));
             const rel = leaves.map(n => Math.atan2(Math.sin(angle(n) - mean), Math.cos(angle(n) - mean)));
@@ -697,7 +697,7 @@ CHECKS = {
         const div = document.createElement('div');
         // 2.75: the cells of a row of the Links section (the neighbor and the ports come from the network) and the Copy of the identity stay text
         div.innerHTML = '<table><tbody>' + view.linkEntryHtml({port_id: '1', edge_id: '9', port: '<i>p</i>', remote_port: '<b>q</b>', remote_device_id: null, connected_to: evil, status: 'up', source: 'LLDP', source_text: 'LLDP',
-            load: null, stale: true, last_seen: 5, lag_id: null, lag: null, remote_lag_id: null, remote_lag: null, device_link_id: null, linked_port_id: '2'}) + '</tbody></table>';
+            load: null, stale: true, last_seen: 5, lag_id: null, lag: null, remote_lag_id: null, remote_lag: null, port_unknown_id: null, linked_port_id: '2'}) + '</tbody></table>';
         const cell = div.querySelector('.topology-link-name span.topology-neighbor, .topology-link-name a.topology-neighbor');
         const r = {node_title_is_text: title.textContent === evil && !title.querySelector('img, b, i'), img_in_svg: document.querySelectorAll('#topology-canvas img').length,
             script_ran: window.__xss === 1, cell_title: cell.getAttribute('title'), img_in_table: !!div.querySelector('img, b, i'),

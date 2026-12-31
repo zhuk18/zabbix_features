@@ -14,7 +14,7 @@ def db_count(statement):
 
 def manual_edge_ids():
     """The ids of the manual links that exist now (task 109: a check asserts only on the link it made itself; the operator may have made others by hand)."""
-    out = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "select id from topo_edges where json_unquote(json_extract(attrs, '$.discovered_via')) = 'manual'"], capture_output=True, text=True).stdout
+    out = subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', "select topo_linkid from topo_link where discovered_via = 'manual'"], capture_output=True, text=True).stdout
     return {int(line) for line in out.split() if line.strip().isdigit()}
 
 
@@ -202,10 +202,10 @@ try:
     else:
         P.skip_bundle('a member opened from the bundle panel, Back to the bundle panel and its band')
         # release 1: the same band on a single physical_link line
-        js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'physical_link' && x.menu); e.open(); })()")
+        js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'link' && x.link.target_port_id && x.menu); e.open(); })()")
         P.after_input(js)
         band = js(BAND)
-        hover = js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'physical_link' && x.menu); return parseFloat(e.glow().__width); })()")
+        hover = js("(() => { const e = view.line_entries.find(x => x.link && x.link.type === 'link' && x.link.target_port_id && x.menu); return parseFloat(e.glow().__width); })()")
         check(len(band) == 1 and band[0] > hover and js(RING) is None, 'a click on a link line: a band under it, wider than the hover band', [band, hover])
     click_node('SW13')
     check(js(BAND) == [] and ring_on('SW13'), 'a node after a line: the band is gone, the ring is on the node')
@@ -298,7 +298,7 @@ try:
 finally:
     # the cleanup: the link of this check, by its own id, when the run stopped before the Unlink; nothing else
     for edge_id in MADE_BY_THIS_CHECK:
-        subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', 'delete from topo_edges where id = %d' % edge_id], capture_output=True)
+        subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', 'delete from topo_link where topo_linkid = %d' % edge_id], capture_output=True)
     chrome.kill()
 print('\n%s' % ('%d check(s) FAILED' % failed if failed else 'All toggle and Back checks passed.'))
 sys.exit(1 if failed else 0)

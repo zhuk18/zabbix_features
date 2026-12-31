@@ -59,9 +59,8 @@ def port(name, port_name, speed, status='up', if_index=1, lag=None, if_type='phy
 
 
 def link(a, b):
-    edgeid = topo_ids.reserve_cli(db, 'topo_edges')
-    db("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%d, 'physical_link', %s, %s, '%s', %d)"
-       % (edgeid, a, b, sql_json(discovered_via='lldp', last_seen=int(time.time())), int(time.time())))
+    edgeid = topo_ids.reserve_cli(db, 'topo_link')
+    db(topo_ids.lldp_link(edgeid, a, b, int(time.time())))
     return str(edgeid)
 
 
@@ -69,7 +68,7 @@ def remove_data():
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     where = "attrs LIKE '%\"sysname\": \"MK-%' OR attrs LIKE '%\"sysname\":\"MK-%'"
     ids = "SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x" % where
-    db("DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (%s)) OR dst_id IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (%s))" % (ids, ids))
+    db("DELETE FROM topo_link WHERE src_portid IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (%s)) OR dst_portid IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (%s))" % (ids, ids))
     db("UPDATE topo_nodes SET lag_id = NULL WHERE type = 'port' AND device_id IN (%s)" % ids)
     db("DELETE FROM topo_nodes WHERE type = 'port' AND device_id IN (%s)" % ids)
     db("DELETE FROM topo_nodes WHERE type = 'device' AND (%s)" % where)

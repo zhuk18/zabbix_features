@@ -103,7 +103,7 @@ print('=== the menu of a line ===')
 close_menu(js)
 js("view.unfolded.clear(); view.render()")
 P.idle(js)
-LINK = "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.menu)"
+LINK = "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && e.menu)"
 text = P.line_menu(js, LINK)
 check('Link details' in text and 'Neighbors' in text, 'a click on a link line: "Link details" and "Neighbors" of the port', text)
 js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim() === 'Link details').click()")
@@ -120,7 +120,7 @@ else:
     P.skip_bundle('the menu of a bundle line and "Link details" of a bundle')
 ghost = js("""(() => view.lineMenuItems({ghost: {entry: {edge_id: 7}, shadow: {hidden_device_id: 5, local_port: 'p1', reporter: {hostid: '1', name: 'H'}}}, open() {}}).map(i => i.label))()""")
 check(ghost == ['Link details', 'Neighbors (H p1)', 'Keep manual', 'Accept discovery'], 'a ghost line (a manual link that discovery contradicts): Link details, Neighbors of the reporting port, Keep manual, Accept discovery', ghost)
-manual = js("""(() => view.lineMenuItems({link: {type: 'device_link', edge_id: 9, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}, source_port_id: null, target_port_id: null}, open() {}}).map(i => i.separator ? '---' : i.label))()""")
+manual = js("""(() => view.lineMenuItems({link: {type: 'link', edge_id: 9, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}, source_port_id: null, target_port_id: null}, open() {}}).map(i => i.separator ? '---' : i.label))()""")
 check(manual == ['Link details', '---', 'Delete link'], 'a manual device link: Link details, a separator and Delete link (with the confirmation)', manual)
 print('=== the panel: the Zabbix font, no kind badge, the class icon (task 117 section 8; UI spec 0.8 item 9) ===')
 click_icon(js, 'SW12-10-CORE-6000-48G', 'host')

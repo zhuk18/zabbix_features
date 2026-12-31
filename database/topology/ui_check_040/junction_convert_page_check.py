@@ -28,7 +28,7 @@ def sql(statement):
 def remove_made():
     ids = sql("SELECT id FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '$.sysname')) = '%s'" % NAME).split()  # json-ok: a JSON string compared with a string of the check
     for i in ids:
-        sql("DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM topo_nodes WHERE device_id = %s) OR dst_id IN (SELECT id FROM topo_nodes WHERE device_id = %s)" % (i, i))
+        sql("DELETE FROM topo_link WHERE src_portid IN (SELECT id FROM topo_nodes WHERE device_id = %s) OR dst_deviceid = %s" % (i, i))
         sql("DELETE FROM topo_nodes WHERE type = 'port' AND device_id = %s" % i)
         sql("DELETE FROM topo_nodes WHERE id = %s" % i)
     return len(ids)
@@ -95,7 +95,7 @@ try:
 
     print('=== Delete Device: the confirmation names the manual links (D162) ===')
     links = len(junction['devices'])      # at least one link for each anchor Port
-    count = int(sql("SELECT COUNT(*) FROM topo_edges e, topo_nodes p WHERE p.device_id = %s AND (e.src_id = p.id OR e.dst_id = p.id)" % selected))
+    count = int(sql("SELECT COUNT(*) FROM topo_link l JOIN topo_nodes p ON p.id = l.src_portid WHERE p.device_id = %s OR l.dst_deviceid = %s" % (selected, selected)))
     js("(() => { view.guard(() => view.duplicateAction('delete', {device: '%s'})); return 1; })()" % selected)
     P.until(js, "!!document.querySelector('.topology-confirm .topology-confirm-text')", 'the confirmation', timeout=15)
     text = js("document.querySelector('.topology-confirm .topology-confirm-text').textContent")

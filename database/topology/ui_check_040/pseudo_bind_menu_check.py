@@ -66,7 +66,7 @@ def cleanup():
     ids = [i for i in ids if i]
     if ids:
         listed = ','.join(ids)
-        db('DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE device_id IN (%s)) x) OR dst_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE device_id IN (%s)) y)' % (listed, listed))
+        db('DELETE FROM topo_link WHERE src_portid IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE device_id IN (%s)) x) OR dst_portid IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE device_id IN (%s)) y)' % (listed, listed))
         db('DELETE FROM topo_nodes WHERE device_id IN (%s)' % listed)
         db('DELETE FROM topo_nodes WHERE id IN (%s)' % listed)
     db("DELETE FROM topo_nodes WHERE type = 'host' AND host_ref NOT IN (SELECT hostid FROM hosts)")
@@ -110,8 +110,8 @@ pp2 = port(da, if_index=-2, name='pp2', pseudo=True, bind_if_index=3, interface_
 rp1 = port(db_, if_index=-1, name='rp1', pseudo=True)
 rep = port(db_, if_index=5, name='rep5', pseudo=False, if_type='physical', admin_status='up', oper_status='up')     # a Port that a PORTS row reported: the Device is a reporter
 c1 = port(dc, if_index=1, name='c1', pseudo=False, if_type='physical', admin_status='up', oper_status='up')
-edge = str(topo_ids.reserve_cli(db, 'topo_edges'))
-db("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%s, 'physical_link', %s, %s, '%s', %d)" % (edge, pp1, c1, sql_json(discovered_via='lldp', last_seen=now), now))
+edge = str(topo_ids.reserve_cli(db, 'topo_link'))
+db(topo_ids.lldp_link(edge, pp1, c1, now))
 
 chrome, ws, js = P.open_page(cookie, 'pbmenu', 9860)
 P.include_nodes(js, [da, db_, dc], 'the Devices of the check are in the view')

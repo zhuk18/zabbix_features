@@ -25,7 +25,7 @@ cookie = P.login()
 P.quiet_run_row()
 chrome, ws, js = P.open_page(cookie, 'lp', 9760)
 P.idle(js)
-OPEN = """(async severity => { const link = view.links.find(l => l.type === 'physical_link' && l.discovered_via !== 'manual' && l.source_port_id && l.target_port_id); const l = view.resolvedLink(link);
+OPEN = """(async severity => { const link = view.links.find(l => l.type === 'link' && l.target_port_id && l.discovered_via !== 'manual' && l.source_port_id && l.target_port_id); const l = view.resolvedLink(link);
     if (severity) { l.severity = 4; l.severity_name = 'High'; l.color = 'E97659'; } else { l.severity = null; l.severity_name = null; }
     view.selectLink(l); return true; })(%s)"""
 STRUCTURE = """(() => { const d = document.getElementById('topology-details'), kids = Array.from(d.children), title = document.getElementById('topology-details-title');
@@ -47,7 +47,7 @@ P.after_input(js)
 r = js(STRUCTURE)
 check(r['sections'][:1] == ['link-details-section+'] and r['badge'] is None, 'a link with no severity: no problems section, Link details is first', r['sections'])
 # the menu of a line
-text = P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.link.discovered_via !== 'manual' && e.menu)")
+text = P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && e.link.discovered_via !== 'manual' && e.menu)")
 items = js("Array.from(document.querySelectorAll('.menu-popup-item')).map(e => e.textContent.trim())")
 check(items[:1] == ['Link details'] and sum(1 for i in items if i.startswith('Neighbors')) == 2 and items[-1] == 'Delete link', 'the menu of a discovered line: Link details, Neighbors of both ends, Delete link', items)
 check(js("(() => { const m = document.querySelector('.menu-popup'); const last = m && m.lastElementChild, before = last && last.previousElementSibling; return !!(before && before.querySelector('div') && !before.querySelector('a')); })()"), 'Delete link is below a separator line of the menu')

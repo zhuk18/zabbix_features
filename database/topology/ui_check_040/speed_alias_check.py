@@ -48,16 +48,15 @@ def make_pair(left, right):
             attrs['alias'] = alias
         ports.append(str(topo_ids.reserve_cli(db, 'topo_nodes')))
         db("INSERT INTO topo_nodes (id, type, device_id, attrs, created_at, updated_at) VALUES (%s, 'port', %d, '%s', 0, 0)" % (ports[-1], device, sql_json(**attrs)))
-    edgeid = topo_ids.reserve_cli(db, 'topo_edges')
-    db("INSERT INTO topo_edges (id, type, src_id, dst_id, attrs, created_at) VALUES (%d, 'physical_link', %s, %s, '%s', %d)"
-       % (edgeid, ports[0], ports[1], sql_json(discovered_via='lldp', last_seen=int(time.time())), int(time.time())))
+    edgeid = topo_ids.reserve_cli(db, 'topo_link')
+    db(topo_ids.lldp_link(edgeid, ports[0], ports[1], int(time.time())))
     return str(edgeid)
 
 
 def remove_data():
     # json-ok: a page-check fixture found and removed by its marker text, not a comparison of a typed value
     where = "attrs LIKE '%\"sysname\": \"MM-%' OR attrs LIKE '%\"sysname\":\"MM-%'"
-    db("DELETE FROM topo_edges WHERE src_id IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x))" % where)
+    db("DELETE FROM topo_link WHERE src_portid IN (SELECT id FROM topo_nodes WHERE type = 'port' AND device_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x))" % where)
     db("DELETE FROM topo_nodes WHERE type = 'port' AND device_id IN (SELECT id FROM (SELECT id FROM topo_nodes WHERE type = 'device' AND (%s)) x)" % where)
     db("DELETE FROM topo_nodes WHERE type = 'device' AND (%s)" % where)
 

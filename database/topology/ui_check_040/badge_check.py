@@ -27,7 +27,7 @@ try:
     js("document.getElementById('topology-legend').style.display = 'none'")
     js("view.unfolded.clear(); view.render()")
     P.idle(js)
-    LINK = "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.link.edge_id !== null && e.link.edge_id !== undefined && e.menu && !e.link.source_lag_id && !e.link.target_lag_id)"
+    LINK = "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && e.link.edge_id !== null && e.link.edge_id !== undefined && e.menu && !e.link.source_lag_id && !e.link.target_lag_id)"
     edge = js("(() => { const e = %s; return e ? String(e.link.edge_id) : null; })()" % LINK)
     check(edge is not None, 'the page has a link line with an edge id and a menu', edge)
     js("""(() => { view.contradictions = [{edge_id: %s, contradicted: true, shadows: [{acknowledged: false, first_seen: 1700000000, hidden_device_id: 1, reporter: 'X', neighbor: 'Y', rem_port: 'p'}]}]; view.render(); })()""" % json.dumps(edge))

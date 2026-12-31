@@ -66,7 +66,7 @@ STUB = '''(async () => {
     out.gone = state();
     // 7. a link panel, the link is gone from the answer (unlinked): the panel closes
     mutate = null; await view.loadDevices(); await quiet();
-    const link = view.links.find(l => l.edge_id !== null && l.edge_id !== undefined && l.type === 'physical_link');
+    const link = view.links.find(l => l.edge_id !== null && l.edge_id !== undefined && l.type === 'link' && l.target_port_id);
     await view.selectLink(view.resolvedLink(link)); await quiet();
     out.link_open = state();
     mutate = answer => { answer.relations = answer.relations.filter(r => String(r.edge_id ?? '') !== String(link.edge_id)); };

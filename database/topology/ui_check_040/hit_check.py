@@ -51,7 +51,7 @@ def mouse(ws, x, y):
 
 def line_geometry(js, other_label):
     """The hit line of the line(s) between SW12 and `other_label`: [{id, points: [(x, y)] in client coordinates, label}]"""
-    return js("""(() => view.line_entries.filter(e => e.link && ['physical_link', 'lag_bundle'].includes(e.link.type)
+    return js("""(() => view.line_entries.filter(e => e.link && ['link', 'lag_bundle'].includes(e.link.type)
         && [e.link.source.label, e.link.target.label].includes('%s') && [e.link.source.label, e.link.target.label].includes('SW12-10-CORE-6000-48G')).map(e => {
         const m = e.hit.getScreenCTM(); const len = e.hit.getTotalLength(); const pts = [];
         for (let at = 0; at <= len; at += 2) { const p = e.hit.getPointAtLength(at); pts.push([p.x * m.a + p.y * m.c + m.e, p.x * m.b + p.y * m.d + m.f]); }
@@ -148,7 +148,7 @@ try:
     if P.BUNDLE:
         print('\n=== two parallel lines that §2 does not bundle: the bundle SW12-SW18 and a manual link ===')
         free_port = ("(SELECT p.id FROM topo_nodes p JOIN topo_nodes d ON d.id = p.device_id WHERE p.type = 'port' AND " + tj.text('d.attrs', '$.sysname') + " = '%s' "
-                     "AND NOT EXISTS (SELECT 1 FROM topo_edges e WHERE e.src_id = p.id OR e.dst_id = p.id) AND " + tj.is_false('p.attrs', '$.pseudo') + " ORDER BY p.id LIMIT 1)")
+                     "AND NOT EXISTS (SELECT 1 FROM topo_link l WHERE l.src_portid = p.id OR l.dst_portid = p.id) AND " + tj.is_false('p.attrs', '$.pseudo') + " ORDER BY p.id LIMIT 1)")
         ports = sql("SELECT " + free_port % 'SW12-10-CORE-6000-48G' + ", " + free_port % 'SW18-09-ACC-2530-48G').split('\t')
         made = post('topology.ports.link', {'id': ports[0], 'dst_id': ports[1]})
         manual = made.get('edge_id')
@@ -180,7 +180,7 @@ try:
                 check(h is not None and h.endswith('#%s' % (line['edge'] if line['edge'] is not None else 'null')), 'a point between the two lines, 3 px nearer to %s: the nearest one is hovered' % line['label'], [h, line['edge']])
         finally:
             post('topology.link.remove', {'id': str(manual)})
-            check(sql("SELECT COUNT(*) FROM topo_edges WHERE id = %s" % int(manual)) == '0', 'the manual link is removed again')
+            check(sql("SELECT COUNT(*) FROM topo_link WHERE topo_linkid = %s" % int(manual)) == '0', 'the manual link is removed again')
     else:
         P.skip_bundle('the bundle and a manual link between SW12 and SW18 (two lines that are not bundled)')
 finally:

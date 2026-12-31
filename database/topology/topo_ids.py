@@ -64,3 +64,9 @@ def with_id(statement):
         raise ValueError('with_id handles one row: %s' % statement)
     reserve_sql = statements(table)[:-1]
     return '; '.join(reserve_sql + ['%s%s, %s)%s' % (head, column, columns, source)])
+
+
+def lldp_link(linkid, src, dst, at):
+    """The SQL of a link that LLDP made between two Ports (model §3.3): for the fixtures of the page checks."""
+    return ("INSERT INTO topo_link (topo_linkid, src_portid, dst_deviceid, dst_portid, discovered_via, last_seen, created_at, updated_at) "
+            "SELECT %d, %d, device_id, id, 'lldp', %d, %d, %d FROM topo_nodes WHERE id = %d" % (int(linkid), int(src), at, at, at, int(dst)))

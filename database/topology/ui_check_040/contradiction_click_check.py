@@ -146,10 +146,10 @@ l_id = 0
 saved_stop = sql('select automatic_runs_stopped from topo_run where id = 1')[0][0]
 try:
     stop_automatic()
-    row = sql("select e.id, e.src_id from topo_edges e where e.type = 'physical_link' and " + tj.text('e.attrs', '$.discovered_via') + " <> 'manual' and " + tj.missing('e.attrs', '$.superseded_at') + " order by e.id limit 1")
+    row = sql("select l.topo_linkid, l.src_portid from topo_link l where l.dst_portid is not null and l.discovered_via <> 'manual' order by l.topo_linkid limit 1")
     # the free port is on a Device that is neither end of L: the line of M is then long enough for its badge to lie clear of the node shapes (a badge at the middle of a short line lies under a node and cannot be clicked)
-    free = sql("select p.id from topo_nodes p where p.type = 'port' and " + tj.is_false('p.attrs', '$.pseudo') + " and not exists (select 1 from topo_edges e where e.src_id = p.id or e.dst_id = p.id) "
-               "and p.device_id not in (select s.device_id from topo_nodes s where s.id = %s) and p.device_id not in (select d.device_id from topo_nodes d join topo_edges l on l.dst_id = d.id where l.id = %s) order by p.id desc limit 12" % (row[0][1], row[0][0]) if row else "select 1 where 0")
+    free = sql("select p.id from topo_nodes p where p.type = 'port' and " + tj.is_false('p.attrs', '$.pseudo') + " and not exists (select 1 from topo_link x where x.src_portid = p.id or x.dst_portid = p.id) "
+               "and p.device_id not in (select s.device_id from topo_nodes s where s.id = %s) and p.device_id not in (select d.device_id from topo_nodes d join topo_link l on l.dst_portid = d.id where l.topo_linkid = %s) order by p.id desc limit 12" % (row[0][1], row[0][0]) if row else "select 1 where 0")
     check(bool(row) and bool(free), 'R1 has a discovered link L and a free port', [row, free])
     l_id, l_src = row[0]
     print('=== as an operator: a manual link M from the port of L to a free port, then a run ===')
@@ -226,16 +226,16 @@ try:
         check(shown is not None and shown['accepted_at'], 'the link M in the graph data of the page has accepted_at (drawn as accepted)', shown)
     finally:
         chrome.close()
-    still = sql("select count(*) from topo_edges where id = %d" % manual)[0][0] == '1'
+    still = sql("select count(*) from topo_link where topo_linkid = %d" % manual)[0][0] == '1'
     check(still, 'Accept discovery deleted nothing: M is still there until the run')
     req = sql("select requested_at from topo_run order by id desc limit 1")
     check(bool(req) and int(req[0][0] or 0) > 0, 'Accept discovery requested a run', req)
     print('=== the run: M is deleted at its start, L is active again with its old id ===')
     sql("update topo_run set owner = '' where id = 1 and owner = 'contradiction_check'")
     ingest()
-    gone = sql("select count(*) from topo_edges where id = %d" % manual)[0][0] == '0'
+    gone = sql("select count(*) from topo_link where topo_linkid = %d" % manual)[0][0] == '0'
     check(gone, 'the run deleted M')
-    active = sql("select count(*) from topo_edges where id = %s and " % l_id + tj.missing('attrs', '$.superseded_at'))[0][0] == '1'
+    active = sql("select count(*) from topo_link where topo_linkid = %s" % l_id)[0][0] == '1'
     check(active, 'L is active again (the same edge id, revived)')
     req = sql("select requested_at from topo_run order by id desc limit 1")
     check(bool(req) and int(req[0][0] or 0) == 0, 'the run took the request', req)
@@ -243,7 +243,7 @@ try:
 finally:
     sql("update topo_run set owner = '' where id = 1 and owner = 'contradiction_check'")
     sql('update topo_run set automatic_runs_stopped = %d where id = 1' % int(saved_stop))
-    if manual and sql("select count(*) from topo_edges where id = %d" % manual)[0][0] != '0':
+    if manual and sql("select count(*) from topo_link where topo_linkid = %d" % manual)[0][0] != '0':
         http('topology.link.remove', {'id': str(manual)})
 print('FAILED: %d' % failed if failed else 'OK: all checks passed')
 sys.exit(1 if failed else 0)

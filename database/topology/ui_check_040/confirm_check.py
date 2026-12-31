@@ -34,7 +34,7 @@ js("""window.__writes = []; (() => { const original = view.request.bind(view); v
 writes = lambda: js('window.__writes.length')
 
 print('=== Delete a discovered link ===')
-js("""(() => { const l = view.links.find(l => l.type === 'physical_link' && l.discovered_via !== 'manual' && l.source_port_id && l.target_port_id); window.__link = view.resolvedLink(l); view.guard(() => view.deleteLink(window.__link)); })()""")
+js("""(() => { const l = view.links.find(l => l.type === 'link' && l.target_port_id && l.discovered_via !== 'manual' && l.source_port_id && l.target_port_id); window.__link = view.resolvedLink(l); view.guard(() => view.deleteLink(window.__link)); })()""")
 info = P.confirm_dialog(js, press=None)
 names = js("[window.__link.source.label ?? window.__link.source.name, window.__link.target.label ?? window.__link.target.name, window.__link.source_port, window.__link.target_port]")
 check(info['title'] == 'Delete the link %s %s ↔ %s %s?' % (names[0], names[2], names[1], names[3]), 'the title names the link and both ports', info)
@@ -56,7 +56,7 @@ check(js('window.__writes') == ['topology.ports.unlink'], 'the primary button se
 check(js("Array.from(document.querySelectorAll('.msg-good')).some(e => e.textContent.includes('Link deleted'))"), 'and the success message "Link deleted" shows')
 
 print('=== Delete a manual link ===')
-js("""window.__writes = []; void view.guard(() => view.deleteLink({type: 'physical_link', discovered_via: 'manual', source: {label: 'Router1'}, target: {label: 'UPS1'}, source_port: 'Gi0/1', target_port: null, source_port_id: '1', target_port_id: '2', edge_id: '9'}))""")
+js("""window.__writes = []; void view.guard(() => view.deleteLink({type: 'link', discovered_via: 'manual', source: {label: 'Router1'}, target: {label: 'UPS1'}, source_port: 'Gi0/1', target_port: null, source_port_id: '1', target_port_id: '2', edge_id: '9'}))""")
 info = P.confirm_dialog(js, press='cancel')
 check(info['title'] == 'Delete the manual link Router1 Gi0/1 ↔ UPS1?' and info['text'] == 'Discovery may add its own link on this port at the next run.' and info['buttons'] == ['Delete link', 'Cancel'], 'a manual link: the title and the consequence', info)
 

@@ -116,7 +116,7 @@ try:
     tried = []
     for u in (0.5, 0.4, 0.6, 0.3, 0.7):
         point = js("""(u => { const rows = Array.from(document.querySelectorAll('#topology-details .topology-links-table tr.topology-link-row')).filter(r => !r.hidden && r.dataset.edges.indexOf(',') < 0).map(r => r.dataset.edges);
-            const e = view.line_entries.find(x => x.link && x.link.type === 'physical_link' && rows.includes(String(x.link.edge_id))); const p = e.hit.getPointAtLength(e.hit.getTotalLength() * u);
+            const e = view.line_entries.find(x => x.link && x.link.type === 'link' && x.link.target_port_id && rows.includes(String(x.link.edge_id))); const p = e.hit.getPointAtLength(e.hit.getTotalLength() * u);
             const t = new DOMPoint(p.x, p.y).matrixTransform(e.hit.getScreenCTM()); return {x: t.x, y: t.y, edge: String(e.link.edge_id), u}; })(%s)""" % u)
         mouse(ws, point['x'], point['y'])
         P.after_input(js)
@@ -143,31 +143,31 @@ try:
     print('=== Unlink asks for a confirmation (the menu of a manual line) ===')
     # a link line of a discovered link has no Unlink; the confirmation of a manual one is checked with the menu item of a device link made for the check (no change of the data: the confirmation is cancelled)
     js("window.__sent = 0; (() => { const original = view.request.bind(view); view.request = (action, ...rest) => { if (String(action).startsWith('topology.link.remove')) { window.__sent++; } return original(action, ...rest); }; })()")
-    items = js("view.lineMenuItems({link: {type: 'device_link', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).map(i => i.separator ? '---' : i.label)")
+    items = js("view.lineMenuItems({link: {type: 'link', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).map(i => i.separator ? '---' : i.label)")
     check(items == ['Link details'], 'the menu of a discovered device-level line: Link details only (§12.3: only a manual link is deleted)', items)
-    items = js("view.lineMenuItems({link: {type: 'device_link', discovered_via: 'manual', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).map(i => i.separator ? '---' : i.label)")
+    items = js("view.lineMenuItems({link: {type: 'link', discovered_via: 'manual', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).map(i => i.separator ? '---' : i.label)")
     check(items == ['Link details', '---', 'Delete link'], 'the menu of a manual device-level line: Link details, a separator, Delete link', items)
-    js("(() => { const item = view.lineMenuItems({link: {type: 'device_link', discovered_via: 'manual', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).find(i => i.label === 'Delete link'); void item.clickCallback(); })()")
+    js("(() => { const item = view.lineMenuItems({link: {type: 'link', discovered_via: 'manual', edge_id: 999999, source: {id: '1', name: 'A'}, target: {id: '2', name: 'B'}}, open() {}}).find(i => i.label === 'Delete link'); void item.clickCallback(); })()")
     info = P.confirm_dialog(js, press='cancel')
     P.idle(js)
     check(info['title'] == 'Delete the manual link A ↔ B?' and info['buttons'] == ['Delete link', 'Cancel'] and js("window.__sent") == 0, 'Delete link opens the dialog (the title names the link, buttons Delete link and Cancel); Cancel sends nothing', [info, js("window.__sent")])
     # Link details opens the link panel
-    P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.menu)", choose='Link details')
+    P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && e.menu)", choose='Link details')
     check('↔' in js("(document.querySelector('#topology-details .topology-link-head .topology-node-title') || {textContent: ''}).textContent") and js("!!document.querySelector('#topology-details details.topology-link-details-section')"), 'Link details opens the panel of the link: the header and the section Link details')
 
     print('=== a stale link has its mark in line 2; the bundle row menu ===')
     def sql(statement):
         return subprocess.run(['mysql', '-N', '-uzabbix', 'zabbix', '-e', statement], capture_output=True, text=True).stdout.strip()
-    edge = sql("SELECT e.id, e.attrs FROM topo_edges e JOIN topo_nodes a ON a.id=e.src_id JOIN topo_nodes d ON d.id=a.device_id WHERE e.type='physical_link' AND " + tj.text('d.attrs', '$.sysname') + "='SW12-10-CORE-6000-48G' LIMIT 1").split('\t')
+    edge = sql("SELECT l.topo_linkid, l.faded, l.last_seen FROM topo_link l JOIN topo_nodes a ON a.id=l.src_portid JOIN topo_nodes d ON d.id=a.device_id WHERE l.dst_portid IS NOT NULL AND " + tj.text('d.attrs', '$.sysname') + "='SW12-10-CORE-6000-48G' LIMIT 1").split('\t')
     try:
-        sql("UPDATE topo_edges SET attrs=JSON_SET(attrs,'$.faded',true,'$.last_seen',1) WHERE id=%s" % edge[0])
+        sql("UPDATE topo_link SET faded=1, last_seen=1 WHERE topo_linkid=%s" % edge[0])
         chrome.kill()
         chrome, ws, js = session()
         select(js, 'SW12-10-CORE-6000-48G', 'host')
         marks = js("Array.from(document.querySelectorAll('#topology-details .topology-link-row')).filter(r => r.querySelector('.topology-link-line2 .topology-link-mark')).map(r => r.querySelector('.topology-link-line2').textContent)")
         check(len(marks) >= 1 and all('not discovered since' in m for m in marks), 'a faded link has its mark "not discovered since <time>" in line 2', marks)
     finally:
-        sql("UPDATE topo_edges SET attrs='%s' WHERE id=%s" % (edge[1].replace("'", "''"), edge[0]))
+        sql("UPDATE topo_link SET faded=%s, last_seen=%s WHERE topo_linkid=%s" % (edge[1], edge[2], edge[0]))
     if P.BUNDLE:
         P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'lag_bundle')", choose='Link details')
         check('LAG' in js("document.getElementById('topology-details').textContent") or '↔' in js("document.querySelector('#topology-details h2').textContent"), 'Link details of a bundle line opens the bundle panel')

@@ -174,7 +174,7 @@ try:
     check(port is not None, 'SW12 has a free port', port)
     click("(() => { const row = Array.from(document.querySelectorAll('#topology-details details[data-group=\"no_neighbor\"] tbody tr'))[0]; return row.querySelector('.topology-link-button'); })()")
     P.after_input(js)
-    edge = db("select e.id from topo_edges e join topo_nodes a on a.id = e.src_id join topo_nodes b on b.id = e.dst_id where e.type = 'physical_link' and json_unquote(json_extract(e.attrs, '$.discovered_via')) = 'manual' and "
+    edge = db("select l.topo_linkid from topo_link l join topo_nodes a on a.id = l.src_portid join topo_nodes b on b.id = l.dst_portid where l.discovered_via = 'manual' and "
               "(json_unquote(json_extract(a.attrs, '$.name')) = 'lan0' or json_unquote(json_extract(b.attrs, '$.name')) = 'lan0') limit 1")
     check(edge != '', 'a manual link between the free port %s of SW12 and lan0 is in the database' % port, edge)
     click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'ISP-Router'); return g.querySelector('.topology-shape'); })()")
@@ -212,8 +212,8 @@ try:
     P.node_menu(js, 'ISP-Router', choose='Delete Device', node_type='device')
     check(wait("view.drawn_nodes.every(n => n.label !== 'ISP-Router')"), 'Delete Device: the Device is not drawn any more')
     P.after_input(js)
-    check(left_over() == '0' and db("select count(*) from topo_edges where id = %s" % edge) == '0' and db("select count(*) from topo_identity_keys k left join topo_nodes n on n.id = k.device_id where n.id is null") == '0',
-          'nothing is left in the database: no manual Device, no manual port, no link', [left_over(), db("select count(*) from topo_edges where id = %s" % edge)])
+    check(left_over() == '0' and db("select count(*) from topo_link where topo_linkid = %s" % edge) == '0' and db("select count(*) from topo_identity_keys k left join topo_nodes n on n.id = k.device_id where n.id is null") == '0',
+          'nothing is left in the database: no manual Device, no manual port, no link', [left_over(), db("select count(*) from topo_link where topo_linkid = %s" % edge)])
     check(db("select count(*) from topo_nodes where type = 'port' and json_unquote(json_extract(attrs, '$.name')) = '%s' and json_unquote(json_extract(attrs, '$.if_index')) is not null" % port) != '0', 'the port %s of SW12 stays' % port)
 finally:
     db("delete from topo_nodes where type = 'device' and json_unquote(json_extract(attrs, '$.source')) = 'manual' and json_unquote(json_extract(attrs, '$.sysname')) = 'ISP-Router'")

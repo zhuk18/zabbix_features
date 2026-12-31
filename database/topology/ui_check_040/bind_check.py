@@ -239,7 +239,7 @@ def row_menu(expr_row):
 
 LINKS_ROW = "(port => Array.from(document.querySelectorAll('#topology-details tr.topology-link-row')).find(r => r.querySelector('.topology-link-ports') && r.querySelector('.topology-link-ports').textContent.trim().startsWith(port)))"
 RADIO = "Array.from(document.querySelectorAll('.topology-bind-row')).find(r => r.querySelector('label').textContent === %s).querySelector('input')"
-LINE_P1 = "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && e.link.discovered_via === 'manual' && (String(e.link.source_port) === 'p1' || String(e.link.target_port) === 'p1'))"
+LINE_P1 = "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && e.link.discovered_via === 'manual' && (String(e.link.source_port) === 'p1' || String(e.link.target_port) === 'p1'))"
 PORTS_ROW = "(port => Array.from(document.querySelectorAll('#topology-details tr')).find(r => r.querySelector('.topology-port-name') && r.querySelector('.topology-port-name').textContent.trim().startsWith(port)))"
 
 
@@ -278,7 +278,7 @@ try:
     js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group[data-group=\"no_neighbor\"]')).forEach(d => { d.open = true; })")
     click("(() => { const row = Array.from(document.querySelectorAll('#topology-details details[data-group=\"no_neighbor\"] tbody tr'))[0]; return row.querySelector('.topology-link-button'); })()")
     P.after_input(js)
-    check(db("select count(*) from topo_edges e join topo_nodes a on a.id = e.src_id join topo_nodes b on b.id = e.dst_id where e.type = 'physical_link' and (json_unquote(json_extract(a.attrs, '$.name')) = 'p1' or json_unquote(json_extract(b.attrs, '$.name')) = 'p1')") == '1', 'p1 has a manual link to a port of SW12')
+    check(db("select count(*) from topo_link l join topo_nodes a on a.id = l.src_portid join topo_nodes b on b.id = l.dst_portid where (json_unquote(json_extract(a.attrs, '$.name')) = 'p1' or json_unquote(json_extract(b.attrs, '$.name')) = 'p1')") == '1', 'p1 has a manual link to a port of SW12')
 
     print('=== Promote to %s ===' % hostname)
     click("(() => { const g = Array.from(document.querySelectorAll('#topology-canvas g.topology-node')).find(e => String(e.__data__.label) === 'BIND-TEST'); return g.querySelector('.topology-shape'); })()")
@@ -366,7 +366,7 @@ try:
         P.after_input(js)
         wait("(%s)('Gi0/1')" % LINKS_ROW, 15)
         text = js("(%s)('Gi0/1').textContent" % LINKS_ROW)
-        menu = P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'physical_link' && (String(e.link.source_port) === 'Gi0/1' || String(e.link.target_port) === 'Gi0/1'))")
+        menu = P.line_menu(js, "view.line_entries.find(e => e.link && e.link.type === 'link' && e.link.target_port_id && (String(e.link.source_port) === 'Gi0/1' || String(e.link.target_port) === 'Gi0/1'))")
         js("document.body.click()")
         check('Gi0/1' in text and '→ Gi' not in text and 'p1' not in text, 'the reported Port shows its reported name only (no "→")', text)
         check(not any(word in menu for word in ('Rename', 'Delete port', 'Delete Device', 'Bind to interface', 'Unbind')), 'its line menu has no Rename, Delete port, Delete Device, Bind or Unbind (it has Delete link: a link of two ports is deleted whole)', menu)
@@ -385,7 +385,7 @@ finally:
         db("delete from %s where itemid = %s and clock = %d" % (table, itemid, clock))
     db("delete from topo_nodes where type = 'device' and json_unquote(json_extract(attrs, '$.source')) = 'manual' and json_unquote(json_extract(attrs, '$.sysname')) = 'BIND-TEST'")
     chrome.kill()
-check(left_over() == '0' and db("select count(*) from topo_edges e left join topo_nodes a on a.id = e.src_id where a.id is null") == '0', 'nothing of this check is left: no BIND-TEST Device, no port of it, no dangling link', left_over())
+check(left_over() == '0' and db("select count(*) from topo_link l left join topo_nodes a on a.id = l.src_portid where a.id is null") == '0', 'nothing of this check is left: no BIND-TEST Device, no port of it, no dangling link', left_over())
 if host:
     check(db("select count(*) from topo_nodes where type = 'host' and host_ref = %s and represented_by_node_id is null" % host[0]) in ('0', '1') and db("select count(*) from topo_nodes where represented_by_node_id is not null and type = 'device' and json_unquote(json_extract(attrs, '$.source')) = 'manual' and json_unquote(json_extract(attrs, '$.sysname')) = 'BIND-TEST'") == '0', 'the host is not represented by a manual Device of this check any more')      # the Device of this check only: a manual Device of someone else (task 187) is not the check's business
     if BY_NAME:
