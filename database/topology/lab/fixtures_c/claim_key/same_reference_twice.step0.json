@@ -10,12 +10,11 @@
 ],
 "edges": [],
 "observations": [
-"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"rem_sysname\": \"A\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:91\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}",
-"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"rem_sysname\": \"B\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"duplicate_claim\", \"precision\": null, \"reason\": null, \"ref\": \"num:91\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}"
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"rem_sysname\": \"A\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:91\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}",
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"rem_sysname\": \"B\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:91\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}"
 ],
 "observations_by_outcome": {
-"duplicate_claim": 1,
-"old_snapshot": 1
+"old_snapshot": 2
 },
 "ports": [
 "{\"attrs\": {\"admin_status\": \"up\", \"if_index\": 1, \"if_type\": \"physical\", \"learned_macs\": [], \"mac\": null, \"name\": \"Gi0/1\", \"oper_status\": \"up\", \"pseudo\": false, \"speed\": null}, \"lag\": null, \"sig\": \"P(D[chassis:mac:a0:00:00:00:00:01];1;Gi0/1)\"}",

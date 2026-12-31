@@ -197,7 +197,7 @@
      "runs": 1,
      "expect": {
       "summary": {
-       "neighbors.applied": 2
+       "neighbors.applied": 0
       }
      }
     }

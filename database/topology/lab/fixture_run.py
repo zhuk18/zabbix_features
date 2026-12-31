@@ -361,8 +361,8 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             problems.append('%s: the observation rows changed between the runs of the step (ids, references, first_seen)' % label)
         keep = expect.get('observations_keep_ids_of_step')
         if keep is not None:
-            before = {r[0]: (r[2], r[6]) for r in states[keep]}
-            after = {r[0]: (r[2], r[6]) for r in after_first}
+            before = {r[0]: (r[1], r[5]) for r in states[keep]}
+            after = {r[0]: (r[1], r[5]) for r in after_first}
             if before.keys() != after.keys() or any(before[i] != after[i] for i in before):
                 problems.append('%s: the observation ids / references / first_seen differ from step %d' % (label, keep))
         for p in problems:

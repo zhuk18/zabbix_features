@@ -10,8 +10,8 @@
 ],
 "edges": [],
 "observations": [
-"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:91\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}",
-"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"lower\": 0, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:92\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}"
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:91\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}",
+"{\"attrs\": {\"rem_chassis\": \"c0:00:00:00:00:02\", \"rem_chassis_type\": \"macAddress\", \"rem_port\": \"p1\", \"rem_port_type\": \"interfaceName\", \"source\": \"lldp\"}, \"device\": null, \"edge\": null, \"item\": \"#\", \"local_port\": null, \"outcome\": \"old_snapshot\", \"precision\": null, \"reason\": null, \"ref\": \"num:92\", \"remote\": \"chassis:mac:c0:00:00:00:00:02\"}"
 ],
 "observations_by_outcome": {
 "old_snapshot": 2
