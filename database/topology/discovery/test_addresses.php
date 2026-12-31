@@ -41,7 +41,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_link_state', 'topo_link_ack', 'topo_link', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
 		'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -53,6 +53,7 @@ $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGIN
 require_once __DIR__.'/standin_rows.inc.php';
 standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row next to the stand-in tables
 require_once __DIR__.'/topology_tables.inc.php';
+require_once __DIR__.'/topology_links.inc.php';
 topology_tables_apply($pdo);
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
@@ -231,31 +232,23 @@ function port(PDO $pdo, int $device_id, int $if_index, string $name): int {
 }
 
 function edge(PDO $pdo, string $type, int $src, int $dst, array $attrs): int {
-	$pdo->prepare('INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES (?, ?, ?, ?, 0)')
-		->execute([$type, $src, $dst, json_encode($attrs)]);
-
-	return (int) $pdo->lastInsertId();
+	return test_link($pdo, $type, $src, $dst, $attrs);
 }
 
 function reset_topology(PDO $pdo): void {
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-	foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes'] as $table) {
+	foreach (['topo_identity_keys', 'topo_link_state', 'topo_link_ack', 'topo_link', 'topo_nodes'] as $table) {
 		$pdo->exec("TRUNCATE TABLE {$table}");
 	}
 	$pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 }
 
 function edge_row(PDO $pdo, int $id): ?array {
-	$stmt = $pdo->prepare('SELECT id, type, src_id, dst_id, attrs FROM topo_edges WHERE id = ?');
-	$stmt->execute([$id]);
-	$row = $stmt->fetch(PDO::FETCH_ASSOC);
-
-	return $row ? ['id' => (int) $row['id'], 'type' => $row['type'], 'src' => (int) $row['src_id'],
-		'dst' => (int) $row['dst_id']] + json_decode($row['attrs'], true) : null;
+	return test_link_row($pdo, $id);
 }
 
 function edge_count(PDO $pdo): int {
-	return (int) $pdo->query('SELECT COUNT(*) FROM topo_edges')->fetchColumn();
+	return test_link_count($pdo);
 }
 
 function login(bool $guest = false): void {

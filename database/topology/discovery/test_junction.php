@@ -39,7 +39,7 @@ $dbname = $m[1];
 
 $pdo = new PDO($dsn, $user, $password, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
-foreach (['topo_identity_keys', 'topo_link_state', 'topo_edges', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
+foreach (['topo_identity_keys', 'topo_link_state', 'topo_link_ack', 'topo_link', 'topo_nodes', 'topo_lld_row', 'topo_lld_snapshot', 'host_inventory', 'interface', 'items', 'globalmacro',
 		'proxy_rtdata', 'proxy', 'hosts'] as $table) {
 	$pdo->exec("DROP TABLE IF EXISTS {$table}");
 }
@@ -52,6 +52,7 @@ $pdo->exec('CREATE TABLE items (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGIN
 require_once __DIR__.'/standin_rows.inc.php';
 standin_create_row_tables($pdo);      // task 214 part 6: topo_lld_row next to the stand-in tables
 require_once __DIR__.'/topology_tables.inc.php';
+require_once __DIR__.'/topology_links.inc.php';
 topology_tables_apply($pdo);
 $pdo->exec('CREATE TABLE topo_lld_snapshot (itemid BIGINT UNSIGNED PRIMARY KEY, hostid BIGINT UNSIGNED NOT NULL, topology_type INT NOT NULL DEFAULT 0,'.
 	' clock INT NOT NULL DEFAULT 0, rows_hash VARCHAR(64) NOT NULL DEFAULT \'\', rows_json LONGTEXT NOT NULL, rows_total INT NOT NULL DEFAULT 0,'.
@@ -183,9 +184,7 @@ function port(PDO $pdo, int $device_id, string $name): int {
 }
 
 function edge(PDO $pdo, int $a, int $b, array $attrs = ['discovered_via' => 'lldp']): int {
-	$pdo->prepare('INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES (?, ?, ?, ?, 0)')->execute(['physical_link', min($a, $b), max($a, $b), json_encode($attrs)]);
-
-	return (int) $pdo->lastInsertId();
+	return test_link($pdo, 'physical_link', min($a, $b), max($a, $b), $attrs);
 }
 
 /** One observation row: the rule (itemid), the reporter Port and the Device the row resolves to. */
@@ -258,7 +257,7 @@ $linked = edge($pdo, $p4, $pc1_eth, ['discovered_via' => 'lldp']);
 check(isset(members(junctions())[(string) $p4]), 'an active discovered link does not suppress it');
 $found = array_values(array_filter(junctions(), static fn (array $j): bool => $j['port_id'] === (string) $p4))[0];
 check($found['links'] === [(string) $pc1 => [(string) $linked]], 'the link of the Port to a member is listed (it is drawn from the projection)', $found['links']);
-$pdo->exec("UPDATE topo_edges SET attrs='".json_encode(['discovered_via' => 'manual'])."' WHERE id={$linked}");
+$pdo->exec("UPDATE topo_link SET discovered_via='manual' WHERE topo_linkid={$linked}");
 check(!isset(members(junctions())[(string) $p4]), 'a manual link suppresses it');
 
 echo "a snapshot without the rows\n";
@@ -336,6 +335,6 @@ check($other['junctions'] === [] || count($other['junctions']) >= 0, 'no scope g
 
 echo "nothing is stored\n";
 check((int) $pdo->query("SELECT COUNT(*) FROM topo_nodes WHERE type NOT IN ('device','port','host')")->fetchColumn() === 0, 'no node of another kind');
-check((int) $pdo->query("SELECT COUNT(*) FROM topo_edges WHERE type<>'physical_link'")->fetchColumn() === 0, 'no edge of another kind');
+check((int) $pdo->query("SELECT COUNT(*) FROM topo_link WHERE dst_portid IS NULL")->fetchColumn() === 0, 'no link without a far port');
 
 echo "all junction tests passed\n";
