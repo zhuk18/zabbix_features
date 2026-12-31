@@ -67,18 +67,18 @@ function state_view(PDO $pdo): array {
 		sort($rc);
 		$view['devices'][$nk] = ['keys' => $ks, 'chassis' => $n['a']['chassis_id'] ?? null, 'replaced_chassis' => $rc, 'represented_by' => $rep, 'candidates' => $cand, 'dismissed' => $dis];
 	}
-	foreach ($pdo->query("SELECT id, type, src_id, dst_id, attrs FROM topo_edges WHERE type IN ('physical_link', 'device_link')")->fetchAll(PDO::FETCH_ASSOC) as $e) {
-		$end = static function (int $port_id) use ($nodes, $natural): string {
-			$p = $nodes[$port_id] ?? null;
-			return $p ? ($natural[(int) $p['device_id']] ?? '?').'/'.($p['a']['name'] ?? '?') : '?';
-		};
-		$src = $end((int) $e['src_id']);
-		$dst = $e['type'] === 'device_link' ? ($natural[(int) $e['dst_id']] ?? '?') : $end((int) $e['dst_id']);
-		$pair = [$src, $dst];
-		if ($e['type'] === 'physical_link') {
+	$end = static function (int $port_id) use ($nodes, $natural): string {
+		$p = $nodes[$port_id] ?? null;
+		return $p ? ($natural[(int) $p['device_id']] ?? '?').'/'.($p['a']['name'] ?? '?') : '?';
+	};
+	// the names of the old format: 'device_link' = the far Port is not known
+	foreach ($pdo->query('SELECT src_portid, dst_portid, dst_deviceid FROM topo_link')->fetchAll(PDO::FETCH_ASSOC) as $e) {
+		$known = $e['dst_portid'] !== null;
+		$pair = [$end((int) $e['src_portid']), $known ? $end((int) $e['dst_portid']) : ($natural[(int) $e['dst_deviceid']] ?? '?')];
+		if ($known) {
 			sort($pair);
 		}
-		$view['links'][] = $e['type'].' '.implode(' <> ', $pair);
+		$view['links'][] = ($known ? 'physical_link' : 'device_link').' '.implode(' <> ', $pair);
 	}
 	sort($view['links']);
 	ksort($view['devices']);

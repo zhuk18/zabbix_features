@@ -300,7 +300,7 @@ fi
 # ---- 4a. the state of R1 at the start (task 110 section 4): a manual Device or a manual link that no check made (somebody made it by hand on the stand) is not a failure of a check. The run is
 # reported as `infrastructure` with the ids, the checks that read the stand are not run, and nothing is deleted: the stand is restored from `--reset` by whoever runs it next.
 # json-ok: strings compared as strings (the unquoted text on both sides), in a shell command
-r1_dirty=$(mysql -N -u"$user" zabbix -e "SELECT CONCAT('manual Device ', id, ' ', IFNULL(JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.sysname')), '')) FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.source')) = 'manual' UNION ALL SELECT CONCAT('manual link ', id) FROM topo_edges WHERE JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.discovered_via')) = 'manual' ORDER BY 1" 2>/dev/null)
+r1_dirty=$(mysql -N -u"$user" zabbix -e "SELECT CONCAT('manual Device ', id, ' ', IFNULL(JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.sysname')), '')) FROM topo_nodes WHERE type = 'device' AND JSON_UNQUOTE(JSON_EXTRACT(attrs, '\$.source')) = 'manual' UNION ALL SELECT CONCAT('manual link ', topo_linkid) FROM topo_link WHERE discovered_via = 'manual' ORDER BY 1" 2>/dev/null)
 if [ -n "$r1_dirty" ]; then
 	printf 'R1 has manual data at the start of the run that no check made (not deleted; restore R1 from --reset):\n%s\n' "$r1_dirty" >/tmp/topo_t_r1_dirty.log
 	record "R1 at the start: manual Device or link that no check made" INFRA 0 /tmp/topo_t_r1_dirty.log

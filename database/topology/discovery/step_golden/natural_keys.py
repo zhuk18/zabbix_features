@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dumps topo_nodes / topo_edges / topo_link_state by natural keys (chassis id, ifIndex, endpoints) to a JSON file,
+"""Dumps topo_nodes / topo_link / topo_link_state by natural keys (chassis id, ifIndex, endpoints) to a JSON file,
 so two clean ingest runs (JS template vs native template) can be compared: ids and last_seen differ, natural keys must
 not (topology-2-lld-delivery.md "Acceptance criteria"; topology-1-model.md "Acceptance criteria", "compare by natural keys").
 
@@ -35,9 +35,9 @@ def dump():
                 out['represented_by'].append([dkey(n), r['type'], hosts.get(r['host_ref']), n['mb']])
         elif n['type'] == 'port':
             out['ports'].append([pkey(i), a])
-    for r in q("select id,src_id,dst_id,attrs from topo_edges"):
-        a = {k: v for k, v in json.loads(r[3]).items() if k not in volatile}
-        out['edges'].append([pkey(int(r[1])), pkey(int(r[2])), a])
+    for r in q("select src_portid,dst_portid,dst_deviceid,discovered_via,far_port_reason from topo_link"):
+        far = pkey(int(r[1])) if r[1] not in (None, 'NULL', '') else dkey(nodes[int(r[2])])
+        out['edges'].append([pkey(int(r[0])), far, {'discovered_via': r[3], 'far_port_reason': int(r[4])}])
     cols = [c[0] for c in q("describe topo_link_state")]
     for r in q("select * from topo_link_state"):
         o = dict(zip(cols, r))

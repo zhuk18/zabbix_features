@@ -10,7 +10,7 @@ so the run reconciles both transports on one path. A rule whose collection faile
 snapshot then stays. This file is the second implementation of those steps: it gives the same rows for the same walk; step_golden/ is the
 test (test_push.py).
 
-No access to topo_nodes/topo_edges or DB here — only SNMP reach to the segment and network reach to zabbix_sender's trapper port. This component
+No access to topo_nodes/topo_link or DB here — only SNMP reach to the segment and network reach to zabbix_sender's trapper port. This component
 has zero Zabbix API dependency: no auth token, no API client. The trapper items must exist on the reporter's Host (template "Topology by push").
 It does NOT reimplement the trapper wire protocol (shells out to the zabbix_sender binary) nor SNMP (net-snmp CLI).
 

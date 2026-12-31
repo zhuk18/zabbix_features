@@ -30,15 +30,13 @@ $pdo->beginTransaction();
 
 try {
 	if ($reset) {
-		$pdo->exec("DELETE edge FROM topo_edges edge JOIN topo_nodes source ON source.id=edge.src_id JOIN topo_nodes target ON target.id=edge.dst_id WHERE source.type <> 'host' OR target.type <> 'host'");
+		$pdo->exec('DELETE FROM topo_link');
 		$pdo->exec("DELETE FROM topo_nodes WHERE type IN ('device', 'port')");
 	}
 
 	$insert_node = $pdo->prepare('INSERT INTO topo_nodes (type, attrs, created_at, updated_at) VALUES (?, ?, ?, ?)');
 	$insert_port_node = $pdo->prepare('INSERT INTO topo_nodes (type, device_id, attrs, created_at, updated_at) VALUES (?, ?, ?, ?, ?)');
 	$update_node = $pdo->prepare('UPDATE topo_nodes SET attrs = ?, updated_at = ? WHERE id = ?');
-	$insert_edge = $pdo->prepare('INSERT INTO topo_edges (type, src_id, dst_id, attrs, created_at) VALUES (?, ?, ?, ?, ?)');
-	$update_edge_attrs = $pdo->prepare('UPDATE topo_edges SET attrs = ? WHERE id = ?');
 	$last_insert_id = static function() use ($pdo): int {
 		return (int) $pdo->lastInsertId($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'pgsql' ? 'topo_nodes_id_seq' : null);
 	};
@@ -88,21 +86,19 @@ try {
 		return $last_insert_id();
 	};
 
-	// Edge upsert. $canonicalize mirrors CTopologyPrototype::upsertPhysicalLink()'s direction canonicalization
-	// for physical_link — both node ids are now stable across reseeds (matched by key), so the same two ports
-	// always produce the same (src_id, dst_id) pair here, same as at request time.
-	$ensure_edge = static function(string $type, int $src, int $dst, array $attrs, bool $canonicalize = false)
-			use ($pdo, $insert_edge, $update_edge_attrs, $now): void {
-		if ($canonicalize && $src > $dst) {
-			[$src, $dst] = [$dst, $src];
-		}
-		$stmt = $pdo->prepare('SELECT id FROM topo_edges WHERE type = ? AND src_id = ? AND dst_id = ?');
-		$stmt->execute([$type, $src, $dst]);
-		if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-			$update_edge_attrs->execute([json_encode($attrs, JSON_THROW_ON_ERROR), $row['id']]);
+	// A link that LLDP made between two Ports (model §3.3). The near end is the Port with the smaller id; a link of the same near Port stays. The ids come from the table `ids`.
+	$link = static function(int $src, int $dst) use ($pdo, $now): void {
+		[$src, $dst] = [min($src, $dst), max($src, $dst)];
+		$stmt = $pdo->prepare('SELECT topo_linkid FROM topo_link WHERE src_portid = ?');
+		$stmt->execute([$src]);
+		if ($stmt->fetch(PDO::FETCH_ASSOC)) {
+			$pdo->prepare('UPDATE topo_link SET last_seen = ? WHERE src_portid = ?')->execute([$now, $src]);
 			return;
 		}
-		$insert_edge->execute([$type, $src, $dst, json_encode($attrs, JSON_THROW_ON_ERROR), $now]);
+		$id = (int) $pdo->query('SELECT COALESCE(MAX(topo_linkid), 0) + 1 FROM topo_link')->fetchColumn();
+		$pdo->prepare('INSERT INTO topo_link (topo_linkid, src_portid, dst_deviceid, dst_portid, discovered_via, last_seen, created_at, updated_at)'.
+			" SELECT ?, ?, device_id, id, 'lldp', ?, ?, ? FROM topo_nodes WHERE id = ?")->execute([$id, $src, $now, $now, $now, $dst]);
+		$pdo->prepare("UPDATE ids SET nextid = ? WHERE table_name = 'topo_link' AND nextid < ?")->execute([$id, $id]);
 	};
 
 	$switch = $device(['mac' => '00:11:22:33:44:55', 'chassis_id' => 'switch-48-core', 'mgmt_ip' => '192.0.2.10', 'sysname' => 'core-switch-48', 'vendor' => 'Example Networks', 'last_seen' => $now]);
@@ -115,13 +111,12 @@ try {
 	for ($neighbor_index = 1; $neighbor_index <= 2; $neighbor_index++) {
 		$neighbor = $device(['mac' => sprintf('00:aa:bb:cc:dd:%02x', $neighbor_index), 'chassis_id' => 'neighbor-'.$neighbor_index, 'mgmt_ip' => '192.0.2.'.(20 + $neighbor_index), 'sysname' => 'edge-switch-'.$neighbor_index, 'vendor' => 'Example Networks', 'last_seen' => $now]);
 		$neighbor_port = $port($neighbor, ['if_index' => 1, 'name' => 'Ethernet1', 'if_type' => 'physical', 'mac' => sprintf('00:aa:bb:cc:dd:%02x', $neighbor_index), 'speed' => 1000000000, 'admin_status' => 'up', 'oper_status' => 'up', 'learned_macs' => []]);
-		$ensure_edge('physical_link', $ports[$neighbor_index], $neighbor_port, ['discovered_via' => 'lldp', 'last_seen' => $now], true);
+		$link($ports[$neighbor_index], $neighbor_port);
 		$edge_switches[] = $neighbor;
 	}
 	foreach ([[1, 37, 38], [2, 39, 40]] as [$lag_index, $first, $second]) {
 		$lag = $port($switch, ['if_index' => 100 + $lag_index, 'name' => 'Port-channel'.$lag_index, 'if_type' => 'lag', 'mac' => sprintf('00:11:22:33:fe:%02x', $lag_index), 'speed' => 2000000000, 'admin_status' => 'up', 'oper_status' => 'up', 'learned_macs' => []]);
-		$ensure_edge('member_of_lag', $ports[$first], $lag, []);
-		$ensure_edge('member_of_lag', $ports[$second], $lag, []);
+		$pdo->prepare('UPDATE topo_nodes SET lag_id = ? WHERE id IN (?, ?)')->execute([$lag, $ports[$first], $ports[$second]]);
 	}
 	for ($mgmt_index = 1; $mgmt_index <= 2; $mgmt_index++) {
 		$port($switch, ['if_index' => 200 + $mgmt_index, 'name' => 'Management'.$mgmt_index, 'if_type' => 'mgmt', 'mac' => sprintf('00:11:22:33:fd:%02x', $mgmt_index), 'speed' => 100000000, 'admin_status' => 'up', 'oper_status' => 'up', 'learned_macs' => []]);
@@ -141,7 +136,7 @@ try {
 
 		$access_device = $device(['mac' => sprintf('00:bb:cc:%02x:%02x:%02x', intdiv($i, 65536) % 256, intdiv($i, 256) % 256, $i % 256), 'chassis_id' => 'access-'.$i, 'mgmt_ip' => '192.0.3.'.(($i % 254) + 1), 'sysname' => 'access-switch-'.$i, 'vendor' => $vendors[$i % count($vendors)], 'last_seen' => $now]);
 		$uplink = $port($access_device, ['if_index' => 1, 'name' => 'GigabitEthernet0/1', 'if_type' => 'physical', 'mac' => sprintf('00:bb:cc:%02x:%02x:01', intdiv($i, 256) % 256, $i % 256), 'speed' => 1000000000, 'admin_status' => 'up', 'oper_status' => 'up', 'learned_macs' => []]);
-		$ensure_edge('physical_link', $parent_downlink, $uplink, ['discovered_via' => 'lldp', 'last_seen' => $now], true);
+		$link($parent_downlink, $uplink);
 
 		// one MAC-only port (no LLDP neighbor — most ports terminate in non-LLDP endpoints, topology-1-model.md "PORTS, LAG, LEARNED_MACS") and one
 		// disconnected port per access switch, for interface-table variety matching the core switch's mix
