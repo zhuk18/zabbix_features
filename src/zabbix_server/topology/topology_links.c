@@ -1760,6 +1760,8 @@ static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 	pmap_create(&taken, NULL);
 	zbx_vector_uint64_create(&reuse);
 
+	zbx_vector_ptr_append_array(&order, rs->links.values, rs->links.values_num);
+	zbx_vector_ptr_sort(&order, tlr_link_cmp);
 	/* 8.6: the far Port becomes known or is not known any more: the same near Port and Device, one of the two */
 	/* without a far Port. It is the same link, so it is found before anything is deleted                      */
 	for (int k = 0; k < order.values_num; k++)
@@ -1767,8 +1769,6 @@ static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 		TL_TICK();
 		zbx_vector_uint64_append(&reuse, tlr_reused(ctx, rs, (const tlr_link_t *)order.values[k], &taken));
 	}
-	zbx_vector_ptr_append_array(&order, rs->links.values, rs->links.values_num);
-	zbx_vector_ptr_sort(&order, tlr_link_cmp);
 
 	for (int i = 0; i < ctx->t.links.values_num; i++)
 	{
