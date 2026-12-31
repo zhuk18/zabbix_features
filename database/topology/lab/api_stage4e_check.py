@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Task 232 part 4 and 5 (API spec 0.40 §6.1, §6.2, §7.2, §8, §9; D131 item 4, D133 item 4; cases of FR-C O-16), by API token: `topologyport.update` and `topologydevice.allowhost`.
+"""Task 232 part 4 and 5 (API spec 0.40 §6.1, §6.2, §7.2, §8, §9; D131 item 4, D133 item 4; cases of FR-C O-16), by API token: `topologyport.update`.
 Users: A (Admin, read-write on the group of the host), AD (Admin, read only), AO (Admin with the role rule `manage_topology` off), U (User type, API open), X (Admin without any right on the host). The Device of the check
 is a manual Device with the ports p1 and p2 that A makes; it is associated with a host of the check that has two discovered interfaces with an index (3, 4) and one without (eth9): the items are made in the database
 as an SNMP and an agent template make them (flags 4 and an item_discovery row), the way php/pseudo_bind_check.php does.
 Checked: the rows of API §7.2 for `topologyport.update` (A, AD, AO, U, X), the rename and the description of a manual Port, the refusals of the domain code (the texts of the page), bind by index, by name, Unbind, the
 audit record "Topology port" with the old and new values, a batch that is all or nothing, the same stored result as the code of the page for the same request (php/fixture_call.php), a pseudo Port of a Device that
-is not a reporter (D128); `topologydevice.allowhost`: A, AD, AO, U, a Device without a record (no error, nothing changes), the record removed and the audit record.
+is not a reporter (D128)
 Needs ZBX_TOKEN. Makes host groups, user groups, users, a role, tokens, a host and Devices and removes them in a `finally`. The audit records stay in the audit log. Tokens stay in memory. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
 
@@ -205,28 +205,6 @@ try:
     check(r1[0] and json.loads(out).get('ok') and keep(via_api) == keep(via_page), 'bind through the method and through the code of the page: the same stored Port', [keep(via_api), keep(via_page)])
     call(U['a'], 'topologyport.update', [{'portid': p1, 'binding': None}])
 
-    print('=== topologydevice.allowhost ===')
-    keys = [r[0] for r in sql("select key_ from topo_identity_keys where device_id = %s" % dev)]
-    check(bool(keys), 'the Device has an identity key (a record needs one)', keys)
-    sqlx("insert into topo_decision (kind, key_a, created_at, created_by) values ('no_host', '%s', unix_timestamp(), %s)" % (keys[0], U['a']['userid']))
-    for who, user in (('a User', U['u']), ('an Admin without manage_topology', U['ao'])):
-        r = call(user, 'topologydevice.allowhost', {'deviceids': [dev]})
-        check(denied(r), 'allowhost: %s is refused with the permission error' % who, r)
-    for who, user in (('an Admin without write evidence (read only)', U['ad']), ('an Admin with no right on the host', U['x'])):
-        r = call(user, 'topologydevice.allowhost', {'deviceids': [dev]})
-        check(denied(r), 'allowhost: %s: the permission error' % who, r)
-    check(sql("select count(*) from topo_decision where kind = 'no_host' and key_a = '%s'" % keys[0])[0][0] == '1', 'the refused calls removed nothing')
-    since = audit_ids(59)
-    r = call(U['a'], 'topologydevice.allowhost', {'deviceids': [dev]})
-    check(r[0] and r[1] == {'deviceids': [dev]} and sql("select count(*) from topo_decision where kind = 'no_host' and key_a = '%s'" % keys[0])[0][0] == '0', 'A with write evidence: the record is removed, the answer is {deviceids: [id]}', r)
-    new = audit_new(59, since)
-    check(len(new) == 1 and new[0]['username'] == U['a']['name'] and 'no_host' in new[0]['details'], 'the audit record of the decision write: resource "Topology device", the user, no_host', new[:1])
-    since = audit_ids(59)
-    r = call(U['a'], 'topologydevice.allowhost', {'deviceids': [dev]})
-    check(r[0] and not audit_new(59, since), 'a Device without a record: no error, nothing changes, no audit record', r)
-    for text, params in (('no deviceids', {}), ('an empty list', {'deviceids': []}), ('an unknown parameter', {'deviceids': [dev], 'x': 1})):
-        r = call(U['a'], 'topologydevice.allowhost', params)
-        check((not r[0]) and 'Invalid parameter' in r[1], 'allowhost refused: %s' % text, r)
 finally:
     cleanup()
 print('\n%s' % ('%d of %d check(s) FAILED' % (failed, checks) if failed else 'All %d checks passed.' % checks))

@@ -10,7 +10,7 @@ import subprocess
 import pytest
 
 from labsim import db, model
-from test_topology_targets_db import Fixture, ROOT
+from db_fixture import Fixture, ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROW_BASE = 9100000000500
@@ -19,7 +19,7 @@ ROW_BASE = 9100000000500
 def build(exe):
     import glob
     import shutil
-    from test_topology_targets_db import TOPO
+    from db_fixture import TOPO
     server = os.path.join(ROOT, 'src/zabbix_server')
     if shutil.which('gcc') is None or not os.path.exists(os.path.join(ROOT, 'Makefile')):
         pytest.skip('the tree is not built')

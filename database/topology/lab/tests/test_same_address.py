@@ -14,7 +14,7 @@ import pytest
 
 from labsim import db, model
 import topo_ids
-from test_topology_targets_db import Fixture, ROOT, TOPO
+from db_fixture import Fixture, ROOT, TOPO
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
