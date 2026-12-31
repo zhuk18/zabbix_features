@@ -79,7 +79,7 @@ typedef struct
 	char		fence_owner[191];	/* D101: the token of the run; when set, every work transaction starts with zbx_topology_begin() (the check of topo_run_mark.owner); empty in a test */
 	char		run_id[33];		/* PHP $run->run_id: the run row's run_id (the cause of a link this run supersedes, 2.159); empty in a test */
 
-	/* ids of topo_nodes and topo_edges are taken from the `ids` table in blocks (zbx_topology_next_id) */
+	/* ids of topo_nodes and topo_link are taken from the `ids` table in blocks (zbx_topology_next_id) */
 	zbx_uint64_t	id_next[2], id_left[2];
 	int		id_block[2];
 
@@ -113,10 +113,23 @@ zbx_jv_t	*zbx_topology_summary_new(void);
 
 /* ===================== topology_store.c : IngestStore + IngestKeys (SQL) ===================== */
 
-/* the next id of topo_nodes (ZBX_TOPOLOGY_IDS_NODES) or topo_edges (ZBX_TOPOLOGY_IDS_EDGES): one reservation in `ids` for a block, 0 on a database error */
+/* the next id of topo_nodes (ZBX_TOPOLOGY_IDS_NODES) or topo_link (ZBX_TOPOLOGY_IDS_LINKS): one reservation in `ids` for a block, 0 on a database error */
 #define ZBX_TOPOLOGY_IDS_NODES	0
-#define ZBX_TOPOLOGY_IDS_EDGES	1
+#define ZBX_TOPOLOGY_IDS_LINKS	1
 zbx_uint64_t	zbx_topology_next_id(zbx_topology_run_t *run, int which);
+
+/* ---- links (model 3.3): the run keeps the values of a link as an object; the table has a column for each of them ---- */
+/* the columns that the object is made of, in the order that zbx_topology_link_attrs() reads them */
+#define ZBX_TOPOLOGY_LINK_FIELDS	"topo_linkid,src_portid,dst_deviceid,dst_portid,discovered_via,last_seen," \
+		"faded,far_port_reason,far_port,far_port_descr,far_port_type,lldp_port,cdp_port"
+zbx_jv_t	*zbx_topology_link_attrs(zbx_db_row_t row);
+/* the object as the table keeps it: what a comparison with a stored link must use */
+zbx_jv_t	*zbx_topology_link_canonical(const zbx_jv_t *attrs, int far_known);
+/* "discovered_via='...',..." for an update; freed by the caller */
+char		*zbx_topology_link_set(zbx_dbconn_t *db, const zbx_jv_t *attrs, int far_known);
+/* a new row; dst_portid 0 = the far Port is not known. SUCCEED or FAIL */
+int		zbx_topology_link_insert(zbx_topology_run_t *run, zbx_uint64_t linkid, zbx_uint64_t src_portid,
+		zbx_uint64_t dst_deviceid, zbx_uint64_t dst_portid, const zbx_jv_t *attrs);
 
 /* a node row was changed or deleted by SQL outside topology_store.c: its attrs are read again; the Port index is read again as well */
 /* the Port ids of a Device in id order (`order by id`); the attrs of each come from zbx_topology_store_node_attrs */
@@ -150,7 +163,7 @@ zbx_uint64_t	zbx_topology_store_port(zbx_topology_run_t *run, zbx_uint64_t devic
 /* IngestStore::observation. A NULL pointer / 0 id means PHP null. Returns the observation id, 0 on failure. */
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
-		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
+		zbx_uint64_t linkid, zbx_uint64_t device_id, int seen_at, const char *precision,
 		const char *far_port_reason, zbx_uint64_t row_id);
 /* "Remove association": SUCCEED or FAIL */
 int		zbx_topology_store_depromote(zbx_topology_run_t *run, zbx_uint64_t device_id, zbx_uint64_t target_nodeid);
@@ -162,8 +175,8 @@ int		zbx_topology_store_promote(zbx_topology_run_t *run, zbx_uint64_t device_id,
 zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run, zbx_uint64_t hostid);
 /* IngestStore::confirmLower */
 /* IngestStore::validateEdge: SUCCEED, or FAIL with *error set (allocated) when the ends are of a wrong type */
-int		zbx_topology_store_validate_edge(zbx_topology_run_t *run, const char *type, zbx_uint64_t src_id,
-		zbx_uint64_t dst_id, const zbx_jv_t *attrs, char **error);
+int		zbx_topology_store_validate_link(zbx_topology_run_t *run, zbx_uint64_t src_portid, zbx_uint64_t dst_deviceid,
+		zbx_uint64_t dst_portid, const zbx_jv_t *attrs, char **error);
 /* insert a topo_nodes row (type, device_id (0 = NULL), host_ref (0 = NULL), attrs); returns the new id, 0 on failure.
  * Counters of the summary are NOT touched here: the caller does it as PHP does. */
 zbx_uint64_t	zbx_topology_store_insert_node(zbx_topology_run_t *run, const char *type, zbx_uint64_t device_id,

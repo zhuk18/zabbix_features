@@ -93,7 +93,7 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(s, "manual_links_accepted_deleted", zbx_jv_int(0));
 	zbx_jv_set(s, "associations_orphaned_cleared", zbx_jv_int(0));
 	zbx_jv_set(s, "observations_removed", zbx_jv_int(0));
-	zbx_jv_set(s, "links_device_level", zbx_jv_int(0));
+	zbx_jv_set(s, "links_port_unknown", zbx_jv_int(0));
 	zbx_jv_set(s, "rows_identity_invalid", zbx_jv_obj());	/* itemid => count */
 	zbx_jv_set(s, "rows_chassis_invalid", zbx_jv_obj());	/* itemid => count */
 	zbx_jv_set(s, "rows_no_identity", topology_count_map("by_rule"));
@@ -108,7 +108,7 @@ zbx_jv_t	*zbx_topology_summary_new(void)
 	zbx_jv_set(s, "hosts_associated_by_mac", topology_count_list());
 	zbx_jv_set(s, "hosts_dissociated_by_mac", topology_count_list());
 	zbx_jv_set(s, "hosts_duplicate_transport", zbx_jv_arr());
-	zbx_jv_set(s, "device_level_reasons", zbx_jv_obj());	/* reason => count */
+	zbx_jv_set(s, "port_unknown_reasons", zbx_jv_obj());	/* reason => count */
 
 	return s;
 }

@@ -173,10 +173,8 @@ int	zbx_topology_close_delete_accepted_manual_links(zbx_topology_run_t *run)
 
 	zbx_vector_uint64_create(&ids);
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id from topo_edges where type in ('physical_link',"
-			"'device_link') and (JSON_EXTRACT(attrs,'$.accepted_at') is not null)"
-			" and COALESCE(JSON_UNQUOTE(JSON_EXTRACT(attrs,'$.discovered_via')),'manual')='manual'"
-			" order by id")))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select topo_linkid from topo_link where accepted_at<>0"
+			" and discovered_via='manual' order by topo_linkid")))
 		goto out;
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
@@ -192,7 +190,7 @@ int	zbx_topology_close_delete_accepted_manual_links(zbx_topology_run_t *run)
 		CLOSE_TICK(run);
 
 		zbx_topology_store_forget_observations(run, 0);
-		if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "delete from topo_edges where id=" ZBX_FS_UI64, ids.values[i]))
+		if (ZBX_DB_OK > zbx_dbconn_execute(run->db, "delete from topo_link where topo_linkid=" ZBX_FS_UI64, ids.values[i]))
 			goto out;
 	}
 

@@ -343,12 +343,13 @@ static int	fp_ret(int *down, int ret)
 
 #define fp_exec(run, down, ...)	fp_ret(down, zbx_dbconn_execute((run)->db, __VA_ARGS__))
 
-/* a topo_edges row copied out of the result */
+/* a link with both Ports, copied out of the result; `attrs` as zbx_topology_link_attrs() makes them */
 typedef struct
 {
 	zbx_uint64_t	id;
-	zbx_uint64_t	src_id;
+	zbx_uint64_t	src_id;		/* the Ports */
 	zbx_uint64_t	dst_id;
+	zbx_uint64_t	dst_device;
 	char		*attrs;
 }
 fp_edge_t;
@@ -365,44 +366,64 @@ static int	fp_edges_of_port(zbx_topology_run_t *run, zbx_uint64_t port_id, int o
 	zbx_db_row_t	row;
 
 	zbx_vector_ptr_create(edges);
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,src_id,dst_id,attrs from topo_edges"
-			" where type='physical_link' and (src_id=" ZBX_FS_UI64 " or dst_id=" ZBX_FS_UI64 ")%s", port_id,
-			port_id, 0 != ordered ? " order by id" : "")))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select " ZBX_TOPOLOGY_LINK_FIELDS " from topo_link"
+			" where dst_portid is not null and (src_portid=" ZBX_FS_UI64 " or dst_portid=" ZBX_FS_UI64 ")%s",
+			port_id, port_id, 0 != ordered ? " order by topo_linkid" : "")))
 	{
 		return FAIL;
 	}
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
 		fp_edge_t	*edge = (fp_edge_t *)zbx_calloc(NULL, 1, sizeof(*edge));
+		zbx_jv_t	*attrs = zbx_topology_link_attrs(row);
 
 		ZBX_STR2UINT64(edge->id, row[0]);
 		ZBX_STR2UINT64(edge->src_id, row[1]);
-		ZBX_STR2UINT64(edge->dst_id, row[2]);
-		edge->attrs = zbx_strdup(NULL, NULL != row[3] ? row[3] : "");
+		ZBX_STR2UINT64(edge->dst_device, row[2]);
+		ZBX_STR2UINT64(edge->dst_id, row[3]);
+		edge->attrs = zbx_jv_dump(attrs);
+		zbx_jv_free(attrs);
 		zbx_vector_ptr_append(edges, edge);
 	}
 	zbx_db_free_result(result);
 	return SUCCEED;
 }
 
-static int	fp_write_edge_attrs(zbx_topology_run_t *run, zbx_uint64_t edge_id, zbx_uint64_t src_id,
-		zbx_uint64_t dst_id, const char *type, const zbx_jv_t *attrs)
+/* the Device of a Port; 0 on a database error or no such Port */
+static zbx_uint64_t	fp_device_of(zbx_topology_run_t *run, zbx_uint64_t port_id)
 {
-	char	*json = zbx_jv_dump(attrs), *escaped = zbx_dbconn_dyn_escape_string(run->db, json);
+	zbx_db_result_t	result;
+	zbx_db_row_t	row;
+	zbx_uint64_t	device_id = 0;
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select device_id from topo_nodes where id=" ZBX_FS_UI64,
+			port_id)))
+	{
+		return 0;
+	}
+	if (NULL != (row = zbx_db_fetch(result)) && SUCCEED != zbx_db_is_null(row[0]))
+		ZBX_STR2UINT64(device_id, row[0]);
+	zbx_db_free_result(result);
+
+	return device_id;
+}
+
+/* the ends and the values of a link; dst_portid 0 = the far Port is not known */
+static int	fp_write_link(zbx_topology_run_t *run, zbx_uint64_t linkid, zbx_uint64_t src_portid,
+		zbx_uint64_t dst_deviceid, zbx_uint64_t dst_portid, const zbx_jv_t *attrs)
+{
+	char	*set = zbx_topology_link_set(run->db, attrs, 0 != dst_portid), port[32];
 	int	ret, down;
 
-	if (NULL == type)
-	{
-		ret = fp_exec(run, &down, "update topo_edges set src_id=" ZBX_FS_UI64 ",dst_id=" ZBX_FS_UI64
-				",attrs='%s' where id=" ZBX_FS_UI64, src_id, dst_id, escaped, edge_id);
-	}
+	if (0 == dst_portid)
+		zbx_strlcpy(port, "null", sizeof(port));
 	else
-	{
-		ret = fp_exec(run, &down, "update topo_edges set type='%s',src_id=" ZBX_FS_UI64 ",dst_id=" ZBX_FS_UI64
-				",attrs='%s' where id=" ZBX_FS_UI64, type, src_id, dst_id, escaped, edge_id);
-	}
-	zbx_free(json);
-	zbx_free(escaped);
+		zbx_snprintf(port, sizeof(port), ZBX_FS_UI64, dst_portid);
+
+	ret = fp_exec(run, &down, "update topo_link set src_portid=" ZBX_FS_UI64 ",dst_deviceid=" ZBX_FS_UI64
+			",dst_portid=%s,%s,updated_at=%d where topo_linkid=" ZBX_FS_UI64, src_portid, dst_deviceid, port,
+			set, run->now, linkid);
+	zbx_free(set);
 	return 0 != down ? -1 : ret;
 }
 
@@ -475,7 +496,7 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		{
 			/* already directly linked: drop the redundant edge */
 			zbx_topology_store_forget_observations(run, 0);	/* the edge of an observation goes away (ON DELETE SET NULL) */
-			if (SUCCEED != fp_exec(run, NULL, "delete from topo_edges where id=" ZBX_FS_UI64, edge->id))
+			if (SUCCEED != fp_exec(run, NULL, "delete from topo_link where topo_linkid=" ZBX_FS_UI64, edge->id))
 				goto out_edges;
 			continue;
 		}
@@ -493,9 +514,8 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 
 		attrs = zbx_jv_parse_obj(edge->attrs);
 		/* the other side's merge may have made this edge redundant */
-		if (SUCCEED != zbx_topology_exists(run, &exists, "select id from topo_edges where type='physical_link'"
-				" and src_id=" ZBX_FS_UI64 " and dst_id=" ZBX_FS_UI64 " and id<>" ZBX_FS_UI64, new_src,
-				new_dst, edge->id))
+		if (SUCCEED != zbx_topology_exists(run, &exists, "select 1 from topo_link where src_portid=" ZBX_FS_UI64
+				" and dst_portid=" ZBX_FS_UI64 " and topo_linkid<>" ZBX_FS_UI64, new_src, new_dst, edge->id))
 		{
 			zbx_jv_free(attrs);
 			goto out_edges;
@@ -504,16 +524,15 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 		{
 			zbx_jv_free(attrs);
 			zbx_topology_store_forget_observations(run, 0);	/* the edge of an observation goes away (ON DELETE SET NULL) */
-			if (SUCCEED != fp_exec(run, NULL, "delete from topo_edges where id=" ZBX_FS_UI64, edge->id))
+			if (SUCCEED != fp_exec(run, NULL, "delete from topo_link where topo_linkid=" ZBX_FS_UI64, edge->id))
 				goto out_edges;
 			continue;
 		}
 
 		/* a Port has at most one active link */
-		if (NULL == (result = zbx_dbconn_select(run->db, "select id,attrs from topo_edges where id<>" ZBX_FS_UI64
-				" and ((type='physical_link' and (src_id=" ZBX_FS_UI64 " or dst_id=" ZBX_FS_UI64 "))"
-				" or (type='device_link' and src_id=" ZBX_FS_UI64 "))", edge->id, real_port_id,
-				real_port_id, real_port_id)))
+		if (NULL == (result = zbx_dbconn_select(run->db, "select 1 from topo_link where topo_linkid<>" ZBX_FS_UI64
+				" and (src_portid=" ZBX_FS_UI64 " or dst_portid=" ZBX_FS_UI64 ")", edge->id, real_port_id,
+				real_port_id)))
 		{
 			zbx_jv_free(attrs);
 			goto out_edges;
@@ -536,7 +555,8 @@ int	zbx_topology_farport_merge_pseudo_port(zbx_topology_run_t *run, zbx_uint64_t
 			continue;
 		}
 
-		update_ret = fp_write_edge_attrs(run, edge->id, new_src, new_dst, NULL, attrs);
+		update_ret = fp_write_link(run, edge->id, new_src, new_dst == real_port_id ? reporter_device_id :
+				(other_id == edge->dst_id ? edge->dst_device : fp_device_of(run, other_id)), new_dst, attrs);
 		zbx_jv_free(attrs);
 		if (-1 == update_ret)
 			goto out_edges;
@@ -917,8 +937,8 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 			pseudo_is_src = edge->src_id == port_id;
 			other = 0 != pseudo_is_src ? edge->dst_id : edge->src_id;
 
-			if (SUCCEED != zbx_topology_exists(run, &exists, "select 1 from topo_edges where type='device_link'"
-					" and src_id=" ZBX_FS_UI64 " and dst_id=" ZBX_FS_UI64, other, device_id))
+			if (SUCCEED != zbx_topology_exists(run, &exists, "select 1 from topo_link where dst_portid is null"
+					" and src_portid=" ZBX_FS_UI64 " and dst_deviceid=" ZBX_FS_UI64, other, device_id))
 			{
 				zbx_jv_free(attrs);
 				goto out_edges_fail;
@@ -959,8 +979,7 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 			zbx_jv_set(new_attrs, "far_port_hint", hint);
 			zbx_jv_set(new_attrs, "last_seen", zbx_jv_int(zbx_jv_get_int(attrs, "last_seen", 0)));
 
-			if (SUCCEED != zbx_topology_store_validate_edge(run, "device_link", other, device_id, new_attrs,
-					&error))
+			if (SUCCEED != zbx_topology_store_validate_link(run, other, device_id, 0, new_attrs, &error))
 			{
 				zabbix_log(LOG_LEVEL_WARNING, "topology: convert of the pseudo-Port edge failed: %s",
 						NULL != error ? error : "");
@@ -969,7 +988,7 @@ int	zbx_topology_farport_convert_leftover_pseudo_ports(zbx_topology_run_t *run, 
 				zbx_jv_free(attrs);
 				goto out_edges_fail;
 			}
-			update_ret = fp_write_edge_attrs(run, edge->id, other, device_id, "device_link", new_attrs);
+			update_ret = fp_write_link(run, edge->id, other, device_id, 0, new_attrs);
 			zbx_jv_free(new_attrs);
 			zbx_jv_free(attrs);
 			if (SUCCEED != update_ret)

@@ -361,8 +361,8 @@ static int	tlife_ports(zbx_topology_run_t *run, zbx_dbconn_t *db)
 			" join topo_nodes d on d.id=p.device_id"
 			" left join topo_nodes h on h.id=d.represented_by_node_id and h.type='host'"
 			" where p.type='port'"
-			" and not exists (select null from topo_edges e where e.src_id=p.id)"
-			" and not exists (select null from topo_edges e where e.dst_id=p.id)"
+			" and not exists (select null from topo_link l where l.src_portid=p.id)"
+			" and not exists (select null from topo_link l where l.dst_portid=p.id)"
 			" and not exists (" TLIFE_RESULTS "o.local_port_id=p.id)")))
 		goto out;
 
@@ -569,22 +569,15 @@ static int	tlife_acknowledged_devices(zbx_dbconn_t *db, zbx_vector_uint64_t *kep
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
 
-	if (NULL == (result = zbx_dbconn_select(db, "select attrs from topo_edges where attrs like '%%shadow_ack%%'")))
+	if (NULL == (result = zbx_dbconn_select(db, "select distinct topo_deviceid from topo_link_ack")))
 		return FAIL;
 
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_jv_t	*attrs = zbx_jv_parse_obj(row[0]), *list = zbx_jv_get(attrs, "shadow_ack");
+		zbx_uint64_t	id;
 
-		for (int i = 0; NULL != list && i < zbx_jv_len(list); i++)
-		{
-			zbx_uint64_t	id = (zbx_uint64_t)zbx_jv_get_int(zbx_jv_val_at(list, i), "device_id", 0);
-
-			if (0 != id)
-				zbx_vector_uint64_append(kept, id);
-		}
-
-		zbx_jv_free(attrs);
+		ZBX_STR2UINT64(id, row[0]);
+		zbx_vector_uint64_append(kept, id);
 	}
 	zbx_db_free_result(result);
 
@@ -606,11 +599,8 @@ static int	tlife_devices(zbx_topology_run_t *run, zbx_dbconn_t *db)
 
 	if (NULL == (result = zbx_dbconn_select(db, "select d.id from topo_nodes d where d.type='device'"
 			" and d.represented_by_node_id is null"
-			" and not exists (select null from topo_edges e where e.src_id=d.id)"
-			" and not exists (select null from topo_edges e where e.dst_id=d.id)"
-			" and not exists (select null from topo_nodes p join topo_edges e on e.src_id=p.id"
-			" where p.device_id=d.id)"
-			" and not exists (select null from topo_nodes p join topo_edges e on e.dst_id=p.id"
+			" and not exists (select null from topo_link l where l.dst_deviceid=d.id)"
+			" and not exists (select null from topo_nodes p join topo_link l on l.src_portid=p.id"
 			" where p.device_id=d.id)"
 			" and not exists (" TLIFE_RESULTS "o.device_id=d.id)"
 			" order by d.id")))

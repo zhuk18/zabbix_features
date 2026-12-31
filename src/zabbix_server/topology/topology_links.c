@@ -406,12 +406,13 @@ static zbx_jv_t	*tl_edge_attrs(tl_t *t, zbx_uint64_t id)
 	if (NULL != cached)
 		return zbx_jv_clone((zbx_jv_t *)cached->p);
 
-	if (NULL == (result = zbx_dbconn_select(t->db, "select attrs from topo_edges where id=" ZBX_FS_UI64, id)))
+	if (NULL == (result = zbx_dbconn_select(t->db, "select " ZBX_TOPOLOGY_LINK_FIELDS " from topo_link"
+			" where topo_linkid=" ZBX_FS_UI64, id)))
 	{
 		t->failed = 1;
 		return zbx_jv_obj();
 	}
-	attrs = zbx_jv_parse_obj(NULL != (row = zbx_db_fetch(result)) ? row[0] : NULL);
+	attrs = NULL != (row = zbx_db_fetch(result)) ? zbx_topology_link_attrs(row) : zbx_jv_obj();
 	zbx_db_free_result(result);
 	return attrs;
 }
@@ -427,34 +428,29 @@ static void	tl_edge_attrs_forget(tl_t *t, zbx_uint64_t id)
 	}
 }
 
-static int	tl_set_attrs(tl_t *t, zbx_uint64_t id, const zbx_jv_t *attrs)
+/* the values of a stored link that the run writes; the ends stay */
+static int	tl_set_attrs(tl_t *t, zbx_uint64_t id, const zbx_jv_t *attrs, int far_known)
 {
-	char	*json = zbx_jv_dump(attrs), *esc;
+	char	*set = zbx_topology_link_set(t->db, attrs, far_known);
 	int	ret;
 
-	esc = zbx_dbconn_dyn_escape_string(t->db, json);
-	ret = zbx_dbconn_execute(t->db, "update topo_edges set attrs='%s' where id=" ZBX_FS_UI64, esc, id);
-	zbx_free(esc);
-	zbx_free(json);
+	ret = zbx_dbconn_execute(t->db, "update topo_link set %s,updated_at=%d where topo_linkid=" ZBX_FS_UI64, set,
+			t->run->now, id);
+	zbx_free(set);
 	tl_edge_attrs_forget(t, id);
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
 }
 
-static zbx_uint64_t	tl_insert_edge(tl_t *t, const char *type, zbx_uint64_t src, zbx_uint64_t dst,
+static zbx_uint64_t	tl_insert_edge(tl_t *t, zbx_uint64_t src, zbx_uint64_t dst_device, zbx_uint64_t dst_port,
 		const zbx_jv_t *attrs)
 {
-	char		*json = zbx_jv_dump(attrs), *esc;
-	zbx_uint64_t	id = zbx_topology_next_id(t->run, ZBX_TOPOLOGY_IDS_EDGES);
-	int		ret;
+	zbx_uint64_t	id = zbx_topology_next_id(t->run, ZBX_TOPOLOGY_IDS_LINKS);
 
-	esc = zbx_dbconn_dyn_escape_string(t->db, json);
-	ret = SUCCEED == zbx_topology_db_row(t->db, ZBX_TOPOLOGY_ROWS_EDGES, "(" ZBX_FS_UI64 ",'%s'," ZBX_FS_UI64 ","
-			ZBX_FS_UI64 ",'%s',%d)", id, type, src, dst, esc, t->run->now) ? ZBX_DB_OK : ZBX_DB_FAIL;
-	zbx_free(esc);
-	zbx_free(json);
-	if (ZBX_DB_OK <= ret)
-		pmap_put(&t->edge_attrs, id, NULL)->p = zbx_jv_clone(attrs);
-	return ZBX_DB_OK > ret ? 0 : id;
+	if (SUCCEED != zbx_topology_link_insert(t->run, id, src, dst_device, dst_port, attrs))
+		return 0;
+
+	pmap_put(&t->edge_attrs, id, NULL)->p = zbx_topology_link_canonical(attrs, 0 != dst_port);
+	return id;
 }
 
 static int	tl_delete_edge(tl_t *t, zbx_uint64_t id)
@@ -462,7 +458,7 @@ static int	tl_delete_edge(tl_t *t, zbx_uint64_t id)
 	zbx_topology_store_forget_observations(t->run, 0);	/* the edge of an observation goes away (ON DELETE SET NULL) */
 	tl_edge_attrs_forget(t, id);
 
-	return ZBX_DB_OK > zbx_dbconn_execute(t->db, "delete from topo_edges where id=" ZBX_FS_UI64, id) ? FAIL :
+	return ZBX_DB_OK > zbx_dbconn_execute(t->db, "delete from topo_link where topo_linkid=" ZBX_FS_UI64, id) ? FAIL :
 			SUCCEED;
 }
 
@@ -591,15 +587,14 @@ static tl_link_t	*tl_link_get(tl_t *t, zbx_uint64_t id)
 }
 
 /* $register_link */
-static int	tl_register_link(tl_t *t, zbx_uint64_t id, const char *type, zbx_uint64_t a, zbx_uint64_t b,
-		const char *attrs_text)
+static int	tl_register_link(tl_t *t, zbx_uint64_t id, int device_level, zbx_uint64_t a, zbx_uint64_t b,
+		zbx_jv_t *attrs)
 {
-	zbx_jv_t	*attrs = zbx_jv_parse_obj(attrs_text);
 	tl_link_t	*l = (tl_link_t *)zbx_calloc(NULL, 1, sizeof(tl_link_t));
 	pent_t		*e;
 
 	l->id = id;
-	l->device_level = 0 == strcmp(type, "device_link");
+	l->device_level = device_level;
 	l->a = a;
 	l->b = b;
 	l->key = l->device_level ? tl_dev_key(a, b) : tl_pair_key(a, b);
@@ -744,23 +739,24 @@ static int	tl_resolve_existing(tl_resolve_t *ctx)
 	const zbx_vector_uint64_t	*frozen_edges = ctx->frozen_edges;
 
 	/* 1. existing links of both types, by port */
-	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select id,type,src_id,dst_id,attrs from topo_edges"
-			" where type in ('physical_link','device_link') order by id")))
+	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select " ZBX_TOPOLOGY_LINK_FIELDS " from topo_link"
+			" order by topo_linkid")))
 		return 0;
 	while (NULL != (ctx->row = zbx_db_fetch(ctx->result)))
 	{
 		zbx_uint64_t	id, a, b;
+		int		device_level = SUCCEED == zbx_db_is_null(ctx->row[3]);
 
 		ZBX_STR2UINT64(id, ctx->row[0]);
-		ZBX_STR2UINT64(a, ctx->row[2]);
-		ZBX_STR2UINT64(b, ctx->row[3]);
+		ZBX_STR2UINT64(a, ctx->row[1]);
+		ZBX_STR2UINT64(b, ctx->row[0 != device_level ? 2 : 3]);
 		if (1 != zbx_topology_run_tick(run))
 		{
 			zbx_db_free_result(ctx->result);
 			ctx->ret = SUCCEED;
 			return 0;
 		}
-		(void)tl_register_link(&ctx->t, id, ctx->row[1], a, b, ctx->row[4]);
+		(void)tl_register_link(&ctx->t, id, device_level, a, b, zbx_topology_link_attrs(ctx->row));
 	}
 	zbx_db_free_result(ctx->result);
 
@@ -1673,13 +1669,104 @@ static zbx_jv_t	*tlr_attrs(const tlr_link_t *l)
 	return attrs;
 }
 
+/* 8.6: a stored discovered link that a wanted link of the other precision takes over: the same near Port and far */
+/* Device, one of the two without a far Port; 0 = none                                                            */
+static zbx_uint64_t	tlr_reused(tl_resolve_t *ctx, const tlr_t *rs, const tlr_link_t *l, pmap_t *taken)
+{
+	zbx_uint64_t	id = 0, device;
+
+	if (NULL != smap_get(&ctx->t.link_by_key, l->key))
+	{
+		const tl_link_t	*exact = tl_link_get(&ctx->t, (zbx_uint64_t)smap_get(&ctx->t.link_by_key, l->key)->i);
+
+		if (NULL != exact && 0 == exact->manual && 0 == exact->deleted)
+			return 0;
+	}
+
+	for (int side = 0; side < (0 != l->device_level ? 1 : 2); side++)
+	{
+		zbx_uint64_t			port = 0 == side ? l->a : l->b;
+		const zbx_vector_uint64_t	*bp = pmap_vec_get(&ctx->t.by_port, port);
+
+		/* the Device that a link with `port` as its near Port goes to */
+		device = 0 != l->device_level ? l->b : tl_device_of(&ctx->t, 0 == side ? l->b : l->a);
+
+		for (int i = 0; NULL != bp && i < bp->values_num; i++)
+		{
+			const tl_link_t	*o = tl_link_get(&ctx->t, bp->values[i]);
+			int		same;
+
+			if (NULL == o || 0 != o->manual || 0 != o->deleted || o->device_level == l->device_level ||
+					NULL != smap_get(&ctx->t.frozen, o->key) ||
+					NULL != smap_get((smap_t *)&rs->link_of_key, o->key) || NULL != pmap_get(taken, o->id))
+			{
+				continue;
+			}
+			if (0 != l->device_level)
+				same = device == tl_device_of(&ctx->t, o->a == port ? o->b : o->a);
+			else
+				same = o->a == port && o->b == device;
+			if (0 != same && (0 == id || o->id < id))
+				id = o->id;
+		}
+	}
+
+	if (0 != id)
+		pmap_put(taken, id, NULL);
+
+	return id;
+}
+
+/* the stored link gets new ends and values; its id and acknowledgments stay */
+static int	tlr_move(tl_resolve_t *ctx, zbx_uint64_t id, zbx_uint64_t src, zbx_uint64_t dst_device,
+		zbx_uint64_t dst_port, const zbx_jv_t *attrs)
+{
+	tl_link_t	*o = tl_link_get(&ctx->t, id);
+	char		*set = zbx_topology_link_set(ctx->t.db, attrs, 0 != dst_port), port[32];
+	int		ret;
+
+	if (0 == dst_port)
+		zbx_strlcpy(port, "null", sizeof(port));
+	else
+		zbx_snprintf(port, sizeof(port), ZBX_FS_UI64, dst_port);
+	zbx_topology_store_forget_observations(ctx->run, 0);
+	ret = zbx_dbconn_execute(ctx->t.db, "update topo_link set src_portid=" ZBX_FS_UI64 ",dst_deviceid=" ZBX_FS_UI64
+			",dst_portid=%s,%s,updated_at=%d where topo_linkid=" ZBX_FS_UI64, src, dst_device, port, set,
+			ctx->run->now, id);
+	zbx_free(set);
+	tl_edge_attrs_forget(&ctx->t, id);
+
+	o->device_level = 0 == dst_port;
+	o->a = src;
+	o->b = 0 == dst_port ? dst_device : dst_port;
+	zbx_free(o->key);
+	o->key = 0 != o->device_level ? tl_dev_key(o->a, o->b) : tl_pair_key(o->a, o->b);
+	o->occ[0] = o->a;
+	o->occ[1] = o->b;
+	o->n_occ = 0 != o->device_level ? 1 : 2;
+
+	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
+}
+
 /* 8.6: the wanted links against the stored ones: equal ends keep their id, new ones are inserted, others deleted */
 static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 {
 	zbx_vector_ptr_t	order;
+	pmap_t			taken;		/* stored links that a wanted link of the other precision takes over */
+	zbx_vector_uint64_t	reuse;		/* by the position in `order`: the id of that link, 0 = none */
 	int			ret = 0;
 
 	zbx_vector_ptr_create(&order);
+	pmap_create(&taken, NULL);
+	zbx_vector_uint64_create(&reuse);
+
+	/* 8.6: the far Port becomes known or is not known any more: the same near Port and Device, one of the two */
+	/* without a far Port. It is the same link, so it is found before anything is deleted                      */
+	for (int k = 0; k < order.values_num; k++)
+	{
+		TL_TICK();
+		zbx_vector_uint64_append(&reuse, tlr_reused(ctx, rs, (const tlr_link_t *)order.values[k], &taken));
+	}
 	zbx_vector_ptr_append_array(&order, rs->links.values, rs->links.values_num);
 	zbx_vector_ptr_sort(&order, tlr_link_cmp);
 
@@ -1706,71 +1793,99 @@ static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 				changed = 1;
 			}
 			if (0 != changed)
-				r = tl_set_attrs(&ctx->t, l->id, attrs);
+				r = tl_set_attrs(&ctx->t, l->id, attrs, 0 == l->device_level);
 			zbx_jv_free(attrs);
 			if (SUCCEED != r)
 				goto out;
 			continue;
 		}
-		if (NULL != smap_get(&ctx->t.frozen, l->key) || NULL != smap_get(&rs->link_of_key, l->key))
+		if (NULL != smap_get(&ctx->t.frozen, l->key) || NULL != smap_get(&rs->link_of_key, l->key) ||
+				NULL != pmap_get(&taken, l->id))
+		{
 			continue;
+		}
 		if (SUCCEED != tl_delete_edge(&ctx->t, l->id))
 			goto out;
 		l->deleted = 1;
 		zbx_jv_inc(ctx->t.summary, "links_removed", 1);
 	}
-	for (int k = 0; k < order.values_num; k++)
+	/* 8.6, the order of the unique keys: deleted above; then the far Ports that become unknown, the other */
+	/* updates, the new links                                                                              */
+	for (int pass = 0; pass < 3; pass++)
 	{
-		tlr_link_t	*l = (tlr_link_t *)order.values[k];
-		const char	*type = 0 != l->device_level ? "device_link" : "physical_link";
-		sent_t		*lk = smap_get(&ctx->t.link_by_key, l->key);
-		tl_link_t	*existing = NULL == lk ? NULL : tl_link_get(&ctx->t, (zbx_uint64_t)lk->i);
-		zbx_jv_t	*attrs;
-		char		*error = NULL;
+		for (int k = 0; k < order.values_num; k++)
+		{
+			tlr_link_t	*l = (tlr_link_t *)order.values[k];
+			sent_t		*lk = smap_get(&ctx->t.link_by_key, l->key);
+			tl_link_t	*existing = NULL == lk ? NULL : tl_link_get(&ctx->t, (zbx_uint64_t)lk->i);
+			zbx_uint64_t	dst_device, dst_port = 0 != l->device_level ? 0 : l->b;
+			zbx_jv_t	*attrs, *wanted;
+			char		*error = NULL;
+			int		moved = 0;
 
-		TL_TICK();
-		/* a manual link holds its Ports, so no wanted link has its ends */
-		if (NULL != existing && (0 != existing->deleted || 0 != existing->manual))
-			existing = NULL;
-		attrs = tlr_attrs(l);
-		if (NULL != existing)
-		{
-			zbx_jv_t	*before = tl_edge_attrs(&ctx->t, existing->id);
-			int		r = SUCCEED;
-
-			if (0 != l->faded && 0 == zbx_jv_has(before, "faded"))
-				zbx_jv_inc(ctx->t.summary, "links_faded", 1);
-			if (0 == zbx_jv_equal(attrs, before))
-				r = tl_set_attrs(&ctx->t, existing->id, attrs);
-			zbx_jv_free(before);
-			zbx_jv_free(attrs);
-			if (SUCCEED != r)
-				goto out;
-			l->edge_id = existing->id;
-			continue;
-		}
-		if (SUCCEED != zbx_topology_store_validate_edge(ctx->run, type, l->a, l->b,
-				0 != l->device_level ? attrs : NULL, &error))
-		{
-			zabbix_log(LOG_LEVEL_WARNING, "topology: %s", ZBX_NULL2STR(error));
-			zbx_free(error);
-		}
-		else
-		{
-			if (0 == (l->edge_id = tl_insert_edge(&ctx->t, type, l->a, l->b, attrs)))
+			TL_TICK();
+			/* a manual link holds its Ports, so no wanted link has its ends */
+			if (NULL != existing && (0 != existing->deleted || 0 != existing->manual))
+				existing = NULL;
+			if (NULL == existing && 0 != reuse.values[k])
 			{
-				zbx_jv_free(attrs);
-				goto out;
+				existing = tl_link_get(&ctx->t, reuse.values[k]);
+				moved = 1;
 			}
-			zbx_jv_inc(ctx->t.summary, "links_created", 1);
-			if (0 != l->faded)
-				zbx_jv_inc(ctx->t.summary, "links_faded", 1);
+			if ((0 == pass && (0 == moved || 0 == l->device_level)) ||
+					(1 == pass && (NULL == existing || (0 != moved && 0 != l->device_level))) ||
+					(2 == pass && NULL != existing))
+			{
+				continue;
+			}
+			dst_device = 0 != l->device_level ? l->b : tl_device_of(&ctx->t, l->b);
+			attrs = tlr_attrs(l);
+			wanted = zbx_topology_link_canonical(attrs, 0 == l->device_level);
+			if (NULL != existing)
+			{
+				zbx_jv_t	*before = tl_edge_attrs(&ctx->t, existing->id);
+				int		r = SUCCEED;
+
+				if (0 != l->faded && 0 == zbx_jv_has(before, "faded"))
+					zbx_jv_inc(ctx->t.summary, "links_faded", 1);
+				if (0 != moved)
+					r = tlr_move(ctx, existing->id, l->a, dst_device, dst_port, wanted);
+				else if (0 == zbx_jv_equal(wanted, before))
+					r = tl_set_attrs(&ctx->t, existing->id, wanted, 0 == l->device_level);
+				zbx_jv_free(before);
+				zbx_jv_free(attrs);
+				zbx_jv_free(wanted);
+				if (SUCCEED != r)
+					goto out;
+				l->edge_id = existing->id;
+				continue;
+			}
+			if (SUCCEED != zbx_topology_store_validate_link(ctx->run, l->a, dst_device, dst_port, attrs, &error))
+			{
+				zabbix_log(LOG_LEVEL_WARNING, "topology: %s", ZBX_NULL2STR(error));
+				zbx_free(error);
+			}
+			else
+			{
+				if (0 == (l->edge_id = tl_insert_edge(&ctx->t, l->a, dst_device, dst_port, wanted)))
+				{
+					zbx_jv_free(attrs);
+					zbx_jv_free(wanted);
+					goto out;
+				}
+				zbx_jv_inc(ctx->t.summary, "links_created", 1);
+				if (0 != l->faded)
+					zbx_jv_inc(ctx->t.summary, "links_faded", 1);
+			}
+			zbx_jv_free(attrs);
+			zbx_jv_free(wanted);
 		}
-		zbx_jv_free(attrs);
 	}
 	ret = 1;
 out:
 	zbx_vector_ptr_destroy(&order);
+	zbx_vector_uint64_destroy(&reuse);
+	pmap_clear(&taken);
 	return ret;
 }
 
@@ -2066,9 +2181,10 @@ static int	tl_resolve_diagnostics(tl_resolve_t *ctx)
 	zbx_topology_run_t	*run = ctx->run;
 
 	/* 9. diagnostics */
-	zbx_jv_set(ctx->t.summary, "links_device_level", zbx_jv_int(0));
-	zbx_jv_set(ctx->t.summary, "device_level_reasons", zbx_jv_arr());	/* PHP `[]` until a reason is counted */
-	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select attrs from topo_edges where type='device_link'")))
+	zbx_jv_set(ctx->t.summary, "links_port_unknown", zbx_jv_int(0));
+	zbx_jv_set(ctx->t.summary, "port_unknown_reasons", zbx_jv_arr());	/* PHP `[]` until a reason is counted */
+	if (NULL == (ctx->result = zbx_dbconn_select(ctx->t.db, "select " ZBX_TOPOLOGY_LINK_FIELDS " from topo_link"
+			" where dst_portid is null")))
 		return 0;
 	while (NULL != (ctx->row = zbx_db_fetch(ctx->result)))
 	{
@@ -2081,12 +2197,12 @@ static int	tl_resolve_diagnostics(tl_resolve_t *ctx)
 			ctx->ret = SUCCEED;
 			return 0;
 		}
-		attrs = zbx_jv_parse_obj(ctx->row[0]);
-		zbx_jv_inc(ctx->t.summary, "links_device_level", 1);
+		attrs = zbx_topology_link_attrs(ctx->row);
+		zbx_jv_inc(ctx->t.summary, "links_port_unknown", 1);
 		reason = zbx_jv_get_str(attrs, "far_port_reason", "unknown");
-		reasons = zbx_jv_get(ctx->t.summary, "device_level_reasons");
+		reasons = zbx_jv_get(ctx->t.summary, "port_unknown_reasons");
 		if (ZBX_JV_OBJ != zbx_jv_type(reasons))
-			reasons = zbx_jv_set(ctx->t.summary, "device_level_reasons", zbx_jv_obj());
+			reasons = zbx_jv_set(ctx->t.summary, "port_unknown_reasons", zbx_jv_obj());
 		zbx_jv_inc(reasons, reason, 1);
 		zbx_jv_free(attrs);
 	}
@@ -2207,15 +2323,13 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 	pmap_create(&manuals, tl_manual_free);
 	pmap_create(&contradicted, NULL);
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select id,type,src_id,dst_id,attrs from topo_edges"
-			" where type in ('physical_link','device_link')")))
+	if (NULL == (result = zbx_dbconn_select(run->db, "select " ZBX_TOPOLOGY_LINK_FIELDS " from topo_link"
+			" where discovered_via='manual'")))
 		goto out;
 	while (NULL != (row = zbx_db_fetch(result)))
 	{
-		zbx_jv_t	*attrs;
 		zbx_uint64_t	id, src, dst;
 		tl_manual_t	*m;
-		zbx_jv_t	*ack;
 
 		if (1 != zbx_topology_run_tick(run))
 		{
@@ -2223,36 +2337,36 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 			count = 0;
 			goto out;
 		}
-		attrs = zbx_jv_parse_obj(row[4]);
-		if (0 != strcmp(zbx_jv_get_str(attrs, "discovered_via", "manual"), "manual"))
-		{
-			zbx_jv_free(attrs);
-			continue;
-		}
 		ZBX_STR2UINT64(id, row[0]);
-		ZBX_STR2UINT64(src, row[2]);
-		ZBX_STR2UINT64(dst, row[3]);
+		ZBX_STR2UINT64(src, row[1]);
 		m = (tl_manual_t *)zbx_malloc(NULL, sizeof(tl_manual_t));
 		zbx_vector_uint64_create(&m->ack);
 		zbx_vector_uint64_create(&m->end_ports);
 		zbx_vector_uint64_create(&m->end_devices);
-		ack = zbx_jv_get(attrs, "shadow_ack");
-		for (int k = 0; NULL != ack && (ZBX_JV_ARR == zbx_jv_type(ack) || ZBX_JV_OBJ == zbx_jv_type(ack)) &&
-				k < zbx_jv_len(ack); k++)
-		{
-			const zbx_jv_t	*d = zbx_jv_get(zbx_jv_val_at(ack, k), "device_id");
-
-			if (NULL != d && 0 == zbx_jv_is_null(d))
-				zbx_vector_uint64_append(&m->ack, (zbx_uint64_t)zbx_jv_as_int(d, 0));
-		}
 		/* the Ports and Devices the manual link itself joins (device ids of ports are read after the loop) */
 		zbx_vector_uint64_append(&m->end_ports, src);
-		if (0 == strcmp(row[1], "device_link"))
-			zbx_vector_uint64_append(&m->end_devices, dst);
-		else
+		ZBX_STR2UINT64(dst, row[2]);
+		zbx_vector_uint64_append(&m->end_devices, dst);
+		if (SUCCEED != zbx_db_is_null(row[3]))
+		{
+			ZBX_STR2UINT64(dst, row[3]);
 			zbx_vector_uint64_append(&m->end_ports, dst);
+		}
 		pmap_put(&manuals, id, NULL)->p = m;
-		zbx_jv_free(attrs);
+	}
+	zbx_db_free_result(result);
+
+	if (NULL == (result = zbx_dbconn_select(run->db, "select topo_linkid,topo_deviceid from topo_link_ack")))
+		goto out;
+	while (NULL != (row = zbx_db_fetch(result)))
+	{
+		zbx_uint64_t	id, device;
+		const pent_t	*e;
+
+		ZBX_STR2UINT64(id, row[0]);
+		ZBX_STR2UINT64(device, row[1]);
+		if (NULL != (e = pmap_get(&manuals, id)))
+			zbx_vector_uint64_append(&((tl_manual_t *)e->p)->ack, device);
 	}
 	zbx_db_free_result(result);
 
@@ -2316,14 +2430,14 @@ int	zbx_topology_links_count_contradicted_manual(zbx_topology_run_t *run)
 		zbx_vector_uint64_destroy(&ids);
 	}
 
-	if (NULL == (result = zbx_dbconn_select(run->db, "select o.edge_id,o.device_id,o.local_port_id,"
+	if (NULL == (result = zbx_dbconn_select(run->db, "select o.linkid,o.device_id,o.local_port_id,"
 			"p.device_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
 			" join items i on i.itemid=r.itemid and i.status=0"
 			" join hosts h on h.hostid=i.hostid and h.status=0"
 			" join topo_lld_snapshot s on s.itemid=r.itemid"
 			" and exists (select null from topology_prototype tp where tp.itemid=i.itemid)"
 			" left join topo_nodes p on p.id=o.local_port_id"
-			" where o.outcome='shadowed' and o.edge_id is not null")))
+			" where o.outcome='shadowed' and o.linkid is not null")))
 		goto out;
 	while (NULL != (row = zbx_db_fetch(result)))
 	{

@@ -11220,43 +11220,165 @@ return [
 			]
 		]
 	],
-	'topo_edges' => [
-		'key' => 'id',
+	'topo_link' => [
+		'key' => 'topo_linkid',
 		'fields' => [
-			'id' => [
+			'topo_linkid' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_ID,
 				'length' => 20
 			],
-			'type' => [
+			'src_portid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_nodes',
+				'ref_field' => 'id'
+			],
+			'dst_deviceid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_nodes',
+				'ref_field' => 'id'
+			],
+			'dst_portid' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_nodes',
+				'ref_field' => 'id'
+			],
+			'discovered_via' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_CHAR,
-				'length' => 32
+				'length' => 16,
+				'default' => ''
 			],
-			'src_id' => [
+			'last_seen' => [
 				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'faded' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'far_port_reason' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'far_port' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			],
+			'far_port_descr' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			],
+			'far_port_type' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 32,
+				'default' => ''
+			],
+			'lldp_port' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			],
+			'cdp_port' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 255,
+				'default' => ''
+			],
+			'accepted_at' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'accepted_by' => [
+				'null' => true,
 				'type' => DB::FIELD_TYPE_ID,
 				'length' => 20,
-				'ref_table' => 'topo_nodes',
-				'ref_field' => 'id'
-			],
-			'dst_id' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topo_nodes',
-				'ref_field' => 'id'
-			],
-			'attrs' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_JSON,
-				'length' => 134217728
+				'ref_table' => 'users',
+				'ref_field' => 'accepted_by'
 			],
 			'created_at' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_INT,
 				'length' => 10,
 				'default' => '0'
+			],
+			'updated_at' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'created_by' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'users',
+				'ref_field' => 'created_by'
+			],
+			'updated_by' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'users',
+				'ref_field' => 'updated_by'
+			]
+		]
+	],
+	'topo_link_ack' => [
+		'key' => 'topo_linkid,topo_deviceid',
+		'fields' => [
+			'topo_linkid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_link',
+				'ref_field' => 'topo_linkid'
+			],
+			'topo_deviceid' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'topo_nodes',
+				'ref_field' => 'id'
+			],
+			'remote_key' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_CHAR,
+				'length' => 300,
+				'default' => ''
+			],
+			'clock' => [
+				'null' => false,
+				'type' => DB::FIELD_TYPE_INT,
+				'length' => 10,
+				'default' => '0'
+			],
+			'userid' => [
+				'null' => true,
+				'type' => DB::FIELD_TYPE_ID,
+				'length' => 20,
+				'ref_table' => 'users',
+				'ref_field' => 'userid'
 			]
 		]
 	],
@@ -11590,13 +11712,6 @@ return [
 				'ref_table' => 'topo_lld_row',
 				'ref_field' => 'topo_lld_rowid'
 			],
-			'claim_row_id' => [
-				'null' => true,
-				'type' => DB::FIELD_TYPE_ID,
-				'length' => 20,
-				'ref_table' => 'topo_lld_row',
-				'ref_field' => 'topo_lld_rowid'
-			],
 			'local_port_ref' => [
 				'null' => false,
 				'type' => DB::FIELD_TYPE_CHAR,
@@ -11624,12 +11739,12 @@ return [
 				'type' => DB::FIELD_TYPE_CHAR,
 				'length' => 32
 			],
-			'edge_id' => [
+			'linkid' => [
 				'null' => true,
 				'type' => DB::FIELD_TYPE_ID,
 				'length' => 20,
-				'ref_table' => 'topo_edges',
-				'ref_field' => 'id'
+				'ref_table' => 'topo_link',
+				'ref_field' => 'topo_linkid'
 			],
 			'device_id' => [
 				'null' => true,
@@ -11647,12 +11762,6 @@ return [
 				'null' => true,
 				'type' => DB::FIELD_TYPE_CHAR,
 				'length' => 32
-			],
-			'precision_lower' => [
-				'null' => false,
-				'type' => DB::FIELD_TYPE_INT,
-				'length' => 10,
-				'default' => '0'
 			],
 			'first_seen' => [
 				'null' => false,

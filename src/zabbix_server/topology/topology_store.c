@@ -467,7 +467,7 @@ int	zbx_topology_store_write_attrs(zbx_topology_run_t *run, zbx_uint64_t node_id
 
 zbx_uint64_t	zbx_topology_next_id(zbx_topology_run_t *run, int which)
 {
-	static const char *const	tables[] = {"topo_nodes", "topo_edges"};
+	static const char *const	tables[] = {"topo_nodes", "topo_link"};
 
 	if (0 == run->id_left[which])
 	{
@@ -485,7 +485,7 @@ zbx_uint64_t	zbx_topology_next_id(zbx_topology_run_t *run, int which)
 	return run->id_next[which]++;
 }
 
-/* the topo_nodes, topo_identity_keys and topo_edges rows not yet written: one multi-row INSERT each, written before any
+/* the topo_nodes, topo_identity_keys and topo_link rows not yet written: one multi-row INSERT each, written before any
  * other statement (topology_dbq.h), in the order of the foreign keys. topo_link_state is written row by row: its
  * far_port_reason can be too long for the column, and that must fail the step at the row. */
 #define STORE_ROWS_MAX	200
@@ -503,7 +503,9 @@ static store_pending_t	store_pending[ZBX_TOPOLOGY_ROWS_NUM];
 static const char	*const store_pending_head[ZBX_TOPOLOGY_ROWS_NUM] = {
 	"insert into topo_nodes (id,type,device_id,host_ref,attrs,created_at,updated_at) values ",
 	"insert into topo_identity_keys (device_id,key_,kind,first_seen,replaced) values ",
-	"insert into topo_edges (id,type,src_id,dst_id,attrs,created_at) values "};
+	"insert into topo_link (topo_linkid,src_portid,dst_deviceid,dst_portid,discovered_via,last_seen,faded,"
+			"far_port_reason,far_port,far_port_descr,far_port_type,lldp_port,cdp_port,created_at,updated_at)"
+			" values "};
 
 int	zbx_topology_db_flush(void)
 {
@@ -717,7 +719,7 @@ static int	topology_attrs_equal(const zbx_jv_t *a, const zbx_jv_t *b)
 typedef struct
 {
 	char		*key;		/* "<row_id>" */
-	zbx_uint64_t	local_port_id, edge_id, device_id, row_id;	/* 0 = NULL */
+	zbx_uint64_t	local_port_id, linkid, device_id, row_id;	/* 0 = NULL */
 	zbx_jv_t	*remote_attrs;
 	char		*outcome, *precision, *reason;		/* precision and reason: NULL = NULL */
 	char		*local_port_ref, *remote_key;		/* the claim of the row: no key of the table, it changes with the row */
@@ -812,7 +814,7 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		return SUCCEED;
 
 	if (NULL == (result = zbx_dbconn_select(run->db, "select o.row_id,o.local_port_ref,o.remote_key,o.local_port_id,"
-			"o.remote_attrs,o.outcome,o.edge_id,o.device_id,o.link_precision,o.far_port_reason,"
+			"o.remote_attrs,o.outcome,o.linkid,o.device_id,o.link_precision,o.far_port_reason,"
 			"o.last_seen,o.row_id from topo_link_state o join topo_lld_row r on r.topo_lld_rowid=o.row_id"
 			" where r.itemid=" ZBX_FS_UI64, itemid)))
 	{
@@ -827,7 +829,7 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
 		local.local_port_id = store_obs_id(row[3]);
 		local.remote_attrs = zbx_jv_parse_obj(row[4]);
 		local.outcome = zbx_strdup(NULL, row[5]);
-		local.edge_id = store_obs_id(row[6]);
+		local.linkid = store_obs_id(row[6]);
 		local.device_id = store_obs_id(row[7]);
 		local.precision = NULL != row[8] ? zbx_strdup(NULL, row[8]) : NULL;
 		local.reason = NULL != row[9] ? zbx_strdup(NULL, row[9]) : NULL;
@@ -847,12 +849,12 @@ static int	store_obs_read_item(zbx_topology_run_t *run, zbx_uint64_t itemid)
  * are read once (store_obs_read_item) and kept equal to the table */
 zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_t itemid, const char *local_port_ref,
 		zbx_uint64_t local_port_id, const char *remote_key, const zbx_jv_t *remote_attrs, const char *outcome,
-		zbx_uint64_t edge_id, zbx_uint64_t device_id, int seen_at, const char *precision,
+		zbx_uint64_t linkid, zbx_uint64_t device_id, int seen_at, const char *precision,
 		const char *far_port_reason, zbx_uint64_t row_id)
 {
 	zbx_uint64_t	id = 0;
 	char		*attrs_json, *esc_ref, *esc_key, *esc_attrs, *esc_outcome, *sql_prec, *sql_reason;
-	char		b_port[32], b_edge[32], b_dev[32], b_row[32];
+	char		b_port[32], b_link[32], b_dev[32], b_row[32];
 	int		ret;
 	zbx_jv_t	*empty = NULL;
 	store_obs_t	probe, *stored;
@@ -896,7 +898,7 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		}
 
 		same = topology_attrs_equal(stored->remote_attrs, remote_attrs) && 0 == strcmp(stored->outcome, outcome) &&
-				stored->local_port_id == local_port_id && stored->edge_id == edge_id &&
+				stored->local_port_id == local_port_id && stored->linkid == linkid &&
 				stored->device_id == device_id && topology_text_equal(stored->precision, precision) &&
 				topology_text_equal(stored->reason, far_port_reason) &&
 				seen_at == stored->last_seen && row_id == stored->row_id &&
@@ -906,11 +908,11 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		{
 			ret = zbx_dbconn_execute(run->db, "update topo_link_state set local_port_ref='%s',remote_key='%s',"
 					"local_port_id=%s,remote_attrs='%s',"
-					"outcome='%s',edge_id=%s,device_id=%s,link_precision=%s,far_port_reason=%s,"
+					"outcome='%s',linkid=%s,device_id=%s,link_precision=%s,far_port_reason=%s,"
 					"last_seen=%d where row_id=" ZBX_FS_UI64,
 					esc_ref, esc_key,
 					topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_attrs, esc_outcome,
-					topology_sql_id(b_edge, sizeof(b_edge), edge_id),
+					topology_sql_id(b_link, sizeof(b_link), linkid),
 					topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason,
 					seen_at, row_id);
 			if (ZBX_DB_OK > ret)
@@ -936,7 +938,7 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 				stored->precision = NULL != precision ? zbx_strdup(NULL, precision) : NULL;
 				stored->reason = NULL != far_port_reason ? zbx_strdup(NULL, far_port_reason) : NULL;
 				stored->local_port_id = local_port_id;
-				stored->edge_id = edge_id;
+				stored->linkid = linkid;
 				stored->device_id = device_id;
 				stored->last_seen = seen_at;
 				stored->row_id = row_id;
@@ -947,11 +949,11 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 
 	/* one statement per row: a value that does not fit the table (far_port_reason) fails the step at this row, as in PHP */
 	ret = zbx_dbconn_execute(run->db, "insert into topo_link_state (row_id,local_port_ref,local_port_id,"
-			"remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,"
+			"remote_key,remote_attrs,outcome,linkid,device_id,link_precision,far_port_reason,"
 			"first_seen,last_seen) values (%s,'%s',%s,'%s','%s','%s',%s,%s,%s,%s,%d,%d)",
 			topology_sql_id(b_row, sizeof(b_row), row_id),
 			esc_ref, topology_sql_id(b_port, sizeof(b_port), local_port_id), esc_key,
-			esc_attrs, esc_outcome, topology_sql_id(b_edge, sizeof(b_edge), edge_id),
+			esc_attrs, esc_outcome, topology_sql_id(b_link, sizeof(b_link), linkid),
 			topology_sql_id(b_dev, sizeof(b_dev), device_id), sql_prec, sql_reason, seen_at, seen_at);
 	if (ZBX_DB_OK > ret)
 		goto out;
@@ -965,7 +967,7 @@ zbx_uint64_t	zbx_topology_store_observation(zbx_topology_run_t *run, zbx_uint64_
 		added.key = probe.key;
 		probe.key = NULL;	/* the cache owns it now */
 		added.local_port_id = local_port_id;
-		added.edge_id = edge_id;
+		added.linkid = linkid;
 		added.device_id = device_id;
 		added.row_id = row_id;
 		added.local_port_ref = zbx_strdup(NULL, local_port_ref);
@@ -1109,64 +1111,192 @@ zbx_uint64_t	zbx_topology_store_find_or_create_host_node(zbx_topology_run_t *run
 	return id;
 }
 
-/* IngestStore::validateEdge; the texts of the errors are those of the PHP exceptions */
-int	zbx_topology_store_validate_edge(zbx_topology_run_t *run, const char *type, zbx_uint64_t src_id,
-		zbx_uint64_t dst_id, const zbx_jv_t *attrs, char **error)
+/* API 4.3: far_port_reason is an integer, 0 when the far Port is known */
+static const char *const	link_reasons[] = {"", "port_unmatched", "port_shared_id", "lag_ambiguous",
+		"lldp_cdp_ports_differ", "manual", "fdb_mac_only", "port_not_advertised", "several_far_ports"};
+
+static int	link_reason_code(const char *reason)
 {
-	static const char *const	reasons[] = {"port_unmatched", "port_shared_id", "lag_ambiguous", "manual",
-			"fdb_mac_only", "lldp_cdp_ports_differ", "port_not_advertised", "several_far_ports",
-			NULL};
-	char				src_type[32] = "", dst_type[32] = "";
-	const char			*want_src, *want_dst;
+	for (int i = 1; i < (int)ARRSIZE(link_reasons); i++)
+	{
+		if (0 == strcmp(reason, link_reasons[i]))
+			return i;
+	}
 
-	if (0 == strcmp(type, "physical_link"))
-	{
-		want_src = "port";
-		want_dst = "port";
-	}
-	else if (0 == strcmp(type, "device_link"))
-	{
-		want_src = "port";
-		want_dst = "device";
-	}
+	return 0;
+}
+
+/* the columns of a link; the texts are those of `attrs`, cut to the size of their column */
+typedef struct
+{
+	const char	*via, *far_port, *descr, *type, *lldp, *cdp;
+	int		seen, faded, reason;
+}
+link_cols_t;
+
+static void	link_cols(const zbx_jv_t *attrs, int far_known, link_cols_t *c)
+{
+	const zbx_jv_t	*hint = zbx_jv_get(attrs, "far_port_hint"), *differ = zbx_jv_get(attrs, "ports_differ");
+	const zbx_jv_t	*ports = NULL != differ ? differ : hint;
+
+	c->via = zbx_jv_get_str(attrs, "discovered_via", "manual");
+	c->seen = (int)zbx_jv_get_int(attrs, "last_seen", 0);
+	c->faded = zbx_jv_has(attrs, "faded");
+	c->reason = 0 != far_known ? 0 : link_reason_code(zbx_jv_get_str(attrs, "far_port_reason", ""));
+	c->far_port = 0 != far_known || NULL == hint ? "" : zbx_jv_get_str(hint, "rem_port", "");
+	c->descr = 0 != far_known || NULL == hint ? "" : zbx_jv_get_str(hint, "rem_port_desc", "");
+	c->type = 0 != far_known || NULL == hint ? "" : zbx_jv_get_str(hint, "rem_port_type", "");
+	c->lldp = NULL == ports ? "" : zbx_jv_get_str(ports, "lldp", "");
+	c->cdp = NULL == ports ? "" : zbx_jv_get_str(ports, "cdp", "");
+}
+
+static void	link_hint_add(zbx_jv_t *hint, const char *key, const char *value, size_t chars)
+{
+	char	*cut;
+
+	if ('\0' == *value)
+		return;
+
+	cut = zbx_dsprintf(NULL, "%.*s", (int)zbx_strlen_utf8_nchars(value, chars), value);
+	zbx_jv_set(hint, key, zbx_jv_str(cut));
+	zbx_free(cut);
+}
+
+static zbx_jv_t	*link_object(const link_cols_t *c, int far_known)
+{
+	zbx_jv_t	*attrs = zbx_jv_obj(), *hint = zbx_jv_obj();
+	int		manual = 0 == strcmp(c->via, "manual");
+
+	zbx_jv_set(attrs, "discovered_via", zbx_jv_str(c->via));
+	if (0 == far_known && 0 != c->reason)
+		zbx_jv_set(attrs, "far_port_reason", zbx_jv_str(link_reasons[c->reason]));
+	link_hint_add(hint, "rem_port", c->far_port, 255);
+	link_hint_add(hint, "rem_port_desc", c->descr, 255);
+	link_hint_add(hint, "rem_port_type", c->type, 32);
+	link_hint_add(hint, "lldp", c->lldp, 255);
+	link_hint_add(hint, "cdp", c->cdp, 255);
+	if (0 != zbx_jv_len(hint))
+		zbx_jv_set(attrs, 0 != far_known ? "ports_differ" : "far_port_hint", hint);
 	else
+		zbx_jv_free(hint);
+	/* 8.9: a manual link that no row names has no last_seen */
+	if (0 == manual || 0 != c->seen)
+		zbx_jv_set(attrs, "last_seen", zbx_jv_int(c->seen));
+	if (0 != c->faded)
+		zbx_jv_set(attrs, "faded", zbx_jv_bool(1));
+
+	return attrs;
+}
+
+zbx_jv_t	*zbx_topology_link_attrs(zbx_db_row_t row)
+{
+	link_cols_t	c;
+
+	c.via = row[4];
+	c.seen = atoi(row[5]);
+	c.faded = atoi(row[6]);
+	c.reason = atoi(row[7]);
+	if (0 > c.reason || (int)ARRSIZE(link_reasons) <= c.reason)
+		c.reason = 0;
+	c.far_port = row[8];
+	c.descr = row[9];
+	c.type = row[10];
+	c.lldp = row[11];
+	c.cdp = row[12];
+
+	return link_object(&c, SUCCEED != zbx_db_is_null(row[3]));
+}
+
+zbx_jv_t	*zbx_topology_link_canonical(const zbx_jv_t *attrs, int far_known)
+{
+	link_cols_t	c;
+
+	link_cols(attrs, far_known, &c);
+
+	return link_object(&c, far_known);
+}
+
+static char	*link_escape(zbx_dbconn_t *db, const char *value, size_t chars)
+{
+	char	*cut = zbx_dsprintf(NULL, "%.*s", (int)zbx_strlen_utf8_nchars(value, chars), value), *escaped;
+
+	escaped = zbx_dbconn_dyn_escape_string(db, cut);
+	zbx_free(cut);
+
+	return escaped;
+}
+
+char	*zbx_topology_link_set(zbx_dbconn_t *db, const zbx_jv_t *attrs, int far_known)
+{
+	link_cols_t	c;
+	char		*via, *far_port, *descr, *type, *lldp, *cdp, *set;
+
+	link_cols(attrs, far_known, &c);
+	via = link_escape(db, c.via, 16);
+	far_port = link_escape(db, c.far_port, 255);
+	descr = link_escape(db, c.descr, 255);
+	type = link_escape(db, c.type, 32);
+	lldp = link_escape(db, c.lldp, 255);
+	cdp = link_escape(db, c.cdp, 255);
+	set = zbx_dsprintf(NULL, "discovered_via='%s',last_seen=%d,faded=%d,far_port_reason=%d,far_port='%s',"
+			"far_port_descr='%s',far_port_type='%s',lldp_port='%s',cdp_port='%s'", via, c.seen, c.faded,
+			c.reason, far_port, descr, type, lldp, cdp);
+	zbx_free(via);
+	zbx_free(far_port);
+	zbx_free(descr);
+	zbx_free(type);
+	zbx_free(lldp);
+	zbx_free(cdp);
+
+	return set;
+}
+
+int	zbx_topology_link_insert(zbx_topology_run_t *run, zbx_uint64_t linkid, zbx_uint64_t src_portid,
+		zbx_uint64_t dst_deviceid, zbx_uint64_t dst_portid, const zbx_jv_t *attrs)
+{
+	link_cols_t	c;
+	char		*via, *far_port, *descr, *type, *lldp, *cdp, b_port[32];
+	int		ret;
+
+	link_cols(attrs, 0 != dst_portid, &c);
+	via = link_escape(run->db, c.via, 16);
+	far_port = link_escape(run->db, c.far_port, 255);
+	descr = link_escape(run->db, c.descr, 255);
+	type = link_escape(run->db, c.type, 32);
+	lldp = link_escape(run->db, c.lldp, 255);
+	cdp = link_escape(run->db, c.cdp, 255);
+	ret = zbx_topology_db_row(run->db, ZBX_TOPOLOGY_ROWS_LINKS, "(" ZBX_FS_UI64 "," ZBX_FS_UI64 "," ZBX_FS_UI64
+			",%s,'%s',%d,%d,%d,'%s','%s','%s','%s','%s',%d,%d)", linkid, src_portid, dst_deviceid,
+			topology_sql_id(b_port, sizeof(b_port), dst_portid), via, c.seen, c.faded, c.reason, far_port,
+			descr, type, lldp, cdp, run->now, run->now);
+	zbx_free(via);
+	zbx_free(far_port);
+	zbx_free(descr);
+	zbx_free(type);
+	zbx_free(lldp);
+	zbx_free(cdp);
+
+	return ret;
+}
+
+/* a link joins a Port to a Device, and to a Port of it when that is known (model 4.2); without the far Port it says why */
+int	zbx_topology_store_validate_link(zbx_topology_run_t *run, zbx_uint64_t src_portid, zbx_uint64_t dst_deviceid,
+		zbx_uint64_t dst_portid, const zbx_jv_t *attrs, char **error)
+{
+	if (0 != strcmp(zbx_topology_store_node_type(run, src_portid), "port") ||
+			(0 != dst_portid && 0 != strcmp(zbx_topology_store_node_type(run, dst_portid), "port")) ||
+			0 != strcmp(zbx_topology_store_node_type(run, dst_deviceid), "device"))
 	{
-		*error = zbx_dsprintf(NULL, "unknown edge type '%s'", type);
+		*error = zbx_dsprintf(NULL, "a link joins a port to a device (and to a port of it), got #" ZBX_FS_UI64
+				" -> device #" ZBX_FS_UI64 " port #" ZBX_FS_UI64, src_portid, dst_deviceid, dst_portid);
 		return FAIL;
 	}
 
-	/* the types of the two nodes (SELECT id, type FROM topo_nodes WHERE id IN (?, ?) in PHP) */
-	zbx_strlcpy(src_type, zbx_topology_store_node_type(run, src_id), sizeof(src_type));
-	zbx_strlcpy(dst_type, zbx_topology_store_node_type(run, dst_id), sizeof(dst_type));
-
-	if (0 != strcmp(src_type, want_src) || 0 != strcmp(dst_type, want_dst))
+	if (0 == dst_portid && NULL != attrs && 0 == link_reason_code(zbx_jv_get_str(attrs, "far_port_reason", "")))
 	{
-		*error = zbx_dsprintf(NULL, "a %s joins a %s to a %s, got %s #" ZBX_FS_UI64 " -> %s #" ZBX_FS_UI64, type,
-				want_src, want_dst, '\0' != *src_type ? src_type : "?", src_id,
-				'\0' != *dst_type ? dst_type : "?", dst_id);
+		*error = zbx_dsprintf(NULL, "a link without a far port needs a known far_port_reason, got \"%s\"",
+				zbx_jv_get_str(attrs, "far_port_reason", ""));
 		return FAIL;
-	}
-
-	if (0 == strcmp(type, "device_link") && NULL != attrs)
-	{
-		const char	*reason = zbx_jv_get_str(attrs, "far_port_reason", NULL);
-		int		known = 0;
-
-		for (int i = 0; NULL != reason && NULL != reasons[i]; i++)
-		{
-			if (0 == strcmp(reason, reasons[i]))
-				known = 1;
-		}
-
-		if (0 == known)
-		{
-			char	*dump = zbx_jv_dump(zbx_jv_get(attrs, "far_port_reason"));
-
-			*error = zbx_dsprintf(NULL, "a device_link needs a known far_port_reason, got %s",
-					NULL != dump ? dump : "null");
-			zbx_free(dump);
-			return FAIL;
-		}
 	}
 
 	return SUCCEED;

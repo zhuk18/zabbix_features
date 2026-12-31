@@ -148,49 +148,93 @@ static int	DBpatch_8010014(void)
 static int	DBpatch_8010015(void)
 {
 	const zbx_db_table_t	table =
-			{"topo_edges", "id", 0,
+			{"topo_link", "topo_linkid", 0,
 				{
-					{"id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"type", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"src_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"dst_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"attrs", NULL, NULL, NULL, 0, ZBX_TYPE_JSON, ZBX_NOTNULL, 0},
+					{"topo_linkid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"src_portid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"dst_deviceid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"dst_portid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"discovered_via", "", NULL, NULL, 16, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"last_seen", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"faded", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"far_port_reason", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"far_port", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"far_port_descr", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"far_port_type", "", NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"lldp_port", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"cdp_port", "", NULL, NULL, 255, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"accepted_at", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"accepted_by", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"created_at", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"updated_at", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"created_by", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"updated_by", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{0}
 				},
 				NULL
 			};
 
-	return DBcreate_table(&table);
+	if (SUCCEED != DBcreate_table(&table) ||
+			SUCCEED != DBcreate_index("topo_link", "topo_link_1", "src_portid", 1) ||
+			SUCCEED != DBcreate_index("topo_link", "topo_link_2", "dst_portid", 1))
+	{
+		return FAIL;
+	}
+
+	return DBcreate_index("topo_link", "topo_link_3", "dst_deviceid", 0);
 }
 
 static int	DBpatch_8010016(void)
 {
-	return DBcreate_index("topo_edges", "topo_edges_1", "src_id,dst_id", 1);
+	const zbx_db_field_t	field = {"src_portid", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topo_link", 1, &field);
 }
 
 static int	DBpatch_8010017(void)
 {
-	return DBcreate_index("topo_edges", "topo_edges_2", "src_id,type", 0);
+	const zbx_db_field_t	field = {"dst_deviceid", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topo_link", 2, &field);
 }
 
 static int	DBpatch_8010018(void)
 {
-	return DBcreate_index("topo_edges", "topo_edges_3", "dst_id,type", 0);
+	const zbx_db_field_t	field = {"dst_portid", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+
+	return DBadd_foreign_key("topo_link", 3, &field);
 }
 
 static int	DBpatch_8010019(void)
 {
-	const zbx_db_field_t	field = {"src_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+	const zbx_db_table_t	table =
+			{"topo_link_ack", "topo_linkid,topo_deviceid", 0,
+				{
+					{"topo_linkid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"topo_deviceid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
+					{"remote_key", "", NULL, NULL, 300, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
+					{"clock", "0", NULL, NULL, 0, ZBX_TYPE_INT, ZBX_NOTNULL, 0},
+					{"userid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{0}
+				},
+				NULL
+			};
 
-	return DBadd_foreign_key("topo_edges", 1, &field);
+	if (SUCCEED != DBcreate_table(&table))
+		return FAIL;
+
+	return DBcreate_index("topo_link_ack", "topo_link_ack_1", "topo_deviceid", 0);
 }
 
 static int	DBpatch_8010020(void)
 {
-	const zbx_db_field_t	field = {"dst_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+	const zbx_db_field_t	link = {"topo_linkid", NULL, "topo_link", "topo_linkid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
+	const zbx_db_field_t	device = {"topo_deviceid", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
-	return DBadd_foreign_key("topo_edges", 2, &field);
+	if (SUCCEED != DBadd_foreign_key("topo_link_ack", 1, &link))
+		return FAIL;
+
+	return DBadd_foreign_key("topo_link_ack", 2, &device);
 }
 
 static int	DBpatch_8010021(void)
@@ -399,13 +443,12 @@ static int	DBpatch_8010041(void)
 					{"id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
 					{"itemid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
 					{"row_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"claim_row_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"local_port_ref", NULL, NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 					{"local_port_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"remote_key", NULL, NULL, NULL, 300, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 					{"remote_attrs", NULL, NULL, NULL, 0, ZBX_TYPE_JSON, ZBX_NOTNULL, 0},
 					{"outcome", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"edge_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"linkid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"device_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"link_precision", NULL, NULL, NULL, 8, ZBX_TYPE_CHAR, 0, 0},
 					{"far_port_reason", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, 0, 0},
@@ -436,17 +479,12 @@ static int	DBpatch_8010044(void)
 
 static int	DBpatch_8010045(void)
 {
-	return DBcreate_index("topo_observations", "topo_observations_4", "edge_id", 0);
+	return DBcreate_index("topo_observations", "topo_observations_4", "linkid", 0);
 }
 
 static int	DBpatch_8010046(void)
 {
 	return DBcreate_index("topo_observations", "topo_observations_5", "device_id", 0);
-}
-
-static int	DBpatch_8010047(void)
-{
-	return DBcreate_index("topo_observations", "topo_observations_6", "claim_row_id", 0);
 }
 
 static int	DBpatch_8010048(void)
@@ -470,7 +508,7 @@ static int	DBpatch_8010050(void)
 
 static int	DBpatch_8010051(void)
 {
-	const zbx_db_field_t	field = {"edge_id", NULL, "topo_edges", "id", 0, 0, 0, ZBX_FK_SET_NULL};
+	const zbx_db_field_t	field = {"linkid", NULL, "topo_link", "topo_linkid", 0, 0, 0, ZBX_FK_SET_NULL};
 
 	return DBadd_foreign_key("topo_observations", 3, &field);
 }
@@ -487,13 +525,6 @@ static int	DBpatch_8010053(void)
 	const zbx_db_field_t	field = {"row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
 	return DBadd_foreign_key("topo_observations", 5, &field);
-}
-
-static int	DBpatch_8010054(void)
-{
-	const zbx_db_field_t	field = {"claim_row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_SET_NULL};
-
-	return DBadd_foreign_key("topo_observations", 6, &field);
 }
 
 static int	DBpatch_8010055(void)
@@ -747,13 +778,12 @@ static int	DBpatch_8010076(void)
 			{"topo_link_state", "row_id", 0,
 				{
 					{"row_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, ZBX_NOTNULL, 0},
-					{"claim_row_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"local_port_ref", NULL, NULL, NULL, 64, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 					{"local_port_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"remote_key", NULL, NULL, NULL, 300, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
 					{"remote_attrs", NULL, NULL, NULL, 0, ZBX_TYPE_JSON, ZBX_NOTNULL, 0},
 					{"outcome", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, ZBX_NOTNULL, 0},
-					{"edge_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
+					{"linkid", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"device_id", NULL, NULL, NULL, 0, ZBX_TYPE_ID, 0, 0},
 					{"link_precision", NULL, NULL, NULL, 8, ZBX_TYPE_CHAR, 0, 0},
 					{"far_port_reason", NULL, NULL, NULL, 32, ZBX_TYPE_CHAR, 0, 0},
@@ -770,8 +800,8 @@ static int	DBpatch_8010076(void)
 static int	DBpatch_8010077(void)
 {
 	if (ZBX_DB_OK > zbx_db_execute("insert into topo_link_state (%s)"
-			" select %s from topo_observations", "row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,first_seen,last_seen",
-			"row_id,claim_row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,edge_id,device_id,link_precision,far_port_reason,first_seen,last_seen"))
+			" select %s from topo_observations", "row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,linkid,device_id,link_precision,far_port_reason,first_seen,last_seen",
+			"row_id,local_port_ref,local_port_id,remote_key,remote_attrs,outcome,linkid,device_id,link_precision,far_port_reason,first_seen,last_seen"))
 	{
 		return FAIL;
 	}
@@ -791,17 +821,12 @@ static int	DBpatch_8010079(void)
 
 static int	DBpatch_8010080(void)
 {
-	return DBcreate_index("topo_link_state", "topo_link_state_3", "edge_id", 0);
+	return DBcreate_index("topo_link_state", "topo_link_state_3", "linkid", 0);
 }
 
 static int	DBpatch_8010081(void)
 {
 	return DBcreate_index("topo_link_state", "topo_link_state_4", "device_id", 0);
-}
-
-static int	DBpatch_8010082(void)
-{
-	return DBcreate_index("topo_link_state", "topo_link_state_5", "claim_row_id", 0);
 }
 
 static int	DBpatch_8010083(void)
@@ -811,32 +836,25 @@ static int	DBpatch_8010083(void)
 	return DBadd_foreign_key("topo_link_state", 1, &field);
 }
 
-static int	DBpatch_8010084(void)
-{
-	const zbx_db_field_t	field = {"claim_row_id", NULL, "topo_lld_row", "topo_lld_rowid", 0, 0, 0, ZBX_FK_SET_NULL};
-
-	return DBadd_foreign_key("topo_link_state", 2, &field);
-}
-
 static int	DBpatch_8010085(void)
 {
 	const zbx_db_field_t	field = {"local_port_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_CASCADE_DELETE};
 
-	return DBadd_foreign_key("topo_link_state", 3, &field);
+	return DBadd_foreign_key("topo_link_state", 2, &field);
 }
 
 static int	DBpatch_8010086(void)
 {
-	const zbx_db_field_t	field = {"edge_id", NULL, "topo_edges", "id", 0, 0, 0, ZBX_FK_SET_NULL};
+	const zbx_db_field_t	field = {"linkid", NULL, "topo_link", "topo_linkid", 0, 0, 0, ZBX_FK_SET_NULL};
 
-	return DBadd_foreign_key("topo_link_state", 4, &field);
+	return DBadd_foreign_key("topo_link_state", 3, &field);
 }
 
 static int	DBpatch_8010087(void)
 {
 	const zbx_db_field_t	field = {"device_id", NULL, "topo_nodes", "id", 0, 0, 0, ZBX_FK_SET_NULL};
 
-	return DBadd_foreign_key("topo_link_state", 5, &field);
+	return DBadd_foreign_key("topo_link_state", 4, &field);
 }
 
 static int	DBpatch_8010088(void)
@@ -1073,14 +1091,12 @@ DBPATCH_ADD(8010043, 0, 1)
 DBPATCH_ADD(8010044, 0, 1)
 DBPATCH_ADD(8010045, 0, 1)
 DBPATCH_ADD(8010046, 0, 1)
-DBPATCH_ADD(8010047, 0, 1)
 DBPATCH_ADD(8010048, 0, 1)
 DBPATCH_ADD(8010049, 0, 1)
 DBPATCH_ADD(8010050, 0, 1)
 DBPATCH_ADD(8010051, 0, 1)
 DBPATCH_ADD(8010052, 0, 1)
 DBPATCH_ADD(8010053, 0, 1)
-DBPATCH_ADD(8010054, 0, 1)
 DBPATCH_ADD(8010055, 0, 1)
 DBPATCH_ADD(8010056, 0, 1)
 DBPATCH_ADD(8010057, 0, 1)
@@ -1101,9 +1117,7 @@ DBPATCH_ADD(8010078, 0, 1)
 DBPATCH_ADD(8010079, 0, 1)
 DBPATCH_ADD(8010080, 0, 1)
 DBPATCH_ADD(8010081, 0, 1)
-DBPATCH_ADD(8010082, 0, 1)
 DBPATCH_ADD(8010083, 0, 1)
-DBPATCH_ADD(8010084, 0, 1)
 DBPATCH_ADD(8010085, 0, 1)
 DBPATCH_ADD(8010086, 0, 1)
 DBPATCH_ADD(8010087, 0, 1)
