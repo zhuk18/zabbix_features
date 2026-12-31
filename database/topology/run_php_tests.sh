@@ -341,6 +341,7 @@ fi
 # task 234 (D17, D134 item 11): topologyport.create and .delete, topologylink.create, .update, .delete, .acceptdiscovery, .keep, .revoke by token, as each kind of user (about 90 s: the run lock rows wait 5 s each)
 if [ -n "${ZBX_TOKEN:-}" ]; then
 	exec_test "lab/api_stage4f_check.py (API topologyport.create/delete and topologylink.*: rights of both ends, refusals, audit, run lock, the page's result)" /tmp/topo_t_api_stage4f.log python3 "$here/lab/api_stage4f_check.py"
+	exec_test "lab/api_link_rights_check.py (one kind of link: a user who reads one end, the id across far port known and not known, selectDecisions for a User; task 264)" /tmp/topo_t_api_link_rights.log python3 "$here/lab/api_link_rights_check.py"
 else
 	skip lab/api_stage4f_check.py "ZBX_TOKEN is not set"
 fi
