@@ -165,7 +165,7 @@ class testTopologyBySnmpTemplate extends CAPITest {
 			])['result'][0]['snmp_oid'], 5, -1));
 
 			foreach ($columns as [$macro, $oid, $format]) {
-				$this->assertRegExp('/^\{#(IF|LOC|LP|REM|ADDR|CDP|MNDP)\.[A-Z]+\}$/', $macro);
+				$this->assertRegExp('/^\{#(IF|LOC|LP|REM|ADDR|CDP|MNDP|IPV4|IPV6)\.[A-Z]+\}$/', $macro);
 				$this->assertSame('0', $format, $macro);
 				$this->assertNotEmpty(array_filter($walk, static fn (string $root): bool => str_starts_with($oid.'.', $root.'.')),
 					$macro.' is not in the walk');
