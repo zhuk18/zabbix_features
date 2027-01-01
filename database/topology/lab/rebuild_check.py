@@ -77,7 +77,7 @@ def main():
         cur.execute('DELETE FROM topo_nodes')
     cur.execute('SET FOREIGN_KEY_CHECKS = 1')
     conn.commit()
-    st = runner.run_ingest(SETTINGS)
+    st = runner.run_ingest(model.load_lab(None).settings)
     summary = st.get('summary') or {}
     print('run after the delete: %s' % {k: summary.get(k) for k in ('devices_created', 'links_created', 'reporters_processed')})
     for key in ('decisions_conflict', 'decisions_ambiguous', 'decisions_not_applied'):
@@ -128,7 +128,7 @@ def separation():
     cur.execute('DELETE FROM topo_decision WHERE decisionid = %s', (decisionid,))
     conn.commit()
     print('merge record %d (%s = %s) deleted; the key %s was held by Devices %s' % (decisionid, key_a, key_b, key_b, held_before))
-    runner.run_ingest(SETTINGS)
+    runner.run_ingest(model.load_lab(None).settings)
     after = view()
     cur.execute("SELECT device_id FROM topo_identity_keys WHERE key_ = %s AND replaced = 0", (key_b,))
     holders = [r[0] for r in cur.fetchall()]
