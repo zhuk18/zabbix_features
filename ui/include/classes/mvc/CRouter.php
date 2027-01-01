@@ -452,6 +452,7 @@ final class CRouter {
 		'topology.problems.get'						=> [CControllerTopologyProblemsGet::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.neighborrows.get'					=> [CControllerTopologyNeighborRowsGet::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.addresses.get'					=> [CControllerTopologyAddressesGet::class,						ZBX_LAYOUT_JSON,		null],
+		'topology.host.inventory'					=> [CControllerTopologyHostInventory::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.hostform'							=> [CControllerTopologyHostForm::class,							ZBX_LAYOUT_JSON,		null],
 		'topology.promote'							=> [CControllerTopologyPromote::class,							ZBX_LAYOUT_JSON,		null],
 		'topology.depromote'						=> [CControllerTopologyDepromote::class,						ZBX_LAYOUT_JSON,		null],

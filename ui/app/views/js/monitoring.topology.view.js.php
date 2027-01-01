@@ -1156,11 +1156,13 @@ const view = new class {
 		const device = node.type === 'device' ? node : node.device;
 		const id = value => encodeURIComponent(value);
 		// Problems: a Host only (Zabbix has no clean "this problem belongs to this proxy" semantics, so a Proxy never shows them), read live
-		const [problems, ports_answer, addresses] = await Promise.all([
+		const [problems, ports_answer, addresses, , inventory] = await Promise.all([
 			node.type === 'host' ? this.request(`topology.problems.get&id=${id(node.id)}`).then(answer => answer.problems) : null,
 			device ? this.request(`topology.ports.get&id=${id(device.id)}`) : null,
 			device ? this.request(`topology.addresses.get&id=${id(device.id)}`) : null,
-			device ? this.mergeNeighbors(device) : null
+			device ? this.mergeNeighbors(device) : null,
+			// read when the panel opens (FR-C V-30): the graph has no query for it
+			node.type === 'host' && node.hostid ? this.request(`topology.host.inventory&id=${id(node.hostid)}`).then(answer => answer.inventory) : null
 		]);
 		const groups = ports_answer?.groups ?? null;
 		// the near side of the load of the links comes from ports.get, the far side from neighbors.get (§4.8, 2.88)
@@ -1174,7 +1176,7 @@ const view = new class {
 			return;
 		}
 		this.selected_node = node;
-		this.showNodePanel(node, {device, problems, groups, addresses});
+		this.showNodePanel(node, {device, problems, groups, addresses, inventory});
 		this.registerPanel('node:' + node.id, node.label ?? node.name, () => this.selectNode(this.nodes.get(String(node.id)) ?? node), {kind: 'node', id: String(node.id)});
 	}
 
@@ -1785,7 +1787,7 @@ const view = new class {
 
 	// Create host (task 172; model §10.3, FR-C O-17): the standard host form of Data collection > Hosts, opened filled from the Device: the host name from the system name, an SNMP interface on a
 	// chosen address when one is available, the proxy or proxy group of the reporter of that address; groups and templates stay empty. After the save the page associates the Device with the new host (the path of
-	// Associate). When a host that the user can read already has the address, the menu offers "Associate with <host>" instead. A Device with a host, also one the user can't read, has neither.
+	// Associate). Beside it the menu offers "Associate with <host>" for the hosts that may be this device (D242). A Device with a host, also one the user can't read, has neither.
 	canCreateHost(device) {
 		return Boolean(device) && !device.represented && !device.host_hidden && <?= json_encode($data['can_create_host'] ?? false) ?>;
 	}
@@ -1803,21 +1805,20 @@ const view = new class {
 		}
 		const addresses = await this.request(`topology.addresses.get&id=${encodeURIComponent(device.id)}`);
 		const line = this.createHostLines(addresses)[0];
-		const form = await this.hostForm(device, line?.address ?? '');
+		const form = await this.hostForm(device);
 		const at = items.findIndex(item => item.label === <?= json_encode(_('Delete Device')) ?>);
-		const extra = form.existing.length
-			? {label: <?= json_encode(_('Associate with %1$s')) ?>.replace('%1$s', form.existing[0].name), clickCallback: () => this.guard(() => this.associateHost(device, form.existing[0].hostid))}
-			// a possible duplicate is merged first: neither the panel nor the menu offers a new host (D230)
-			: (device.duplicates?.length ? null
-				: {label: <?= json_encode(_('Create host')) ?>, clickCallback: () => this.guard(() => this.createHost(device, line, addresses))});
-		if (extra !== null) {
-			items.splice(at < 0 ? items.length : at, 0, extra);
+		const reasons = {address: <?= json_encode(_('Associate with %1$s (same address)')) ?>, name: <?= json_encode(_('Associate with %1$s (same name)')) ?>};
+		const extra = form.existing.map(host => ({label: reasons[host.reason].replace('%1$s', () => host.name), clickCallback: () => this.guard(() => this.associateHost(device, host.hostid))}));
+		// a possible duplicate is merged first: neither the panel nor the menu offers a new host (D230)
+		if (!device.duplicates?.length) {
+			extra.unshift({label: <?= json_encode(_('Create host')) ?>, clickCallback: () => this.guard(() => this.createHost(device, line, addresses))});
 		}
+		items.splice(at < 0 ? items.length : at, 0, ...extra);
 		return items;
 	}
 
-	hostForm(device, address) {
-		return this.request('topology.hostform', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id, address})});
+	hostForm(device) {
+		return this.request('topology.hostform', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: device.id})});
 	}
 
 	async associateHost(device, hostid) {
@@ -1826,7 +1827,7 @@ const view = new class {
 	}
 
 	async createHost(device, line, addresses) {
-		const form = await this.hostForm(device, line?.address ?? '');
+		const form = await this.hostForm(device);
 		const monitoring = line?.sources[0]?.monitoring ?? {mode: 'server'};
 		const parameters = {
 			prefill: 1,      // the host form takes these values for a new host (CControllerHostEdit, `prefill`); opened from anywhere else it behaves as before
@@ -2295,6 +2296,14 @@ const view = new class {
 			`<div class="form-grid topology-address-identity">${rows}</div></details>${addresses_html}`;
 	}
 
+	// The inventory of a host (FR-C V-30): where to go and which device it is; each field only when it is filled.
+	buildInventoryFragment(inventory) {
+		const labels = {location: <?= json_encode(_('Location')) ?>, site_rack: <?= json_encode(_('Site rack location')) ?>, model: <?= json_encode(_('Model')) ?>, serialno_a: <?= json_encode(_('Serial number A')) ?>};
+		const rows = Object.entries(labels).filter(([field]) => inventory?.[field])
+			.map(([field, label]) => `<label>${this.escape(label)}</label><div class="form-field topology-address-value" title="${this.escape(inventory[field])}">${this.escape(inventory[field])}</div>`).join('');
+		return rows ? `<div class="form-grid topology-address-identity topology-inventory">${rows}</div>` : '';
+	}
+
 	// The header of a node panel: class icon, name (a Host: the standard Zabbix host menu), kind mark, badges, actions, summary.
 	buildNodeHeader(node, device, groups, entries, problems) {
 		const esc = value => this.escape(value);
@@ -2371,7 +2380,7 @@ const view = new class {
 		return `<details class="topology-section topology-problems" open><summary>${this.escape(<?= json_encode(_('Problems')) ?>)} (${problems.length})</summary>${rows}</details>`;
 	}
 
-	showNodePanel(node, {device, problems, groups, addresses}) {
+	showNodePanel(node, {device, problems, groups, addresses, inventory}) {
 		const G = TopologyGraph;
 		this.hideDetailsTitle();
 		this.panel_addresses = addresses;
@@ -2394,7 +2403,7 @@ const view = new class {
 		const hidden_host = device?.host_hidden ? `<div class="topology-host-hidden">${this.escape(<?= json_encode(_('Associated with a host you can\'t see')) ?>)}</div>` : '';
 		const duplicates = device ? `<div class="topology-duplicates-block" hidden>${this.duplicatesFragment(device)}</div>` : '';
 		const hidden_by = device ? this.hiddenByFragment(device.id) : '';
-		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
+		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + this.buildInventoryFragment(inventory) + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
 		this.wireNodePanel(node, device);
 		if (this.host_note && device && String(device.id) !== this.host_note.device) {
 			this.host_note = null;

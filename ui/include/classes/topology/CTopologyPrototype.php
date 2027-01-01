@@ -2559,35 +2559,46 @@ class CTopologyPrototype {
 	}
 
 	/**
-	 * D225 (model §10.2): an association with `matched_by` mac follows the inventory of the host, so "Remove association" is refused for it (the next run would make it again).
-	 * A reporter's association is its own. The name of the host is in the text only for a user who can read it.
+	 * Why "Remove association" is refused, for the Devices where it is (model §10.2, §10.3): the next run would make the same association again. Two cases: a reporter (a monitored host with an enabled
+	 * topology rule) reports the Device itself and the Device has no `reporter_chassis_change` mark (D243; with the mark the host polls another device and the run associates it with that one); or the
+	 * association comes from the inventory of a host that is no reporter (matched_by mac). The text names the host only for a user who can read it.
 	 *
-	 * @return array  device id => the text of the refusal; a Device without one is not listed
+	 * @return array  deviceid => text
 	 */
 	public static function associationRefusals(array $deviceids): array {
 		if (!$deviceids) {
 			return [];
 		}
 
-		$hostids = [];
-		$result = DBselect('SELECT d.id,t.host_ref FROM topo_nodes d JOIN topo_nodes t ON t.id=d.represented_by_node_id'.
-			' WHERE d.type='.zbx_dbstr('device').' AND d.represented_by_matched_by='.zbx_dbstr('mac').' AND t.type='.zbx_dbstr('host').
-			' AND '.dbConditionId('d.id', $deviceids).
-			' AND NOT EXISTS (SELECT 1 FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid JOIN hosts h ON h.hostid=s.hostid'.
-				' WHERE s.hostid=t.host_ref AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED.')');
+		$reporters = $inventory = [];
+		$result = DBselect('SELECT d.id,d.attrs,d.represented_by_matched_by,t.host_ref,'.
+			'(SELECT COUNT(*) FROM topo_lld_snapshot s JOIN items i ON i.itemid=s.itemid JOIN hosts h ON h.hostid=s.hostid'.
+				' WHERE s.hostid=t.host_ref AND i.status='.ITEM_STATUS_ACTIVE.' AND h.status='.HOST_STATUS_MONITORED.') AS rules'.
+			' FROM topo_nodes d JOIN topo_nodes t ON t.id=d.represented_by_node_id'.
+			' WHERE d.type='.zbx_dbstr('device').' AND t.type='.zbx_dbstr('host').' AND '.dbConditionId('d.id', $deviceids));
 		while ($row = DBfetch($result)) {
-			$hostids[(string) $row['id']] = (string) $row['host_ref'];
+			if ($row['rules'] > 0) {
+				if (!in_array('reporter_chassis_change', array_column(self::attrs($row)['duplicate_candidates'] ?? [], 'reason'), true)) {
+					$reporters[(string) $row['id']] = (string) $row['host_ref'];
+				}
+			}
+			elseif ($row['represented_by_matched_by'] === 'mac') {
+				$inventory[(string) $row['id']] = (string) $row['host_ref'];
+			}
 		}
 
-		if (!$hostids) {
+		if (!$reporters && !$inventory) {
 			return [];
 		}
 
-		$hosts = API::Host()->get(['output' => ['name'], 'hostids' => array_values($hostids), 'preservekeys' => true]);
+		$hosts = API::Host()->get(['output' => ['name'], 'hostids' => array_merge(array_values($reporters), array_values($inventory)), 'preservekeys' => true]);
 
 		return array_map(static fn (string $hostid): string => array_key_exists($hostid, $hosts)
+			? _s('The host "%1$s" reports this device itself, so the next run would associate them again.', $hosts[$hostid]['name'])
+			: _('A host you can\'t see reports this device itself, so the next run would associate them again.'), $reporters)
+			+ array_map(static fn (string $hostid): string => array_key_exists($hostid, $hosts)
 			? _s('The association comes from the inventory of the host "%1$s". Change "MAC address A" or "MAC address B" there.', $hosts[$hostid]['name'])
-			: _('The association comes from the inventory of a host you can\'t see.'), $hostids);
+			: _('The association comes from the inventory of a host you can\'t see.'), $inventory);
 	}
 
 	public static function depromote(string $deviceid): void {

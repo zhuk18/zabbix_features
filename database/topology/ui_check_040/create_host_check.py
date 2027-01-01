@@ -147,9 +147,9 @@ try:
 
     print('=== the controllers (Super admin session) and the rights of the other users through the API (C-292) ===')
     super_session = Session(os.environ['ZBX_UI_USER'], os.environ['ZBX_UI_PASSWORD'])
-    answer = super_session.post('topology.hostform', {'id': d_alpha, 'address': '192.0.2.211'})
+    answer = super_session.post('topology.hostform', {'id': d_alpha})
     check(answer.get('name') == 'CH172 Alpha x' and answer.get('existing') == [], 'topology.hostform: the host name made valid, no host with the address', answer)
-    answer = super_session.post('topology.hostform', {'id': d_has, 'address': '192.0.2.213'})
+    answer = super_session.post('topology.hostform', {'id': d_has})
     check([h['name'] for h in answer.get('existing', [])] == [PREFIX + '-has'], 'the host that has the address is found', answer)
     uid = {k: api.call('user.get', {'output': ['userid'], 'filter': {'username': PREFIX + '-' + k}})[0]['userid'] for k in ('a', 'off')}
     tok = {k: api.call('token.generate', [api.call('token.create', {'name': PREFIX + '-t-' + k, 'userid': uid[k]})['tokenids'][0]])[0]['token'] for k in uid}
@@ -201,7 +201,7 @@ try:
     print('=== a host that has the address: Associate with <host> (C-290) ===')
     panel_of(js, 'CH172 Has')
     text = P.node_menu(js, 'CH172 Has', node_type='device')
-    check('Associate with %s-has' % PREFIX in text and 'Create host' not in text, 'the menu shows "Associate with %s-has" instead of Create host' % PREFIX, text)
+    check('Associate with %s-has (same address)' % PREFIX in text and 'Create host' in text, 'the menu shows "Associate with %s-has (same address)" beside Create host (D242)' % PREFIX, text)
     js("Array.from(document.querySelectorAll('.menu-popup-item')).find(e => e.textContent.trim().startsWith('Associate with')).click()")
     P.idle(js)
     check(db("SELECT represented_by_matched_by FROM topo_nodes WHERE id = %s" % d_has) == 'manual', 'the Device is associated with that host')
