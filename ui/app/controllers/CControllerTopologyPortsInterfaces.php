@@ -6,6 +6,7 @@
  */
 class CControllerTopologyPortsInterfaces extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
@@ -15,7 +16,9 @@ class CControllerTopologyPortsInterfaces extends CController {
 		return $this->validateJsonInput(['id' => 'required|id']);
 	}
 
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayReadTopologyPage();
+	}
 
 	protected function doAction() {
 		try {

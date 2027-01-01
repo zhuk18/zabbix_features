@@ -6,6 +6,7 @@
  */
 class CControllerTopologyDevicesSameName extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
@@ -16,7 +17,9 @@ class CControllerTopologyDevicesSameName extends CController {
 	}
 
 	// the permission of the create form
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayReadTopologyPage();
+	}
 
 	protected function doAction() {
 		$visibility = new CTopologyVisibility(CWebUser::$data);

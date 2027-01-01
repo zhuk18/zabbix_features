@@ -6,12 +6,16 @@
  * same "logic lives elsewhere" shape as CControllerTopologyIngestRun.
  */
 class CControllerTopologyIngestStatus extends CController {
+
+	use CTopologyPagePermissions;
 	protected function init(): void {
 		$this->disableCsrfValidation();
 	}
 
 	protected function checkInput(): bool { return true; }
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayReadTopologyPage();
+	}
 
 	protected function doAction() {
 		// the run row (model §6.1): written by the run, whatever its temporary directory

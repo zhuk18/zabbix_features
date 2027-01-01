@@ -6,6 +6,7 @@
  */
 class CControllerTopologyPortsBind extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
@@ -23,7 +24,9 @@ class CControllerTopologyPortsBind extends CController {
 		return $ret;
 	}
 
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayChangeTopology();
+	}
 
 	/** The answer of the page after a bind: the index and the interface of the Port as stored. */
 	private static function bound(string $id, array $updated): array {

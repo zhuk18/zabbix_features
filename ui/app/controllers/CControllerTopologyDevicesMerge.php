@@ -5,6 +5,7 @@
  */
 class CControllerTopologyDevicesMerge extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		// POST with a JSON body that carries the page's CSRF token, like every other topology write endpoint
@@ -15,8 +16,9 @@ class CControllerTopologyDevicesMerge extends CController {
 		return $this->validateJsonInput(['keep_id' => 'required|id', 'remove_id' => 'required|id']);
 	}
 
-	// the same permission as manual link editing
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayChangeTopology();
+	}
 
 	protected function doAction() {
 		try {

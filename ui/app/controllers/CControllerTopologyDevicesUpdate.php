@@ -5,6 +5,7 @@
  */
 class CControllerTopologyDevicesUpdate extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
@@ -14,8 +15,9 @@ class CControllerTopologyDevicesUpdate extends CController {
 		return $this->validateJsonInput(['id' => 'required|id', 'name' => 'string', 'device_class' => 'string', 'chassis_id' => 'string', 'mgmt_ip' => 'string']);
 	}
 
-	// the same permission as manual link editing
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayChangeTopology();
+	}
 
 	protected function doAction() {
 		try {

@@ -5,6 +5,7 @@
  */
 class CControllerTopologyPortsDelete extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
@@ -14,8 +15,9 @@ class CControllerTopologyPortsDelete extends CController {
 		return $this->validateJsonInput(['id' => 'required|id']);
 	}
 
-	// the same permission as manual link editing
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayChangeTopology();
+	}
 
 	protected function doAction() {
 		try {

@@ -2,6 +2,7 @@
 
 class CControllerTopologyDevicesGet extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
     protected function init() {
 		$this->disableCsrfValidation();
@@ -19,7 +20,9 @@ class CControllerTopologyDevicesGet extends CController {
 			'include_hostids' => 'array_id'
 		]);
 	}
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayReadTopologyPage();
+	}
 	protected function doAction() {
 		$groupids = $this->getInput('groupids', []);
 		$hostid = (string) $this->getInput('hostid', '');

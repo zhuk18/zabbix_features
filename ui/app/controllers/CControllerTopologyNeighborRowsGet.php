@@ -14,6 +14,7 @@
  */
 class CControllerTopologyNeighborRowsGet extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -44,7 +45,7 @@ class CControllerTopologyNeighborRowsGet extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY);
+		return $this->mayReadTopologyPage();
 	}
 
 	protected function doAction() {

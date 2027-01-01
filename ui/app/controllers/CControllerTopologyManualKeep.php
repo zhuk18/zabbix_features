@@ -7,6 +7,7 @@
  */
 class CControllerTopologyManualKeep extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		// POST with a JSON body that carries the page's CSRF token (_csrf_token, the one for the `topology` section):
@@ -18,7 +19,9 @@ class CControllerTopologyManualKeep extends CController {
 		return $this->validateJsonInput(['edge_id' => 'required|id', 'device_id' => 'required|id']);
 	}
 
-	protected function checkPermissions(): bool { return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY); }
+	protected function checkPermissions(): bool {
+		return $this->mayChangeTopology();
+	}
 
 	protected function doAction() {
 		try {

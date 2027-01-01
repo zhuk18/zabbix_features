@@ -6,6 +6,7 @@
  */
 class CControllerTopologyLinkConvert extends CController {
 	use CTopologyJsonInput;
+	use CTopologyPagePermissions;
 
 	protected function init(): void {
 		$this->setPostContentType(self::POST_CONTENT_TYPE_JSON);
@@ -16,7 +17,7 @@ class CControllerTopologyLinkConvert extends CController {
 	}
 
 	protected function checkPermissions(): bool {
-		return !CWebUser::isGuest() && $this->checkAccess(CRoleHelper::UI_MONITORING_TOPOLOGY);
+		return $this->mayChangeTopology();
 	}
 
 	protected function doAction() {
