@@ -140,9 +140,9 @@ class testTopologyBySnmpTemplate extends CAPITest {
 		$this->assertEqualsCanonicalizing(array_keys(self::RULES), array_column($rules, 'key_'));
 
 		$prototypes = array_column($this->call('topologyprototype.get', [
-			'output' => ['itemid', 'links'],
+			'output' => ['itemid', 'neighbors'],
 			'hostids' => self::$ids['templateid']
-		])['result'], 'links', 'itemid');
+		])['result'], 'neighbors', 'itemid');
 
 		foreach ($rules as $rule) {
 			$master = self::RULES[$rule['key_']];

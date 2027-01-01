@@ -152,6 +152,7 @@ $loader->addNamespace('', array_map(static fn (string $path): string => "{$ui}/i
 ]));
 $loader->addNamespace('', ["{$ui}/app/controllers"]);
 $loader->register();
+CWebUser::$data = ['type' => USER_TYPE_SUPER_ADMIN, 'userid' => '1', 'ugsetid' => 0];      // the page reads ask for the user's rights (task 264 part I)
 
 global $DB;
 $DB = ['TYPE' => ZBX_DB_MYSQL, 'SERVER' => $conf['SERVER'] ?? 'localhost', 'PORT' => $conf['PORT'] ?? '0',

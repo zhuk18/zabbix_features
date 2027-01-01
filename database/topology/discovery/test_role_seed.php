@@ -10,7 +10,7 @@
 	$roles = $property->getValue();
 
 	foreach (['2' => USER_TYPE_ZABBIX_ADMIN, '3' => USER_TYPE_SUPER_ADMIN] as $roleid => $type) {
-		$roles[$roleid] = ['type' => $type, 'rules' => [CRoleHelper::UI_MONITORING_TOPOLOGY => true]];
+		$roles[$roleid] = ['type' => $type, 'rules' => [CRoleHelper::UI_MONITORING_TOPOLOGY => true, CRoleHelper::ACTIONS_MANAGE_TOPOLOGY => true]];      // the page's writes need both (access spec §4)
 	}
 
 	$property->setValue(null, $roles);
