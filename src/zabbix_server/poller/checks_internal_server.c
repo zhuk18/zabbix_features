@@ -165,7 +165,7 @@ int	zbx_get_value_internal_ext_server(const zbx_dc_item_t *item, const char *par
 
 		SET_UI64_RESULT(result, zbx_dc_get_trigger_count());
 	}
-	else if (0 == strcmp(param1, "topology"))		/* zabbix["topology",<mode>,<outcome>] (model 6.1, D55, D88) */
+	else if (0 == strcmp(param1, "topology"))		/* zabbix["topology",<mode>] (topology-10 section 4, D248) */
 	{
 		zbx_uint64_t	value;
 		char		*error = NULL;
@@ -176,14 +176,13 @@ int	zbx_get_value_internal_ext_server(const zbx_dc_item_t *item, const char *par
 			goto out;
 		}
 
-		if (3 < nparams)
+		if (2 < nparams)
 		{
 			SET_MSG_RESULT(result, zbx_strdup(NULL, "Invalid number of parameters."));
 			goto out;
 		}
 
-		if (SUCCEED != zbx_topology_run_get(2 <= nparams ? get_rparam(request, 1) : "", 3 == nparams ? get_rparam(request, 2) : "",
-				&value, &error))
+		if (SUCCEED != zbx_topology_run_get(2 == nparams ? get_rparam(request, 1) : "", &value, &error))
 		{
 			SET_MSG_RESULT(result, error);
 			goto out;

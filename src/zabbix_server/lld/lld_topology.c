@@ -655,63 +655,20 @@ static zbx_uint64_t	topology_summary_number(const struct zbx_json_parse *jp, con
 	return value;
 }
 
-/* the outcomes of an observation (model section 7.2) in the order of zbx_dc_topology_run_t.observations[]; fdb_not_used is release 3 and not counted */
-static const char	*topo_outcomes[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
-		"local_port_unresolved", "old_snapshot", "port_limit", "shadowed"};
-
-/* the same outcomes as the third parameter of zabbix[topology,neighbors] names them (D220) */
-static const char	*topo_outcome_params[ZBX_DC_TOPO_OUTCOMES_NUM] = {"applied", "device_only", "conflict", "ambiguous",
-		"local_port_unresolved", "old_data", "port_limit", "shadowed"};
-
-/******************************************************************************
- *                                                                            *
- * Purpose: the sum of the numbers of an object of the run summary            *
- *                                                                            *
- * Parameters: jp   - [IN] the summary (JSON object)                          *
- *             name - [IN] the key of the object: reporters_skipped           *
- *                                                                            *
- * Return value: the sum of its numbers (the reasons of the skipped           *
- *               reporters); 0 when the key is not there, or the value is an  *
- *               empty list ([], the form of an empty map in PHP)             *
- *                                                                            *
- ******************************************************************************/
-static zbx_uint64_t	topology_summary_sum(const struct zbx_json_parse *jp, const char *name)
-{
-	struct zbx_json_parse	jp_map;
-	const char		*p = NULL;
-	char			key[MAX_STRING_LEN], buf[MAX_ID_LEN + 1];
-	zbx_uint64_t		sum = 0, value;
-	zbx_json_type_t		type;
-
-	if (SUCCEED != zbx_json_brackets_by_name(jp, name, &jp_map))
-		return 0;
-
-	while (NULL != (p = zbx_json_pair_next(&jp_map, p, key, sizeof(key))))
-	{
-		if (NULL != zbx_json_decodevalue(p, buf, sizeof(buf), &type) && SUCCEED == zbx_is_uint64(buf, &value))
-			sum += value;
-	}
-
-	return sum;
-}
-
 /******************************************************************************
  *                                                                            *
  * Purpose: reads the run row into the copy of the configuration cache        *
  *                                                                            *
- * Comments: Model 2.160 section 6.1 "Internal item" (D60 item 2): timer #1   *
- *           calls it every 5 seconds over its own database connection; the   *
- *           item zabbix[topology,<mode>] reads the copy and opens no         *
- *           connection. One row by primary key, without the summary; the     *
- *           summary is read only when a run has ended done since the last    *
- *           read (status done with another run_id): devices_created and      *
- *           links_removed of the last run that ended done (2.159; Dima,   *
- *           answer 2 of report 176), and (0.5, D88) links_created, the sum   *
- *           of reporters_skipped and the observations per outcome; 0 before  *
- *           the first run, 0 for a key that the summary lacks. A run that    *
- *           failed does not change them (a failed stage is rolled back), nor *
- *           does a run that works (its row has no summary); lastrun is still *
- *           the end of any run.                                              *
+ * Comments: topology-10 section 4: timer #1 calls it every 5 seconds over    *
+ *           its own database connection; the item zabbix[topology,<mode>]    *
+ *           reads the copy and opens no connection (D60). One row by primary *
+ *           key, without the summary; the summary is read only when a run    *
+ *           has ended done since the last read (status done with another     *
+ *           run_id): devices_created, links_created and links_removed of the *
+ *           last run that ended done, 0 before the first run and for a key   *
+ *           that the summary lacks. A run that failed does not change them   *
+ *           (D72, D88), nor does a run that works (its row has no summary);  *
+ *           lastrun is still the end of any run.                             *
  *                                                                            *
  ******************************************************************************/
 void	zbx_topology_run_read(void)
@@ -723,7 +680,7 @@ void	zbx_topology_run_read(void)
 	zbx_dc_topology_run_get(&run);
 	run.clock = (int)time(NULL);
 
-	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,executor_seen_at,run_id,"
+	if (NULL == (result = zbx_db_select("select status,heartbeat,requested_at,finished_at,run_id,"
 			"automatic_runs_stopped from topo_run where id=1")))
 	{
 		run.state = ZBX_DC_TOPO_RUN_NO_ROW;
@@ -751,21 +708,18 @@ void	zbx_topology_run_read(void)
 	run.heartbeat = atoi(row[1]);
 	run.requested_at = atoi(row[2]);
 	run.finished_at = atoi(row[3]);
-	run.executor_seen_at = atoi(row[4]);
-	run.automatic_runs_stopped = 0 == atoi(row[6]) ? 0 : 1;
+	run.automatic_runs_stopped = 0 == atoi(row[5]) ? 0 : 1;
 
 	if (ZBX_DC_TOPO_STATUS_DONE == run.status &&
-			(ZBX_DC_TOPO_RUN_READ != run.state || 0 != strcmp(run.run_id, row[5])))
+			(ZBX_DC_TOPO_RUN_READ != run.state || 0 != strcmp(run.run_id, row[4])))
 	{
 		zbx_db_result_t	summary_result;
 		zbx_db_row_t	summary_row;
 
-		zbx_strlcpy(run.run_id, row[5], sizeof(run.run_id));
+		zbx_strlcpy(run.run_id, row[4], sizeof(run.run_id));
 		run.devices_created = 0;
 		run.links_removed = 0;
 		run.links_created = 0;
-		run.reporters_skipped = 0;
-		memset(run.observations, 0, sizeof(run.observations));
 
 		/* the run that ended: its summary, read once */
 		if (NULL != (summary_result = zbx_db_select("select summary from topo_run where id=1")))
@@ -776,19 +730,9 @@ void	zbx_topology_run_read(void)
 					SUCCEED != zbx_db_is_null(summary_row[0]) &&
 					SUCCEED == zbx_json_open(summary_row[0], &jp))
 			{
-				struct zbx_json_parse	jp_obs;
-
 				run.devices_created = topology_summary_number(&jp, "devices_created");
 				run.links_removed = topology_summary_number(&jp, "links_removed");
 				run.links_created = topology_summary_number(&jp, "links_created");
-				run.reporters_skipped = topology_summary_sum(&jp, "reporters_skipped");
-
-				/* the observations of the run per outcome (model 7.2); an outcome that the summary lacks is 0 */
-				if (SUCCEED == zbx_json_brackets_by_name(&jp, "neighbors", &jp_obs))
-				{
-					for (int i = 0; i < ZBX_DC_TOPO_OUTCOMES_NUM; i++)
-						run.observations[i] = topology_summary_number(&jp_obs, topo_outcomes[i]);
-				}
 			}
 
 			zbx_db_free_result(summary_result);
@@ -803,63 +747,36 @@ out:
 
 /******************************************************************************
  *                                                                            *
- * Purpose: the value of the internal item zabbix[topology,<mode>,<outcome>]  *
+ * Purpose: the value of the internal item zabbix[topology,<mode>]            *
  *                                                                            *
- * Parameters: mode    - [IN] request_wait (default, empty), status, lastrun, *
- *                            executor_lastaccess, devices_created,           *
- *                            links_removed, links_created,                *
- *                            reporters_skipped, neighbors, stopped    *
- *             outcome - [IN] an outcome of model 7.2, only with the mode     *
- *                            neighbors (D88); empty: all of them      *
- *             value   - [OUT] the value                                      *
+ * Parameters: mode  - [IN] request_wait (default, empty), status, lastrun,   *
+ *                          devices_created, links_created, links_removed     *
+ *             value - [OUT] the value                                        *
  *             error - [OUT] the message when the item is not supported       *
  *                                                                            *
- * Comments: Model 2.160 section 6.1 "Internal item" (D55, D59, D60): read    *
- *           from the copy of the run row that timer #1 keeps in the          *
- *           configuration cache (zbx_topology_run_read()); no database       *
+ * Comments: topology-10 section 4 (D248): read from the copy of the run row  *
+ *           that timer #1 keeps in the configuration cache; no database      *
  *           connection. request_wait is computed now from the copied         *
- *           requested_at. status: 0 idle, 1 running, 2 done, 3 error; a      *
- *           running row whose heartbeat is older than the lock timeout (120  *
- *           s) is an error, as the run summary of the frontend says.         *
+ *           requested_at. status: 0 idle, 1 running, 2 done, 3 error,        *
+ *           4 interrupted, 5 while the automatic runs are stopped after a    *
+ *           crash and no run works (a value of the item only). A running row *
+ *           whose heartbeat is older than the lock timeout (120 s) does not  *
+ *           work: it is an error, as the run summary of the frontend says.   *
  *                                                                            *
  ******************************************************************************/
-int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *value, char **error)
+int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
 {
 #define ZBX_TOPO_RUN_LOCK_TIMEOUT	120
+#define ZBX_TOPO_RUN_STATUS_STOPPED	5
 	zbx_dc_topology_run_t	run;
-	int			now = (int)time(NULL), outcome_index = ZBX_DC_TOPO_OUTCOMES_NUM;
+	int			now = (int)time(NULL);
 
 	if ('\0' != *mode && 0 != strcmp(mode, "request_wait") && 0 != strcmp(mode, "status") &&
-			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "executor_lastaccess") &&
-			0 != strcmp(mode, "devices_created") && 0 != strcmp(mode, "links_removed") &&
-			0 != strcmp(mode, "links_created") && 0 != strcmp(mode, "reporters_skipped") &&
-			0 != strcmp(mode, "neighbors") && 0 != strcmp(mode, "stopped"))
+			0 != strcmp(mode, "lastrun") && 0 != strcmp(mode, "devices_created") &&
+			0 != strcmp(mode, "links_created") && 0 != strcmp(mode, "links_removed"))
 	{
 		*error = zbx_strdup(NULL, "Invalid second parameter.");
 		return FAIL;
-	}
-
-	/* D88: the third parameter is an outcome of model 7.2 and is accepted only with the mode neighbors; empty is all of them */
-	if ('\0' != *outcome)
-	{
-		if (0 != strcmp(mode, "neighbors"))
-		{
-			*error = zbx_strdup(NULL, "Invalid third parameter: the outcome is accepted only with the mode \"neighbors\".");
-			return FAIL;
-		}
-
-		for (outcome_index = 0; outcome_index < ZBX_DC_TOPO_OUTCOMES_NUM; outcome_index++)
-		{
-			if (0 == strcmp(outcome, topo_outcome_params[outcome_index]))
-				break;
-		}
-
-		if (ZBX_DC_TOPO_OUTCOMES_NUM == outcome_index)
-		{
-			*error = zbx_dsprintf(NULL, "Invalid third parameter: unknown outcome \"%s\" (one of: applied, device_only, conflict,"
-					" ambiguous, local_port_unresolved, old_data, port_limit, shadowed).", outcome);
-			return FAIL;
-		}
 	}
 
 	zbx_dc_topology_run_get(&run);
@@ -882,39 +799,25 @@ int	zbx_topology_run_get(const char *mode, const char *outcome, zbx_uint64_t *va
 	}
 	else if (0 == strcmp(mode, "status"))
 	{
-		if (ZBX_DC_TOPO_STATUS_RUNNING == run.status && ZBX_TOPO_RUN_LOCK_TIMEOUT < now - run.heartbeat)
+		int	working = ZBX_DC_TOPO_STATUS_RUNNING == run.status &&
+				ZBX_TOPO_RUN_LOCK_TIMEOUT >= now - run.heartbeat;
+
+		if (0 != run.automatic_runs_stopped && 0 == working)
+			*value = ZBX_TOPO_RUN_STATUS_STOPPED;
+		else if (ZBX_DC_TOPO_STATUS_RUNNING == run.status && 0 == working)
 			*value = ZBX_DC_TOPO_STATUS_ERROR;
 		else
 			*value = run.status;
 	}
 	else if (0 == strcmp(mode, "lastrun"))
 		*value = (zbx_uint64_t)run.finished_at;
-	else if (0 == strcmp(mode, "executor_lastaccess"))
-		*value = (zbx_uint64_t)run.executor_seen_at;
 	else if (0 == strcmp(mode, "devices_created"))
 		*value = run.devices_created;
-	else if (0 == strcmp(mode, "stopped"))
-		*value = 0 == run.automatic_runs_stopped ? 0 : 1;
 	else if (0 == strcmp(mode, "links_created"))
 		*value = run.links_created;
-	else if (0 == strcmp(mode, "reporters_skipped"))
-		*value = run.reporters_skipped;
-	else if (0 == strcmp(mode, "neighbors"))
-	{
-		if (ZBX_DC_TOPO_OUTCOMES_NUM != outcome_index)
-		{
-			*value = run.observations[outcome_index];
-		}
-		else
-		{
-			*value = 0;
-
-			for (int i = 0; i < ZBX_DC_TOPO_OUTCOMES_NUM; i++)
-				*value += run.observations[i];
-		}
-	}
 	else
 		*value = run.links_removed;
+#undef ZBX_TOPO_RUN_STATUS_STOPPED
 #undef ZBX_TOPO_RUN_LOCK_TIMEOUT
 
 	return SUCCEED;

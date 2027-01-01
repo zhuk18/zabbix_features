@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Task 173 (D55; model §6.1 "Internal item"; FR-C O-18): zabbix[topology,<mode>] and the timer, on R1, by API token. Part A (fast): every mode returns the value of the run row; a wrong mode is
-not supported; the three triggers fire and resolve (the third: the mode stopped, topology-10 §7.1 item 6) (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
-monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, needs the server started with TopologyUpdateFrequency=300 and the worker stopped): with all topology rules disabled the
+not supported; the three triggers fire and resolve, and a crash gives one alert (status 5, topology-10 section 4, D248) (thresholds are the real ones: the row is set to the state by SQL, the item interval is 5 s on the check host); an item on a host
+monitored by a proxy is not evaluated by the server. Part B (about 12 minutes, needs the server started with TopologyUpdateFrequency=300 and StartTopologyProcessor=0, as part A does: a processor would take the requests and find a crash in the rows that the check writes): with all topology rules disabled the
 timer makes no `timer` request for two periods; with one rule enabled again the next period makes a request.
 Task 176 (D59, D60; model 2.159, 2.160 §6.1): the item reads the copy of the run row that timer #1 keeps in the configuration cache every 5 seconds, and opens no database connection (part A
-counts the connections of the database while the items are checked every 5 s and the check makes no call); the modes devices_created and links_removed give the numbers of the summary of the last
+counts the connections of the database while the items are checked every 5 s and the check makes no call); the modes devices_created, links_created and links_removed give the numbers of the summary of the last
 run that ended done (0 before the first; kept while a run works and after a run that failed; the next run done replaces them).
 Needs ZBX_TOKEN. Makes a host, items, a proxy and triggers and removes them; puts the rules and the run row back. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, time
@@ -69,19 +69,25 @@ try:
     hostid = api.call('host.create', {'host': 'lab173-srv', 'groups': [{'groupid': group}]})['hostids'][0]
     if '--only-timer' not in sys.argv:
         items = {}
-        for mode in ('request_wait', 'status', 'lastrun', 'executor_lastaccess', 'devices_created', 'links_removed', 'stopped', ''):
+        for mode in ('request_wait', 'status', 'lastrun', 'devices_created', 'links_created', 'links_removed', ''):
             key = 'zabbix[topology,%s]' % mode if mode else 'zabbix[topology]'
             items[mode or 'default'] = api.call('item.create', {'name': 'lab173 ' + (mode or 'default'), 'key_': key, 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
-        items['wrong'] = api.call('item.create', {'name': 'lab173 wrong', 'key_': 'zabbix[topology,nonsense]', 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
-        t_wait = api.call('trigger.create', {'description': 'lab173 runs do not start', 'expression': 'last(/lab173-srv/zabbix[topology,request_wait])>10m', 'priority': 3})['triggerids'][0]
-        t_fail = api.call('trigger.create', {'description': 'lab173 last run failed', 'expression': 'last(/lab173-srv/zabbix[topology,status])=3', 'recovery_mode': 1, 'recovery_expression': 'last(/lab173-srv/zabbix[topology,status])=2', 'priority': 2})['triggerids'][0]
-
-        t_stop = api.call('trigger.create', {'description': 'lab173 runs stopped', 'expression': 'last(/lab173-srv/zabbix[topology,stopped])=1', 'priority': 4})['triggerids'][0]
+        # D248: the removed modes, an unknown one and a third parameter are not supported
+        refused = {'nonsense': 'Invalid second parameter', 'stopped': 'Invalid second parameter', 'executor_lastaccess': 'Invalid second parameter', 'reporters_skipped': 'Invalid second parameter',
+                   'neighbors': 'Invalid second parameter', 'status,': 'Invalid number of parameters', 'neighbors,applied': 'Invalid number of parameters'}
+        for mode in refused:
+            items['bad ' + mode] = api.call('item.create', {'name': 'lab173 bad ' + mode, 'key_': 'zabbix[topology,%s]' % mode, 'hostid': hostid, 'type': 5, 'value_type': 3, 'delay': '5s'})['itemids'][0]
+        # the triggers of the template (topology-10 section 4), on the items of this host
+        stop_expr = {'description': 'lab173 runs stopped', 'expression': 'last(/lab173-srv/zabbix[topology,status])=5', 'recovery_mode': 1, 'recovery_expression': 'last(/lab173-srv/zabbix[topology,status])=2 or last(/lab173-srv/zabbix[topology,status])=3', 'priority': 4}
+        t_stop = api.call('trigger.create', stop_expr)['triggerids'][0]
+        dep = [{'triggerid': t_stop}]
+        t_wait = api.call('trigger.create', {'description': 'lab173 runs do not start', 'expression': 'last(/lab173-srv/zabbix[topology,request_wait])>10m', 'priority': 3, 'dependencies': dep})['triggerids'][0]
+        t_fail = api.call('trigger.create', {'description': 'lab173 last run failed', 'expression': 'last(/lab173-srv/zabbix[topology,status])=3', 'recovery_mode': 1, 'recovery_expression': 'last(/lab173-srv/zabbix[topology,status])=2', 'priority': 2, 'dependencies': dep})['triggerids'][0]
 
         if '--only-timer' in sys.argv:
             items = {}
         print('=== every mode returns the value of the run row ===')
-        sqlx("update topo_run set requested_at = 0, requested_reason = '', requested_by = '', status = 'done', finished_at = 1700000123, executor_seen_at = 1700000456, owner = '', heartbeat = 0 where id = 1")
+        sqlx("update topo_run set requested_at = 0, requested_reason = '', requested_by = '', status = 'done', finished_at = 1700000123, automatic_runs_stopped = 0, owner = '', heartbeat = 0 where id = 1")
         r = last(items['request_wait'], want='0')
         check(r['lastvalue'] == '0' and r['state'] == '0', 'request_wait is 0 without a request', r)
         r = last(items['default'], want='0')
@@ -90,10 +96,9 @@ try:
         check(r['lastvalue'] == '2', 'status: done is 2', r)
         r = last(items['lastrun'], want='1700000123')
         check(r['lastvalue'] == '1700000123', 'lastrun is finished_at', r)
-        r = last(items['executor_lastaccess'], want='1700000456')
-        check(r['lastvalue'] == '1700000456', 'executor_lastaccess is executor_seen_at', r)
-        r = last(items['wrong'], wait=15)
-        check(r['state'] == '1' and 'Invalid second parameter' in r['error'], 'a wrong mode is not supported', r)
+        for mode, error in refused.items():
+            r = last(items['bad ' + mode], wait=20)
+            check(r['state'] == '1' and error in r['error'], 'zabbix[topology,%s] is not supported: %s' % (mode, error), r)
         sqlx("update topo_run set requested_at = unix_timestamp() - 100 where id = 1")
         r = last(items['request_wait'], want=lambda v: 95 <= int(v) <= 140)
         check(95 <= int(r['lastvalue']) <= 140, 'request_wait is now minus requested_at (about 100)', r)
@@ -137,9 +142,9 @@ try:
         c0, t0 = connections(), time.time()
         time.sleep(60)
         c1 = connections()
-        checks = 8 * int((time.time() - t0) / 5)
-        # each check of task 173 opened one connection: about 96 in a minute for these eight items; the frontend, the API and this check also connect (one connection each mysql command)
-        check(c1 - c0 < checks / 2, '%d connections of the database in %.0f s while the eight items were checked about %d times (task 173: one connection for each check)' % (c1 - c0, time.time() - t0, checks), [c0, c1])
+        checks = 7 * int((time.time() - t0) / 5)
+        # each check of task 173 opened one connection: about 84 in a minute for these seven items; the frontend, the API and this check also connect (one connection each mysql command)
+        check(c1 - c0 < checks / 2, '%d connections of the database in %.0f s while the seven items were checked about %d times (task 173: one connection for each check)' % (c1 - c0, time.time() - t0, checks), [c0, c1])
 
         print('=== the triggers ===')
         sqlx("update topo_run set status = 'done', heartbeat = 0, requested_at = unix_timestamp() - 700 where id = 1")
@@ -154,12 +159,49 @@ try:
         sqlx("update topo_run set status = 'done' where id = 1")
         check(wait_problem(t_fail, False), 'status done (2): it resolves')
 
-        sqlx("update topo_run set automatic_runs_stopped = 1 where id = 1")
-        r = last(items['stopped'], want='1')
-        check(r['lastvalue'] == '1' and wait_problem(t_stop, True), 'runs stopped after a crash: stopped is 1 and the trigger fires', r)
-        sqlx("update topo_run set automatic_runs_stopped = 0 where id = 1")
-        r = last(items['stopped'], want='0')
-        check(r['lastvalue'] == '0' and wait_problem(t_stop, False), 'the stop ends: stopped is 0 and it resolves', r)
+        print('=== a crash: one alert ===')
+        def alerts(since):
+            return [e['objectid'] for e in api.call('event.get', {'source': 0, 'object': 0, 'objectids': [t_wait, t_fail, t_stop], 'value': 1, 'time_from': since, 'output': ['objectid']})]
+        def row(q):
+            sqlx("update topo_run set %s where id = 1" % q)
+        for name, value in (('running', '1'), ('error', '5'), ('interrupted', '5'), ('idle', '5'), ('done', '5')):
+            row("status = '%s', automatic_runs_stopped = 1, heartbeat = unix_timestamp()" % name)
+            r = last(items['status'], want=value)
+            check(r['lastvalue'] == value, 'runs stopped after a crash, status %s: %s' % (name, value), r)
+        row("status = 'running', heartbeat = unix_timestamp() - 200")
+        r = last(items['status'], want='5')
+        check(r['lastvalue'] == '5', 'stopped and a running row that died: no run works, 5', r)
+        row("status = 'done', automatic_runs_stopped = 0")
+        last(items['status'], want='2')
+        check(wait_problem(t_stop, False) and wait_problem(t_fail, False), 'a good run resolves the alert')
+
+        since = int(time.time())
+        row("status = 'error', automatic_runs_stopped = 1")      # what the processor writes when it finds a crash
+        check(wait_problem(t_stop, True), 'a crash: "automatic runs stopped" fires')
+        row("requested_at = unix_timestamp() - 700, requested_reason = 'timer'")
+        last(items['request_wait'], want=lambda v: int(v) >= 700)
+        time.sleep(15)
+        check(alerts(since) == [t_stop], 'a crash and a waiting request: one alert', alerts(since))
+        row("requested_at = 0, requested_reason = ''")
+        row("status = 'running', heartbeat = unix_timestamp()")
+        last(items['status'], want='1')
+        time.sleep(8)
+        check(problems(t_stop) > 0 and alerts(since) == [t_stop], 'while the requested run works the alert stays, and no other comes', alerts(since))
+        row("status = 'done', automatic_runs_stopped = 0, heartbeat = 0")
+        check(wait_problem(t_stop, False), 'the run ends done: the alert resolves')
+
+        row("status = 'error'")
+        check(wait_problem(t_fail, True), 'an earlier run had failed')
+        since = int(time.time()) + 1
+        time.sleep(2)
+        row("automatic_runs_stopped = 1")
+        check(wait_problem(t_stop, True), 'then a crash')
+        time.sleep(15)
+        check(alerts(since) == [t_stop], 'the crash after a failed run: one alert', alerts(since))
+        row("status = 'error', automatic_runs_stopped = 0")
+        check(wait_problem(t_stop, False), 'a run that ends with an error ends the stop: the alert resolves')
+        row("status = 'done'")
+        check(wait_problem(t_fail, False), 'a good run resolves the failed run')
 
         print('=== a host monitored by a proxy ===')
         proxy = api.call('proxy.create', {'name': 'lab173-proxy', 'operating_mode': 0})['proxyids'][0]

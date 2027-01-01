@@ -3060,7 +3060,7 @@ final class CItemData {
 				]
 			],
 			'zabbix[topology,<mode>]' => [
-				'description' => _('State of the topology runs. Valid modes are: request_wait (default; seconds that the waiting run request has waited, 0 without a request), status (0 idle, 1 running, 2 done, 3 error, 4 interrupted by a stop of the server), lastrun (time when the last run ended) and executor_lastaccess (time when the process that executes the runs last looked at the request), devices_created and links_removed (the numbers of the last run that ended done, 0 before the first run), stopped (1 while the automatic runs are stopped after a crash, else 0). The numbers of the last run that ended done also come as the modes links_created, reporters_skipped (the reporters skipped, all reasons) and neighbors (all neighbor rows of the run); neighbors takes a third parameter, an outcome (applied, device_only, conflict, ambiguous, local_port_unresolved, old_data, port_limit or shadowed), and then gives the discovered links with that outcome. Supported by Zabbix server only.'),
+				'description' => _('State of the topology runs. Valid modes are: request_wait (default; seconds that the waiting run request has waited, 0 without a request), status (0 idle, 1 running, 2 done, 3 error, 4 interrupted by a stop of the server, 5 the automatic runs are stopped after a crash and no run works), lastrun (time when the last run ended), devices_created, links_created and links_removed (the numbers of the last run that ended done, 0 before the first run). Supported by Zabbix server only.'),
 				'value_type' => ITEM_VALUE_TYPE_UINT64,
 				'documentation_link' => [
 					ITEM_TYPE_INTERNAL => 'config/items/itemtypes/internal#topology'
