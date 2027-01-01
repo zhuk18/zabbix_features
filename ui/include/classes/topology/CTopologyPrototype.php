@@ -2922,7 +2922,7 @@ class CTopologyPrototype {
 		$now = time();
 		$userid = $userid ?? (string) CWebUser::$data['userid'];
 		foreach ($edge_ids as $edge_id) {
-			CTopologyLinks::update($edge_id, ['accepted_at' => $now, 'accepted_by' => $userid]);
+			CTopologyLinks::update($edge_id, ['accepted_at' => $now, 'accepted_by' => $userid, 'updated_by' => $userid]);
 		}
 
 		// D111 item 4: while the automatic runs are stopped after a crash, the request of a user who is not Super admin waits (reason `data`) until the stop ends

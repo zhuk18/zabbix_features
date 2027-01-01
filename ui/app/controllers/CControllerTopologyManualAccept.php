@@ -19,7 +19,7 @@ class CControllerTopologyManualAccept extends CController {
 		return $this->validateJsonInput(['edge_id' => 'id', 'edge_ids' => 'array_id']) && ($this->hasInput('edge_id') || $this->getInput('edge_ids', []) !== []);
 	}
 
-	// The same permission as editing a manual link today (ports.link / ports.unlink).
+	// The same permission as editing a manual link today (ports.link, topologylink.delete).
 	protected function checkPermissions(): bool {
 		return $this->mayChangeTopology();
 	}

@@ -222,7 +222,7 @@ try:
     P.after_input(js)
     r = js("""(() => ({copies: document.querySelectorAll('#topology-details .topology-identity .topology-copy-button').length, rows: document.querySelectorAll('#topology-details .topology-identity .topology-address-identity label').length,
         addresses: (document.querySelector('#topology-details .topology-addresses > summary') || {textContent: ''}).textContent.trim(), icon: !!document.querySelector('#topology-details .topology-node-head .topology-node-icon')}))()""")
-    check(r['copies'] == 4 and r['rows'] == 6, 'Identity: the system name, the hardware ID, the description and the device class, each with Copy, then Discovery and Exclude', r)
+    check(r['copies'] == 4 and r['rows'] == 4, 'Identity: the system name, the hardware ID, the description and the device class, each with Copy', r)
     check(re.fullmatch(r'Addresses \d+', r['addresses']) is not None and r['icon'], 'a Device without a host: the section Addresses N of its own and the class icon in the header', r)
 
 finally:

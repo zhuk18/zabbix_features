@@ -296,6 +296,7 @@ class CTopologyLinkWrites {
 			$keep = array_key_exists('keep_portid', $row) ? (string) $row['keep_portid'] : null;
 
 			self::call(static fn () => CTopologyPrototype::convertManualLink((string) $row['linkid'], $far, $keep));
+			CTopologyLinks::update((string) $row['linkid'], ['updated_by' => $user['userid']]);
 		}
 
 		$new = [];

@@ -1749,6 +1749,20 @@ static int	tlr_move(tl_resolve_t *ctx, zbx_uint64_t id, zbx_uint64_t src, zbx_ui
 }
 
 /* 8.6: the wanted links against the stored ones: equal ends keep their id, new ones are inserted, others deleted */
+/* as TL_TICK(), where the caller has lists to free: the run that is interrupted leaves through `out` */
+#define TLR_TICK_OUT()								\
+	do									\
+	{									\
+		if (1 != zbx_topology_run_tick(ctx->run))			\
+		{								\
+			ctx->ret = SUCCEED;					\
+			goto out;						\
+		}								\
+		if (0 != ctx->t.failed)						\
+			goto out;						\
+	}									\
+	while (0)
+
 static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 {
 	zbx_vector_ptr_t	order;
@@ -1766,7 +1780,7 @@ static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 	/* without a far Port. It is the same link, so it is found before anything is deleted                      */
 	for (int k = 0; k < order.values_num; k++)
 	{
-		TL_TICK();
+		TLR_TICK_OUT();
 		zbx_vector_uint64_append(&reuse, tlr_reused(ctx, rs, (const tlr_link_t *)order.values[k], &taken));
 	}
 
@@ -1774,7 +1788,7 @@ static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 	{
 		tl_link_t	*l = (tl_link_t *)ctx->t.links.values[i];
 
-		TL_TICK();
+		TLR_TICK_OUT();
 		if (0 != l->manual)
 		{
 			/* 8.9: the last time a row named the other end; none: the link is not reported */
@@ -1823,7 +1837,7 @@ static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 			char		*error = NULL;
 			int		moved = 0;
 
-			TL_TICK();
+			TLR_TICK_OUT();
 			/* a manual link holds its Ports, so no wanted link has its ends */
 			if (NULL != existing && (0 != existing->deleted || 0 != existing->manual))
 				existing = NULL;

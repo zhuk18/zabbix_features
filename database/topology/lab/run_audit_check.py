@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 from labsim import db, model, runner, zbx   # noqa: E402
 
 RUN_RESOURCE = 62       # CAudit::RESOURCE_TOPOLOGY_RUN
-FIELDS = ['id', 'name', 'status', 'requested_by', 'requested_reason', 'started_at', 'finished_at', 'devices_created', 'links_created', 'links_removed',
+FIELDS = ['id', 'name', 'status', 'requested_by', 'requested_reason', 'started_at', 'finished_at', 'devices_created', 'links_created', 'links_removed', 'links_faded',
           'duplicate_candidates_new']
 TRIGGER = 'topology_audit_check'
 failed = 0

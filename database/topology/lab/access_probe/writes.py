@@ -1,5 +1,5 @@
 import os
-import json, subprocess, sys, itertools
+import json, subprocess, sys, itertools, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import evidence as EV
 import os, sys
@@ -16,7 +16,14 @@ def snapshot():
 
 def restore(dump):
     sql = 'SET FOREIGN_KEY_CHECKS=0;' + ''.join('DELETE FROM %s;' % t for t in TABLES) + dump + 'SET FOREIGN_KEY_CHECKS=1;'
-    subprocess.run(['mysql', '-uzabbix', 'zabbix'], input=sql, text=True, check=True, capture_output=True)
+    # one transaction, tried again: a run of the server that writes the same tables at this moment would make the restore fail
+    for attempt in range(5):
+        p = subprocess.run(['mysql', '-uzabbix', 'zabbix'], input='SET autocommit=0;\n' + sql + '\nCOMMIT;', text=True, capture_output=True)
+        if p.returncode == 0:
+            return
+        print('restore failed: %s' % p.stderr.strip()[:300], file=sys.stderr, flush=True)
+        time.sleep(3)
+    raise SystemExit('error: the topology tables could not be restored')
 
 
 def probe(fn, args, user):

@@ -98,7 +98,9 @@ class CTopologyLinks {
 		}
 
 		$acks = [];
-		$result = DBselect('SELECT topo_linkid,topo_deviceid,remote_key,clock,userid FROM topo_link_ack WHERE '.dbConditionId('topo_linkid', array_keys($links)).
+		// without a condition every link is read: so are the acknowledgments, without a list of ids
+		$result = DBselect('SELECT topo_linkid,topo_deviceid,remote_key,clock,userid FROM topo_link_ack'.
+			($where === '' ? '' : ' WHERE '.dbConditionId('topo_linkid', array_keys($links))).
 			' ORDER BY topo_linkid,clock,topo_deviceid');
 
 		while ($row = DBfetch($result, false)) {

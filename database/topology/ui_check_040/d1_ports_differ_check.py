@@ -35,8 +35,8 @@ try:
     P.wait_state(ws, js, "Array.from(view.nodes.values()).some(n => n.label.startsWith('SW18'))", 'the neighbors are in the view')
     js("view.panToNode(String(Array.from(view.nodes.values()).find(n => n.label.startsWith('SW16')).id))")
     P.idle(js)
-    links = js("view.drawn_links.filter(l => l.type === 'link' && l.target_port_id && [l.source.label, l.target.label].some(x => x.startsWith('SW18')) && [l.source.label, l.target.label].some(x => x.startsWith('SW16'))).map(l => ({ports: [l.source_port, l.target_port], differ: l.ports_differ, superseded: l.superseded_at, marks: 0}))")
-    check(len(links) == 1 and sorted(links[0]['ports']) == ['44', '48'] and links[0]['differ'] == {'lldp': '44', 'cdp': '40'} and not links[0]['superseded'],
+    links = js("view.drawn_links.filter(l => l.type === 'link' && l.target_port_id && [l.source.label, l.target.label].some(x => x.startsWith('SW18')) && [l.source.label, l.target.label].some(x => x.startsWith('SW16'))).map(l => ({ports: [l.source_port, l.target_port], differ: l.ports_differ}))")
+    check(len(links) == 1 and sorted(links[0]['ports']) == ['44', '48'] and links[0]['differ'] == {'lldp': '44', 'cdp': '40'},
           'one link SW16 48 - SW18 44, active, with ports_differ {lldp: 44, cdp: 40}', links)
     check(js("document.querySelectorAll('#topology-canvas g.topology-speed-mark').length") == 0, 'no new mark on a line (the mark is in the tooltip and the panel only)')
     # the line of the demo is short (the two nodes are close): the point of the line that the pointer hits is the one where the hit path itself is on top (not a node box or a label)

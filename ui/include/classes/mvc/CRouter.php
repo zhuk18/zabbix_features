@@ -427,7 +427,6 @@ final class CRouter {
 		'topology.neighbors.get'					=> [CControllerTopologyNeighborsGet::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.ports.get'						=> [CControllerTopologyPortsGet::class,							ZBX_LAYOUT_JSON,		null],
 		'topology.ports.link'						=> [CControllerTopologyPortsLink::class,						ZBX_LAYOUT_JSON,		null],
-		'topology.ports.unlink'						=> [CControllerTopologyPortsUnlink::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.devicelink.create'				=> [CControllerTopologyDeviceLinkCreate::class,					ZBX_LAYOUT_JSON,		null],
 		'topology.link.remove'						=> [CControllerTopologyLinkRemove::class,						ZBX_LAYOUT_JSON,		null],
 		'topology.link.convert'						=> [CControllerTopologyLinkConvert::class,						ZBX_LAYOUT_JSON,		null],
