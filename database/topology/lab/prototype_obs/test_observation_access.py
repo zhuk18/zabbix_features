@@ -133,7 +133,7 @@ try:
         check(shown <= seen, '%s: every Device id of a result is a Device of topologydevice.get of that user (%d shown, %d seen)' % (who, len(shown), len(seen)))
         links = call(users[who]['auth'], 'topologylink.get', {'output': ['linkid']})
         seenl = {l['linkid'] for l in links.get('result') or []}
-        shownl = {r['result']['edge_id'] for r in got if r['result'] and r['result'].get('edge_id') not in ('', '0', None)}
+        shownl = {r['result']['linkid'] for r in got if r['result'] and r['result'].get('linkid') not in ('', '0', None)}
         check(shownl <= seenl, '%s: every link id of a result is a link of topologylink.get of that user (%d shown, %d seen)' % (who, len(shownl), len(seenl)))
 
     # a result that names a Device that the readers of SW18 do not see: the id is empty for them, the Super admin gets it
@@ -144,14 +144,14 @@ try:
     foreign = [l for l in all_links if l not in seen_links]
     check(bool(foreign), 'the topology has links that obsacc-admin does not see (%d of %d)' % (len(foreign), len(all_links)))
     victim = s18[0]
-    old_edge = sql('SELECT COALESCE(edge_id, 0) FROM topo_link_state WHERE row_id=%s' % victim['topo_lld_rowid'])
+    old_edge = sql('SELECT COALESCE(linkid, 0) FROM topo_link_state WHERE row_id=%s' % victim['topo_lld_rowid'])
     saved_result = (victim['topo_lld_rowid'], old_edge)
-    sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % (foreign[0], victim['topo_lld_rowid']))
+    sql('UPDATE topo_link_state SET linkid=%s WHERE row_id=%s' % (foreign[0], victim['topo_lld_rowid']))
     sup = api('topologyneighbor.get', {'topo_lld_rowids': [victim['topo_lld_rowid']], 'selectResult': 'extend'})[0]['result']
     got, err = rows_of('obsacc-admin', sw18['hostid'], topo_lld_rowids=[victim['topo_lld_rowid']])
-    check(sup.get('edge_id') == foreign[0], 'Super admin gets the link id %s of the changed result' % foreign[0])
-    check(err is None and got[0]['result'].get('edge_id') == '', 'obsacc-admin does not see link %s: the id is empty (%r)' % (foreign[0], got[0]['result'].get('edge_id') if got else err))
-    sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % ('NULL' if old_edge in ('0', 'NULL', '') else old_edge, saved_result[0]))
+    check(sup.get('linkid') == foreign[0], 'Super admin gets the link id %s of the changed result' % foreign[0])
+    check(err is None and got[0]['result'].get('linkid') == '', 'obsacc-admin does not see link %s: the id is empty (%r)' % (foreign[0], got[0]['result'].get('linkid') if got else err))
+    sql('UPDATE topo_link_state SET linkid=%s WHERE row_id=%s' % ('NULL' if old_edge in ('0', 'NULL', '') else old_edge, saved_result[0]))
     saved_result = None
 
     print('=== part 4: update (disable, enable) ===')
@@ -223,7 +223,7 @@ try:
     check(status == 200 and html.count('Topology neighbor') >= 2 and expected_name in html, 'the Audit log page with the filter (resource Topology neighbor, id %s): HTTP %s, %d records, the name of the row is there' % (rid, status, html.count('Topology neighbor') - 1))
 finally:
     if saved_result:
-        sql('UPDATE topo_link_state SET edge_id=%s WHERE row_id=%s' % ('NULL' if saved_result[1] in ('0', 'NULL', '') else saved_result[1], saved_result[0]))
+        sql('UPDATE topo_link_state SET linkid=%s WHERE row_id=%s' % ('NULL' if saved_result[1] in ('0', 'NULL', '') else saved_result[1], saved_result[0]))
     for uid in created['users']:
         api('user.delete', [uid])
     for ugid in created['usrgrps']:

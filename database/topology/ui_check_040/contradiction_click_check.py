@@ -5,7 +5,7 @@ the "!" badge alone, with no data); this check has no injected state.
 On R1, as an operator would: a manual link M from the port of a discovered link L to a free port (the page's own endpoint topology.ports.link), then one run of the server: discovery
 contradicts M, L is superseded, the neighbor is hidden. The page shows the "!" badge on the line of M and the "!" badge on the hidden neighbor; a real click on the line badge opens the menu of the ghost line; a real
 click on "Keep manual" acknowledges the neighbor (both badges go); "Revoke" (the panel's action, by the endpoint) brings it back; a real click on "Accept discovery" marks M as accepted and requests a run (task 158, D42: nothing is deleted in the request; M is drawn as accepted, "Replaced at the next run"); the next run deletes M lets discovery take
-the port (L is active again with its old id). M is removed in a `finally` when it is still there. Needs R1, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome. Exit code 1 when a check fails."""
+the port (the port of L gets a discovered link again, with a new id). M is removed in a `finally` when it is still there. Needs R1, ZBX_UI_USER, ZBX_UI_PASSWORD, google-chrome. Exit code 1 when a check fails."""
 import json, os, re, subprocess, sys, time, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -230,13 +230,13 @@ try:
     check(still, 'Accept discovery deleted nothing: M is still there until the run')
     req = sql("select requested_at from topo_run order by id desc limit 1")
     check(bool(req) and int(req[0][0] or 0) > 0, 'Accept discovery requested a run', req)
-    print('=== the run: M is deleted at its start, L is active again with its old id ===')
+    print('=== the run: M is deleted at its start, the port of L gets a discovered link again, with a new id (D236, D256) ===')
     sql("update topo_run set owner = '' where id = 1 and owner = 'contradiction_check'")
     ingest()
     gone = sql("select count(*) from topo_link where topo_linkid = %d" % manual)[0][0] == '0'
     check(gone, 'the run deleted M')
-    active = sql("select count(*) from topo_link where topo_linkid = %s" % l_id)[0][0] == '1'
-    check(active, 'L is active again (the same edge id, revived)')
+    again = sql("select topo_linkid from topo_link where (src_portid = %s or dst_portid = %s) and discovered_via <> 'manual'" % (l_src, l_src))
+    check(len(again) == 1 and int(again[0][0]) > manual > int(l_id), 'a new discovered link on the port of L, with a new id', [again, l_id, manual])
     req = sql("select requested_at from topo_run order by id desc limit 1")
     check(bool(req) and int(req[0][0] or 0) == 0, 'the run took the request', req)
     manual = 0

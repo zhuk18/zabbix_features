@@ -20,7 +20,7 @@
  * (topo_link_state) and sets the flag "disabled" (a disabled neighbor is ignored by the run). The port and device rows of the same table are not objects of this API.
  *
  * Who sees them: a user who can read the host of the rule (the principle of FR-E "neighbor data belongs to the reporter"). The result shows the outcome, the precision and the reason;
- * the Device and the link of the result (device_id, edge_id) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
+ * the Device and the link of the result (device_id, linkid) only to a user who sees them in the topology (CTopologyVisibility); else they are empty.
  */
 class CTopologyNeighbor extends CApiService {
 
@@ -63,7 +63,7 @@ class CTopologyNeighbor extends CApiService {
 			'search' =>				['type' => API_STRING_UTF8, 'flags' => API_ALLOW_NULL, 'default' => null],
 			'output' =>				['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
 			'countOutput' =>		['type' => API_FLAG, 'default' => false],
-			'selectResult' =>		['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'outcome,link_precision,far_port_reason,device_id,edge_id,last_seen', 'default' => null],
+			'selectResult' =>		['type' => API_OUTPUT, 'flags' => API_ALLOW_NULL, 'in' => 'outcome,link_precision,far_port_reason,device_id,linkid,last_seen', 'default' => null],
 			'sortfield' =>			['type' => API_STRINGS_UTF8, 'flags' => API_NORMALIZE, 'in' => implode(',', $this->sortColumns), 'uniq' => true, 'default' => []],
 			'sortorder' =>			['type' => API_SORTORDER, 'default' => []],
 			'limit' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '1:'.ZBX_MAX_INT32, 'default' => null],
@@ -217,7 +217,7 @@ class CTopologyNeighbor extends CApiService {
 			$results = [];
 
 			foreach (array_chunk(array_keys($rows), 1000) as $chunk) {
-				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.linkid AS edge_id,o.last_seen FROM topo_link_state o WHERE '.dbConditionId('o.row_id', $chunk));
+				$res = DBselect('SELECT o.row_id,o.outcome,o.link_precision,o.far_port_reason,o.device_id,o.linkid,o.last_seen FROM topo_link_state o WHERE '.dbConditionId('o.row_id', $chunk));
 
 				// without the conversion of NULL to "0": a value that is not set is empty in the answer (model: a result without a link or a reason)
 				while ($result = DBfetch($res, false)) {
@@ -229,7 +229,7 @@ class CTopologyNeighbor extends CApiService {
 				$row['result'] = [];
 
 				if (array_key_exists($id, $results)) {
-					$wanted = $options['selectResult'] === API_OUTPUT_EXTEND ? ['outcome', 'link_precision', 'far_port_reason', 'device_id', 'edge_id', 'last_seen'] : $options['selectResult'];
+					$wanted = $options['selectResult'] === API_OUTPUT_EXTEND ? ['outcome', 'link_precision', 'far_port_reason', 'device_id', 'linkid', 'last_seen'] : $options['selectResult'];
 					$row['result'] = array_intersect_key($results[$id], array_flip($wanted));
 					$row['result'] = array_map(static fn($v) => $v === null ? '' : $v, $row['result']);
 
@@ -258,7 +258,7 @@ class CTopologyNeighbor extends CApiService {
 
 		foreach ($rows as $row) {
 			$device = $row['result']['device_id'] ?? '';
-			$link = $row['result']['edge_id'] ?? '';
+			$link = $row['result']['linkid'] ?? '';
 
 			if ($device !== '' && $device !== '0') {
 				$device_ids[$device] = true;
@@ -286,8 +286,8 @@ class CTopologyNeighbor extends CApiService {
 				$row['result']['device_id'] = '';
 			}
 
-			if (array_key_exists('edge_id', $row['result']) && !array_key_exists($row['result']['edge_id'], $visible_links)) {
-				$row['result']['edge_id'] = '';
+			if (array_key_exists('linkid', $row['result']) && !array_key_exists($row['result']['linkid'], $visible_links)) {
+				$row['result']['linkid'] = '';
 			}
 		}
 		unset($row);
