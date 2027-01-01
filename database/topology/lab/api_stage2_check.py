@@ -40,7 +40,7 @@ for method in ('create', 'update', 'delete'):
 for method in ('create', 'update', 'delete', 'acceptdiscovery', 'keep', 'revoke'):
     METHODS['topologylink.' + method] = (2, MANAGE)
 METHODS['topologyrun.request'] = (2, MANAGE)
-assert len(METHODS) == 22, len(METHODS)
+assert len(METHODS) == 21, len(METHODS)
 
 
 def expected(user, method):

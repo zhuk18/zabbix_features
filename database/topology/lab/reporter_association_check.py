@@ -49,6 +49,10 @@ def associate(deviceid, hostid):
     api.call('topologydevice.update', [{'deviceid': deviceid, 'hostid': hostid}])
 
 
+def association(deviceid):
+    return db("SELECT IFNULL(h.host_ref, 0), IFNULL(d.represented_by_matched_by, '') FROM topo_nodes d LEFT JOIN topo_nodes h ON h.id=d.represented_by_node_id WHERE d.id=%s" % deviceid).split('\t')
+
+
 session = Session(os.environ['ZBX_UI_USER'], os.environ['ZBX_UI_PASSWORD'])
 run()
 # a reporter whose Device has a chassis key from its own MAC
@@ -97,6 +101,7 @@ check(ok, 'with the mark: allowed', text)
 run()
 new = db("SELECT d.id, JSON_UNQUOTE(JSON_EXTRACT(d.attrs, '$.chassis_id')) FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id AND h.type='host' WHERE d.type='device' AND h.host_ref=%s" % hostid).split('\t')
 check(len(new) == 2 and new[0] != dev and new[1] == new_chassis, 'the next run associates the host with a Device of the new chassis', new)
+check(association(dev)[0] == '0', 'the old Device stays, without a host', association(dev))
 
 print('%d check(s) FAILED' % failed if failed else 'All checks passed.')
 sys.exit(1 if failed else 0)
