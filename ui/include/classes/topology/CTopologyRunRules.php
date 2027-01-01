@@ -27,7 +27,7 @@ final class CTopologyRunRules {
 	public const ACTION_WAIT = 5;
 	public const BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
 
-	/** `executor_missing`: a request waits and the executor (the topology manager of the server) was last seen more than this many seconds ago (2 minutes; D45 item 5.1). */
+	/** `executor_missing`: a request waits and the executor (the topology processor of the server) was last seen more than this many seconds ago (2 minutes; D45 item 5.1). */
 	public const EXECUTOR_MISSING_AFTER = 120;
 
 	/**

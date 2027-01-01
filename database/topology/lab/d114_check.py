@@ -9,7 +9,7 @@
     arrive: the real Port is not pseudo and has no `local_ifindex`. A real Port that still carries `local_ifindex` loses it at the next run.
 
 It empties the topology tables of the lab database `zabbix` (restore a stand afterwards), makes its own hosts and deletes them by id. Rows are written as the LLD
-worker writes them (fixture_run.load_rule). Needs ZBX_TOKEN and a server with StartTopologyManagers >= 1.
+worker writes them (fixture_run.load_rule). Needs ZBX_TOKEN and a server with StartTopologyProcessor >= 1.
 """
 import json
 import os

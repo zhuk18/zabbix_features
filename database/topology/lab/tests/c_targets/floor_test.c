@@ -25,7 +25,7 @@ int	main(void)
 				first = now;
 		CHECK(1060 == first, "the first data run is 60 s after the end of the last one");
 	}
-	/* the loop of the run manager (server/036): a run ended at 1000, a data request waits from 1005; the poll is every 10 s from 1003; with the wake at the end of the floor the request is taken at 1060, */
+	/* the loop of the topology processor (server/036): a run ended at 1000, a data request waits from 1005; the poll is every 10 s from 1003; with the wake at the end of the floor the request is taken at 1060, */
 	/* without it at the first poll after that */
 	for (int wake = 0; wake <= 1; wake++)
 	{
@@ -33,7 +33,7 @@ int	main(void)
 
 		for (int now = 1004; now < 1200 && 0 == taken; now++)
 		{
-			if (SUCCEED != zbx_topology_manager_poll_due(now, last_poll, 10, wake_at))
+			if (SUCCEED != zbx_topology_processor_poll_due(now, last_poll, 10, wake_at))
 				continue;
 
 			last_poll = now;

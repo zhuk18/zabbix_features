@@ -2198,7 +2198,7 @@ static void	close_attention(zbx_topology_run_t *run)
 	zbx_vector_uint64_destroy(&ids);
 }
 
-/* `stats` of finish_run() (what the closing code knows; the manager may have set others before: those stay) and "executor" */
+/* `stats` of finish_run() (what the closing code knows; the processor may have set others before: those stay) and "executor" */
 static void	close_stats(zbx_topology_run_t *run)
 {
 	zbx_jv_t	*stats = zbx_jv_obj_at(run->summary, "stats");
@@ -2364,7 +2364,7 @@ static int	close_build_identified(zbx_topology_run_t *run, const zbx_topology_mo
 }
 
 /* zbx_topology_close_run: everything that PHP does after Resolve to the end of the run. Returns SUCCEED, also when
- * the run was stopped (run->stopped is set: the manager handles the stop and writes nothing more); FAIL when a
+ * the run was stopped (run->stopped is set: the processor handles the stop and writes nothing more); FAIL when a
  * statement of the sections that have no catch in PHP failed. */
 int	zbx_topology_close_run(zbx_topology_run_t *run, zbx_topology_model_t *model)
 {

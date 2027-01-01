@@ -136,7 +136,7 @@ Task 232 built `topologyport.update`: a bind is a `"method"` entry (`pseudo_port
 
 ## 4. The example
 
-`claim_key.json`: 5 cases (the 4 of `test_claim_key.php`, case 1 in two halves), 6 steps. `python fixture_run.py claim_key.json` (ZBX_TOKEN; the server with `StartTopologyManagers=1`) loads them, runs the C run
+`claim_key.json`: 5 cases (the 4 of `test_claim_key.php`, case 1 in two halves), 6 steps. `python fixture_run.py claim_key.json` (ZBX_TOKEN; the server with `StartTopologyProcessor=1`) loads them, runs the C run
 and compares; `--write` wrote the expected files in `claim_key/`. Changing one expected value (for example the outcome of an observation in `claim_key/two_unresolved_refs.step0.json`) makes it fail with the entry by
 natural key; the proof is in the report of task 215.
 

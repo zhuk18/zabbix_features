@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Task server/059 part 3: the server copies the topology prototype of a discovery rule on every path by which it copies the rule (LLD spec 2.4, model 5.5 rule 6, D216).
 
-    python3 test_topology_copy.py      needs ZBX_TOKEN (a Super admin), the server with StartTopologyManagers=1 and a built zabbix_sender.
+    python3 test_topology_copy.py      needs ZBX_TOKEN (a Super admin), the server with StartTopologyProcessor=1 and a built zabbix_sender.
 
 The paths: a host made by an autoregistration action (a discovery action uses the same function), a host made from a host prototype, rules made from a rule prototype and one level
 deeper, and the topology prototype deleted on a rule prototype and on a template. It makes and removes its own template, groups, hosts, action and the Devices of its hosts.

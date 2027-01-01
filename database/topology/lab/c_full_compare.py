@@ -3,7 +3,7 @@
 the empty topology (`wipe`), the stored topology by natural keys without the volatile columns (`fingerprint`), a full run of the server that is waited for (`run_c`), the difference of two
 fingerprints (`diff`), and the stop and start of the server.
 
-A caller calls `parse_args()` (NAME OUTDIR on its command line). Needs ZBX_TOKEN and a server with StartTopologyManagers=1; only the database `zabbix` is accepted."""
+A caller calls `parse_args()` (NAME OUTDIR on its command line). Needs ZBX_TOKEN and a server with StartTopologyProcessor=1; only the database `zabbix` is accepted."""
 import json
 import re
 import os

@@ -3,10 +3,10 @@
 
 Usage: ZBX_TOKEN=... CF_SERVER_ROOT=<repository root> [CF_SERVER_CONF=etc/zabbix_server.conf] [CF_SERVER_BIN=sbin/zabbix_server] python3 c_fence_check.py OUTDIR
 
-The server must be built with -DZBX_TOPOLOGY_MANAGER_DEBUG (the failpoint `sleep:N` pauses the run for N seconds before each step, after the mark of the step is written, so a second connection can change
+The server must be built with -DZBX_TOPOLOGY_PROCESSOR_DEBUG (the failpoint `sleep:N` pauses the run for N seconds before each step, after the mark of the step is written, so a second connection can change
 the fence BETWEEN two steps). Build it in place, without a second build tree:
-    cd src/zabbix_server && touch topology/topology_manager.c
-    make CFLAGS="$(make -pn | sed -n 's/^CFLAGS = //p' | head -1) -DZBX_TOPOLOGY_MANAGER_DEBUG" && cp zabbix_server ../../sbin/zabbix_server
+    cd src/zabbix_server && touch topology/topology_processor.c
+    make CFLAGS="$(make -pn | sed -n 's/^CFLAGS = //p' | head -1) -DZBX_TOPOLOGY_PROCESSOR_DEBUG" && cp zabbix_server ../../sbin/zabbix_server
 and put the normal binary back afterwards (touch the file, make, cp). The script stops the server it finds (the one this machine started: `pkill -x zabbix_server`), starts it with
 ZBX_TOPOLOGY_FAILPOINT=sleep:1 and ZBX_TOPOLOGY_FENCE_WAIT=6, and starts it again with neither at the end. A script that finds no failpoint in the binary says so and stops.
 
@@ -132,7 +132,7 @@ def request():
 
 
 if subprocess.run(['grep', '-c', 'ZBX_TOPOLOGY_FAILPOINT', os.path.join(root, binary)], capture_output=True, text=True).stdout.strip() in ('', '0'):
-    raise SystemExit('the server binary has no failpoint: build it with -DZBX_TOPOLOGY_MANAGER_DEBUG (see the header of this file)')
+    raise SystemExit('the server binary has no failpoint: build it with -DZBX_TOPOLOGY_PROCESSOR_DEBUG (see the header of this file)')
 
 server_stop()
 reset_run()

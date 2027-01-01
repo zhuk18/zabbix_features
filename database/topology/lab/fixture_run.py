@@ -10,7 +10,7 @@ What it does, for each case:
   3. for each step: writes the rows of the rules straight into topo_lld_snapshot (the header) and topo_lld_row (the rows as the table holds them), as the LLD worker would, takes `runs`
      runs of the server (labsim.runner.run_ingest: a user request of the C run, waited for), reads the stored topology (topo_equal.py fingerprint, ids masked) and the observation rows;
   4. compares with the expected fingerprint of the step and the other expectations of the step; prints the differences by natural key.
-The hosts are deleted at the end. Needs ZBX_TOKEN and a server with StartTopologyManagers >= 1.
+The hosts are deleted at the end. Needs ZBX_TOKEN and a server with StartTopologyProcessor >= 1.
 """
 import hashlib
 import json

@@ -32,7 +32,7 @@ zbx_lld_settle_t;
 #define ZBX_TOPOLOGY_SETTLE_TIME	30
 #define ZBX_TOPOLOGY_SETTLE_MAX		300
 
-/* The floor between `data` runs (server/035, D122 item 5; topology-10 section 2.2): the run manager takes a `data` request not sooner than this many seconds after the end of the last run */
+/* The floor between `data` runs (server/035, D122 item 5; topology-10 section 2.2): the topology processor takes a `data` request not sooner than this many seconds after the end of the last run */
 /* (`topo_run.finished_at`: the end of a run of any reason, as it is the end of the work that the data of the next run must not overlap and the last moment the server was busy with a run). */
 /* `timer` and `user` requests are not delayed. A constant, not a parameter. */
 #define ZBX_TOPOLOGY_DATA_RUN_FLOOR	60
@@ -46,9 +46,9 @@ static inline int	zbx_topology_data_run_wait(const char *reason, int finished_at
 	return finished_at + ZBX_TOPOLOGY_DATA_RUN_FLOOR - now;
 }
 
-/* Wake at the end of the floor (server/036, D130 item 3): the run manager looks at the run row every `poll` seconds, and at once when the floor of a waiting `data` request ends (`wake_at`, */
+/* Wake at the end of the floor (server/036, D130 item 3): the topology processor looks at the run row every `poll` seconds, and at once when the floor of a waiting `data` request ends (`wake_at`, */
 /* the time written by the take that found the floor holding, 0: none), so a `data` run starts 60 s after the end of the last run and not at the next poll. */
-static inline int	zbx_topology_manager_poll_due(int now, int last_poll, int poll, int wake_at)
+static inline int	zbx_topology_processor_poll_due(int now, int last_poll, int poll, int wake_at)
 {
 	return now - last_poll >= poll || (0 != wake_at && now >= wake_at) ? SUCCEED : FAIL;
 }

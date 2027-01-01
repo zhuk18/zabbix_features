@@ -8,7 +8,7 @@ stays up. The automatic runs are stopped for the time of the check, as in expect
 
     corpus_run_check.py [--files a,b | --core] [--save DIR]     --core: the walks of stands/corpus/core.txt (C1-core, 50 walks; task 240_fix); exit 0 equal, 1 differences (by natural key) or a walk that failed, 2 usage or setup error
 
-Needs ZBX_TOKEN, the server with StartTopologyManagers >= 1, bin/zabbix_sender and step_golden/topo_rows. It empties the topology tables of the lab database: restore the stand that was there afterwards
+Needs ZBX_TOKEN, the server with StartTopologyProcessor >= 1, bin/zabbix_sender and step_golden/topo_rows. It empties the topology tables of the lab database: restore the stand that was there afterwards
 (`labsim run R1 --reset`).
 """
 import json
@@ -34,7 +34,7 @@ NOT_PUSHED = {'smartax': ('ports',)}
 # keeps the protocol read first. On a host linked to "Topology by SNMP" the CDP rule is the older one (37 of 39 such hosts of the lab), so it is created first here.
 # mndp (D137, server/041): the template has the source in its step parameter, so the corpus host gets the rule too; its neighbor rows are read after those of the protocols that the table of the claim prefers
 KINDS = {'device': 5, 'ports': 1, 'cdp': 2, 'lldp': 2, 'mndp': 2}
-# the lab's own server configuration (StartTopologyManagers=1; the file in conf/ keeps the default 0, lab/ENVIRONMENT.md)
+# the lab's own server configuration (StartTopologyProcessor=1; the file in conf/ keeps the default 0, lab/ENVIRONMENT.md)
 SERVER_CONF = os.path.join(HERE, 'run', 'zabbix_server.conf')
 if not os.path.exists(SERVER_CONF):
     SERVER_CONF = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'conf', 'zabbix_server.conf'))

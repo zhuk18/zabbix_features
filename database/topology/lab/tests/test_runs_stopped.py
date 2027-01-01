@@ -1,5 +1,5 @@
 """Task 205 (lab spec 8.2 "No other run in a scenario run", D108): `labsim run` and `show` keep the automatic runs of the server stopped, write the stop again around each run of their own, put the read
-value back, and fail a step in which a run ran that they did not request. A fake database (the run row, with the manager's rule that the end of a `user` run ends the stop), a fake Zabbix and a fake
+value back, and fail a step in which a run ran that they did not request. A fake database (the run row, with the processor's rule that the end of a `user` run ends the stop), a fake Zabbix and a fake
 stand: no Zabbix, no database, no simulator.
 
 Run from database/topology/lab/:  python3 -m unittest discover -s tests
@@ -45,7 +45,7 @@ class FakeDb:
         return self.row['automatic_runs_stopped']
 
     def run(self, reason):
-        """A run of the manager: its take writes started_at and run_id, the end of a `user` run ends the stop (topology_manager_finish)."""
+        """A run of the processor: its take writes started_at and run_id, the end of a `user` run ends the stop (topology_processor_finish)."""
         self.clock += 100
         self.row.update(status='done', started_at=self.clock, finished_at=self.clock + 1, started_reason=reason, run_id='%s-%d' % (reason, self.clock))
         if reason == 'user':
@@ -258,7 +258,7 @@ class RunIngest(Case):
                 polls.append(conn.stopped)
                 if len(polls) < 3:
                     return {'status': '2', 'finished_at': '0'}
-                record = conn.run('user')          # the run ends: the manager clears the stop
+                record = conn.run('user')          # the run ends: the processor clears the stop
                 return {'status': '3', 'started_at': str(record['started_at']), 'finished_at': str(2 ** 40), 'started_reason': 'user'}
 
         self.patch(runner.zbx, 'Api', Api)

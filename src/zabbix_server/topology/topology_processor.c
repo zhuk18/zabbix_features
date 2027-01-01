@@ -35,12 +35,12 @@
 #include <stdlib.h>
 #include <signal.h>
 
-#define ZBX_TOPOLOGY_MANAGER_POLL	10
-#define ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT	120
+#define ZBX_TOPOLOGY_PROCESSOR_POLL	10
+#define ZBX_TOPOLOGY_PROCESSOR_LOCK_TIMEOUT	120
 
 extern char	*CONFIG_HA_NODE_NAME;
 
-static int	topology_manager_row_owned(zbx_dbconn_t *db, const char *owner)
+static int	topology_processor_row_owned(zbx_dbconn_t *db, const char *owner)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -61,7 +61,7 @@ static int	topology_manager_row_owned(zbx_dbconn_t *db, const char *owner)
 	return ret;
 }
 
-static int	topology_manager_write_owned(zbx_dbconn_t *db, const char *owner, const char *assignments)
+static int	topology_processor_write_owned(zbx_dbconn_t *db, const char *owner, const char *assignments)
 {
 	char	*owner_esc;
 	int	ret;
@@ -70,9 +70,9 @@ static int	topology_manager_write_owned(zbx_dbconn_t *db, const char *owner, con
 	ret = zbx_dbconn_execute(db, "update topo_run set %s where id=1 and owner='%s'", assignments, owner_esc);
 	zbx_free(owner_esc);
 
-	if (ZBX_DB_OK > ret || SUCCEED != topology_manager_row_owned(db, owner))
+	if (ZBX_DB_OK > ret || SUCCEED != topology_processor_row_owned(db, owner))
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock; stopping without further writes");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor lost the run lock; stopping without further writes");
 		return FAIL;
 	}
 
@@ -94,7 +94,7 @@ static struct
 }
 tm_clock;
 
-static void	topology_manager_clock_start(void)
+static void	topology_processor_clock_start(void)
 {
 	memset(&tm_clock, 0, sizeof(tm_clock));
 	tm_clock.at = zbx_time();
@@ -102,7 +102,7 @@ static void	topology_manager_clock_start(void)
 }
 
 /* the clock moves to the stage `to`; the time since the last move goes to the stage it was in */
-static void	topology_manager_stage(int to)
+static void	topology_processor_stage(int to)
 {
 	double	now = zbx_time();
 
@@ -113,12 +113,12 @@ static void	topology_manager_stage(int to)
 	tm_clock.at = now;
 }
 
-static void	topology_manager_where(const char *step)
+static void	topology_processor_where(const char *step)
 {
 	zbx_strlcpy(tm_clock.where, step, sizeof(tm_clock.where));
 }
 
-static void	topology_manager_gap(int now, int last_heartbeat, const char *step)
+static void	topology_processor_gap(int now, int last_heartbeat, const char *step)
 {
 	if (now - last_heartbeat > tm_clock.gap_max)
 	{
@@ -127,13 +127,13 @@ static void	topology_manager_gap(int now, int last_heartbeat, const char *step)
 	}
 }
 
-static void	topology_manager_stats(zbx_topology_run_t *run, int last_heartbeat)
+static void	topology_processor_stats(zbx_topology_run_t *run, int last_heartbeat)
 {
 	zbx_jv_t	*stats = zbx_jv_obj_at(run->summary, "stats"), *stages = zbx_jv_obj();
 
 	/* the final status is the last heartbeat update */
-	topology_manager_gap((int)time(NULL), last_heartbeat, "final");
-	topology_manager_stage(TM_CLOSING);
+	topology_processor_gap((int)time(NULL), last_heartbeat, "final");
+	topology_processor_stage(TM_CLOSING);
 
 	for (int i = 0; i < TM_STAGES; i++)
 		zbx_jv_set(stages, tm_stage_names[i], zbx_jv_dbl(floor(tm_clock.seconds[i] * 100 + 0.5) / 100));
@@ -155,7 +155,7 @@ static void	topology_manager_stats(zbx_topology_run_t *run, int last_heartbeat)
 	zbx_jv_set(stats, "heartbeat_gap_step", zbx_jv_str(tm_clock.gap_step));
 }
 
-static int	topology_manager_tick(zbx_dbconn_t *db, const char *owner, int *last_heartbeat)
+static int	topology_processor_tick(zbx_dbconn_t *db, const char *owner, int *last_heartbeat)
 {
 	char	assignments[128];
 	int	now = (int)time(NULL);
@@ -163,14 +163,14 @@ static int	topology_manager_tick(zbx_dbconn_t *db, const char *owner, int *last_
 	if (0 == ZBX_IS_RUNNING())
 		return 0;
 
-	if (now - *last_heartbeat >= ZBX_TOPOLOGY_MANAGER_POLL)
+	if (now - *last_heartbeat >= ZBX_TOPOLOGY_PROCESSOR_POLL)
 	{
 		zbx_snprintf(assignments, sizeof(assignments), "heartbeat=%d", now);
 
-		if (SUCCEED != topology_manager_write_owned(db, owner, assignments))
+		if (SUCCEED != topology_processor_write_owned(db, owner, assignments))
 			return -1;
 
-		topology_manager_gap(now, *last_heartbeat, tm_clock.where);
+		topology_processor_gap(now, *last_heartbeat, tm_clock.where);
 		*last_heartbeat = now;
 	}
 
@@ -182,18 +182,18 @@ typedef struct
 	zbx_dbconn_t	*db;
 	const char	*owner;
 	int		*last_heartbeat;
-}	topology_manager_model_tick_t;
+}	topology_processor_model_tick_t;
 
-static int topology_manager_model_tick(void *data)
+static int topology_processor_model_tick(void *data)
 {
-	topology_manager_model_tick_t	*tick = (topology_manager_model_tick_t *)data;
+	topology_processor_model_tick_t	*tick = (topology_processor_model_tick_t *)data;
 
-	return topology_manager_tick(tick->db, tick->owner, tick->last_heartbeat);
+	return topology_processor_tick(tick->db, tick->owner, tick->last_heartbeat);
 }
 
 /* The crash mark lives in its own table, topo_run_mark (create/src/schema.tmpl), so that the work transaction, which writes the mark of
    the next step as its last statement, never locks the run row of topo_run the heartbeat is written to. */
-static int	topology_manager_mark_put(zbx_dbconn_t *db, const char *mark)
+static int	topology_processor_mark_put(zbx_dbconn_t *db, const char *mark)
 {
 	char	*escaped = zbx_dbconn_dyn_escape_string(db, mark);
 	int	ret = zbx_dbconn_execute(db, "insert into topo_run_mark (id,crash_mark) values (1,'%s')"
@@ -205,7 +205,7 @@ static int	topology_manager_mark_put(zbx_dbconn_t *db, const char *mark)
 }
 
 /* The mark from the coordination connection, outside the fence: not over the mark of a run that has the fence now (D227) */
-static int	topology_manager_mark_put_owned(zbx_dbconn_t *db, const char *owner, const char *mark)
+static int	topology_processor_mark_put_owned(zbx_dbconn_t *db, const char *owner, const char *mark)
 {
 	char	*mark_esc = zbx_dbconn_dyn_escape_string(db, mark), *owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
 	int	ret = zbx_dbconn_execute(db, "update topo_run_mark set crash_mark='%s' where id=1 and owner='%s'",
@@ -217,7 +217,7 @@ static int	topology_manager_mark_put_owned(zbx_dbconn_t *db, const char *owner, 
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
 }
 
-static char	*topology_manager_reporter_mark(const zbx_topology_model_t *model, zbx_uint64_t hostid,
+static char	*topology_processor_reporter_mark(const zbx_topology_model_t *model, zbx_uint64_t hostid,
 		const char *host, const char *stage)
 {
 	zbx_json_t	json;
@@ -260,7 +260,7 @@ static char	*topology_manager_reporter_mark(const zbx_topology_model_t *model, z
 	return mark;
 }
 
-static char	*topology_manager_global_mark_json(const char *step)
+static char	*topology_processor_global_mark_json(const char *step)
 {
 	zbx_json_t	json;
 	char		*mark;
@@ -282,36 +282,36 @@ typedef struct
 	const char	*stage;
 	char		operation[32];
 }
-topology_manager_plan_t;
+topology_processor_plan_t;
 
 typedef struct
 {
-	const topology_manager_plan_t	*plan;
+	const topology_processor_plan_t	*plan;
 	int				plan_num;
 	char				*committed;	/* mark text already committed for the step that comes next */
 }
-topology_manager_marks_t;
+topology_processor_marks_t;
 
-static int	topology_manager_mark_via_coord(zbx_dbconn_t *coord_db, const char *owner, topology_manager_marks_t *marks,
+static int	topology_processor_mark_via_coord(zbx_dbconn_t *coord_db, const char *owner, topology_processor_marks_t *marks,
 		const char *mark)
 {
 	if (NULL != marks->committed && 0 == strcmp(marks->committed, mark))
 		return SUCCEED;		/* the previous step committed it */
 
-	if (SUCCEED != topology_manager_mark_put_owned(coord_db, owner, mark) || SUCCEED != topology_manager_row_owned(coord_db, owner))
+	if (SUCCEED != topology_processor_mark_put_owned(coord_db, owner, mark) || SUCCEED != topology_processor_row_owned(coord_db, owner))
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock; stopping without further writes");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor lost the run lock; stopping without further writes");
 		return FAIL;
 	}
 
 	return SUCCEED;
 }
 
-static int	topology_manager_global_mark(zbx_dbconn_t *coord_db, const char *owner,
-		topology_manager_marks_t *marks, const char *step)
+static int	topology_processor_global_mark(zbx_dbconn_t *coord_db, const char *owner,
+		topology_processor_marks_t *marks, const char *step)
 {
-	char	*mark = topology_manager_global_mark_json(step);
-	int	ret = topology_manager_mark_via_coord(coord_db, owner, marks, mark);
+	char	*mark = topology_processor_global_mark_json(step);
+	int	ret = topology_processor_mark_via_coord(coord_db, owner, marks, mark);
 
 	zbx_free(mark);
 	zbx_free(marks->committed);
@@ -321,7 +321,7 @@ static int	topology_manager_global_mark(zbx_dbconn_t *coord_db, const char *owne
 
 /* the step of a crash mark in words for a user (UI spec 12.7). The page and the API read the beginning of the texts of a crash
  * (CTopologyGets::hideCrashReporter): change them together */
-static const char	*topology_manager_step_words(const char *step)
+static const char	*topology_processor_step_words(const char *step)
 {
 	if (0 == strcmp(step, "passA"))
 		return "reading the Devices and ports";
@@ -338,7 +338,7 @@ static const char	*topology_manager_step_words(const char *step)
 /* A row `running` is a crash (topology-10 section 7.1 item 3) when its owner is an earlier start of this server, or another HA node that sends
  * no heartbeat any more, or when the lock of the dead run was taken over: the owner is empty, an operator action or the housekeeper. Such an
  * owner can still work: its `owner` and `heartbeat` stay. A working run and a run stopped with the server (`interrupted`) are not a crash. */
-static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_node, zbx_uint64_t server_start)
+static int	topology_processor_detect_crash(zbx_dbconn_t *db, const char *local_node, zbx_uint64_t server_start)
 {
 	zbx_db_result_t	result, current;
 	zbx_db_row_t	row, current_row;
@@ -385,7 +385,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	else
 	{
 		remote_old = 1;
-		old = heartbeat < now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT;
+		old = heartbeat < now - ZBX_TOPOLOGY_PROCESSOR_LOCK_TIMEOUT;
 	}
 	if (0 == old)
 	{
@@ -403,10 +403,10 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 		if (NULL != stage_obj && ZBX_JSON_TYPE_STRING == stage_obj->type && NULL != host_obj &&
 				ZBX_JSON_TYPE_STRING == host_obj->type)
 			zbx_snprintf(error_text, sizeof(error_text), "The run stopped at reporter %s while %s, or right after it",
-					host_obj->data.string, topology_manager_step_words(stage_obj->data.string));
+					host_obj->data.string, topology_processor_step_words(stage_obj->data.string));
 		else if (NULL != step_obj && ZBX_JSON_TYPE_STRING == step_obj->type)
 			zbx_snprintf(error_text, sizeof(error_text), "The run stopped while %s, or right after it",
-					topology_manager_step_words(step_obj->data.string));
+					topology_processor_step_words(step_obj->data.string));
 		else
 			zbx_strlcpy(error_text, "The run stopped before its first step", sizeof(error_text));
 
@@ -453,7 +453,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	owner_esc = zbx_dbconn_dyn_escape_string(db, old_owner);
 	if (remote_old)
 		current = zbx_dbconn_select(db, "select heartbeat from topo_run where id=1 and status='running' and owner='%s'"
-				" and heartbeat<%d", owner_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT);
+				" and heartbeat<%d", owner_esc, now - ZBX_TOPOLOGY_PROCESSOR_LOCK_TIMEOUT);
 	else
 		current = zbx_dbconn_select(db, "select heartbeat from topo_run where id=1 and status='running' and owner='%s'",
 				owner_esc);
@@ -481,7 +481,7 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 				"update topo_run set status='error',error='%s',automatic_runs_stopped=1,requested_at=0,"
 				"requested_by='',requested_reason='',crash_mark='%s',owner='',heartbeat=0,finished_at=%d"
 				" where id=1 and status='running' and owner='%s' and heartbeat<%d",
-				escaped_error, escaped_mark, now, owner_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT);
+				escaped_error, escaped_mark, now, owner_esc, now - ZBX_TOPOLOGY_PROCESSOR_LOCK_TIMEOUT);
 	else
 		ret = zbx_dbconn_execute(db,
 				"update topo_run set status='error',error='%s',automatic_runs_stopped=1,requested_at=0,"
@@ -491,11 +491,11 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 	zbx_free(owner_esc);
 	if (ZBX_DB_OK < ret)
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager detected a crashed run: %s; mark:%s",
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor detected a crashed run: %s; mark:%s",
 				error_text, wrapper.buffer);
 	}
 	else
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager could not record a crashed run");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor could not record a crashed run");
 	zbx_free(escaped_mark);
 	zbx_free(escaped_error);
 	zbx_json_free(&wrapper);
@@ -504,12 +504,12 @@ static int	topology_manager_detect_crash(zbx_dbconn_t *db, const char *local_nod
 }
 
 /* D101: the fence. The token of the run goes into topo_run_mark.owner, one statement of the coordination connection (a transaction of its own), right after the lease is taken and before the first write
-   to the model. It waits for a step of the old owner that holds the row; ZBX_TOPOLOGY_MANAGER_FENCE_WAIT seconds at most (the lock wait of this connection for this statement). FAIL: it timed out or failed. The
-   same statement clears the crash mark of the run before (topology_manager_take_request did that in a statement of its own). */
-#define ZBX_TOPOLOGY_MANAGER_FENCE_WAIT	20
+   to the model. It waits for a step of the old owner that holds the row; ZBX_TOPOLOGY_PROCESSOR_FENCE_WAIT seconds at most (the lock wait of this connection for this statement). FAIL: it timed out or failed. The
+   same statement clears the crash mark of the run before (topology_processor_take_request did that in a statement of its own). */
+#define ZBX_TOPOLOGY_PROCESSOR_FENCE_WAIT	20
 
 /* the `set` fragment that puts the columns of the run row that the take wrote back as they were (D103 item 7); NULL values stay NULL */
-static char	*topology_manager_sql_text(zbx_dbconn_t *db, const char *name, const char *value)
+static char	*topology_processor_sql_text(zbx_dbconn_t *db, const char *name, const char *value)
 {
 	char	*esc, *out;
 
@@ -521,15 +521,15 @@ static char	*topology_manager_sql_text(zbx_dbconn_t *db, const char *name, const
 	return out;
 }
 
-static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
+static int	topology_processor_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
 		const char *reason, const char *by, const char *error, int clear_mark, const char *row_sql);
 
-static int	topology_manager_fence_take(zbx_dbconn_t *db, const char *owner)
+static int	topology_processor_fence_take(zbx_dbconn_t *db, const char *owner)
 {
 	char		*owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
-	int		ret = FAIL, wait = ZBX_TOPOLOGY_MANAGER_FENCE_WAIT;
+	int		ret = FAIL, wait = ZBX_TOPOLOGY_PROCESSOR_FENCE_WAIT;
 
-#if defined(ZBX_TOPOLOGY_MANAGER_DEBUG)
+#if defined(ZBX_TOPOLOGY_PROCESSOR_DEBUG)
 	{
 		/* the tests (lab/c_fence_check.py): a shorter wait; read only in a debug build, as ZBX_TOPOLOGY_FAILPOINT (D103 item 9) */
 		const char	*wait_env = getenv("ZBX_TOPOLOGY_FENCE_WAIT");
@@ -559,9 +559,9 @@ static int	topology_manager_fence_take(zbx_dbconn_t *db, const char *owner)
 }
 
 /* the time when the floor of a waiting `data` request ends (set by the take that found the floor holding, server/036): the loop looks at the run row then, not at its next poll */
-static int	topology_manager_floor_end = 0;
+static int	topology_processor_floor_end = 0;
 
-static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, int *request_at,
+static int	topology_processor_take_request(zbx_dbconn_t *db, const char *owner, int *request_at,
 		char **request_reason, char **request_by)
 {
 	zbx_db_result_t	result;
@@ -569,7 +569,7 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	char		*reason_esc, *by_esc, *owner_esc, *row_sql = NULL, *part[9];
 	int		now = (int)time(NULL), ret = FAIL, wait = 0;
 
-	topology_manager_floor_end = 0;
+	topology_processor_floor_end = 0;
 	result = zbx_dbconn_select(db, "select requested_at,requested_reason,requested_by,finished_at"
 			",automatic_runs_stopped,owner,heartbeat,status,started_at,started_by,started_reason,run_id,error"
 			",summary,crash_mark from topo_run where id=1");
@@ -586,24 +586,24 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	*request_reason = zbx_strdup(NULL, row[1]);
 	*request_by = zbx_strdup(NULL, row[2]);
 	if (0 == *request_at || (0 != atoi(row[4]) && 0 != strcmp(row[1], "user")) ||
-			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT) ||
+			(0 != strcmp(row[5], "") && atoi(row[6]) >= now - ZBX_TOPOLOGY_PROCESSOR_LOCK_TIMEOUT) ||
 			0 != (wait = zbx_topology_data_run_wait(row[1], atoi(row[3]), now)))
 	{
 		if (0 != *request_at && 0 != wait && 0 == atoi(row[4]))
-			topology_manager_floor_end = now + wait;
+			topology_processor_floor_end = now + wait;
 		zbx_db_free_result(result);
 		return SUCCEED;
 	}
 	/* the run row as it is before the take: a take that cannot write the fence puts it back (D103 item 7) */
-	part[0] = topology_manager_sql_text(db, "status", row[7]);
+	part[0] = topology_processor_sql_text(db, "status", row[7]);
 	part[1] = zbx_dsprintf(NULL, "started_at=%d", atoi(row[8]));
 	part[2] = zbx_dsprintf(NULL, "finished_at=%d", atoi(row[3]));
-	part[3] = topology_manager_sql_text(db, "started_by", row[9]);
-	part[4] = topology_manager_sql_text(db, "started_reason", row[10]);
-	part[5] = topology_manager_sql_text(db, "run_id", row[11]);
-	part[6] = topology_manager_sql_text(db, "error", row[12]);
-	part[7] = topology_manager_sql_text(db, "summary", row[13]);
-	part[8] = topology_manager_sql_text(db, "crash_mark", row[14]);
+	part[3] = topology_processor_sql_text(db, "started_by", row[9]);
+	part[4] = topology_processor_sql_text(db, "started_reason", row[10]);
+	part[5] = topology_processor_sql_text(db, "run_id", row[11]);
+	part[6] = topology_processor_sql_text(db, "error", row[12]);
+	part[7] = topology_processor_sql_text(db, "summary", row[13]);
+	part[8] = topology_processor_sql_text(db, "crash_mark", row[14]);
 	row_sql = zbx_dsprintf(NULL, "%s,%s,%s,%s,%s,%s,%s,%s,%s", part[0], part[1], part[2], part[3], part[4],
 			part[5], part[6], part[7], part[8]);
 	for (int i = 0; i < 9; i++)
@@ -620,7 +620,7 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 			"requested_at=0,requested_by='',requested_reason='' where id=1 and requested_at=%d"
 			" and requested_reason='%s' and requested_by='%s' and (owner='' or heartbeat<%d)"
 			" and (automatic_runs_stopped=0 or requested_reason='user')",
-			owner_esc, now, now, owner, *request_at, reason_esc, by_esc, now - ZBX_TOPOLOGY_MANAGER_LOCK_TIMEOUT);
+			owner_esc, now, now, owner, *request_at, reason_esc, by_esc, now - ZBX_TOPOLOGY_PROCESSOR_LOCK_TIMEOUT);
 	zbx_free(reason_esc);
 	zbx_free(by_esc);
 	zbx_free(owner_esc);
@@ -631,17 +631,17 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 		return FAIL;
 	}
 
-	if (SUCCEED != topology_manager_row_owned(db, owner))
+	if (SUCCEED != topology_processor_row_owned(db, owner))
 	{
 		zbx_free(row_sql);
 		return 1;
 	}
-	if (SUCCEED != topology_manager_fence_take(db, owner))
+	if (SUCCEED != topology_processor_fence_take(db, owner))
 	{
 		/* a step of the old owner is still open: free the lease, put the request and the run row back as they were, the next poll tries again (D103 item 7: no `interrupted`, no text in `error`) */
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager could not write the fence (a step of the previous run is still open);"
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor could not write the fence (a step of the previous run is still open);"
 				" the run did not start");
-		(void)topology_manager_restore_request(db, owner, *request_at, *request_reason, *request_by, NULL, 0,
+		(void)topology_processor_restore_request(db, owner, *request_at, *request_reason, *request_by, NULL, 0,
 				row_sql);
 		zbx_free(row_sql);
 
@@ -652,7 +652,7 @@ static int	topology_manager_take_request(zbx_dbconn_t *db, const char *owner, in
 	return 2;
 }
 
-static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
+static int	topology_processor_restore_request(zbx_dbconn_t *db, const char *owner, int request_at,
 		const char *reason, const char *by, const char *error, int clear_mark, const char *row_sql)
 {
 	char	*reason_esc, *by_esc, *owner_esc, *error_esc, *mid;
@@ -691,7 +691,7 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 
 	if (ZBX_DB_OK >= ret)
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock while restoring the interrupted request");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor lost the run lock while restoring the interrupted request");
 		return FAIL;
 	}
 
@@ -699,7 +699,7 @@ static int	topology_manager_restore_request(zbx_dbconn_t *db, const char *owner,
 }
 
 /* a setting of Administration -> General -> Topology; NULL when the row is not there */
-static char	*topology_manager_read_setting(zbx_dbconn_t *db, const char *column, const char *name)
+static char	*topology_processor_read_setting(zbx_dbconn_t *db, const char *column, const char *name)
 {
 	zbx_db_result_t	result;
 	zbx_db_row_t	row;
@@ -716,7 +716,7 @@ static char	*topology_manager_read_setting(zbx_dbconn_t *db, const char *column,
 	return value;
 }
 
-static void	topology_manager_audit_field(zbx_jv_t *details, const char *name, const char *value)
+static void	topology_processor_audit_field(zbx_jv_t *details, const char *name, const char *value)
 {
 	char	key[64];
 	zbx_jv_t	*field;
@@ -739,7 +739,7 @@ static void	topology_manager_audit_field(zbx_jv_t *details, const char *name, co
  *           (D180). A failure to write does not fail the run                 *
  *                                                                            *
  ******************************************************************************/
-static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const zbx_jv_t *summary)
+static void	topology_processor_audit(zbx_dbconn_t *db, const char *status, const zbx_jv_t *summary)
 {
 	static const char *const	counts[] = {"devices_created", "links_created", "links_removed",
 			"links_faded"};
@@ -751,7 +751,7 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 			*name_esc;
 	int		changed = 0, system_actions = 1;
 
-	if (NULL != (value = topology_manager_read_setting(db, "value_int", "auditlog_enabled")))
+	if (NULL != (value = topology_processor_read_setting(db, "value_int", "auditlog_enabled")))
 	{
 		int	enabled = atoi(value);
 
@@ -761,7 +761,7 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 			return;
 	}
 
-	if (NULL != (value = topology_manager_read_setting(db, "value_int", "auditlog_mode")))
+	if (NULL != (value = topology_processor_read_setting(db, "value_int", "auditlog_mode")))
 	{
 		system_actions = atoi(value);
 		zbx_free(value);
@@ -788,23 +788,23 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 		goto out;
 
 	details = zbx_jv_obj();
-	topology_manager_audit_field(details, "id", "1");
-	topology_manager_audit_field(details, "name", row[0]);
-	topology_manager_audit_field(details, "status", result_name);
-	topology_manager_audit_field(details, "requested_by", '\0' != *row[3] ? row[3] : "Zabbix server");
-	topology_manager_audit_field(details, "requested_reason", row[4]);
-	topology_manager_audit_field(details, "started_at", row[1]);
-	topology_manager_audit_field(details, "finished_at", row[2]);
+	topology_processor_audit_field(details, "id", "1");
+	topology_processor_audit_field(details, "name", row[0]);
+	topology_processor_audit_field(details, "status", result_name);
+	topology_processor_audit_field(details, "requested_by", '\0' != *row[3] ? row[3] : "Zabbix server");
+	topology_processor_audit_field(details, "requested_reason", row[4]);
+	topology_processor_audit_field(details, "started_at", row[1]);
+	topology_processor_audit_field(details, "finished_at", row[2]);
 
 	for (size_t i = 0; i < ARRSIZE(counts); i++)
 	{
 		zbx_snprintf(number, sizeof(number), ZBX_FS_I64, zbx_jv_get_int(summary, counts[i], 0));
-		topology_manager_audit_field(details, counts[i], number);
+		topology_processor_audit_field(details, counts[i], number);
 	}
 
 	zbx_snprintf(number, sizeof(number), ZBX_FS_I64,
 			zbx_jv_get_int(zbx_jv_get(summary, "duplicate_candidates"), "new", 0));
-	topology_manager_audit_field(details, "duplicate_candidates_new", number);
+	topology_processor_audit_field(details, "duplicate_candidates_new", number);
 
 	zbx_new_cuid(auditid);
 	zbx_new_cuid(recordsetid);
@@ -818,7 +818,7 @@ static void	topology_manager_audit(zbx_dbconn_t *db, const char *status, const z
 			" values ('%s',null,'Zabbix server',%d,0,'',1,'%s',62,'%s','%s')",
 			auditid, (int)time(NULL), name_esc, recordsetid, text_esc))
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager could not write the audit record of the run");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor could not write the audit record of the run");
 	}
 
 	zbx_free(name_esc);
@@ -829,7 +829,7 @@ out:
 	zbx_db_free_result(result);
 }
 
-static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const char *reason, const char *status,
+static int	topology_processor_finish(zbx_dbconn_t *db, const char *owner, const char *reason, const char *status,
 		const char *error, const zbx_jv_t *summary_jv)
 {
 	char	*owner_esc, *status_esc, *error_esc = NULL, *summary_esc, *summary;
@@ -855,11 +855,11 @@ static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const ch
 
 	if (ZBX_DB_OK >= ret)
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock while finishing");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor lost the run lock while finishing");
 		return FAIL;
 	}
 
-	topology_manager_audit(db, status, summary_jv);
+	topology_processor_audit(db, status, summary_jv);
 
 	return SUCCEED;
 }
@@ -867,13 +867,13 @@ static int	topology_manager_finish(zbx_dbconn_t *db, const char *owner, const ch
 /* A run that lost its lock is no crash (topology-10 section 7.1 item 3, D227): the process that finds it ends its own run row, found by the
  * status and the run_id. `owner` and `heartbeat` are of the new owner and stay, and the automatic runs go on. Called after every run and
  * after a take that did not start one: nothing matches when the run has ended, or when another node has started a run since. When this write
- * fails too, the row stays `running` and topology_manager_detect_crash() finds it. */
-static void	topology_manager_end_lost(zbx_dbconn_t *db, const char *owner)
+ * fails too, the row stays `running` and topology_processor_detect_crash() finds it. */
+static void	topology_processor_end_lost(zbx_dbconn_t *db, const char *owner)
 {
 	char	*owner_esc = zbx_dbconn_dyn_escape_string(db, owner);
 	int	ret;
 
-	/* a run that a user requested ends the stop of the automatic runs, as in topology_manager_finish() */
+	/* a run that a user requested ends the stop of the automatic runs, as in topology_processor_finish() */
 	ret = zbx_dbconn_execute(db, "update topo_run set status='error',finished_at=%d,"
 			"error='The run lost its lock: the database did not answer for too long',"
 			"automatic_runs_stopped=if(started_reason='user',0,automatic_runs_stopped)"
@@ -882,18 +882,18 @@ static void	topology_manager_end_lost(zbx_dbconn_t *db, const char *owner)
 
 	if (ZBX_DB_OK < ret)
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager: the run lost its lock and ended with an error");
-		topology_manager_audit(db, "error", NULL);
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor: the run lost its lock and ended with an error");
+		topology_processor_audit(db, "error", NULL);
 	}
 }
 
-static int	topology_manager_debug_crash(const char *point)
+static int	topology_processor_debug_crash(const char *point)
 {
-#if defined(ZBX_TOPOLOGY_MANAGER_DEBUG)
+#if defined(ZBX_TOPOLOGY_PROCESSOR_DEBUG)
 	const char	*failpoint = getenv("ZBX_TOPOLOGY_FAILPOINT");
 	if (NULL != failpoint && 0 == strcmp(failpoint, point))
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager debug failpoint reached: %s", point);
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor debug failpoint reached: %s", point);
 		abort();
 	}
 #else
@@ -902,7 +902,7 @@ static int	topology_manager_debug_crash(const char *point)
 	return SUCCEED;
 }
 
-static void	topology_manager_drop_candidates(zbx_topology_run_t *run, zbx_uint64_t hostid)
+static void	topology_processor_drop_candidates(zbx_topology_run_t *run, zbx_uint64_t hostid)
 {
 	/* PHP: $link_candidates / $neighbor_snapshots of the failed reporter are dropped from Phase 2 */
 	for (int i = zbx_jv_len(run->link_candidates) - 1; 0 <= i; i--)
@@ -917,16 +917,16 @@ static void	topology_manager_drop_candidates(zbx_topology_run_t *run, zbx_uint64
 	}
 }
 
-static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
-		zbx_topology_model_t *model, zbx_topology_run_t *run, topology_manager_marks_t *marks, int idx,
+static int	topology_processor_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
+		zbx_topology_model_t *model, zbx_topology_run_t *run, topology_processor_marks_t *marks, int idx,
 		int *last_heartbeat)
 {
-	const topology_manager_plan_t	*step = &marks->plan[idx];
+	const topology_processor_plan_t	*step = &marks->plan[idx];
 	zbx_uint64_t	hostid = step->hostid;
 	const char	*host = step->host, *stage = step->stage, *operation = step->operation;
 	char		*mark, failpoint[128];
 
-	topology_manager_where(operation);
+	topology_processor_where(operation);
 	int		tick;
 	zbx_topology_model_reporter_t *host_reporter = NULL;
 	for (int i = 0; i < model->reporters.values_num; i++)
@@ -942,22 +942,22 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 	if (NULL == host_reporter || 0 != host_reporter->failed)
 		return SUCCEED;
 
-	tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+	tick = topology_processor_tick(coord_db, owner, last_heartbeat);
 	if (0 == tick)
 		return 0;
 	if (FAIL == tick)
 		return FAIL;
-	mark = topology_manager_reporter_mark(model, hostid, host, stage);
-	if (SUCCEED != topology_manager_mark_via_coord(coord_db, owner, marks, mark))
+	mark = topology_processor_reporter_mark(model, hostid, host, stage);
+	if (SUCCEED != topology_processor_mark_via_coord(coord_db, owner, marks, mark))
 	{
 		zbx_free(mark);
 		return FAIL;
 	}
 	zbx_free(marks->committed);	/* a rolled back step leaves no mark of its successor */
-	zabbix_log(LOG_LEVEL_DEBUG, "topology manager reporter step: hostid:" ZBX_FS_UI64 " host:%s stage:%s mark:%s",
+	zabbix_log(LOG_LEVEL_DEBUG, "topology processor reporter step: hostid:" ZBX_FS_UI64 " host:%s stage:%s mark:%s",
 			hostid, host, stage, mark);
 
-#if defined(ZBX_TOPOLOGY_MANAGER_DEBUG)
+#if defined(ZBX_TOPOLOGY_PROCESSOR_DEBUG)
 	{
 		const char *failpoint = getenv("ZBX_TOPOLOGY_FAILPOINT");
 		int seconds = NULL != failpoint && 0 == strncmp(failpoint, "sleep:", 6) ? atoi(failpoint + 6) : 0;
@@ -969,7 +969,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 				return 0;
 			}
 			zbx_sleep(1);
-			tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+			tick = topology_processor_tick(coord_db, owner, last_heartbeat);
 			if (0 == tick || FAIL == tick)
 			{
 				zbx_free(mark);
@@ -996,7 +996,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 		{
 			zbx_topology_model_reporter_t	*reporter =
 					(zbx_topology_model_reporter_t *)model->reporters.values[i];
-			topology_manager_model_tick_t self_tick;
+			topology_processor_model_tick_t self_tick;
 
 			if (hostid != reporter->hostid)
 				continue;
@@ -1005,7 +1005,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 				zbx_dbconn_rollback(work_db);
 				return 0;
 			}
-			tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+			tick = topology_processor_tick(coord_db, owner, last_heartbeat);
 			if (1 != tick)
 			{
 				zbx_dbconn_rollback(work_db);
@@ -1015,10 +1015,10 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 			self_tick.owner = owner;
 			self_tick.last_heartbeat = last_heartbeat;
 			if (0 == strcmp(operation, "self"))
-				ret = zbx_topology_self_identity(run, work_db, model, reporter, topology_manager_model_tick,
+				ret = zbx_topology_self_identity(run, work_db, model, reporter, topology_processor_model_tick,
 						&self_tick);
 			else if (0 == strcmp(operation, "ports"))
-				ret = zbx_topology_self_ports(run, work_db, model, reporter, topology_manager_model_tick,
+				ret = zbx_topology_self_ports(run, work_db, model, reporter, topology_processor_model_tick,
 						&self_tick);
 			else
 			{
@@ -1037,7 +1037,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 				if (SUCCEED == ret && 0 == group)
 				{
 					zbx_snprintf(failpoint, sizeof(failpoint), "reporter:" ZBX_FS_UI64 ":passB", hostid);
-					(void)topology_manager_debug_crash(failpoint);
+					(void)topology_processor_debug_crash(failpoint);
 				}
 			}
 			if (SUCCEED != ret)
@@ -1050,14 +1050,14 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 				zbx_topology_ports_cache_clear(run, 0);
 				if (1 == ret || 0 == ZBX_IS_RUNNING() || 0 != run->stopped)
 					return 0;
-				if (SUCCEED != topology_manager_row_owned(coord_db, owner))
+				if (SUCCEED != topology_processor_row_owned(coord_db, owner))
 					return FAIL;
-				zabbix_log(LOG_LEVEL_WARNING, "topology manager reporter step failed: hostid:" ZBX_FS_UI64 " step:%s",
+				zabbix_log(LOG_LEVEL_WARNING, "topology processor reporter step failed: hostid:" ZBX_FS_UI64 " step:%s",
 						hostid, operation);
 				zbx_jv_inc(zbx_jv_obj_at(run->summary, "reporters_skipped"), "error", 1);
 				if (0 == strncmp(operation, "neighbors:", 10))
 				{
-					topology_manager_drop_candidates(run, hostid);
+					topology_processor_drop_candidates(run, hostid);
 					zbx_topology_self_note_failed(run, model, reporter, "neighbors", "step failed");
 					reporter->failed = 1;
 					reporter->failed_step = zbx_strdup(reporter->failed_step, "neighbors");
@@ -1076,7 +1076,7 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 			zbx_dbconn_rollback(work_db);
 			return 0;
 		}
-		tick = topology_manager_tick(coord_db, owner, last_heartbeat);
+		tick = topology_processor_tick(coord_db, owner, last_heartbeat);
 		if (1 != tick)
 		{
 			zbx_dbconn_rollback(work_db);
@@ -1085,14 +1085,14 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 		if (0 == strcmp(operation, "ports"))
 		{
 			zbx_snprintf(failpoint, sizeof(failpoint), "reporter:" ZBX_FS_UI64 ":passA", hostid);
-			(void)topology_manager_debug_crash(failpoint);
+			(void)topology_processor_debug_crash(failpoint);
 		}
 		{
 			char	*next = NULL;
 
 			for (int n = idx + 1; n < marks->plan_num && NULL == next; n++)
 			{
-				const topology_manager_plan_t	*ahead = &marks->plan[n];
+				const topology_processor_plan_t	*ahead = &marks->plan[n];
 
 				for (int i = 0; i < model->reporters.values_num; i++)
 				{
@@ -1102,15 +1102,15 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 					if (ahead->hostid == reporter->hostid)
 					{
 						if (0 == reporter->failed)
-							next = topology_manager_reporter_mark(model, ahead->hostid,
+							next = topology_processor_reporter_mark(model, ahead->hostid,
 									ahead->host, ahead->stage);
 						break;
 					}
 				}
 			}
 			if (NULL == next)
-				next = topology_manager_global_mark_json("resolve");
-			if (SUCCEED != topology_manager_mark_put(work_db, next))
+				next = topology_processor_global_mark_json("resolve");
+			if (SUCCEED != topology_processor_mark_put(work_db, next))
 			{
 				zbx_free(next);
 				zbx_dbconn_rollback(work_db);
@@ -1133,12 +1133,12 @@ static int	topology_manager_step(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, 
 
 	if (0 == ZBX_IS_RUNNING())
 		return 0;
-	(void)topology_manager_debug_crash("between_reporter_steps");
+	(void)topology_processor_debug_crash("between_reporter_steps");
 
 	return SUCCEED;
 }
 
-static int	topology_manager_commit(zbx_dbconn_t *db)
+static int	topology_processor_commit(zbx_dbconn_t *db)
 {
 	int	ret;
 
@@ -1154,15 +1154,15 @@ static int	topology_manager_commit(zbx_dbconn_t *db)
 
 /* Everything of the PHP normalize stage that is not the load of the reporters, and the start of a full run:
  * the pseudo port reindex, the decision records, the accepted manual links (the PHP run) */
-static int	topology_manager_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
+static int	topology_processor_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		zbx_topology_run_t *run, zbx_topology_model_t *model, int *last_heartbeat)
 {
 	ZBX_UNUSED(model);
-	if (1 != topology_manager_tick(coord_db, owner, last_heartbeat))
+	if (1 != topology_processor_tick(coord_db, owner, last_heartbeat))
 		return FAIL;
 	if (SUCCEED != zbx_topology_begin(run))
 		return FAIL;
-	if (SUCCEED != zbx_topology_farport_reindex_pseudo_ports(run) || SUCCEED != topology_manager_commit(work_db))
+	if (SUCCEED != zbx_topology_farport_reindex_pseudo_ports(run) || SUCCEED != topology_processor_commit(work_db))
 	{
 		zbx_dbconn_rollback(work_db);
 		return FAIL;
@@ -1178,11 +1178,11 @@ static int	topology_manager_prepare(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		zbx_dbconn_rollback(work_db);
 		return FAIL;
 	}
-	return topology_manager_commit(work_db);
+	return topology_processor_commit(work_db);
 }
 
 /* Resolve: the operator records, then Phase 2 (links and observations) in one transaction (the PHP run) */
-static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
+static int	topology_processor_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		zbx_topology_run_t *run, int *last_heartbeat,
 		zbx_topology_model_t *model)
 {
@@ -1206,7 +1206,7 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 		zbx_dbconn_rollback(work_db);
 		return 0;
 	}
-	if (SUCCEED != topology_manager_commit(work_db))
+	if (SUCCEED != topology_processor_commit(work_db))
 		return FAIL;
 	/* model 8.4: the gone rows are resolved after every reporter has made its Devices; the pass writes nothing */
 	if (SUCCEED != zbx_topology_pass_gone(run, model))
@@ -1261,7 +1261,7 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 			run->summary = stored;
 			stored = NULL;
 			zbx_jv_inc(zbx_jv_obj_at(run->summary, "reporters_skipped"), "error", 1);
-			zabbix_log(LOG_LEVEL_WARNING, "topology manager: failed to resolve the neighbor links");
+			zabbix_log(LOG_LEVEL_WARNING, "topology processor: failed to resolve the neighbor links");
 		}
 	}
 	else if (0 != run->stopped)
@@ -1271,8 +1271,8 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 	}
 	else
 	{
-		(void)topology_manager_debug_crash("resolve:before_commit");
-		if (SUCCEED != topology_manager_commit(work_db))
+		(void)topology_processor_debug_crash("resolve:before_commit");
+		if (SUCCEED != topology_processor_commit(work_db))
 			ret = FAIL;
 	}
 	zbx_jv_free(stored);
@@ -1280,35 +1280,35 @@ static int	topology_manager_resolve(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_d
 	return ret;
 }
 
-static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
+static int	topology_processor_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, const char *owner,
 		int request_at, const char *reason, const char *requested_by)
 {
 	zbx_vector_uint64_t	hostids;
-	topology_manager_plan_t	*plan = NULL;
-	topology_manager_marks_t	marks = {NULL, 0, NULL};
+	topology_processor_plan_t	*plan = NULL;
+	topology_processor_marks_t	marks = {NULL, 0, NULL};
 	zbx_vector_str_t	hosts;
 	zbx_topology_model_t	model;
-	topology_manager_model_tick_t	model_tick;
+	topology_processor_model_tick_t	model_tick;
 	zbx_topology_run_t	run;
 	int		last_heartbeat = (int)time(NULL), status = SUCCEED;
 	int		model_loaded = 0;
 
 	ZBX_UNUSED(request_at);
 	ZBX_UNUSED(requested_by);
-	topology_manager_clock_start();
-	topology_manager_where("normalize");
+	topology_processor_clock_start();
+	topology_processor_where("normalize");
 	zbx_vector_uint64_create(&hostids);
 	zbx_vector_str_create(&hosts);
 	model_tick.db = coord_db;
 	model_tick.owner = owner;
 	model_tick.last_heartbeat = &last_heartbeat;
-	zbx_topology_run_init(&run, work_db, (int)time(NULL), topology_manager_model_tick, &model_tick);
+	zbx_topology_run_init(&run, work_db, (int)time(NULL), topology_processor_model_tick, &model_tick);
 	run.full_run = 1;
 	zbx_strlcpy(run.fence_owner, owner, sizeof(run.fence_owner));	/* D101: every work transaction starts with the check of the fence */
 	zbx_strlcpy(run.run_id, owner, sizeof(run.run_id));	/* the run row has left(owner, 32) as run_id */
 	if (SUCCEED == status)
 	{
-		int	load_status = zbx_topology_model_load(work_db, topology_manager_model_tick, &model_tick, &model);
+		int	load_status = zbx_topology_model_load(work_db, topology_processor_model_tick, &model_tick, &model);
 		if (SUCCEED != load_status)
 			status = FAIL;
 		else
@@ -1336,11 +1336,11 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 
 	/* ---- the stages before pass A (PHP normalize stage that is not the load itself) ---- */
 	if (SUCCEED == status)
-		status = topology_manager_prepare(work_db, coord_db, owner, &run, &model, &last_heartbeat);
+		status = topology_processor_prepare(work_db, coord_db, owner, &run, &model, &last_heartbeat);
 
 	if (SUCCEED == status)
 	{
-		status = zbx_topology_self_prepare(&run, work_db, &model, topology_manager_model_tick, &model_tick);
+		status = zbx_topology_self_prepare(&run, work_db, &model, topology_processor_model_tick, &model_tick);
 	}
 
 	if (SUCCEED == status)
@@ -1348,12 +1348,12 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		/* the steps in order: self, ports, then neighbors:0..3 for each reporter */
 		int	n = hostids.values_num;
 
-		plan = (topology_manager_plan_t *)zbx_malloc(NULL, sizeof(topology_manager_plan_t) * (size_t)(6 * n + 1));
+		plan = (topology_processor_plan_t *)zbx_malloc(NULL, sizeof(topology_processor_plan_t) * (size_t)(6 * n + 1));
 		for (int k = 0; k < 6; k++)
 		{
 			for (int i = 0; i < n; i++)
 			{
-				topology_manager_plan_t	*step = &plan[k * n + i];
+				topology_processor_plan_t	*step = &plan[k * n + i];
 
 				step->hostid = hostids.values[i];
 				step->host = hosts.values[i];
@@ -1369,47 +1369,47 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		marks.plan = plan;
 		marks.plan_num = 6 * n;
 	}
-	topology_manager_stage(TM_SELF);
+	topology_processor_stage(TM_SELF);
 	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
-		status = topology_manager_step(work_db, coord_db, owner, &model, &run, &marks, i, &last_heartbeat);
+		status = topology_processor_step(work_db, coord_db, owner, &model, &run, &marks, i, &last_heartbeat);
 	if (SUCCEED == status)
 	{
-		if (SUCCEED != zbx_topology_self_after_identity(&run, work_db, &model, topology_manager_model_tick,
+		if (SUCCEED != zbx_topology_self_after_identity(&run, work_db, &model, topology_processor_model_tick,
 				&model_tick))
 			status = FAIL;
 	}
 	for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
-		status = topology_manager_step(work_db, coord_db, owner, &model, &run, &marks,
+		status = topology_processor_step(work_db, coord_db, owner, &model, &run, &marks,
 				hostids.values_num + i, &last_heartbeat);
-	topology_manager_stage(TM_OBSERVE);
+	topology_processor_stage(TM_OBSERVE);
 	/* pass B: the four groups of PHP (model 6.5, 2.56), each reporter in hostid order, each part its own transaction */
 	for (int group = 0; group < 4; group++)
 	{
 		for (int i = 0; SUCCEED == status && i < hostids.values_num; i++)
-			status = topology_manager_step(work_db, coord_db, owner, &model, &run, &marks,
+			status = topology_processor_step(work_db, coord_db, owner, &model, &run, &marks,
 					(2 + group) * hostids.values_num + i, &last_heartbeat);
 	}
 
-	if (SUCCEED == status && 1 != topology_manager_tick(coord_db, owner, &last_heartbeat))
+	if (SUCCEED == status && 1 != topology_processor_tick(coord_db, owner, &last_heartbeat))
 		status = FAIL;
-	if (SUCCEED == status && SUCCEED != topology_manager_global_mark(coord_db, owner, &marks, "resolve"))
+	if (SUCCEED == status && SUCCEED != topology_processor_global_mark(coord_db, owner, &marks, "resolve"))
 		status = FAIL;
-	topology_manager_stage(TM_RECONCILE);
-	topology_manager_where("resolve");
+	topology_processor_stage(TM_RECONCILE);
+	topology_processor_where("resolve");
 	if (SUCCEED == status)
 	{
-		(void)topology_manager_debug_crash("global:resolve");
-		status = topology_manager_resolve(work_db, coord_db, owner, &run, &last_heartbeat, &model);
+		(void)topology_processor_debug_crash("global:resolve");
+		status = topology_processor_resolve(work_db, coord_db, owner, &run, &last_heartbeat, &model);
 	}
-	if (SUCCEED == status && 1 != topology_manager_tick(coord_db, owner, &last_heartbeat))
+	if (SUCCEED == status && 1 != topology_processor_tick(coord_db, owner, &last_heartbeat))
 		status = FAIL;
-	if (SUCCEED == status && SUCCEED != topology_manager_global_mark(coord_db, owner, &marks, "finish"))
+	if (SUCCEED == status && SUCCEED != topology_processor_global_mark(coord_db, owner, &marks, "finish"))
 		status = FAIL;
 	if (SUCCEED == status)
 	{
 		run.full_run = 1;
-		topology_manager_stage(TM_CLOSING);
-		topology_manager_where("closing");
+		topology_processor_stage(TM_CLOSING);
+		topology_processor_where("closing");
 		if (SUCCEED != zbx_topology_close_run(&run, &model))
 			status = FAIL;
 		else if (0 != run.stopped)
@@ -1417,8 +1417,8 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	}
 	if (SUCCEED == status)
 	{
-		(void)topology_manager_debug_crash("global:finish");
-		(void)topology_manager_debug_crash("after_last_step");
+		(void)topology_processor_debug_crash("global:finish");
+		(void)topology_processor_debug_crash("after_last_step");
 	}
 
 	zbx_free(plan);
@@ -1430,7 +1430,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	if (0 == ZBX_IS_RUNNING() || 0 != run.stopped)
 	{
 		int restore_status = 0 != run.stopped && -1 == run.stopped ? SUCCEED :
-				topology_manager_restore_request(coord_db, owner, request_at, reason, requested_by,
+				topology_processor_restore_request(coord_db, owner, request_at, reason, requested_by,
 						"The run was stopped by a stop of the server", 1, NULL);
 		if (0 != model_loaded)
 			zbx_topology_model_clear(&model);
@@ -1442,9 +1442,9 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 
 	if (FAIL == status)
 	{
-		if (SUCCEED == topology_manager_row_owned(coord_db, owner))
-			(void)topology_manager_finish(coord_db, owner, reason, "error",
-					"The topology manager could not complete the run", run.summary);
+		if (SUCCEED == topology_processor_row_owned(coord_db, owner))
+			(void)topology_processor_finish(coord_db, owner, reason, "error",
+					"The topology processor could not complete the run", run.summary);
 		if (0 != model_loaded)
 			zbx_topology_model_clear(&model);
 		zbx_topology_run_clear(&run);
@@ -1454,7 +1454,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 		char	error[160] = "";
 		int	run_ok;
 
-		topology_manager_stats(&run, last_heartbeat);
+		topology_processor_stats(&run, last_heartbeat);
 		run_ok = 0 != run.close_ok && 0 == run.phase_2_failed;
 
 		if (0 != run.phase_2_failed)
@@ -1468,14 +1468,14 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 			{
 				const zbx_jv_t	*reporter = zbx_jv_val_at(skipped, i);
 
-				zabbix_log(LOG_LEVEL_WARNING, "topology manager cannot process reporter \"%s\": %s",
+				zabbix_log(LOG_LEVEL_WARNING, "topology processor cannot process reporter \"%s\": %s",
 						zbx_jv_get_str(reporter, "host", ""), zbx_jv_get_str(reporter, "reason", ""));
 			}
 
 			zbx_snprintf(error, sizeof(error), "No reporter could be processed (%d failed). See the log of"
 					" Zabbix server.", run.close_skipped);
 		}
-		status = topology_manager_finish(coord_db, owner, reason, 0 != run_ok ? "done" : "error", error,
+		status = topology_processor_finish(coord_db, owner, reason, 0 != run_ok ? "done" : "error", error,
 				run.summary);
 	}
 	if (0 != model_loaded)
@@ -1484,7 +1484,7 @@ static int	topology_manager_run(zbx_dbconn_t *work_db, zbx_dbconn_t *coord_db, c
 	return status;
 }
 
-ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
+ZBX_THREAD_ENTRY(zbx_topology_processor_thread, args)
 {
 	zbx_thread_args_t	*thread_args = (zbx_thread_args_t *)args;
 	zbx_dbconn_t		*work_db, *coord_db;
@@ -1504,12 +1504,12 @@ ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
 #else
 	server_pid = (int)getppid();
 #endif
-	zabbix_log(LOG_LEVEL_INFORMATION, "topology manager started");
+	zabbix_log(LOG_LEVEL_INFORMATION, "topology processor started");
 	work_db = zbx_dbconn_create();
 	coord_db = zbx_dbconn_create();
 	if (ZBX_DB_OK != zbx_dbconn_open(work_db) || ZBX_DB_OK != zbx_dbconn_open(coord_db))
 	{
-		zabbix_log(LOG_LEVEL_WARNING, "cannot open database connections for topology manager");
+		zabbix_log(LOG_LEVEL_WARNING, "cannot open database connections for topology processor");
 		goto out;
 	}
 	zbx_setproctitle("%s #%d [polling]", get_process_type_string(thread_args->info.process_type),
@@ -1532,19 +1532,19 @@ ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
 	}
 
 	/* A stale owner on this node belongs to an earlier server start. */
-	(void)topology_manager_detect_crash(coord_db, node_id, server_start);
+	(void)topology_processor_detect_crash(coord_db, node_id, server_start);
 
 	while (ZBX_IS_RUNNING())
 	{
 		int now = (int)time(NULL);
 
-		if (SUCCEED == zbx_topology_manager_poll_due(now, last_poll, ZBX_TOPOLOGY_MANAGER_POLL, topology_manager_floor_end))
+		if (SUCCEED == zbx_topology_processor_poll_due(now, last_poll, ZBX_TOPOLOGY_PROCESSOR_POLL, topology_processor_floor_end))
 		{
 			last_poll = now;
 			if (ZBX_DB_OK > zbx_dbconn_execute(coord_db,
 					"update topo_run set executor_seen_at=%d where id=1", now))
 			{
-				zabbix_log(LOG_LEVEL_WARNING, "cannot update topology manager executor_seen_at");
+				zabbix_log(LOG_LEVEL_WARNING, "cannot update topology processor executor_seen_at");
 				zbx_sleep(1);
 				continue;
 			}
@@ -1553,11 +1553,11 @@ ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
 				int		request_at = 0, take;
 				char		*reason_ptr = NULL, *by_ptr = NULL;
 				/* before each take: the run of another node can die, or its lock be taken over, while we work */
-				(void)topology_manager_detect_crash(coord_db, node_id, server_start);
+				(void)topology_processor_detect_crash(coord_db, node_id, server_start);
 				zbx_new_cuid(cuid);
 				/* Owner: <random-CUID>:<HA-node-id-or-standalone>:<server-PID>:<server-start-ms>. */
 				zbx_snprintf(owner, sizeof(owner), "%s:%s:%d:" ZBX_FS_UI64, cuid, node_id, server_pid, server_start);
-				take = topology_manager_take_request(coord_db, owner, &request_at, &reason_ptr, &by_ptr);
+				take = topology_processor_take_request(coord_db, owner, &request_at, &reason_ptr, &by_ptr);
 				if (2 == take)
 				{
 					zbx_update_selfmon_counter(&thread_args->info, ZBX_PROCESS_STATE_BUSY);
@@ -1565,13 +1565,13 @@ ZBX_THREAD_ENTRY(zbx_topology_manager_thread, args)
 							thread_args->info.process_num);
 					zbx_strlcpy(reason, ZBX_NULL2EMPTY_STR(reason_ptr), sizeof(reason));
 					zbx_strlcpy(requested_by, ZBX_NULL2EMPTY_STR(by_ptr), sizeof(requested_by));
-					(void)topology_manager_run(work_db, coord_db, owner, request_at, reason, requested_by);
+					(void)topology_processor_run(work_db, coord_db, owner, request_at, reason, requested_by);
 					zbx_update_selfmon_counter(&thread_args->info, ZBX_PROCESS_STATE_IDLE);
 					zbx_setproctitle("%s #%d [polling]", get_process_type_string(thread_args->info.process_type),
 							thread_args->info.process_num);
 				}
 				if (1 == take || 2 == take)
-					topology_manager_end_lost(coord_db, owner);
+					topology_processor_end_lost(coord_db, owner);
 				else if (FAIL == take)
 					zabbix_log(LOG_LEVEL_WARNING, "cannot inspect topology run request");
 				zbx_free(reason_ptr);

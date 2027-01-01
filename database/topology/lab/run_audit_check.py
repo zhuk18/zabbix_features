@@ -9,7 +9,7 @@
   6. a run whose resolve stage fails (a trigger refuses the insert of a link) ends with `error`, the counts of that stage are 0, the record says "failed" (D180);
   7. with the audit log switched off: a user run writes no record.
 
-Needs ZBX_TOKEN, R1 up and the server with StartTopologyManagers=1. It puts R1 back (a last user run), the trigger and the setting are removed also when a check fails. Exit code 1 when a check fails."""
+Needs ZBX_TOKEN, R1 up and the server with StartTopologyProcessor=1. It puts R1 back (a last user run), the trigger and the setting are removed also when a check fails. Exit code 1 when a check fails."""
 import atexit, json, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))

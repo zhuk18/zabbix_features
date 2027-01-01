@@ -228,7 +228,7 @@ int	zbx_topology_begin(zbx_topology_run_t *run)
 	if (SUCCEED != ret)
 	{
 		zbx_dbconn_rollback(run->db);
-		zabbix_log(LOG_LEVEL_WARNING, "topology manager lost the run lock at the fence; stopping without further writes");
+		zabbix_log(LOG_LEVEL_WARNING, "topology processor lost the run lock at the fence; stopping without further writes");
 		run->stopped = -1;
 	}
 

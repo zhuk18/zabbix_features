@@ -2,7 +2,7 @@
 """Repeat the safe, user-run C-skeleton check from server/007.
 
 Requires a Zabbix API token in ZBX_TOKEN, a server running with
-StartTopologyManagers=1, and local mysql CLI access as `zabbix`. Reads and
+StartTopologyProcessor=1, and local mysql CLI access as `zabbix`. Reads and
 writes only database `zabbix`; it never addresses the `zbx` database.
 
 The remaining failpoint, lock-race, HA, and operator-wait cases require
@@ -19,7 +19,7 @@ import urllib.request
 
 URL = os.environ.get("ZBX_URL", "http://localhost/zabbix/ui/api_jsonrpc.php")
 TOKEN = os.environ.get("ZBX_TOKEN")
-TIMEOUT = int(os.environ.get("TOPOLOGY_MANAGER_CHECK_TIMEOUT", "180"))
+TIMEOUT = int(os.environ.get("TOPOLOGY_PROCESSOR_CHECK_TIMEOUT", "180"))
 
 
 def api(method, params):

@@ -43,7 +43,7 @@
 #include "discovery/discovery_server.h"
 #include "autoreg/autoreg_server.h"
 #include "dbconfigworker/dbconfigworker.h"
-#include "topology/topology_manager.h"
+#include "topology/topology_processor.h"
 
 #include "zbxdiscovery.h"
 #include "zbxdiscoverer.h"
@@ -302,7 +302,7 @@ int	config_forks[ZBX_PROCESS_TYPE_COUNT] = {
 	1, /* ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER */
 	0, /* ZBX_PROCESS_TYPE_APM_MANAGER */
 	0, /* ZBX_PROCESS_TYPE_APM_WORKER */
-	0  /* ZBX_PROCESS_TYPE_TOPOLOGYMANAGER */
+	0  /* ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR */
 };
 
 static int	get_config_forks(unsigned char process_type)
@@ -657,10 +657,10 @@ static int	get_process_info_by_thread(int local_server_num, unsigned char *local
 		*local_process_type = ZBX_PROCESS_TYPE_DBCONFIGWORKER;
 		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_DBCONFIGWORKER];
 	}
-	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_TOPOLOGYMANAGER]))
+	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR]))
 	{
-		*local_process_type = ZBX_PROCESS_TYPE_TOPOLOGYMANAGER;
-		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_TOPOLOGYMANAGER];
+		*local_process_type = ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR;
+		*local_process_num = local_server_num - server_count + config_forks[ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR];
 	}
 	else if (local_server_num <= (server_count += config_forks[ZBX_PROCESS_TYPE_INTERNAL_POLLER]))
 	{
@@ -991,7 +991,7 @@ static void	zbx_load_config(ZBX_TASK_EX *task)
 		{"StartDBSyncers",		&config_forks[ZBX_PROCESS_TYPE_HISTSYNCER],
 											ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	1,			100},
-		{"StartTopologyManagers",	&config_forks[ZBX_PROCESS_TYPE_TOPOLOGYMANAGER], ZBX_CFG_TYPE_INT,
+		{"StartTopologyProcessor",	&config_forks[ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR], ZBX_CFG_TYPE_INT,
 				ZBX_CONF_PARM_OPT,	0,			1},
 		{"StartDiscoverers",		&config_forks[ZBX_PROCESS_TYPE_DISCOVERER],
 											ZBX_CFG_TYPE_INT,
@@ -2156,9 +2156,9 @@ static void	start_processes(zbx_socket_t *listen_sock, zbx_proc_startup_t *runle
 				threads_flags[i] = ZBX_THREAD_PRIORITY_WORKER;
 				zbx_thread_start(zbx_dbconfig_worker_thread, &thread_args, &zbx_threads[i]);
 				break;
-			case ZBX_PROCESS_TYPE_TOPOLOGYMANAGER:
+			case ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR:
 				threads_flags[i] = ZBX_THREAD_PRIORITY_WORKER;
-				zbx_thread_start(zbx_topology_manager_thread, &thread_args, &zbx_threads[i]);
+				zbx_thread_start(zbx_topology_processor_thread, &thread_args, &zbx_threads[i]);
 				break;
 			case ZBX_PROCESS_TYPE_REPORTMANAGER:
 				thread_args.args = &report_manager_args;

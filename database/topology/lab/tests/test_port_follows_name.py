@@ -25,7 +25,7 @@ def build(exe):
     words = out.split()
     libs = [os.path.join(server, w) for w in words if w.endswith('.a')]
     syslibs = sorted({w for w in words if w.startswith('-l')})
-    sources = [s for s in sorted(glob.glob(os.path.join(TOPO, 'topology_*.c'))) if os.path.basename(s) not in ('topology_ports.c', 'topology_manager.c')]
+    sources = [s for s in sorted(glob.glob(os.path.join(TOPO, 'topology_*.c'))) if os.path.basename(s) not in ('topology_ports.c', 'topology_processor.c')]
     cmd = ['gcc', '-w', '-I' + os.path.join(ROOT, 'include'), '-I' + os.path.join(ROOT, 'include', 'common'), '-I' + ROOT, '-I' + TOPO, '-I/usr/include/libxml2', '-o', exe,
            os.path.join(HERE, 'c_targets', 'index_follow_test.c')] + sources
     cmd += ['-Wl,--start-group'] + libs + ['-Wl,--end-group'] + syslibs

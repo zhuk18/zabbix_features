@@ -1,6 +1,6 @@
 #!/bin/bash
 # Level 3, the full check (task 216 part 4; README-tests.md "Levels"): one command, one line with the result and the seconds per item.
-# Needs ZBX_TOKEN, the server of the lab with StartTopologyManagers=1, nothing else running on this Zabbix, and the corpus. Leaves R1 up as `labsim run R1 --reset` and `up R1` make it.
+# Needs ZBX_TOKEN, the server of the lab with StartTopologyProcessor=1, nothing else running on this Zabbix, and the corpus. Leaves R1 up as `labsim run R1 --reset` and `up R1` make it.
 # Usage: run_level3.sh [--disable-extra] [--core] <database user> [log directory]      WITH_B1=1 adds B1-300 (a task that changes the run)
 # --core: the run over the corpus takes the walks of stands/corpus/core.txt only, not every walk (task 242).
 # Task 229 (D131 item 10): it stops at its start when a monitored host with a topology template is not part of a stand (lab_guard.py names the rule) and names the hosts;

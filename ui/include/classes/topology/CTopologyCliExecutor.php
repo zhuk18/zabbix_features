@@ -5,7 +5,7 @@
 
 
 /**
- * Implements ITopologyExecutor over the row of topo_run: the request, the lock and the state are CTopologyRunRow (the frontend database layer). The run itself is made by the topology manager of
+ * Implements ITopologyExecutor over the row of topo_run: the request, the lock and the state are CTopologyRunRow (the frontend database layer). The run itself is made by the topology processor of
  * the server, which takes the request from the row.
  */
 class CTopologyCliExecutor implements ITopologyExecutor {

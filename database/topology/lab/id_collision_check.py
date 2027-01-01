@@ -5,7 +5,7 @@ A run creates a Device (the far end of an LLDP row of an own host), a manual Dev
 by AUTO_INCREMENT without updating the table "ids", so the second run could get an id that was in use. The second run must end done and both Devices must exist.
 
 The host IDCOLL-CHECK-<pid> and its host group are removed at the end, and so are the three Devices (the far ends and the manual one); the rest of the stored topology is not touched.
-Needs ZBX_TOKEN, bin/zabbix_sender and the server with a topology manager. Exit code 1 when a check fails."""
+Needs ZBX_TOKEN, bin/zabbix_sender and the server with a topology processor. Exit code 1 when a check fails."""
 import json, os, subprocess, sys, tempfile, time, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import topo_prototype   # noqa: E402

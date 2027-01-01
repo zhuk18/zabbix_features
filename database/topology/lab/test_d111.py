@@ -160,7 +160,7 @@ class RequestAfterCrash(RunRow):
         self.stop(0)
         self.admin.call('topologyrun.request', {})
         row = run_row(self.conn)
-        self.assertIn('user', (row['requested_reason'], row['started_reason']))      # the manager may have taken it already
+        self.assertIn('user', (row['requested_reason'], row['started_reason']))      # the processor may have taken it already
 
     def test_accept_discovery_of_an_admin_writes_data(self):
         busy = db.rows(self.conn, "SELECT l.src_portid AS src_id FROM topo_link l JOIN topo_nodes s ON s.id = l.src_portid JOIN topo_nodes d ON d.id = s.device_id"

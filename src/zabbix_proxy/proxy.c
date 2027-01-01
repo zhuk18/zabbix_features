@@ -265,7 +265,7 @@ int	config_forks[ZBX_PROCESS_TYPE_COUNT] = {
 	1, /* ZBX_PROCESS_TYPE_TELEMETRY_QUERY_POLLER */
 	0, /* ZBX_PROCESS_TYPE_APM_MANAGER */
 	0, /* ZBX_PROCESS_TYPE_APM_WORKER */
-	0  /* ZBX_PROCESS_TYPE_TOPOLOGYMANAGER */
+	0  /* ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR */
 };
 
 static int	get_config_forks(unsigned char process_type)

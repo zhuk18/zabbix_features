@@ -8,7 +8,7 @@
   5. the timer: a request that waits with the reason `data` becomes `timer` within one period, its time stays (a stronger reason replaces a weaker one), and with no request one is made.
 The check makes a host RUNREQ-CHECK with one rule and removes it in a `finally`; the run row is put back as it was. Needs ZBX_TOKEN, bin/zabbix_sender and the server with TopologyUpdateFrequency=300.
 Exit code 1 when a check fails.
-Since server/033 a `data` request is written by the LLD manager after 30 s of quiet and the topology manager takes it at once, so the check keeps the automatic runs
+Since server/033 a `data` request is written by the LLD manager after 30 s of quiet and the topology processor takes it at once, so the check keeps the automatic runs
 stopped (`automatic_runs_stopped`, put back at the end) and waits longer than that (TOPOLOGY_SETTLE_TIME, 30) before it says that there is no request."""
 import json, os, subprocess, sys, time, urllib.request
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))

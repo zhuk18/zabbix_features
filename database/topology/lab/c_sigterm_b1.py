@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""server/011 part 5: SIGTERM to the server while the manager is in Resolve, on B1 N.
+"""server/011 part 5: SIGTERM to the server while the processor is in Resolve, on B1 N.
 Usage: ZBX_TOKEN=... CF_SERVER_ROOT=... [CF_SIG=TERM|KILL] [CF_STAGE='"resolve"'|'"stage":"passB"'] python3 c_sigterm_b1.py N OUTDIR
 (server/012: the crash mark is the row of topo_run_mark; with CF_SIG=KILL the server is killed at that stage and the crash is detected by the next start)
 After the stop: topo_run state, the log, the time from SIGTERM to exit; then the server is started again, a C run is made over what the stop

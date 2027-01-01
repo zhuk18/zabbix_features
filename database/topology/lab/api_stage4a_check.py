@@ -2,7 +2,7 @@
 """Task 168 (API stage 4, part 1; API spec 0.19 §4.6, §5.6, §6.4, §7.2, §9; model §6.1; FR-C O-14, V-20), on R1, by API token:
   1. `topologyrun.request`: an Admin with the rule `manage_topology` (recorded: `requested_by` is the userid, `requested_reason` `user`), an Admin without it and a User (refused), a second
      request while one waits (the same request is returned, nothing is recorded again), a Super admin;
-  2. the topology manager then executes the request (task 240_fix: the C run; the run lock of the write methods, the former section 4 through the frozen PHP executor, is checked by
+  2. the topology processor then executes the request (task 240_fix: the C run; the run lock of the write methods, the former section 4 through the frozen PHP executor, is checked by
      api_stage4c_check.py, api_stage4e_check.py and api_stage4f_check.py, the fence by c_fence_check.py), and `topologyrun.get` shows `started_by` 1 and the reason `user`;
   3. the audit record of a request, in Reports > Audit log (the resource "Topology run") and by `auditlog.get`: the resource, the user, the action add;
 Needs ZBX_TOKEN (a Super admin) and the worker script of the lab. It makes users, roles and tokens and removes them in a `finally`; the worker is stopped at the end; the run row is put back. The audit
@@ -76,7 +76,7 @@ try:
     admin_off = make_user('admin-off', off, group)
     user = make_user('user', user_role, group)
     sqlx("update topo_run set requested_at = 0, requested_by = '', requested_reason = '' where id = 1")
-    # the manager takes a user request at once: the check holds the lease of the run row (as a working run does) while it looks at the waiting request, and gives it back in section 2
+    # the processor takes a user request at once: the check holds the lease of the run row (as a working run does) while it looks at the waiting request, and gives it back in section 2
     sqlx("update topo_run set owner = 'alive:168:holder', heartbeat = %d where id = 1" % int(time.time()))
     before = len(api.call('auditlog.get', {'output': ['auditid'], 'filter': {'resourcetype': 62}}))
     for who, u in (('Admin without the rule', admin_off), ('User', user)):
@@ -111,7 +111,7 @@ try:
     if page:
         check('Topology run' in page, 'Reports > Audit log: the resource "Topology run" is in the filter')
 
-    print('=== 2. the topology manager executes the request (model §6.1) ===')
+    print('=== 2. the topology processor executes the request (model §6.1) ===')
     sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1")
     deadline = time.time() + 90
     done = None
@@ -121,7 +121,7 @@ try:
             done = g
             break
         time.sleep(2)
-    check(done is not None, 'the manager started a run for the request and it ended done', api.call('topologyrun.get', {}))
+    check(done is not None, 'the processor started a run for the request and it ended done', api.call('topologyrun.get', {}))
     if done:
         check(done['started_by'] == '1' and done['started_reason'] == 'user', 'topologyrun.get: started_by 1 (a user request) and started_reason `user`', done)
         row = sql("select started_by from topo_run where id = 1")[0]

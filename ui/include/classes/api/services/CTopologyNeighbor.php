@@ -351,7 +351,7 @@ class CTopologyNeighbor extends CApiService {
 			self::addAuditLog(CAudit::ACTION_UPDATE, CAudit::RESOURCE_TOPOLOGY_NEIGHBOR, $audit_new, $audit_old);
 		}
 
-		// the header of the rules: a value of the same data must not hide the change from the manager (the mark of a run compares rows_hash); the next value of the rule writes it again
+		// the header of the rules: a value of the same data must not hide the change from the processor (the mark of a run compares rows_hash); the next value of the rule writes it again
 		if ($itemids) {
 			DB::update('topo_lld_snapshot', ['values' => ['rows_hash' => ''], 'where' => ['itemid' => array_keys($itemids)]]);
 			CTopologyRunRow::requestData();

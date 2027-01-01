@@ -73,7 +73,7 @@ def ingest():
 
 
 def hold_after_poll():
-    """Right after the manager's poll (it writes executor_seen_at): the next one is 10 s away, time to click and to take the lock of the run."""
+    """Right after the processor's poll (it writes executor_seen_at): the next one is 10 s away, time to click and to take the lock of the run."""
     seen = run_row()[4]
     wait_row(lambda r: r[4] != seen and r[1] != 'running', 'the server polls', 60)
 

@@ -3,7 +3,7 @@
 
     ZBX_TOKEN=... CF_SERVER_ROOT=<repository root> [CF_SERVER_CONF=etc/zabbix_server.conf] [CF_SERVER_BIN=sbin/zabbix_server] python3 lost_lock_check.py
 
-The server must be built with -DZBX_TOPOLOGY_MANAGER_DEBUG (the header of c_fence_check.py says how); `CHECK=lost_lock_check.py c_fence_run.sh` builds it, runs this file and puts the normal server back.
+The server must be built with -DZBX_TOPOLOGY_PROCESSOR_DEBUG (the header of c_fence_check.py says how); `CHECK=lost_lock_check.py c_fence_run.sh` builds it, runs this file and puts the normal server back.
 It stops and starts the server, and it EMPTIES THE TOPOLOGY TABLES of the lab database `zabbix`: take the stand down before, bring it back afterwards (`labsim run R1 --reset`). About 3 minutes.
 
 A second connection plays the other owner. It takes the lock while the run sleeps before a step (the failpoint `sleep:N`), or it holds the run row with an open transaction, so that a write of the run waits
@@ -80,7 +80,7 @@ def server_start(failpoint=None, **env):
     seen = int(time.time())
     subprocess.Popen([os.path.join(root, binary), '-c', conf], cwd=root, env=dict(os.environ, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     if not until(lambda: db.rows(me, 'SELECT executor_seen_at AS t FROM topo_run WHERE id = 1')[0]['t'] > seen, 90, 0.5):
-        raise RuntimeError('the topology manager does not start')
+        raise RuntimeError('the topology processor does not start')
 
 
 def free():
@@ -214,7 +214,7 @@ def crash_in_a_global_step():
 
 
 if subprocess.run(['grep', '-q', 'ZBX_TOPOLOGY_FAILPOINT', os.path.join(root, binary)]).returncode != 0:
-    raise SystemExit('the server binary has no failpoint: build it with -DZBX_TOPOLOGY_MANAGER_DEBUG')
+    raise SystemExit('the server binary has no failpoint: build it with -DZBX_TOPOLOGY_PROCESSOR_DEBUG')
 
 try:
     server_stop()

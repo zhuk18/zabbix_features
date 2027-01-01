@@ -23,7 +23,7 @@ int	zbx_topology_self_prepare(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_top
 		zbx_topology_self_tick_f tick, void *tick_data);
 /* One reporter's pass A step 1. On a "skip" result (PHP status not ok) the reporter is counted in
  * summary.reporters_skipped / reporters_skipped_list and left without a Device (reporter->has_device_id = 0); on an
- * error return FAIL as before (the manager rolls back and calls zbx_topology_self_note_failed). */
+ * error return FAIL as before (the processor rolls back and calls zbx_topology_self_note_failed). */
 int	zbx_topology_self_identity(zbx_topology_run_t *run, zbx_dbconn_t *db, zbx_topology_model_t *model,
 		zbx_topology_model_reporter_t *reporter, zbx_topology_self_tick_f tick, void *tick_data);
 /* After the last identity step (the PHP run, up to the end of the cross-reporter notes): fills

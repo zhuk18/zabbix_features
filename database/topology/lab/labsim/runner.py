@@ -112,10 +112,10 @@ def _with_runs_stopped(run_scenario):
 def run_ingest(settings, timeout=3600, keep_stopped=False):
     """One run of the server (task 215, D109: the C run is the only executor; the name stays from the PHP ingest that it replaced). It is requested through the API as a user
     request (`topologyrun.request`, reason `user`) and waited for. A user request is taken also while the automatic runs are stopped (topology-10 §7.1 item 4: the stop keeps out
-    every reason but `user`, the check is in the take of the manager). The manager must run (`StartTopologyManagers` >= 1): without it the request stays and this fails after the
+    every reason but `user`, the check is in the take of the processor). The processor must run (`StartTopologyProcessor` >= 1): without it the request stays and this fails after the
     wait. A run of the server itself that is active (its own `data` request) is waited for first; the run that ends after the request, was started by a user request and is not the run that was there before is ours.
     Returns the record that the callers read, as the status file of the PHP run had it: `status` (`done`), `started_at`, `finished_at`, `summary`, `run_id`, `error`.
-    `keep_stopped` (inside automatic_runs_stopped): the stop is written again every STOP_POLL while the run is waited for. The end of this run clears it, and the manager sleeps at least 1 s
+    `keep_stopped` (inside automatic_runs_stopped): the stop is written again every STOP_POLL while the run is waited for. The end of this run clears it, and the processor sleeps at least 1 s
     after a run before it takes the next request, so no automatic run (an hourly `timer` request that came during this run) starts before the stop is back."""
     api = zbx.Api(settings['zabbix']['url'])
     conn = db.connect(settings)
@@ -142,7 +142,7 @@ def run_ingest(settings, timeout=3600, keep_stopped=False):
                 break
             pause(2)      # a run of the server itself that is running is over first; a request that waits (status 1, an automatic `data` request that the stop keeps waiting) is not waited for: ours replaces it
         else:
-            raise LabError('a topology request or run stays active (is the server started with StartTopologyManagers=1?)')
+            raise LabError('a topology request or run stays active (is the server started with StartTopologyProcessor=1?)')
         start = int(time.time())
         api.call('topologyrun.request', {})
         deadline = time.time() + timeout
@@ -160,7 +160,7 @@ def run_ingest(settings, timeout=3600, keep_stopped=False):
                         'run_id': row.get('run_id'), 'error': state.get('error', ''), 'started_by': state.get('started_by'), 'started_reason': state.get('started_reason')})
                 return dict(LAST_INGEST)
             pause(1)
-        raise LabError('the run did not finish in %s s (is the server started with StartTopologyManagers=1?)' % timeout)
+        raise LabError('the run did not finish in %s s (is the server started with StartTopologyProcessor=1?)' % timeout)
     finally:
         conn.close()
 

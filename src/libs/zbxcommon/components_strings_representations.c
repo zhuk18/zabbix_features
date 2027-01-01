@@ -138,8 +138,8 @@ const char	*get_process_type_string(unsigned char proc_type)
 			return "apm manager";
 		case ZBX_PROCESS_TYPE_APM_WORKER:
 			return "apm worker";
-		case ZBX_PROCESS_TYPE_TOPOLOGYMANAGER:
-			return "topology manager";
+		case ZBX_PROCESS_TYPE_TOPOLOGYPROCESSOR:
+			return "topology processor";
 	}
 
 	THIS_SHOULD_NEVER_HAPPEN;
