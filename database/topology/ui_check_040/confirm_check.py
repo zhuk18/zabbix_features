@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """task 189 part 3 (UI spec 0.8 §12.10 item 11; sheet 13; FR-D O-2, O-6, O-13): the four confirmation dialogs, 1500 x 900, R1 data. Nothing is written: the requests that change data are replaced by a counter.
-  - Delete a discovered link: the title names the link, the text says "It comes back if <A> or <B> reports it again.", the buttons Delete link and Cancel;
-  - Delete a manual link: "Discovery may add its own link on this port at the next run.";
+  - Delete a manual link (a discovered one has no "Delete link"): the title names the link, "Discovery may add its own link on this port at the next run.", the buttons Delete link and Cancel;
   - Delete Device: the consequences of FR-D O-13 (a manual Device: its ports and its manual links);
   - Remove the association: "<device> is no longer shown as <host>. Its links stay.";
   - Cancel and Escape send nothing; the primary button sends the request once.
@@ -33,16 +32,15 @@ js("""window.__writes = []; (() => { const original = view.request.bind(view); v
     return original(action, ...rest); }; })()""")
 writes = lambda: js('window.__writes.length')
 
-print('=== Delete a discovered link ===')
-js("""(() => { const l = view.links.find(l => l.type === 'link' && l.target_port_id && l.discovered_via !== 'manual' && l.source_port_id && l.target_port_id); window.__link = view.resolvedLink(l); view.guard(() => view.deleteLink(window.__link)); })()""")
+print('=== Delete a manual link ===')
+# only a manual link has "Delete link" (UI spec §12.3); R1 has none, so one is made up (nothing is written)
+js("""window.__link = {type: 'link', discovered_via: 'manual', source: {label: 'Router1'}, target: {label: 'UPS1'}, source_port: 'Gi0/1', target_port: null, source_port_id: '1', target_port_id: '2', edge_id: '9'}; window.__writes = [];
+    void view.guard(() => view.deleteLink(window.__link))""")
 info = P.confirm_dialog(js, press=None)
-names = js("[window.__link.source.label ?? window.__link.source.name, window.__link.target.label ?? window.__link.target.name, window.__link.source_port, window.__link.target_port]")
-check(info['title'] == 'Delete the link %s %s ↔ %s %s?' % (names[0], names[2], names[1], names[3]), 'the title names the link and both ports', info)
-check(info['text'] == 'It comes back if %s or %s reports it again.' % (names[0], names[1]), 'the text: the consequence (FR-D O-2)', info)
-check(info['buttons'] == ['Delete link', 'Cancel'], 'the primary button repeats the action: "Delete link", then Cancel', info)
+check(info['title'] == 'Delete the manual link Router1 Gi0/1 ↔ UPS1?' and info['text'] == 'Discovery may add its own link on this port at the next run.' and info['buttons'] == ['Delete link', 'Cancel'], 'a manual link: the title, the consequence and the buttons', info)
 js("document.querySelector('.overlay-dialogue.topology-confirm .overlay-dialogue-footer .btn-alt').click()")
 P.until(js, "!document.querySelector('.overlay-dialogue.topology-confirm')", 'closed')
-check(writes() == 0, 'Cancel sends nothing', writes())
+check(writes() == 0, 'Cancel sends nothing', js('window.__writes'))
 js("void view.guard(() => view.deleteLink(window.__link))")
 P.confirm_dialog(js, press=None)
 ws.call('Input.dispatchKeyEvent', type='keyDown', key='Escape', code='Escape', windowsVirtualKeyCode=27)
@@ -55,12 +53,8 @@ P.idle(js)
 check(js('window.__writes') == ['topology.link.remove'], 'the primary button sends the request once', js('window.__writes'))
 check(js("Array.from(document.querySelectorAll('.msg-good')).some(e => e.textContent.includes('Link deleted'))"), 'and the success message "Link deleted" shows')
 
-print('=== Delete a manual link ===')
-js("""window.__writes = []; void view.guard(() => view.deleteLink({type: 'link', discovered_via: 'manual', source: {label: 'Router1'}, target: {label: 'UPS1'}, source_port: 'Gi0/1', target_port: null, source_port_id: '1', target_port_id: '2', edge_id: '9'}))""")
-info = P.confirm_dialog(js, press='cancel')
-check(info['title'] == 'Delete the manual link Router1 Gi0/1 ↔ UPS1?' and info['text'] == 'Discovery may add its own link on this port at the next run.' and info['buttons'] == ['Delete link', 'Cancel'], 'a manual link: the title and the consequence', info)
-
 print('=== Delete Device ===')
+js('window.__writes = []')
 js("""(() => { const d = Array.from(view.nodes.values()).find(n => n.type === 'device' && !n.represented && !n.manual && String(n.label).startsWith('FortiAP')); window.__device = d; void view.guard(() => view.duplicateAction('delete', {device: d.id})); })()""")
 info = P.confirm_dialog(js, press='cancel')
 label = js("window.__device.label ?? window.__device.name")
@@ -76,6 +70,12 @@ print('=== Remove the association ===')
 js("""(() => { const host = Array.from(view.nodes.values()).find(n => n.type === 'host' && n.device && n.device.represented); window.__host = host;
     window.__item = view.nodeMenuItems(host).find(i => i.label === 'Remove association'); })()""")
 check(js("!!window.__item"), 'the menu of a Host with a Device has "Remove association"')
+# a reporter's own association cannot be removed (D243): a message and no dialog. Its refusal is then taken off in the page to see the dialog (the requests are counted, not sent)
+if js("!!window.__host.device.association_refusal"):
+    js("void window.__item.clickCallback()")
+    P.until(js, "Array.from(document.querySelectorAll('.msg-bad')).some(e => e.textContent.includes(window.__host.device.association_refusal))", 'the refusal is shown')
+    check(not js("document.querySelector('.overlay-dialogue.topology-confirm')") and writes() == 0, "a reporter's own association: a message, no dialog", js('window.__writes'))
+    js("window.__host.device.association_refusal = null; document.querySelectorAll('.msg-bad').forEach(e => e.remove())")
 js("void window.__item.clickCallback()")
 info = P.confirm_dialog(js, press=None)
 host = js("window.__host.label ?? window.__host.name"); device = js("window.__host.device.label ?? window.__host.device.name")

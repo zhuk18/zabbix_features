@@ -4,7 +4,7 @@
   2. the far Port becomes unknown and known again: the link keeps its id; two links from one Device to another, both without a far Port;
   3. topologydevice.get `selectDecisions` for a user of type User: a record that finds a Device that the user can't see is not given.
 Needs ZBX_TOKEN (a Super admin), R1, mysql as `zabbix`. Everything it makes is removed in a `finally`. Tokens and passwords stay in memory. Exit code 1 when a check fails."""
-import json, os, subprocess, sys, time
+import hashlib, json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'access_probe'))
@@ -129,6 +129,9 @@ try:
     api.call('topologylink.update', [{'linkid': lid, 'dst_portid': pb1}])
     got = link(lid)
     check(len(got) == 1 and got[0]['dst_portid'] == pb1 and {got[0]['src_portid'], got[0]['dst_portid']} == {pa1, pb1}, 'the far Port is known again: the same id', got)
+    by = sql("select updated_by from topo_link where topo_linkid = %s" % lid)[0][0]
+    me = sql("select userid from token where token = '%s'" % hashlib.sha512(os.environ['ZBX_TOKEN'].encode()).hexdigest())
+    check(me and by == me[0][0], 'updated_by is the user of the last topologylink.update', (by, me))
 
     print('=== two links without a far Port from one Device to another ===')
     api.call('topologylink.update', [{'linkid': lid, 'dst_portid': 0, 'keep_portid': pa1}])
