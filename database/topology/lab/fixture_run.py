@@ -326,6 +326,10 @@ def run_case(fx, case, conn, api, hostids, itemids, expected_dir, write, now):
             if got != want:
                 problems.append('%s: summary %s = %r, expected %r' % (label, path_, got, want))
         problems += port_attrs_problems(conn, expect.get('ports', []), label)
+        if 'used' in expect:      # [used, not used]: the two groups of topologyneighbor.get (API §4.4) on the rows of the fixture's hosts
+            have = [int(api.call('topologyneighbor.get', {'used': used, 'hostids': [str(h) for h in hostids.values()], 'countOutput': True})) for used in (1, 0)]
+            if have != expect['used']:
+                problems.append('%s: used, not used = %s, expected %s' % (label, have, expect['used']))
         if 'links' in expect:
             problems += links_problems(conn, expect['links'], label)
         if 'faded_link_rows' in expect:      # the lost rows that carry a link: access to a link is read from its rows, so both ends' rows must have it

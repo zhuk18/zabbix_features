@@ -46,7 +46,7 @@
 
 	/**
 	 * The run state of the page header (task 188, sheet 11): the dot and the button. kind: 'progress' (a spinner), 'requested', 'new-data', 'finished' (a run ended while the page was open),
-	 * 'idle' (a grey dot) or '' (no dot). "Run reconciliation" is disabled while a run is requested or in progress (FR-C V-21); `busy` says it when the request is not a user's (a timer or data request has no dot).
+	 * 'idle' (a grey dot) or '' (no dot). "Update topology" is disabled while a run is requested or in progress (FR-C V-21); `busy` says it when the request is not a user's (a timer or data request has no dot).
 	 */
 	function applyRunState(kind, busy = null) {
 		const line = document.getElementById('topology-run-line');

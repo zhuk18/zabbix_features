@@ -88,7 +88,7 @@ try:
     # the Links section replaces the group Connected; the Ports section has the others, folded
     groups = js("Array.from(document.querySelectorAll('#topology-details details.topology-port-group')).map(e => [e.dataset.group, e.open, e.querySelector('summary').textContent.trim()])")
     check(groups and all(not g[1] for g in groups) and 'connected' not in [g[0] for g in groups], 'Ports: the other groups, folded, and no group Connected', groups)
-    check(any(g[0] == 'no_neighbor' and 'up' in g[2] and 'down' in g[2] for g in groups) and any(g[0] == 'lag' and g[2].endswith(')') for g in groups), 'the group headers have counts', groups)
+    check(any(g[0] == 'no_neighbor' and 'up' in g[2] and 'down' in g[2] for g in groups) and any(g[0] == 'lag' and re.search(r' \d+$', g[2]) for g in groups), 'the group headers have counts', groups)
 
     print('=== the host menu (the standard Zabbix one) ===')
     P.node_menu(js, 'SW12-10-CORE-6000-48G', node_type='host')
@@ -223,7 +223,7 @@ try:
     r = js("""(() => ({copies: document.querySelectorAll('#topology-details .topology-identity .topology-copy-button').length, rows: document.querySelectorAll('#topology-details .topology-identity .topology-address-identity label').length,
         addresses: (document.querySelector('#topology-details .topology-addresses > summary') || {textContent: ''}).textContent.trim(), icon: !!document.querySelector('#topology-details .topology-node-head .topology-node-icon')}))()""")
     check(r['copies'] == 4 and r['rows'] == 6, 'Identity: the system name, the hardware ID, the description and the device class, each with Copy, then Discovery and Exclude', r)
-    check(re.fullmatch(r'Addresses \(\d+\)', r['addresses']) is not None and r['icon'], 'a Device without a host: the section Addresses (N) of its own and the class icon in the header', r)
+    check(re.fullmatch(r'Addresses \d+', r['addresses']) is not None and r['icon'], 'a Device without a host: the section Addresses N of its own and the class icon in the header', r)
 
 finally:
     chrome.kill()

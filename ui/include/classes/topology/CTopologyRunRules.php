@@ -25,14 +25,14 @@ final class CTopologyRunRules {
 
 	/** An operator write action waits this many seconds for the lock, then is refused. */
 	public const ACTION_WAIT = 5;
-	public const BUSY_MESSAGE = 'A reconciliation is in progress. Try again.';
+	public const BUSY_MESSAGE = 'A topology run is in progress. Try again.';
 
 	/** `executor_missing`: a request waits and the executor (the topology processor of the server) was last seen more than this many seconds ago (2 minutes; D45 item 5.1). */
 	public const EXECUTOR_MISSING_AFTER = 120;
 
 	/**
 	 * The reasons of a request (model 2.146 §6.1 "Requests and the executor"; D44), weakest first: `data` (the server wrote a snapshot with new rows), `timer` (the server's timer), `user` (the frontend:
-	 * "Run reconciliation", Accept discovery). One request waits at a time; a weaker reason does not replace a stronger one.
+	 * "Update topology", Accept discovery). One request waits at a time; a weaker reason does not replace a stronger one.
 	 */
 	public const REQUEST_REASONS = ['data' => 1, 'timer' => 2, 'user' => 3];
 

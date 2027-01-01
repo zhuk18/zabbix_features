@@ -325,7 +325,7 @@ try:
     t = time.time()
     r = call(U['a'], 'topologydevice.create', [{'sysname': 'lab170-locked', 'device_class': '1'}])
     waited = time.time() - t
-    check((not r[0]) and 'A reconciliation is in progress. Try again.' in r[1] and waited >= 4.8, 'topologydevice.create waits 5 s and fails with the message (%.1f s)' % waited, r)
+    check((not r[0]) and 'A topology run is in progress. Try again.' in r[1] and waited >= 4.8, 'topologydevice.create waits 5 s and fails with the message (%.1f s)' % waited, r)
     check(sql("select count(*) from topo_nodes where type = 'device'")[0][0] == count0, 'nothing is written')
     sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1")
 

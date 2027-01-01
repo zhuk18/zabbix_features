@@ -123,6 +123,11 @@ foreach ($data['rows'] as $row) {
 			$label = $outcome_names[$outcome] ?? $outcome;
 			$text = $reason !== '' ? $label."\n".$reason : $label;
 
+			// two texts for an ambiguous neighbor, by the reason of the run (UI spec §12.11, D244)
+			if ($outcome === 'ambiguous') {
+				$text = $reason !== '' ? $reason : _('Ambiguous: several Devices fit this neighbor');
+			}
+
 			$info_icons[] = in_array($outcome, CTopologyRunSummary::OUTCOMES_USED)
 				? makeInformationIcon($text)
 				: makeWarningIcon($text);

@@ -260,7 +260,7 @@ def confirm_dialog(js, press='primary', timeout=30.0):
 
 def quiet_run_row():
     """A check of the graph that is not about the run state starts with no request waiting and an executor that was seen now (task 188). The server of the lab asks for a run when a snapshot changes and
-    has no executor of its own (StartTopologyProcessor=0): the request waits, after 2 minutes the warning box "The reconciliation does not run" appears and takes the room of the graph, and a check that aims
+    has no executor of its own (StartTopologyProcessor=0): the request waits, after 2 minutes the warning box "The topology is not updated" appears and takes the room of the graph, and a check that aims
     the real mouse at a node or a label misses it. The row is volatile (the server writes it again), so it is set when the check starts."""
     subprocess.run(['mysql', '-uzabbix', 'zabbix', '-e', "update topo_run set requested_at = 0, requested_by = '', requested_reason = '', executor_seen_at = unix_timestamp() where id = 1"], check=True)
 
@@ -745,7 +745,7 @@ def main():
     ap.add_argument('--full', action='store_true', help='capture the whole page height (the side panel with its port table)')
     a = ap.parse_args()
     if a.check:
-        # task 162: the first layout follows the size of the graph area (model §12.1), and the area is 68 px lower when the header shows the warning "The reconciliation does not run" (a request
+        # task 162: the first layout follows the size of the graph area (model §12.1), and the area is 68 px lower when the header shows the warning "The topology is not updated" (a request
         # waits and the executor is not seen: the Zabbix server asks for a run each period and nobody runs the worker on the lab). A check of the layout puts the run row in the state it needs (no
         # request, the executor seen now) and puts it back as it was (the way header_check does)
         run_row = sql_rows("SELECT requested_at, requested_by, requested_reason, executor_seen_at FROM topo_run WHERE id = 1").split('\t')

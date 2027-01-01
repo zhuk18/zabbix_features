@@ -44,7 +44,7 @@ class CTopologyNeighbor extends CApiService {
 	 * The filters, the rights of the user and the limit are part of the query (API 0.57 §5.8).
 	 *
 	 * @param array $options  groupids, hostids, itemids (the rules), topo_lld_rowids, status (0 current, 1 lost), disabled (0/1), search (the name of the
-	 *                        row, or a value of it), outcomes (numbers of API §4.4, or "none": a row without a result), deviceids (the Device of the result; one that the user can't see gives nothing),
+	 *                        row, or a value of it), used (1 or 0: the two groups of the page, API §4.4), outcomes (numbers of API §4.4, or "none": a row without a result), deviceids (the Device of the result; one that the user can't see gives nothing),
 	 *                        portids (the local port of the result), limit, countOutput,
 	 *                        selectResult (extend: outcome, precision, far_port_reason; the Device and the link as far as the user sees them)
 	 */
@@ -59,6 +59,7 @@ class CTopologyNeighbor extends CApiService {
 			'itemids' =>			['type' => API_IDS, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'default' => null],
 			'protocols' =>			['type' => API_STRINGS_UTF8, 'flags' => API_ALLOW_NULL | API_NORMALIZE, 'in' => 'lldp,cdp,mndp', 'default' => null],
 			'status' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => self::STATUS_CURRENT.','.self::STATUS_LOST, 'default' => null],
+			'used' =>				['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '0,1', 'default' => null],
 			'disabled' =>			['type' => API_INT32, 'flags' => API_ALLOW_NULL, 'in' => '0,1', 'default' => null],
 			'search' =>				['type' => API_STRING_UTF8, 'flags' => API_ALLOW_NULL, 'default' => null],
 			'output' =>				['type' => API_OUTPUT, 'in' => implode(',', self::OUTPUT_FIELDS), 'default' => API_OUTPUT_EXTEND],
@@ -146,7 +147,7 @@ class CTopologyNeighbor extends CApiService {
 			}
 		}
 
-		if ($options['outcomes'] !== null || $options['deviceids'] !== null || $options['portids'] !== null) {
+		if ($options['outcomes'] !== null || $options['used'] !== null || $options['deviceids'] !== null || $options['portids'] !== null) {
 			// one result for each row (unique on row_id)
 			$join .= ' LEFT JOIN topo_link_state o ON o.row_id=r.topo_lld_rowid';
 
@@ -160,6 +161,14 @@ class CTopologyNeighbor extends CApiService {
 				}
 
 				$where[] = $any ? '('.implode(' OR ', $any).')' : '1=0';
+			}
+
+			if ($options['used'] !== null) {
+				// API §4.4 (D244): the two groups of the page. Old data counts by its link: the faded link is on the graph. Lost rows and rows without a result are in neither.
+				$old = '(o.outcome='.zbx_dbstr('old_snapshot').' AND o.linkid IS '.($options['used'] == 1 ? 'NOT ' : '').'NULL)';
+				$outcomes = $options['used'] == 1 ? CTopologyRunSummary::OUTCOMES_USED : array_diff(CTopologyRunSummary::OUTCOMES_NOT_USED, ['old_snapshot']);
+				$where[] = 'r.status='.self::STATUS_CURRENT;
+				$where[] = '('.dbConditionString('o.outcome', array_values($outcomes)).' OR '.$old.')';
 			}
 
 			if ($options['deviceids'] !== null) {

@@ -244,7 +244,7 @@ const view = new class {
 	}
 
 	// "Run discovery ingest" (topology-1-model.md §6.1, FR-C O-7, V-21): the page only REQUESTS a run (POST topology.ingest.run); the process that executes the runs takes it. The status shows
-	// the state: "Run requested" until a run takes the request, "Reconciliation in progress" while a run works, and "The reconciliation does not run. Check the process that executes the runs."
+	// the state: "Run requested" until a run takes the request, "Topology run in progress" while a run works, and "The topology is not updated. Check the process that executes the runs."
 	// when the request waits for more than 5 minutes (`executor_missing`). this.ingest_polling guards against a second poll loop.
 	async runIngest() {
 		if (this.ingest_polling) {
@@ -252,7 +252,7 @@ const view = new class {
 		}
 		// topology-10 §7.1 item 6: while the automatic runs are stopped after a crash, a request asks first
 		if (document.getElementById('topology-ingest-run')?.dataset.runsStopped === '1'
-				&& !confirm(<?= json_encode(_('The last run stopped the server, and this run can stop it again. Run reconciliation?')) ?>)) {
+				&& !confirm(<?= json_encode(_('The last run stopped the server, and this run can stop it again. Update topology?')) ?>)) {
 			return;
 		}
 		await this.request('topology.ingest.run', {
@@ -265,7 +265,7 @@ const view = new class {
 	// "Accept discovery" records a request too (no run in the web request): the change applies at the next run, and the page says so.
 	async waitSystemIngest(answer) {
 		this.requested_here = true;
-		this.showMessage('good', answer?.message ?? <?= json_encode(_('The change applies at the next run of the reconciliation.')) ?>);
+		this.showMessage('good', answer?.message ?? <?= json_encode(_('The change applies at the next topology run.')) ?>);
 		this.pollIngestStatus();
 		await this.loadDevices();
 	}
@@ -276,6 +276,10 @@ const view = new class {
 		const run_button = document.getElementById('topology-ingest-run');
 		if (run_button && 'automatic_runs_stopped' in status) {
 			run_button.dataset.runsStopped = status.automatic_runs_stopped ? '1' : '0';
+		}
+		const stopped_box = document.getElementById('topology-runs-stopped');
+		if (stopped_box && 'automatic_runs_stopped' in status) {
+			stopped_box.toggleAttribute('hidden', !status.automatic_runs_stopped);
 		}
 		const time = status.finished_at_text ?? '';
 		this.setRunInfo({...TopologyGraph.runInfoParts(status.reporters_new_data ?? 0, time, {
@@ -292,7 +296,7 @@ const view = new class {
 		this.updateRunLine();
 	}
 
-	// "The reconciliation does not run. Check the process that executes the runs." is a warning box under the header (server-rendered, hidden unless it applies), not text of the run state
+	// "The topology is not updated" is a warning box under the header (server-rendered, hidden unless it applies), not text of the run state
 	setNeverRan(never) {
 		const box = document.getElementById('topology-never-ran');
 		if (box) {
@@ -370,7 +374,7 @@ const view = new class {
 				this.setExecutorMissing(false);
 				this.ingest_polling = true;
 				this.requested_here = true;
-				this.setRunState(<?= json_encode(_('Reconciliation in progress')) ?>, 'progress');
+				this.setRunState(<?= json_encode(_('Topology run in progress')) ?>, 'progress');
 				setTimeout(poll, 2000);
 				return;
 			}
@@ -406,7 +410,7 @@ const view = new class {
 			if (status.status === 'done') {
 				// the numbers of the run are in the window Last run (§12.10 item 21)
 				await this.loadDevices();
-				this.showMessage('good', <?= json_encode(_('Reconciliation finished.')) ?>);
+				this.showMessage('good', <?= json_encode(_('Topology updated.')) ?>);
 			}
 			// a failed run opens no dialog (D57 item 2): the Last run view says failed (FR-C V-18 item 1.1), the header keeps the state of V-21
 		};
@@ -499,7 +503,7 @@ const view = new class {
 			// 2.156 (FR-C V-1 item 2, FR-B D-58): the devices whose Neighbors rules found no MIB in the walk (2.167)
 			no_mib: [<?= json_encode(_s('%1$s devices give no LLDP or CDP MIB over SNMP.', '{count}')) ?>, <?= json_encode(_('Discovery rules')) ?>],
 			no_neighbors: [<?= json_encode(_('The topology rules have returned no neighbors yet. The devices may have no neighbors, or may not give LLDP or CDP over SNMP.')) ?>, <?= json_encode(_('Discovery rules')) ?>],
-			never_ran: [<?= json_encode(_('The reconciliation has never run. Check that StartTopologyProcessor=1 is set in the configuration file of Zabbix server, or click Run reconciliation.')) ?>, null],
+			never_ran: [<?= json_encode(_('The topology has never been updated. Check that StartTopologyProcessor=1 is set in the configuration file of Zabbix server, or click Update topology.')) ?>, null],
 			no_links: [<?= json_encode(_('The last run found no links.')) ?>, <?= json_encode(_('Needs attention')) ?>]
 		};
 		// one component for every state of the empty graph area (§12.10 item 3, s1-01): the filter icon, a line (a title and a text for the empty start), a link where the state has one;
@@ -2257,7 +2261,7 @@ const view = new class {
 		if (bad.length) {
 			line2.push(`<span class="topology-link-mark" title="${esc(bad.map(member => `${member.port ?? '?'} ↔ ${member.remote_port ?? '?'}: ${this.speedMismatchText(member.speed_mismatch.local, member.speed_mismatch.remote)}`).join('\n'))}">${esc(<?= json_encode(_('speed mismatch')) ?>)}</span>`);
 		}
-		const toggle = `<button type="button" class="btn-link topology-bundle-toggle" data-bundle="${key}" aria-expanded="false" title="${esc(<?= json_encode(_('Members')) ?>)}">▸</button>`;
+		const toggle = `<button type="button" class="btn-link topology-bundle-toggle zi-chevron-right" data-bundle="${key}" aria-expanded="false" title="${esc(<?= json_encode(_('Members')) ?>)}" aria-label="${esc(<?= json_encode(_('Members')) ?>)}"></button>`;
 		return this.linkRowHtml({edges: edge_ids.join(','), cls: 'topology-link-bundle', toggle, neighbor_text: first.connected_to, neighbor_node_id: neighbor_node?.id ?? null, line2}) +
 			members.map(member => this.linkEntryHtml(member, {member: true})).join('');
 	}
@@ -2271,7 +2275,7 @@ const view = new class {
 		return `<details class="topology-section topology-links" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Links')) ?>)} (${count})</summary>${body}</details>`;
 	}
 
-	buildIdentitySection(node, device, addresses, open) {
+	buildIdentitySection(node, device, addresses, open, inventory = null) {
 		const esc = value => this.escape(value);
 		// task 117 section 8: Copy is the standard copy icon button of the frontend (the icon font), not a text button
 		const copy = (text, label) => `<button type="button" class="btn-icon zi-copy topology-copy-button" data-copy="${esc(text)}" title="${esc(label)}" aria-label="${esc(<?= json_encode(_('Copy')) ?>)}"></button>`;
@@ -2293,12 +2297,12 @@ const view = new class {
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
 		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';
 		return `<details class="topology-section topology-identity" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Identity')) ?>)}</summary>` +
-			`<div class="form-grid topology-address-identity">${rows}</div></details>${addresses_html}`;
+			`<div class="form-grid topology-address-identity">${rows}</div>${this.buildInventoryFragment(inventory)}</details>${addresses_html}`;
 	}
 
 	// The inventory of a host (FR-C V-30): where to go and which device it is; each field only when it is filled.
 	buildInventoryFragment(inventory) {
-		const labels = {location: <?= json_encode(_('Location')) ?>, site_rack: <?= json_encode(_('Site rack location')) ?>, model: <?= json_encode(_('Model')) ?>, serialno_a: <?= json_encode(_('Serial number A')) ?>};
+		const labels = {location: <?= json_encode(_('Location')) ?>, site_rack: <?= json_encode(_('Rack')) ?>, model: <?= json_encode(_('Model')) ?>, serialno_a: <?= json_encode(_('Serial number')) ?>};
 		const rows = Object.entries(labels).filter(([field]) => inventory?.[field])
 			.map(([field, label]) => `<label>${this.escape(label)}</label><div class="form-field topology-address-value" title="${this.escape(inventory[field])}">${this.escape(inventory[field])}</div>`).join('');
 		return rows ? `<div class="form-grid topology-address-identity topology-inventory">${rows}</div>` : '';
@@ -2394,7 +2398,7 @@ const view = new class {
 			if (section.id === 'ports') {
 				return this.buildPortGroups(groups ?? {}, section.open);
 			}
-			return this.buildIdentitySection(node, device, addresses, section.open);
+			return this.buildIdentitySection(node, device, addresses, section.open, inventory);
 		}).join('');
 		// the blocks that a menu item shows: Associate (the picker), the duplicates (§6.7.5); a contradicted link's note stays in the panel
 		const promote = device && !device.represented ? `<div class="topology-promote topology-promote-form" hidden><input type="text" class="topology-promote-search" placeholder="${this.escape(<?= json_encode(_('Search host or proxy by name/IP…')) ?>)}">` +
@@ -2403,7 +2407,9 @@ const view = new class {
 		const hidden_host = device?.host_hidden ? `<div class="topology-host-hidden">${this.escape(<?= json_encode(_('Associated with a host you can\'t see')) ?>)}</div>` : '';
 		const duplicates = device ? `<div class="topology-duplicates-block" hidden>${this.duplicatesFragment(device)}</div>` : '';
 		const hidden_by = device ? this.hiddenByFragment(device.id) : '';
-		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + this.buildInventoryFragment(inventory) + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
+		// a host without a Device has no Identity section: its inventory stands under the header
+		const alone = device ? '' : this.buildInventoryFragment(inventory);
+		this.details.innerHTML = this.buildNodeHeader(node, device, groups, entries, problems) + alone + hidden_host + promote + duplicates + hidden_by + this.buildProblemsSection(node, problems) + sections;
 		this.wireNodePanel(node, device);
 		if (this.host_note && device && String(device.id) !== this.host_note.device) {
 			this.host_note = null;
@@ -2448,7 +2454,8 @@ const view = new class {
 			const button = event.currentTarget;
 			const open = button.getAttribute('aria-expanded') !== 'true';
 			button.setAttribute('aria-expanded', String(open));
-			button.textContent = open ? '▾' : '▸';
+			button.classList.toggle('zi-chevron-down', open);
+			button.classList.toggle('zi-chevron-right', !open);
 			let row = button.closest('tr').nextElementSibling;
 			while (row && (row.classList.contains('topology-link-member') || row.classList.contains('topology-link-note'))) {
 				row.hidden = !open;
@@ -2601,12 +2608,12 @@ const view = new class {
 			if (group === 'no_neighbor' || group === 'mac_only') {
 				const up = ports.filter(port => port.status === 'up').length;
 				const down = ports.length - up;
-				return `(${[up ? `${up} ${<?= json_encode(_('up')) ?>}` : '', down ? `${down} ${<?= json_encode(_('down')) ?>}` : ''].filter(Boolean).join(', ')})`;
+				return [up ? `${up} ${<?= json_encode(_('up')) ?>}` : '', down ? `${down} ${<?= json_encode(_('down')) ?>}` : ''].filter(Boolean).join(', ');
 			}
-			return `(${ports.length})`;
+			return String(ports.length);
 		};
 		const sections = Object.entries(groups).filter(([group, ports]) => group !== 'connected' && ports.length).map(([group, ports]) => `
-			<details class="topology-group topology-port-group" data-group="${this.escape(group)}"><summary>${this.escape(labels[group] ?? group)} ${this.escape(count_text(group, ports))}</summary>${help[group] ? `<p class="topology-group-help">${this.escape(help[group])}</p>` : ''}<table><colgroup>
+			<details class="topology-group topology-port-group" data-group="${this.escape(group)}"><summary><span>${this.escape(labels[group] ?? group)}</span> <span class="topology-count">${this.escape(count_text(group, ports))}</span></summary>${help[group] ? `<p class="topology-group-help">${this.escape(help[group])}</p>` : ''}<table><colgroup>
 				<col class="topology-col-port"><col class="topology-col-status"><col class="topology-col-connected">
 				<col class="topology-col-source"><col class="topology-col-action">
 			</colgroup><thead><tr>${[<?= json_encode(_('Port')) ?>, <?= json_encode(_('Status')) ?>, <?= json_encode(_('Connected to')) ?>, <?= json_encode(_('Source')) ?>]
@@ -2785,7 +2792,7 @@ const view = new class {
 		const has_usable_address = this.createHostLines(data).length > 0;
 		const no_address_action = offer && !has_usable_address
 			? `<button type="button" class="btn-alt topology-create-host">${escape(<?= json_encode(_('Create host')) ?>)}</button>` : '';
-		return note + `<details class="topology-section topology-group topology-addresses" ${open ? 'open' : ''}><summary>${escape(<?= json_encode(_('Addresses')) ?>)} (${data.addresses.length})</summary>` +
+		return note + `<details class="topology-section topology-group topology-addresses" ${open ? 'open' : ''}><summary><span>${escape(<?= json_encode(_('Addresses')) ?>)}</span> <span class="topology-count">${data.addresses.length}</span></summary>` +
 			(data.addresses.length ? `<ul class="topology-address-list">${lines}</ul>`
 				: `<div class="topology-empty">${escape(<?= json_encode(_('No address reported')) ?>)} ${no_address_action}</div>`) +
 			(data.addresses.length && no_address_action ? `<div class="topology-empty">${no_address_action}</div>` : '') + `</details>`;

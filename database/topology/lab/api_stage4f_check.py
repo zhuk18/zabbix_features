@@ -416,7 +416,7 @@ try:
             t = time.time()
             r = call(U['a'], method, params)
             waited = time.time() - t
-            check((not r[0]) and 'A reconciliation is in progress. Try again.' in r[1] and waited >= 4.8, '%s waits 5 s and fails with the message (%.1f s)' % (method, waited), r)
+            check((not r[0]) and 'A topology run is in progress. Try again.' in r[1] and waited >= 4.8, '%s waits 5 s and fails with the message (%.1f s)' % (method, waited), r)
     finally:
         sqlx("update topo_run set owner = '', heartbeat = 0 where id = 1")
     check(sql("select count(*) from topo_nodes where type = 'port' and device_id = %s and json_unquote(json_extract(attrs, '$.name')) = 'locked'" % d1)[0][0] == '0', 'nothing was written while the lock was held')

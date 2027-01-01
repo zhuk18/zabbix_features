@@ -49,6 +49,12 @@ class CControllerTopologyLastRun extends CController {
 			'crash' => $is_super ? self::stoppedRun($status['crash'] ?? null) : null,
 			'summary' => $is_super ? $summary : null,
 			'result' => CTopologyRunSummary::result($status['status'] ?? null, $summary),
+			// the two groups of the filter "Show" of "Neighbors", counted by the same API parameter: the window and the list give the same number (D244). A run from before the key `neighbors`
+			// (D228) has no such line.
+			'neighbor_counts' => $is_super && isset($summary['neighbors']) ? [
+				'used' => API::TopologyNeighbor()->get(['used' => 1, 'countOutput' => true]),
+				'not-used' => API::TopologyNeighbor()->get(['used' => 0, 'countOutput' => true])
+			] : null,
 			'user' => ['debug_mode' => $this->getDebugMode()]
 		]));
 	}

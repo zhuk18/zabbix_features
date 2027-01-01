@@ -117,7 +117,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 }
 // ---- LAG bundle (§12.3, 2.72) ----
 {
-	const link = (id, extra = {}) => ({type: 'physical_link', edge_id: id, source: 'A', target: 'B', source_lag_id: null, source_lag: null, target_lag_id: '9', target_lag: 'Trk1',
+	const link = (id, extra = {}) => ({type: 'link', edge_id: id, source: 'A', target: 'B', source_lag_id: null, source_lag: null, target_lag_id: '9', target_lag: 'Trk1',
 		discovered_via: 'lldp', stale: false, severity: null, color: null, ...extra});
 	const kinds = lines => lines.map(l => l.type === 'lag_bundle' ? 'bundle×' + l.count : 'link');
 	let lines = G.bundleLinks([link(1), link(2)]);
@@ -260,8 +260,8 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(lines[1] === 'a ↔ b · Up / DOWN · in 2 Mbps / out 0.5 Mbps of 1 Gbps', 'the two sides differ: both states', lines[1]);
 	lines = G.bundleTooltip({...bundle, source: {name: '<img src=x>'}, members: [member('<b>', 'x')]}, words).split('\n');
 	ok(lines[0].includes('<img src=x>') && lines[1].startsWith('<b> ↔ x'), 'HTML in a name stays text (the page writes the tooltip with text(), §13)');
-	const named = G.bundleLinks([{type: 'physical_link', edge_id: 1, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false},
-		{type: 'physical_link', edge_id: 2, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false}]);
+	const named = G.bundleLinks([{type: 'link', edge_id: 1, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false},
+		{type: 'link', edge_id: 2, source: 'A', target: 'B', source_lag_id: '5', source_lag: 'lag16', target_lag_id: '9', target_lag: 'Trk1', stale: false}]);
 	ok(named[0].lag_name === 'lag16 ↔ Trk1', 'the bundle carries the LAG name for the tooltip', named[0].lag_name);
 }
 // ---- the size of the arc (2.74, task 093) ----
@@ -446,7 +446,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	const near = {in: 2e6, out: 5e5, speed: 1e9, percent: 0.2};
 	const far = {in: 0, out: 0, speed: 1e9, percent: 0};
 	// the link object of the page: the nodes are ids until the layout; the tooltip takes the two Devices as objects
-	const mk = extra => ({type: 'physical_link', source: 'A', target: 'B', edge_id: '7', source_port: '1/1/41', target_port: '1/1/21', source_status: 'up', target_status: 'up', source_text: 'LLDP',
+	const mk = extra => ({type: 'link', source: 'A', target: 'B', edge_id: '7', source_port: '1/1/41', target_port: '1/1/21', source_status: 'up', target_status: 'up', source_text: 'LLDP',
 		source_load: null, target_load: far, marks: [], ...extra});
 	const links = [mk(), mk({edge_id: '8', source: 'C', target: 'A'}), {type: 'monitored_by', source: 'A', target: 'P'}];
 	G.applyNearLoads(links, [{edge_id: '7', load: near}, {edge_id: '8', load: far}, {edge_id: null}, {edge_id: '9', load: near}], 'A');
@@ -471,7 +471,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 }
 // ---- the warning mark of a speed mismatch (§12.3, 2.101; task 120) ----
 {
-	const link = (id, extra = {}) => ({type: 'physical_link', edge_id: id, source: 'A', target: 'B', source_lag_id: '3', source_lag: 'lag3', target_lag_id: '9', target_lag: 'Trk1',
+	const link = (id, extra = {}) => ({type: 'link', edge_id: id, source: 'A', target: 'B', source_lag_id: '3', source_lag: 'lag3', target_lag_id: '9', target_lag: 'Trk1',
 		discovered_via: 'lldp', stale: false, severity: null, color: null, speed_mismatch: null, ...extra});
 	const bad = {source: 1000000000, target: 100000000};
 	let lines = G.bundleLinks([link(1), link(2, {speed_mismatch: bad})]);
@@ -582,7 +582,7 @@ for (const [w, h] of [[1500, 900], [1280, 800]]) {
 	ok(['f', 'a', 'b'].every(id => !inside(grouped.by.get(id))), 'tree: no other node is in the frame');
 	const columns = [...new Set(members.map(id => Math.round(grouped.by.get(id).x)))];
 	ok(columns.length === 5 && members.every((id, i) => Math.round(grouped.by.get(id).x) === columns.sort((a, b) => a - b)[i % 5]), 'tree: the Devices of a group stand in straight columns, in the given order', columns);
-	const view_links = [['p', 'u', '1/1/10'], ['p', 'v', '1/1/2'], ['w', 'p', null]].map(([source, target, port]) => ({type: 'physical_link', source, target,
+	const view_links = [['p', 'u', '1/1/10'], ['p', 'v', '1/1/2'], ['w', 'p', null]].map(([source, target, port]) => ({type: 'link', source, target,
 		source_port: source === 'p' ? port : 'eth0', target_port: source === 'p' ? 'eth0' : port}));
 	ok(G.groupOrder(['u', 'w', 'v'], view_links).map(row => row.id).join() === 'v,u,w', 'groupOrder: by the port of the parent, natural (1/1/2 before 1/1/10), without a port last');
 }

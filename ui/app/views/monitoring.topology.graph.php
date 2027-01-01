@@ -17,8 +17,7 @@ $this->includeJsFile('monitoring.topology.view.js.php', ['legend_collapsed' => (
 // property:value declarations — it cannot hold selector rules. Every class-based rule below was silently
 // discarded by the browser when this page used ->addStyle() for a whole stylesheet; a real <style> tag
 // (below, via CTag('style', true, ...), same pattern as monitoring.dashboard.print.php) is required instead.
-// CTag::addItem() also HTML-escapes a string body, so '>' combinators must be avoided here — #topology-canvas
-// (an id selector) is used instead of '.topology-workspace>svg' for exactly that reason.
+// The stylesheet is given as a CObject: a string body of a CTag is HTML-escaped, and a selector with '>' would become one that the browser drops.
 // topology-1-model.md §12.1 "Width" (2.38): the page keeps the Zabbix minimum width (main, header and footer have min-width 1200 px in
 // blue-theme.css); from there the page has no horizontal scroll: the header row wraps, the port table fits the side panel.
 $page_styles = '
@@ -186,6 +185,16 @@ $page_styles = '
 .topology-section{margin:10px 0;border-top:1px solid #e1e6ea;padding-top:6px}
 .topology-section>summary{cursor:pointer;padding:2px 0}
 .topology-port-group>summary{cursor:pointer;margin:6px 0 2px}
+/* D244 (UI spec §12.5): the chevrons of the icon font in place of the triangle of the browser. A section: bold, the chevron at the right end (up: open, down: folded). A group inside a section
+   (ports, addresses, "reported by"): the chevron at the left (right: folded, down: open), the count grey at the right end. */
+.topology-section>summary,.topology-port-group>summary,.topology-address-sources>summary{display:flex;align-items:center;gap:4px;list-style:none}
+.topology-section>summary::-webkit-details-marker,.topology-port-group>summary::-webkit-details-marker,.topology-address-sources>summary::-webkit-details-marker{display:none}
+.topology-section:not(.topology-group)>summary{font-weight:bold}
+.topology-section:not(.topology-group)>summary::after{content:"\ea27";font-family:zabbix-icons;font-size:16px;font-weight:normal;margin-left:auto}
+.topology-section:not(.topology-group)[open]>summary::after{content:"\ea2a"}
+.topology-group>summary::before,.topology-address-sources>summary::before{content:"\ea29";font-family:zabbix-icons;font-size:16px;font-weight:normal}
+.topology-group[open]>summary::before,.topology-address-sources[open]>summary::before{content:"\ea27"}
+.topology-count{margin-left:auto;color:#768d99}
 .topology-links-table{width:100%;border-collapse:collapse;table-layout:fixed}
 .topology-links-table td.topology-link-main{padding:4px 3px;border-bottom:1px solid #eef1f3;overflow:visible}
 .topology-links-table tr[hidden]{display:none}
@@ -328,6 +337,6 @@ $html_page
 
 // shown by monitoring.topology.view.php after the page, as before
 $page_after = [
-	new CTag('style', true, $page_styles),
+	new CTag('style', true, new CObject($page_styles)),      // raw: a string body is HTML-escaped, and a style element decodes no entity
 	(new CScriptTag('view.init();'))->setOnDocumentReady()
 ];

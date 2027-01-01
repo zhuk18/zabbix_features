@@ -199,9 +199,10 @@ final class CTopologyNeighborText {
 		}
 
 		if (($observation['reason']['type'] ?? null) === 'other_neighbors') {
+			// UI spec §12.11 (D244): other neighbors on the port, or none, and then the row itself fits several Devices
 			return $observation['reason']['neighbors']
-				? _s('Other neighbors on the port: %1$s', implode(', ', $observation['reason']['neighbors']))
-				: _('Several claims on the port');
+				? _s('Several neighbors on the port: no link. Other neighbors: %1$s', implode(', ', $observation['reason']['neighbors']))
+				: _('Ambiguous: several Devices fit this neighbor');
 		}
 
 		switch ($observation['outcome']) {

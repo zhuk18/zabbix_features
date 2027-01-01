@@ -6,6 +6,8 @@ The PHP tests of the run (`discovery/test_*.php` that run the ingest) are not ad
 with the expected graph. This folder holds the format, the inventory of the tests, one ported test (`claim_key.json`, from `discovery/test_claim_key.php`) and the runner `../fixture_run.py`.
 No other test is ported here.
 
+`used_groups.json` (task 264, D244): the two groups of the page (`topologyneighbor.get` `used`), with `expect.used` [used, not used] and no expected graph.
+
 ## 1. Inventory: the PHP tests that run the ingest
 
 43 files, found by the call: `ingest.php` started as a process (`PHP_BINARY ... ingest.php`), or the classes of the run (`IngestRun`, `IngestWorker`) made in the test. Five more, which only load functions

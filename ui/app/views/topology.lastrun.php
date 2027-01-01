@@ -71,15 +71,11 @@ if ($summary !== null) {
 		))->setId('topology-lastrun-duplicates')
 	]]);
 
-	// a run from before the key `neighbors` (D228) has no such line
-	if (isset($summary['neighbors'])) {
-		// the outcomes of a run in the two groups that the filter "Show" of the list has (D218)
+	if ($data['neighbor_counts'] !== null) {
 		$counts = [];
 
-		foreach (['used' => [CTopologyRunSummary::OUTCOMES_USED, CTopologyRunSummary::SHOW_USED],
-				'not-used' => [CTopologyRunSummary::OUTCOMES_NOT_USED, CTopologyRunSummary::SHOW_NOT_USED]] as $id => [$outcomes, $show]) {
-			$count = array_sum(array_intersect_key($summary['neighbors'], array_flip($outcomes)));
-			$counts[$id] = (new CLink((string) $count, $list_url(['filter_show' => $show])))->setId('topology-lastrun-'.$id);
+		foreach (['used' => CTopologyRunSummary::SHOW_USED, 'not-used' => CTopologyRunSummary::SHOW_NOT_USED] as $id => $show) {
+			$counts[$id] = (new CLink($data['neighbor_counts'][$id], $list_url(['filter_show' => $show])))->setId('topology-lastrun-'.$id);
 		}
 
 		$summary_table->addRow([_('Neighbors'), [

@@ -12,13 +12,13 @@ $this->enableLayoutModes();
 $web_layout_mode = $this->getLayoutMode();
 $data['web_layout_mode'] = $web_layout_mode;
 
-// 1. the run state, grey text (§12.1 "Page header", §12.7 "Behind the data"): "<N> reporters have new data since the last run · Last run: <time>", "Reconciliation in progress",
+// 1. the run state, grey text (§12.1 "Page header", §12.7 "Behind the data"): "<N> reporters have new data since the last run · Last run: <time>", "Topology run in progress",
 // "Run requested". The page's script keeps the text up to date (the status action is polled); this is the text at the load of the page.
 $run_parts = [];
 $run_kind = '';
 if ($data['running']) {
 	$run_kind = 'progress';
-	$run_parts[] = _('Reconciliation in progress');
+	$run_parts[] = _('Topology run in progress');
 }
 elseif ($data['requested_by_user']) {      // 2.146 (FR-C V-21): only a user's request; a timer or data request shows only as "<N> reporters have new data"
 	$run_parts[] = _('Run requested');
@@ -61,7 +61,7 @@ $html_page = (new CHtmlPage())
 				->addItem($data['can_discover'] ? (new CSimpleButton(_('Discover network')))->setId('topology-discover') : null)
 				->addItem(!$data['can_run'] || ($data['runs_stopped'] && !$data['can_run_stopped'])
 					? null
-					: (new CSimpleButton(_('Run reconciliation')))
+					: (new CSimpleButton(_('Update topology')))
 						->setId('topology-ingest-run')
 						->setAttribute('data-runs-stopped', $data['runs_stopped'] ? '1' : '0')
 						->setEnabled(!$run_busy)
@@ -71,8 +71,8 @@ $html_page = (new CHtmlPage())
 		))->setAttribute('aria-label', _('Content controls'))
 	);
 
-// 3. "The reconciliation does not run": a warning under the header (§12.7); the script shows and hides it with the state of the run
-$executor_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation does not run. Check that StartTopologyProcessor=1 is set in the configuration file of Zabbix server and that the server runs.'), false)
+// 3. "The topology is not updated": a warning under the header (§12.7); the script shows and hides it with the state of the run
+$executor_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The topology is not updated. Check that StartTopologyProcessor=1 is set in the configuration file of Zabbix server and that the server runs.'), false)
 	->setId('topology-executor-missing');
 if (!$data['executor_missing']) {
 	$executor_box->setAttribute('hidden', 'hidden');
@@ -81,17 +81,19 @@ if (!$data['executor_missing']) {
 $html_page->addItem(new CTag('style', true, '#topology-executor-missing[hidden]{display:none}'));
 $html_page->addItem($executor_box);
 // FR-C V-21 (2.137): no run has ended yet and a topology rule has a snapshot; the script hides it when the status says a run has ended
-$never_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The reconciliation has never run. Check that StartTopologyProcessor=1 is set in the configuration file of Zabbix server, or click Run reconciliation.'), false)
+$never_box = makeMessageBox(ZBX_STYLE_MSG_WARNING, [], _('The topology has never been updated. Check that StartTopologyProcessor=1 is set in the configuration file of Zabbix server, or click Update topology.'), false)
 	->setId('topology-never-ran');
 if (!$data['never_ran']) {
 	$never_box->setAttribute('hidden', 'hidden');
 }
 $html_page->addItem(new CTag('style', true, '#topology-never-ran[hidden]{display:none}'));
 $html_page->addItem($never_box);
-// D111 item 4: the automatic runs are stopped after a crash; a user who can't request the next run sees who does
-if ($data['runs_stopped'] && !$data['can_run_stopped']) {
-	$html_page->addItem(makeMessageBox(ZBX_STYLE_MSG_WARNING, [],
-		_('Topology runs are stopped after a crash. Only a Super admin can request the next run.'), false
+// D111 item 4, D244: the automatic runs are stopped after a crash; a user who can't request the next run sees who does, the Super admin sees what to do. The script hides it when a run has ended the stop.
+if ($data['runs_stopped']) {
+	$html_page->addItem(new CTag('style', true, '#topology-runs-stopped[hidden]{display:none}'));
+	$html_page->addItem(makeMessageBox(ZBX_STYLE_MSG_WARNING, [], $data['can_run_stopped']
+		? _('Topology runs are stopped after a crash. Open Last run to see where, then click Update topology.')
+		: _('Topology runs are stopped after a crash. Only a Super admin can request the next run.'), false
 	)->setId('topology-runs-stopped'));
 }
 

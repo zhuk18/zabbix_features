@@ -237,11 +237,7 @@ class CControllerTopologyNeighborList extends CController {
 			$options['status'] = CTopologyNeighbor::STATUS_LOST;
 		}
 		elseif ($filter['show'] != CTopologyRunSummary::SHOW_ALL) {
-			$group = $filter['show'] == CTopologyRunSummary::SHOW_USED
-				? CTopologyRunSummary::OUTCOMES_USED
-				: CTopologyRunSummary::OUTCOMES_NOT_USED;
-			$options['status'] = CTopologyNeighbor::STATUS_CURRENT;
-			$options['outcomes'] = array_values(array_intersect_key(CTopologyGets::OBSERVATION_OUTCOMES, array_flip($group)));
+			$options['used'] = $filter['show'] == CTopologyRunSummary::SHOW_USED ? 1 : 0;
 		}
 
 		if ($filter['disabled'] >= 0) {

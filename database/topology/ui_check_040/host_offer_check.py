@@ -123,7 +123,7 @@ try:
     try:
         shown = js("(() => { const d = document.createElement('div'); d.innerHTML = view.buildInventoryFragment(%s); return {img: d.querySelectorAll('img').length, text: d.textContent, labels: Array.from(d.querySelectorAll('label')).map(l => l.textContent)}; })()" % json.dumps(values))
         check(shown['img'] == 0 and HTML in shown['text'], 'a value with HTML is shown as text', shown)
-        check(shown['labels'] == ['Location', 'Site rack location', 'Model', 'Serial number A'], 'the labels of the inventory', shown)
+        check(shown['labels'] == ['Location', 'Rack', 'Model', 'Serial number'], 'the labels of the inventory', shown)
         # a Host of the graph with an inventory: the panel shows it when it opens
         node = js("(() => { const n = view.drawn_nodes.find(n => n.type === 'host' && n.hostid); return n ? {id: String(n.id), hostid: String(n.hostid)} : null; })()")
         check(node is not None, 'the graph has a host', node)

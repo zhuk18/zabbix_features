@@ -137,7 +137,8 @@ class RequestAfterCrash(RunRow):
         html = page.get()
         self.assertIn(BUTTON, html)
         self.assertIn('data-runs-stopped="1"', html)
-        self.assertNotIn(LINE, html)
+        self.assertIn(LINE, html)      # D244: the Super admin sees what to do
+        self.assertIn('Open Last run to see where, then click Update topology.', html)
 
     def audits(self):
         self.conn.commit()
