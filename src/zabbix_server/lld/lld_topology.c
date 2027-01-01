@@ -14,6 +14,8 @@
 
 #include "lld.h"
 
+#include "../topology/topology_normalize.h"
+
 #include "zbxcommon.h"
 #include "zbxcacheconfig.h"
 #include "zbxcrypto.h"
@@ -51,10 +53,13 @@
 #define ZBX_TOPOLOGY_SECTION_LEARNED_MACS	3
 #define ZBX_TOPOLOGY_SECTION_LAG		4
 #define ZBX_TOPOLOGY_SECTION_DEVICE	5
+#define ZBX_TOPOLOGY_SECTION_ADDRESS	6
 
 
 #define ZBX_LLD_TOPO_STR	0	/* emitted as JSON string */
 #define ZBX_LLD_TOPO_UINT	1	/* emitted as JSON number; a non-numeric value invalidates the row */
+#define ZBX_LLD_TOPO_IP		2	/* an IPv4 or IPv6 address, emitted in the normal form; another value invalidates the row */
+#define ZBX_LLD_TOPO_PREFIX	3	/* the prefix length of the address before it: emitted as a number when it fits, else left out */
 
 typedef struct
 {
@@ -142,11 +147,19 @@ static const zbx_lld_topo_field_t	topo_device[] = {
 	{NULL, NULL, 0, 0, 0, NULL}
 };
 
+/* ADDRESS (topology-1-model.md §5.2, D253): one IP address of a port of the reporter; the run does not read these rows. The prefix stands after the address */
+static const zbx_lld_topo_field_t	topo_address[] = {
+	{"{#IP_ADDRESS}",	"ip_address",		ZBX_LLD_TOPO_IP,	1, 0, NULL},
+	{"{#IFINDEX}",		"if_index",		ZBX_LLD_TOPO_UINT,	1, 0, NULL},
+	{"{#IP_PREFIX}",	"ip_prefix",		ZBX_LLD_TOPO_PREFIX,	0, 0, NULL},
+	{NULL, NULL, 0, 0, 0, NULL}
+};
+
 /* {#SNMPINDEX} stands in for a missing {#IFINDEX} for PORTS only: stock IF-MIB discovery emits it as the ifIndex. */
 /* For other topology types it is a different table index (for NEIGHBORS - TimeMark.LocalPortNum.RemIndex).          */
 #define ZBX_LLD_TOPO_SNMPINDEX_MACRO	"{#SNMPINDEX}"
 
-#define ZBX_LLD_TOPO_TYPES_NUM		3	/* port, neighbor, device */
+#define ZBX_LLD_TOPO_TYPES_NUM		4	/* port, neighbor, device, address */
 
 /* the name of a row type in the Info lines (LLD spec section 3.5) */
 static const char	*lld_topology_section_name(int section)
@@ -159,6 +172,8 @@ static const char	*lld_topology_section_name(int section)
 			return "Neighbor";
 		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return "Device";
+		case ZBX_TOPOLOGY_SECTION_ADDRESS:
+			return "Address";
 		default:
 			return "";
 	}
@@ -175,6 +190,9 @@ static int	lld_topology_section_by_value(const char *value)
 
 	if (0 == strcmp(value, "device"))
 		return ZBX_TOPOLOGY_SECTION_DEVICE;
+
+	if (0 == strcmp(value, "address"))
+		return ZBX_TOPOLOGY_SECTION_ADDRESS;
 
 	return 0;
 }
@@ -193,6 +211,8 @@ static const zbx_lld_topo_field_t	*lld_topology_contract(int section)
 			return topo_lag;
 		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return topo_device;
+		case ZBX_TOPOLOGY_SECTION_ADDRESS:
+			return topo_address;
 		default:
 			return NULL;
 	}
@@ -311,6 +331,8 @@ static char	*lld_topology_key_default(int section, const zbx_lld_topo_field_t *c
 					ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "vlan")));
 		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return zbx_strdup(NULL, "device");
+		case ZBX_TOPOLOGY_SECTION_ADDRESS:
+			return zbx_strdup(NULL, ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values, "ip_address")));
 		default:
 			break;
 	}
@@ -354,6 +376,10 @@ static char	*lld_topology_name_default(int section, const zbx_lld_topo_field_t *
 		case ZBX_TOPOLOGY_SECTION_DEVICE:
 			return zbx_dsprintf(NULL, "Device %s", ZBX_NULL2EMPTY_STR(lld_topology_first(contract, values, "loc_sysname",
 					"loc_chassis", "loc_cdp_device_id", NULL)));
+		case ZBX_TOPOLOGY_SECTION_ADDRESS:
+			return zbx_dsprintf(NULL, "Address %s on port %s", ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract,
+					values, "ip_address")), ZBX_NULL2EMPTY_STR(lld_topology_field_value(contract, values,
+					"if_index")));
 		default:
 			break;
 	}
@@ -442,6 +468,26 @@ static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contr
 			reasons[2 * n + 1]++;
 			ret = FAIL;
 		}
+		else if (ZBX_LLD_TOPO_IP == contract[n].type)
+		{
+			char	*text = zbx_topology_normalize_ip(values[n]);
+
+			if (NULL == text)
+			{
+				reasons[2 * n + 1]++;
+				ret = FAIL;
+			}
+			else
+			{
+				zbx_free(values[n]);
+				values[n] = text;
+			}
+		}
+		else if (ZBX_LLD_TOPO_PREFIX == contract[n].type && (SUCCEED != zbx_is_uint64(values[n], &numbers[n]) ||
+				1 > numbers[n] || (NULL != values[0] && NULL != strchr(values[0], ':') ? 128 : 32) < numbers[n]))
+		{
+			zbx_free(values[n]);	/* the address alone is shown */
+		}
 	}
 
 	/* model 5.2 (D200): the remote identity of a neighbor is also given by a port ID of the type macAddress; the run */
@@ -475,7 +521,7 @@ static int	lld_topology_row_build(int section, const zbx_lld_topo_field_t *contr
 			if (NULL == values[n])
 				continue;
 
-			if (ZBX_LLD_TOPO_UINT == contract[n].type)
+			if (ZBX_LLD_TOPO_UINT == contract[n].type || ZBX_LLD_TOPO_PREFIX == contract[n].type)
 				zbx_json_adduint64(&j, contract[n].field, numbers[n]);
 			else
 				zbx_json_addstring(&j, contract[n].field, values[n], ZBX_JSON_TYPE_STRING);
@@ -526,8 +572,9 @@ static void	lld_topology_reasons_format(const zbx_lld_topo_field_t *contract, co
 
 		if (0 != reasons[2 * n + 1])
 		{
-			zbx_snprintf_alloc(&buf, &alloc, &offset, "%snon-numeric %s (%d)", 0 == offset ? "" : ", ",
-					contract[n].macro, reasons[2 * n + 1]);
+			zbx_snprintf_alloc(&buf, &alloc, &offset, "%s%s %s (%d)", 0 == offset ? "" : ", ",
+					ZBX_LLD_TOPO_IP == contract[n].type ? "invalid" : "non-numeric", contract[n].macro,
+					reasons[2 * n + 1]);
 		}
 	}
 
@@ -842,7 +889,8 @@ int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error)
  ******************************************************************************/
 void	lld_topology_result_get(const zbx_jsonobj_t *source, zbx_lld_topo_result_t *result)
 {
-	static const char	*names[ZBX_LLD_TOPO_SOURCES_MAX] = {"device", "ports", "lldp", "cdp", "fdb", "lag", "mndp"};
+	static const char	*names[ZBX_LLD_TOPO_SOURCES_MAX] = {"device", "ports", "lldp", "cdp", "fdb", "lag", "mndp",
+			"ipaddr"};
 	const zbx_jsonobj_t	*topology, *list;
 
 	memset(result, 0, sizeof(*result));
@@ -1014,7 +1062,8 @@ static int	lld_topology_prototype_types(zbx_uint64_t itemid, int *types)
 		if (ZBX_PROTOTYPE_DISCOVER != atoi(row[0]))
 			continue;
 
-		*types |= (1 << ZBX_TOPOLOGY_SECTION_DEVICE) | (1 << ZBX_TOPOLOGY_SECTION_PORT);
+		*types |= (1 << ZBX_TOPOLOGY_SECTION_DEVICE) | (1 << ZBX_TOPOLOGY_SECTION_PORT) |
+				(1 << ZBX_TOPOLOGY_SECTION_ADDRESS);
 
 		if (0 != atoi(row[1]))
 			*types |= 1 << ZBX_TOPOLOGY_SECTION_NEIGHBOR;
@@ -1115,6 +1164,54 @@ static int	lld_topology_sources_store(zbx_uint64_t itemid, const zbx_lld_topo_re
 	return SUCCEED;
 }
 
+/* whether the current address rows of the rule are those of the value: the header's hash has no address rows (D253) */
+static int	lld_topology_addresses_same(zbx_uint64_t itemid, const zbx_vector_lld_topo_row_ptr_t *rows)
+{
+	zbx_db_result_t		result;
+	zbx_db_row_t		row;
+	zbx_vector_str_t	stored, received;
+	int			ret = 0;
+
+	if (NULL == (result = zbx_db_select("select row_json from topo_lld_row where itemid=" ZBX_FS_UI64
+			" and section=%d and status=0", itemid, ZBX_TOPOLOGY_SECTION_ADDRESS)))
+	{
+		return 0;
+	}
+
+	zbx_vector_str_create(&stored);
+	zbx_vector_str_create(&received);
+
+	while (NULL != (row = zbx_db_fetch(result)))
+		zbx_vector_str_append(&stored, zbx_strdup(NULL, row[0]));
+
+	zbx_db_free_result(result);
+
+	for (int i = 0; i < rows->values_num; i++)
+	{
+		if (ZBX_TOPOLOGY_SECTION_ADDRESS == rows->values[i]->section)
+			zbx_vector_str_append(&received, rows->values[i]->json);
+	}
+
+	if (stored.values_num == received.values_num)
+	{
+		int	i;
+
+		zbx_vector_str_sort(&stored, ZBX_DEFAULT_STR_COMPARE_FUNC);
+		zbx_vector_str_sort(&received, ZBX_DEFAULT_STR_COMPARE_FUNC);
+
+		for (i = 0; i < stored.values_num && 0 == strcmp(stored.values[i], received.values[i]); i++)
+			;
+
+		ret = i == stored.values_num;
+	}
+
+	zbx_vector_str_clear_ext(&stored, zbx_str_free);
+	zbx_vector_str_destroy(&stored);
+	zbx_vector_str_destroy(&received);
+
+	return ret;
+}
+
 typedef struct
 {
 	zbx_uint64_t	next;	/* the next id of the range */
@@ -1136,7 +1233,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 	lld_topo_stored_t	*stored, probe;
 	zbx_vector_uint64_t	delete_ids;
 	zbx_db_insert_t		db_insert;
-	int			inserts = 0;
+	int			inserts = 0, run_changed = 0;	/* run_changed: a row that the run reads has changed (D253) */
 	zbx_uint64_t		rowid;
 	char			*sql = NULL;
 	size_t			sql_alloc = 0, sql_offset = 0;
@@ -1214,6 +1311,9 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 
 	if (NULL != result)
 		zbx_db_free_result(result);
+
+	if (1 == same && 0 == lld_topology_addresses_same(itemid, rows))
+		same = 0;
 
 	if (1 == same)
 	{
@@ -1308,6 +1408,8 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 				zbx_free(name_esc);
 			}
 
+			run_changed |= ZBX_TOPOLOGY_SECTION_ADDRESS != row->section;
+
 			continue;
 		}
 
@@ -1327,6 +1429,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 		zbx_db_insert_add_values(&db_insert, rowid, itemid, row->key,
 				row->section, row->name, row->json, row->if_index, ZBX_LLD_TOPO_ROW_CURRENT, now, now, 0, 0);
 		inserts++;
+		run_changed |= ZBX_TOPOLOGY_SECTION_ADDRESS != row->section;
 	}
 
 	/* the rows that the value no longer has */
@@ -1342,6 +1445,7 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 			if (0 < stored->ts_delete && stored->ts_delete <= server_time)
 			{
 				zbx_vector_uint64_append(&delete_ids, stored->rowid);
+				run_changed |= ZBX_TOPOLOGY_SECTION_ADDRESS != stored->section;
 			}
 			else
 				lost_now++;
@@ -1353,8 +1457,11 @@ static int	lld_topology_rows_store_once(zbx_uint64_t itemid, zbx_uint64_t hostid
 				(ZBX_LLD_LIFETIME_TYPE_AFTER == lifetime->type && 0 >= lifetime->duration))
 		{
 			zbx_vector_uint64_append(&delete_ids, stored->rowid);
+			run_changed |= ZBX_TOPOLOGY_SECTION_ADDRESS != stored->section;
 			continue;
 		}
+
+		run_changed |= ZBX_TOPOLOGY_SECTION_ADDRESS != stored->section;
 
 		/* lost: the last time the row was seen is the clock of the header that is replaced */
 		zbx_snprintf_alloc(&sql, &sql_alloc, &sql_offset, "update topo_lld_row set status=%d,ts_delete=%d,last_seen=%d where"
@@ -1439,7 +1546,7 @@ out:
 	{
 		if (ZBX_DB_OK > zbx_db_commit())
 			ret = FAIL;
-		else if (0 == same)
+		else if (0 == same && (0 != run_changed || (0 == exists && 0 == rows->values_num)))
 			lld_topology_changed = 1;	/* other rows (model 5.5 rule 5 does not apply) */
 	}
 	else
@@ -1487,7 +1594,7 @@ static int	lld_topology_ids_reserve(zbx_uint64_t itemid, const char *hash, const
 	zbx_db_free_result(result);
 
 	/* the same data writes the header only */
-	if (0 != same)
+	if (0 != same && 0 != lld_topology_addresses_same(itemid, rows))
 		return SUCCEED;
 
 	zbx_vector_str_create(&keys);
@@ -1648,7 +1755,8 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		int server_time, char **info, const zbx_lld_lifetime_t *lifetime, int row_types)
 {
 	static const int		types[ZBX_LLD_TOPO_TYPES_NUM] = {ZBX_TOPOLOGY_SECTION_PORT,
-					ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE};
+					ZBX_TOPOLOGY_SECTION_NEIGHBOR, ZBX_TOPOLOGY_SECTION_DEVICE,
+					ZBX_TOPOLOGY_SECTION_ADDRESS};
 	zbx_vector_lld_topo_row_ptr_t	rows;
 	int				reasons[ZBX_LLD_TOPO_TYPES_NUM][ZBX_LLD_TOPO_MAX_REASONS],
 					total[ZBX_LLD_TOPO_TYPES_NUM] = {0}, valid[ZBX_LLD_TOPO_TYPES_NUM] = {0},
@@ -1785,11 +1893,16 @@ void	lld_topology_snapshot_update(zbx_uint64_t itemid, zbx_uint64_t hostid,
 		zbx_hashset_destroy(&keys);
 	}
 
+	/* the hash is of the rows that the run reads: the address rows are compared when it is the same (D253: an address alone */
+	/* requests no run, and it is no new data for the page)                                                               */
 	zbx_chrcpy_alloc(&rows_json, &alloc, &offset, '[');
 
-	for (int i = 0; i < rows.values_num; i++)
+	for (int i = 0, n = 0; i < rows.values_num; i++)
 	{
-		if (0 != i)
+		if (ZBX_TOPOLOGY_SECTION_ADDRESS == rows.values[i]->section)
+			continue;
+
+		if (0 != n++)
 			zbx_chrcpy_alloc(&rows_json, &alloc, &offset, ',');
 
 		zbx_strcpy_alloc(&rows_json, &alloc, &offset, rows.values[i]->json);

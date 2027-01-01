@@ -1304,6 +1304,45 @@ class CTopologyPrototype {
 	 * @return array  ['results' => [['node' => the id of the node that the graph draws, 'type' => device|host|proxy, 'name', 'device_class'?, 'matched' => [text], 'value' => text (the identifier that matched, or the identifier of the kind), 'include' => [topo_nodes.id],
 	 *                'include_hostids' => [hostid of a transient Host node]]], 'more' => bool]
 	 */
+	private static function findPortAddresses(string $ip, callable $add, array &$device_hits, array &$device_value): void {
+		$result = DBselect('SELECT DISTINCT i.hostid,r.if_index FROM topology_prototype tp'.
+			' JOIN topo_lld_row r ON r.itemid=tp.itemid AND r.section='.ZBX_TOPOLOGY_SECTION_ADDRESS.' AND r.raw_key='.zbx_dbstr($ip).' AND r.status=0'.
+			' JOIN items i ON i.itemid=r.itemid'
+		);
+		$ports = [];      // hostid => ifIndex => true
+
+		while ($row = DBfetch($result, false)) {
+			$ports[(string) $row['hostid']][(int) $row['if_index']] = true;
+		}
+
+		if (!$ports) {
+			return;
+		}
+
+		// only the hosts that the user can read
+		$readable = (new CTopologyVisibility(CWebUser::$data))->readableHosts(array_keys($ports));
+		$ports = array_intersect_key($ports, $readable);
+
+		if (!$ports) {
+			return;
+		}
+
+		$result = DBselect('SELECT h.host_ref,p.device_id,p.attrs FROM topo_nodes h'.
+			' JOIN topo_nodes d ON d.represented_by_node_id=h.id AND d.type='.zbx_dbstr('device').
+			' JOIN topo_nodes p ON p.device_id=d.id AND p.type='.zbx_dbstr('port').
+			' WHERE h.type='.zbx_dbstr('host').' AND '.dbConditionId('h.host_ref', array_keys($ports))
+		);
+
+		while ($row = DBfetch($result, false)) {
+			$attrs = self::attrs($row);
+
+			if (isset($ports[(string) $row['host_ref']][CTopologyPortAddresses::ifIndex($attrs)])) {
+				$add($device_hits, $row['device_id'], sprintf(_('port %1$s address'), (string) ($attrs['name'] ?? '')));
+				$device_value[(string) $row['device_id']] ??= $ip;
+			}
+		}
+	}
+
 	public static function findDevices(string $text): array {
 		$text = trim($text);
 		if (mb_strlen($text) < 2) {
@@ -1405,6 +1444,11 @@ class CTopologyPrototype {
 					$device_value[(string) $row['device_id']] ??= $ip;
 				}
 			}
+		}
+
+		// 4. an IP address of a port (D253): the address rows have it as their key, in the normal form. Index topo_lld_row_1 (itemid, section, raw_key), one lookup per topology rule: no scan of the rows.
+		if ($ip !== null) {
+			self::findPortAddresses($ip, $add, $device_hits, $device_value);
 		}
 
 		// the subjects: the node that the graph draws (a Device that a Host or a Proxy represents is drawn as that Host or Proxy; a Host without a Host node is the transient node `host:<hostid>`)
@@ -2101,6 +2145,7 @@ class CTopologyPrototype {
 			}
 		}
 		$port_loads = self::getPortLoads($itemids_by_port);
+		$port_addresses = CTopologyPortAddresses::ofDevices(new CTopologyVisibility(CWebUser::$data), [$deviceid])[$deviceid] ?? [];
 
 		foreach ($rows as $row) {
 			$attrs = self::attrs($row);
@@ -2156,6 +2201,8 @@ class CTopologyPrototype {
 					: ($discovered_via === 'manual' ? 'Manual' : ($row['linkid'] !== null ? 'LLDP'
 					: ($group === 'mac_only' ? 'FDB' : '-')))
 			];
+			// §12.5, D253: the IP addresses of the port, `10.0.0.1/24`
+			$entry['addresses'] = array_map([CTopologyPortAddresses::class, 'text'], $port_addresses[(string) $row['id']] ?? []);
 			if (array_key_exists($row['id'], $itemids_by_port)) {
 				$entry['load'] = $port_loads[$row['id']] ?? null;
 				$entry['load_reason'] = $entry['load'] !== null ? null : ($items_of_port[(string) $row['id']]['reason'] ?? null);

@@ -246,7 +246,7 @@ int zbx_topology_model_load(zbx_dbconn_t *db, zbx_topology_model_tick_f tick, vo
 			" then 32 else 0 end)),"
 			"s.clock,s.rows_hash,r.row_json,i.name,i.type,h.host,h.name,r.topo_lld_rowid,r.if_index,r.section"
 			" from topo_lld_snapshot s join items i on i.itemid=s.itemid join hosts h on h.hostid=s.hostid"
-			" left join topo_lld_row r on r.itemid=s.itemid and r.status=0 and r.disabled=0"
+			" left join topo_lld_row r on r.itemid=s.itemid and r.status=0 and r.disabled=0 and r.section<>6"
 			" where i.status=0 and h.status=0 and exists (select null from topology_prototype tp"
 			" where tp.itemid=i.itemid) order by s.hostid,s.unit,s.itemid,r.topo_lld_rowid");
 	if (NULL == result)

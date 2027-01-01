@@ -140,7 +140,7 @@ int	lld_topology_changed_take(void);
 int	zbx_topology_run_get(const char *mode, zbx_uint64_t *value, char **error);
 void	zbx_topology_run_read(void);
 /* the result of the collection, per source of the template script (topology-1-model.md 2.177 section 5.4 topo_lld_source; LLD spec 2.34 sections 3.3, 4.3) */
-#define ZBX_LLD_TOPO_SOURCES_MAX	7
+#define ZBX_LLD_TOPO_SOURCES_MAX	8
 
 typedef struct
 {

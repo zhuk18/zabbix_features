@@ -80,6 +80,13 @@ class CTopologySection {
 			'one_of' => [['{#LOC_CHASSIS}', '{#LOC_CDP_DEVICE_ID}', '{#LOC_SYSNAME}']],
 			'optional' => ['{#LOC_CHASSIS_TYPE}', '{#LOC_SYS_CAP}'],
 			'numeric' => []
+		],
+		ZBX_TOPOLOGY_SECTION_ADDRESS => [
+			'export' => 'ADDRESS',
+			'required' => ['{#IP_ADDRESS}', '{#IFINDEX}'],
+			'one_of' => [],
+			'optional' => ['{#IP_PREFIX}'],
+			'numeric' => ['{#IFINDEX}']
 		]
 	];
 
@@ -118,7 +125,8 @@ class CTopologySection {
 			ZBX_TOPOLOGY_SECTION_NEIGHBOR => _('Neighbor'),
 			ZBX_TOPOLOGY_SECTION_LEARNED_MACS => _('Learned MACs'),
 			ZBX_TOPOLOGY_SECTION_LAG => _('LAG membership'),
-			ZBX_TOPOLOGY_SECTION_DEVICE => _('Device')
+			ZBX_TOPOLOGY_SECTION_DEVICE => _('Device'),
+			ZBX_TOPOLOGY_SECTION_ADDRESS => _('Address')
 		];
 	}
 
@@ -180,7 +188,12 @@ class CTopologySection {
 	}
 
 	/** The values of {#TOPOLOGY.TYPE} of a row (model §5.1), by section. */
-	private const SECTION_NAMES = [ZBX_TOPOLOGY_SECTION_PORT => 'port', ZBX_TOPOLOGY_SECTION_NEIGHBOR => 'neighbor', ZBX_TOPOLOGY_SECTION_DEVICE => 'device'];
+	private const SECTION_NAMES = [
+		ZBX_TOPOLOGY_SECTION_PORT => 'port',
+		ZBX_TOPOLOGY_SECTION_NEIGHBOR => 'neighbor',
+		ZBX_TOPOLOGY_SECTION_DEVICE => 'device',
+		ZBX_TOPOLOGY_SECTION_ADDRESS => 'address'
+	];
 
 	/**
 	 * Read a tested LLD value of a topology rule (LLD spec sections 2.7 and 4.3, D56, D81, D121): a bare array of rows, or an object with the rows in "data"; the template script adds its result per
@@ -303,6 +316,12 @@ class CTopologySection {
 				if ($value !== null && !self::isUint64($value)) {
 					$missing[] = $macro.' is not an unsigned integer';
 				}
+			}
+
+			// an address that is no IPv4 or IPv6 address is invalid, as the server checks it (model §5.2, D253)
+			if ($kind === ZBX_TOPOLOGY_SECTION_ADDRESS && is_scalar($row['{#IP_ADDRESS}'] ?? null) && (string) $row['{#IP_ADDRESS}'] !== ''
+					&& filter_var((string) $row['{#IP_ADDRESS}'], FILTER_VALIDATE_IP) === false) {
+				$missing[] = '{#IP_ADDRESS} is not an IP address';
 			}
 
 			foreach ($contract['required'] as $macro) {

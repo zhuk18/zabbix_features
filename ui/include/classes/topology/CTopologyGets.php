@@ -278,7 +278,7 @@ class CTopologyGets {
 
 	public static function ports(array $user_data, array $options) {
 		$options = CTopologyGetOptions::validate($options, ['portids', 'deviceids', 'hostids', 'linkids', 'if_indexes', 'with_links', 'selectDevice', 'selectLink', 'selectItems', 'selectLoad',
-			'selectInterfaces'
+			'selectInterfaces', 'selectAddresses'
 		], 'topologyport.get');
 
 		$reader = new CTopologyReader(new CTopologyVisibility($user_data));
@@ -335,6 +335,7 @@ class CTopologyGets {
 		$want_interfaces = ($options['selectInterfaces'] ?? null) !== null && $options['selectInterfaces'] !== false;
 		$select_device = self::select($options['selectDevice'] ?? null, self::DEVICE_FIELDS, 'selectDevice');
 		$select_link = self::select($options['selectLink'] ?? null, self::LINK_FIELDS, 'selectLink');
+		$select_ip = self::select($options['selectAddresses'] ?? null, ['address', 'prefix_len'], 'selectAddresses');
 		$rows = CTopologyGetOptions::apply($rows, array_merge($options, ['preservekeys' => true]), self::PORT_FIELDS, [], self::PORT_TEXT, 'portid');
 
 		if (is_string($rows)) {
@@ -346,6 +347,17 @@ class CTopologyGets {
 		$more = $want_items || $want_load || $want_interfaces ? CTopologyExtras::portReads($reader, array_intersect_key($full_ports, $rows), $visible, $want_items, $want_load, $want_interfaces) : [];
 		$result = [];
 		$link_of_port = [];      // the link of each Port, indexed once
+		$ip_of_port = [];
+
+		if ($select_ip[0] !== 'none' && $rows) {
+			$ports_of_rows = $reader->portObjects($visible, $links, array_keys($rows));
+
+			foreach (CTopologyPortAddresses::ofDevices($reader->visibility(), array_column($ports_of_rows, 'deviceid')) as $by_port) {
+				foreach ($by_port as $portid => $list) {
+					$ip_of_port[$portid] = array_map(static fn (array $entry): array => ['address' => $entry['address'], 'prefix_len' => (string) $entry['prefix_len']], $list);
+				}
+			}
+		}
 
 		if ($select_link[0] !== 'none') {
 			foreach ($links as $link) {
@@ -364,6 +376,10 @@ class CTopologyGets {
 			if ($select_link[0] !== 'none') {
 				$linked = $link_of_port[(string) $id] ?? null;
 				$object['link'] = $linked === null ? null : self::pick($linked, $select_link[0] === 'count' ? ['linkid'] : $select_link[1]);
+			}
+
+			if ($select_ip[0] !== 'none') {
+				$object['addresses'] = self::attach($ip_of_port[(string) $id] ?? [], $select_ip[0], $select_ip[1]);
 			}
 
 			if ($want_items) {

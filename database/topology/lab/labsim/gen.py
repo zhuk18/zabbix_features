@@ -29,7 +29,8 @@ CORE_ROOTS = [(1, 3, 6, 1, 2, 1, 1, 5), (1, 3, 6, 1, 2, 1, 2, 2, 1), (1, 3, 6, 1
               (1, 0, 8802, 1, 1, 2, 1, 4, 1), (1, 0, 8802, 1, 1, 2, 1, 4, 2),
               (1, 3, 6, 1, 4, 1, 9, 9, 23, 1, 2, 1, 1), (1, 3, 6, 1, 4, 1, 9, 9, 23, 1, 3, 1),
               (1, 0, 8802, 1, 1, 2, 1, 3, 3), (1, 0, 8802, 1, 1, 2, 1, 3, 6), (1, 3, 6, 1, 4, 1, 9, 9, 23, 1, 3, 4),
-              (1, 0, 8802, 1, 1, 2, 1, 3, 1)]
+              (1, 0, 8802, 1, 1, 2, 1, 3, 1),
+              (1, 3, 6, 1, 2, 1, 4, 20, 1, 2), (1, 3, 6, 1, 2, 1, 4, 20, 1, 3), (1, 3, 6, 1, 2, 1, 4, 34, 1, 3), (1, 3, 6, 1, 2, 1, 4, 34, 1, 5)]
 
 LLDP_CAPS = ('other', 'repeater', 'bridge', 'wlanAccessPoint', 'router', 'telephone', 'docsisCableDevice', 'stationOnly')
 CDP_CAPS = ('router', 'transBridge', 'srcRouteBridge', 'switch', 'host', 'igmp', 'repeater', 'voip', 'remotelyManaged', 'cvtaStpDispute', 'twoPortMacRelay')

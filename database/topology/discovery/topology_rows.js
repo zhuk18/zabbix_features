@@ -108,6 +108,32 @@ function cdpCapabilities(value) {
 	var o = octets(value);
 	return o.length === 4 ? CDP_CAPABILITIES.filter(function (name, bit) { return o[3 - (bit >> 3)] & 1 << bit % 8; }).join(' ') : '';
 }
+// IP-MIB (D253). A mask gives a prefix length when it is contiguous and not 0.0.0.0.
+function prefixOfMask(mask) {
+	var bits = mask.split('.').map(function (part) { return ('0000000' + (part & 255).toString(2)).slice(-8); }).join('');
+	return /^1+0*$/.test(bits) ? String(bits.indexOf('0') < 0 ? 32 : bits.indexOf('0')) : '';
+}
+// ipAddressPrefix is a pointer into ipAddressPrefixTable, the prefix length is its last number; 0.0 is none.
+function prefixOfPointer(pointer) {
+	var part = pointer.split('.'), last = part[part.length - 1];
+	return part.length > 3 && last > 0 ? last : '';
+}
+// loopback, link-local, unspecified and multicast addresses are left out
+function usableIpv4(address) {
+	var part = address.split('.');
+	return part.length === 4 && part[0] !== '127' && part[0] !== '0' && (part[0] | 0) < 224 && !(part[0] === '169' && part[1] === '254');
+}
+// the index of ipAddressTable: 2.16.<16 bytes> or 2.<16 bytes>; other forms are not read
+function ipv6OfIndex(index) {
+	var part = index.split('.');
+	if (part[0] !== '2' || (part.length !== 17 && !(part.length === 18 && part[1] === '16'))) return '';
+	var bytes = part.slice(part.length - 16).map(Number);
+	var zero = bytes.slice(0, 15).every(function (byte) { return byte === 0; });
+	if ((zero && bytes[15] < 2) || bytes[0] === 255 || (bytes[0] === 254 && (bytes[1] & 192) === 128)) return '';
+	var groups = [];
+	for (var i = 0; i < 16; i += 2) groups.push((bytes[i] * 256 + bytes[i + 1]).toString(16));
+	return groups.join(':');
+}
 function software(platform, version) {
 	return [description(platform), description(version)].filter(String).join(', ');
 }
@@ -219,6 +245,25 @@ indexes('MNDP').forEach(function (index) {
 	});
 });
 
+// the addresses of the ports (D253): ipAddrTable for IPv4 (index: the address), ipAddressTable for IPv6
+var addressDropped = 0;
+function address(ip, ifIndex, prefix) {
+	if (ifIndex === '') {
+		addressDropped++;
+		return;
+	}
+	var out = {'{#TOPOLOGY.TYPE}': 'address', '{#IP_ADDRESS}': ip, '{#IFINDEX}': ifIndex};
+	if (prefix) out['{#IP_PREFIX}'] = prefix;
+	result.push(out);
+}
+indexes('IPV4').forEach(function (index) {
+	if (usableIpv4(index)) address(index, get(index, 'IPV4.IF'), prefixOfMask(get(index, 'IPV4.MASK')));
+});
+indexes('IPV6').forEach(function (index) {
+	var ip = ipv6OfIndex(index);
+	if (ip) address(ip, get(index, 'IPV6.IF'), prefixOfPointer(get(index, 'IPV6.PREFIX')));
+});
+
 function source(name, isThere, dropped) {
 	return {source: name, mib: isThere ? 'found' : 'not_found', dropped: dropped || 0};
 }
@@ -227,5 +272,6 @@ return JSON.stringify({data: result, topology: {sources: [
 	source('ports', true),
 	source('lldp', tables.LP || tables.REM, dropped),
 	source('cdp', tables.CDP),
-	source('mndp', tables.MNDP)
+	source('mndp', tables.MNDP),
+	source('ipaddr', tables.IPV4 || tables.IPV6, addressDropped)
 ]}});

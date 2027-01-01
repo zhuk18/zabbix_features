@@ -108,6 +108,8 @@ class CTopologyReader {
 			$nodes[(string) $row['id']] = $row + ['attrs_decoded' => json_decode((string) $row['attrs'], true) ?: []];
 		}
 
+		$port_addresses = CTopologyPortAddresses::ofDevices($this->visibility, $ids);
+
 		$keys = [];
 		$result_set = DBselect('SELECT device_id,key_ AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionInt('device_id', $ids));
 
@@ -227,6 +229,13 @@ class CTopologyReader {
 
 			if (isset($restricted[$id]) && $values['mgmt_ip'] !== '') {
 				$addresses[$values['mgmt_ip']] = true;
+			}
+
+			// the addresses of its Ports (model §5.1 "Address rows", D253), for a user who can read its host
+			foreach ($port_addresses[(string) $id] ?? [] as $list) {
+				foreach ($list as $entry) {
+					$addresses[$entry['address']] = true;
+				}
 			}
 
 			$chassis = $values['chassis_id'];

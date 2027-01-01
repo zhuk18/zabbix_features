@@ -6,9 +6,9 @@ declare(strict_types=1);
 /**
  * Builds templates/net/topology_snmp/template_net_topology_snmp.yaml ("Topology by SNMP") — topology-2-lld-delivery.md "Template Topology by SNMP".
  *
- * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
+ * One SNMP walk[] master item (IF-MIB, LLDP-MIB, CISCO-CDP-MIB, MIKROTIK-MIB mtxrNeighborTable, IP-MIB address columns; every 30m, no history, no preprocessing; FR-B D-31: no bridge and no LAG table in release 1) and one DEPENDENT
  * discovery rule "Topology discovery" (LLD spec 2.34 §5, D121) with two preprocessing steps (LLD spec §4, D221): "SNMP walk to JSON", one column of the walk for each line, and JavaScript, which makes
- * the rows of the sources device, ports, lldp, cdp and mndp (no Learned MACs and no LAG); no LLD macro paths, and a topology prototype with neighbors (D209).
+ * the rows of the sources device, ports, lldp, cdp, mndp and ipaddr (no Learned MACs and no LAG); no LLD macro paths, and a topology prototype with neighbors (D209).
  *
  * The script is topology_rows.js beside this file: its only source. The columns that it reads are listed below.
  *
@@ -24,7 +24,9 @@ $walk_oids = ['1.3.6.1.2.1.1.5', '1.3.6.1.2.1.2.2.1', '1.3.6.1.2.1.31.1.1.1.1', 
 	'1.0.8802.1.1.2.1.3.2', '1.0.8802.1.1.2.1.3.7', '1.0.8802.1.1.2.1.4.1', '1.0.8802.1.1.2.1.4.2',
 	'1.3.6.1.4.1.9.9.23.1.2.1.1', '1.3.6.1.4.1.9.9.23.1.3.1',
 	'1.0.8802.1.1.2.1.3.3', '1.0.8802.1.1.2.1.3.6', '1.3.6.1.4.1.9.9.23.1.3.4', '1.0.8802.1.1.2.1.3.1',
-	'1.3.6.1.4.1.14988.1.1.11.1.1'];	// the last: mtxrNeighborTable (MNDP, LLD spec 2.41 §5)
+	'1.3.6.1.4.1.14988.1.1.11.1.1',	// mtxrNeighborTable (MNDP, LLD spec 2.41 §5)
+	// IP-MIB, two columns of each address table (D253)
+	'1.3.6.1.2.1.4.20.1.2', '1.3.6.1.2.1.4.20.1.3', '1.3.6.1.2.1.4.34.1.3', '1.3.6.1.2.1.4.34.1.5'];
 
 // The check against the JS reference (step_golden/walk_oids.txt, the walk of the JavaScript reference that the step was made from; it keeps the tables of release 3): the walk above is the JS walk without the LAG and
 // FDB tables, plus the OIDs that the JS rules never read (CDP, and the local LLDP scalars of the Device rule). Every one of the two differences is named here.
@@ -32,7 +34,8 @@ $release_3 = ['1.2.840.10006.300.43.1.2.1.1.13',							// dot3adAggPortAttachedA
 	'1.3.6.1.2.1.17.1.4.1.2', '1.3.6.1.2.1.17.7.1.2.2.1', '1.3.6.1.2.1.17.4.3.1'];		// dot1dBasePortIfIndex, Q-BRIDGE FDB, BRIDGE FDB
 $native_only = ['1.3.6.1.4.1.9.9.23.1.2.1.1', '1.3.6.1.4.1.9.9.23.1.3.1', '1.3.6.1.4.1.9.9.23.1.3.4',	// cdpCacheTable, cdpGlobalRun, cdpGlobalDeviceId
 	'1.0.8802.1.1.2.1.3.1', '1.0.8802.1.1.2.1.3.3', '1.0.8802.1.1.2.1.3.6',	// lldpLocChassisIdSubtype, lldpLocSysName, lldpLocSysCapEnabled
-	'1.3.6.1.4.1.14988.1.1.11.1.1'];					// mtxrNeighborTable
+	'1.3.6.1.4.1.14988.1.1.11.1.1',						// mtxrNeighborTable
+	'1.3.6.1.2.1.4.20.1.2', '1.3.6.1.2.1.4.20.1.3', '1.3.6.1.2.1.4.34.1.3', '1.3.6.1.2.1.4.34.1.5'];	// IP-MIB
 
 $listed = array_values(array_filter(array_map('trim', file(__DIR__.'/step_golden/walk_oids.txt'))));
 $expected = array_merge(array_diff($listed, $release_3), $native_only);
@@ -67,7 +70,8 @@ $columns = [
 	'CDP.DEV' => '1.3.6.1.4.1.9.9.23.1.2.1.1.6', 'CDP.PORT' => '1.3.6.1.4.1.9.9.23.1.2.1.1.7', 'CDP.PLAT' => '1.3.6.1.4.1.9.9.23.1.2.1.1.8',
 	'CDP.CAP' => '1.3.6.1.4.1.9.9.23.1.2.1.1.9', 'CDP.RUN' => '1.3.6.1.4.1.9.9.23.1.3.1',
 	'MNDP.IP' => '1.3.6.1.4.1.14988.1.1.11.1.1.2', 'MNDP.MAC' => '1.3.6.1.4.1.14988.1.1.11.1.1.3', 'MNDP.VER' => '1.3.6.1.4.1.14988.1.1.11.1.1.4',
-	'MNDP.PLAT' => '1.3.6.1.4.1.14988.1.1.11.1.1.5', 'MNDP.IDENT' => '1.3.6.1.4.1.14988.1.1.11.1.1.6', 'MNDP.IF' => '1.3.6.1.4.1.14988.1.1.11.1.1.8'
+	'MNDP.PLAT' => '1.3.6.1.4.1.14988.1.1.11.1.1.5', 'MNDP.IDENT' => '1.3.6.1.4.1.14988.1.1.11.1.1.6', 'MNDP.IF' => '1.3.6.1.4.1.14988.1.1.11.1.1.8',
+	'IPV4.IF' => '1.3.6.1.2.1.4.20.1.2', 'IPV4.MASK' => '1.3.6.1.2.1.4.20.1.3', 'IPV6.IF' => '1.3.6.1.2.1.4.34.1.3', 'IPV6.PREFIX' => '1.3.6.1.2.1.4.34.1.5'
 ];
 
 // Every column is under an OID of the walk.
@@ -95,7 +99,7 @@ zabbix_export:
         Collects the network topology through Zabbix low-level discovery (topology-2-lld-delivery.md). One SNMP
         walk[] master item feeds one dependent discovery rule, "Topology discovery", which has a topology prototype. Its
         preprocessing has two steps: "SNMP walk to JSON" reads the columns of the walk, and JavaScript makes from them the
-        rows of the sources device, ports, LLDP, CDP and MNDP. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
+        rows of the sources device, ports, LLDP, CDP, MNDP and IP addresses. The master item stores no history and has no preprocessing: every value is a confirmation that the links are alive.
 
         The rule gives no Device, LLDP or CDP rows when the device does not have that MIB, so the template can be applied to a mixed fleet. It fails when there is no IF-MIB.
 
@@ -115,7 +119,7 @@ $yaml .= <<<YAML
           history: '0'
           trends: '0'
           value_type: TEXT
-          description: 'One walk of IF-MIB, LLDP-MIB, CISCO-CDP-MIB and the MikroTik neighbor table (MNDP); feeds the rule "Topology discovery".'
+          description: 'One walk of IF-MIB, LLDP-MIB, CISCO-CDP-MIB, the MikroTik neighbor table (MNDP) and the IP addresses of IP-MIB; feeds the rule "Topology discovery".'
       discovery_rules:
 
 YAML;
@@ -125,7 +129,7 @@ $yaml .= "          name: 'Topology discovery'\n";
 $yaml .= "          type: DEPENDENT\n";
 $yaml .= "          key: topology.discovery\n";
 $yaml .= "          enabled_lifetime_type: DISABLE_NEVER\n";
-$yaml .= "          description: 'The device itself, its interfaces and its LLDP, CDP and MNDP neighbors, all from one walk.'\n";
+$yaml .= "          description: 'The device itself, its interfaces, its IP addresses and its LLDP, CDP and MNDP neighbors, all from one walk.'\n";
 $yaml .= "          topology_prototypes:\n";
 $yaml .= "            - uuid: e95eac3f57944d1cad47ccb9051b0852\n";
 $yaml .= "          master_item:\n            key: topology.walk.core\n";

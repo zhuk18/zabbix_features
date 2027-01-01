@@ -545,6 +545,99 @@
    "why": "LAG is release 3 (as above)",
    "valid_rows": 1,
    "rows_total": 1
+  },
+  {
+   "name": "address-ipv4",
+   "type": 6,
+   "rows": [
+    {
+     "{#TOPOLOGY.TYPE}": "address",
+     "{#IFINDEX}": "3",
+     "{#IP_ADDRESS}": "10.0.0.1",
+     "{#IP_PREFIX}": "24"
+    }
+   ],
+   "valid": 1,
+   "why": "D-62: an IPv4 address with its prefix length",
+   "valid_rows": 1,
+   "rows_total": 1
+  },
+  {
+   "name": "address-ipv6-no-prefix",
+   "type": 6,
+   "rows": [
+    {
+     "{#TOPOLOGY.TYPE}": "address",
+     "{#IFINDEX}": "3",
+     "{#IP_ADDRESS}": "2001:DB8::1"
+    }
+   ],
+   "valid": 1,
+   "why": "D-62: IPv6, any text form; the prefix is not required",
+   "valid_rows": 1,
+   "rows_total": 1
+  },
+  {
+   "name": "address-bad-prefix",
+   "type": 6,
+   "rows": [
+    {
+     "{#TOPOLOGY.TYPE}": "address",
+     "{#IFINDEX}": "3",
+     "{#IP_ADDRESS}": "10.0.0.1",
+     "{#IP_PREFIX}": "33"
+    }
+   ],
+   "valid": 1,
+   "why": "model 5.2: another prefix value: only the address is shown",
+   "valid_rows": 1,
+   "rows_total": 1
+  },
+  {
+   "name": "address-not-an-address",
+   "type": 6,
+   "rows": [
+    {
+     "{#TOPOLOGY.TYPE}": "address",
+     "{#IFINDEX}": "3",
+     "{#IP_ADDRESS}": "10.0.0.256"
+    }
+   ],
+   "valid": 0,
+   "why": "model 5.2: not an IP address, the row is skipped",
+   "valid_rows": 0,
+   "rows_total": 1,
+   "info": "1 of 1 rows skipped"
+  },
+  {
+   "name": "address-no-ifindex",
+   "type": 6,
+   "rows": [
+    {
+     "{#TOPOLOGY.TYPE}": "address",
+     "{#IP_ADDRESS}": "10.0.0.1"
+    }
+   ],
+   "valid": 0,
+   "why": "{#IFINDEX} is required",
+   "valid_rows": 0,
+   "rows_total": 1,
+   "info": "1 of 1 rows skipped"
+  },
+  {
+   "name": "address-no-address",
+   "type": 6,
+   "rows": [
+    {
+     "{#TOPOLOGY.TYPE}": "address",
+     "{#IFINDEX}": "3"
+    }
+   ],
+   "valid": 0,
+   "why": "{#IP_ADDRESS} is required",
+   "valid_rows": 0,
+   "rows_total": 1,
+   "info": "1 of 1 rows skipped"
   }
  ]
 }

@@ -74,7 +74,7 @@ foreach ($cases as [$walk, $source, $type, $want_mib, $want_dropped, $want_rows,
 	$results = $parsed === null ? [] : array_column($parsed['sources'], null, 'source');
 	$check = CTopologySection::checkRows($type, $rows, []);
 
-	check($parsed !== null && ($results[$source] ?? null) === ['source' => $source, 'mib' => $want_mib, 'dropped' => $want_dropped] && count($results) === 5
+	check($parsed !== null && ($results[$source] ?? null) === ['source' => $source, 'mib' => $want_mib, 'dropped' => $want_dropped] && count($results) === 6
 		&& $parsed['rows'] === $data && ($want_rows === null || count($rows) === $want_rows) && $check['rows'] === count($rows) && $check['failed'] === 0,
 		$what, ['sources' => $results, 'rows' => count($rows), 'failed' => $check['failed'], 'output' => substr($out, 0, 200)]
 	);

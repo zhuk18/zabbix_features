@@ -48,7 +48,7 @@ function contract_server_copy(string $c_path): array {
 			throw new RuntimeException('no table '.$case[2].' in '.$c_path);
 		}
 
-		preg_match_all('/\{"(\{#[A-Z_]+\})",\s*"[a-z_]+",\s*ZBX_LLD_TOPO_(STR|UINT),\s*(\d),\s*(\d),/', $block[1], $rows, PREG_SET_ORDER);
+		preg_match_all('/\{"(\{#[A-Z_]+\})",\s*"[a-z_]+",\s*ZBX_LLD_TOPO_(STR|UINT|IP|PREFIX),\s*(\d),\s*(\d),/', $block[1], $rows, PREG_SET_ORDER);
 		$tables[$type] = [];
 
 		foreach ($rows as $row) {

@@ -2179,7 +2179,7 @@ const view = new class {
 				load: port.load ?? null, stale: Boolean(port.stale), last_seen: port.last_seen ?? null, lag_id: port.lag_id ?? null, lag: port.lag ?? null,
 				remote_lag_id: port.remote_lag_id ?? null, remote_lag: port.remote_lag ?? null, port_unknown_id: port.port_unknown_id ?? null, linked_port_id: port.linked_port_id ?? null,
 				severity: relation?.severity ?? null, color: relation?.color ?? null, manual: Boolean(port.manual), binding: port.binding ?? null,
-				alias: port.alias ?? null, remote_alias: port.remote_alias ?? null, speed_mismatch: port.speed_mismatch ?? null
+				alias: port.alias ?? null, remote_alias: port.remote_alias ?? null, speed_mismatch: port.speed_mismatch ?? null, addresses: port.addresses ?? []
 			};
 		});
 		return entries;
@@ -2234,6 +2234,9 @@ const view = new class {
 			// a part with no value is left out with its separator (§12.5, 2.84)
 			status !== '' ? `<span class="topology-link-status" title="${esc(status_labels[status] ?? status)}"><span class="topology-status-dot topology-status-${esc(status)}"></span></span>` : null,
 			entry.source_text ? `<span class="topology-link-source">${esc(entry.source_text)}</span>` : null, load !== '—' ? `<span class="topology-link-load">${esc(load)}</span>` : null];
+		if (entry.addresses?.length) {
+			line2.push(`<span class="topology-port-addresses">${esc(entry.addresses.join(', '))}</span>`);
+		}
 		if (marks.length) {
 			line2.push(`<span class="topology-link-mark"${mismatch_hint !== null ? ` title="${esc(mismatch_hint)}"` : ''}>${esc(marks.join(' · '))}</span>`);
 		}
@@ -2619,7 +2622,7 @@ const view = new class {
 			</colgroup><thead><tr>${[<?= json_encode(_('Port')) ?>, <?= json_encode(_('Status')) ?>, <?= json_encode(_('Connected to')) ?>, <?= json_encode(_('Source')) ?>]
 				.map(header => `<th title="${this.escape(header)}">${this.escape(header)}</th>`).join('')}<th></th></tr></thead><tbody>
 			${ports.map(port => `<tr>
-				<td class="topology-port-name" title="${this.escape(this.portSideText(port.port, port.binding, port.alias))}${port.lag ? ` (${this.escape(port.lag)})` : ''}">${this.portSideHtml(port.port, port.binding, port.alias)}${port.lag ? ` <em>(${this.escape(port.lag)})</em>` : ''}</td>
+				<td class="topology-port-name" title="${this.escape(this.portSideText(port.port, port.binding, port.alias))}${port.lag ? ` (${this.escape(port.lag)})` : ''}">${this.portSideHtml(port.port, port.binding, port.alias)}${port.lag ? ` <em>(${this.escape(port.lag)})</em>` : ''}${port.addresses?.length ? `<div class="topology-port-addresses" title="${this.escape(port.addresses.join(', '))}">${port.addresses.map(address => this.escape(address)).join('<br>')}</div>` : ''}</td>
 				<td title="${this.escape(port.status ?? '')}${port.admin_status === 'down' ? ` (${this.escape(<?= json_encode(_('admin down')) ?>)})` : ''}">${status_cell(port)}</td>
 				<td${port.group === 'mac_only' ? ' class="topology-mac-list"' : ''} title="${this.escape(port.group === 'mac_only' ? (port.learned_macs ?? []).join(' ') : (port.connected_to ?? ''))}">${connected_cell(port)}</td>
 				<td title="${port.source === '-' ? '' : this.escape(port.source)}">${port.source === '-' ? '–' : `<span class="topology-source-badge ${source_classes[port.source] ?? ''}">${this.escape(port.source)}</span>`}</td>

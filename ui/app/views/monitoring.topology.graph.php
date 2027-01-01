@@ -134,6 +134,7 @@ $page_styles = '
 .topology-promote-selected{margin-bottom:6px}
 .topology-severity-badge{display:inline-block;padding:2px 8px;border-radius:3px}
 .topology-empty{padding:8px 0}
+.topology-port-addresses{color:#768d99}
 .topology-port-reports{display:block;white-space:normal;overflow:visible;text-overflow:clip}
 .topology-device-reports{margin-bottom:6px}
 .topology-link-pick{background:#eef6fc;border:1px solid #bcd9ee;border-radius:4px;padding:6px 10px}

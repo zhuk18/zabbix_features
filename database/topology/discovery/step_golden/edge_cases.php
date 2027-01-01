@@ -92,7 +92,7 @@ echo "\n=== anchors and a missing MIB ===\n";
 [$code, , $text] = steps(line('1.3.6.1.2.1.31.1.1.1.1.1', 'STRING', '"Gi0/1"').line('1.0.8802.1.1.2.1.4.1.1.9.0.1.1', 'STRING', '"peer"'));
 check($code !== 0 && str_contains($text, 'The SNMP walk has no ifType (IF-MIB).'), 'no ifType: the script fails, the walk is broken (LLD spec §4.2)', $text);
 [$code, $o, $text] = steps($if_mib);
-check($code === 0 && array_column($o['topology']['sources'], 'mib', 'source') === ['device' => 'not_found', 'ports' => 'found', 'lldp' => 'not_found', 'cdp' => 'not_found', 'mndp' => 'not_found']
+check($code === 0 && array_column($o['topology']['sources'], 'mib', 'source') === ['device' => 'not_found', 'ports' => 'found', 'lldp' => 'not_found', 'cdp' => 'not_found', 'mndp' => 'not_found', 'ipaddr' => 'not_found']
 	&& count($o['data']) === 1, 'IF-MIB only: one port row, every other source not_found and without rows', $text);
 [$code, $o, $text] = steps($if_mib.line('1.0.8802.1.1.2.1.4.1.1.9.0.1.1', 'STRING', '"peer"'));
 check($code === 0 && array_column($o['data'], '{#TOPOLOGY.TYPE}') === ['port', 'neighbor'], 'every row has its type', $text);
