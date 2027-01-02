@@ -1565,6 +1565,26 @@ out:
 }
 
 
+#define ZBX_LLD_TOPO_IDS_TRIES	3
+
+/* The ids are taken in a short transaction of their own: zbx_db_get_maxid_num() reads "ids", adds and reads again, and repeats until the two reads agree. Without a transaction   */
+/* another worker adds between them, both repeat for minutes and no LLD value is stored (server/065). In a transaction the update holds the row until the commit, which is before    */
+/* any other lock is taken. A try fails when two workers make the missing row of "ids" at once: the next one finds it.                                                              */
+static int	lld_topology_ids_take(int need, zbx_uint64_t *first)
+{
+	for (int i = 0; i < ZBX_LLD_TOPO_IDS_TRIES; i++)
+	{
+		zbx_db_begin();
+
+		*first = zbx_db_get_maxid_num("topo_lld_row", need);
+
+		if (ZBX_DB_OK <= zbx_db_commit() && 0 != *first)
+			return SUCCEED;
+	}
+
+	return FAIL;
+}
+
 /* Task 214 part 2: the ids of the new rows are taken BEFORE the lock of the header row (the ids table is the row that the workers fight for: a worker that held the header and waited */
 /* for the ids while another held the ids and waited for a row was the deadlock of 213). The count of new rows comes from a read without a lock: the header (the same data takes none) */
 /* and the raw keys that the rule has. A writer that changes the rows between the read and the lock (the API that drops them) is the only way to need more: that id is taken in the      */
@@ -1631,7 +1651,9 @@ static int	lld_topology_ids_reserve(zbx_uint64_t itemid, const char *hash, const
 
 	if (0 != need)
 	{
-		range->next = zbx_db_get_maxid_num("topo_lld_row", need);
+		if (SUCCEED != lld_topology_ids_take(need, &range->next))
+			return FAIL;
+
 		range->left = need;
 	}
 
