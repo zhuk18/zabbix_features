@@ -1296,14 +1296,7 @@ class CTopologyPrototype {
 	/** At most this many results of the search (model §12.1 "Find a device"); more: "refine the search". */
 	public const FIND_LIMIT = 20;
 
-	/**
-	 * Find a device (model 2.100 §12.1, FR-C V-24): Devices, Hosts and Proxies by (1) name: `sysname` of a Device, host name and visible name of a Host, proxy name (substring, any case); (2) hardware ID
-	 * or port MAC: the text is read as a MAC in any common form and compared with the `chassis_id` keys of the Devices and the `mac` of their Ports (a placeholder MAC finds nothing); (3) IP address
-	 * (exact): `mgmt_ip` and the addresses that neighbors report (V-15). One answer for one input; nothing is written. The names, MACs and addresses come from the network: the caller escapes them.
-	 *
-	 * @return array  ['results' => [['node' => the id of the node that the graph draws, 'type' => device|host|proxy, 'name', 'device_class'?, 'matched' => [text], 'value' => text (the identifier that matched, or the identifier of the kind), 'include' => [topo_nodes.id],
-	 *                'include_hostids' => [hostid of a transient Host node]]], 'more' => bool]
-	 */
+	/** The Devices that have the address on a Port (D253): the `address` rows of the rules of the hosts that the user can read. */
 	private static function findPortAddresses(string $ip, callable $add, array &$device_hits, array &$device_value): void {
 		$result = DBselect('SELECT DISTINCT i.hostid,r.if_index FROM topology_prototype tp'.
 			' JOIN topo_lld_row r ON r.itemid=tp.itemid AND r.section='.ZBX_TOPOLOGY_SECTION_ADDRESS.' AND r.raw_key='.zbx_dbstr($ip).' AND r.status=0'.
@@ -1343,6 +1336,14 @@ class CTopologyPrototype {
 		}
 	}
 
+	/**
+	 * Find a device (model 2.100 §12.1, FR-C V-24): Devices, Hosts and Proxies by (1) name: `sysname` of a Device, host name and visible name of a Host, proxy name (substring, any case); (2) hardware ID
+	 * or port MAC: the text is read as a MAC in any common form and compared with the `chassis_id` keys of the Devices and the `mac` of their Ports (a placeholder MAC finds nothing); (3) IP address
+	 * (exact): `mgmt_ip` and the addresses that neighbors report (V-15). One answer for one input; nothing is written. The names, MACs and addresses come from the network: the caller escapes them.
+	 *
+	 * @return array  ['results' => [['node' => the id of the node that the graph draws, 'type' => device|host|proxy, 'name', 'device_class'?, 'matched' => [text], 'value' => text (the identifier that matched, or the identifier of the kind), 'include' => [topo_nodes.id],
+	 *                'include_hostids' => [hostid of a transient Host node]]], 'more' => bool]
+	 */
 	public static function findDevices(string $text): array {
 		$text = trim($text);
 		if (mb_strlen($text) < 2) {

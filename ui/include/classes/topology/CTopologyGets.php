@@ -167,9 +167,10 @@ class CTopologyGets {
 
 		// in chunks: the objects of 14 000 Devices with their observations do not fit in the memory of a frontend request (128 MB); the rows that stay are small
 		$rows = [];
+		$by_address = isset($options['filter']['address']) || isset($options['search']['address']);
 
 		foreach (array_chunk($visible, 1500, true) as $chunk) {
-			foreach ($reader->deviceObjects($chunk) as $id => $row) {
+			foreach ($reader->deviceObjects($chunk, $by_address) as $id => $row) {
 				if (CTopologyGetOptions::flag($options['editable']) && !$row['_editable']) {
 					continue;
 				}

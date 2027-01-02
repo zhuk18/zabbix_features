@@ -1748,7 +1748,6 @@ static int	tlr_move(tl_resolve_t *ctx, zbx_uint64_t id, zbx_uint64_t src, zbx_ui
 	return ZBX_DB_OK > ret ? FAIL : SUCCEED;
 }
 
-/* 8.6: the wanted links against the stored ones: equal ends keep their id, new ones are inserted, others deleted */
 /* as TL_TICK(), where the caller has lists to free: the run that is interrupted leaves through `out` */
 #define TLR_TICK_OUT()								\
 	do									\
@@ -1763,6 +1762,7 @@ static int	tlr_move(tl_resolve_t *ctx, zbx_uint64_t id, zbx_uint64_t src, zbx_ui
 	}									\
 	while (0)
 
+/* 8.6: the wanted links against the stored ones: equal ends keep their id, new ones are inserted, others deleted */
 static int	tlr_write(tl_resolve_t *ctx, tlr_t *rs)
 {
 	zbx_vector_ptr_t	order;

@@ -90,11 +90,12 @@ class CTopologyReader {
 	/**
 	 * The objects of §4.1 of the visible Devices.
 	 *
-	 * @param array $visible  deviceid => the flags of CTopologyVisibility::devices
+	 * @param array $visible            deviceid => the flags of CTopologyVisibility::devices
+	 * @param bool  $with_port_addresses  `_addresses` also has the addresses of the Ports: only for a `filter` or `search` by `address`, it reads all Ports of the Devices
 	 *
 	 * @return array  deviceid => object (with the keys `_addresses`, `_editable` for the filters)
 	 */
-	public function deviceObjects(array $visible): array {
+	public function deviceObjects(array $visible, bool $with_port_addresses = false): array {
 		if (!$visible) {
 			return [];
 		}
@@ -108,7 +109,7 @@ class CTopologyReader {
 			$nodes[(string) $row['id']] = $row + ['attrs_decoded' => json_decode((string) $row['attrs'], true) ?: []];
 		}
 
-		$port_addresses = CTopologyPortAddresses::ofDevices($this->visibility, $ids);
+		$port_addresses = $with_port_addresses ? CTopologyPortAddresses::ofDevices($this->visibility, $ids) : [];
 
 		$keys = [];
 		$result_set = DBselect('SELECT device_id,key_ AS k FROM topo_identity_keys WHERE replaced=0 AND '.dbConditionInt('device_id', $ids));
