@@ -752,7 +752,8 @@ const view = new class {
 	}
 
 	formatDate(unix) {
-		return new Date(unix * 1000).toLocaleString();
+		// the date and time as the rest of the frontend shows them, in the user's time zone
+		return new CDate(unix * 1000).format(PHP_ZBX_FULL_DATE_TIME);
 	}
 
 	// What discovery says, as plain text. Near end: the hidden neighbor is what the link's own port sees. Third party
@@ -2300,15 +2301,20 @@ const view = new class {
 		// the Addresses are part of it: open for a Device without association, folded for a Host or a Proxy (§12.5)
 		const addresses_html = addresses ? this.buildAddressesFragment(addresses, node.type === 'device', node.type === 'device' && this.canCreateHost(device)) : '';
 		return `<details class="topology-section topology-identity" ${open ? 'open' : ''}><summary>${esc(<?= json_encode(_('Identity')) ?>)}</summary>` +
-			`<div class="form-grid topology-address-identity">${rows}</div>${this.buildInventoryFragment(inventory)}</details>${addresses_html}`;
+			`<div class="form-grid topology-address-identity">${rows}${this.buildInventoryRows(inventory)}</div></details>${addresses_html}`;
 	}
 
-	// The inventory of a host (FR-C V-30): where to go and which device it is; each field only when it is filled.
-	buildInventoryFragment(inventory) {
+	// The inventory of a host (FR-C V-30): where to go and which device it is; each field only when it is filled. The rows stand in the grid of Identity, so that the labels line up.
+	buildInventoryRows(inventory) {
 		const labels = {location: <?= json_encode(_('Location')) ?>, site_rack: <?= json_encode(_('Rack')) ?>, model: <?= json_encode(_('Model')) ?>, serialno_a: <?= json_encode(_('Serial number')) ?>};
-		const rows = Object.entries(labels).filter(([field]) => inventory?.[field])
-			.map(([field, label]) => `<label>${this.escape(label)}</label><div class="form-field topology-address-value" title="${this.escape(inventory[field])}">${this.escape(inventory[field])}</div>`).join('');
-		return rows ? `<div class="form-grid topology-address-identity topology-inventory">${rows}</div>` : '';
+		return Object.entries(labels).filter(([field]) => inventory?.[field])
+			.map(([field, label]) => `<label class="topology-inventory">${this.escape(label)}</label><div class="form-field topology-address-value topology-inventory" title="${this.escape(inventory[field])}">${this.escape(inventory[field])}</div>`).join('');
+	}
+
+	// a host without a Device has no Identity section: its inventory has a grid of its own
+	buildInventoryFragment(inventory) {
+		const rows = this.buildInventoryRows(inventory);
+		return rows ? `<div class="form-grid topology-address-identity">${rows}</div>` : '';
 	}
 
 	// The header of a node panel: class icon, name (a Host: the standard Zabbix host menu), kind mark, badges, actions, summary.

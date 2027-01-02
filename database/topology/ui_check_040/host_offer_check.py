@@ -132,7 +132,7 @@ try:
         try:
             js("(async () => { await view.selectNode(view.nodes.get(%s)); return 1; })()" % json.dumps(node['id']))
             P.idle(js)
-            panel = js("(() => { const b = document.querySelector('#topology-details .topology-inventory'); return {text: b ? b.textContent : null, img: document.querySelectorAll('#topology-details img').length, xss: !!window.__xss}; })()")
+            panel = js("(() => { const b = Array.from(document.querySelectorAll('#topology-details .topology-inventory')); return {text: b.length ? b.map(e => e.textContent).join(' ') : null, img: document.querySelectorAll('#topology-details img').length, xss: !!window.__xss}; })()")
             check(panel['text'] is not None and HTML in panel['text'] and not panel['img'] and not panel['xss'], 'the panel of the host shows the location as text', panel)
         finally:
             api.call('host.update', {'hostid': node['hostid'], 'inventory': {'location': (before['inventory'] or {}).get('location', '')}})
