@@ -375,6 +375,8 @@ class CTopologyVisibility {
 				}
 			}
 
+			$touched = array_diff_key($touched, $this->hiddenByDeny(array_keys($touched)));
+
 			if ($touched) {
 				$touched_evidence = $this->evidenceWithoutGroups(array_keys($touched));
 				$hosts = [];
@@ -392,6 +394,29 @@ class CTopologyVisibility {
 		}
 
 		return $ev;
+	}
+
+	/**
+	 * Access spec §3.2 (D247): of these Devices, those whose associated host is denied to the user. Such a Device gives no evidence host through a manual link.
+	 *
+	 * @return array  deviceid => true
+	 */
+	private function hiddenByDeny(array $device_ids): array {
+		if ($this->super || !$device_ids) {
+			return [];
+		}
+
+		$hosts = [];
+		$result_set = DBselect(
+			'SELECT d.id,h.host_ref FROM topo_nodes d JOIN topo_nodes h ON h.id=d.represented_by_node_id'.
+			' WHERE h.type='.zbx_dbstr('host').' AND '.dbConditionInt('d.id', array_map('strval', $device_ids))
+		);
+
+		while ($row = DBfetch($result_set)) {
+			$hosts[(string) $row['id']] = (string) $row['host_ref'];
+		}
+
+		return array_map(fn () => true, array_intersect($hosts, array_keys($this->deniedHosts($hosts))));
 	}
 
 	/** The evidence of discovered Devices by the first three rules of §3.2 only (a discovered Device gets none through a manual link). */

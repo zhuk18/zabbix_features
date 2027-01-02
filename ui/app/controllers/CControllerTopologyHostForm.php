@@ -53,7 +53,7 @@ class CControllerTopologyHostForm extends CController {
 	private static function hostsByAddress(string $deviceid, bool $restricted): array {
 		$addresses = [];
 
-		foreach (CTopologyPrototype::getAddresses($deviceid)['addresses'] as $line) {
+		foreach (CTopologyPageReads::addresses($deviceid)['addresses'] as $line) {
 			if (!$line['link_local'] && (!$restricted || $line['sources'])) {
 				$addresses[$line['address']] = $line['family'];
 			}

@@ -154,6 +154,7 @@ def oracle(user, readable, denied, T):
                         queue.append(other)
                 else:
                     touched.add(other)
+        touched = {t for t in touched if represented.get(t) not in denied}      # D247: a Device hidden by a denied host group gives nothing
         extra = set().union(*[ev[t] for t in touched]) if touched else set()
         for m in group:
             ev[m] |= extra
@@ -223,7 +224,11 @@ def run():
     m1, m1p = add_device('lab165-M1-converter', users['a']['userid'])
     m2, m2p = add_device('lab165-M2-isp-router', users['a']['userid'])
     m3, m3p = add_device('lab165-M3-alone', users['a']['userid'])
-    for src, dst in ((free, m1p), (m1p, m2p)):
+    # M4 (D247): A's, linked to a free Port of the core switch, whose host AD is denied and whose neighbors AD reads
+    core_dev = next(d for d, h in represented.items() if h == hosts[CORE[0]])
+    free_core = next(p for p, d in ports.items() if d == core_dev and p not in used)
+    m4, m4p = add_device('lab165-M4-behind-core', users['a']['userid'])
+    for src, dst in ((free, m1p), (m1p, m2p), (free_core, m4p)):
         lo, hi = sorted((src, dst), key=int)
         sqlx(topo_ids.manual_link(lo, hi, users['a']['userid'], now))
     T = tables()
@@ -257,6 +262,9 @@ def run():
     core = next(d for d, h in T[4].items() if h == hosts[CORE[0]])
     check(core in a_dev and core not in expect['a']['host_readable'], 'A sees the core Device and cannot read its host (§3.12)')
     check(core not in expect['ad']['devices'], 'AD, denied the host of the core, does not see the core Device (deny wins, §3.2)')
+    check(m4 in a_dev and m4 not in expect['ad']['devices'], 'M4 (created, joined to the core only): A sees it through the core, AD, denied the core, does not (D247)')
+    check(api.call('topologydevice.get', {'deviceids': [m4]}, token=users['ad']['token']) == [] and api.call('topologydevice.get', {'deviceids': [m4], 'editable': True}, token=users['ad']['token']) == [],
+          'topologydevice.get gives AD nothing of M4, for reading and for writing (D247)')
     tok_a = users['a']['token']
     got = api.call('topologydevice.get', {'deviceids': [core]}, token=tok_a)
     check(len(got) == 1 and got[0]['hostid'] == '0' and got[0]['proxyid'] == '0', 'the core as A sees it: no host (hostid 0), a Device, not a Host node (§3.12 item 1)', got and {k: got[0][k] for k in ('hostid', 'name', 'vendor', 'device_class', 'last_seen')})
@@ -305,7 +313,22 @@ def run():
     pl = api.call('topologyport.get', {'selectDevice': ['deviceid', 'name'], 'selectLink': ['linkid'], 'with_links': True, 'limit': 2}, token=tok_a)
     check(pl and pl[0]['device']['deviceid'] == pl[0]['deviceid'] and pl[0]['link'], 'topologyport.get selectDevice, selectLink, with_links')
     m_links = api.call('topologylink.get', {'manual': True, 'output': ['linkid']}, token=tok_a)
-    check(len(m_links) == 2 and not api.call('topologylink.get', {'manual': True}, token=users['b']['token']), 'topologylink.get manual: A sees the two manual links, B none')
+    manual_ids = {l['id'] for l in T[7] if l['manual']}
+    b_links = {l['linkid'] for l in api.call('topologylink.get', {'manual': True, 'output': ['linkid']}, token=users['b']['token'])}
+    check(len(m_links) == 3 and {l['linkid'] for l in m_links} == expect['a']['links'] & manual_ids and b_links == expect['b']['links'] & manual_ids and len(b_links) < 3,
+          'topologylink.get manual: A sees the three manual links, B only what the oracle gives it (not M1, M2)', [len(m_links), len(b_links)])
+
+    print('=== far_port_hint of a link whose far Port is not known (API spec §4.3) ===')
+    lid, dst, reason = sql("select topo_linkid, dst_portid, far_port_reason from topo_link where discovered_via<>'manual' and dst_portid is not null order by topo_linkid limit 1")[0]
+    hint = "far_port='Gi0/9', far_port_descr='uplink', far_port_type='ifName', lldp_port='lldp1', cdp_port='cdp1'"
+    try:
+        sqlx('update topo_link set dst_portid=NULL, far_port_reason=4, %s where topo_linkid=%s' % (hint, lid))
+        got = api.call('topologylink.get', {'linkids': [lid], 'output': ['dst_portid', 'far_port_reason', 'far_port_hint']})[0]
+        check(got['dst_portid'] == '0' and got['far_port_hint'] == {'port_id': 'Gi0/9', 'port_desc': 'uplink', 'port_subtype': 'ifName', 'lldp_port': 'lldp1', 'cdp_port': 'cdp1'},
+              'far_port_hint gives the five values from the columns of the link', got)
+    finally:
+        sqlx("update topo_link set dst_portid=%s, far_port_reason=%s, far_port='', far_port_descr='', far_port_type='', lldp_port='', cdp_port='' where topo_linkid=%s" % (dst, reason, lid))
+    check(api.call('topologylink.get', {'linkids': [lid], 'output': ['far_port_hint']})[0]['far_port_hint'] is None, 'far_port_hint is null when the far Port is known')
 
     print('=== a Super admin: the answer equals the tables and the page of the prototype ===')
     dev = api.call('topologydevice.get', {'output': ['deviceid', 'natural_key']})

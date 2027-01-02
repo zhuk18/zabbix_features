@@ -25,7 +25,7 @@ class CControllerTopologyAddressesGet extends CController {
 
 	protected function doAction(): void {
 		$this->setResponse(new CControllerResponseData(['main_block' => json_encode(
-			CTopologyPrototype::getAddresses((string) $this->getInput('id')),
+			CTopologyPageReads::addresses((string) $this->getInput('id')),
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
 		)]));
 	}
