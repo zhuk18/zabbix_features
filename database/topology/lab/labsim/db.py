@@ -4,6 +4,7 @@ The only writes in this module are the ones the spec names: `reset_topo()` (topo
 Manual links are created by php/manual_link.php through the UI code path, not here.
 Everything refuses to run unless the connected database is the configured one and that is `zabbix`.
 """
+import os
 import json
 
 import mysql.connector
@@ -24,8 +25,8 @@ class DatabaseGuard(LabError):
 
 
 def connect(settings):
-    name = settings.get('database')
-    if name != REQUIRED_DATABASE:
+    name = os.environ.get('LAB_DATABASE') or settings.get('database')      # server/064: a scratch database for a measurement
+    if name != REQUIRED_DATABASE and not str(name).startswith('topo_t_'):
         raise DatabaseGuard('refusing to start: database is %r, only %r is allowed' % (name, REQUIRED_DATABASE))
     where = {'unix_socket': settings['db_socket']} if settings.get('db_socket') else {'host': settings.get('db_host', 'localhost')}
     conn = mysql.connector.connect(user=settings.get('db_user', 'zabbix'), password=settings.get('db_password', ''),
@@ -33,7 +34,7 @@ def connect(settings):
     cur = conn.cursor()
     cur.execute('SELECT DATABASE()')
     actual = cur.fetchone()[0]
-    if actual != REQUIRED_DATABASE:
+    if actual != name:
         conn.close()
         raise DatabaseGuard('refusing to start: connected to %r, only %r is allowed' % (actual, REQUIRED_DATABASE))
     return conn

@@ -471,6 +471,8 @@ def load_lab(path=None):
     lab = Lab(load_yaml(path), os.path.dirname(os.path.abspath(path)))
     lab.stand = stand_name(path)
     lab.file = os.path.abspath(path)
+    if os.environ.get('LAB_ZBX_URL'):      # server/064: the frontend of a scratch database
+        lab.settings['zabbix'] = dict(lab.settings['zabbix'], url=os.environ['LAB_ZBX_URL'])
     return lab
 
 
