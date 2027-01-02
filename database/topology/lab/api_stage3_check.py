@@ -318,6 +318,18 @@ def run():
     check(len(m_links) == 3 and {l['linkid'] for l in m_links} == expect['a']['links'] & manual_ids and b_links == expect['b']['links'] & manual_ids and len(b_links) < 3,
           'topologylink.get manual: A sees the three manual links, B only what the oracle gives it (not M1, M2)', [len(m_links), len(b_links)])
 
+    print('=== far_port_hint of a link whose far Port is not known (API spec §4.3) ===')
+    lid, dst, reason = sql("select topo_linkid, dst_portid, far_port_reason from topo_link where discovered_via<>'manual' and dst_portid is not null order by topo_linkid limit 1")[0]
+    hint = "far_port='Gi0/9', far_port_descr='uplink', far_port_type='ifName', lldp_port='lldp1', cdp_port='cdp1'"
+    try:
+        sqlx('update topo_link set dst_portid=NULL, far_port_reason=4, %s where topo_linkid=%s' % (hint, lid))
+        got = api.call('topologylink.get', {'linkids': [lid], 'output': ['dst_portid', 'far_port_reason', 'far_port_hint']})[0]
+        check(got['dst_portid'] == '0' and got['far_port_hint'] == {'port_id': 'Gi0/9', 'port_desc': 'uplink', 'port_subtype': 'ifName', 'lldp_port': 'lldp1', 'cdp_port': 'cdp1'},
+              'far_port_hint gives the five values from the columns of the link', got)
+    finally:
+        sqlx("update topo_link set dst_portid=%s, far_port_reason=%s, far_port='', far_port_descr='', far_port_type='', lldp_port='', cdp_port='' where topo_linkid=%s" % (dst, reason, lid))
+    check(api.call('topologylink.get', {'linkids': [lid], 'output': ['far_port_hint']})[0]['far_port_hint'] is None, 'far_port_hint is null when the far Port is known')
+
     print('=== a Super admin: the answer equals the tables and the page of the prototype ===')
     dev = api.call('topologydevice.get', {'output': ['deviceid', 'natural_key']})
     check({d['deviceid'] for d in dev} == set(T[2]), 'Super admin: every Device of the tables (%d)' % len(T[2]))
