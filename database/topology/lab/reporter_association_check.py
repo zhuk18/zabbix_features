@@ -91,6 +91,8 @@ print('=== with the mark: the host reports a chassis that no Device has ===')
 # the host now polls another device: its own chassis ID in the stored interface rows becomes a MAC that no neighbor reports (the stand is down: no poll writes the rows again)
 new_chassis = '02:00:00:00:02:65'
 db("UPDATE topo_lld_row r JOIN items i ON i.itemid=r.itemid SET r.row_json=REPLACE(r.row_json, '\"loc_chassis\":\"%s\"', '\"loc_chassis\":\"%s\"') WHERE i.hostid=%s" % (chassis, new_chassis, hostid))
+# a new box has new port MACs too; left old, the neighbors' rows that name the old MAC go to the host's new Device (model §6.7.1) and the old Device goes (§8.7)
+db("UPDATE topo_lld_row r JOIN items i ON i.itemid=r.itemid SET r.row_json=REPLACE(r.row_json, '\"mac\":\"%s\"', '\"mac\":\"%s\"') WHERE i.hostid=%s" % (chassis, new_chassis, hostid))
 db("UPDATE topo_nodes SET represented_by_matched_by='reporter_self' WHERE id=%s" % dev)
 check(db("SELECT COUNT(*) FROM topo_identity_keys WHERE key_ LIKE '%%%s%%'" % new_chassis) == '0', 'no Device has the new chassis')
 run()

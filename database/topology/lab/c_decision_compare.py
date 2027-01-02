@@ -115,7 +115,11 @@ def case_acknowledge():
         for hidden in link.get('hiddenneighbors') or link.get('hidden_neighbors') or []:
             acts.append({'op': 'keepmanual', 'edge': link['linkid'], 'device': hidden.get('deviceid') or hidden.get('device_id')})
     print('  acknowledge: first', first, 'manual links', json.dumps(links)[:300], 'keep actions', acts, flush=True)
-    return [], acts
+    # "Keep manual" records the key of the first hidden row by `first_seen`, then row id. The same Device is hidden by the row of the link's own port and by the row of the Device itself: the link's own
+    # row is made the older one, else the order of the first polls decides (task 264)
+    older = ["UPDATE topo_link_state s JOIN topo_link l ON l.topo_linkid = s.linkid SET s.first_seen = s.first_seen - 1 WHERE s.local_port_id IN (l.src_portid, l.dst_portid) AND s.outcome = 'shadowed'"
+             " AND l.topo_linkid IN (%s)" % ','.join(str(int(a['edge'])) for a in acts)] if acts else []
+    return older, acts
 
 
 def _edit_rows(host, old, new):
